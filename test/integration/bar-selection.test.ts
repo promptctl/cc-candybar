@@ -16,14 +16,18 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
+import type { KeyboardAt } from "../../src/bar-window/availability";
 import {
+  clientPanesOf,
   readServer,
+  type ClientPanes,
   type ServerGeometry,
   type ServerRead,
   type TmuxServerView,
 } from "../../src/daemon/pane-visibility";
 import { SessionContinuity } from "../../src/daemon/session-continuity";
 import { StatuslineTakes } from "../../src/daemon/statusline-takes";
+import { WindowDemands } from "../../src/daemon/window-demand";
 import { WindowFollowers } from "../../src/daemon/window-followers";
 import type { RequestId } from "../../src/renderer-interface/interface";
 import type { GeometryCommand } from "../../src/bar-window/panel-protocol";
@@ -65,12 +69,23 @@ function host() {
   });
   const continuity = new SessionContinuity(() => "started");
   const instances = new ClaudeInstances(log);
-  const selection = new BarSelection(
+  // Where macOS shows the keyboard: in the tab of the tmux client.
+  const keyboard = observable.box<KeyboardAt>(
+    { kind: "at", clients: [client] },
+    { deep: false },
+  );
+  const typing = observable.map<string, ClientPanes>({}, { deep: false });
+  const demands = new WindowDemands(true);
+  const selection: BarSelection = new BarSelection(
     () => ({
       focused: instances.focused(),
       instance: (pid) => instances.view(pid),
       taken: (site) => takes.taken(site),
       requested: (pid) => continuity.requested(pid),
+      keyboard: keyboard.get(),
+      sites: () => demands.sites(),
+      clientPanes: (socket) => typing.get(socket) ?? null,
+      follows: (session) => demands.get(session)?.kind === "follow",
     }),
     log,
   );
@@ -81,7 +96,7 @@ function host() {
   const layouts = new Map<SessionId, GeometryCommand>();
   const windows = new WindowFollowers(
     log,
-    true,
+    demands,
     {
       geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,
@@ -112,6 +127,10 @@ function host() {
     views.set(SOCKET, found.view);
     panels.set(SOCKET, found.panels);
     geometries.set(SOCKET, found.geometry.value);
+    const panes = clientPanesOf(found);
+    runInAction(() =>
+      panes ? typing.set(SOCKET, panes) : typing.delete(SOCKET),
+    );
     windows.tmuxMoved(SOCKET);
   };
   const follow = (placed: Array<[SessionId, typeof p7]>) =>
@@ -123,25 +142,20 @@ function host() {
         ]),
       ),
     );
-  // A session's panel measures its content and sees its terminal, with the
-  // keyboard where macOS says it is.
-  const measure = (session: SessionId, keyboard = "focused" as const) => {
-    const attachment = { session, generation: "g", attachment: "a" };
+  // The bound session's panel measures its content, and the display sees
+  // its terminal.
+  const measure = (session: SessionId) => {
     windows.geometry(session, {
-      ...attachment,
+      session,
+      generation: "g",
+      attachment: "a",
       kind: "contentHeight",
       rows: 2,
     });
-    windows.geometry(session, {
-      ...attachment,
-      kind: "panelAvailability",
-      availability: {
-        ...client,
-        state: "visible",
-        columns: 90,
-        rows: 30,
-        keyboard,
-      },
+    windows.observed({
+      kind: "displayAvailability",
+      generation: "g",
+      availability: { ...client, state: "visible", columns: 90, rows: 30 },
     });
   };
   // A request reaches the host and Claude's client takes the answer.
@@ -181,8 +195,11 @@ function host() {
     const layout = layouts.get(session);
     return layout?.kind === "layout" ? layout.reason : undefined;
   };
+  // macOS shows the keyboard somewhere else, or back in the client.
+  const typesIn = (at: KeyboardAt) => runInAction(() => keyboard.set(at));
   return {
     selection,
+    typesIn,
     follow,
     measure,
     read,
@@ -222,7 +239,8 @@ test("the bar follows Claude's focus between idle conversations, each over its o
   h.says(PID2, "focused", s2);
   expect(h.selection.current()).toMatchObject({ session: s2, by: "claude" });
   expect(h.insets()).toEqual([s2]);
-  expect(h.reasonOf(s1)).toBe("Another conversation has the bar");
+  // The display left s1: its panel hides before it detaches.
+  expect(h.reasonOf(s1)).toBe("The display moved to another session");
   h.says(PID2, "blurred", s2);
   h.says(PID1, "focused", s1);
   expect(h.insets()).toEqual([s1]);
@@ -274,7 +292,7 @@ test("after /clear the new conversation waits for its own rows, and a read from 
   h.close();
 });
 
-test("one read that moves the keyboard between panes changes the answer once", () => {
+test("one read that moves the keyboard between panes moves the bar once, through its placement", () => {
   const h = host();
   h.follow([
     [s1, p7],
@@ -295,7 +313,41 @@ test("one read that moves the keyboard between panes changes the answer once", (
   expect(
     h.lines.slice(before).filter((line) => line.startsWith("bar selection")),
   ).toEqual([
-    expect.stringMatching(/^bar selection selected sid="s2" .* was=selected$/),
+    // The display binds to s2 and places it: no other answer between.
+    "bar selection none why=placing was=selected",
+    expect.stringMatching(/^bar selection selected sid="s2" .* was=none$/),
   ]);
+  h.close();
+});
+
+test("after /clear in a pane with no word from Claude, the keyboard there names the conversation whose answer was taken last", () => {
+  const h = host();
+  h.follow([[s1, p7]]);
+  h.read();
+  h.measure(s1);
+  h.draws(PID1, s1, p7);
+  h.heard();
+  expect(h.selection.current()).toMatchObject({ session: s1, by: "macos" });
+  // /clear: s3 now prints in %7, and s1's demand still names it too. One
+  // place, not two conversations' rows, has the keyboard.
+  h.follow([
+    [s1, p7],
+    [s3, p7],
+  ]);
+  h.draws(PID1, s3, p7);
+  h.measure(s3);
+  h.read();
+  h.heard();
+  expect(h.selection.current()).toMatchObject({
+    kind: "selected",
+    session: s3,
+    by: "macos",
+  });
+  expect(h.insets()).toEqual([s3]);
+  // The keyboard leaves Claude: no conversation takes the display, and the
+  // panel it leaves says so.
+  h.typesIn({ kind: "none", why: "Screen locked" });
+  expect(h.insets()).toEqual([]);
+  expect(h.reasonOf(s3)).toBe("No conversation holds the display");
   h.close();
 });

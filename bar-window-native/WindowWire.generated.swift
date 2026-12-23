@@ -134,19 +134,6 @@ extension WindowMetrics {
         width = try fields.decode(Double.self, forKey: .width)
     }
 }
-struct WindowClients: Codable, Equatable {
-    let clients: [WindowClient]
-    enum CodingKeys: String, CodingKey { case clients }
-    var webFields: [String: Any] {
-        ["clients": clients.map { $0.webFields }]
-    }
-}
-extension WindowClients {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        clients = try fields.decode([WindowClient].self, forKey: .clients)
-    }
-}
 enum WindowLayoutPlacement: String, Codable { case hidden, inset }
 struct WindowLayout: Codable, Equatable {
     let placement: WindowLayoutPlacement
@@ -220,7 +207,6 @@ extension WindowUnavailable {
     }
 }
 enum WindowAvailabilityState: String, Codable { case locating, remeasuring, hidden, unavailable, visible }
-enum WindowAvailabilityKeyboard: String, Codable { case focused, elsewhere, unknown }
 struct WindowAvailability: Codable, Equatable {
     let pid: Int
     let tty: String
@@ -228,14 +214,12 @@ struct WindowAvailability: Codable, Equatable {
     let reason: String?
     let columns: Int?
     let rows: Int?
-    let keyboard: WindowAvailabilityKeyboard?
-    enum CodingKeys: String, CodingKey { case pid, tty, state, reason, columns, rows, keyboard }
+    enum CodingKeys: String, CodingKey { case pid, tty, state, reason, columns, rows }
     var webFields: [String: Any] {
         var fields: [String: Any] = ["pid": pid, "tty": tty, "state": state.rawValue]
         if let reason { fields["reason"] = reason }
         if let columns { fields["columns"] = columns }
         if let rows { fields["rows"] = rows }
-        if let keyboard { fields["keyboard"] = keyboard.rawValue }
         return fields
     }
 }
@@ -248,7 +232,53 @@ extension WindowAvailability {
         reason = fields.contains(.reason) ? try fields.decode(String.self, forKey: .reason) : nil
         columns = fields.contains(.columns) ? try fields.windowInteger(forKey: .columns) : nil
         rows = fields.contains(.rows) ? try fields.windowInteger(forKey: .rows) : nil
-        keyboard = fields.contains(.keyboard) ? try fields.decode(WindowAvailabilityKeyboard.self, forKey: .keyboard) : nil
+    }
+}
+struct WindowViewer: Codable, Equatable {
+    let pid: Int
+    let tty: String
+    enum CodingKeys: String, CodingKey { case pid, tty }
+    var webFields: [String: Any] {
+        ["pid": pid, "tty": tty]
+    }
+}
+extension WindowViewer {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        pid = try fields.windowInteger(forKey: .pid)
+        tty = try fields.decode(String.self, forKey: .tty)
+    }
+}
+struct WindowWatchKeyboard: Codable, Equatable {
+    let generation: String
+    let clients: [WindowViewer]
+    enum CodingKeys: String, CodingKey { case generation, clients }
+    var webFields: [String: Any] {
+        ["generation": generation, "clients": clients.map { $0.webFields }]
+    }
+}
+extension WindowWatchKeyboard {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        clients = try fields.decode([WindowViewer].self, forKey: .clients)
+    }
+}
+struct WindowKeyboardAt: Codable, Equatable {
+    let generation: String
+    let clients: [WindowViewer]
+    let why: String
+    enum CodingKeys: String, CodingKey { case generation, clients, why }
+    var webFields: [String: Any] {
+        ["generation": generation, "clients": clients.map { $0.webFields }, "why": why]
+    }
+}
+extension WindowKeyboardAt {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        clients = try fields.decode([WindowViewer].self, forKey: .clients)
+        why = try fields.decode(String.self, forKey: .why)
     }
 }
 struct WindowReadRows: Codable, Equatable {
@@ -493,23 +523,64 @@ extension WindowContentHeight {
         rows = try fields.windowInteger(forKey: .rows)
     }
 }
-struct WindowPanelClients: Codable, Equatable {
+struct WindowDisplayClients: Codable, Equatable {
     let generation: String
-    let attachment: String
-    let session: String
     let clients: [WindowClient]
-    enum CodingKeys: String, CodingKey { case generation, attachment, session, clients }
+    enum CodingKeys: String, CodingKey { case generation, clients }
     var webFields: [String: Any] {
-        ["generation": generation, "attachment": attachment, "session": session, "clients": clients.map { $0.webFields }]
+        ["generation": generation, "clients": clients.map { $0.webFields }]
     }
 }
-extension WindowPanelClients {
+extension WindowDisplayClients {
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         generation = try fields.decode(String.self, forKey: .generation)
-        attachment = try fields.decode(String.self, forKey: .attachment)
-        session = try fields.decode(String.self, forKey: .session)
         clients = try fields.decode([WindowClient].self, forKey: .clients)
+    }
+}
+struct WindowDisplayReadRows: Codable, Equatable {
+    let generation: String
+    let seq: Int
+    enum CodingKeys: String, CodingKey { case generation, seq }
+    var webFields: [String: Any] {
+        ["generation": generation, "seq": seq]
+    }
+}
+extension WindowDisplayReadRows {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        seq = try fields.windowInteger(forKey: .seq)
+    }
+}
+struct WindowDisplayPrinted: Codable, Equatable {
+    let generation: String
+    let printed: WindowPrintedMarks
+    enum CodingKeys: String, CodingKey { case generation, printed }
+    var webFields: [String: Any] {
+        ["generation": generation, "printed": printed.webFields]
+    }
+}
+extension WindowDisplayPrinted {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        printed = try fields.decode(WindowPrintedMarks.self, forKey: .printed)
+    }
+}
+struct WindowDisplayAvailability: Codable, Equatable {
+    let generation: String
+    let availability: WindowAvailability
+    enum CodingKeys: String, CodingKey { case generation, availability }
+    var webFields: [String: Any] {
+        ["generation": generation, "availability": availability.webFields]
+    }
+}
+extension WindowDisplayAvailability {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        availability = try fields.decode(WindowAvailability.self, forKey: .availability)
     }
 }
 struct WindowPanelLayout: Codable, Equatable {
@@ -529,63 +600,6 @@ extension WindowPanelLayout {
         attachment = try fields.decode(String.self, forKey: .attachment)
         session = try fields.decode(String.self, forKey: .session)
         layout = try fields.decode(WindowLayout.self, forKey: .layout)
-    }
-}
-struct WindowPanelReadRows: Codable, Equatable {
-    let generation: String
-    let attachment: String
-    let session: String
-    let seq: Int
-    enum CodingKeys: String, CodingKey { case generation, attachment, session, seq }
-    var webFields: [String: Any] {
-        ["generation": generation, "attachment": attachment, "session": session, "seq": seq]
-    }
-}
-extension WindowPanelReadRows {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        generation = try fields.decode(String.self, forKey: .generation)
-        attachment = try fields.decode(String.self, forKey: .attachment)
-        session = try fields.decode(String.self, forKey: .session)
-        seq = try fields.windowInteger(forKey: .seq)
-    }
-}
-struct WindowPanelPrinted: Codable, Equatable {
-    let generation: String
-    let attachment: String
-    let session: String
-    let printed: WindowPrintedMarks
-    enum CodingKeys: String, CodingKey { case generation, attachment, session, printed }
-    var webFields: [String: Any] {
-        ["generation": generation, "attachment": attachment, "session": session, "printed": printed.webFields]
-    }
-}
-extension WindowPanelPrinted {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        generation = try fields.decode(String.self, forKey: .generation)
-        attachment = try fields.decode(String.self, forKey: .attachment)
-        session = try fields.decode(String.self, forKey: .session)
-        printed = try fields.decode(WindowPrintedMarks.self, forKey: .printed)
-    }
-}
-struct WindowPanelAvailability: Codable, Equatable {
-    let generation: String
-    let attachment: String
-    let session: String
-    let availability: WindowAvailability
-    enum CodingKeys: String, CodingKey { case generation, attachment, session, availability }
-    var webFields: [String: Any] {
-        ["generation": generation, "attachment": attachment, "session": session, "availability": availability.webFields]
-    }
-}
-extension WindowPanelAvailability {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        generation = try fields.decode(String.self, forKey: .generation)
-        attachment = try fields.decode(String.self, forKey: .attachment)
-        session = try fields.decode(String.self, forKey: .session)
-        availability = try fields.decode(WindowAvailability.self, forKey: .availability)
     }
 }
 enum WindowPanelStateState: String, Codable { case ready, covered, hidden, unavailable }
@@ -755,7 +769,6 @@ enum WindowConstants {
     static let markJoiner: Unicode.Scalar = "\u{34f}"
 }
 enum WindowWire: Codable {
-    case clients(WindowClients)
     case layout(WindowLayout)
     case frame(WindowFrame)
     case metrics(WindowMetrics)
@@ -777,25 +790,26 @@ enum WindowWire: Codable {
     case attachedHover(WindowAttachedHover)
     case attachedPresented(WindowAttachedPresented)
     case contentHeight(WindowContentHeight)
-    case panelClients(WindowPanelClients)
+    case displayClients(WindowDisplayClients)
     case panelLayout(WindowPanelLayout)
-    case panelReadRows(WindowPanelReadRows)
-    case panelPrinted(WindowPanelPrinted)
+    case displayReadRows(WindowDisplayReadRows)
+    case displayPrinted(WindowDisplayPrinted)
     case panelHandoff(WindowPanelHandoff)
     case handoffEnded(WindowHandoffEnded)
-    case panelAvailability(WindowPanelAvailability)
+    case displayAvailability(WindowDisplayAvailability)
     case panelState(WindowPanelState)
     case panelMetrics(WindowPanelMetrics)
     case panelActivate(WindowPanelActivate)
     case panelPointer(WindowPanelPointer)
     case engineReady(WindowEngineReady)
-    private enum Tag: String, Codable { case clients, layout, frame, metrics, owned, ready, hidden, unavailable, availability, readRows, printedMarks, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, panelClients, panelLayout, panelReadRows, panelPrinted, panelHandoff, handoffEnded, panelAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady }
+    case watchKeyboard(WindowWatchKeyboard)
+    case keyboardAt(WindowKeyboardAt)
+    private enum Tag: String, Codable { case layout, frame, metrics, owned, ready, hidden, unavailable, availability, readRows, printedMarks, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, displayClients, panelLayout, displayReadRows, displayPrinted, panelHandoff, handoffEnded, displayAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady, watchKeyboard, keyboardAt }
     private enum Keys: String, CodingKey { case kind }
     var webObject: [String: Any] {
         let kind: Tag
         var fields: [String: Any]
         switch self {
-        case .clients(let value): kind = .clients; fields = value.webFields
         case .layout(let value): kind = .layout; fields = value.webFields
         case .frame(let value): kind = .frame; fields = value.webFields
         case .metrics(let value): kind = .metrics; fields = value.webFields
@@ -817,18 +831,20 @@ enum WindowWire: Codable {
         case .attachedHover(let value): kind = .attachedHover; fields = value.webFields
         case .attachedPresented(let value): kind = .attachedPresented; fields = value.webFields
         case .contentHeight(let value): kind = .contentHeight; fields = value.webFields
-        case .panelClients(let value): kind = .panelClients; fields = value.webFields
+        case .displayClients(let value): kind = .displayClients; fields = value.webFields
         case .panelLayout(let value): kind = .panelLayout; fields = value.webFields
-        case .panelReadRows(let value): kind = .panelReadRows; fields = value.webFields
-        case .panelPrinted(let value): kind = .panelPrinted; fields = value.webFields
+        case .displayReadRows(let value): kind = .displayReadRows; fields = value.webFields
+        case .displayPrinted(let value): kind = .displayPrinted; fields = value.webFields
         case .panelHandoff(let value): kind = .panelHandoff; fields = value.webFields
         case .handoffEnded(let value): kind = .handoffEnded; fields = value.webFields
-        case .panelAvailability(let value): kind = .panelAvailability; fields = value.webFields
+        case .displayAvailability(let value): kind = .displayAvailability; fields = value.webFields
         case .panelState(let value): kind = .panelState; fields = value.webFields
         case .panelMetrics(let value): kind = .panelMetrics; fields = value.webFields
         case .panelActivate(let value): kind = .panelActivate; fields = value.webFields
         case .panelPointer(let value): kind = .panelPointer; fields = value.webFields
         case .engineReady(let value): kind = .engineReady; fields = value.webFields
+        case .watchKeyboard(let value): kind = .watchKeyboard; fields = value.webFields
+        case .keyboardAt(let value): kind = .keyboardAt; fields = value.webFields
         }
         fields["kind"] = kind.rawValue
         return fields
@@ -836,7 +852,6 @@ enum WindowWire: Codable {
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: Keys.self)
         switch try fields.decode(Tag.self, forKey: .kind) {
-        case .clients: self = .clients(try WindowClients(from: decoder))
         case .layout: self = .layout(try WindowLayout(from: decoder))
         case .frame: self = .frame(try WindowFrame(from: decoder))
         case .metrics: self = .metrics(try WindowMetrics(from: decoder))
@@ -858,24 +873,25 @@ enum WindowWire: Codable {
         case .attachedHover: self = .attachedHover(try WindowAttachedHover(from: decoder))
         case .attachedPresented: self = .attachedPresented(try WindowAttachedPresented(from: decoder))
         case .contentHeight: self = .contentHeight(try WindowContentHeight(from: decoder))
-        case .panelClients: self = .panelClients(try WindowPanelClients(from: decoder))
+        case .displayClients: self = .displayClients(try WindowDisplayClients(from: decoder))
         case .panelLayout: self = .panelLayout(try WindowPanelLayout(from: decoder))
-        case .panelReadRows: self = .panelReadRows(try WindowPanelReadRows(from: decoder))
-        case .panelPrinted: self = .panelPrinted(try WindowPanelPrinted(from: decoder))
+        case .displayReadRows: self = .displayReadRows(try WindowDisplayReadRows(from: decoder))
+        case .displayPrinted: self = .displayPrinted(try WindowDisplayPrinted(from: decoder))
         case .panelHandoff: self = .panelHandoff(try WindowPanelHandoff(from: decoder))
         case .handoffEnded: self = .handoffEnded(try WindowHandoffEnded(from: decoder))
-        case .panelAvailability: self = .panelAvailability(try WindowPanelAvailability(from: decoder))
+        case .displayAvailability: self = .displayAvailability(try WindowDisplayAvailability(from: decoder))
         case .panelState: self = .panelState(try WindowPanelState(from: decoder))
         case .panelMetrics: self = .panelMetrics(try WindowPanelMetrics(from: decoder))
         case .panelActivate: self = .panelActivate(try WindowPanelActivate(from: decoder))
         case .panelPointer: self = .panelPointer(try WindowPanelPointer(from: decoder))
         case .engineReady: self = .engineReady(try WindowEngineReady(from: decoder))
+        case .watchKeyboard: self = .watchKeyboard(try WindowWatchKeyboard(from: decoder))
+        case .keyboardAt: self = .keyboardAt(try WindowKeyboardAt(from: decoder))
         }
     }
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: Keys.self)
         switch self {
-        case .clients(let value): try fields.encode(Tag.clients, forKey: .kind); try value.encode(to: encoder)
         case .layout(let value): try fields.encode(Tag.layout, forKey: .kind); try value.encode(to: encoder)
         case .frame(let value): try fields.encode(Tag.frame, forKey: .kind); try value.encode(to: encoder)
         case .metrics(let value): try fields.encode(Tag.metrics, forKey: .kind); try value.encode(to: encoder)
@@ -897,18 +913,20 @@ enum WindowWire: Codable {
         case .attachedHover(let value): try fields.encode(Tag.attachedHover, forKey: .kind); try value.encode(to: encoder)
         case .attachedPresented(let value): try fields.encode(Tag.attachedPresented, forKey: .kind); try value.encode(to: encoder)
         case .contentHeight(let value): try fields.encode(Tag.contentHeight, forKey: .kind); try value.encode(to: encoder)
-        case .panelClients(let value): try fields.encode(Tag.panelClients, forKey: .kind); try value.encode(to: encoder)
+        case .displayClients(let value): try fields.encode(Tag.displayClients, forKey: .kind); try value.encode(to: encoder)
         case .panelLayout(let value): try fields.encode(Tag.panelLayout, forKey: .kind); try value.encode(to: encoder)
-        case .panelReadRows(let value): try fields.encode(Tag.panelReadRows, forKey: .kind); try value.encode(to: encoder)
-        case .panelPrinted(let value): try fields.encode(Tag.panelPrinted, forKey: .kind); try value.encode(to: encoder)
+        case .displayReadRows(let value): try fields.encode(Tag.displayReadRows, forKey: .kind); try value.encode(to: encoder)
+        case .displayPrinted(let value): try fields.encode(Tag.displayPrinted, forKey: .kind); try value.encode(to: encoder)
         case .panelHandoff(let value): try fields.encode(Tag.panelHandoff, forKey: .kind); try value.encode(to: encoder)
         case .handoffEnded(let value): try fields.encode(Tag.handoffEnded, forKey: .kind); try value.encode(to: encoder)
-        case .panelAvailability(let value): try fields.encode(Tag.panelAvailability, forKey: .kind); try value.encode(to: encoder)
+        case .displayAvailability(let value): try fields.encode(Tag.displayAvailability, forKey: .kind); try value.encode(to: encoder)
         case .panelState(let value): try fields.encode(Tag.panelState, forKey: .kind); try value.encode(to: encoder)
         case .panelMetrics(let value): try fields.encode(Tag.panelMetrics, forKey: .kind); try value.encode(to: encoder)
         case .panelActivate(let value): try fields.encode(Tag.panelActivate, forKey: .kind); try value.encode(to: encoder)
         case .panelPointer(let value): try fields.encode(Tag.panelPointer, forKey: .kind); try value.encode(to: encoder)
         case .engineReady(let value): try fields.encode(Tag.engineReady, forKey: .kind); try value.encode(to: encoder)
+        case .watchKeyboard(let value): try fields.encode(Tag.watchKeyboard, forKey: .kind); try value.encode(to: encoder)
+        case .keyboardAt(let value): try fields.encode(Tag.keyboardAt, forKey: .kind); try value.encode(to: encoder)
         }
     }
 }

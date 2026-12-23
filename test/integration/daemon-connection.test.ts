@@ -47,6 +47,7 @@ import { LANE_NAMES } from "../../src/config/lanes";
 import { renderFailed } from "../../src/daemon/foundations/render-answers";
 import { RuntimeStats } from "../../src/daemon/stats";
 import { memoryConnection } from "../helpers/memory-connection";
+import { observationRequest } from "../helpers/claude-focus";
 import { openedOn, type Opened } from "../helpers/opened-connection";
 import type { ClaimHolder } from "../../src/daemon/claude-instances";
 import {
@@ -1293,9 +1294,6 @@ describe("a connection over a stream", () => {
       seq: 3,
       said: { kind: "present", focus: "focused", conversation: "c-1" },
     };
-    const post = (body: string, target = OBSERVATION_PATH): string =>
-      `POST ${target} HTTP/1.1\r\nHost: cc-candybar\r\n` +
-      `Content-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
 
     // The client's end, read as the raw bytes it was sent.
     const openHttp = (daemon: ConnectionDaemon) => {
@@ -1318,7 +1316,7 @@ describe("a connection over a stream", () => {
       });
       const { client, text, ended } = openHttp(daemon);
       // Written in two pieces: a request is read once it has all arrived.
-      const request = post(JSON.stringify(OBSERVATION));
+      const request = observationRequest(JSON.stringify(OBSERVATION));
       client.write(request.slice(0, 20));
       await settled();
       expect(taken).toEqual([]);
@@ -1344,7 +1342,7 @@ describe("a connection over a stream", () => {
         },
       });
       const { client, text, ended } = openHttp(daemon);
-      client.write(post(JSON.stringify(OBSERVATION)));
+      client.write(observationRequest(JSON.stringify(OBSERVATION)));
       await settled();
       jest.advanceTimersByTime(REQUEST_TIMEOUT_MS * 3);
       await settled();
@@ -1365,7 +1363,7 @@ describe("a connection over a stream", () => {
         observeClaude: () => ({ kind: "held", release }),
       });
       const { client } = openHttp(daemon);
-      client.write(post(JSON.stringify(OBSERVATION)));
+      client.write(observationRequest(JSON.stringify(OBSERVATION)));
       await settled();
       expect(release).not.toHaveBeenCalled();
       client.destroy();
@@ -1374,8 +1372,8 @@ describe("a connection over a stream", () => {
     });
 
     test.each([
-      ["a path nothing answers", post("{}", "/elsewhere"), "nothing answers"],
-      ["a body that is not an observation", post('{"pid":1}'), "copy"],
+      ["a path nothing answers", observationRequest("{}", "/elsewhere"), "nothing answers"],
+      ["a body that is not an observation", observationRequest('{"pid":1}'), "copy"],
       [
         "a chunked body",
         `POST ${OBSERVATION_PATH} HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n`,

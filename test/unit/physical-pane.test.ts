@@ -15,10 +15,8 @@ import {
 } from "../../src/renderer-interface/interface";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { heldClock } from "../helpers/held-clock";
-import {
-  WINDOW_SERVER_REPLACED,
-  type WindowDemand,
-} from "../../src/daemon/window-followers";
+import type { WindowDemand } from "../../src/daemon/window-demand";
+import { WINDOW_SERVER_REPLACED } from "../../src/daemon/window-followers";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 
 const source = {

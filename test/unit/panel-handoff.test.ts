@@ -61,6 +61,8 @@ function rig() {
     send: (_session, _owner, command) => commands.push(command),
     released: (_session, _owner, why) => ended.push(why),
   });
+  // The display shows this session.
+  host.bind(session);
   const select = () => host.selected(session, web, "window", "statusline");
   const back = () => host.selected(session, web, "statusline", "window");
   return { clock, commands, ended, host, view, select, back };
@@ -174,6 +176,24 @@ test("a cold WebKit panel receives the last visible source once, even if Juiced 
   host.lost(session);
   expect(commands.at(-1)?.direction).toBe("cancel");
   expect(clock.pending()).toBe(0);
+});
+
+test("a session the display does not show opens no switch, and one it leaves ends its own", () => {
+  const { commands, ended, host, view, select, back } = rig();
+  host.bind(null);
+  select();
+  view.terminal = reading("12");
+  view.printed = footer;
+  back();
+  expect(commands).toEqual([]);
+  expect(host.using(web)).toBe(false);
+  host.bind(session);
+  select();
+  expect(host.using(web)).toBe(true);
+  host.bind(sessionIdOf("other"));
+  expect(host.using(web)).toBe(false);
+  expect(ended).toEqual(["superseded"]);
+  expect(commands.at(-1)).toMatchObject({ direction: "cancel" });
 });
 
 test("invisible windows, disabled motion, reversal, missing destinations and shutdown leave no presentation", () => {

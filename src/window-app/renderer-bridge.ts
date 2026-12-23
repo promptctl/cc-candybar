@@ -54,9 +54,9 @@ export class RendererBridge {
   private renderer?: RendererPage;
   private readonly panels = new Map<string, Attachment>();
   // [LAW:single-enforcer] Native has one display, so the page shows at most
-  // one document. Native alone decides which session holds it, and empties it
-  // before any other session returns, so a return ends whatever visit the page
-  // was showing. The old session's hide can arrive after that return.
+  // one document. The host detaches one session before it attaches the next,
+  // and native empties its window on the detach, so a return ends whatever
+  // visit the page was showing rather than waiting for the old session's hide.
   private shown?: Shown;
 
   get bound(): boolean {

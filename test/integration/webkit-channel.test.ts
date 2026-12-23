@@ -13,7 +13,11 @@ import {
   type PanelPorts,
 } from "../../src/daemon/webkit-channel";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
-import type { PanelGeometry } from "../../src/bar-window/panel-protocol";
+import type {
+  DisplayObservation,
+  PanelGeometry,
+} from "../../src/bar-window/panel-protocol";
+import type { KeyboardAt } from "../../src/bar-window/availability";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wk-test-"));
@@ -25,7 +29,15 @@ function fixture() {
   const ended = Promise.withResolvers<LaunchResult>();
   const geometry: PanelGeometry[] = [];
   const activations: (() => boolean)[] = [];
+  const keyboard: KeyboardAt[] = [];
+  const observed: DisplayObservation[] = [];
+  const unobserved: Parameters<PanelPorts["unobserved"]>[0][] = [];
+  let cleared = 0;
   const panel: PanelPorts = {
+    keyboard: (at) => keyboard.push(at),
+    observed: (event) => observed.push(event),
+    unobserved: (clients) => unobserved.push(clients),
+    cleared: () => cleared++,
     reset: () => {},
     geometry: (event) => geometry.push(event),
     input: (event, current) => {
@@ -60,6 +72,10 @@ function fixture() {
     ended,
     geometry,
     activations,
+    keyboard,
+    observed,
+    unobserved,
+    cleared: () => cleared,
   };
 }
 
@@ -81,8 +97,8 @@ const line = (value: object) => JSON.stringify(value) + "\n";
         session: "s1",
         attachment: latest().attachment,
       };
-      const send = (attachment: string) => {
-        const panel = { ...source, attachment };
+      const send = (attachment: string, from = generation) => {
+        const panel = { ...source, generation: from, attachment };
         opts.heard.stdout(line({ kind: "contentHeight", ...panel, rows: 3 }));
         opts.heard.stdout(
           line({
@@ -95,6 +111,9 @@ const line = (value: object) => JSON.stringify(value) + "\n";
         );
       };
       send("stale");
+      // A height and a press the helper's previous generation held until
+      // after its restart name the live attachment, and still act on nothing.
+      send(source.attachment, "previous");
       send(source.attachment);
       send(source.attachment);
       expect(f.activations.map((current) => current())).toEqual([true]);
@@ -119,6 +138,130 @@ const line = (value: object) => JSON.stringify(value) + "\n";
       await f.channel.ended;
       fs.rmSync(f.root, { recursive: true, force: true });
     }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "the helper watches the clients asked before it was ready, and its report ends with it",
+  async () => {
+    const f = fixture();
+    const client = { pid: 20, tty: "/dev/ttys2" };
+    try {
+      f.channel.watchKeyboard([client]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      expect(f.written).toEqual([]);
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      expect(f.written.map((text) => JSON.parse(text))).toEqual([
+        { kind: "watchKeyboard", generation, clients: [client] },
+      ]);
+      opts.heard.stdout(
+        line({ kind: "keyboardAt", generation, clients: [client], why: "" }),
+      );
+      opts.heard.stdout(
+        line({
+          kind: "keyboardAt",
+          generation,
+          clients: [],
+          why: "Keyboard focus is in Safari",
+        }),
+      );
+      opts.heard.stdout(
+        line({ kind: "keyboardAt", generation, clients: [client], why: "" }),
+      );
+      expect(f.keyboard).toEqual([
+        { kind: "at", clients: [client] },
+        { kind: "none", why: "Keyboard focus is in Safari" },
+        { kind: "at", clients: [client] },
+      ]);
+    } finally {
+      f.channel.end();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+    expect(f.keyboard.at(-1)).toEqual({
+      kind: "none",
+      why: "The window helper watching the keyboard stopped",
+    });
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "the display watches the clients asked before it was ready, and hears only of them until it stops watching",
+  async () => {
+    const f = fixture();
+    const client = { pid: 20, tty: "/dev/ttys2" };
+    const other = { pid: 30, tty: "/dev/ttys3" };
+    const seen = (generation: string, viewer: typeof client) => ({
+      kind: "displayAvailability",
+      generation,
+      availability: { ...viewer, state: "visible", columns: 90, rows: 30 },
+    });
+    try {
+      f.channel.observe([{ ...client, statusline: "screen" }]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      expect(f.written).toEqual([]);
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      expect(f.written.map((text) => JSON.parse(text))).toEqual([
+        {
+          kind: "displayClients",
+          generation,
+          clients: [{ ...client, statusline: "screen" }],
+        },
+      ]);
+      opts.heard.stdout(line(seen(generation, client)));
+      // A report of a client the display does not watch is a stale one.
+      opts.heard.stdout(line(seen(generation, other)));
+      expect(f.observed).toEqual([seen(generation, client)]);
+      f.channel.observe([]);
+      expect(f.unobserved).toEqual([[{ ...client, statusline: "screen" }]]);
+      opts.heard.stdout(line(seen(generation, client)));
+      expect(f.observed).toHaveLength(1);
+    } finally {
+      f.channel.end();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "the window says it is clear once its last attachment has closed, or at once when it shows nothing",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      const { session, attachment } = f.written
+        .map((text) => JSON.parse(text))
+        .find((message) => message.kind === "attachPanel");
+      const attach = { session, attachment };
+      expect(f.cleared()).toBe(0);
+      // The detach is sent; the window is not clear until the helper says
+      // the attachment closed.
+      f.channel.panels([]);
+      expect(f.cleared()).toBe(0);
+      opts.heard.stdout(
+        line({ kind: "panelDetached", generation, ...attach }),
+      );
+      expect(f.cleared()).toBe(1);
+      // Asked again to show nothing, a window that shows nothing says so.
+      f.channel.panels([]);
+      expect(f.cleared()).toBe(2);
+      // A helper that ends with an attachment open leaves no window.
+      f.channel.panels(["s1"]);
+    } finally {
+      f.channel.end();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+    expect(f.cleared()).toBe(3);
   },
 );
 

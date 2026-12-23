@@ -89,6 +89,42 @@ export type TiledPane = PaneGeometry & {
   readonly footer?: string;
 };
 
+// The pane each client of a server would type into: the active pane of the
+// window the client shows. Control clients show nothing.
+export interface ClientPanes {
+  readonly server: number;
+  readonly clients: ReadonlyArray<{
+    readonly pid: number;
+    readonly tty: string;
+    readonly pane: string;
+  }>;
+}
+
+// [LAW:single-enforcer] The clients of the tmux server a pane is on, as its
+// last read found them: none when that read is of another server on the
+// socket, or there is no read, whose cause the server's own issue names.
+export const clientsOfServer = (
+  typing: ClientPanes | null,
+  pane: { readonly server: number },
+): ClientPanes["clients"] =>
+  typing?.server === pane.server ? typing.clients : [];
+
+export const clientPanesOf = (read: ServerRead): ClientPanes | null => {
+  if (read.panels.kind !== "ok" || read.geometry.kind !== "ok") return null;
+  const panes = [...read.geometry.value.panes];
+  return {
+    server: read.geometry.value.serverPid,
+    clients: read.panels.value.clients.flatMap(({ layout }) => {
+      const active = layout.control
+        ? undefined
+        : panes.find(([, p]) => p.window === layout.window && p.active);
+      return active
+        ? [{ pid: layout.pid, tty: layout.tty, pane: active[0] }]
+        : [];
+    }),
+  };
+};
+
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence,
 // and a read can never say its server is gone.
@@ -365,6 +401,13 @@ export class PaneVisibility {
     {},
     { deep: false },
   );
+  // [LAW:one-source-of-truth] The pane each client of a server types into, as
+  // its last read found them, while the server is heard. Observable, so the
+  // answer to where the keyboard is follows a pane switch.
+  private readonly typing = observable.map<string, ClientPanes>(
+    {},
+    { deep: false },
+  );
   constructor(
     private readonly observer: TmuxServerObserver,
     // [LAW:locality-or-seam] Visibility's readers take the view; what reads
@@ -399,6 +442,11 @@ export class PaneVisibility {
   panels(socket: string): Asked<PanelView> | null {
     const held = this.servers.get(socket);
     return held?.view ? held.panels : null;
+  }
+
+  // The pane each client of the server types into, while it is heard.
+  clientPanes(socket: string): ClientPanes | null {
+    return this.typing.get(socket) ?? null;
   }
 
   // Where the server's last read tiled its panes, heard or not.
@@ -459,6 +507,7 @@ export class PaneVisibility {
         this.losses.delete(socket);
         this.geometries.delete(socket);
         this.heardThrough.delete(socket);
+        this.typing.delete(socket);
       });
       observation.retry?.cancel();
       observation.client?.close();
@@ -530,7 +579,10 @@ export class PaneVisibility {
         "warn",
         `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} ${loss.kind}: ${loss.reason}`,
       );
-      runInAction(() => this.losses.set(socket, loss));
+      runInAction(() => {
+        this.losses.set(socket, loss);
+        this.typing.delete(socket);
+      });
       const client = held.client;
       held.client = null;
       client?.close();
@@ -583,6 +635,10 @@ export class PaneVisibility {
                 this.geometries.set(socket, geometry.value);
               else this.geometries.delete(socket);
             }
+            const typing = clientPanesOf(read);
+            if (!typing) this.typing.delete(socket);
+            else if (!compareStructural(this.typing.get(socket), typing))
+              this.typing.set(socket, typing);
             const { view } = read;
             if (!sameView(held.view, view)) {
               held.view = view;

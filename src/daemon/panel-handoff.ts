@@ -1,3 +1,5 @@
+import { observable, runInAction } from "mobx";
+
 import { panelRows } from "../bar-window/panel-rows.js";
 import type {
   PanelHandoff,
@@ -62,8 +64,16 @@ interface Ports {
 // [LAW:single-enforcer] The route owns the session. A switch keeps only
 // the panel, and only for the life of the two presentations it joins.
 export class PanelHandoffs {
-  private readonly active = new Map<SessionId, Switch>();
+  // [LAW:no-ambient-temporal-coupling] Observable, so the display follows a
+  // switch's owner as it opens and ends.
+  private readonly active = observable.map<SessionId, Switch>(
+    {},
+    { deep: false },
+  );
   private revision = 0;
+  // The one session the display shows, and so the only one with a panel to
+  // hand off.
+  private bound: SessionId | null = null;
   constructor(private readonly ports: Ports) {}
 
   sessions() {
@@ -93,8 +103,17 @@ export class PanelHandoffs {
       { unref: true },
     );
     const value: Switch = { owner, seed, cancelTimer, direction };
-    this.active.set(session, value);
+    runInAction(() => this.active.set(session, value));
     return value;
+  }
+
+  // [LAW:single-enforcer] A switch joins a session's terminal and its panel,
+  // and only the bound session has a panel: a session the display leaves
+  // ends its switch, and none opens for another.
+  bind(session: SessionId | null) {
+    this.bound = session;
+    for (const other of [...this.sessions()])
+      if (other !== session) this.end(other, "superseded");
   }
 
   // A resumed Claude replaces its pane before committing the setting.
@@ -116,11 +135,11 @@ export class PanelHandoffs {
       if (next === (held.direction === "web" ? "window" : "statusline")) return;
       return this.end(session, "superseded");
     }
-    if (previous === next || !previous) return;
+    if (previous === next || !previous || session !== this.bound) return;
     if (previous === "window" && next === "statusline") {
       if (held?.direction === "hold") {
         held.cancelTimer();
-        this.active.delete(session);
+        runInAction(() => this.active.delete(session));
       } else if (!this.ports.visible(session)) return;
       const value = this.open(session, owner, "juiced");
       this.ports.send(session, owner, { direction: "hold", seed: value.seed });
@@ -236,7 +255,7 @@ export class PanelHandoffs {
   end(session: SessionId, reason: string, seed?: number) {
     const current = this.active.get(session);
     if (!current || (seed !== undefined && current.seed !== seed)) return;
-    this.active.delete(session);
+    runInAction(() => this.active.delete(session));
     current.cancelTimer();
     if (reason !== "complete")
       this.ports.send(session, current.owner, {

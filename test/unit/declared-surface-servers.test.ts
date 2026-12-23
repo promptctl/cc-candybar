@@ -4,7 +4,7 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
-import type { WindowDemand } from "../../src/daemon/window-followers";
+import type { WindowDemand } from "../../src/daemon/window-demand";
 import { heldClock } from "../helpers/held-clock";
 
 const paneOn = (socket: string) => ({

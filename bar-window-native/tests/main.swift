@@ -53,34 +53,9 @@ for invalid in [
     expect((try? JSONDecoder().decode(Probe.self, from: Data(invalid.utf8))) == nil, "Invalid probe accepted: " + invalid)
 }
 
-// [LAW:no-ambient-temporal-coupling] The host's layouts for two sessions can
-// arrive in either order when the answer moves between them. Both orders leave
-// the newcomer holding the display and displace the old holder at most once.
-do {
-    final class Claimant: DisplayClaimant {
-        func state(_ report: PanelPresence) {}
-        func realign() {}
-    }
-    let a = Claimant(), b = Claimant()
-    var hiddenFirst = DisplayClaims()
-    expect(hiddenFirst.claim(a) == nil && hiddenFirst.holder === a, "The first ask holds the display")
-    expect(hiddenFirst.release(a) && hiddenFirst.holder == nil, "The holder's release empties the display")
-    expect(hiddenFirst.claim(b) == nil && hiddenFirst.holder === b, "An ask after the release displaces nobody")
-    var insetFirst = DisplayClaims()
-    _ = insetFirst.claim(a)
-    expect(insetFirst.claim(b) === a && insetFirst.holder === b, "A new ask displaces the holder")
-    expect(insetFirst.claim(a) == nil && insetFirst.holder === b, "A displaced session asking again cannot take it back")
-    expect(!insetFirst.release(a) && insetFirst.holder === b, "The old holder's late release leaves the newcomer")
-    expect(insetFirst.claim(b) == nil && insetFirst.holder === b, "The holder asking again displaces nobody")
-    var handBack = DisplayClaims()
-    _ = handBack.claim(a)
-    _ = handBack.claim(b)
-    expect(handBack.release(b) && handBack.holder === a, "A release hands the display to the newest session still asking")
-}
-
-// [LAW:no-ambient-temporal-coupling] Every change of holder empties the window
-// before any session hears of it, so no session is told it holds the display
-// while another's picture or document is still in it.
+// [LAW:no-ambient-temporal-coupling] The display shows one attachment. Its
+// release takes the picture off the screen and the document out of the window
+// before the detach is answered, and a release by anyone else touches nothing.
 do {
     final class Log { var lines: [String] = [] }
     final class Session: DisplayClaimant {
@@ -103,35 +78,21 @@ do {
         func acceptInput() { log.lines.append("takes clicks") }
         func empty() { log.lines.append("emptied") }
     }
-    func run(_ steps: (PanelDisplay, Session, Session) -> Void) -> [String] {
-        let log = Log()
-        let display = PanelDisplay(Window(log))
-        steps(display, Session("A", log), Session("B", log))
-        return log.lines
-    }
+    let log = Log()
+    let display = PanelDisplay(Window(log))
+    let a = Session("A", log), b = Session("B", log)
     let fit = PanelFit { _, _ in }
-    func ask(_ display: PanelDisplay, _ session: Session) {
+    func ask(_ session: Session) {
         display.place(session, frame: .zero, terminal: 1, area: .zero, cell: CGSize(width: 8, height: 16), fit: fit)
     }
-    let held = PanelDisplay.heldElsewhere
-    let handBack = run { display, a, b in
-        ask(display, a)
-        ask(display, b)
-        ask(display, a)
-        display.release(b)
-        display.release(a)
-    }
-    expect(handBack == ["placed A", "hidden", "emptied", "A: " + held, "placed B", "A: " + held,
-                        "hidden", "emptied", "A realigns", "hidden", "emptied"],
-           "A new ask empties the window before the old holder hears it is hidden, and a release empties it before handing it back: \(handBack)")
-    let lateHide = run { display, a, b in
-        ask(display, a)
-        ask(display, b)
-        display.release(a)
-        display.release(b)
-    }
-    expect(lateHide == ["placed A", "hidden", "emptied", "A: " + held, "placed B", "hidden", "emptied"],
-           "A displaced session's late release touches nothing, and the holder's release hands the display to nobody: \(lateHide)")
+    ask(a)
+    ask(a)
+    display.release(b)
+    display.release(a)
+    display.release(a)
+    ask(b)
+    expect(log.lines == ["placed A", "placed A", "hidden", "emptied", "placed B"],
+           "Only the holder's release empties the window, once, and the next attachment finds it empty: \(log.lines)")
 }
 
 // Exercise the benchmark's display gate without opening a window.
@@ -174,6 +135,26 @@ expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, fo
        "Focus on something other than the terminal's text is no evidence")
 expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, focusedIsText: true) == .focused,
        "Focus on the one split's text in this tab's window is")
+// One read of the focused tab answers for every watched client: the clients of
+// that terminal the tab holds, and only those.
+do {
+    let left = WatchedClient(viewer: WindowViewer(pid: 20, tty: "/dev/ttys2"), terminalPID: 9, member: .tty("/dev/ttys2"))
+    let right = WatchedClient(viewer: WindowViewer(pid: 30, tty: "/dev/ttys3"), terminalPID: 9, member: .tty("/dev/ttys3"))
+    let other = WatchedClient(viewer: WindowViewer(pid: 40, tty: "/dev/ttys2"), terminalPID: 8, member: .tty("/dev/ttys2"))
+    let tab = FocusedTab(window: 1, members: [.tty("/dev/ttys2")])
+    expect(keyboardAt(.focused, terminal: "Terminal", pid: 9, tab: tab, watched: [left, right, other]) == .at([left.viewer]),
+           "The focused tab's client of the frontmost terminal has the keyboard, not a client of another terminal on the same device name")
+    expect(keyboardAt(.focused, terminal: "Terminal", pid: 9, tab: FocusedTab(window: 1, members: [.tty("/dev/ttys5")]),
+                      watched: [left, right]) == .none("Keyboard focus is in a Terminal tab no WebKit session prints in"),
+           "A tab no watched client is in holds no session's keyboard")
+    expect(keyboardAt(.elsewhere, terminal: "Terminal", pid: 9, tab: tab, watched: [left]) ==
+               .none("Keyboard focus is in another Terminal window"),
+           "Focus outside the tab's window puts the keyboard in no watched client")
+    let kitty = WatchedClient(viewer: WindowViewer(pid: 50, tty: "/dev/ttys6"), terminalPID: 7, member: .session(50))
+    expect(keyboardAt(.focused, terminal: "kitty", pid: 7, tab: FocusedTab(window: 1, members: [.session(50)]),
+                      watched: [kitty]) == .at([kitty.viewer]),
+           "kitty names the focused split by its session")
+}
 
 expect(SessionLockState.parse(session: onConsole) == .unlocked,
        "The public on-console flag identifies an unlocked session when the private lock flag is absent")

@@ -749,15 +749,28 @@ describe("a renderer process's end", () => {
 
 // Its window helper is the filesystem's, so a running one is the process
 // tier's: here the engine is not running, as a suspended one is not.
-test("a window engine not running takes a tmux view change and its panels without a word", () => {
+test("a window engine not running takes its clients and panels without a word, and its window is clear", () => {
+  let cleared = 0;
   const { link, logs } = rig(async () => {}, {
     engine: "webkit",
-    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
+    panel: {
+      reset: () => {},
+      geometry: () => {},
+      input: () => {},
+      keyboard: () => {},
+      observed: () => {},
+      unobserved: () => {},
+      cleared: () => cleared++,
+    },
   });
   if (link.kind !== "window") throw new Error("a webkit link places windows");
   link.suspend();
-  link.configure("s1", { kind: "clients", clients: [] });
+  link.observe([{ pid: 20, tty: "/dev/ttys2", statusline: "screen" }]);
   link.panels(["s1"]);
+  expect(cleared).toBe(0);
+  // A display moving elsewhere waits on no window a stopped engine has.
+  link.panels([]);
+  expect(cleared).toBe(1);
   expect(logs).toEqual([]);
 });
 
