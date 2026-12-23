@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1260",
+      "ref": "refs/pull/1260/merge",
+      "sha": "9e059678e7f5c22eb3218d908dd72a58b526f375",
+      "timestamp": "2026-12-23T00:28:00.947Z",
+      "commits": [
+        {
+          "sha": "9e059678e7f5c22eb3218d908dd72a58b526f375",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:25:51-07:00",
+          "message": "Merge da3d542c735c1cd6bcef91d88e672db2761d395e into e1f0b62ba9f5babd33bdb8dfb859963173574ade\n"
+        },
+        {
+          "sha": "da3d542c735c1cd6bcef91d88e672db2761d395e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:25:40-07:00",
+          "message": "fix(daemon): end the measured queue gap when the last draw is abandoned\n"
+        },
+        {
+          "sha": "2cf9c8527e03c1ef697bcbffb9cf105f54fc1b38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:24:44-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/webkit-poll-turns\n"
+        },
+        {
+          "sha": "bb429e267016db1ff98e975ae6928d875cad3f8c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:22:02-07:00",
+          "message": "fix(webkit): answer terminal polls directly on the renderer run loop\n\nRemove the dispatch handoffs per terminal exchange. Keep replies ordered through socket backpressure and show wall time alongside thread CPU on missed polls. Preserve the existing renderer mailbox and client deadline.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e1f0b62ba9f5babd33bdb8dfb859963173574ade",
@@ -13,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T17:24:17-07:00",
           "message": "fix(motion): restore continuous physical time and give each world one route per stream (#1259)\n\n* fix(motion): preserve physical time, contact prediction and host ownership through restore\n\n* refactor(motion): give each world one route per stream\n\n* fix(motion): rebase relative intervals and share kick routes across stream handles"
-        }
-      ]
-    },
-    {
-      "version": "pr-1260",
-      "ref": "refs/pull/1260/merge",
-      "sha": "3ca90c21f2ba93f32a789817af3282f7d6e89c34",
-      "timestamp": "2026-12-23T00:24:14.328Z",
-      "commits": [
-        {
-          "sha": "3ca90c21f2ba93f32a789817af3282f7d6e89c34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:22:23-07:00",
-          "message": "Merge bb429e267016db1ff98e975ae6928d875cad3f8c into 123c5524c4f309e2638fbd32ee3410c5ebdad901\n"
-        },
-        {
-          "sha": "bb429e267016db1ff98e975ae6928d875cad3f8c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:22:02-07:00",
-          "message": "fix(webkit): answer terminal polls directly on the renderer run loop\n\nRemove the dispatch handoffs per terminal exchange. Keep replies ordered through socket backpressure and show wall time alongside thread CPU on missed polls. Preserve the existing renderer mailbox and client deadline.\n"
         }
       ]
     },
