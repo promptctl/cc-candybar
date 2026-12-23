@@ -4,15 +4,22 @@
     {
       "version": "pr-1275",
       "ref": "refs/pull/1275/merge",
-      "sha": "ea43d4de8fe0da7f23e61f47fe3cef382f573a43",
-      "timestamp": "2026-12-23T18:22:38.794Z",
+      "sha": "657f961ace9c0479327b42c813ddff574ff1365f",
+      "timestamp": "2026-12-23T18:28:41.990Z",
       "commits": [
         {
-          "sha": "ea43d4de8fe0da7f23e61f47fe3cef382f573a43",
+          "sha": "657f961ace9c0479327b42c813ddff574ff1365f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T18:20:32Z",
-          "message": "Merge f9a3d971fa0773f8d9c2889791c47c14770ac5e0 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T18:26:42Z",
+          "message": "Merge 66708ce8338224c82c8523752055d42314833fd5 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "66708ce8338224c82c8523752055d42314833fd5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T11:26:30-07:00",
+          "message": "test(site): run the bundled Qwen worker with the GPUAdapter a real worker has, and see a lost device reach the host\n"
         },
         {
           "sha": "f9a3d971fa0773f8d9c2889791c47c14770ac5e0",
