@@ -930,6 +930,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // Retain the server until its last physical or rendering consumer leaves.
   const physical = new Map<TmuxHint, number>();
   let sessionsUsingTerminalPanes = new Set<SessionId>();
+  // [LAW:one-source-of-truth] The tmux server each of those sessions' lanes
+  // needs observed: the socket of the pane its placement names. Observable,
+  // so a session's display facts follow it.
+  const laneServers = observable.map<SessionId, string>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
   const handoffs: PanelHandoffs = new PanelHandoffs({
@@ -1155,11 +1159,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (!serving()) return;
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
+    const servers = new Map<SessionId, string>();
     for (const sid of sessionsUsingTerminalPanes) {
       const latest = placementOf(sid);
       const pane = latest ? paneHint(latest.hints.tmux) : null;
-      if (pane) sources.set(paneKey(pane), pane);
+      if (pane) {
+        sources.set(paneKey(pane), pane);
+        servers.set(sid, pane.socket);
+      }
     }
+    runInAction(() => laneServers.replace(servers));
     const previous = interestedSources;
     // A newer packet (including a shell that reports no pane) cannot withdraw
     // a confirmed or pending source while its session still asks for a pane.
@@ -1242,8 +1251,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         agentOf(agent).statuslineFooter,
       );
       const windowRows = windowFollowers.rows(session);
+      const server = laneServers.get(session);
       return {
         windowIssue: windowFollowers.issue(session),
+        tmuxIssue: server === undefined ? "" : paneVisibility.issue(server),
         ...(windowRows > 0 && { windowRows }),
         ...(inputs.nativeWindowSupported && { macKeyboard: true }),
         ...(windowFollowers.visible(session) && { windowShown: true }),

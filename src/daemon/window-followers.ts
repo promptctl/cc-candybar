@@ -95,11 +95,11 @@ export class WindowFollowers {
   constructor(
     private readonly log: DaemonLogger,
     private readonly supported: boolean,
-    // The host's one observer of each tmux server: why it cannot hear one,
-    // and the panes it last read there.
+    // The host's one observer of each tmux server: the panes it last read
+    // there.
     private readonly servers: Pick<
       PaneVisibility,
-      "loss" | "view" | "geometry" | "panels" | "readEarly"
+      "view" | "geometry" | "panels" | "readEarly"
     >,
     private readonly configure: (
       session: SessionId,
@@ -124,16 +124,12 @@ export class WindowFollowers {
   }
 
   // [LAW:one-source-of-truth] Each cause clears only its own diagnostic.
-  // The bar shows the most relevant live issue.
+  // The bar shows the most relevant live issue of the window's own; why the
+  // host cannot observe its server is the server's (PaneVisibility.issue).
   issue(session: SessionId): string {
     const want = this.desired.get(session);
     if (want === undefined) return "";
     if (want.kind === "refuse") return want.reason;
-    const lost = this.servers.loss(want.pane.socket);
-    // [LAW:single-enforcer] A bar shows what the person at it can act on; the
-    // host's defect in reading the server is its log's alone.
-    if (lost && lost.kind !== "defect")
-      return `The host cannot observe this tmux server: ${lost.reason}`;
     return this.inputIssues.get(session) || this.said.get(session) || "";
   }
 

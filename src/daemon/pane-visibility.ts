@@ -338,8 +338,15 @@ export class PaneVisibility {
     private readonly clock: Pick<Timekeeper, "after" | "monotonic">,
   ) {}
 
-  loss(socket: string): ObservationLoss | undefined {
-    return this.losses.get(socket);
+  // Why the host cannot observe the server, as the bar of every session whose
+  // lane needs the observation says it; "" while it can.
+  // [LAW:single-enforcer] A bar shows what the person at it can act on; the
+  // host's defect in reading the server is its log's alone.
+  issue(socket: string): string {
+    const lost = this.losses.get(socket);
+    return lost && lost.kind !== "defect"
+      ? `The host cannot observe this tmux server: ${lost.reason}`
+      : "";
   }
 
   // The panes of the server's last read, while it is heard.

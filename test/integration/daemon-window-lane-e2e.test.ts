@@ -13,6 +13,7 @@ import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../src/host";
 import { tmuxCall } from "../helpers/tmux-guard";
 import { render, renderBody } from "../helpers/daemon-e2e";
+import { readDiagnostics } from "../helpers/diagnostics-viewer";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../helpers/test-end";
@@ -110,10 +111,86 @@ test("new sessions and alternating pane targets share a single observer without 
     snapshot(panels);
     await speak();
     await log(`window sid="${sid}" ready`);
+    // The window's bar says why the host cannot observe its server, in the
+    // words every lane that needs the server uses.
     events.lost({ kind: "failed", reason: "server exited" });
-    await log(
-      `window sid="${sid}" The host cannot observe this tmux server: server exited`,
+    const lost = "The host cannot observe this tmux server: server exited";
+    await eventually(
+      async () => (await messagesOf(daemon!, sid, projectDir, config)).includes(`⚠ ${lost}`),
+      "the window's bar says the server is lost",
     );
+  } finally {
+    await daemon?.stop();
+  }
+});
+
+// Every message a session's bar offers through its viewer, each led by its
+// level's glyph.
+async function messagesOf(
+  daemon: InWorkerDaemon,
+  session: string,
+  projectDir: string,
+  config: string,
+  pane = "%7",
+): Promise<string[]> {
+  const hints = { tmux: { socket, pane, server: 9, truecolor: null } };
+  const args = ["cc-candybar", "--config", config];
+  const bar = await render(daemon, session, projectDir, hints, args);
+  const pages = await readDiagnostics(daemon, session, projectDir, bar, hints, args);
+  return pages.map(({ text }) => text);
+}
+
+test("a tmux pane bar on a server the host cannot observe says why; a session whose lane needs no observation says nothing", async () => {
+  const isolated = prepareIsolatedDaemonEnv("ccb-pane-loss");
+  const projectDir = testDir("ccb-pane-loss-");
+  let daemon: InWorkerDaemon | undefined;
+  try {
+    const configOf = (renderer: string) => {
+      const file = path.join(projectDir, `${renderer}.json5`);
+      writeFileSync(
+        file,
+        `{ globals: { renderer: "${renderer}" }, segments: { mark: { template: 'mark' } }, root: { h: ['mark'] } }`,
+      );
+      return file;
+    };
+    const tmuxConfig = configOf("tmux");
+    const nativeConfig = configOf("native");
+    const observed = new Map<string, Events>();
+    const clock = daemonClock();
+    const { launcher } = scriptedPrograms(clock);
+    daemon = startDaemon(isolated.env, {
+      clock,
+      nativeWindowSupported: true,
+      tmuxObserver: () => ({
+        ...noTmuxReads,
+        observe(socket, _format, events) {
+          observed.set(socket, events);
+          return { readEarly() {}, close() {} };
+        },
+      }),
+      launcher,
+    });
+    const paneSession = "pane-lane";
+    const nativeSession = "native-lane";
+    await messagesOf(daemon, paneSession, projectDir, tmuxConfig);
+    await eventually(
+      () => observed.has(socket),
+      "the pane lane's server observed",
+    );
+    observed.get(socket)!.lost({
+      kind: "failed",
+      reason: "tmux listed no clients: candybar needs tmux 3.4 or later",
+    });
+    const lost =
+      "The host cannot observe this tmux server: tmux listed no clients: candybar needs tmux 3.4 or later";
+    await eventually(
+      async () =>
+        (await messagesOf(daemon!, paneSession, projectDir, tmuxConfig)).includes(`⚠ ${lost}`),
+      "the pane bar says why its server cannot be observed",
+    );
+    expect(
+      await messagesOf(daemon, nativeSession, projectDir, nativeConfig, "%8"),
+    ).not.toContainEqual(expect.stringContaining("cannot observe"));
   } finally {
     await daemon?.stop();
   }

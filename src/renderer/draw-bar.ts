@@ -813,6 +813,9 @@ export function drawRender(
     ...(document.displays.windowIssue !== ""
       ? [alone({ kind: "window", message: document.displays.windowIssue })]
       : []),
+    ...(document.displays.tmuxIssue !== ""
+      ? [alone({ kind: "tmux", message: document.displays.tmuxIssue })]
+      : []),
     ...daemon.fileEvents.map(alone),
     ...(daemon.launcher === null ? [] : [alone(daemon.launcher)]),
     ...daemon.unsaved.map(
@@ -1376,9 +1379,10 @@ const sessionConfigName = (session: SessionId): string =>
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
 // turn not stamped (`facts`); what keeps the session's tmux window from being
-// followed (`window`); a field the daemon started this renderer with that its
-// build lacks (`unknown-boot`); and a kind of source the daemon has no read
-// for (`unknown-read`).
+// followed (`window`); why the host cannot observe the tmux server the
+// session's lane needs (`tmux`); a field the daemon started this renderer with
+// that its build lacks (`unknown-boot`); and a kind of source the daemon has
+// no read for (`unknown-read`).
 interface MessageWarning {
   readonly kind:
     | "feed-lag"
@@ -1386,6 +1390,7 @@ interface MessageWarning {
     | "config-watch"
     | "facts"
     | "window"
+    | "tmux"
     | "session-config"
     | "unknown-boot"
     | "unknown-read";
