@@ -1,7 +1,9 @@
+import { MotionError, signal } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
+import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
-import { free, grab, hold, solid, spring, targets, type Rule } from "../../packages/motion/src/rules";
+import { follow, free, grab, hold, solid, spring, targets, type Rule } from "../../packages/motion/src/rules";
 import { point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -14,17 +16,54 @@ afterAll(() => {
   jest.useRealTimers();
 });
 
-type Key = "left" | "right" | "vane";
 function box(x: number, y: number, w: number, h = 18): Bounds {
   return { originPx: [x, y], sizePx: [w, h], triangles: rectangle(0, 0, w, h) };
 }
-const sheets = { left: box(0, 0, 24), right: box(72, 0, 24), vane: box(0, 60, 96) };
-function fit(layout: Partial<Record<Key, Bounds>>): MaterialFit<Key, Bounds> {
+function fit<K extends string>(layout: Partial<Record<K, Bounds>>): MaterialFit<K, Bounds> {
   return {
     kind: "refit",
-    members: new Map(Object.entries(layout).map(([key, sheet]) => [key as Key, { status: "fitted", sheet }] as const)),
+    members: new Map(Object.entries(layout).map(([key, sheet]) => [key as K, { status: "fitted", sheet: sheet as Bounds }] as const)),
   };
 }
+
+// [LAW:behavior-not-structure] Rules reach the solver through the world's
+// own groups, so each installation and selector owns what it chose.
+function rig<K extends string>() {
+  let now = 0;
+  const solver = new Dynamics<K>();
+  atTestEnd("the motion solver", () => solver.dispose());
+  const faults: MotionError[] = [];
+  const changes: boolean[] = [];
+  const rules = groups<K>({
+    apply: ({ claims }) => solver.configure(now, claims),
+    published: (changed) => void changes.push(changed),
+    fault: (_, error) => void faults.push(error),
+    deliver: () => () => {},
+  });
+  atTestEnd("the live inputs", rules.dispose);
+  return {
+    solver,
+    rules,
+    faults,
+    changes,
+    at(ms: number) {
+      now = ms;
+    },
+    fit(layout: Partial<Record<K, Bounds>>) {
+      solver.fit(now, fit(layout));
+    },
+    sample(ms: number, mode: "display" | "explicit" = "explicit") {
+      now = ms;
+      return solver.sample(ms, mode).observation;
+    },
+    settle(until: number) {
+      for (let t = now + 100; t <= until; t += 100) solver.sample((now = t));
+    },
+  };
+}
+
+type Key = "left" | "right" | "vane";
+const sheets = { left: box(0, 0, 24), right: box(72, 0, 24), vane: box(0, 60, 96) };
 
 // Each damped spring carries half the vane's 17 mN weight about 8 px
 // beyond its 50 mm rest length.
@@ -32,19 +71,20 @@ const settings = { stiffness: 1, damping: 0.05, length: 0.05 };
 const base: Rule<Key>[] = [hold("left"), hold("right"), free("vane")];
 const a = spring<Key>({ key: "left", at: point(0.5, 0.5) }, { key: "vane", at: point(0.125, 0.5) }, settings);
 const b = spring<Key>({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.875, 0.5) }, settings);
+const vaneOf = (pieces: ReadonlyArray<{ key: string }>) => pieces.find(p => p.key === "vane") as (typeof pieces)[number] & {
+  centre: [number, number]; velocity: [number, number]; angle: number; spin: number;
+};
 
-// [LAW:behavior-not-structure] Each connection is its own rule group, as
-// two `select` calls would install them.
+// One installation per connection, as two `use` calls make them.
 function hung(...connections: Rule<Key>[]) {
-  const world = new Dynamics<Key>();
-  atTestEnd("the motion solver", () => world.dispose());
-  world.configure(0, resolve([base, ...connections.map(c => [c])]));
-  world.fit(0, fit(sheets));
-  for (let t = 100; t <= 3000; t += 100) world.sample(t);
-  return world;
+  const world = rig<Key>();
+  world.rules.use(...base);
+  const installed = connections.map(c => world.rules.use(c));
+  world.fit(sheets);
+  world.settle(3000);
+  return { ...world, installed };
 }
-const vane = (world: Dynamics<Key>, now: number, mode: "display" | "explicit" = "display") =>
-  world.sample(now, mode).observation.pieces.find(p => p.key === "vane")!;
+const vane = (world: ReturnType<typeof rig<Key>>, ms: number) => vaneOf(world.sample(ms).pieces);
 
 test("a connection names both of its ends", () => {
   expect(targets(a)).toEqual(["left", "vane"]);
@@ -52,7 +92,7 @@ test("a connection names both of its ends", () => {
 
 test("two connections bear a body until it falls silent", () => {
   const world = hung(a, b);
-  expect(world.moving).toBe(false);
+  expect(world.solver.moving).toBe(false);
   const rest = vane(world, 3100);
   expect(rest.velocity).toEqual([0, 0]);
   // Rapier sleeps the vane within a milliradian of level.
@@ -62,66 +102,317 @@ test("two connections bear a body until it falls silent", () => {
 });
 
 test.each([
-  ["right", [a], 1],
-  ["left", [b], -1],
-])("removing the %s connection takes only its own load away", (_, kept, turn) => {
+  ["right", 1, 1],
+  ["left", 0, -1],
+])("removing the %s connection takes only its own load away", (_, removed, turn) => {
   const world = hung(a, b);
-  world.configure(3000, resolve([base, ...kept.map(c => [c])]));
-  const swinging = vane(world, 3050, "explicit");
+  world.at(3000);
+  world.installed[removed]!();
+  const swinging = vane(world, 3050);
   expect(Math.sign(swinging.spin)).toBe(turn);
   // The remaining spring still bears the vane, so it falls slower than free.
   expect(swinging.velocity[1]).toBeGreaterThan(0);
   expect(swinging.velocity[1]).toBeLessThan(9.81 * 0.05 * 0.9);
 
   const loose = hung(a, b);
-  loose.configure(3000, resolve([base]));
-  expect(vane(loose, 3050, "explicit").velocity[1]).toBeCloseTo(9.81 * 0.05, 3);
+  loose.at(3000);
+  for (const stop of loose.installed) stop();
+  expect(vane(loose, 3050).velocity[1]).toBeCloseTo(9.81 * 0.05, 3);
 });
 
 test("a moving pin carries its end of the connection", () => {
   const world = hung(a, b);
-  world.fit(3000, fit({ ...sheets, left: box(-40, 0, 24) }));
-  const pulled = vane(world, 3200, "explicit");
+  world.at(3000);
+  world.fit({ ...sheets, left: box(-40, 0, 24) });
+  const pulled = vane(world, 3200);
   expect(pulled.velocity[0]).toBeLessThan(0);
   expect(pulled.spin).not.toBe(0);
 });
 
 test("an end that leaves the layout suspends its connection until it returns", () => {
   const world = hung(a, b);
-  world.fit(3000, fit({ left: sheets.left, vane: sheets.vane }));
-  const coasting = world.sample(3050, "explicit").observation.pieces;
+  world.at(3000);
+  world.fit({ left: sheets.left, vane: sheets.vane });
+  const coasting = world.sample(3050).pieces;
   expect(coasting.find(p => p.key === "right")!.status).toBe("retiring");
-  expect(Math.sign(coasting.find(p => p.key === "vane")!.spin)).toBe(1);
+  expect(Math.sign(vaneOf(coasting).spin)).toBe(1);
 
   // The control loses the same end at the same instant and never regains it.
   const gone = hung(a, b);
-  gone.fit(3000, fit({ left: sheets.left, vane: sheets.vane }));
-  expect(gone.sample(3050, "explicit").observation).toEqual(world.sample(3050, "explicit").observation);
-  world.fit(3050, fit(sheets));
-  gone.fit(3050, fit({ left: sheets.left, vane: sheets.vane }));
-  const returned = world.sample(3050).observation.pieces.find(p => p.key === "right")!;
+  gone.at(3000);
+  gone.fit({ left: sheets.left, vane: sheets.vane });
+  expect(gone.sample(3050)).toEqual(world.sample(3050));
+  world.fit(sheets);
+  gone.fit({ left: sheets.left, vane: sheets.vane });
+  const returned = world.sample(3050, "display").pieces.find(p => p.key === "right")!;
   expect(returned.status).toBe("fitted");
   // The returning end pulls again, so the vane's right side stops falling.
-  expect(vane(world, 3400, "explicit").angle).toBeLessThan(vane(gone, 3400, "explicit").angle);
+  expect(vane(world, 3400).angle).toBeLessThan(vane(gone, 3400).angle);
 });
 
-test("choosing an equal connection again changes nothing", () => {
-  const world = hung(a, b);
-  const before = world.sample(3000).observation;
-  const again = spring<Key>({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.875, 0.5) }, settings);
-  expect(world.configure(3000, resolve([base, [a], [again]]))).toBe(false);
-  expect(world.moving).toBe(false);
-  expect(world.sample(3000).observation).toEqual(before);
-  expect(() => resolve([base, [a], [b], [again]])).toThrow(/Duplicate connection between right and vane/);
+// A 20 px tag hangs 60 px below a 20 px hook from their centres.
+type Hanger = "hook" | "tag";
+const hook = box(0, 0, 20, 20), tag = box(0, 60, 20, 20);
+const centre = point(0.5, 0.5);
+const hanging = { stiffness: 1, damping: 0.05, length: 0.05 };
+const down = spring<Hanger>({ key: "hook", at: centre }, { key: "tag", at: centre }, hanging);
+const up = spring<Hanger>({ key: "tag", at: centre }, { key: "hook", at: centre }, hanging);
+function hanger(...connections: Rule<Hanger>[][]) {
+  const world = rig<Hanger>();
+  world.rules.use(free("tag"));
+  const installed = connections.map(rules => world.rules.use(...rules));
+  world.fit({ hook, tag });
+  world.settle(4000);
+  return { ...world, installed };
+}
+// The spring's stretch at rest, in metres.
+function stretch(world: ReturnType<typeof rig<Hanger>>, ms: number) {
+  const { pieces } = world.sample(ms);
+  return pieces.find(p => p.key === "tag")!.centre[1] - pieces.find(p => p.key === "hook")!.centre[1] - hanging.length;
+}
+
+// [LAW:behavior-not-structure] Independent owners may each join the same
+// two points. Both springs act, so the tag rests at half the stretch.
+test("independent installations of one pair both act, in either order of their ends", () => {
+  const single = stretch(hanger([down]), 4000);
+  expect(single).toBeGreaterThan(0.003);
+  for (const twin of [down, up]) {
+    const world = hanger([down], [twin]);
+    expect(world.faults).toEqual([]);
+    // Rapier sleeps each hanger within a tenth of a millimetre of balance.
+    expect(stretch(world, 4000)).toBeCloseTo(single / 2, 3);
+  }
+});
+
+test.each([
+  ["first", 0],
+  ["second", 1],
+])("removing the %s of two independent springs leaves the other loaded", (_, removed) => {
+  const single = stretch(hanger([down]), 4000);
+  const world = hanger([down], [up]);
+  world.at(4000);
+  world.installed[removed]!();
+  world.settle(8000);
+  expect(stretch(world, 8000)).toBeCloseTo(single, 3);
+  world.installed[1 - removed]!();
+  const falling = world.sample(8100).pieces.find(p => p.key === "tag")!;
+  expect(falling.velocity[1]).toBeCloseTo(9.81 * 0.1, 3);
+});
+
+test("one group refuses the same pair twice, in either order", () => {
+  const world = hanger([down]);
+  const before = world.sample(4000);
+  for (const twin of [down, up])
+    expect(() => world.rules.use(down, twin)).toThrow(/Duplicate connection between hook and tag/);
+  expect(world.rules.current().installed.size).toBe(2);
+  expect(world.sample(4000)).toEqual(before);
+});
+
+// [LAW:behavior-not-structure] An owner's equal choice made again is the
+// same spring, in either order and among reordered unrelated rules. It adds
+// no force, no wake, no new joint and no boundary in the solver's time.
+test("re-choosing an equal spring, reversed and reordered, leaves a sleeping hanger alone", () => {
+  function chosen(reselect: boolean) {
+    const world = rig<Hanger>();
+    world.rules.use(free("tag"));
+    const order = signal(0);
+    world.rules.select(order, n => (n === 0 ? [down, solid("tag", { friction: 0, restitution: 0 })] : [solid("tag", { friction: 0, restitution: 0 }), up]));
+    world.fit({ hook, tag });
+    world.settle(4000);
+    expect(world.solver.moving).toBe(false);
+    world.at(4000);
+    world.changes.length = 0;
+    if (reselect) order.set(1);
+    return world;
+  }
+  const control = chosen(false), world = chosen(true);
+  expect(world.faults).toEqual([]);
+  expect(world.changes).toEqual([false]);
+  expect(world.solver.moving).toBe(false);
+  expect(world.sample(4000)).toEqual(control.sample(4000));
+  // A kick after the re-choice meets the same spring as the control's.
+  for (const w of [world, control]) {
+    w.at(4010);
+    w.solver.push(4010, ["tag"], [0, 0.0002] as never);
+  }
+  expect(world.sample(4200)).toEqual(control.sample(4200));
+});
+
+test("an owner's stiffness change under load acts from that instant and keeps the pose and momentum", () => {
+  function swinging(stiffened: "left" | "right" | "neither") {
+    const left = signal(1), right = signal(1);
+    const world = rig<Key>();
+    world.rules.use(...base);
+    world.rules.use(spring<Key>({ key: "left", at: point(0.5, 0.5) }, { key: "vane", at: point(0.125, 0.5) }, { ...settings, stiffness: left }));
+    world.rules.use(spring<Key>({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.875, 0.5) }, { ...settings, stiffness: right }));
+    world.fit(sheets);
+    world.settle(3000);
+    world.fit({ ...sheets, left: box(-40, 0, 24) });
+    world.sample(3100);
+    world.at(3100);
+    if (stiffened === "left") left.set(3);
+    if (stiffened === "right") right.set(3);
+    return world;
+  }
+  const control = swinging("neither"), left = swinging("left"), right = swinging("right");
+  expect(left.faults).toEqual([]);
+  // The change takes effect at its instant, without moving anything.
+  expect(left.sample(3100)).toEqual(control.sample(3100));
+  expect(right.sample(3100)).toEqual(control.sample(3100));
+  // Each owner's change is its own spring's, so the two differ afterwards.
+  const [l, r, c] = [left, right, control].map(w => vane(w, 3200));
+  expect(l!.centre).not.toEqual(c!.centre);
+  expect(r!.centre).not.toEqual(c!.centre);
+  expect(l!.centre).not.toEqual(r!.centre);
+});
+
+test("a spring with both ends on one rigid piece is kept but exerts no net load", () => {
+  const internal = spring<Key>({ key: "vane", at: point(0.1, 0.5) }, { key: "vane", at: point(0.9, 0.5) }, settings);
+  const world = rig<Key>(), control = rig<Key>();
+  for (const w of [world, control]) w.rules.use(...base);
+  world.rules.use(internal);
+  for (const w of [world, control]) w.fit(sheets);
+  expect(world.sample(200)).toEqual(control.sample(200));
+  const [installed] = [...world.solver.attachments().values()].map(owned => [...owned.values()]);
+  expect(installed!.map(ends => ends.map(end => end.on?.interval))).toEqual([[[0, 1], [0, 1]]]);
+});
+
+test("a caller's later change to its anchors cannot retarget an installed spring", () => {
+  const lower = { key: "tag" as Hanger, at: centre };
+  const mutable = spring<Hanger>({ key: "hook", at: centre }, lower, hanging);
+  lower.key = "hook";
+  lower.at = point(0.1, 0.1);
+  expect(targets(mutable)).toEqual(["hook", "tag"]);
+  const world = hanger([mutable]), control = hanger([down]);
+  for (const w of [world, control]) {
+    w.at(4000);
+    w.fit({ hook: box(10, 0, 20, 20), tag });
+  }
+  expect(world.sample(4300)).toEqual(control.sample(4300));
+});
+
+// [LAW:behavior-not-structure] A change refused for a point that misses
+// measured material leaves the held grip, the solver's time and its joints
+// exactly as a world that never proposed it.
+test("a refused spring keeps the pointer's grip and the next step", () => {
+  type Part = "job" | "sheet";
+  const halfSheet = { ...box(0, 60, 96), triangles: rectangle(0, 0, 48, 18) };
+  const missing = spring<Part>({ key: "job", at: centre }, { key: "sheet", at: point(0.8, 0.5) }, hanging);
+  function pulled(propose: boolean) {
+    const world = rig<Part>();
+    world.rules.use(follow("job"));
+    const mode = signal("grab");
+    world.rules.select(mode, m => (m === "grab" ? [grab("job")] : [missing]));
+    world.fit({ job: box(0, 0, 48), sheet: halfSheet });
+    const hand = world.solver.pick({ key: "job", portion: 0, at: [24, 9] })!;
+    hand.move(0, [0.03, 0.02]);
+    world.at(4);
+    if (propose) mode.set("spring");
+    return { world, hand };
+  }
+  const control = pulled(false), live = pulled(true);
+  expect(live.world.faults.map(f => String(f.cause))).toEqual([expect.stringMatching(/misses the material of sheet/)]);
+  expect(live.hand.valid).toBe(true);
+  expect(live.world.sample(10)).toEqual(control.world.sample(10));
+  for (const { world, hand } of [live, control]) {
+    world.at(12);
+    expect(hand.move(12, [0.04, 0.03])).toBe(true);
+  }
+  expect(live.world.sample(60)).toEqual(control.world.sample(60));
+});
+
+// [LAW:types-are-the-program] A valid refit can take the material from
+// under an installed point. That connection alone suspends, and acts once
+// more when its support returns.
+test("a refit that removes material under a point suspends that connection until the material returns", () => {
+  const at80 = spring<Key>({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.8, 0.5) }, settings);
+  const half = { ...sheets.vane, triangles: rectangle(0, 0, 48, 18) };
+  // The control removes the connection while the vane is half, and
+  // installs it afresh once the whole vane returns.
+  function hanging(suspend: boolean) {
+    const world = rig<Key>();
+    world.rules.use(...base);
+    world.rules.use(a);
+    const right = world.rules.use(at80);
+    world.fit(sheets);
+    world.settle(3000);
+    world.at(3000);
+    if (!suspend) right();
+    world.fit({ ...sheets, vane: half });
+    return world;
+  }
+  const world = hanging(true), control = hanging(false), gone = hanging(false);
+  expect(world.faults).toEqual([]);
+  const ends = () => [...world.solver.attachments().values()].map(owned => [...owned.values()][0]!.map(end => end.on?.interval));
+  expect(ends()).toEqual([[[0, 1], [0, 1]], [[0, 1], undefined]]);
+  // Only the left spring holds the half vane now, so it swings down on the right.
+  const swinging = vane(world, 3100);
+  expect(swinging).toEqual(vane(control, 3100));
+  expect(swinging.spin).toBeGreaterThan(0);
+  expect(swinging.velocity[1]).toBeGreaterThan(0);
+
+  for (const w of [world, control, gone]) w.fit(sheets);
+  control.rules.use(at80);
+  expect(ends()).toEqual([[[0, 1], [0, 1]], [[0, 1], [0, 1]]]);
+  // One joint returns: the suspended spring acts exactly as a fresh one.
+  expect(world.sample(3600)).toEqual(control.sample(3600));
+  expect(vane(world, 3600)).not.toEqual(vane(gone, 3600));
+});
+
+test("a spring installed before its material's first fit waits through a fit that misses its point", () => {
+  const at80 = spring<Key>({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.8, 0.5) }, settings);
+  const world = rig<Key>();
+  world.rules.use(...base);
+  world.rules.use(at80);
+  world.fit({ ...sheets, vane: { ...sheets.vane, triangles: rectangle(0, 0, 48, 18) } });
+  expect(world.faults).toEqual([]);
+  expect(vaneOf(world.sample(100).pieces).velocity[1]).toBeCloseTo(9.81 * 0.1, 3);
 });
 
 test("a connection point off the material is refused", () => {
   const world = hung(a);
   const halfVane = { ...sheets.vane, triangles: rectangle(0, 0, 48, 18) };
-  world.fit(3000, fit({ ...sheets, vane: halfVane }));
-  const before = world.sample(3000).observation.pieces;
-  expect(() => world.configure(3000, resolve([base, [a], [b]]))).toThrow(/misses the material of vane/);
-  expect(world.sample(3000).observation.pieces).toEqual(before);
+  world.at(3000);
+  world.fit({ ...sheets, vane: halfVane });
+  const before = world.sample(3000).pieces;
+  expect(() => world.rules.use(b)).toThrow(/misses the material of vane/);
+  expect(world.sample(3000).pieces).toEqual(before);
+});
+
+// [LAW:behavior-not-structure] Moving a fixed anchor changes the load
+// through a joint whose points are reused. The partner must wake and the
+// world must ask for motion with no other input.
+test("refitting a fixed anchor wakes the body hanging from it", () => {
+  const anchor = box(0, 0, 20, 20);
+  const tied = spring<Hanger>({ key: "hook", at: centre }, { key: "tag", at: centre }, { stiffness: 2, damping: 0.05, length: 0.03 });
+  const world = rig<Hanger>();
+  world.rules.use(free("tag"), tied);
+  world.fit({ hook: anchor, tag: box(0, 30, 20, 20) });
+  world.settle(6000);
+  expect(world.solver.moving).toBe(false);
+  world.at(6000);
+  // An ink-only refit changes no load.
+  world.fit({ hook: anchor, tag: box(0, 30, 20, 20) });
+  expect(world.solver.moving).toBe(false);
+  world.fit({ hook: box(100, 0, 20, 20), tag: box(0, 30, 20, 20) });
+  expect(world.solver.moving).toBe(true);
+  const tagAt = (ms: number) => world.sample(ms).pieces.find(p => p.key === "tag")!;
+  expect(tagAt(6100).velocity[0]).toBeGreaterThan(0);
+  // The spring damps only along its length, so the tag swings about the
+  // hook's new centre at 110 mm, losing speed as it goes.
+  const swing = (from: number) => {
+    const xs: number[] = [], speeds: number[] = [];
+    for (let t = from; t < from + 3000; t += 100) {
+      const { centre, velocity } = tagAt(t);
+      xs.push(centre[0]);
+      speeds.push(Math.abs(velocity[0]));
+    }
+    return { mean: xs.reduce((sum, x) => sum + x) / xs.length, fastest: Math.max(...speeds) };
+  };
+  const early = swing(9000), late = swing(60000);
+  expect(early.mean).toBeCloseTo(0.11, 2);
+  expect(late.mean).toBeCloseTo(0.11, 2);
+  expect(late.fastest).toBeLessThan(early.fastest);
 });
 
 // [LAW:behavior-not-structure] A spring to a resting pin, with the grip's
@@ -135,7 +426,7 @@ test("a spring to a resting pin strikes a wall exactly as a grip does", () => {
     const solver = new Dynamics<Part>();
     atTestEnd("the motion solver", () => solver.dispose());
     solver.configure(0, resolve([[free("job"), solid("job", surface), solid("wall", surface), ...rules]]));
-    solver.fit(0, { kind: "refit", members: new Map(Object.entries(layout).map(([k, s]) => [k as Part, { status: "fitted", sheet: s }] as const)) });
+    solver.fit(0, fit(layout));
     return solver;
   }
   const gripped = world([grab("job")], { job, wall });
@@ -160,8 +451,13 @@ test("a spring to a resting pin strikes a wall exactly as a grip does", () => {
 });
 
 test("a restored checkpoint continues both connections exactly", () => {
+  const A = [a], B = [b];
   function swing() {
-    const world = hung(a, b);
+    const world = new Dynamics<Key>();
+    atTestEnd("the motion solver", () => world.dispose());
+    world.configure(0, resolve([base, A, B]));
+    world.fit(0, fit(sheets));
+    for (let t = 100; t <= 3000; t += 100) world.sample(t);
     world.fit(3000, fit({ ...sheets, left: box(-40, 0, 24) }));
     world.sample(3100, "explicit");
     return world;
@@ -172,7 +468,7 @@ test("a restored checkpoint continues both connections exactly", () => {
   atTestEnd("the restored solver", () => restored.dispose());
   expect(restored.sample(5100).observation).toEqual(control.sample(3100).observation);
   expect(restored.sample(5250, "explicit").observation).toEqual(control.sample(3250, "explicit").observation);
-  restored.configure(5250, resolve([base, [a]]));
-  control.configure(3250, resolve([base, [a]]));
+  restored.configure(5250, resolve([base, A]));
+  control.configure(3250, resolve([base, A]));
   expect(restored.sample(5400, "explicit").observation).toEqual(control.sample(3400, "explicit").observation);
 });

@@ -31,9 +31,12 @@ import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { redistribute } from "./matter.js";
 import {
   RuleConflict,
+  sameSettings,
   type Anchor,
   type Claims,
+  type Connections,
   type Drive,
+  type Owner,
   type Spring,
 } from "./rules.js";
 import { tetherAcceleration, type Tether } from "./tether.js";
@@ -74,23 +77,6 @@ export interface MaterialSample<K, S extends Bounds> {
   readonly key: K;
   readonly sheet: S;
   readonly fragments: Array<Fragment<K>>;
-}
-
-function sameConnections<K>(
-  a: Claims<K>["connections"],
-  b: Claims<K>["connections"],
-) {
-  if (a.size !== b.size) return false;
-  for (const [rule, s] of a) {
-    const t = b.get(rule);
-    if (
-      t?.stiffness !== s.stiffness ||
-      t.damping !== s.damping ||
-      t.length !== s.length
-    )
-      return false;
-  }
-  return true;
 }
 
 function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
@@ -411,6 +397,9 @@ class Portion {
     else {
       this.solid?.wakeNeighbors();
       this.seat();
+      // [LAW:one-source-of-truth] Moving a fixed anchor changes the load of
+      // every connection on it, though the joint and its points are reused.
+      for (const link of this.links) link.wake();
     }
   }
 
@@ -622,24 +611,62 @@ class Portion {
 /** A connection as one of its bodies sees it. */
 interface Tie {
   tether(portion: Portion): Tether;
+  /** A changed attachment changes the load on every body it joins. */
+  wake(): void;
   detach(): void;
 }
 
 interface End<K> {
   readonly key: K;
+  readonly admission: symbol;
   readonly portion: Portion;
   readonly local: Vec;
 }
 type Ends<K> = readonly [End<K>, End<K>];
 
+// [LAW:types-are-the-program] Where one declared end of a connection lies.
+// Unmeasured, coasting and expired material awaits. Measured material with
+// nothing under the point misses it. Only an attached end can bear a joint.
+type Reach<K> =
+  | { readonly kind: "attached"; readonly end: End<K> }
+  | { readonly kind: "awaiting" | "missing" };
+
+interface Planned<K> {
+  readonly owner: Owner;
+  readonly pair: string;
+  readonly spring: Spring<K>;
+  readonly reach: readonly [Reach<K>, Reach<K>];
+}
+
+/** One end of an installed connection, and the piece it acts on. */
+export interface Attachment<K> {
+  readonly key: K;
+  readonly at: ControlPoint;
+  /** Absent while the end awaits material or its point misses it. */
+  readonly on:
+    | { readonly admission: symbol; readonly interval: Vec }
+    | undefined;
+}
+export type Attachments<K> = ReadonlyMap<
+  Owner,
+  ReadonlyMap<string, readonly [Attachment<K>, Attachment<K>]>
+>;
+
 interface SavedLink<K> {
+  readonly owner: Owner;
+  readonly pair: string;
   readonly handle: number;
   readonly spring: Spring<K>;
-  readonly ends: ReadonlyArray<{ key: K; portion: number; local: Vec }>;
+  readonly ends: ReadonlyArray<{
+    key: K;
+    admission: symbol;
+    portion: number;
+    local: Vec;
+  }>;
 }
 
 // [LAW:types-are-the-program] A connection's joint exists exactly while its
-// rule is installed and both ends lie on attached material. Rapier owns the
+// rule is installed and its ends lie on two attached pieces. Rapier owns the
 // joint; each body sums it into its own loads.
 class Link<K> implements Tie {
   constructor(
@@ -652,7 +679,7 @@ class Link<K> implements Tie {
   }
 
   // Rapier's deferred joint wake would leave the frame scheduler idle.
-  private wake() {
+  wake() {
     for (const { portion } of this.ends) portion.wakeUp();
   }
 
@@ -677,12 +704,18 @@ class Link<K> implements Tie {
     return link;
   }
 
-  matches(spring: Spring<K>, ends: Ends<K>) {
-    const { stiffness, damping, length } = this.spring;
+  /** Whether the joint is still in the solver, so it can still act. */
+  get attached() {
+    return this.ends[0].portion.links.has(this);
+  }
+
+  // [LAW:one-source-of-truth] A joint is reusable when it still joins the
+  // same points of the same pieces and its settings are equal. Rapier cannot
+  // retune a spring joint, so other settings need a new one.
+  reusable(spring: Spring<K>, ends: Ends<K>) {
     return (
-      spring.stiffness === stiffness &&
-      spring.damping === damping &&
-      spring.length === length &&
+      this.attached &&
+      sameSettings(this.spring, spring) &&
       ends.every(({ portion, local }, i) => {
         const mine = this.ends[i]!;
         return (
@@ -717,12 +750,15 @@ class Link<K> implements Tie {
     this.wake();
   }
 
-  capture(): SavedLink<K> {
+  capture(owner: Owner, pair: string): SavedLink<K> {
     return {
+      owner,
+      pair,
       handle: this.joint.handle,
       spring: this.spring,
-      ends: this.ends.map(({ key, portion, local }) => ({
+      ends: this.ends.map(({ key, admission, portion, local }) => ({
         key,
+        admission,
         portion: portion.interval[0],
         local,
       })),
@@ -775,7 +811,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     materials: new Map(),
     connections: new Map(),
   };
-  private links = new Map<string, Link<K>>();
+  private links = new Map<Owner, Map<string, Link<K>>>();
   private pauses = 0;
 
   constructor(saved?: {
@@ -814,10 +850,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       pending: this.solids.contacts.capture(),
       exchanges: this.exchanges.slice(),
     };
-    const links = Array.from(
-      this.links,
-      ([id, link]) => [id, link.capture()] as const,
-    );
+    const links = Array.from(this.links, ([owner, owned]) =>
+      Array.from(owned, ([pair, link]) => link.capture(owner, pair)),
+    ).flat();
     const { drives, grabs, materials, solids, connections } = this.claims;
     const {
       date,
@@ -845,7 +880,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.omitted = omitted;
           next.pauses = pauses;
           for (const [key, entry] of entries) next.reconnect(key, entry);
-          for (const [id, link] of links) next.relink(id, link);
+          for (const link of links) next.relink(link);
           return next;
         } catch (error) {
           next.dispose();
@@ -925,80 +960,141 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           ),
         );
     }
+    // [LAW:no-ambient-temporal-coupling] Resolve every connection before
+    // any physical effect. A refused change keeps its grips, time and joints.
+    const plan = this.plan(next.connections);
+    for (const { owner, pair, spring, reach } of plan)
+      for (const [i, end] of reach.entries())
+        if (
+          end.kind === "missing" &&
+          !this.claims.connections.get(owner)?.has(pair)
+        ) {
+          const { key } = spring.ends[i]!;
+          throw new RuleConflict(
+            String(key),
+            `A connection point misses the material of ${key}`,
+          );
+        }
+    const joints = this.joints(plan);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
     // [LAW:no-ambient-temporal-coupling] A connection is a physical input:
     // the old joints act up to this instant, as a changed drive does.
-    const relinked = !sameConnections(
-      this.claims.connections,
-      next.connections,
-    );
-    const physical = changed.length > 0 || relinked;
-    // A connection point that misses its material refuses the whole change.
-    // Known issue: withdraw() above has already released the pointer's grips
-    // and advanced the solver, so a refused change still drops a held grip
-    // while the claims keep the grab.
-    const plan = this.plan(next.connections);
+    const physical = changed.length > 0 || this.relinks(joints);
     if (physical && !released) this.change(now);
     for (const apply of changed) apply();
     this.claims = next;
-    this.connect(plan);
+    this.connect(joints);
     return released || driveChanged || (physical && this.moving);
   }
 
   // [LAW:parse-dont-validate] A connection point on attached material must
   // land on it, as a strike must. Unmeasured or coasting material answers
   // no end, which suspends the connection until it returns.
-  private endpoint({ key, at }: Anchor<K>): End<K> | undefined {
+  private endpoint({ key, at }: Anchor<K>): Reach<K> {
     const entry = this.entries.get(key);
-    if (entry?.status !== "fitted" && entry?.status !== "clipped") return;
+    if (entry?.status !== "fitted" && entry?.status !== "clipped")
+      return { kind: "awaiting" };
     const { sizePx } = entry.sheet;
     const point = pointPx(at, sizePx);
     // A later piece has greater depth when two faces share a cut edge.
     const portion = entry.portions.findLast((p) => p.covers(point));
-    if (!portion)
-      throw new MotionError(`A connection point misses the material of ${key}`);
-    return { key, portion, local: portion.local(point, sizePx) };
+    if (!portion) return { kind: "missing" };
+    const local = portion.local(point, sizePx);
+    const { admission } = entry;
+    return { kind: "attached", end: { key, admission, portion, local } };
   }
 
-  private plan(connections: Claims<K>["connections"]) {
-    return Array.from(connections, ([id, spring]) => {
-      const [a, b] = spring.ends.map((end) => this.endpoint(end));
-      return { id, spring, ends: a && b && ([a, b] as const) };
-    });
+  private plan(connections: Connections<K>): Array<Planned<K>> {
+    return Array.from(connections, ([owner, owned]) =>
+      Array.from(owned, ([pair, spring]) => {
+        const [a, b] = spring.ends;
+        const reach = [this.endpoint(a), this.endpoint(b)] as const;
+        return { owner, pair, spring, reach };
+      }),
+    ).flat();
   }
 
   // [LAW:dataflow-not-control-flow] The joints follow from the installed
   // connections and the attached material, whatever changed either. Both
   // ends on one rigid piece exert only internal force, so need no joint.
-  private connect(plan = this.plan(this.claims.connections)) {
-    const next = new Map<string, Link<K>>();
-    for (const { id, spring, ends } of plan) {
-      if (!ends || ends[0].portion === ends[1].portion) continue;
-      const prior = this.links.get(id);
-      next.set(
-        id,
-        prior?.matches(spring, ends)
-          ? prior
-          : Link.join(this.solver, spring, ends),
-      );
+  private joints(plan: ReadonlyArray<Planned<K>>) {
+    const joints: Array<Planned<K> & { ends: Ends<K> }> = [];
+    for (const entry of plan) {
+      const [a, b] = entry.reach;
+      if (a.kind !== "attached" || b.kind !== "attached") continue;
+      if (a.end.portion !== b.end.portion)
+        joints.push({ ...entry, ends: [a.end, b.end] });
     }
-    for (const [id, link] of this.links)
-      if (next.get(id) !== link) link.detach();
+    return joints;
+  }
+
+  private relinks(joints: ReturnType<typeof this.joints>) {
+    let kept = 0;
+    for (const { owner, pair, spring, ends } of joints) {
+      if (!this.links.get(owner)?.get(pair)?.reusable(spring, ends))
+        return true;
+      kept++;
+    }
+    let live = 0;
+    for (const owned of this.links.values())
+      for (const link of owned.values()) if (link.attached) live++;
+    return live !== kept;
+  }
+
+  private connect(joints = this.joints(this.plan(this.claims.connections))) {
+    const next = new Map<Owner, Map<string, Link<K>>>();
+    for (const { owner, pair, spring, ends } of joints) {
+      const prior = this.links.get(owner)?.get(pair);
+      const link = prior?.reusable(spring, ends)
+        ? prior
+        : Link.join(this.solver, spring, ends);
+      next.set(owner, (next.get(owner) ?? new Map()).set(pair, link));
+    }
+    for (const [owner, owned] of this.links)
+      for (const [pair, link] of owned)
+        if (next.get(owner)?.get(pair) !== link) link.detach();
     this.links = next;
   }
 
-  private relink(id: string, { handle, spring, ends }: SavedLink<K>) {
-    const [a, b] = ends.map(({ key, portion, local }) => {
+  /** Where each installed connection's ends lie, from the same resolution
+   * that binds its joint. */
+  attachments(): Attachments<K> {
+    const all = new Map<
+      Owner,
+      Map<string, readonly [Attachment<K>, Attachment<K>]>
+    >();
+    for (const { owner, pair, spring, reach } of this.plan(
+      this.claims.connections,
+    )) {
+      const [a, b] = reach.map((end, i): Attachment<K> => {
+        const { key, at } = spring.ends[i]!;
+        const on =
+          end.kind === "attached"
+            ? {
+                admission: end.end.admission,
+                interval: [...end.end.portion.interval] as Vec,
+              }
+            : undefined;
+        return { key, at, on };
+      });
+      all.set(owner, (all.get(owner) ?? new Map()).set(pair, [a!, b!]));
+    }
+    return all;
+  }
+
+  private relink({ owner, pair, handle, spring, ends }: SavedLink<K>) {
+    const [a, b] = ends.map(({ key, admission, portion, local }) => {
       const entry = this.entries.get(key);
       const found =
         entry?.status === "fitted" || entry?.status === "clipped"
           ? entry.portions.find((p) => p.interval[0] === portion)
           : undefined;
       if (!found) throw new MotionError(`A saved connection lost ${key}`);
-      return { key, portion: found, local };
+      return { key, admission, portion: found, local };
     });
     const joint = this.solver.getImpulseJoint(handle);
-    this.links.set(id, new Link(this.solver, spring, [a!, b!], joint));
+    const link = new Link(this.solver, spring, [a!, b!], joint);
+    this.links.set(owner, (this.links.get(owner) ?? new Map()).set(pair, link));
   }
 
   private grabbable(key: K, portion: number) {
@@ -1363,10 +1459,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const pending = this.exchanges.length;
     try {
       for (const change of changes) change();
-      // Known issue: a refit that moves a connection point off its material
-      // throws here, after the new material is installed. The host then
-      // discards every control and fails the world. Undo replay of such a
-      // refit throws a plain MotionError rather than a HistoryConflict.
+      // [LAW:types-are-the-program] A valid refit can take the material from
+      // under an installed point. That connection alone suspends, as an end
+      // awaiting its fit does, and acts again once its support returns.
       this.connect();
     } catch (error) {
       this.exchanges.length = pending;
