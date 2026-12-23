@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1259",
+      "ref": "refs/pull/1259/merge",
+      "sha": "bd3473c155dfe1215908f898ed4e7221cfcaa86c",
+      "timestamp": "2026-12-23T00:13:00.673Z",
+      "commits": [
+        {
+          "sha": "bd3473c155dfe1215908f898ed4e7221cfcaa86c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:11:29-07:00",
+          "message": "Merge afe522c68c74afe041ff65080633348f2b6ffac7 into 123c5524c4f309e2638fbd32ee3410c5ebdad901\n"
+        },
+        {
+          "sha": "afe522c68c74afe041ff65080633348f2b6ffac7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:11:13-07:00",
+          "message": "refactor(motion): give each world one route per stream\n"
+        },
+        {
+          "sha": "c407230a1ce3eb151128595e9bed7bf4911855bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:09:31-07:00",
+          "message": "fix(motion): preserve physical time, contact prediction and host ownership through restore\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "123c5524c4f309e2638fbd32ee3410c5ebdad901",
