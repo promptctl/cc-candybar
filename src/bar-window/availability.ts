@@ -45,16 +45,19 @@ export type KeyboardAt =
   | { readonly kind: "at"; readonly clients: readonly Client[] }
   | { readonly kind: "none"; readonly why: string };
 
+// [LAW:parse-dont-validate] The wire spells the union flat, as its other
+// records do: clients and no reason, or a reason and no clients. Any other
+// pairing is a broken report, never a guessed answer.
 export function readKeyboardAt(event: Message): KeyboardAt {
   const { clients, why } = event;
   if (Array.isArray(clients) && typeof why === "string") {
     const read = clients.map(readClient);
-    if (read.every((client): client is Client => client !== null))
-      return read.length > 0
-        ? { kind: "at", clients: read }
-        : { kind: "none", why: why || "The helper named no reason" };
+    if (read.every((client): client is Client => client !== null)) {
+      if (read.length > 0 && why === "") return { kind: "at", clients: read };
+      if (read.length === 0 && why !== "") return { kind: "none", why };
+    }
   }
-  throw new Error("Invalid keyboard report");
+  throw new Error(`Invalid keyboard report: ${JSON.stringify(event)}`);
 }
 
 export function readAvailability(event: Message): Availability {

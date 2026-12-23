@@ -23,7 +23,7 @@ import type { PrintedRows } from "../render/printed-statusline.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { InstanceView } from "./claude-instances.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { ClientPanes } from "./pane-visibility.js";
+import { clientsOfServer, type ClientPanes } from "./pane-visibility.js";
 import { siteKey, type HeldSite } from "./print-sites.js";
 import type { Take } from "./statusline-takes.js";
 
@@ -152,14 +152,11 @@ function keyboardSite(inputs: CandidateInputs): HeldSite | NoneWhy {
     keyboard.clients.some((client) => client.pid === pid && client.tty === tty);
   const found = inputs.sites().filter((site) => {
     if (site.kind === "terminal") return has(site.pid, site.tty);
-    const typing = inputs.clientPanes(site.pane.socket);
-    return (
-      typing !== null &&
-      typing.server === site.pane.server &&
-      typing.clients.some(
-        (client) =>
-          client.pane === site.pane.pane && has(client.pid, client.tty),
-      )
+    return clientsOfServer(
+      inputs.clientPanes(site.pane.socket),
+      site.pane,
+    ).some(
+      (client) => client.pane === site.pane.pane && has(client.pid, client.tty),
     );
   });
   if (found.length > 1) return "evidence-conflicts";
@@ -257,10 +254,11 @@ function where(
 }
 
 // [LAW:effects-at-boundaries] The answer, from the facts alone.
-export const decide = (inputs: SelectionInputs): Selection => {
-  const candidate = who(inputs);
-  return candidate.kind === "none" ? candidate : where(candidate, inputs);
-};
+const answerFor = (candidate: Candidate, inputs: SelectionInputs): Selection =>
+  candidate.kind === "none" ? candidate : where(candidate, inputs);
+
+export const decide = (inputs: SelectionInputs): Selection =>
+  answerFor(who(inputs), inputs);
 
 // [LAW:one-source-of-truth] A session's panel: the selection's inset, or
 // hidden with the reason its own placement gives, or else why the bar is not
@@ -308,14 +306,20 @@ export class BarSelection {
   private readonly stopLogging: () => void;
 
   constructor(facts: () => SelectionFacts, log: DaemonLogger) {
-    this.answer = computed(() => decide({ ...facts(), placed: this.placed }), {
+    // [LAW:one-source-of-truth] One candidate, which both the answer and the
+    // binding read, so the session bound is the one the answer is about.
+    const known = computed(facts);
+    const candidate = computed(() => who(known.get()), {
       equals: compareStructural,
     });
+    this.answer = computed(
+      () => answerFor(candidate.get(), { ...known.get(), placed: this.placed }),
+      { equals: compareStructural },
+    );
     this.binding = computed(() => {
-      const known = facts();
-      const candidate = who(known);
-      return candidate.kind === "candidate" && known.follows(candidate.session)
-        ? candidate.session
+      const chosen = candidate.get();
+      return chosen.kind === "candidate" && known.get().follows(chosen.session)
+        ? chosen.session
         : null;
     });
     // [LAW:nothing-unseen] Each change of the answer, with what it was.

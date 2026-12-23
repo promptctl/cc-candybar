@@ -52,13 +52,6 @@ export class DisplayBinding<R extends string> {
     this.settle();
   }
 
-  // [LAW:no-ambient-temporal-coupling] A renderer's display starts after
-  // sessions are routed to it, so a target waiting for its display is shown
-  // when the display starts.
-  started(renderer: R): void {
-    if (this.target?.renderer === renderer) this.settle();
-  }
-
   private settle(): void {
     const { target, shown } = this;
     // One renderer's window moves between its sessions by itself: it detaches
@@ -84,10 +77,14 @@ export class DisplayBinding<R extends string> {
     if (display === undefined) {
       this.log(
         "info",
-        `window binding sid=${JSON.stringify(target.session)} waits for renderer=${target.renderer} to start`,
+        `window binding sid=${JSON.stringify(target.session)} renderer=${target.renderer} has no window`,
       );
       return;
     }
+    // [LAW:types-are-the-program] A renderer shown is not being cleared: it
+    // moves between its own sessions itself, so a clear it owed before is
+    // waited on by no one.
+    this.clearing.delete(target.renderer);
     this.shown = target;
     display.observe(target.clients);
     display.panels([target.session]);

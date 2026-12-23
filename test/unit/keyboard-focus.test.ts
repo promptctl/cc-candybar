@@ -34,6 +34,12 @@ test("a pane site is watched in every client of its server, a terminal site in i
           kind: "pane",
           pane: { socket: "/gone", server: 2, pane: "%1", truecolor: null },
         },
+        // A pane of an earlier server at the same socket is in none of the
+        // clients the socket's server has now.
+        {
+          kind: "pane",
+          pane: { socket: "/tmp/t", server: 9, pane: "%7", truecolor: null },
+        },
       ],
       panesOf,
     ),
@@ -44,7 +50,7 @@ test("a pane site is watched in every client of its server, a terminal site in i
   ]);
 });
 
-test("the watching helper hears each change of the clients, and a replaced one stops hearing", () => {
+test("the watching helper hears each change of the clients, a replaced one is told to watch none, and only the watcher's reports count", () => {
   const clients = observable.box<Client[]>([], { deep: false });
   const lines: string[] = [];
   const focus = new KeyboardFocus(
@@ -54,17 +60,29 @@ test("the watching helper hears each change of the clients, and a replaced one s
   const first: Client[][] = [];
   const second: Client[][] = [];
   const a = { pid: 20, tty: "/dev/ttys2" };
-  focus.watchedBy((c) => first.push([...c]));
+  focus.watchedBy({ name: "one", watch: (c) => first.push([...c]) });
   runInAction(() => clients.set([a]));
-  focus.watchedBy((c) => second.push([...c]));
+  focus.heard("one", { kind: "at", clients: [a] });
+  focus.watchedBy({ name: "two", watch: (c) => second.push([...c]) });
+  // A report the replaced helper had in flight is no fact.
+  focus.heard("one", { kind: "at", clients: [a] });
+  expect(focus.current()).toEqual({
+    kind: "none",
+    why: "The keyboard watch moved to renderer two",
+  });
   runInAction(() => clients.set([]));
-  focus.close();
+  focus.heard("two", { kind: "none", why: "Screen locked" });
+  focus.watchedBy(null);
   runInAction(() => clients.set([a]));
-  expect(first).toEqual([[], [a]]);
-  expect(second).toEqual([[a], []]);
-  focus.heard({ kind: "at", clients: [a] });
-  expect(focus.current()).toEqual({ kind: "at", clients: [a] });
+  focus.close();
+  expect(first).toEqual([[], [a], []]);
+  expect(second).toEqual([[a], [], []]);
   expect(lines).toEqual([
     'keyboard none why="No window helper is watching the keyboard"',
+    'keyboard none why="The keyboard watch moved to renderer one"',
+    "keyboard at 20:/dev/ttys2",
+    'keyboard none why="The keyboard watch moved to renderer two"',
+    'keyboard none why="Screen locked"',
+    'keyboard none why="No WebKit session renders, so no window helper watches the keyboard"',
   ]);
 });

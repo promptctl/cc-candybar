@@ -130,7 +130,7 @@ import { SessionContinuity } from "./session-continuity.js";
 import { BarSelection } from "./bar-selection.js";
 import { KeyboardFocus, watchedClients } from "./keyboard-focus.js";
 import { WindowDemands } from "./window-demand.js";
-import { DisplayBinding } from "./window-binding.js";
+import { DisplayBinding, type BoundDisplay } from "./window-binding.js";
 import {
   behindText,
   reportLine,
@@ -788,20 +788,23 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     inputs.rendererEntry ?? bundle.path,
   );
   const renderers = new Map<RendererName, RendererRuntime>();
-  const warmRoutes = new Map<
+  // [LAW:no-ambient-temporal-coupling] Routes are observable, so what is
+  // derived from where a session renders (the display it is bound to, the
+  // helper that watches the keyboard) follows every writer of them.
+  const warmRoutes = observable.map<
     SessionId,
     { name: RendererName; origin: string }
-  >();
+  >({}, { deep: false });
   // [LAW:one-source-of-truth] A session's accepted render request selects
   // the renderer that receives its subsequent world state and viewer inputs.
-  const routes = new Map<
+  const routes = observable.map<
     SessionId,
     {
       readonly bundle: RendererName;
       readonly name: RendererName;
       readonly order: RequestId;
     }
-  >();
+  >({}, { deep: false });
   // While a GUI is down its Node peer follows just the binding's config.
   // Repeated requests at the same origin need no turn on the healthy peer.
   const bindingProbes = new Map<
@@ -1036,9 +1039,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      // A handoff's end can move the bound session's panel back to its
-      // route's renderer without changing what the selection binds.
-      bindDisplay();
     },
     clock,
     log,
@@ -1174,27 +1174,54 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const link = renderers.get(name)?.link;
     return link?.kind === "window" ? link : undefined;
   });
-  // [LAW:single-enforcer] Only the bound session is attached, measured and
-  // watched, on the renderer its panel belongs to, so display work does not
-  // grow with the sessions open.
-  const bindDisplay = () => {
-    const session = barSelection.bound();
-    const watching = windowFollowers.watching();
-    handoffs.bind(session);
-    displayBinding.bind(
-      session === null
-        ? null
-        : {
-            renderer: panelOf(session),
-            session,
-            clients: watching?.session === session ? watching.clients : [],
-          },
-    );
-  };
+  // [LAW:single-enforcer] Only the followed session is attached, measured
+  // and watched, on the renderer its panel belongs to, so display work does
+  // not grow with the sessions open.
+  // [LAW:one-source-of-truth] The one follower is the bound session's, so
+  // what it watches names the session the display shows.
   const stopBindingDisplay = reaction(
-    () => [barSelection.bound(), windowFollowers.watching()],
-    bindDisplay,
+    (): BoundDisplay<RendererName> | null => {
+      const watching = windowFollowers.watching();
+      return (
+        watching && {
+          renderer: panelOf(watching.session),
+          session: watching.session,
+          clients: watching.clients,
+        }
+      );
+    },
+    (target) => {
+      handoffs.bind(target?.session ?? null);
+      displayBinding.bind(target);
+    },
     { equals: compareStructural, fireImmediately: true },
+  );
+  // [LAW:decomposition] Where the keyboard is matters while any WebKit
+  // session renders, so a WebKit renderer a session renders on watches it:
+  // the host's own while one renders there, else the first other. A renderer
+  // no session renders on is suspended, and its helper with it.
+  const ownWebkit = engineInstance(inputs.rendererName, "webkit");
+  const stopChoosingKeyboardWatcher = reaction(
+    () => {
+      const rendering = new Set(
+        [...routes.values(), ...warmRoutes.values()].map(({ name }) => name),
+      );
+      return (
+        [ownWebkit, ...[...rendering].sort()].find(
+          (name) =>
+            rendering.has(name) && renderers.get(name)?.link.kind === "window",
+        ) ?? null
+      );
+    },
+    (name) => {
+      const link = name === null ? undefined : renderers.get(name)?.link;
+      keyboardFocus.watchedBy(
+        name !== null && link?.kind === "window"
+          ? { name, watch: link.watchKeyboard }
+          : null,
+      );
+    },
+    { fireImmediately: true },
   );
   // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
   // ones window followers lay out on among them, are observed whatever
@@ -1402,8 +1429,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ).finally(() => {
         if (routes.get(session) === route) {
           handoffs.end(session, "session ended");
-          routes.delete(session);
-          warmRoutes.delete(session);
+          runInAction(() => {
+            routes.delete(session);
+            warmRoutes.delete(session);
+          });
           bindingProbes.delete(session);
           suspendIfUnused(runtime);
         }
@@ -1565,7 +1594,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }: ReturnType<typeof prepareRenderer>): RendererRuntime => {
     const clicks = new Map<string, Promise<void>>();
     const panel: PanelPorts = {
-      keyboard: (at) => keyboardFocus.heard(at),
+      keyboard: (at) => keyboardFocus.heard(name, at),
       observed: (event) => windowFollowers.observed(event),
       unobserved: (clients) => windowFollowers.unobserved(clients),
       cleared: () => displayBinding.cleared(name),
@@ -1835,15 +1864,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         );
       },
     });
-    // [LAW:single-enforcer] The host's own build's WebKit helper watches the
-    // keyboard for every session: a named worktree's helper can be another
-    // build, which would not know the command.
-    if (
-      link.kind === "window" &&
-      name === engineInstance(inputs.rendererName, "webkit")
-    )
-      keyboardFocus.watchedBy(link.watchKeyboard);
-    if (link.kind === "window") displayBinding.started(name);
     return { bundleName, engine, reported, entry, stores, link, renderer };
   };
 
@@ -1879,10 +1899,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             prepareRenderer(name, node.reported, node.entry, engine, bundle),
           ),
         );
-      warmRoutes.set(context.sighting.sessionId, {
-        name,
-        origin: originKey(context.requested),
-      });
+      runInAction(() =>
+        warmRoutes.set(context.sighting.sessionId, {
+          name,
+          origin: originKey(context.requested),
+        }),
+      );
     }
     await Promise.all(
       [...renderers.values()].map(async ({ link, renderer }) => {
@@ -1943,10 +1965,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   function routeTo(session: SessionId, next: Route): void {
     const former = routes.get(session);
-    routes.set(session, next);
-    // [LAW:single-enforcer] Routes are a plain map no reaction reads, so the
-    // panel of a session that moves renderer is moved here.
-    bindDisplay();
+    runInAction(() => routes.set(session, next));
     if (!former || former.name === next.name) return;
     aggregate();
     const previous = renderers.get(former.name);
@@ -2227,7 +2246,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // A new build or an edited config can already have declared a
       // different engine during preparation, before the first route existed.
       if (
-        warmRoutes.delete(session) &&
+        runInAction(() => warmRoutes.delete(session)) &&
         route.name === first.name &&
         turn.kind === "answered"
       ) {
@@ -2519,6 +2538,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ],
       ["window followers close", () => windowFollowers.close()],
       ["bar selection close", () => barSelection.close()],
+      ["keyboard watcher close", () => stopChoosingKeyboardWatcher()],
       ["keyboard focus close", () => keyboardFocus.close()],
       ["display binding close", () => stopBindingDisplay()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what

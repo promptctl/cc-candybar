@@ -319,3 +319,35 @@ test("one read that moves the keyboard between panes moves the bar once, through
   ]);
   h.close();
 });
+
+test("after /clear in a pane with no word from Claude, the keyboard there names the conversation whose answer was taken last", () => {
+  const h = host();
+  h.follow([[s1, p7]]);
+  h.read();
+  h.measure(s1);
+  h.draws(PID1, s1, p7);
+  h.heard();
+  expect(h.selection.current()).toMatchObject({ session: s1, by: "macos" });
+  // /clear: s3 now prints in %7, and s1's demand still names it too. One
+  // place, not two conversations' rows, has the keyboard.
+  h.follow([
+    [s1, p7],
+    [s3, p7],
+  ]);
+  h.draws(PID1, s3, p7);
+  h.measure(s3);
+  h.read();
+  h.heard();
+  expect(h.selection.current()).toMatchObject({
+    kind: "selected",
+    session: s3,
+    by: "macos",
+  });
+  expect(h.insets()).toEqual([s3]);
+  // The keyboard leaves Claude: no conversation takes the display, and the
+  // panel it leaves says so.
+  h.typesIn({ kind: "none", why: "Screen locked" });
+  expect(h.insets()).toEqual([]);
+  expect(h.reasonOf(s3)).toBe("No conversation holds the display");
+  h.close();
+});

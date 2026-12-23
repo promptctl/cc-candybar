@@ -75,13 +75,13 @@ test("a binding moved on before the old window clears goes straight to its lates
   expect(told).toEqual([]);
 });
 
-test("a target whose renderer has not started is shown when it starts", () => {
+test("a target on a renderer with no window shows nothing, and the next target with one shows", () => {
   const { told, start, binding } = rig();
+  start("two");
   binding.bind({ renderer: "one", session: a, clients: [client] });
   expect(told).toEqual([]);
-  start("one");
-  binding.started("one");
-  expect(told).toEqual(["one observe /dev/ttys2", "one panels a"]);
+  binding.bind({ renderer: "two", session: a, clients: [client] });
+  expect(told).toEqual(["two observe /dev/ttys2", "two panels a"]);
 });
 
 test("unbound, the display shows nothing", () => {

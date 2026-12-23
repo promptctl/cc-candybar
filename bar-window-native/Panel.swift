@@ -254,9 +254,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
 
     func receive(_ command: WindowWire) throws {
         switch command {
-        case let .clients(value):
-            try observers.watch(value.clients)
-            align()
         case let .readRows(value):
             observers.readRows(value.seq)
         case let .layout(value):

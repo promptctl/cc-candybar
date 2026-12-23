@@ -59,6 +59,10 @@ final class KeyboardWatch {
     private var listeners = [(NotificationCenter, NSObjectProtocol)]()
     // Observation loop state.
     private var watched = [WatchedClient]()
+    // [LAW:no-silent-failure] Clients asked for whose terminal is not found
+    // yet, with the reason last logged for each: tried again whenever the
+    // frontmost app changes, when one of them could take the keyboard.
+    private var unresolved = [(viewer: WindowViewer, why: String?)]()
     private var followed: (app: NSRunningApplication, terminal: LocalTerminal, ax: AXObserver, element: AXUIElement)?
     private var poll: Timer?
     private var asking = false
@@ -91,25 +95,40 @@ final class KeyboardWatch {
     // The clients the keyboard may be in. None stops the watch.
     func watch(_ clients: [WindowViewer]) {
         ObservationLoop.submit { [self] in
-            // A client with no local terminal (over SSH, or gone) is in no
-            // tab the keyboard can be in, and its placement says why.
-            watched = clients.compactMap { viewer in
-                guard let pid = pid_t(exactly: viewer.pid),
-                      let client = try? AttachedClient(pid: pid, tty: viewer.tty) else { return nil }
-                return WatchedClient(viewer: viewer, terminalPID: client.terminalPID, member: client.terminal.member(of: client))
-            }
+            watched = []
+            unresolved = clients.map { ($0, nil) }
             frontmostChanged()
+        }
+    }
+
+    // A client with no local terminal (over SSH, or gone) is in no tab the
+    // keyboard can be in. Each new reason one is not is logged.
+    private func resolve() {
+        unresolved = unresolved.compactMap { viewer, logged in
+            do {
+                guard let pid = pid_t(exactly: viewer.pid) else { throw LocationFailure("Invalid client pid") }
+                let client = try AttachedClient(pid: pid, tty: viewer.tty)
+                watched.append(WatchedClient(viewer: viewer, terminalPID: client.terminalPID,
+                                             member: client.terminal.member(of: client)))
+                return nil
+            } catch {
+                let why = error.localizedDescription
+                if why != logged { fputs("Keyboard watch: client \(viewer.pid) \(viewer.tty): \(why)\n", stderr) }
+                return (viewer, why)
+            }
         }
     }
 
     fileprivate func noticed() { ask() }
 
     private func frontmostChanged() {
+        resolve()
         let front = NSWorkspace.shared.frontmostApplication
         let terminal = front.flatMap { $0.bundleIdentifier }.flatMap(LocalTerminal.init(rawValue:))
         guard !watched.isEmpty else {
             unfollow()
-            return say(.none("No WebKit session's terminal is watched"))
+            return say(.none(unresolved.isEmpty ? "No WebKit session's terminal is watched"
+                                                : "No watched client's terminal is found"))
         }
         switch SessionLockState.parse(session: CGSessionCopyCurrentDictionary() as? [String: Any]) {
         case .locked:
@@ -129,18 +148,9 @@ final class KeyboardWatch {
     }
 
     private func follow(_ app: NSRunningApplication, _ terminal: LocalTerminal) throws {
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, 0.5)
-        var observer: AXObserver?
-        let created = AXObserverCreate(app.processIdentifier, onFocusNotice, &observer)
-        guard created == .success, let observer else { throw LocationFailure("Accessibility observer: \(created.rawValue)") }
-        for notice in focusNotices {
-            let result = AXObserverAddNotification(observer, element, notice as CFString, Unmanaged.passUnretained(self).toOpaque())
-            guard result == .success || result == .notificationUnsupported else {
-                throw LocationFailure("\(terminal.name) Accessibility \(notice): \(result.rawValue)")
-            }
-        }
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .commonModes)
+        let (observer, element) = try observeApplication(app.processIdentifier, terminal: terminal.name, notices: focusNotices,
+                                                         callback: onFocusNotice,
+                                                         context: Unmanaged.passUnretained(self).toOpaque())
         followed = (app, terminal, observer, element)
         // A GPU terminal posts no notice when its tab changes, so its focused
         // tab is read again every half second, and only while it is frontmost.
@@ -184,7 +194,9 @@ final class KeyboardWatch {
         case let .success(found?): tab = found
         }
         let app = followed?.element
-        let frame = (try? screenFrame(tab.window, pid: pid, onscreenOnly: false)) ?? nil
+        let frame: CGRect?
+        do { frame = try screenFrame(tab.window, pid: pid, onscreenOnly: false) }
+        catch { return say(.none(error.localizedDescription)) }
         let target = frame.flatMap { frame in app.flatMap { accessibleWindow(app: $0, frame: frame) } }
         let focusedWindow = app.flatMap { element(attribute($0, kAXFocusedWindowAttribute)) }
         let focused = app.flatMap { element(attribute($0, kAXFocusedUIElementAttribute)) }

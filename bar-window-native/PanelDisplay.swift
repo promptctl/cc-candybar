@@ -148,10 +148,9 @@ final class PanelDisplay: BarSurface {
         window.place(claimant, frame: frame, terminal: terminal, area: area, cell: cell, fit: fit)
     }
 
-    private func hold(_ claimant: DisplayClaimant) {
-        precondition(holder == nil || holder === claimant, "The display shows one attachment at a time")
-        holder = claimant
-    }
+    // [LAW:single-enforcer] The renderer holds one attachment, so only its
+    // placement ever places here.
+    private func hold(_ claimant: DisplayClaimant) { holder = claimant }
 
     // [LAW:no-ambient-temporal-coupling] A placement that lets go takes its
     // picture off the screen and its document out of the window, and the

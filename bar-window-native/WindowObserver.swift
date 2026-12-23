@@ -27,6 +27,27 @@ func screenFrame(_ id: CGWindowID, pid: pid_t, onscreenOnly: Bool = true) throws
     return frame
 }
 
+// [LAW:single-enforcer] Every Accessibility observer of a terminal app: its
+// application element with the shared messaging timeout, and an observer on
+// the current run loop posting `notices` to `callback` with `context`. A notice
+// the app does not support is skipped; any other refusal fails the watch.
+func observeApplication(_ pid: pid_t, terminal: String, notices: [String], callback: AXObserverCallback,
+                        context: UnsafeMutableRawPointer) throws -> (observer: AXObserver, element: AXUIElement) {
+    let element = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(element, 0.5)
+    var observer: AXObserver?
+    let created = AXObserverCreate(pid, callback, &observer)
+    guard created == .success, let observer else { throw LocationFailure("Accessibility observer: \(created.rawValue)") }
+    for notice in notices {
+        let result = AXObserverAddNotification(observer, element, notice as CFString, context)
+        guard result == .success || result == .notificationUnsupported else {
+            throw LocationFailure("\(terminal) Accessibility \(notice): \(result.rawValue)")
+        }
+    }
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .commonModes)
+    return (observer, element)
+}
+
 // [LAW:types-are-the-program] Who reads a client's statusline rows: tmux,
 // which the host asks itself, or this helper, off the terminal's screen,
 // reporting each read to `printed`.
@@ -276,26 +297,16 @@ private final class TerminalSampler {
 
     private func watch(_ app: NSRunningApplication) throws {
         detachAX()
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, 0.5)
-        var observer: AXObserver?
-        let created = AXObserverCreate(app.processIdentifier, onAXEvent, &observer)
-        guard created == .success, let observer else { throw LocationFailure("Accessibility observer: \(created.rawValue)") }
         let notices = [kAXWindowMovedNotification, kAXWindowResizedNotification, kAXWindowMiniaturizedNotification,
                        kAXWindowDeminiaturizedNotification, kAXMainWindowChangedNotification,
                        kAXFocusedWindowChangedNotification, kAXFocusedUIElementChangedNotification,
                        kAXSelectedChildrenChangedNotification, kAXLayoutChangedNotification,
                        kAXUIElementDestroyedNotification, kAXWindowCreatedNotification]
-        for notice in notices {
-            let result = AXObserverAddNotification(observer, element, notice as CFString,
-                                                   Unmanaged.passUnretained(self).toOpaque())
-            guard result == .success || result == .notificationUnsupported else {
-                throw LocationFailure("\(terminal.name) Accessibility \(notice): \(result.rawValue)")
-            }
-        }
+        let (observer, element) = try observeApplication(app.processIdentifier, terminal: terminal.name, notices: notices,
+                                                         callback: onAXEvent,
+                                                         context: Unmanaged.passUnretained(self).toOpaque())
         ax = observer
         axApp = element
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
     fileprivate func received(_ element: AXUIElement, _ notice: String) {

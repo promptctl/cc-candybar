@@ -152,8 +152,11 @@ const HOLDS_ROWS: Readonly<Record<"measuring" | PanelPresence, boolean>> = {
 export class WindowFollowers {
   private readonly inputIssues = observable.map<SessionId, string>();
   private readonly said = observable.map<SessionId, string>();
-  // [LAW:single-enforcer] At most one follower: the bound session's.
-  private readonly active = new Map<SessionId, Following>();
+  // [LAW:types-are-the-program] At most one follower: the bound session's.
+  private followed: {
+    readonly session: SessionId;
+    readonly follower: Following;
+  } | null = null;
   // [LAW:one-source-of-truth] What the display sees of each client it
   // watches, by client: a switch between two sessions shown in one client
   // keeps the last measurement. The display reports only clients it watches.
@@ -226,6 +229,12 @@ export class WindowFollowers {
     return this.watched.get();
   }
 
+  private followerOf(session: SessionId): Following | undefined {
+    return this.followed?.session === session
+      ? this.followed.follower
+      : undefined;
+  }
+
   // [LAW:one-source-of-truth] Each cause clears only its own diagnostic.
   // The bar shows the most relevant live issue of the window's own; why the
   // host cannot observe its server is the server's (PaneVisibility.issue).
@@ -264,7 +273,7 @@ export class WindowFollowers {
       if (this.presence.has(session))
         this.present(session, "measuring", "a new attachment");
     });
-    const follower = this.active.get(session);
+    const follower = this.followerOf(session);
     if (!follower) return;
     follower.issues.setSurface("");
     follower.stopShowing();
@@ -286,11 +295,12 @@ export class WindowFollowers {
     return this.screens.get(terminalKey(tty)) ?? UNREAD;
   }
 
-  // The followers reading the terminal `tty` off its screen.
-  private readersOf(tty: string): Array<[SessionId, Following]> {
-    return [...this.active].filter(
-      ([, { reading }]) => reading.kind === "terminal" && reading.tty === tty,
-    );
+  // The follower reading the terminal `tty` off its screen, if it is.
+  private readerOf(tty: string) {
+    const { reading } = this.followed?.follower ?? {};
+    return reading?.kind === "terminal" && reading.tty === tty
+      ? this.followed
+      : null;
   }
 
   // Asks every follower reading `site` off its screen for a read made after
@@ -301,13 +311,13 @@ export class WindowFollowers {
   ): Heard {
     const seq = ++this.asks;
     this.screens.set(siteKey(site), { ...this.screen(site.tty), asked: seq });
-    const readers = this.readersOf(site.tty);
+    const reader = this.readerOf(site.tty);
     this.log(
       "info",
-      `window screen read seq=${seq} readers=${readers.length} ${why}`,
+      `window screen read seq=${seq} reader=${reader === null ? "none" : JSON.stringify(reader.session)} ${why}`,
     );
-    for (const [session] of readers)
-      this.configure(session, { kind: "readRows", seq });
+    if (reader !== null)
+      this.configure(reader.session, { kind: "readRows", seq });
     return () => this.screen(site.tty).served >= seq;
   }
 
@@ -329,10 +339,10 @@ export class WindowFollowers {
       marks.kind === "failed"
         ? `failed ${marks.reason}`
         : rowsSaid(marks.rows, `runs=${JSON.stringify(runs)}`);
-    for (const [session, follower] of this.readersOf(tty)) {
-      this.notePrinted(session, follower, said);
-      this.place(session, follower);
-    }
+    const reader = this.readerOf(tty);
+    if (reader === null) return;
+    this.notePrinted(reader.session, reader.follower, said);
+    this.place(reader.session, reader.follower);
   }
 
   // [LAW:dataflow-not-control-flow] A panel is told each change in the layout
@@ -350,20 +360,23 @@ export class WindowFollowers {
     if (event.kind === "displayPrinted") return this.screenRead(event.printed);
     const value = readAvailability(event.availability);
     this.observations.set(clientKey(value), value);
-    for (const [session, follower] of this.active)
-      this.place(session, follower);
+    this.placeFollowed();
   }
 
   // [LAW:one-source-of-truth] A display that stops watching clients ends
   // what it saw of them: a display that watches them next reports afresh.
   unobserved(clients: readonly Client[]): void {
     for (const client of clients) this.observations.delete(clientKey(client));
-    for (const [session, follower] of this.active)
-      this.place(session, follower);
+    this.placeFollowed();
+  }
+
+  private placeFollowed(): void {
+    if (this.followed !== null)
+      this.place(this.followed.session, this.followed.follower);
   }
 
   geometry(session: SessionId, event: PanelGeometry): void {
-    const follower = this.active.get(session);
+    const follower = this.followerOf(session);
     if (event.kind === "contentHeight") {
       const hadContent = (this.height.get(session)?.rows ?? 0) > 0;
       runInAction(() => this.height.set(session, event));
@@ -522,17 +535,22 @@ export class WindowFollowers {
   // [LAW:no-ambient-temporal-coupling] One read places every follower on its
   // server in one action, so the answer changes once, from the whole read.
   tmuxMoved(socket: string) {
+    const { followed } = this;
+    const reading = followed?.follower.reading;
+    if (
+      followed === null ||
+      reading?.kind !== "pane" ||
+      reading.pane.socket !== socket
+    )
+      return;
     runInAction(() => {
-      for (const [session, follower] of this.active) {
-        const { reading } = follower;
-        if (reading.kind !== "pane" || reading.pane.socket !== socket) continue;
-        this.notePrinted(
-          session,
-          follower,
-          paneSaid(this.measured(reading.pane)),
-        );
-        this.place(session, follower);
-      }
+      const { session, follower } = followed;
+      this.notePrinted(
+        session,
+        follower,
+        paneSaid(this.measured(reading.pane)),
+      );
+      this.place(session, follower);
     });
   }
 
@@ -547,7 +565,7 @@ export class WindowFollowers {
   // Only the session itself can reclaim a closed pane after a process
   // returns. A new process in the same pane can belong to someone else.
   heardFrom(session: SessionId, pane: TmuxHint) {
-    const follower = this.active.get(session);
+    const follower = this.followerOf(session);
     const reading = follower?.reading;
     if (
       !follower ||
@@ -580,8 +598,12 @@ export class WindowFollowers {
   // the bound session moves to is followed by the same panel.
   private bind(binding: Binding | null) {
     runInAction(() => {
-      for (const session of [...this.active.keys()])
-        if (session !== binding?.session) this.retire(session);
+      if (this.followed !== null && this.followed.session !== binding?.session)
+        this.retire(
+          binding === null
+            ? "No conversation holds the display"
+            : "The display moved to another session",
+        );
       this.log(
         "info",
         binding === null
@@ -590,7 +612,7 @@ export class WindowFollowers {
       );
       if (binding === null) return this.watched.set(null);
       const { session, site } = binding;
-      const prior = this.active.get(session);
+      const prior = this.followerOf(session);
       const reading: Reading =
         site.kind === "pane"
           ? { kind: "pane", pane: site.pane, source: "waiting" }
@@ -606,7 +628,7 @@ export class WindowFollowers {
         // The layout follows the session, wherever its pane moves.
         stopShowing: prior?.stopShowing ?? this.showing(session),
       };
-      this.active.set(session, follower);
+      this.followed = { session, follower };
       if (!this.presence.has(session))
         this.present(session, "measuring", "the display is bound to it");
       if (reading.kind === "pane")
@@ -642,19 +664,17 @@ export class WindowFollowers {
     );
   }
 
-  private retire(session: SessionId) {
+  // Retires the one follower, telling its panel why it hides.
+  private retire(why: string) {
+    if (this.followed === null) return;
+    const { session, follower } = this.followed;
+    this.followed = null;
     this.present(session, undefined, "the window is retired");
     this.said.delete(session);
     this.selection.forget(session);
-    const follower = this.active.get(session);
-    if (!follower) return;
     follower.stopShowing();
-    this.active.delete(session);
-    this.configure(
-      session,
-      hiddenBecause("The display moved to another session"),
-    );
-    if (this.watched.get()?.session === session) this.watched.set(null);
+    this.configure(session, hiddenBecause(why));
+    this.watched.set(null);
   }
 
   close(): void {

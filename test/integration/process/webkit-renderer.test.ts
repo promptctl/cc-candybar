@@ -38,6 +38,10 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
 import { claudeFocus } from "../../helpers/claude-focus";
+import {
+  engineInstance,
+  rendererNameOf,
+} from "../../../src/daemon/foundations/renderer-name";
 
 (process.platform === "darwin" ? test : test.skip)(
   "direct WebKit panels release hidden documents, allow WebAssembly without eval and route links to the session focus binds",
@@ -218,6 +222,18 @@ import { claudeFocus } from "../../helpers/claude-focus";
     try {
       await draw(a);
       await draw(b);
+      // [LAW:decomposition] Every session renders on the named renderer, so
+      // its helper watches the keyboard: the host's own WebKit renderer runs
+      // for none of them.
+      await eventually(
+        () =>
+          fs
+            .readFileSync(endpointOf(daemon.sockPath).log, "utf8")
+            .includes(
+              `keyboard none why="The keyboard watch moved to renderer ${engineInstance(rendererNameOf("direct"), "webkit")}"`,
+            ),
+        "the named renderer's helper to watch the keyboard",
+      );
       // A's bar first measures empty: the attachment stays subscribed until
       // it has rows to show, and needs no document to measure them.
       await owner(a, "panelWork.empty.add(marker); return true;");

@@ -16,7 +16,7 @@ type Tagged<K extends keyof Messages> = K extends keyof Messages
 export type PanelFrame = Tagged<"frame">;
 export type PanelEvent = Tagged<"presented" | "hover" | "press">;
 export type PanelLayout = Tagged<"layout">;
-export type NativeCommand = Tagged<"clients" | "layout" | "readRows" | "frame">;
+export type NativeCommand = Tagged<"layout" | "readRows" | "frame">;
 export type GeometryCommand = Tagged<"layout" | "readRows">;
 // A client the display watches, and who reads its rows.
 export type DisplayClient = RecordOf<"Client">;

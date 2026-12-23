@@ -47,7 +47,6 @@ export const windowRecords = {
   },
   Frame: { properties: { revision: integer, rows: list(ref("Row")) } },
   Metrics: { properties: { height: real, width: real } },
-  Clients: { properties: { clients: list(ref("Client")) } },
   Layout: {
     properties: { placement: { enum: ["hidden", "inset"] } },
     optionalProperties: {
@@ -168,7 +167,6 @@ export const windowRecords = {
 } as const;
 
 export const windowMessages = {
-  clients: "Clients",
   layout: "Layout",
   frame: "Frame",
   metrics: "Metrics",

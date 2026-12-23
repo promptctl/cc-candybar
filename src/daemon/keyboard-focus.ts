@@ -11,7 +11,7 @@ import {
   type KeyboardAt,
 } from "../bar-window/availability.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import type { ClientPanes } from "./pane-visibility.js";
+import { clientsOfServer, type ClientPanes } from "./pane-visibility.js";
 import type { HeldSite } from "./print-sites.js";
 
 // The clients the keyboard may be in for any of `sites`: a terminal site's own
@@ -25,7 +25,10 @@ export function watchedClients(
   for (const site of sites) {
     if (site.kind === "terminal") add({ pid: site.pid, tty: site.tty });
     else
-      for (const { pid, tty } of clientPanes(site.pane.socket)?.clients ?? [])
+      for (const { pid, tty } of clientsOfServer(
+        clientPanes(site.pane.socket),
+        site.pane,
+      ))
         add({ pid, tty });
   }
   return [...clients.values()].sort((a, b) =>
@@ -38,14 +41,19 @@ const said = (at: KeyboardAt): string =>
     ? `at ${at.clients.map(clientKey).join(",")}`
     : `none why=${JSON.stringify(at.why)}`;
 
-// The helper's port: the clients it is asked to watch.
-export type KeyboardWatcher = (clients: readonly Client[]) => void;
+// The helper that watches: its renderer, and the port it is told the
+// clients to watch on.
+export interface KeyboardWatcher {
+  readonly name: string;
+  readonly watch: (clients: readonly Client[]) => void;
+}
 
 export class KeyboardFocus {
   private readonly at = observable.box<KeyboardAt>(
     { kind: "none", why: "No window helper is watching the keyboard" },
     { deep: false },
   );
+  private watcher: KeyboardWatcher | null = null;
   private stopWatching = () => {};
   private readonly stopLogging: () => void;
 
@@ -66,18 +74,33 @@ export class KeyboardFocus {
   }
 
   // [LAW:single-enforcer] The one helper that watches hears the clients as
-  // they stand now and each change after; a later watcher replaces it.
-  watchedBy(watcher: KeyboardWatcher): void {
+  // they stand now and each change after. A later watcher replaces it, and
+  // the one replaced is told to watch nothing.
+  watchedBy(watcher: KeyboardWatcher | null): void {
     this.stopWatching();
-    this.stopWatching = reaction(() => this.clients(), watcher, {
-      equals: compareStructural,
-      fireImmediately: true,
-    });
+    this.watcher?.watch([]);
+    this.watcher = watcher;
+    runInAction(() =>
+      this.at.set({
+        kind: "none",
+        why:
+          watcher === null
+            ? "No WebKit session renders, so no window helper watches the keyboard"
+            : `The keyboard watch moved to renderer ${watcher.name}`,
+      }),
+    );
+    if (watcher !== null)
+      this.stopWatching = reaction(() => this.clients(), watcher.watch, {
+        equals: compareStructural,
+        fireImmediately: true,
+      });
   }
 
-  // What the watching helper reports, or why nothing is reported any more.
-  heard(at: KeyboardAt): void {
-    runInAction(() => this.at.set(at));
+  // What a helper reports, or why nothing is reported any more. Only the
+  // watcher's reports are facts: one replaced may still have a report in
+  // flight.
+  heard(name: string, at: KeyboardAt): void {
+    if (this.watcher?.name === name) runInAction(() => this.at.set(at));
   }
 
   close(): void {

@@ -100,6 +100,15 @@ export interface ClientPanes {
   }>;
 }
 
+// [LAW:single-enforcer] The clients of the tmux server a pane is on, as its
+// last read found them: none when that read is of another server on the
+// socket, or there is no read, whose cause the server's own issue names.
+export const clientsOfServer = (
+  typing: ClientPanes | null,
+  pane: { readonly server: number },
+): ClientPanes["clients"] =>
+  typing?.server === pane.server ? typing.clients : [];
+
 export const clientPanesOf = (read: ServerRead): ClientPanes | null => {
   if (read.panels.kind !== "ok" || read.geometry.kind !== "ok") return null;
   const panes = [...read.geometry.value.panes];

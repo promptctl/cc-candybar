@@ -6,7 +6,7 @@
 import { compareStructural, observable, runInAction } from "mobx";
 
 import type { SessionId } from "./foundations/session-id.js";
-import type { HeldSite, SiteHold } from "./print-sites.js";
+import { siteKey, type HeldSite, type SiteHold } from "./print-sites.js";
 
 export interface WindowDemand {
   readonly target: SiteHold;
@@ -66,10 +66,14 @@ export class WindowDemands {
     return [...this.desired.keys()];
   }
 
-  // The sites the WebKit sessions print at.
+  // [LAW:one-source-of-truth] The places the WebKit sessions print at, each
+  // once: a conversation that replaced another in the same pane or terminal
+  // prints at the same place, and the answer last taken there says whose
+  // rows it shows.
   sites(): HeldSite[] {
-    return [...this.desired.values()].flatMap((want) =>
-      want.kind === "follow" ? [want.site] : [],
-    );
+    const sites = new Map<string, HeldSite>();
+    for (const want of this.desired.values())
+      if (want.kind === "follow") sites.set(siteKey(want.site), want.site);
+    return [...sites.values()];
   }
 }

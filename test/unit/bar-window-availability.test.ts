@@ -29,15 +29,13 @@ test("the keyboard in no watched client is read with the helper's reason", () =>
   expect(
     readKeyboardAt({ clients: [], why: "Keyboard focus is in Safari" }),
   ).toEqual({ kind: "none", why: "Keyboard focus is in Safari" });
-  expect(readKeyboardAt({ clients: [], why: "" })).toEqual({
-    kind: "none",
-    why: "The helper named no reason",
-  });
 });
 
 test.each([
   ["a client with no terminal", { clients: [{ pid: 20 }], why: "" }],
   ["no reason field", { clients: [client] }],
+  ["no clients and no reason", { clients: [], why: "" }],
+  ["clients and a reason", { clients: [client], why: "Screen locked" }],
 ])("a keyboard report with %s is refused", (_what, report) => {
   expect(() => readKeyboardAt(report)).toThrow("Invalid keyboard report");
 });
