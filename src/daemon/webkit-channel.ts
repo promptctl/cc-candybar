@@ -285,6 +285,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           args: ["renderer", page, socket, generation],
           cwd: options.cwd,
           environment: INHERIT_FROM_OWNER,
+          // A named helper can belong to another build. Only a host that
+          // understands the optional timing asks this generation to send it.
+          envOverlay: { CC_CANDYBAR_RENDERER_CPU: generation },
           category: "renderer",
           signal: terminate.signal,
           heard: { stdout: events.push, stderr: options.heard.stderr },

@@ -13,6 +13,7 @@ type Service = Parameters<typeof serveRenderer>[0];
 export interface LinePeer {
   build(boot: RendererBoot): RendererConstruction;
   monotonic(): number;
+  threadCpuMs?(): number | null;
   warn(text: string): void;
   send: Service["send"];
   memory: Service["memory"];
@@ -43,7 +44,12 @@ export function rendererPeer(peer: LinePeer): (text: string) => void {
       return;
     }
     receive = serveRenderer({
-      renderer: timed(result.renderer, peer.monotonic, peer.warn),
+      renderer: timed(
+        result.renderer,
+        peer.monotonic,
+        peer.warn,
+        peer.threadCpuMs,
+      ),
       send: peer.send,
       memory: peer.memory,
       heapSnapshot: peer.heapSnapshot,
