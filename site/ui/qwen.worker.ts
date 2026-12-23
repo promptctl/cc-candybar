@@ -1,6 +1,7 @@
 import { CreateMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
 import { qwenContext } from "../activity";
 import { stageOf } from "../load-stage";
+import { watchDeviceLoss } from "./device-loss";
 import type { Report } from "../repair";
 import type { WorkerRequest } from "./engine";
 import { diagnosticMessage } from "../../src/utils/describe-value";
@@ -8,6 +9,10 @@ import { diagnosticMessage } from "../../src/utils/describe-value";
 function emit(message: Report) {
   postMessage(message);
 }
+
+// The host terminates a worker that reports an error, so the next request
+// starts a fresh worker and reloads the cached model.
+watchDeviceLoss(GPUAdapter.prototype, (message) => emit({ type: "error", message }));
 
 // [LAW:no-ambient-temporal-coupling] One worker owns one model, reused across
 // turns. The host awaits each request and terminates the worker on interrupt.
