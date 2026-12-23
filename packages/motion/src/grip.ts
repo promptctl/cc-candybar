@@ -16,7 +16,9 @@ export interface Grip {
 }
 
 interface Anchor {
-  readonly uv: Vec;
+  /** The held point across its own piece: 0 and 1 in x are the piece's
+   * edges, and 0 and 1 in y the sheet's. */
+  readonly onPiece: Vec;
   local: Vec;
 }
 
@@ -44,9 +46,9 @@ export class Grips {
     saved?: readonly SavedGrip[],
   ) {
     if (saved)
-      for (const { id, uv, local, handle } of saved)
+      for (const { id, onPiece, local, handle } of saved)
         this.points.set(id, {
-          uv,
+          onPiece,
           local,
           joint: solver.getImpulseJoint(handle),
         });
@@ -57,8 +59,8 @@ export class Grips {
   capture(): SavedGrip[] | undefined {
     if (!this.points.size) return;
     const saved: SavedGrip[] = [];
-    for (const [id, { joint, uv, local }] of this.points)
-      if (joint) saved.push({ id, uv, local, handle: joint.handle });
+    for (const [id, { joint, onPiece, local }] of this.points)
+      if (joint) saved.push({ id, onPiece, local, handle: joint.handle });
     return saved;
   }
 
@@ -106,12 +108,12 @@ export class Grips {
   }
 
   pick(
-    uv: Vec,
+    onPiece: Vec,
     local: Vec,
     change: (now: number) => void,
     id = Symbol("grip"),
   ): Grip {
-    const point: Point = { uv, local };
+    const point: Point = { onPiece, local };
     this.points.set(id, point);
     return this.handle(id, point, change);
   }
@@ -168,9 +170,9 @@ export class Grips {
     for (const [id, point] of this.points) this.remove(id, point);
   }
 
-  refit(anchor: (uv: Vec) => Vec | undefined) {
+  refit(anchor: (onPiece: Vec) => Vec | undefined) {
     for (const [id, point] of this.points) {
-      const local = anchor(point.uv);
+      const local = anchor(point.onPiece);
       if (!local) {
         this.remove(id, point);
         continue;

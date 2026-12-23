@@ -69,3 +69,37 @@ test("a crossing past any corner of any face stays within that face", () => {
       }
   }
 });
+
+// [LAW:behavior-not-structure] A solid rectangle is solid. Its two faces
+// share a diagonal, and a point beside that diagonal is inside one of them
+// at every width, as a point just past the outer edge is inside neither.
+test.each([55, 56, 57])("a point beside the shared diagonal of a %d px rectangle lies in its material", (width) => {
+  const triangles = rectangle(0, 0, width, 22);
+  expect(contains(triangles, [0.3 * width, 0.3 * 22])).toBe(true);
+  expect(contains(triangles, [width + 1e-9, 11])).toBe(false);
+});
+
+// A press exactly on the cut belongs to the piece that won it, and a resize
+// keeps it there. Rediscovering the piece from the sheet fraction would
+// round the press just outside it and drop the hand.
+test("a press on a cut keeps pulling its own piece through a resize", () => {
+  const sheetOf = (width: number): Bounds => ({ originPx: [0, 0], sizePx: [width, 20], triangles: rectangle(0, 0, width, 20) });
+  const before = sheetOf(101);
+  const right = cut(before, cuts)[1]!;
+  const crossing: Vec = [Math.fround(0.7 * 101), 15];
+  const face = right.triangles.find(t => contains([t], [crossing[0] + 0.01, 15]))!;
+  const at = onFace(face, weights(face, crossing));
+  expect(at[0]).toBe(right.interval[0] * 101);
+
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts })]]));
+  world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: before }]]) });
+  const grip = world.pick({ key: "job", portion: 0.7, at })!;
+  grip.move(0, [at[0] / 1000, 0.025]);
+  world.fit(1, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: sheetOf(100) }]]) });
+  expect(grip.valid).toBe(true);
+  const pulled = world.sample(25, "explicit").observation.pieces;
+  expect(pulled[1]!.velocity[1]).toBeGreaterThan(0.05);
+  expect(pulled[0]!.velocity[1]).toBeCloseTo(0, 6);
+});
