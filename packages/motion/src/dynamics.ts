@@ -23,7 +23,6 @@ import {
   type Bounds,
   type Cut,
   type MaterialFit,
-  type MaterialPoint,
   type Retired,
 } from "./geometry.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
@@ -751,7 +750,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:parse-dont-validate] A material point already lies on its portion.
   // Asking the portion's coverage again would be a second, rounder answer.
-  pick({ key, portion, at }: MaterialPoint<K>, id?: symbol): Grip | undefined {
+  pick(
+    { key, portion, at }: { key: K; portion: number; at: Vec },
+    id?: symbol,
+  ): Grip | undefined {
     const target = this.grabbable(key, portion);
     if (!target) return;
     const { body, size } = target;

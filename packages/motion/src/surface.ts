@@ -88,7 +88,7 @@ export class Surface<K> {
     const hit = this.drawing.hit(x, y);
     if (!hit) return null;
     const input = fit.inputs.get(hit.key);
-    const region = input?.actionAt(hit.at);
+    const region = input?.actionAt(hit);
     return {
       ...hit,
       action:
@@ -100,7 +100,7 @@ export class Surface<K> {
     if (event.button !== 0 || !event.isPrimary || this.press) return;
     const hit = this.hit(event);
     if (!hit) return;
-    const { key, portion, action } = hit;
+    const { key, action } = hit;
     const grip = this.pick(hit);
     if (!grip && !action) return;
     // [LAW:no-ambient-temporal-coupling] Keep focus until the press commits. Letting
@@ -115,7 +115,7 @@ export class Surface<K> {
     this.press = {
       pointer: event.pointerId,
       key,
-      portion,
+      portion: hit.piece[0],
       grip,
       action: action && {
         row: action.row,
@@ -161,7 +161,7 @@ export class Surface<K> {
     if (
       hit?.action &&
       hit.action.binding === press.action.binding &&
-      hit.portion === press.portion &&
+      hit.piece[0] === press.portion &&
       hit.action.row === press.action.row &&
       hit.action.cell === press.action.cell
     )

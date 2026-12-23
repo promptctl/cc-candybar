@@ -107,6 +107,13 @@ function inscribe(
     throw new MotionError("Glyph advances do not match the fitted cells");
 }
 
+/** The body cells a face carries: its terminal row and sheet columns. */
+interface Carried {
+  readonly row: number;
+  readonly from: number;
+  readonly to: number;
+}
+
 interface Patch {
   row: number;
   start: number;
@@ -204,9 +211,22 @@ function sheet<K extends string>(
   // A change of text style can split a run without moving any material.
   // The fitted body spans define the footprint independently of the ink.
   const spans = fit.spansByKey.get(key)!;
-  const triangles: Triangle[] = spans.flatMap(({ row, start, end }) =>
-    rectangle((start - left) * cw, (row - top) * ch, (end - start) * cw, ch),
-  );
+  // [LAW:one-source-of-truth] Each face records the body cells it carries,
+  // so a press resolves its row and cells from the face that won it.
+  const triangles: Triangle[] = [];
+  const carried: Array<Carried | null> = [];
+  function face(triangle: Triangle, cells: Carried | null) {
+    triangles.push(triangle);
+    carried.push(cells);
+  }
+  for (const { row, start, end } of spans)
+    for (const triangle of rectangle(
+      (start - left) * cw,
+      (row - top) * ch,
+      (end - start) * cw,
+      ch,
+    ))
+      face(triangle, { row, from: start - left, to: end - left });
   const actions = new Map<number, Map<number, Region>>();
   let generation: number | null = null;
   for (const patch of patches) {
@@ -228,11 +248,17 @@ function sheet<K extends string>(
         c: Vec = [x + w, y + ch / 2],
         d: Vec = [x + w, y + ch],
         e: Vec = [x, y + ch];
-      if (part === "tip") triangles.push([a, c, e]);
-      else triangles.push([a, b, c], [c, d, e]);
+      if (part === "tip") face([a, c, e], null);
+      else
+        for (const triangle of [
+          [a, b, c],
+          [c, d, e],
+        ] as const)
+          face(triangle, null);
       continue;
     }
-    if (part === "divider") triangles.push(...rectangle(x, y, w, ch));
+    if (part === "divider")
+      for (const triangle of rectangle(x, y, w, ch)) face(triangle, null);
     ctx.save();
     ctx.translate(x, y);
     ctx.beginPath();
@@ -268,11 +294,17 @@ function sheet<K extends string>(
     triangles,
     source: key,
     generation,
-    // [LAW:one-source-of-truth] Cells are half-open in the same pixels the
-    // material's faces use.
-    actionAt: ([x, y]) =>
-      actions.get(top + Math.floor(y / ch))?.get(left + Math.floor(x / cw)) ??
-      null,
+    // [LAW:one-source-of-truth] A cut is a fraction of the sheet's width,
+    // so in cells it lies at that fraction of the columns. Each piece keeps
+    // the cells on its own side of that one number, whatever its pixels say.
+    actionAt({ at: [x], face, piece: [a, b] }) {
+      const cells = carried[face];
+      if (!cells) return null;
+      const first = Math.max(cells.from, Math.floor(a * columns));
+      const last = Math.min(cells.to, Math.ceil(b * columns)) - 1;
+      const column = Math.min(Math.max(Math.floor(x / cw), first), last);
+      return actions.get(cells.row)?.get(left + column) ?? null;
+    },
   };
 }
 

@@ -1333,7 +1333,62 @@ function hiddenDeadline(device: Device) {
   root.remove();
 }
 
+// [LAW:behavior-not-structure] A press on a physical cut names one piece,
+// and its action and grip both belong to that piece. At a cut on a cell
+// boundary the right piece owns its leftmost cell. Once it moves away, the
+// left piece's exposed edge belongs to the left piece's own last cell.
+async function cutEdge(device: Device) {
+  for (const cellWidth of [10, 7.8]) {
+    const name = cellWidth + " px cells";
+    const root = host(128, 32);
+    const clock = handClock(0);
+    const commits = signal<RichCommit<"job">>({ state: "pending" });
+    const world = motion(rich(root, commits, clock.clock), device, (w) =>
+      w.use(follow("job"), api.grab("job"), api.material("job", { density: 1, cuts: [0.7] })),
+    );
+    const cells: number[] = [];
+    commits.set({
+      state: "ready",
+      revision: 1,
+      selection: "edge",
+      fit: FlexStrip.fit(
+        [{ key: "job" as const, content: new RichText("0123456789", { end: "", style: "#ffffff on #1546c6" }) }],
+        { maxWidth: 10, colorSystem: ColorDepth.TRUECOLOR },
+      ),
+      geometry: { originPx: [0, 0], cellPx: [cellWidth, 20] },
+      action: (_, _row, column) => ({ generation: 1, activate: () => void cells.push(column) }),
+    });
+    clock.turn(0);
+    const boundary = local(root, Math.fround(0.7 * 10 * cellWidth), 10);
+    const rest = frame(world).pieces.map((p) => p.centre[1]);
+    check(rest.length === 2, name + ": expected two pieces");
+
+    const press = await hold(clock, boundary);
+    await press.release();
+    check(cells.join() === "7", name + ": the right piece's press activated cell " + cells);
+    const pull = await hold(clock, boundary);
+    await pull.move(0, 8);
+    await pull.move(0, 8);
+    const pulled = frame(world).pieces.map((p) => p.centre[1]);
+    await pull.release();
+    check(pulled[1]! > rest[1]! && pulled[0] === rest[0], name + ": the grip held another piece " + pulled);
+    settle(clock, name + " after the pull");
+
+    // Strike the right piece out of the way, then press the exposed edge.
+    world.impulse("job", point(0.9, 0.5), impulse(0, 0.005));
+    clock.turn(12);
+    check(frame(world).pieces[1]!.centre[1] > 0.03, name + ": the right piece stayed in view");
+    cells.length = 0;
+    const exposed = await hold(clock, boundary);
+    await exposed.release();
+    check(cells.join() === "6", name + ": the left piece's exposed edge activated cell " + cells);
+    world.dispose();
+    root.remove();
+  }
+}
+
 export async function layouts(device: Device) {
+  await cutEdge(device);
   hiddenDeadline(device);
   await joined(device);
   await membership(device);
