@@ -269,7 +269,7 @@ function sheet<K extends string>(
     source: key,
     generation,
     // [LAW:one-source-of-truth] Cells are half-open in the same pixels the
-    // material's faces use, so a cut on a cell boundary names one cell.
+    // material's faces use.
     actionAt: ([x, y]) =>
       actions.get(top + Math.floor(y / ch))?.get(left + Math.floor(x / cw)) ??
       null,
