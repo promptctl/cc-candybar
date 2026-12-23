@@ -21,10 +21,10 @@ function literal(text: string) {
 }
 
 // [LAW:one-source-of-truth] The agent alone knows whether Qwen is working,
-// whether loading a model or running a turn. The prompt asks it, never a copy.
+// whether loading a model or running a turn, and which messages need it.
 export interface Agent {
-  readonly busy: boolean;
-  run(command: string): Promise<void>;
+  /** A run of the message, or none while it has to wait for Qwen. */
+  offer(message: string): (() => Promise<void>) | undefined;
   /** Stops a load or a turn, and says whether there was one to stop. */
   interrupt(): boolean;
 }
@@ -168,17 +168,16 @@ export function attachShell(
       queue += "\x1b[H\x1b[2J";
       paint();
     } else {
-      // [LAW:no-silent-failure] The prompt stays live while Qwen works.
-      // A draft offered then is kept, with the reason it did not run.
+      // The prompt stays live while Qwen works. A draft that has to wait
+      // stays as typed, with the reason it did not run.
       const command = prompt.input(data);
       if (command === undefined) return paint();
       const message = command.trim();
-      if (message && agent.busy)
-        return write("Qwen is busy. Press Enter when it’s ready, or Ctrl+C to stop it.", "note");
+      const run = message ? agent.offer(message) : () => Promise.resolve();
+      if (!run) return write("Qwen is busy. Press Enter when it’s ready, or Ctrl+C to stop it.", "note");
       prompt.accept(command);
       write("❯ " + command);
-      if (!message) return;
-      void agent.run(message).catch((error) => {
+      void run().catch((error) => {
         if (!closed) write(diagnosticMessage(error), "error");
       });
     }

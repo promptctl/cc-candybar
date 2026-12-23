@@ -30,11 +30,13 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     // whether one is running.
     let turn, running, interrupts=0;
     const agent={
-      get busy(){return !!running},
-      run(text){
-        commands.push(text);
-        running=Promise.resolve(turn).finally(()=>{running=undefined});
-        return running;
+      offer(text){
+        if (running) return undefined;
+        return ()=>{
+          commands.push(text);
+          running=Promise.resolve(turn).finally(()=>{running=undefined});
+          return running;
+        };
       },
       interrupt(){
         if (running) interrupts++;
@@ -397,7 +399,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const session=openSession(guide,examples.plugins.service,v=>view=v,(p,m,lost)=>new Engine(p,m,lost));
     session.attach(given=>{
       agent=given;
-      run=given.run;
+      run=message=>given.offer(message)();
       stop=given.interrupt;
       return {columns:36,begin(){},close(){},write(text){output.push(text)}};
     });
@@ -460,10 +462,11 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(text(pushed),/███░░░░░ Loading 37%/);
     assert.match(pushed.ansi(),/Loading 37%/);
     pushed.commit();
-    assert.ok(agent.busy,"a model load is work Ctrl+C stops");
+    assert.equal(agent.offer("Change the page"),undefined,"a message waits for the model to load");
+    assert.ok(agent.offer("/help"),"a manual command never waits for Qwen");
     await activate("Stop Qwen");
     await loading;
-    assert.equal(agent.busy,false);
+    assert.ok(agent.offer("Change the page"));
     assert.equal(agent.interrupt(),false,"nothing is left to stop");
     assert.ok(workers[0].stopped);
     await until("Interrupted");
@@ -516,7 +519,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
     await activate("Stop Qwen");
-    await assert.rejects(pending,/Interrupted/);
+    await pending;
+    assert.equal(output.at(-1),"Interrupted");
     assert.ok(old.stopped);
     assert.equal(view.draft,undefined);
     assert.equal(view.previous,undefined);
@@ -534,7 +538,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(workers[2].request.model,choice.id);
     old.done("<html>stale</html>");
     stop();
-    await assert.rejects(follow,/Interrupted/);
+    await follow;
+    assert.equal(output.at(-1),"Interrupted");
     assert.equal(view.source,first);
     const idle=text(await until("100 tokens"));
     assert.doesNotMatch(idle,/✓ Edit/);
@@ -559,7 +564,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // interruption and from readiness.
     const broken=run("Change the page");
     workers.at(-1).send({type:"error",message:"GPU device lost"});
-    await assert.rejects(broken,/GPU device lost/);
+    await broken;
+    assert.deepEqual(output.slice(-2),["GPU device lost","Send a message to retry, or choose another model."],"one way forward");
     assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
     assert.doesNotMatch(text(await draw()),/Interrupted|Ready/);
     assert.equal(view.loaded,false);
@@ -614,7 +620,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(final.request.user,/The ticket link is broken/);
     assert.equal(view.source,first);
     stop();
-    await assert.rejects(followup,/Interrupted/);
+    await followup;
+    assert.equal(output.at(-1),"Interrupted");
     // A worker that fails between requests has no request to reject. The
     // model it held is gone, and the terminal says so.
     const loadedAgain=session.load(choice);
@@ -623,7 +630,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.loaded,true);
     workers.at(-1).send({type:"error",message:"Qwen lost its GPU device."});
     assert.ok(workers.at(-1).stopped);
-    assert.equal(output.at(-1),"Qwen lost its GPU device.");
+    assert.deepEqual(output.slice(-2),["Qwen lost its GPU device.","Send a message to retry, or choose another model."]);
     assert.equal(view.loaded,false);
     session.close();
   `);
@@ -695,7 +702,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     session.navigate("/book");
     assert.equal(view.page.status,404);
     session.attach(agent=>{
-      const execute=agent.run;
+      const execute=message=>agent.offer(message)();
       run=(message,...tools)=>{
         const plan=tools.includes("EDIT") ? ${changePlan} : ${readPlan};
         actions=[plan,...tools,"CHAT"];
@@ -850,7 +857,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const stopped=run("Change the page","EDIT");
     await until("Editing");
     session.interrupt();
-    await assert.rejects(stopped,/Interrupted/);
+    await stopped;
+    assert.equal(output.at(-1),"Interrupted");
     hold=false;
     assert.deepEqual(traced(await until("Edit interrupted")),[],"an interrupted call returns no evidence");
     await called("TEST","tests");

@@ -73,7 +73,7 @@ Launching starts the download without sending a prompt. The terminal title and C
 | `Shift+Enter` | Add a line to your draft |
 | `Ctrl+C` | Stop Qwen while it loads or works, or clear the draft when it is idle |
 
-You can type your next message while Qwen loads or works. Press Enter after it finishes to send it. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
+You can type your next message while Qwen loads or works. Press Enter after it finishes to send it. Commands such as `/help` and `/source` run right away. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
 
 ## Inspect a reading and take it home
 

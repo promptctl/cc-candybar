@@ -99,10 +99,17 @@ function fixture(...tasks: ("EDIT" | "HEALTH" | "TEST")[]) {
     },
     now: () => 120,
   };
-  function run(message: string, infer: Inference) {
+  // A decoder honours the grammar, so no choice outside it reaches the turn.
+  // A broken one does, and only the harness's parser stands in its way.
+  function run(message: string, infer: Inference, decoder: "grammar" | "broken" = "grammar") {
     let planning = true;
     return turn(message, session, async (input, stream) => {
-      if (!planning) return infer(input, stream);
+      if (!planning) {
+        const result = await infer(input, stream);
+        if (decoder === "grammar" && input.grammar && !language(input.grammar).includes(result.content.trim()))
+          throw new Error("The grammar refuses " + JSON.stringify(result.content));
+        return result;
+      }
       planning = false;
       return answer(
         [
@@ -288,33 +295,58 @@ test("a stuck model leaves a visible limit and the failed attempts available for
   const { run, files, output, events } = fixture("EDIT");
   // Alternating failures never repeat the previous result, so only the limit ends the turn.
   let attempt = 0;
-  const notes = await run("Fix it", async (request) =>
-    answer(
-      request.grammar ? (++attempt % 2 ? "EDIT 999-999" : "EDIT 1-1") : request.document ? "" : "Could not edit.",
-    ),
-  );
-  expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(6);
+  const notes = await run("Fix it", async (request) => {
+    if (request.grammar) return answer("EDIT 1-1");
+    if (request.document) return ++attempt % 2 ? answer("") : { ...answer("<main>"), truncated: true };
+    return answer("Could not edit.");
+  });
   expect(output.filter((line) => line.includes("empty edit"))).toHaveLength(6);
+  expect(output.filter((line) => line.includes("ran out of space"))).toHaveLength(6);
   expect(output).toContainEqual(expect.stringContaining("limit of 12 actions"));
-  expect(notes).toContain("Invalid line range");
+  expect(notes).toContain("empty edit");
   expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
   expect(files).toEqual([]);
 });
 
 test("a repeated failure ends the turn with an answer instead of spending the remaining steps", async () => {
   const { run, files, output, events } = fixture("EDIT");
-  // A new range that fails the same way teaches Qwen nothing either.
-  let attempt = 990;
   const notes = await run("Fix it", async (request) =>
-    answer(request.grammar ? `EDIT ${++attempt}-${attempt}` : "Could not edit."),
+    answer(request.grammar ? "EDIT 1-1" : request.document ? "" : "Could not edit."),
   );
-  expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(2);
+  expect(output.filter((line) => line.includes("empty edit"))).toHaveLength(2);
   expect(output).toContainEqual(expect.stringContaining("repeated its last action"));
   expect(output).not.toContainEqual(expect.stringContaining("limit of"));
   expect(notes).toContain("Qwen › Could not edit.");
   expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
   expect(files).toEqual([]);
 });
+
+test("an edit that changes the file is progress, even when its result reads like the last one", async () => {
+  const { run, files, output } = fixture("EDIT");
+  const doors = "<p>Doors at 8</p>";
+  // Each save adds one more line the same, so each diff reads "+ <p>Doors at 8</p>".
+  const documents = [source + "\n" + doors, [source, doors, doors].join("\n")];
+  let choices = 0;
+  await run("Add the door time", async (request) => {
+    if (request.document) return answer(documents.shift()!);
+    if (request.grammar) return answer(++choices === 1 ? "EDIT 1-1" : choices === 2 ? "EDIT" : "CHAT");
+    return answer("Added the door time.");
+  });
+  expect(files).toHaveLength(2);
+  expect(output.filter((line) => line.startsWith("+ " + doors))).toHaveLength(2);
+  expect(output).not.toContainEqual(expect.stringContaining("repeated its last action"));
+});
+
+test.each(["EDIT 2-2", "EDIT 1-2", "EDIT 2-1"])(
+  "a decoder that breaks its grammar with %s fails the turn instead of editing outside the file",
+  async (choice) => {
+    const { run, files } = fixture("EDIT");
+    await expect(run("Fix it", async () => answer(choice), "broken")).rejects.toThrow(
+      "Qwen chose lines " + choice.slice(5) + " of a 1-line file.",
+    );
+    expect(files).toEqual([]);
+  },
+);
 
 test("a follow-up edit that keeps returning the saved file ends the turn once it repeats", async () => {
   const { run, session, files, output, events } = fixture("EDIT");
@@ -398,7 +430,7 @@ test.each(["NOT_A_TOOL", "EDIT", "EDIT 1-1", "CHAT"])(
   "a read-only check rejects unavailable action %s",
   async (action) => {
     const { run, files } = fixture("TEST");
-    await expect(run("Check it", async () => answer(action))).rejects.toThrow("unknown tool");
+    await expect(run("Check it", async () => answer(action), "broken")).rejects.toThrow("unknown tool");
     expect(files).toEqual([]);
   },
 );

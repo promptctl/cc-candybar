@@ -216,12 +216,26 @@ export function openSession(
     }
     return working;
   }
-  // The worker failed between requests, so the model it held is gone.
-  function lost(error: Error) {
-    settled = "Failed";
+  // [LAW:single-enforcer] Every way Qwen stops short is reported here: an
+  // interrupt, a failed load or turn, and a worker lost between requests.
+  // Only a failure needs a way forward.
+  function failed(error: unknown, interrupted: boolean) {
+    settled = interrupted ? "Interrupted" : "Failed";
+    if (closed) return;
     shell?.write(diagnosticMessage(error), "error");
+    if (!interrupted) shell?.write("Send a message to retry, or choose another model.", "note");
     display();
     publish();
+  }
+  // Manual commands never reach Qwen, so they run while it loads or works.
+  function manualCommand(message: string) {
+    return message.startsWith("/") && !message.startsWith("/edit ");
+  }
+  // [LAW:single-enforcer] The session alone decides whether a message can
+  // run now. A message that needs Qwen waits while Qwen is busy.
+  function offer(message: string, write: Shell["write"]) {
+    if (progress && !manualCommand(message)) return undefined;
+    return () => execute(message, write);
   }
   function navigate(path: string) {
     if (closed) return;
@@ -296,7 +310,7 @@ export function openSession(
     }
   }
   async function execute(message: string, write: Shell["write"]) {
-    if (message.startsWith("/") && !message.startsWith("/edit ")) {
+    if (manualCommand(message)) {
       const output = manual(message);
       write(output, "note");
       remember(message + "\n" + output);
@@ -360,7 +374,6 @@ export function openSession(
       );
       remember(notes);
     } catch (err) {
-      settled = active.signal.aborted ? "Interrupted" : "Failed";
       if (latest?.state === "pending")
         latest = {
           id: latest.id,
@@ -369,7 +382,7 @@ export function openSession(
           error: diagnosticMessage(err),
         };
       if (!closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
-      throw err;
+      failed(err, active.signal.aborted);
     } finally {
       active = undefined;
       draft = undefined;
@@ -393,7 +406,8 @@ export function openSession(
       if (choice !== next) {
         model?.stop();
         choice = next;
-        model = connect(working, next, lost);
+        // The worker failed between requests, so the model it held is gone.
+        model = connect(working, next, (error) => failed(error, false));
         guide.setQwenModel(next);
       }
       if (!model) throw new Error("No Qwen model selected.");
@@ -402,13 +416,7 @@ export function openSession(
       try {
         await model.load();
       } catch (error) {
-        const interrupted = active.signal.aborted;
-        settled = interrupted ? "Interrupted" : "Failed";
-        if (!closed) {
-          shell?.write(diagnosticMessage(error), "error");
-          if (!interrupted)
-            shell?.write("Send a message to retry or choose another model.", "note");
-        }
+        failed(error, active.signal.aborted);
       } finally {
         active = undefined;
         working("");
@@ -416,13 +424,7 @@ export function openSession(
     },
     // [LAW:decomposition] The site and monitor are live while xterm loads.
     attach(mount: (agent: Agent) => Shell) {
-      const console = mount({
-        get busy() {
-          return !!progress;
-        },
-        run: (message) => execute(message, console.write),
-        interrupt,
-      });
+      const console = mount({ offer: (message) => offer(message, console.write), interrupt });
       shell = console;
       const actions = new Map<string, () => void>();
       for (const name of projectActions) {
