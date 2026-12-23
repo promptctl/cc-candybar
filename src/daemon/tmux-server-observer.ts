@@ -42,11 +42,11 @@ export interface TmuxServerObserver {
   ): TmuxObservation;
 }
 
-// [LAW:no-ambient-temporal-coupling] In live sessions, fullscreen and outside
-// it, Claude had printed an answer's rows by this delay, so the read found them
-// up to a second before the subscription's tick would. Nothing waits on it: a
-// read that comes too soon finds the rows as they were, and the tick reports
-// them.
+// [LAW:no-ambient-temporal-coupling] Counted from when Claude takes an answer
+// of another height. In live sessions Claude had printed its rows by then, so
+// the read finds them before the subscription's next tick. Nothing waits on
+// it: a read that comes too soon finds the rows as they were, and the tick
+// reports them.
 const EARLY_READ_MS = 50;
 
 // tmux tells a control client of a focus move in any session at once, and of
