@@ -935,7 +935,7 @@ async function reclaimHistory(device: Device) {
   const { world, clock, draw } = row(device, root);
   const actions: string[] = [];
   const build = job("build", "Build");
-  const drive = world.use(api.hold("job"));
+  const drive = world.use();
   const nudge = (key: string) => api.strike(key, point(0.5, 0.5), impulse(0.0002, 0));
   draw([build, job("job", "Start", actions)]);
   const history = world.record({ seconds: 30 });
@@ -952,8 +952,9 @@ async function reclaimHistory(device: Device) {
   const retry = part(world, "job");
   check(part(world, "build").velocity[0] === 0 && retry.velocity[0] > 0 && part(world, "tests").velocity[0] > 0,
     "Replay lost the reclaimed job or the newly added Tests");
-  // [LAW:behavior-not-structure] A pinned job never coasts. Omitting its
-  // release would send the later edit to a new body with the same key.
+  // [LAW:behavior-not-structure] A static job leaves with its placement.
+  // Omitting the edit that gave it a drive would send the later strike to
+  // a new body with the same key.
   try {
     history.undo(release);
     throw Error("Undo redirected a strike to a different job");
