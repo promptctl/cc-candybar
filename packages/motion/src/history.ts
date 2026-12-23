@@ -263,12 +263,12 @@ export function history<K extends string>(
     const now = physical.attachments();
     for (const { owner, pair, ends } of joins) {
       const found = now.get(owner)?.get(pair);
+      // A spring absent on either side was installed or removed by the
+      // very input being undone or redone. That is the edit's own effect.
+      if (!ends || !found) continue;
       for (const i of [0, 1] as const) {
-        const expected = ends?.[i],
-          actual = found?.[i];
-        if (expected && actual && sameEnd(expected, actual)) continue;
-        if (!expected && !actual) continue;
-        const key = (expected ?? actual)!.key;
+        if (sameEnd(ends[i], found[i])) continue;
+        const { key } = ends[i];
         throw new HistoryConflict(
           dependent,
           key,

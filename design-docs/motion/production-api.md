@@ -191,7 +191,7 @@ Undo omits one edit. Redo reinstates it at its original time. Both keep later ed
 
 **A later input can depend on the release.** Suppose a second strike needs Build to be free. Omitting the launch leaves Build pinned. Undo throws `HistoryConflict` with the second edit in `dependent` and `"build"` in `target`. The current world and history remain intact. The same rule applies when a fragment no longer exists, even if a new body reused its key.
 
-Each accepted input has an edit identity in this recording. A direct push, one stream delivery to this world or a whole drag can be the dependent edit even if the caller never received a receipt. The app can leave the launch alone or explicitly call `history.undo(error.dependent)` before retrying. That choice affects only this world.
+Each accepted input has an edit identity in this recording. A direct push, one stream delivery to this world or a whole drag can be the dependent edit even if the caller never received a receipt. The app can leave the launch alone or, when `dependent` is an edit, explicitly call `history.undo(error.dependent)` before retrying. A live rule change or a layout fit owns no edit, so its `dependent` is `null`. That choice affects only this world.
 
 ### Keep an instant or compare two futures
 
@@ -467,7 +467,7 @@ interface Recording {
   dispose(): void
 }
 declare class HistoryConflict extends MotionError {
-  readonly dependent: Edit
+  readonly dependent: Edit | null
   readonly target: string
 }
 interface Checkpoint<K> {
