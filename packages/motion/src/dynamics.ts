@@ -71,13 +71,27 @@ function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
   return [u * w, v * h];
 }
 
+// [LAW:one-source-of-truth] A pin owns its trajectory on the physical
+// timeline. Rapier integrates the prescribed velocity, but its float32
+// pose never decides when the journey ends.
+interface Travel {
+  readonly from: Vector;
+  readonly departs: number;
+  readonly arrives: number;
+}
 interface Pin {
-  goal: Vector;
-  remaining: number;
+  readonly goal: Vector;
+  readonly travel: Travel | undefined;
 }
 
-function copyPin(pin: Pin | undefined) {
-  return pin && { goal: { ...pin.goal }, remaining: pin.remaining };
+function along({ goal, travel }: Pin, now: number): Vector {
+  if (!travel) return goal;
+  const { from, departs, arrives } = travel;
+  const f = (now - departs) / (arrives - departs);
+  return {
+    x: from.x + (goal.x - from.x) * f,
+    y: from.y + (goal.y - from.y) * f,
+  };
 }
 
 interface SavedPortion {
@@ -131,7 +145,7 @@ class Portion {
     );
     if ("handle" in initial) {
       this.mass = initial.mass;
-      this.pin = copyPin(initial.pin);
+      this.pin = initial.pin;
       this.measure(bounds);
       this.target(bounds);
       return;
@@ -155,7 +169,7 @@ class Portion {
       handle: this.body.handle,
       shape: this.shape,
       mass: this.mass,
-      pin: copyPin(this.pin),
+      pin: this.pin,
       solid: this.solid?.capture(),
       grips: this.grips.capture(),
     };
@@ -295,7 +309,7 @@ class Portion {
 
   // [LAW:single-enforcer] Both transformations use the same balance.
   // A pin can prescribe a different velocity at the instant of reflow.
-  redistribute(bounds: Bounds, change: Redistribution) {
+  redistribute(bounds: Bounds, change: Redistribution, now: number) {
     const { body } = this;
     const before = this.motion();
     const centre = body.worldCom();
@@ -303,7 +317,7 @@ class Portion {
       this.geometry(bounds, change.shape);
       this.fitMass(bounds, this);
       if (this.dynamic) this.moveCentre(centre);
-      this.retarget(change.prior, bounds, change.drive);
+      this.retarget(change.prior, bounds, change.drive, now);
     } else {
       if (change.flow.remove?.mass === "all") this.grips.clear();
       this.mass = this.fitMass(bounds, change);
@@ -328,19 +342,28 @@ class Portion {
 
   // [LAW:one-source-of-truth] A pin tracks the body's origin. Reshaping
   // asymmetric material can shift its centre of mass inside that frame.
-  private layoutOrigin({ originPx: [x, y], sizePx }: Bounds) {
-    const [u, v] = coordinates([0, 0], sizePx, this.shape.interval);
-    return { x: x / pixelsPerMetre - u, y: y / pixelsPerMetre - v };
+  // Subtract in pixels first, so the trip's length is the layout's own.
+  private displacement(prior: Bounds, next: Bounds) {
+    const { interval } = this.shape;
+    const [u0, v0] = coordinates([0, 0], prior.sizePx, interval);
+    const [u1, v1] = coordinates([0, 0], next.sizePx, interval);
+    return {
+      x: (next.originPx[0] - prior.originPx[0]) / pixelsPerMetre - (u1 - u0),
+      y: (next.originPx[1] - prior.originPx[1]) / pixelsPerMetre - (v1 - v0),
+    };
   }
 
-  retarget(prior: Bounds, bounds: Bounds, drive: Drive | undefined) {
+  retarget(
+    prior: Bounds,
+    bounds: Bounds,
+    drive: Drive | undefined,
+    now: number,
+  ) {
     this.target(bounds);
     if (this.pin && drive?.kind === "hold") {
-      const previous = this.layoutOrigin(prior);
-      const next = this.layoutOrigin(bounds);
-      this.pin.goal.x += next.x - previous.x;
-      this.pin.goal.y += next.y - previous.y;
-      this.movePin(drive.speed);
+      const { x, y } = this.displacement(prior, bounds);
+      const { goal } = this.pin;
+      this.movePin(drive.speed, now, { x: goal.x + x, y: goal.y + y });
     } else if (this.dynamic) this.body.wakeUp();
     else {
       this.solid?.wakeNeighbors();
@@ -349,33 +372,40 @@ class Portion {
   }
 
   // [LAW:domain-language] A pin holds the pose it acquired. Reflow carries
-  // the pin by the layout displacement, without a one-tick teleport.
-  movePin(speed: Speed) {
+  // the pin by the layout displacement, without a one-tick teleport. A new
+  // trip departs from where the prescribed one has reached at this instant.
+  movePin(speed: Speed, now: number, goal?: Vector) {
     if (!this.pin) return;
-    const { goal } = this.pin;
-    const { x, y } = this.body.translation();
-    const dx = Math.fround(goal.x) - x,
-      dy = Math.fround(goal.y) - y;
-    const seconds = Math.hypot(dx, dy) / speed;
-    this.pin.remaining = seconds;
-    this.body.setLinvel(
-      seconds ? { x: dx / seconds, y: dy / seconds } : { x: 0, y: 0 },
-      true,
-    );
+    const to = goal ?? this.pin.goal;
+    const from = along(this.pin, now);
+    const dx = to.x - from.x,
+      dy = to.y - from.y;
+    const arrives =
+      now + Math.round((Math.hypot(dx, dy) / speed) * unitsPerSecond);
+    this.pin = {
+      goal: to,
+      travel: arrives > now ? { from, departs: now, arrives } : undefined,
+    };
+    if (arrives === now) {
+      this.arrive(now);
+      return;
+    }
+    const seconds = (arrives - now) / unitsPerSecond;
+    this.body.setLinvel({ x: dx / seconds, y: dy / seconds }, true);
   }
 
+  /** The instant on the physical timeline when the current trip ends. */
   get arrival() {
-    return this.pin?.remaining || Infinity;
+    return this.pin?.travel?.arrives ?? Infinity;
   }
 
-  advancePin(seconds: number) {
-    if (!this.pin?.remaining) return;
-    this.pin.remaining -= seconds;
-    if (this.pin.remaining > tickPrecision) return;
+  arrive(now: number) {
+    const pin = this.pin;
+    if (!pin || (pin.travel && pin.travel.arrives !== now)) return;
     // The prescribed trajectory ends here even if the float32 pose
     // accumulated a small integration error along the way.
-    this.pin.remaining = 0;
-    this.body.setTranslation(this.pin.goal, false);
+    this.pin = { goal: pin.goal, travel: undefined };
+    this.body.setTranslation(pin.goal, false);
     this.body.setLinvel({ x: 0, y: 0 }, false);
   }
 
@@ -386,10 +416,11 @@ class Portion {
     const enabled = drive?.kind === "follow";
     if (drive?.kind === "hold") {
       this.grips.clear();
-      this.pin = { goal: body.translation(), remaining: 0 };
+      const { x, y } = body.translation();
+      this.pin = { goal: { x, y }, travel: undefined };
       body.setBodyType(RigidBodyType.KinematicVelocityBased, true);
       body.setAngvel(0, true);
-      this.movePin(drive.speed);
+      body.setLinvel({ x: 0, y: 0 }, true);
     } else if (!this.dynamic) {
       this.pin = undefined;
       body.setBodyType(RigidBodyType.Dynamic, true);
@@ -433,7 +464,7 @@ class Portion {
   }
 
   get moving() {
-    if (this.pin) return this.pin.remaining > 0;
+    if (this.pin) return this.pin.travel !== undefined;
     return this.dynamic && !this.body.isSleeping();
   }
 
@@ -666,7 +697,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         // [LAW:one-source-of-truth] A still pin reads the speed from its
         // claim at the next refit. Only travel in progress needs retiming.
         changed.push(() =>
-          entry.portions.forEach((p) => p.movePin(drive.speed)),
+          entry.portions.forEach((p) =>
+            p.movePin(drive.speed, this.simulated),
+          ),
         );
       }
       const surface = next.solids.get(key),
@@ -815,26 +848,38 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
+  // [LAW:one-source-of-truth] A pin arrives at an instant of the integer
+  // timeline, so split the interval there. Contacts subdivide only within
+  // a segment, in seconds.
   private step(interval: number) {
-    // [LAW:one-source-of-truth] Subdivide for contacts and pin arrivals in
-    // seconds. Only the full integer interval advances the world clock.
+    const end = this.simulated + interval;
+    while (this.simulated < end) {
+      let next = end;
+      this.driven((body, drive) => {
+        if (drive.kind === "hold") next = Math.min(next, body.arrival);
+      });
+      this.integrate(this.simulated, next - this.simulated);
+      this.simulated = next;
+      this.driven((body, drive) => {
+        if (drive.kind === "hold") body.arrive(next);
+      });
+    }
+  }
+
+  private integrate(start: number, interval: number) {
     let remaining = interval / unitsPerSecond;
-    let time = this.simulated / unitsPerSecond;
+    let time = start / unitsPerSecond;
     while (remaining > tickPrecision) {
-      let duration = remaining;
       this.driven((body, drive) => {
         if (drive.kind === "follow") body.drive();
-        if (drive.kind === "hold") duration = Math.min(duration, body.arrival);
       });
-      const elapsed = this.solids.step(time, duration);
+      const elapsed = this.solids.step(time, remaining);
       time += elapsed;
       remaining -= elapsed;
       this.driven((body, drive) => {
         if (drive.kind === "follow") body.settle();
-        if (drive.kind === "hold") body.advancePin(elapsed);
       });
     }
-    this.simulated += interval;
   }
 
   // [LAW:no-ambient-temporal-coupling] Split a tick at a change of physical
@@ -1017,7 +1062,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
               prior: prior.sheet,
               drive,
             });
-          else p.retarget(prior.sheet, sheet, drive);
+          else p.retarget(prior.sheet, sheet, drive, this.simulated);
           if (shapes || exposure)
             p.expose(
               this.solids,
@@ -1046,7 +1091,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private exchange(key: K, p: Portion, sheet: S, change: Redistribution) {
-    const balance = p.redistribute(sheet, change);
+    const balance = p.redistribute(sheet, change, this.simulated);
     this.exchanges.push({
       key,
       interval: [...p.interval],

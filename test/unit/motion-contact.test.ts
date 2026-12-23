@@ -290,6 +290,30 @@ test("pinning cancels a grip and releasing a moving pin carries its velocity acr
   expect(world.sample(60).observation.pieces[0]!.velocity[1]).toBeGreaterThan(0);
 });
 
+// [LAW:behavior-not-structure] Translating the whole scene cannot change
+// a physical outcome. The trip ends at 200 ms, the instant of release.
+test.each([0, 20, 50, 80, 100])("a pin released at its arrival keeps no momentum when the scene starts at %d px", x => {
+  const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+  world.fit(0, fit({ a: box(x + 80) }));
+  world.sample(200, "explicit");
+  world.configure(200, resolve([[solid("a", elastic), free("a")]]));
+  const released = world.sample(200).observation.pieces[0]!;
+  expect(released.centre[0]).toBeCloseTo((x + 80 + 24) / 1000, 6);
+  expect(released.velocity[0]).toBe(0);
+  const later = world.sample(300, "explicit").observation.pieces[0]!;
+  expect(later.centre[0]).toBe(released.centre[0]);
+});
+
+test("a pin released one tick before arrival keeps its full speed wherever the scene starts", () => {
+  for (const x of [0, 20, 50, 80, 100]) {
+    const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+    world.fit(0, fit({ a: box(x + 80) }));
+    world.sample(195, "explicit");
+    world.configure(195, resolve([[solid("a", elastic), free("a")]]));
+    expect(world.sample(195).observation.pieces[0]!.velocity[0]).toBeCloseTo(0.4, 6);
+  }
+});
+
 test("a resting pin's speed affects its next journey without advancing a neighboring spring", () => {
   const sheets = { stop: box(160), job: box(0) };
   const world = mounted(sheets, elastic, hold("stop"), follow("job"));
