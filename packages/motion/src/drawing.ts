@@ -15,7 +15,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
-import type { MaterialPoint } from "./geometry.js";
+import { onFace, type MaterialPoint } from "./geometry.js";
 import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
 
 export type Image<K> = MaterialSample<K, Sheet>;
@@ -171,26 +171,12 @@ class Layer<K> {
     return depth;
   }
 
-  // [LAW:parse-dont-validate] The raycast chose this face, so the point is
-  // held on it. A cut edge is then the very number the cut produced, and
-  // the cell and the physical anchor both read this one point.
-  point(i: number, { x: s, y: t }: Vector2): MaterialPoint<K> {
-    const face = this.faces[i]!;
-    const [a, b, c] = face;
-    const along = Math.max(0, s),
-      across = Math.max(0, t);
-    const scale = Math.min(1, 1 / (along + across));
-    const onFace = (axis: 0 | 1) => {
-      const value =
-        a[axis] +
-        scale * (along * (b[axis] - a[axis]) + across * (c[axis] - a[axis]));
-      const ends = face.map((p) => p[axis]);
-      return Math.min(Math.max(value, Math.min(...ends)), Math.max(...ends));
-    };
+  // The cell and the physical anchor both read this one point.
+  point(i: number, { x, y }: Vector2): MaterialPoint<K> {
     return {
       key: this.key,
       portion: this.portions[i]!,
-      at: [onFace(0), onFace(1)],
+      at: onFace(this.faces[i]!, [x, y]),
     };
   }
 

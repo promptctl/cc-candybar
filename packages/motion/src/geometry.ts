@@ -74,6 +74,22 @@ export function contains(triangles: readonly Triangle[], point: Vec) {
   );
 }
 
+// [LAW:parse-dont-validate] A raycast chose this face and reports where it
+// crossed as weights along a→b and a→c. Hold the point on that face, so a
+// cut edge is the very number the cut produced, whatever the weights' noise.
+export function onFace(face: Triangle, [along, across]: Vec): Vec {
+  const [a, b, c] = face;
+  const s = Math.max(0, along),
+    t = Math.max(0, across);
+  const scale = Math.min(1, 1 / (s + t));
+  const axis = (i: 0 | 1) => {
+    const value = a[i] + scale * (s * (b[i] - a[i]) + t * (c[i] - a[i]));
+    const ends = face.map((p) => p[i]);
+    return Math.min(Math.max(value, Math.min(...ends)), Math.max(...ends));
+  };
+  return [axis(0), axis(1)];
+}
+
 // [LAW:one-source-of-truth] Clip the actual footprint to the material cut.
 // Rapier and Three.js consume these same triangles, including partial joins.
 function clip(input: readonly Vec[], x: number, keepRight: boolean) {

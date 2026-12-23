@@ -717,9 +717,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         // [LAW:one-source-of-truth] A still pin reads the speed from its
         // claim at the next refit. Only travel in progress needs retiming.
         changed.push(() =>
-          entry.portions.forEach((p) =>
-            p.movePin(drive.speed, this.simulated),
-          ),
+          entry.portions.forEach((p) => p.movePin(drive.speed, this.simulated)),
         );
       }
       const surface = next.solids.get(key),
