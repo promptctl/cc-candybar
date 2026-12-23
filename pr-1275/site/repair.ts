@@ -166,15 +166,19 @@ interface Range {
 type Decision = { action: "EDIT"; range?: Range } | { action: Exclude<Action, "EDIT"> };
 
 // [LAW:parse-dont-validate] A truncated range could still look like a
-// valid command. Never act on a prefix of the model's decision.
-function decision(result: Completion, available: Action[]): Decision | Error {
+// valid command. Never act on a prefix of the model's decision. The grammar
+// keeps a range inside the file, so one outside it is the decoder's defect.
+function decision(result: Completion, available: Action[], lines: number): Decision | Error {
   const text = result.content.trim();
   if (result.truncated) return new Error("Qwen ran out of space choosing an action.");
-  const lines = /^EDIT ([1-9]\d*)-([1-9]\d*)$/.exec(text);
-  const action = available.find((name) => name === (lines ? "EDIT" : text));
+  const span = /^EDIT ([1-9]\d*)-([1-9]\d*)$/.exec(text);
+  const action = available.find((name) => name === (span ? "EDIT" : text));
   if (!action) return new Error("Qwen returned an unknown tool.");
-  if (lines) return { action: "EDIT", range: { first: Number(lines[1]), last: Number(lines[2]) } };
-  return { action };
+  if (!span) return { action };
+  const range = { first: Number(span[1]), last: Number(span[2]) };
+  if (range.first > range.last || range.last > lines)
+    return new Error("Qwen chose lines " + text.slice(5) + " of a " + lines + "-line file.");
+  return { action: "EDIT", range };
 }
 
 function documentText(text: string) {
@@ -252,8 +256,6 @@ async function change(
 ): Promise<Outcome> {
   const source = session.source;
   const lines = sourceLines(source);
-  if (range && (range.first > range.last || range.last > lines.length))
-    return { state: "failed", error: "Invalid line range. The file has " + lines.length + " lines." };
   const selected = range ? lines.slice(range.first - 1, range.last).join("\n") : "";
   const instruction = range
     ? "Return only the replacement for lines " + range.first + "-" + range.last + ":\n" + selected
@@ -370,9 +372,10 @@ export async function turn(message: string, session: Session, infer: Inference) 
         progress +
         "\nComplete the remaining changes. Keep the working parts."
       : context() + (pending.length ? "\nStill required: " + pending.join(", ") : "");
-    const choice = await infer(progress ? followUp(progress) : choose(user, available, sourceLines(session.source).length));
+    const lines = sourceLines(session.source).length;
+    const choice = await infer(progress ? followUp(progress) : choose(user, available, lines));
     signal.throwIfAborted();
-    const next = decision(choice, available);
+    const next = decision(choice, available, lines);
     if (next instanceof Error) {
       report(session, id, "select", choice);
       throw next;
@@ -407,10 +410,11 @@ export async function turn(message: string, session: Session, infer: Inference) 
     record({ at: now(), kind: "result", ids: [id], failed: outcome.state === "failed" });
     session.output(text, { id, action, ...outcome });
     journal.push(tool + "\n" + text);
-    // A step that gets the previous action's result again, whatever range it
-    // tried, taught Qwen nothing. A model that learns nothing from a result
-    // spends every remaining step the same way.
-    if (previous?.action === action && previous.text === text) {
+    // A step that left the file as it was and got the previous action's
+    // result again, whatever range it tried, taught Qwen nothing. A model
+    // that learns nothing from a result spends every remaining step the same way.
+    const unchanged = before === session.source;
+    if (unchanged && previous?.action === action && previous.text === text) {
       ending = "stalled";
       break;
     }

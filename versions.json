@@ -4,15 +4,22 @@
     {
       "version": "pr-1275",
       "ref": "refs/pull/1275/merge",
-      "sha": "2e917760b7c9929f2188396b04e2ada8e6878b93",
-      "timestamp": "2026-12-23T18:03:28.543Z",
+      "sha": "bc265f2c87aa824658d99bddf71d6c6fe4789386",
+      "timestamp": "2026-12-23T18:15:58.149Z",
       "commits": [
         {
-          "sha": "2e917760b7c9929f2188396b04e2ada8e6878b93",
+          "sha": "bc265f2c87aa824658d99bddf71d6c6fe4789386",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T18:01:10Z",
-          "message": "Merge 6f9a40804e91ec3ef191ae411a5034e104dc390b into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T18:14:00Z",
+          "message": "Merge 8dd8db4665aad3c79b5906a48887654a780c07ec into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "8dd8db4665aad3c79b5906a48887654a780c07ec",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T11:13:26-07:00",
+          "message": "fix(site): report every lost GPU device, let the session decide what runs, and judge a stall by the file\n\nWebLLM destroys its own device when a buffer allocation runs out of memory,\nso a loss with reason \"destroyed\" is the out-of-memory case the report\nexists for. This worker never unloads, so every loss is reported.\n\nThe session alone decides whether a message can run now: offer() returns a\nrun, or none while a message has to wait for Qwen. Manual commands such as\n/help and /source run while Qwen loads or works. Every way Qwen stops short\n(an interrupt, a failed load or turn, a worker lost between requests) is\nreported in one place, with one way forward.\n\nA turn stalls only when a step leaves the file unchanged and repeats the\nprevious action's result; an edit that changes the file is progress even\nwhen its diff reads like the last one. decision() is the one parser that\nchecks a range against the file, and the test decoder honours the grammar,\nso the stall and limit tests run on failures the shipped decoder can reach.\n"
         },
         {
           "sha": "6f9a40804e91ec3ef191ae411a5034e104dc390b",
