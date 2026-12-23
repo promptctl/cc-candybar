@@ -8,10 +8,11 @@ import {
   type Checkpoint,
   type Edit,
   type Editor,
-  type Recording,
 } from "./edit.js";
 import type { MaterialFit } from "./geometry.js";
 import {
+  liveChange,
+  recorded,
   replaceRules,
   type ReadSample,
   type Roster,
@@ -43,6 +44,14 @@ interface State<K> {
 type Input<K> =
   | { kind: "edit"; edit: ReturnType<typeof edit<K>> }
   | {
+      kind: "pull";
+      key: K;
+      portion: number;
+      grip: symbol;
+      start?: Vec;
+      target?: Vec;
+    }
+  | {
       kind: "push";
       keys: readonly K[];
       impulse: Impulse;
@@ -64,13 +73,16 @@ interface Accepted<K> {
 
 type Event<K> =
   | { kind: "sample"; now: number }
+  | { kind: "pause"; now: number }
+  | { kind: "resume"; now: number }
+  | { kind: "rules"; now: number; apply: ReturnType<typeof liveChange<K>> }
   | { kind: "refit"; now: number; layout: Layout<K>; admission: symbol }
   | Accepted<K>;
 
 interface Entry<K> {
   readonly before: State<K>;
   readonly events: Array<Event<K>>;
-  readonly at: number;
+  at: number;
 }
 
 // [LAW:effects-at-boundaries] Only physical facts enter the private solver.
@@ -82,7 +94,12 @@ export function history<K extends string>(
 ) {
   let saved = new WeakMap<Checkpoint<K>, State<K>>();
   let log:
-    | { window: number; entries: Array<Entry<K>>; held: Map<Edit, number> }
+    | {
+        window: number;
+        entries: Array<Entry<K>>;
+        held: Map<Edit, number>;
+        onGesture?: (edit: Edit, key: K) => void;
+      }
     | undefined;
 
   function reset() {
@@ -107,6 +124,21 @@ export function history<K extends string>(
     log.entries.at(-1)?.events.push(event);
   }
 
+  // A later entry can still contain the tail of an expired drag.
+  // Only its first pull can supply the before-state for Undo.
+  function locate(entries: Array<Entry<K>>, id: Edit) {
+    const index = entries.findIndex(({ events }) =>
+      events.some(
+        (e) =>
+          e.kind === "input" &&
+          e.id === id &&
+          (e.input.kind !== "pull" || e.input.start !== undefined),
+      ),
+    );
+    if (index < 0) throw new MotionError("Edit unavailable in this recording");
+    return index;
+  }
+
   // [LAW:one-source-of-truth] A key locates a placement. Its admission
   // distinguishes a reclaimed sheet from new matter at that placement.
   function accepted(
@@ -124,6 +156,8 @@ export function history<K extends string>(
     }
     if (input.kind === "push") {
       for (const key of input.keys) targets.push(remember(key));
+    } else if (input.kind === "pull") {
+      if (input.start) targets.push(remember(input.key));
     } else {
       for (const action of input.edit.actions)
         targets.push(
@@ -162,6 +196,17 @@ export function history<K extends string>(
     read: ReadSample,
     replay?: Edit,
   ) {
+    if (input.kind === "pull") {
+      const { key, portion, start, target, grip } = input;
+      const hand = start
+        ? physical.pick(key, portion, start[0], start[1], grip)
+        : physical.grip(key, portion, grip);
+      if (!hand && target && replay)
+        throw new HistoryConflict(replay, key, new MotionError("Missing grip"));
+      if (target) hand?.move(now, target);
+      else hand?.release(now);
+      return base;
+    }
     if (input.kind === "push") {
       // [LAW:one-source-of-truth] Removing a pin can admit a previously
       // skipped push. Only losing a previously moving target is a conflict.
@@ -238,10 +283,7 @@ export function history<K extends string>(
   }
 
   function replay(entries: Array<Entry<K>>, selected: Edit, enabled: boolean) {
-    const index = entries.findIndex((entry) =>
-      entry.events.some((e) => e.kind === "input" && e.id === selected),
-    );
-    if (index < 0) throw new MotionError("Edit unavailable in this recording");
+    const index = locate(entries, selected);
     const branch = entries.slice(index);
     const first = branch[0]!;
     attempt(first.before, (physical, base) => {
@@ -253,7 +295,12 @@ export function history<K extends string>(
             : { physics: physical.capture(), rules: current };
         const next = events.map((event) => {
           if (event.kind === "sample") physical.sample(event.now);
-          else if (event.kind === "refit")
+          else if (event.kind === "pause") physical.pause(event.now);
+          else if (event.kind === "resume") physical.resume(event.now);
+          else if (event.kind === "rules") {
+            current = event.apply(current);
+            physical.configure(event.now, current.claims);
+          } else if (event.kind === "refit")
             physical.fit(event.now, event.layout, event.admission);
           else {
             if (event.id === selected) {
@@ -269,13 +316,7 @@ export function history<K extends string>(
                 current,
                 event.now,
                 event.input,
-                (source) => {
-                  const sample =
-                    samples.get(source) ?? current.samples.get(source);
-                  if (!sample)
-                    throw new MotionError("Missing recorded reading");
-                  return sample;
-                },
+                recorded(samples, current.samples),
                 event.id,
               );
             }
@@ -293,22 +334,22 @@ export function history<K extends string>(
     });
   }
 
-  function record({ seconds }: { seconds: number }): Recording {
+  const record: Editor<K>["record"] = ({ seconds, onGesture }) => {
     host.layout();
     if (log) throw new MotionError("Already recording this world");
     if (!Number.isFinite(seconds * 1000) || !(seconds > 0))
       throw new MotionError("Expected a positive history duration");
     const entries: Array<Entry<K>> = [];
     const held = new Map<Edit, number>();
-    log = { window: seconds * 1000, entries, held };
+    log = { window: seconds * 1000, entries, held, onGesture };
     function check(now: number) {
       if (log?.entries !== entries) throw new MotionError("Recording disposed");
-      host.layout();
       expire(now);
     }
     function change(id: Edit, enabled: boolean) {
       host.update((now) => {
         check(now);
+        host.layout();
         replay(entries, id, enabled);
       });
     }
@@ -317,12 +358,7 @@ export function history<K extends string>(
       redo: (id) => change(id, true),
       retain(id): Stop {
         host.update(check);
-        if (
-          !entries.some((entry) =>
-            entry.events.some((e) => e.kind === "input" && e.id === id),
-          )
-        )
-          throw new MotionError("Edit unavailable in this recording");
+        locate(entries, id);
         held.set(id, (held.get(id) ?? 0) + 1);
         let active = true;
         return () => {
@@ -337,6 +373,72 @@ export function history<K extends string>(
         if (log?.entries !== entries) return;
         reset();
         log = undefined;
+      },
+    };
+  };
+
+  // A press creates no physical load. Start recording with the first
+  // effective pull, and date all its later targets alongside other edits.
+  function gesture(
+    key: K,
+    portion: number,
+    u: number,
+    v: number,
+    grip: symbol,
+  ) {
+    const hand = () => host.live().grip(key, portion, grip);
+    let moved = false;
+    const id = identify();
+    return {
+      get valid() {
+        return !!hand();
+      },
+      move(now: number, target: Vec) {
+        const before =
+          log && !moved
+            ? { physics: host.live().capture(), rules: rules.current() }
+            : undefined;
+        if (!hand()?.move(now, target)) return false;
+        moved = true;
+        if (log) {
+          const event = accepted(
+            now,
+            {
+              kind: "pull",
+              key,
+              portion,
+              grip,
+              target,
+              start: before && [u, v],
+            },
+            id,
+          );
+          if (before) {
+            expire(now);
+            // The retention window starts when the gesture completes.
+            log.entries.push({ before, at: Infinity, events: [event] });
+          } else append(event);
+        }
+        return true;
+      },
+      release(now: number) {
+        const released = hand()?.release(now);
+        if (log && moved) {
+          const entry = log.entries.find(
+            ({ events }) => events[0]?.kind === "input" && events[0].id === id,
+          );
+          const first = entry?.events[0];
+          const end = accepted(now, { kind: "pull", key, portion, grip }, id);
+          append(
+            first?.kind === "input" ? { ...end, enabled: first.enabled } : end,
+          );
+          if (entry) {
+            entry.at = now;
+            const notify = log.onGesture;
+            if (released && notify) return () => notify(id, key);
+          }
+        }
+        return released;
       },
     };
   }
@@ -410,6 +512,18 @@ export function history<K extends string>(
   return {
     editor,
     reset,
+    gesture,
+    suspension(now: number, kind: "pause" | "resume") {
+      if (log) append({ kind, now });
+    },
+    configured(now: number, next: Roster<K>) {
+      if (log)
+        append({
+          kind: "rules",
+          now,
+          apply: liveChange(rules.current(), next),
+        });
+    },
     sample(now: number) {
       if (log) append({ kind: "sample", now });
     },

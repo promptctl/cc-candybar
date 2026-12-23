@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Operation, Piece } from "../../packages/motion/src/index";
+import type { DisplayClock, Edit, Operation, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -646,6 +646,59 @@ async function failedGripEdit(device: Device) {
   check(await pull(true) === control, "The failed replacement changed the next frame, pull or release");
 }
 
+async function undoDrag(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const actions: string[] = [];
+  world.use(api.grab("build"));
+  draw([job("build", "Build", actions), job("tests", "Tests", actions)]);
+  const gestures: { edit: Edit; key: string }[] = [];
+  const history = world.record({
+    seconds: 30,
+    onGesture(edit, key) { gestures.push({ edit, key }); },
+  });
+
+  const build = () => part(world, "build");
+  const mass = () => part(world, "tests").mass;
+  const start = build(), initial = mass();
+  const hand = await hold(clock, local(root, 25, 12));
+  await hand.move(0, 12);
+  const supply = world.commit(api.transfer("tests", { add: { from: "stock", mass: 0.001 } }));
+  await hand.move(0, 24);
+  await hand.move(0, 36);
+  const lifted = build();
+  check(!gestures.length, "A pull reached the app's Undo stack before release");
+  await hand.release();
+  const [drag] = gestures;
+  check(drag?.key === "build", "Releasing Build did not identify its drag");
+
+  // [LAW:behavior-not-structure] Undo must invalidate a press even
+  // when the same control stays under the pointer.
+  const stale = await hold(clock, local(root, 75, 12));
+  const coast = build(), supplied = mass();
+  check(lifted.centre[1] > start.centre[1] && coast.centre[1] > lifted.centre[1] && supplied > initial,
+    "Expected Build in flight beside the heavier Tests");
+  history.undo(drag.edit);
+  clock.turn(0);
+  await stale.release();
+  check(!actions.length, "The drag or the obsolete press activated a control");
+  check(JSON.stringify(build()) === JSON.stringify(start) && mass() === supplied,
+    "Undo left part of the drag or removed the intervening supply");
+  history.redo(drag.edit);
+  clock.turn(0);
+  check(JSON.stringify(build()) === JSON.stringify(coast) && mass() === supplied,
+    "Redo changed the throw or repeated the supply");
+  history.undo(supply);
+  clock.turn(0);
+  check(JSON.stringify(build()) === JSON.stringify(coast) && mass() === initial,
+    "Undoing the supply interrupted the recorded drag");
+  await click(local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
+  check(gestures.length === 1 && actions.join() === "Build", "Expected one drag and one fresh click");
+  history.dispose();
+  world.dispose();
+  root.remove();
+}
+
 function undoCollision(device: Device) {
   const updates = api.events<Impulse>();
   let deliveries = 0;
@@ -1238,6 +1291,7 @@ export async function layouts(device: Device) {
   await membership(device);
   await grips(device);
   await failedGripEdit(device);
+  await undoDrag(device);
   await packedRow(device);
   undoCollision(device);
   await checkpointCollision(device);

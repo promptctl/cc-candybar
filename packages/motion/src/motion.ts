@@ -201,23 +201,29 @@ export function motion<K extends string>(
     // pull. Its spring may now be owned by a reconstructed solver.
     const id = dynamics.pick(key, portion, u, v)?.id;
     if (id === undefined) return;
-    const grip = () => dynamics.grip(key, portion, id);
+    const grip = changes.gesture(key, portion, u, v, id);
     return {
       get valid() {
-        return session.state !== "disposed" && grip() !== undefined;
+        return session.state !== "disposed" && grip.valid;
       },
       move(target) {
-        if (update((now) => grip()?.move(now, target))) {
-          changes.reset();
-          wake();
-        }
+        if (update((now) => grip.move(now, target))) wake();
       },
       release(reason) {
         if (session.state === "disposed") return;
-        const held = grip();
-        if (held && update((now) => held.release(now))) {
-          changes.reset();
-          if (reason === "input") wake();
+        const released = update((now) => grip.release(now));
+        if (released && reason === "input") wake();
+        if (typeof released === "function") {
+          try {
+            released();
+          } catch (cause) {
+            device.report({
+              kind: "fault",
+              root,
+              revision: revision(),
+              error: failure("Cannot report gesture", cause),
+            });
+          }
         }
       },
     };
@@ -274,10 +280,13 @@ export function motion<K extends string>(
   }
 
   const behaviors = groups<K>({
-    apply(claims) {
+    apply(next) {
       open();
-      const changed = update((now) => dynamics.configure(now, claims));
-      changes.reset();
+      const changed = update((now) => {
+        const result = dynamics.configure(now, next.claims);
+        changes.configured(now, next);
+        return result;
+      });
       for (const view of views) view.recheckGrip();
       return changed;
     },
@@ -405,14 +414,19 @@ export function motion<K extends string>(
     },
     suspend() {
       open();
-      update((now) => dynamics.pause(now));
-      changes.reset();
+      update((now) => {
+        dynamics.pause(now);
+        changes.suspension(now, "pause");
+      });
       loop.cancel();
       for (const view of views) view.cancelPress();
       let held = true;
       return () => {
         if (!held || session.state === "disposed") return;
-        update((now) => dynamics.resume(now));
+        update((now) => {
+          dynamics.resume(now);
+          changes.suspension(now, "resume");
+        });
         held = false;
         wake();
       };

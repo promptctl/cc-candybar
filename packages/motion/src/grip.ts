@@ -133,8 +133,12 @@ export class Grips {
     );
   }
 
-  pick(uv: Vec, local: Vec, change: (now: number) => void): Grip {
-    const id = Symbol("grip");
+  pick(
+    uv: Vec,
+    local: Vec,
+    change: (now: number) => void,
+    id = Symbol("grip"),
+  ): Grip {
     const point: Point = { uv, local };
     this.points.set(id, point);
     return this.handle(id, point, change);

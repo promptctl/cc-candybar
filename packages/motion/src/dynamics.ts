@@ -683,13 +683,19 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return { body, size: entry.sheet.sizePx };
   }
 
-  pick(key: K, portion: number, u: number, v: number): Grip | undefined {
+  pick(
+    key: K,
+    portion: number,
+    u: number,
+    v: number,
+    id?: symbol,
+  ): Grip | undefined {
     const target = this.grabbable(key, portion);
     if (!target) return;
     const { body, size } = target;
     const uv: Vec = [u, v];
     const local = body.anchor(uv, size);
-    if (local) return body.grips.pick(uv, local, (now) => this.change(now));
+    if (local) return body.grips.pick(uv, local, (now) => this.change(now), id);
     return undefined;
   }
 

@@ -112,7 +112,10 @@ export function checkpointHandle<K>(
 
 export interface Editor<K> {
   commit(first: Operation<K>, ...rest: Array<Operation<K>>): Edit;
-  record(options: { seconds: number }): Recording;
+  record(options: {
+    seconds: number;
+    onGesture?: (edit: Edit, key: K) => void;
+  }): Recording;
   checkpoint(): Checkpoint<K>;
   restore(checkpoint: Checkpoint<K>): void;
 }
