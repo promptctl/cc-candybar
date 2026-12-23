@@ -26,7 +26,7 @@ do {
 // [LAW:effects-at-boundaries] Exercise the actual test observer with a
 // plausible viewer before it can reach terminal discovery or placement.
 do {
-    _ = try noTerminal(42, "/dev/ttys001") { _ in
+    _ = try noTerminal(42, "/dev/ttys001", .tmux) { _ in
         fatalError("A test renderer emitted a terminal observation")
     }
     fatalError("A test renderer acquired a terminal observer")
@@ -410,7 +410,69 @@ func checkOrderRead() {
     expect(finished, "Order observation must resume for the new placement")
 }
 
+// A screen is read at most once per interval. A reason inside it is served by
+// one read at the interval's end, however many arrive.
+do {
+    var gate = ReadGate(interval: 0.5)
+    expect(gate.asked(at: 10) == .read, "The first reason reads at once")
+    expect(gate.asked(at: 10.25) == .wait(0.25), "A reason inside the interval waits for its end")
+    expect(gate.asked(at: 10.375) == .none, "A reason while a read is due adds none")
+    expect(gate.due(at: 10.5) == .read, "The due read runs")
+    expect(gate.asked(at: 10.875) == .wait(0.125), "The interval runs from the due read")
+    _ = gate.due(at: 11)
+    expect(gate.asked(at: 11.5) == .read, "A reason after the interval reads at once")
+}
+
+// A read serves every ask received before it began, so a ticket that arrives
+// while a read is due is served by it.
+func checkScreenAsks() {
+    var served = [Int]()
+    let rows = ScreenRows { served.append($0) }
+    rows.ask(1)
+    rows.ask(2)
+    rows.ask(3)
+    expect(served == [1], "An ask reads at once, and the asks behind it wait")
+    runUntil { served.count == 2 }
+    expect(served == [1, 3], "The trailing read serves the latest ask")
+}
+
+// The host's marks on a screen: each run of joiners, on the row its base glyph
+// is drawn on, with offsets counted in UTF-16 as Accessibility counts them.
+do {
+    let mark = String(WindowConstants.markJoiner)
+    let grid = CellGrid(firstCell: CGRect(x: 0, y: 100, width: 10, height: 20), columns: 80, rows: 30)
+    let lines = ["$ claude", "> fix 🛠️", "M" + String(repeating: mark, count: 2) + "odel", "C" + String(repeating: mark, count: 4) + "ost"]
+    let text = lines.joined(separator: "\n")
+    // The row a UTF-16 offset is on, from where each line starts.
+    var starts = [Int]()
+    var at = 40
+    for line in lines {
+        starts.append(at)
+        at += line.utf16.count + 1
+    }
+    let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
+    var asked = [Int]()
+    let runs = markRuns(text: text, location: 40, grid: grid) { range in
+        asked.append(range.location)
+        return CGRect(x: 0, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
+    }
+    expect(runs == [WindowMarkRun(row: 2, count: 2), WindowMarkRun(row: 3, count: 4)],
+           "Each run is found on its glyph's row")
+    expect(asked == [starts[2], starts[3]], "A run is placed by the glyph before it")
+    expect(markRuns(text: text, location: 40, grid: grid) { _ in nil } == nil,
+           "A glyph Accessibility will not place fails the read")
+    expect(markRuns(text: lines[0], location: 0, grid: grid) { _ in nil } == [],
+           "A screen with no marks has no runs")
+}
+
+expect(LocalTerminal.terminal.screenRows == .read && LocalTerminal.iTerm.screenRows == .read,
+       "Terminal.app and iTerm2 report their screen text changes")
+for terminal in [LocalTerminal.ghostty, .kitty, .wezTerm] {
+    expect(terminal.screenRows != .read, "\(terminal.name) is refused, and says why")
+}
+
 checkObservation()
 checkFailedAttachment()
 checkOrderRead()
+checkScreenAsks()
 print("Terminal and window order observation expectations passed")

@@ -13,6 +13,7 @@ func writeObservation(_ observation: TerminalObservation) {
         case let .measured(cells):
             grid = ["kind": "measured", "cell": rect(cells.firstCell), "rows": cells.rows, "columns": cells.columns]
         case let .remeasuring(reason), let .unavailable(reason): grid = ["kind": "unavailable", "reason": reason]
+        case .history: grid = ["kind": "unavailable", "reason": scrolledBack]
         }
         output = ["kind": "visible", "window": window, "frame": rect(frame), "grid": grid,
                   "keyboard": keyboard.rawValue]
@@ -56,7 +57,7 @@ if args.count == 4, args[1] == "panel" {
     }
 }
 guard args.count == 4, args[1] == "observe", let pid = pid_t(args[3]), pid > 1 else {
-    fputs("usage: cc-candybar-window observe <attaching-client-tty> <attaching-client-pid>\n", stderr)
+    fputs("usage: cc-candybar-window observe <client-tty> <client-pid>\n", stderr)
     exit(EX_USAGE)
 }
 do {

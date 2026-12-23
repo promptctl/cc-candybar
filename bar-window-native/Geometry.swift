@@ -49,9 +49,15 @@ struct CellGrid: Equatable {
     }
 }
 
+// Why a tab scrolled back shows no bar.
+let scrolledBack = "The terminal is showing scrollback"
+
 enum GridMeasurement: Equatable {
     case remeasuring(String)
     case measured(CellGrid)
+    // The person scrolled the tab back: its rows are out of view, which is
+    // not a failure the person must act on.
+    case history
     case unavailable(String)
 }
 

@@ -48,9 +48,7 @@ private struct Keyboard {
             throw LocationFailure("The selected terminal does not expose text through Accessibility")
         }
         let length = min(count, 4096)
-        var range = CFRange(location: count - length, length: length)
-        guard let value = AXValueCreate(.cfRange, &range),
-              let tail = parameter(text, kAXStringForRangeParameterizedAttribute, value) as? String else { return nil }
+        guard let tail = textIn(text, CFRange(location: count - length, length: length)) else { return nil }
         return tail.filter { !$0.isNewline }.contains(token)
     }
 

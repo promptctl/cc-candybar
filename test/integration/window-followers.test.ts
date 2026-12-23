@@ -497,6 +497,9 @@ describe("a follower of Claude's own terminal", () => {
 
   test("places its panel over the rows the screen shows marked, across the terminal's width", () => {
     const { windows, configure } = followers();
+    // Nothing reads a terminal's screen before its session takes the window,
+    // so a move from the juiced statusline finds no rows to animate from.
+    expect(windows.printed(session, screen)).toBeNull();
     windows.declare(atScreen);
     // The helper hears that it reads this client's rows itself.
     expect(configure).toHaveBeenCalledWith(session, {

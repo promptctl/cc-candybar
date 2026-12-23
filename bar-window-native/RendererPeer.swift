@@ -155,6 +155,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private func observePanel(_ source: WindowAttachPanel) -> RelatedPanel {
         let placement = WindowPanel(display: display, observeTerminal: observe, availability: { [weak self] value in
             self?.control.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
+        }, printed: { [weak self] value in
+            self?.control.send(.panelPrinted(WindowPanelPrinted(generation: source.generation, attachment: source.attachment, session: source.session, printed: value)))
         }, presence: { [weak self] report in
             self?.presence(source, report)
         }, metrics: { [weak self] value, fitted in
@@ -280,6 +282,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 done()
             case let .panelLayout(value):
                 try self.current(value.generation, value.session, value.attachment)?.placement.receive(.layout(value.layout))
+                done()
+            case let .panelReadRows(value):
+                try self.current(value.generation, value.session, value.attachment)?.placement.receive(.readRows(WindowReadRows(seq: value.seq)))
                 done()
             case let .panelHandoff(value):
                 guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }
