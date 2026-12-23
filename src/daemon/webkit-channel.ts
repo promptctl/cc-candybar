@@ -161,6 +161,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "unavailable",
           "contentHeight",
           "panelAvailability",
+          "panelPrinted",
           "panelState",
           "panelActivate",
           "handoffEnded",
@@ -227,6 +228,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             panel.geometry(event);
             break;
           case "panelAvailability":
+          case "panelPrinted":
           case "panelState":
             if (event.kind === "panelState" && event.state === "ready")
               failures.delete(event.session);
@@ -361,7 +363,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       control(
         command.kind === "clients"
           ? { ...source, kind: "panelClients", clients: command.clients }
-          : { ...source, kind: "panelLayout", layout: command },
+          : command.kind === "readRows"
+            ? { ...source, kind: "panelReadRows", seq: command.seq }
+            : { ...source, kind: "panelLayout", layout: command },
       );
     },
     end: stop,

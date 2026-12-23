@@ -89,7 +89,7 @@ test("a session's panel asks for its rows before it shows, and no longer once it
   const a = sessionIdOf("a"),
     b = sessionIdOf("b");
   const pane = { socket: "/tmp/tmux", pane: "%7", server: 7, truecolor: null };
-  const follow = { target: { kind: "pane", hint: pane } } as const;
+  const follow = { target: { kind: "pane", pane: pane } } as const;
   const source = { session: a, generation: "gen", attachment: "a-1" };
   const asks = (rows: number) =>
     windows.geometry(a, { ...source, kind: "contentHeight", rows });
@@ -146,7 +146,7 @@ test("the rows the host reads printed in a followed pane are logged once for eac
     server: serverOf(window).serverPid,
     truecolor: null,
   };
-  windows.declare(new Map([[a, { target: { kind: "pane", hint } }]]));
+  windows.declare(new Map([[a, { target: { kind: "pane", pane: hint } }]]));
   // The host's read of the pane's server finds `sample` where tmux looks for
   // the statusline's marks in the pane.
   const read = (sample: string) => {
@@ -203,7 +203,7 @@ test("a follower logs the rows its pane prints as it starts, before any move the
   };
   // The host has read the server before the follower starts: fourteen rows printed.
   geometries.set(hint.socket, footerOf(window, "27:0:40"));
-  windows.declare(new Map([[a, { target: { kind: "pane", hint } }]]));
+  windows.declare(new Map([[a, { target: { kind: "pane", pane: hint } }]]));
   expect(printed(log)).toEqual([
     ["info", 'window sid="a" pane=%1 printed rows=14 top=26 via=poll'],
   ]);
@@ -213,7 +213,7 @@ test("a panel that cannot present says why as the window's issue, followed and l
   const { windows, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
+  windows.declare(new Map([[a, { target: { kind: "pane", pane: pane } }]]));
   const said = (reason: string) =>
     windows.geometry(a, {
       session: a,
@@ -260,18 +260,18 @@ test("a demand for one session re-derives no other session's issue", () => {
     windows.issue(a);
     derived++;
   });
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: one } }]]));
+  windows.declare(new Map([[a, { target: { kind: "pane", pane: one } }]]));
   expect(derived).toBe(2);
   windows.declare(
     new Map([
-      [a, { target: { kind: "pane", hint: one } }],
-      [b, { target: { kind: "pane", hint: two } }],
+      [a, { target: { kind: "pane", pane: one } }],
+      [b, { target: { kind: "pane", pane: two } }],
     ]),
   );
   windows.declare(
     new Map([
-      [a, { target: { kind: "pane", hint: one } }],
-      [b, { target: { kind: "pane", hint: two } }],
+      [a, { target: { kind: "pane", pane: one } }],
+      [b, { target: { kind: "pane", pane: two } }],
     ]),
   );
   expect(derived).toBe(2);
@@ -309,7 +309,7 @@ const panes = [
   "R %8 18:0:19",
 ];
 const demand = (hint = pane) =>
-  new Map([[session, { target: { kind: "pane", hint } } as const]]);
+  new Map([[session, { target: { kind: "pane", pane: hint } } as const]]);
 const inset = {
   kind: "layout",
   placement: "inset",
@@ -330,9 +330,13 @@ test("one attachment keeps its measured client on a pane change, and a fresh att
   windows.declare(demand());
   windows.geometry(session, content);
   observe(pane.socket, 7, ...panes, ...clientRows);
+  // The window helper hears that tmux reads each client's statusline rows.
   expect(configure).toHaveBeenCalledWith(session, {
     kind: "clients",
-    clients: [{ pid: 30, tty: "/dev/ttys3" }, client],
+    clients: [
+      { pid: 30, tty: "/dev/ttys3", statusline: "tmux" },
+      { ...client, statusline: "tmux" },
+    ],
   });
   windows.geometry(session, active);
   expect(configure).toHaveBeenLastCalledWith(session, inset);
@@ -359,7 +363,7 @@ test("one attachment keeps its measured client on a pane change, and a fresh att
     session,
     expect.objectContaining({
       kind: "clients",
-      clients: expect.arrayContaining([client]),
+      clients: expect.arrayContaining([{ ...client, statusline: "tmux" }]),
     }),
   );
   expect(configure).toHaveBeenLastCalledWith(
@@ -464,4 +468,99 @@ test("a refused target can return on the same attachment without another height 
   windows.declare(demand());
   windows.geometry(session, active);
   expect(configure).toHaveBeenLastCalledWith(session, inset);
+});
+
+// Claude prints on its own terminal, which the window helper reads.
+describe("a follower of Claude's own terminal", () => {
+  const screen = { kind: "terminal", pid: 20, tty: "/dev/ttys2" } as const;
+  const atScreen = new Map([[session, { target: screen }]]);
+  const measured = (rows: number) =>
+    ({
+      ...active,
+      availability: { ...active.availability, rows },
+    }) as const;
+  const printed = (
+    served: number,
+    runs: ReadonlyArray<{ row: number; count: number }>,
+    from = client,
+  ) =>
+    ({
+      ...attachment,
+      kind: "panelPrinted",
+      printed: { ...from, runs, served },
+    }) as const;
+  // Two poll rows at the screen's rows 27 and 28.
+  const footer = [
+    { row: 27, count: 2 },
+    { row: 28, count: 4 },
+  ];
+
+  test("places its panel over the rows the screen shows marked, across the terminal's width", () => {
+    const { windows, configure } = followers();
+    windows.declare(atScreen);
+    // The helper hears that it reads this client's rows itself.
+    expect(configure).toHaveBeenCalledWith(session, {
+      kind: "clients",
+      clients: [{ ...client, statusline: "screen" }],
+    });
+    windows.geometry(session, content);
+    windows.geometry(session, measured(30));
+    expect(configure).toHaveBeenLastCalledWith(
+      session,
+      hidden("Claude's statusline is not on its terminal's screen"),
+    );
+    windows.geometry(session, printed(0, footer));
+    expect(configure).toHaveBeenLastCalledWith(session, {
+      ...inset,
+      row: 27,
+      width: 90,
+      height: 2,
+    });
+    expect(windows.printed(session, screen)).toEqual({
+      via: "poll",
+      top: 27,
+      rows: 2,
+    });
+    // Marks below the measured grid are a measurement that failed.
+    windows.geometry(session, measured(28));
+    expect(windows.issue(session)).toBe(
+      "Claude's statusline is outside the terminal viewport",
+    );
+  });
+
+  test("a read ticket is served by a read the helper began after it, whichever attachment made it", () => {
+    const { windows, configure } = followers();
+    windows.declare(atScreen);
+    const ticket = windows.readScreen(screen, "a take");
+    if (ticket.kind !== "terminal") throw new Error("a screen read");
+    expect(configure).toHaveBeenLastCalledWith(session, {
+      kind: "readRows",
+      seq: ticket.seq,
+    });
+    // A read the helper began before the ask serves nothing.
+    windows.geometry(session, printed(ticket.seq - 1, footer));
+    expect(windows.servedSince(ticket.site, ticket.seq)).toBe(false);
+    // The attachment is replaced: the new one hears the outstanding ask.
+    configure.mockClear();
+    windows.reset(session);
+    expect(configure).toHaveBeenCalledWith(session, {
+      kind: "readRows",
+      seq: ticket.seq,
+    });
+    windows.geometry(session, printed(ticket.seq, footer));
+    expect(windows.servedSince(ticket.site, ticket.seq)).toBe(true);
+  });
+
+  test("a report about another client changes nothing", () => {
+    const { windows } = followers();
+    windows.declare(atScreen);
+    const ticket = windows.readScreen(screen, "a take");
+    if (ticket.kind !== "terminal") throw new Error("a screen read");
+    windows.geometry(
+      session,
+      printed(ticket.seq, footer, { pid: 30, tty: "/dev/ttys3" }),
+    );
+    expect(windows.servedSince(ticket.site, ticket.seq)).toBe(false);
+    expect(windows.printed(session, screen)).toBeNull();
+  });
 });

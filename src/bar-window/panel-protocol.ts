@@ -16,11 +16,15 @@ type Tagged<K extends keyof Messages> = K extends keyof Messages
 export type PanelFrame = Tagged<"frame">;
 export type PanelEvent = Tagged<"presented" | "hover" | "press">;
 export type PanelLayout = Tagged<"layout">;
-export type NativeCommand = Tagged<"clients" | "layout" | "frame">;
-export type GeometryCommand = Tagged<"clients" | "layout">;
+export type NativeCommand = Tagged<"clients" | "layout" | "readRows" | "frame">;
+export type GeometryCommand = Tagged<"clients" | "layout" | "readRows">;
 export type PanelHandoff = RecordOf<"Handoff">;
 export type PanelControl = Tagged<
-  "panelClients" | "panelLayout" | "panelPointer" | "panelHandoff"
+  | "panelClients"
+  | "panelLayout"
+  | "panelReadRows"
+  | "panelPointer"
+  | "panelHandoff"
 >;
 export type PanelInput = Tagged<
   | "panelActivate"
@@ -30,7 +34,7 @@ export type PanelInput = Tagged<
   | "attachedPresented"
 >;
 export type PanelGeometry = Tagged<
-  "contentHeight" | "panelAvailability" | "panelState"
+  "contentHeight" | "panelAvailability" | "panelPrinted" | "panelState"
 >;
 export type PanelAttachment = Tagged<"attachPanel" | "detachPanel">;
 // What native says the panel's pixels are to the person.
@@ -61,6 +65,7 @@ export type WindowEvent = Tagged<
   | "hidden"
   | "unavailable"
   | "availability"
+  | "printedMarks"
   | "presented"
   | "hover"
   | "press"

@@ -51,7 +51,7 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
 import type { TmuxHint } from "../../src/tmux-hint";
-import type { Took } from "../../src/daemon/statusline-takes";
+import type { PrintedAt } from "../../src/daemon/statusline-takes";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
@@ -196,7 +196,7 @@ interface Meets {
   // The request answered, where a case's is not the frame-encoded one.
   readonly request?: typeof REQ;
   // Hears the answer its client took: whose it was, and where it prints.
-  readonly took?: (took: Took) => void;
+  readonly took?: (took: PrintedAt) => void;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.
@@ -308,7 +308,7 @@ test.each([
         {
           pid: CLAUDE_PID,
           session: REQ.sighting.sessionId,
-          pane: PANE,
+          site: { kind: "pane", pane: PANE },
           rows: 2,
         },
       ],
@@ -320,7 +320,16 @@ test.each([
     "took, from a process it cannot name,",
     undefined,
     TAKEN,
-    [[{ pid: null, session: REQ.sighting.sessionId, pane: PANE, rows: 2 }]],
+    [
+      [
+        {
+          pid: null,
+          session: REQ.sighting.sessionId,
+          site: { kind: "pane", pane: PANE },
+          rows: 2,
+        },
+      ],
+    ],
   ],
 ] as const)(
   "of an ANSI answer Claude's statusline in a tmux pane %s, the host hears the rows only once it is taken",
@@ -345,8 +354,42 @@ test.each([
   },
 );
 
+test("an ANSI answer Claude's statusline takes outside tmux prints its rows on Claude's own terminal", async () => {
+  const took = jest.fn();
+  const { renderer } = scripted(output([present(1)]));
+  const made = await answer(KNOWN, renderer, [], [], undefined, {
+    request: {
+      ...REQ,
+      encoding: "ansi",
+      hints: { ...REQ.hints, tmux: null },
+      sighting: { ...REQ.sighting, pid: CLAUDE_PID },
+    },
+    publish: () => ({ ...FRAME, rows: TWO_ROWS }),
+    took,
+  });
+  made.answered.settled(TAKEN);
+  expect(took.mock.calls).toEqual([
+    [
+      {
+        pid: CLAUDE_PID,
+        session: REQ.sighting.sessionId,
+        site: { kind: "terminal", pid: CLAUDE_PID },
+        rows: 2,
+      },
+    ],
+  ]);
+});
+
 test.each([
-  ["outside tmux", { ...REQ, encoding: "ansi" as const }],
+  [
+    "outside tmux, from a client that names no process,",
+    {
+      ...REQ,
+      encoding: "ansi" as const,
+      hints: { ...REQ.hints, tmux: null },
+      sighting: { ...REQ.sighting, pid: undefined },
+    },
+  ],
   [
     "as a frame for a client that draws it itself",
     { ...REQ, hints: { ...REQ.hints, tmux: PANE } },

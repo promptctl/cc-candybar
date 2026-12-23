@@ -102,6 +102,7 @@ export function productionAdapters(
         }),
     }),
     nativeWindowSupported: process.platform === "darwin",
+    terminalOf: kernel?.tty,
     limits: ({ startedAtMs, exit, launcher, log }) =>
       realLimitsDeps(startedAtMs, exit, {
         footprint: kernel?.footprint,

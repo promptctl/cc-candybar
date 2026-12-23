@@ -34,7 +34,7 @@ import type { SocketLink } from "./claude-socket-link.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
-import type { Took } from "./statusline-takes.js";
+import type { PrintedAt } from "./statusline-takes.js";
 
 // The renderer a signed link's click goes to, or why none takes it.
 export type ClickTarget =
@@ -118,10 +118,10 @@ export interface DaemonParts {
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
-  // Hears the answer a Claude Code client took, and the pane it prints in.
+  // Hears the answer a Claude Code client took, and the site it prints at.
   // [LAW:one-way-deps] The answer path reaches the take record only through
   // this seam: it imports the take's type, never the record or what reads it.
-  readonly statuslineTaken: (took: Took) => void;
+  readonly statuslineTaken: (took: PrintedAt) => void;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.
   readonly rendererFor: (

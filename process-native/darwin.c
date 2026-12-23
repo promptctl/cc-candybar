@@ -1,8 +1,10 @@
 #include <errno.h>
 #include <libproc.h>
 #include <node_api.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -44,6 +46,45 @@ static napi_value info(napi_env env, napi_callback_info call) {
     napi_create_int64(env, data.kp_proc.p_starttime.tv_sec, &start);
     napi_set_named_property(env, result, "parent", parent);
     napi_set_named_property(env, result, "start", start);
+    return result;
+}
+
+// [LAW:one-source-of-truth] The terminal a process writes to: the device of
+// its controlling terminal, as /dev/<name>, or null for a process with none.
+// The window helper finds the terminal tab holding it by this path.
+static napi_value tty(napi_env env, napi_callback_info call) {
+    napi_value arg, result;
+    size_t count = 1;
+    int32_t pid;
+    if (napi_get_cb_info(env, call, &count, &arg, NULL, NULL) != napi_ok ||
+        count != 1 || napi_get_value_int32(env, arg, &pid) != napi_ok || pid <= 0) {
+        napi_throw_type_error(env, NULL, "Expected a process ID");
+        return NULL;
+    }
+    int mib[] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid };
+    struct kinfo_proc data;
+    size_t size = sizeof data;
+    if (sysctl(mib, 4, &data, &size, NULL, 0) < 0) {
+        napi_throw_error(env, NULL, strerror(errno));
+        return NULL;
+    }
+    if (size == 0) {
+        napi_throw_error(env, "ESRCH", strerror(ESRCH));
+        return NULL;
+    }
+    if (size != sizeof data) {
+        napi_throw_error(env, NULL, "Incomplete process record");
+        return NULL;
+    }
+    dev_t device = data.kp_eproc.e_tdev;
+    char name[64];
+    if (device == NODEV || devname_r(device, S_IFCHR, name, sizeof name) == NULL) {
+        napi_get_null(env, &result);
+        return result;
+    }
+    char path[72];
+    snprintf(path, sizeof path, "/dev/%s", name);
+    napi_create_string_utf8(env, path, NAPI_AUTO_LENGTH, &result);
     return result;
 }
 
@@ -117,6 +158,7 @@ NAPI_MODULE_INIT() {
     const napi_property_descriptor properties[] = {
         {.utf8name = "info", .method = info},
         {.utf8name = "terminal", .method = terminal},
+        {.utf8name = "tty", .method = tty},
         {.utf8name = "footprint", .method = footprint},
         {.utf8name = "checkout", .method = checkout},
         {.utf8name = "services", .method = services},

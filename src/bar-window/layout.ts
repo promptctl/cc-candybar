@@ -144,6 +144,50 @@ export function readPanelView(
   return { clients, floats };
 }
 
+// [LAW:types-are-the-program] Where a panel goes over a terminal tab that
+// holds only Claude: its marked rows, across the whole grid. The tab's own
+// observation says whether it shows, and the marks say where the rows are.
+export function placeScreen(
+  observation: Availability | undefined,
+  statusline: PrintedRows | null,
+): Placement {
+  if (observation === undefined || observation.state === "locating")
+    return { kind: "hidden", reason: "Claude's terminal is being located" };
+  if (observation.state === "remeasuring")
+    return { kind: "hidden", reason: "Claude's terminal is being measured" };
+  if (observation.state === "hidden")
+    return { kind: "hidden", reason: observation.reason };
+  if (observation.state !== "measured")
+    return { kind: "failed", issue: observation.reason };
+  if (!statusline)
+    return {
+      kind: "hidden",
+      reason: "Claude's statusline is not on its terminal's screen",
+    };
+  // [LAW:no-silent-failure] The marks' rows and the grid are measured from
+  // the same glyph bounds, so rows outside it are a measurement that failed,
+  // not rows out of view.
+  if (statusline.top + statusline.rows > observation.rows)
+    return {
+      kind: "failed",
+      issue: "Claude's statusline is outside the terminal viewport",
+    };
+  const { pid, tty } = observation;
+  return {
+    kind: "inset",
+    layout: {
+      kind: "layout",
+      placement: "inset",
+      pid,
+      tty,
+      column: 0,
+      row: statusline.top,
+      width: observation.columns,
+      height: statusline.rows,
+    },
+  };
+}
+
 export function placePanel(
   view: PanelView,
   claude: PaneGeometry,

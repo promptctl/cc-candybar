@@ -59,10 +59,10 @@ function host() {
   // replies through some read have been heard.
   let sent = 0;
   const through = observable.box(0);
-  const takes = new StatuslineTakes(() => ({
-    kind: "read",
-    generation: 1,
-    read: ++sent,
+  const takes = new StatuslineTakes((site) => ({
+    kind: "pane",
+    socket: site.kind === "pane" ? site.pane.socket : "",
+    ticket: { kind: "read", generation: 1, read: ++sent },
   }));
   const continuity = new SessionContinuity(() => "started");
   const instances = new ClaudeInstances(log);
@@ -70,10 +70,12 @@ function host() {
     () => ({
       focused: instances.focused(),
       instance: (pid) => instances.view(pid),
-      taken: (pane) => takes.taken(pane),
+      taken: (site) => takes.taken(site),
       requested: (pid) => continuity.requested(pid),
-      heardSince: (_socket, ticket) =>
-        ticket.kind === "read" && through.get() >= ticket.read,
+      heardSince: (heard) =>
+        heard.kind === "pane" &&
+        heard.ticket.kind === "read" &&
+        through.get() >= heard.ticket.read,
     }),
     log,
   );
@@ -122,7 +124,7 @@ function host() {
       new Map(
         placed.map(([session, hint]) => [
           session,
-          { target: { kind: "pane", hint } } as const,
+          { target: { kind: "pane", pane: hint } } as const,
         ]),
       ),
     );
@@ -154,7 +156,7 @@ function host() {
       { kind: "process", pid, recordDir: "/r" },
       true,
     );
-    takes.took({ pid, session, pane, rows: 2 });
+    takes.took({ pid, session, site: { kind: "pane", pane }, rows: 2 });
   };
   const heard = () => runInAction(() => through.set(sent));
   const seqs = new Map<number, number>();

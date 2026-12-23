@@ -2,27 +2,58 @@ import { graphemes } from "@promptctl/rich-js";
 import { CLAUDE_CODE_AGENT_ID } from "../agents/claude-code.js";
 import { roleOf } from "../daemon/foundations/sighting-roles.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
-import { paneHint, type TmuxHint } from "../tmux-hint.js";
+import { tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
+import { MARK_JOINER } from "./mark-joiner.js";
 
-// [LAW:single-enforcer] The one predicate on which a Claude statusline is taken to
-// print in a tmux pane. A frame's terminal parts, which the juiced marks use, take
-// the pane from here. An answer also needs an ANSI encoding to print there, which
-// the answer path checks, because a frame is drawn by its client.
-export const claudePane = ({
+// [LAW:types-are-the-program] Where a Claude statusline's rows print: in the
+// tmux pane Claude runs in, or straight onto the terminal Claude's own process
+// writes to, or nowhere this host can name, and why. tmux is what knows a
+// pane's place, clients and copy mode; without it the terminal's own screen
+// holds the rows.
+export type PrintSite =
+  | { readonly kind: "pane"; readonly pane: TmuxHint }
+  | { readonly kind: "terminal"; readonly pid: number }
+  | { readonly kind: "refused"; readonly reason: string };
+
+// [LAW:single-enforcer] The one decision of where a checked request's
+// statusline prints, read by the host's answer path and the renderer's draw
+// alike, so both always agree on whether the rows are marked and the frame
+// carries its terminal parts. An answer also needs an ANSI encoding to print
+// there, which the answer path checks, because a frame is drawn by its client.
+export function printSite({
   sighting,
   hints,
-}: CheckedRenderRequest): TmuxHint | null =>
-  sighting.agent === CLAUDE_CODE_AGENT_ID &&
-  roleOf(hints.client ?? null) === "statusline"
-    ? paneHint(hints.tmux)
-    : null;
+}: CheckedRenderRequest): PrintSite {
+  if (
+    sighting.agent !== CLAUDE_CODE_AGENT_ID ||
+    roleOf(hints.client ?? null) !== "statusline"
+  )
+    return {
+      kind: "refused",
+      reason: "this client does not draw a Claude Code statusline",
+    };
+  if (hints.tmux !== null) {
+    const pane = tmuxPaneOf(hints.tmux);
+    return pane.kind === "pane" ? { kind: "pane", pane: pane.hint } : pane;
+  }
+  return sighting.pid === undefined
+    ? {
+        kind: "refused",
+        reason:
+          "the statusline client did not name Claude Code's process, so the terminal its rows print on is not known",
+      }
+    : { kind: "terminal", pid: sighting.pid };
+}
+
+// Whether a site prints rows at all: a refused one does not.
+export const prints = (site: PrintSite): boolean => site.kind !== "refused";
 
 // [LAW:one-source-of-truth] Claude 2.1.332 removes leading zero-width text,
 // reassigns link IDs and can truncate the right edge. Combining grapheme
 // joiners on a printed cluster survive the encoder and tmux without taking
 // a column. Their count marks the row and stays stable for still frames.
-const joiner = "\u034f";
+const joiner = MARK_JOINER;
 const poll = joiner.repeat(2),
   pushed = joiner.repeat(3),
   end = joiner.repeat(4);
@@ -105,16 +136,37 @@ export function markStatusline(
   return { ...frame, rows };
 }
 
-const line = (...marks: string[]) =>
+// [LAW:one-source-of-truth] The three lines a reading finds, in the order of a
+// sample's fields: the first row of a polled answer, the first of a pushed
+// one, and the last of either. tmux's search and the screen reader's runs both
+// apply this table, so a pane and a terminal tab answer alike.
+const LINES = [
+  [poll, onePoll],
+  [pushed, onePush],
+  [end, onePoll, onePush],
+] as const;
+
+const line = (marks: readonly string[]) =>
   "#{C/r:[^" + joiner + "](" + marks.join("|") + ")([^" + joiner + "]|$)}";
 export const PRINTED_ROWS =
-  "#{?pane_in_mode,-," +
-  [
-    line(poll, onePoll),
-    line(pushed, onePush),
-    line(end, onePoll, onePush),
-  ].join(":") +
-  "}";
+  "#{?pane_in_mode,-," + LINES.map(line).join(":") + "}";
+
+// One run of joiners a terminal shows: its grid row from the top, from 0, and
+// how many joiners it holds.
+export interface MarkRun {
+  readonly row: number;
+  readonly count: number;
+}
+
+// [LAW:single-enforcer] The screen's answer in tmux's own form: each line's
+// first row, counted from 1, as tmux's C format numbers the first match, or 0
+// for none. printedRows then reads it as it reads a pane.
+export const sampleOfRuns = (runs: readonly MarkRun[]): string =>
+  LINES.map((marks) => {
+    const lengths = new Set(marks.map((mark) => mark.length));
+    const hits = runs.filter((run) => lengths.has(run.count));
+    return hits.length ? Math.min(...hits.map((run) => run.row)) + 1 : 0;
+  }).join(":");
 
 export interface PrintedRows {
   readonly via: "poll" | "juiced";
