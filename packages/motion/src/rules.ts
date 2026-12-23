@@ -4,10 +4,13 @@ import { connect, type Stream } from "./events.js";
 import {
   admit,
   pin,
+  requirePoint,
   sheet,
   speed,
+  spring as springSettings,
   surface,
   type ContactProperties,
+  type ControlPoint,
   type Impulse,
   type MaterialProperties,
   type Setting,
@@ -23,31 +26,72 @@ export type Drive =
   | { readonly kind: "follow" | "free" }
   | { readonly kind: "hold"; readonly speed: Speed };
 
-type Choice =
+/** A point on a control's material, in fractions of its sheet. */
+export interface Anchor<K> {
+  readonly key: K;
+  readonly at: ControlPoint;
+}
+
+// [LAW:types-are-the-program] A connection relates two pieces of material.
+// Its identity is the rule that made it, so each comes and goes alone.
+export interface Spring<K> {
+  readonly ends: readonly [Anchor<K>, Anchor<K>];
+  readonly stiffness: number;
+  readonly damping: number;
+  readonly length: number;
+}
+
+type Choice<K> =
   | { kind: "material"; settings: MaterialProperties }
   | { kind: "solid"; settings: Surface }
   | Drive
   | { kind: "grab" }
-  | { kind: "kick"; source: Stream<Impulse> };
+  | { kind: "kick"; source: Stream<Impulse> }
+  | { kind: "spring"; spring: Spring<K> };
 
 // [LAW:parse-dont-validate] A rule packages a checked definition. The
 // public caller can compose rules without forging unchecked cut geometry.
+// It names every placement it needs, so history can check each one.
 const definition = Symbol("rule");
+interface Definition<K> {
+  readonly keys: readonly [K, ...K[]];
+  readonly evaluate: (read: ReadSetting) => Choice<K>;
+}
 export interface Rule<K> {
-  readonly [definition]: {
-    readonly key: K;
-    readonly evaluate: (read: ReadSetting) => Choice;
-  };
+  readonly [definition]: Definition<K>;
 }
 
 type ReadSetting = <T extends number>(input: Setting<T>, path: string) => T;
 
-function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice): Rule<K> {
-  return { [definition]: { key, evaluate } };
+function rule<K>(
+  keys: readonly [K, ...K[]],
+  evaluate: (read: ReadSetting) => Choice<K>,
+): Rule<K> {
+  return { [definition]: { keys, evaluate } };
 }
 
-export function target<K>(rule: Rule<K>): K {
-  return rule[definition].key;
+export function targets<K>(rule: Rule<K>): readonly K[] {
+  return rule[definition].keys;
+}
+
+/** Join two points of material with a spring. Ends are `point(u, v)`. */
+export function spring<K extends string>(
+  a: Anchor<K>,
+  b: Anchor<K>,
+  settings: z.input<typeof springSettings>,
+): Rule<K> {
+  const name = `${a.key}.spring.${b.key}`;
+  for (const end of [a, b]) requirePoint(end.at, name);
+  const { stiffness, damping, length } = admit(springSettings, settings, name);
+  return rule([a.key, b.key], (read) => ({
+    kind: "spring",
+    spring: {
+      ends: [a, b],
+      stiffness: read(stiffness, `${name}.stiffness`),
+      damping: read(damping, `${name}.damping`),
+      length,
+    },
+  }));
 }
 
 // [LAW:types-are-the-program] Only a caller-owned installation can be
@@ -73,12 +117,12 @@ export interface Setup<K> {
 }
 
 export function follow<K extends string>(key: K): Rule<K> {
-  return rule(key, () => ({ kind: "follow" }));
+  return rule([key], () => ({ kind: "follow" }));
 }
 
 /** Admit the body under gravity without a layout spring. */
 export function free<K extends string>(key: K): Rule<K> {
-  return rule(key, () => ({ kind: "free" }));
+  return rule([key], () => ({ kind: "free" }));
 }
 
 const defaultSpeed = speed.parse(1);
@@ -89,7 +133,7 @@ export function hold<K extends string>(
   settings: z.input<typeof pin> = {},
 ): Rule<K> {
   const { speed = defaultSpeed } = admit(pin, settings, key);
-  return rule(key, (read) => ({
+  return rule([key], (read) => ({
     kind: "hold",
     speed: read(speed, `${key}.speed`),
   }));
@@ -101,7 +145,7 @@ export function solid<K extends string>(
   settings: ContactProperties,
 ): Rule<K> {
   const { friction, restitution } = admit(surface, settings, `${key}.solid`);
-  return rule(key, (read) => ({
+  return rule([key], (read) => ({
     kind: "solid",
     settings: {
       friction: read(friction, `${key}.solid.friction`),
@@ -112,7 +156,7 @@ export function solid<K extends string>(
 
 /** Permit a pointer to pull the moving material at its hit point. */
 export function grab<K extends string>(key: K): Rule<K> {
-  return rule(key, () => ({ kind: "grab" }));
+  return rule([key], () => ({ kind: "grab" }));
 }
 
 /** Areal density in kg/m². Cuts are increasing fractions of the control's width. */
@@ -121,7 +165,7 @@ export function material<K extends string>(
   settings: z.input<typeof sheet>,
 ): Rule<K> {
   const properties = admit(sheet, settings, `${key}.material`);
-  return rule(key, () => ({ kind: "material", settings: properties }));
+  return rule([key], () => ({ kind: "material", settings: properties }));
 }
 
 /** One total impulse in N s, distributed by mass across the placement. */
@@ -131,7 +175,7 @@ export function kick<K extends string>(
 ): Rule<K> {
   if (typeof source?.[connect] !== "function")
     throw new MotionError(`Expected a motion event stream for ${key}.kick`);
-  return rule(key, () => ({ kind: "kick", source }));
+  return rule([key], () => ({ kind: "kick", source }));
 }
 
 export class RuleConflict extends MotionError {
@@ -148,6 +192,7 @@ export interface Claims<K> {
   readonly solids: ReadonlyMap<K, Surface>;
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
+  readonly connections: ReadonlyMap<Rule<K>, Spring<K>>;
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -169,13 +214,24 @@ export function resolve<K>(
   const solids = new Map<K, Surface>();
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
+  const connections = new Map<Rule<K>, Spring<K>>();
   const kicks: Kicks<K> = new Map();
   for (const rules of groups) {
-    for (const {
-      [definition]: { key, evaluate },
-    } of rules) {
+    for (const rule of rules) {
+      const {
+        keys: [key],
+        evaluate,
+      } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
+        case "spring":
+          if (connections.has(rule))
+            throw new RuleConflict(
+              String(key),
+              `Duplicate connection from ${key}`,
+            );
+          connections.set(rule, choice.spring);
+          break;
         case "kick": {
           const route = choice.source[connect];
           const targets = kicks.get(route);
@@ -215,5 +271,5 @@ export function resolve<K>(
       }
     }
   }
-  return { drives, solids, grabs, materials, kicks };
+  return { drives, solids, grabs, materials, connections, kicks };
 }

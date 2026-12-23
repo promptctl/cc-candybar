@@ -21,7 +21,7 @@ import { save, type State } from "./fork.js";
 import { applyEdit } from "./operations.js";
 import { units } from "./time.js";
 import type { Sheet } from "./layout.js";
-import { target } from "./rules.js";
+import { targets } from "./rules.js";
 import type { ControlPoint, Impulse } from "./values.js";
 
 type Solver<K> = Dynamics<K, Sheet>;
@@ -143,7 +143,7 @@ export function history<K extends string>(
     id = identify(),
     samples = rules.current().samples,
   ): Accepted<K> {
-    const targets = [];
+    const remembered = [];
     const live = host.live();
     function remember(key: K, at?: ControlPoint | number) {
       const admission = live.identity(key, now);
@@ -154,21 +154,31 @@ export function history<K extends string>(
       return { key, admission, hit };
     }
     if (input.kind === "push") {
-      for (const key of input.keys) targets.push(remember(key));
+      for (const key of input.keys) remembered.push(remember(key));
     } else if (input.kind === "pull") {
-      if (input.start) targets.push(remember(input.key, input.portion));
+      if (input.start) remembered.push(remember(input.key, input.portion));
     } else {
       for (const action of input.edit.actions)
-        targets.push(
+        remembered.push(
           remember(action.key, "point" in action ? action.point : undefined),
         );
       for (const change of input.edit.changes) {
         const previous = rules.current().installed.get(change.installation)!;
-        for (const rule of previous) targets.push(remember(target(rule)));
-        for (const rule of change.rules) targets.push(remember(target(rule)));
+        for (const rule of previous)
+          for (const key of targets(rule)) remembered.push(remember(key));
+        for (const rule of change.rules)
+          for (const key of targets(rule)) remembered.push(remember(key));
       }
     }
-    return { kind: "input", now, id, input, enabled: true, targets, samples };
+    return {
+      kind: "input",
+      now,
+      id,
+      input,
+      enabled: true,
+      targets: remembered,
+      samples,
+    };
   }
 
   function requireTargets(physical: Solver<K>, event: Accepted<K>) {
