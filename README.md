@@ -14,4 +14,5 @@ Ticket `candybar-browser-motion-5qef.t3u`. The ticket comments hold the steps, v
 | `wk-50-edit-4B.jpg` | WebKit, 4B: the GPU device lost, shown as a freed-object error (fixed on the branch). |
 | `70-local-edit-2B.jpg` | Local build with the fixes: the save, two repeats, then the answer. |
 | `71-local-device-lost.jpg`, `72-local-after-loss.jpg` | Local build: a crashed GPU process reported as a lost device, then the next message reloading Qwen. |
+| `cr-{1280,600,1280-reduced}-{generating,maximized,reset}.jpg` | Chrome, Pages `3cd7280ff`, 2B: the bar while Qwen generates with the wheel on, maximized, and after reset, at 1280, 600 and 1280 with reduced motion. |
 | `late-font-*.png`, `wk-late-font-*.png` | The bar with the Powerline face held (missing-glyph boxes), then after it arrives, under wheel motion. |
