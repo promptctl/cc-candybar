@@ -295,6 +295,23 @@ function handoff(device: Device) {
   detach();
   display.turn(0);
   near(momentum(frame(world)), 0.0015, "A retired listener repeated the reconnected kick", 1e-8);
+  const history = world.record({ seconds: 1 });
+  const release = world.commit(api.replace(flight));
+  const take = world.commit(api.replace(pin, api.hold("job")));
+  display.turn(0);
+  const before = frame(world);
+  try {
+    history.undo(release);
+    throw Error("A second drive took ownership without a release");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.target === "job" && error.dependent === take && frame(world) === before,
+      "Drive conflict lost the dependent edit or changed the live frame");
+    history.undo(error.dependent);
+    history.undo(release);
+  }
+  world.commit(hit);
+  history.dispose();
   world.dispose();
   root.remove();
 }

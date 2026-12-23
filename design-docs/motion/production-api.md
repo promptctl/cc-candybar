@@ -211,7 +211,7 @@ function compare(world: World<RowKey>) {
 }
 ```
 
-Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. The returned observations survive disposal.
+Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. Use saved readings or ordinary values. A fork owns no application history, so its commits return no Undo receipt. The returned observations survive disposal.
 
 For exact recovery, keep `const before = world.checkpoint()` and call `world.restore(before)` after the experiment. Restore starts a fresh history at the saved instant. Map the host clock to that instant once. Keep deadlines and the last processed position in the world's own integer time, with 25,000 units per 120 Hz tick. Saving halfway through a 120 ms display gap still allows only 100 ms of catch-up. A fork accounts for that outstanding interval before advancing the full duration requested by its caller. Reuse the checkpoint for another run, then release it with `before.dispose()`. Fork to preserve the original timeline.
 
@@ -471,17 +471,18 @@ declare class HistoryConflict extends MotionError {
   readonly target: string
 }
 interface Checkpoint<K> {
-  fork(): Branch<K>
+  fork(): Fork<K>
   dispose(): void
 }
-interface Branch<K> extends Editor<K> {
+interface Fork<K> {
+  commit(first: Operation<K>, ...rest: Operation<K>[]): void
   advance(seconds: number): { readonly pieces: readonly {
     readonly key: K; readonly centre: Vec; readonly velocity: Vec
   }[] }
   dispose(): void
 }
 interface World<K> extends Editor<K> {
-  record(options: { seconds: number }): Recording
+  record(options: { seconds: number; onGesture?: (edit: Edit, key: K) => void }): Recording
   checkpoint(): Checkpoint<K>
   restore(saved: Checkpoint<K>): void
   impulse(key: K, at: ControlPoint, push: Impulse): void

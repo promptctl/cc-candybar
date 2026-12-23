@@ -134,6 +134,15 @@ export function kick<K extends string>(
   return rule(key, () => ({ kind: "kick", source }));
 }
 
+export class RuleConflict extends MotionError {
+  constructor(
+    readonly key: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export interface Claims<K> {
   readonly drives: ReadonlyMap<K, Drive>;
   readonly solids: ReadonlyMap<K, Surface>;
@@ -175,7 +184,8 @@ export function resolve<K>(
           break;
         }
         case "grab":
-          if (grabs.has(key)) throw new MotionError(`Duplicate grab on ${key}`);
+          if (grabs.has(key))
+            throw new RuleConflict(String(key), `Duplicate grab on ${key}`);
           grabs.add(key);
           break;
         case "follow":
@@ -183,7 +193,8 @@ export function resolve<K>(
         case "hold": {
           const prior = drives.get(key);
           if (prior)
-            throw new MotionError(
+            throw new RuleConflict(
+              String(key),
               prior.kind === choice.kind
                 ? `Duplicate ${choice.kind} on ${key}`
                 : `Conflicting drives on ${key}: ${prior.kind} and ${choice.kind}`,
@@ -193,12 +204,12 @@ export function resolve<K>(
         }
         case "solid":
           if (solids.has(key))
-            throw new MotionError(`Duplicate solid on ${key}`);
+            throw new RuleConflict(String(key), `Duplicate solid on ${key}`);
           solids.set(key, choice.settings);
           break;
         case "material":
           if (materials.has(key))
-            throw new MotionError(`Duplicate material on ${key}`);
+            throw new RuleConflict(String(key), `Duplicate material on ${key}`);
           materials.set(key, choice.settings);
           break;
       }

@@ -27,9 +27,9 @@ import {
 } from "./geometry.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { redistribute } from "./matter.js";
-import type { Claims, Drive } from "./rules.js";
+import { RuleConflict, type Claims, type Drive } from "./rules.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
-import { physicalTime, units, unitsPerSecond } from "./time.js";
+import { PhysicalTime, units, unitsPerSecond } from "./time.js";
 import {
   defaultMaterial,
   type ControlPoint,
@@ -524,8 +524,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
-  private date = physicalTime();
-  private instant = 0;
+  private date = new PhysicalTime();
+  private hostMs = 0;
   private processed = 0;
   private remainder = 0;
   private untilTick = tick;
@@ -556,7 +556,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       : this.solver.createRigidBody(RigidBodyDesc.fixed());
   }
 
-  capture(at?: number): Snapshot<K, S> {
+  capture(at = this.hostMs): Snapshot<K, S> {
     // [LAW:decomposition] Rapier saves the interacting bodies and their
     // constraints. Keep only values and handles to reconnect Motion to them.
     const entries = new Map<K, Entry<S, SavedPortion>>();
@@ -586,7 +586,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       omitted,
       pauses,
     } = this;
-    const instant = at === undefined ? this.instant : date(at);
     return Object.freeze({
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
@@ -595,8 +594,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           // [LAW:no-ambient-temporal-coupling] An edit keeps the live clock.
           // A restore anchors it at the saved instant. Both still owe the
           // solver the interval since its last display or input.
-          next.date = now === undefined ? date : physicalTime(now, instant);
-          next.instant = instant;
+          next.date = now === undefined ? date : date.rebase(at, now);
+          next.hostMs = now ?? at;
           next.processed = processed;
           next.remainder = remainder;
           next.untilTick = untilTick;
@@ -628,7 +627,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   configure(now: number, next: Claims<K>) {
-    const instant = this.date(now);
+    const instant = this.date.at(now);
     const changed: Array<() => void> = [];
     let driveChanged = false;
     for (const [key, entry] of this.entries) {
@@ -647,7 +646,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           proposal.cuts.length !== cuts.length ||
           proposal.cuts.some((cut, i) => cut !== cuts[i]))
       ) {
-        throw new MotionError(`Cannot redefine live material on ${key}`);
+        throw new RuleConflict(
+          String(key),
+          `Cannot redefine live material on ${key}`,
+        );
       }
       if (entry.status === "retiring") continue;
       const drive = next.drives.get(key),
@@ -754,8 +756,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
   elapse(nowMs: number, mode: Advance = "display") {
-    this.instant = this.date(nowMs);
-    const elapsed = this.instant - this.processed;
+    const instant = this.date.at(nowMs);
+    this.hostMs = nowMs;
+    const elapsed = instant - this.processed;
     const limit = mode === "display" ? displayLimit : elapsed;
     const admitted = this.suspended ? 0 : Math.min(elapsed, limit);
     if (this.moving) this.omitted += elapsed - admitted;
@@ -770,8 +773,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       deadline = this.retireThrough(deadline);
     }
     this.advanceTo(end);
-    if (deadline <= this.instant) this.retireThrough(this.instant);
-    this.processed = this.instant;
+    if (deadline <= instant) this.retireThrough(instant);
+    this.processed = instant;
     if (!this.moving) {
       this.remainder = 0;
       this.untilTick = tick;
@@ -896,7 +899,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // A delivery may retire an unrelated body on its way to the first
     // moving recipient. Both sides of replay observe the same instant.
     if (entry?.status === "retiring") {
-      const instant = now === undefined ? this.instant : this.date(now);
+      const instant = this.date.at(now ?? this.hostMs);
       if (entry.expires <= instant) return;
     }
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
@@ -963,7 +966,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         ...prior,
         status: "retiring",
         from: prior.status,
-        expires: this.instant + reclaim,
+        expires: this.processed + reclaim,
       });
       changes.push(() =>
         portions.forEach((p) => {

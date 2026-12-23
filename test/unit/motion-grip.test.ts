@@ -148,6 +148,23 @@ test.each([tickMs, 4])("a tick saved at %s ms finishes on a long-running clock",
   expect(draft.sample(firstDisplay).observation).toEqual(live);
 });
 
+test("capturing between time units keeps the clock phase for both continuations", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("the live solver", () => world.dispose());
+  world.configure(0, resolve([[free("job")]]));
+  const first = 0.3002, savedAt = 4.3001;
+  world.fit(first, fit());
+  const saved = world.capture(savedAt);
+  const restored = saved.open(savedAt), branch = saved.open(0);
+  atTestEnd("the restored solver", () => restored.dispose());
+  atTestEnd("the independent solver", () => branch.dispose());
+  const end = first + tickMs;
+  const live = world.sample(end).observation;
+  expect(live.simulatedSeconds).toBe(1 / 120);
+  expect(restored.sample(end).observation).toEqual(live);
+  expect(branch.sample(end - savedAt, "explicit").observation).toEqual(live);
+});
+
 test("fractional display dates leave the end of the first tick unchanged", () => {
   const world = mounted(free("job"));
   world.sample(1.2348);
@@ -174,11 +191,12 @@ test("explicit time stops simulating the last coasting body at expiry even in on
   expect(display.omittedSeconds).toBe(0.9);
 });
 
-test.each([[0.4, 470.3], [0.3, 470.2]])("material removed at %s ms expires at %s ms after restore", (removed, expiry) => {
+test.each([[0.4, 10.4, 470.3], [0.3, 10.4, 470.2], [0.3002, 10.4001, 470.2001]])(
+  "material removed at %s ms and saved at %s ms expires at %s ms after restore", (removed, at, expiry) => {
   const world = mounted(drive);
   const original = world.identity("job");
   world.fit(removed, { kind: "refit", members: new Map() });
-  const restored = world.capture(10.4).open(300.3);
+  const restored = world.capture(at).open(300.3);
   atTestEnd("the restored solver", () => restored.dispose());
   expect(restored.identity("job", expiry - 0.001)).toBe(original);
   expect(restored.identity("job", expiry)).toBeUndefined();

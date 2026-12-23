@@ -2,6 +2,7 @@ import type { Dynamics } from "./dynamics.js";
 import { HistoryConflict, type Edit, type edit } from "./edit.js";
 import { replaceRules, type ReadSample, type Roster } from "./groups.js";
 import type { Sheet } from "./layout.js";
+import { RuleConflict } from "./rules.js";
 
 // [LAW:single-enforcer] Live edits, historical edits and experiments
 // resolve ownership and perform the same ordered physical operations.
@@ -14,8 +15,15 @@ export function applyEdit<K extends string>(
   replay?: Edit,
 ) {
   const { changes, actions } = commands;
-  const next = replaceRules(base, changes, read);
-  if (next !== base) physical.configure(now, next.claims);
+  let next: Roster<K>;
+  try {
+    next = replaceRules(base, changes, read);
+    if (next !== base) physical.configure(now, next.claims);
+  } catch (cause) {
+    if (replay && cause instanceof RuleConflict)
+      throw new HistoryConflict(replay, cause.key, cause);
+    throw cause;
+  }
   for (const action of actions) {
     try {
       if ("flow" in action)

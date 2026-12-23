@@ -9,15 +9,28 @@ export function units(ms: number) {
   return Math.round(ms * unitsPerMs);
 }
 
-// [LAW:no-ambient-temporal-coupling] Round readings from one fixed origin.
-// Rounding each gap instead would make a display turn change the next step.
-export function physicalTime(hostMs = 0, origin = 0) {
-  return (nowMs: number) => {
-    const instant = origin + units(nowMs - hostMs);
+// [LAW:no-ambient-temporal-coupling] A checkpoint can fall between units.
+// Keep that phase in the clock mapping. Only a complete world date rounds.
+export class PhysicalTime {
+  constructor(
+    private readonly hostMs = 0,
+    private readonly originMs = 0,
+  ) {}
+
+  private position(nowMs: number) {
+    return this.originMs + (nowMs - this.hostMs);
+  }
+
+  rebase(at: number, now: number) {
+    return new PhysicalTime(now, this.position(at));
+  }
+
+  at(nowMs: number) {
+    const instant = units(this.position(nowMs));
     if (!Number.isSafeInteger(instant))
       throw new MotionError("Time outside the motion clock's range");
     return instant;
-  };
+  }
 }
 
 // [LAW:no-ambient-temporal-coupling] The outer command dates every nested
