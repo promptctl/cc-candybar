@@ -2,38 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1271",
-      "ref": "refs/pull/1271/merge",
-      "sha": "ffe215758bbe8fe91ecd386f7db5054a923338dc",
-      "timestamp": "2026-12-23T07:59:53.830Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c22ea1c4fc0a9ca3bdfd8a4cdacba866416e6e57",
+      "timestamp": "2026-12-23T08:10:04.758Z",
       "commits": [
         {
-          "sha": "ffe215758bbe8fe91ecd386f7db5054a923338dc",
+          "sha": "c22ea1c4fc0a9ca3bdfd8a4cdacba866416e6e57",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T07:58:00Z",
-          "message": "Merge 36aabeda5a3ee5d814490661c27996e524ac9ce7 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
-        },
-        {
-          "sha": "36aabeda5a3ee5d814490661c27996e524ac9ce7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:57:48-07:00",
-          "message": "fix(window): let a return end whatever visit the page shows, and test the display's handovers\n\nReview pass 2 on the one-panel display.\n\n- The page follows native's one decision: a session's return ends whatever\n  visit was shown, keeping its scroll offset, instead of throwing when the\n  old session's hide has not arrived yet. Native empties its window before\n  any other session returns, but a release or a lost session reaches the\n  page after the next holder can return, and a lost holder's next session\n  was then marked lost too.\n- The display drives its window through a port, so a unit test with a fake\n  window pins the order of every handover: emptied before the displaced\n  session hears it is hidden, and emptied before a release hands the\n  display back.\n- A ready report for a session with no document in the display is a loud,\n  recoverable loss instead of a silent drop.\n"
-        },
-        {
-          "sha": "c369738fbafd76ec821543a45daa5d29e4a4b557",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:44:54-07:00",
-          "message": "refactor(window): let the shared display own its document and empty itself on every handover\n\nReview pass 1 on the one-panel display.\n\n- The standalone page gets a window of its own (PanelWindow); only the\n  renderer's shared display arbitrates between sessions (PanelDisplay over a\n  PanelWindow). Sharing one type made the standalone page lose its document\n  whenever the display emptied on release.\n- Every change of holder goes through one vacate step: off screen, no\n  document, no clicks. A release no longer hands the window to the next\n  session while the old document still fills it.\n- A placement's document is read from the window instead of kept beside it.\n- Opening a document for a session that does not hold the display is a\n  precondition failure, not a nil blamed on WebKit.\n- Stacking reports go to the placement that attached, and the display talks\n  to placements through a small protocol instead of the concrete type.\n- The direct-panel test hook is exactly the production hold; the WebKit\n  renderer test sends the hide the host would send, in both orders.\n- The window probe reports a frame in the shape a show request takes, and a\n  null document when none fills the window.\n"
-        },
-        {
-          "sha": "1de19cba41baaec79192834ecfe5d4d39a305650",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:28:00-07:00",
-          "message": "feat(window): show every session's WebKit bar in one native panel\n\nThe renderer kept one native panel per WebKit session, so switching\nconversations ordered one window out and another in. Every session's bar\nnow shows in one panel the renderer owns. Each visit opens a fresh\ndocument there, because native knows a page's messages by the document\nthat sent them and a reused one would hand a session's late click to the\nnext. The panel goes to the newest session still asking for it, so the\nhide for one session and the show for the next land right in either\norder, and a displaced session cannot take the panel back.\n\nThe page keeps a single shown document, so a visit that ends late closes\nor scrolls only its own.\n\nThe direct-panel probe now places a session at a frame and reports the\nshared window and hit-tests a screen point, and the packaged WebKit test\nswitches sessions in the one panel, holds a press across a switch, and\nreplaces a failed document. A headless Chrome test drives the page's\nbridge through A, B and A again.\n\nAlso gives the visible-window benchmark's fixture terminal the keyboard\nargument its focus state now requires, so it typechecks again.\n"
+          "timestamp": "2026-12-23T01:08:17-07:00",
+          "message": "feat(window): show every session's WebKit bar in one native panel (#1271)\n\n* feat(window): show every session's WebKit bar in one native panel\n\nThe renderer kept one native panel per WebKit session, so switching\nconversations ordered one window out and another in. Every session's bar\nnow shows in one panel the renderer owns. Each visit opens a fresh\ndocument there, because native knows a page's messages by the document\nthat sent them and a reused one would hand a session's late click to the\nnext. The panel goes to the newest session still asking for it, so the\nhide for one session and the show for the next land right in either\norder, and a displaced session cannot take the panel back.\n\nThe page keeps a single shown document, so a visit that ends late closes\nor scrolls only its own.\n\nThe direct-panel probe now places a session at a frame and reports the\nshared window and hit-tests a screen point, and the packaged WebKit test\nswitches sessions in the one panel, holds a press across a switch, and\nreplaces a failed document. A headless Chrome test drives the page's\nbridge through A, B and A again.\n\nAlso gives the visible-window benchmark's fixture terminal the keyboard\nargument its focus state now requires, so it typechecks again.\n\n* refactor(window): let the shared display own its document and empty itself on every handover\n\nReview pass 1 on the one-panel display.\n\n- The standalone page gets a window of its own (PanelWindow); only the\n  renderer's shared display arbitrates between sessions (PanelDisplay over a\n  PanelWindow). Sharing one type made the standalone page lose its document\n  whenever the display emptied on release.\n- Every change of holder goes through one vacate step: off screen, no\n  document, no clicks. A release no longer hands the window to the next\n  session while the old document still fills it.\n- A placement's document is read from the window instead of kept beside it.\n- Opening a document for a session that does not hold the display is a\n  precondition failure, not a nil blamed on WebKit.\n- Stacking reports go to the placement that attached, and the display talks\n  to placements through a small protocol instead of the concrete type.\n- The direct-panel test hook is exactly the production hold; the WebKit\n  renderer test sends the hide the host would send, in both orders.\n- The window probe reports a frame in the shape a show request takes, and a\n  null document when none fills the window.\n\n* fix(window): let a return end whatever visit the page shows, and test the display's handovers\n\nReview pass 2 on the one-panel display.\n\n- The page follows native's one decision: a session's return ends whatever\n  visit was shown, keeping its scroll offset, instead of throwing when the\n  old session's hide has not arrived yet. Native empties its window before\n  any other session returns, but a release or a lost session reaches the\n  page after the next holder can return, and a lost holder's next session\n  was then marked lost too.\n- The display drives its window through a port, so a unit test with a fake\n  window pins the order of every handover: emptied before the displaced\n  session hears it is hidden, and emptied before a release hands the\n  display back.\n- A ready report for a session with no document in the display is a loud,\n  recoverable loss instead of a silent drop.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -126,21 +105,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ead5f78de7da1d9d82c958fb69ef356bf4b6b51d",
-      "timestamp": "2026-12-23T07:05:32.598Z",
-      "commits": [
-        {
-          "sha": "ead5f78de7da1d9d82c958fb69ef356bf4b6b51d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T07:02:27Z",
-          "message": "chore(release): set `package.json` to 1.334.0\n\n## [1.334.0](https://github.com/promptctl/cc-candybar/compare/v1.333.3...v1.334.0) (2026-12-23)\n\n### Features\n\n* **window:** put the WebKit bar on one conversation's own rows, or none ([#1270](https://github.com/promptctl/cc-candybar/issues/1270)) ([ec2dba7](https://github.com/promptctl/cc-candybar/commit/ec2dba7730a7604e5d797505260bea273ff5d073))\n"
         }
       ]
     },
