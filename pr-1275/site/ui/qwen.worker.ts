@@ -10,8 +10,13 @@ function emit(message: Report) {
   postMessage(message);
 }
 
-// The host terminates a worker that reports an error, so the next request
-// starts a fresh worker and reloads the cached model.
+// [LAW:no-shared-mutable-globals] exception: WebLLM requests its own GPU
+// device and exposes no device or device-lost hook, so the worker patches the
+// adapter prototype every request goes through.
+// [LAW:no-ambient-temporal-coupling] A module finishes evaluating before its
+// worker handles a message, so every device WebLLM requests is watched.
+// The host terminates a worker that reports an error and tells the visitor,
+// mid-request or not. The next request starts a fresh worker.
 watchDeviceLoss(GPUAdapter.prototype, (message) => emit({ type: "error", message }));
 
 // [LAW:no-ambient-temporal-coupling] One worker owns one model, reused across

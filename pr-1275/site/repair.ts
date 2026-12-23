@@ -55,7 +55,7 @@ interface Session {
   status: () => string;
   inspect: (tool: Inspection) => string;
   savePage: (html: string) => Outcome;
-  output: (line: string, step: ToolStep | "CHAT" | "PLAN" | "LIMIT") => void;
+  output: (line: string, step: ToolStep | "CHAT" | "PLAN" | "HALT") => void;
   preview: (html: string) => void;
   record: (event: Observation) => void;
   now: () => number;
@@ -106,11 +106,24 @@ const selector = [
   "For a question or inspection, use read-only actions. If asked to run specific checks, run each one now, even if results appear in earlier conversation.",
   "Use CHAT only when finished or blocked.",
 ].join("\n");
-const editAction = '"EDIT" (" " [1-9] [0-9]* "-" [1-9] [0-9]*)?';
+// [LAW:types-are-the-program] Decoding admits only a range inside the
+// file, first line no later than the last. Rule from<n> admits every line
+// from n to the end, so the grammar grows with the file, not its square.
+function editGrammar(lines: number) {
+  const numbers = Array.from({ length: lines }, (_, i) => i + 1);
+  return [
+    'edit ::= "EDIT" | "EDIT " range',
+    "range ::= " + numbers.map((n) => `"${n}-" from${n}`).join(" | "),
+    ...numbers.map((n) => `from${n} ::= "${n}"` + (n < lines ? ` | from${n + 1}` : "")),
+  ];
+}
 
 // [LAW:single-enforcer] The menu and decoding grammar describe the same
 // actions. An inspection stays in evidence until the file changes.
-function choose(user: string, available: Action[]): InferenceRequest {
+export function choose(user: string, available: Action[], lines: number): InferenceRequest {
+  const choices = available.map((key) =>
+    key === "EDIT" ? { root: "edit", rules: editGrammar(lines) } : { root: JSON.stringify(key), rules: [] },
+  );
   return {
     system: selector,
     user:
@@ -120,8 +133,9 @@ function choose(user: string, available: Action[]): InferenceRequest {
       user +
       "\nSelect the next action.",
     max: 24,
-    grammar:
-      "root ::= " + available.map((key) => (key === "EDIT" ? editAction : JSON.stringify(key))).join(" | "),
+    grammar: ["root ::= " + choices.map(({ root }) => root).join(" | "), ...choices.flatMap(({ rules }) => rules)].join(
+      "\n",
+    ),
   };
 }
 
@@ -194,6 +208,12 @@ function savedDiff(before: string, after: string) {
 }
 
 const stepLimit = 12;
+// [LAW:no-silent-failure] When the harness, not Qwen, ends a turn, the
+// transcript says why. Neither ending is a user interruption.
+const halts = {
+  limit: "Reached the limit of " + stepLimit + " actions. Send a follow-up to continue.",
+  stalled: "Qwen repeated its last action and got the same result. Send a follow-up to continue.",
+};
 
 // [LAW:nothing-unseen] Separate inference requests share the action's ID.
 // Only the final answer ends the turn. Every completed inference costs tokens.
@@ -283,6 +303,8 @@ export async function turn(message: string, session: Session, infer: Inference) 
   const request = "User request: " + message.replace(/^\/edit /, "");
   const required = await planTurn(message, session, infer);
   let finalReply: string | undefined;
+  let ending: "answered" | keyof typeof halts = "limit";
+  let previous: { action: Action; text: string } | undefined;
 
   async function describe(id: string, part: "review" | "answer") {
     const result = await infer({ system: answer, user: revision(), max: 512 });
@@ -348,7 +370,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
         progress +
         "\nComplete the remaining changes. Keep the working parts."
       : context() + (pending.length ? "\nStill required: " + pending.join(", ") : "");
-    const choice = await infer(progress ? followUp(progress) : choose(user, available));
+    const choice = await infer(progress ? followUp(progress) : choose(user, available, sourceLines(session.source).length));
     signal.throwIfAborted();
     const next = decision(choice, available);
     if (next instanceof Error) {
@@ -359,6 +381,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
     if (action === "CHAT") {
       report(session, id, progress ? "answer" : "select", choice);
       finalReply = progress;
+      ending = "answered";
       break;
     }
     if (progress) session.output(progress, "CHAT");
@@ -384,18 +407,20 @@ export async function turn(message: string, session: Session, infer: Inference) 
     record({ at: now(), kind: "result", ids: [id], failed: outcome.state === "failed" });
     session.output(text, { id, action, ...outcome });
     journal.push(tool + "\n" + text);
-    // [LAW:dataflow-not-control-flow] Decoding is greedy, so a step that
-    // repeats the previous action and its result hands the next choice the
-    // same evidence, and every remaining step would repeat it. The turn has
-    // stalled, and answers from what it has.
-    if (journal.at(-1) === journal.at(-2)) break;
+    // A step that gets the previous action's result again, whatever range it
+    // tried, taught Qwen nothing. A model that learns nothing from a result
+    // spends every remaining step the same way.
+    if (previous?.action === action && previous.text === text) {
+      ending = "stalled";
+      break;
+    }
+    previous = { action, text };
   }
-  // A bounded turn still reports what happened and retains the evidence
-  // for a follow-up. It must not masquerade as a user interruption.
-  if (journal.length === stepLimit) {
-    const limit = "Reached the limit of " + stepLimit + " actions. Send a follow-up to continue.";
-    session.output(limit, "LIMIT");
-    journal.push(limit);
+  // A turn the harness ended still reports what happened and retains the
+  // evidence for a follow-up.
+  if (ending !== "answered") {
+    session.output(halts[ending], "HALT");
+    journal.push(halts[ending]);
   }
   signal.throwIfAborted();
   const reply = finalReply ?? (await describe(session.id, "answer"));

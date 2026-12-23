@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=c3479c8fd975">
+  <link rel="stylesheet" href="../style.css?v=2e917760b7c9">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -96,7 +96,7 @@
 <td>The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens.</td>
 </tr>
 </tbody></table>
-</div><p>Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action repeats the previous one with the same result, the harness asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.</p>
+</div><p>Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.</p>
 <h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><p>Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says <strong>Qwen ready</strong>, type in the terminal at the bottom and press Enter. <a href="https://webllm.mlc.ai/models/">WebLLM</a> runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU runs out, the terminal says Qwen lost its GPU device. Send a message to reload Qwen, or choose a smaller model. Start with <strong>0.8B</strong> for the smallest download.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
@@ -127,10 +127,10 @@
 </tr>
 <tr>
 <td><code>Ctrl+C</code></td>
-<td>Interrupt Qwen while it works, or clear the draft when it is idle</td>
+<td>Stop Qwen while it loads or works, or clear the draft when it is idle</td>
 </tr>
 </tbody></table>
-</div><p>You can type your next message while Qwen works. Press Enter after it finishes to send it. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red <strong>Reset workspace</strong> light stops Qwen, resets the project and conversation, and reopens the model picker. Use <strong>Get service kit</strong> below the workspace to keep a copy of your changes before resetting.</p>
+</div><p>You can type your next message while Qwen loads or works. Press Enter after it finishes to send it. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red <strong>Reset workspace</strong> light stops Qwen, resets the project and conversation, and reopens the model picker. Use <strong>Get service kit</strong> below the workspace to keep a copy of your changes before resetting.</p>
 <h2 id="inspect-a-reading-and-take-it-home"><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a></h2><p>Choose <strong>⌖</strong> at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.</p>
 <p>Choose <strong>Copy row config</strong> for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.</p>
 <h3 id="reuse-a-moving-reading"><a href="#reuse-a-moving-reading">Reuse a moving reading</a></h3><p>Select <strong>/health</strong> to see what moves it: the <code>health</code> signal, the edge from <code>running/503</code> to <code>running/200</code>, and the effects bound to that edge. Copy its row and choose <strong>Get service kit</strong>. In a fresh project, keep the copied config beside the kit&#39;s <code>plugins/</code> folder. Then the reading moves on your service&#39;s data, with no Qwen and no page script. Here is the smallest bar that does the same.</p>

@@ -4,15 +4,22 @@
     {
       "version": "pr-1275",
       "ref": "refs/pull/1275/merge",
-      "sha": "c3479c8fd97503932326b408b68b735827142d6e",
-      "timestamp": "2026-12-23T17:45:14.116Z",
+      "sha": "2e917760b7c9929f2188396b04e2ada8e6878b93",
+      "timestamp": "2026-12-23T18:03:28.543Z",
       "commits": [
         {
-          "sha": "c3479c8fd97503932326b408b68b735827142d6e",
+          "sha": "2e917760b7c9929f2188396b04e2ada8e6878b93",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T17:42:55Z",
-          "message": "Merge cb94e92ec6d5c7c7c58bd9435939fb88333906cc into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T18:01:10Z",
+          "message": "Merge 6f9a40804e91ec3ef191ae411a5034e104dc390b into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "6f9a40804e91ec3ef191ae411a5034e104dc390b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T11:00:58-07:00",
+          "message": "fix(site): let the Qwen session own when a draft can run, report an idle GPU loss, keep edits inside the file\n\nThe shell asked its own turn-only flag whether Qwen was working, so Ctrl+C\nduring a model load cleared the draft and never stopped the download, and\nEnter during a load consumed the draft. The shell now asks the session,\nwhose working state covers loads and turns, and Ctrl+C always reaches the\nsession's interrupt, which says whether it stopped anything.\n\nA worker error between requests had no request to reject and was dropped,\nso a GPU lost while Qwen was idle went unreported. The engine now hands\nsuch an error to the session, which writes it to the terminal.\n\nA turn ends when an action gets the same result as the one before it,\nwhatever line range it tried, and says so in the transcript as the step\nlimit does. The decoding grammar now admits only line ranges inside the\nfile, first line no later than the last.\n"
         },
         {
           "sha": "cb94e92ec6d5c7c7c58bd9435939fb88333906cc",
