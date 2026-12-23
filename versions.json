@@ -4,15 +4,22 @@
     {
       "version": "pr-1276",
       "ref": "refs/pull/1276/merge",
-      "sha": "0fbfb7825a44befdf8b024b8f0d48c75b47bd68c",
-      "timestamp": "2026-12-23T19:09:58.438Z",
+      "sha": "316aa60f1adae6611a6dd2e94e41d5074b75e4b6",
+      "timestamp": "2026-12-23T19:34:30.841Z",
       "commits": [
         {
-          "sha": "0fbfb7825a44befdf8b024b8f0d48c75b47bd68c",
+          "sha": "316aa60f1adae6611a6dd2e94e41d5074b75e4b6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T12:07:47-07:00",
-          "message": "Merge cfe7534bc910c6c427464d6973c8fd49f1a36b5f into 33bde3662ec32e1bccd5cf78da1d9e309f5c37be\n"
+          "timestamp": "2026-12-23T19:32:52Z",
+          "message": "Merge 636ec7b97f8b454e6619097ac12797fb3cd48f37 into 33bde3662ec32e1bccd5cf78da1d9e309f5c37be\n"
+        },
+        {
+          "sha": "636ec7b97f8b454e6619097ac12797fb3cd48f37",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T12:32:38-07:00",
+          "message": "fix(site): judge each project's page the way the browser shows it\n\nReview pass 1 on the project picker.\n\n- The edit check refuses a reply that holds a second HTML document. The\n  parser merges it into the first body, so every project judged a page\n  the visitor never sees. Per-project duplicate handling is gone.\n- A page element carries its ancestors as elements. Doors labelled by a\n  wrapping label count, unnamed radios no longer pass as one choice, and\n  Ghost Line's route is the first #route list.\n- Ghost Line's clues, drafted request and checks all come from its stop\n  list, and a missing stop no longer satisfies \"comes straight after\".\n- Hatchery reads style attributes and ignores CSS comments.\n- Box Office's link opens the box office only if the server serves it.\n- One route table serves requests and lists the routes.\n- The build writes the service plugin's index.html, poster.css and\n  project.json from the default project. The repository copies are gone.\n- project.json errors name the file and the valid projects.\n- The address bar shows the origin links resolve against.\n- The Chrome phase picks a project before launch and checks that the\n  session works on it.\n"
         },
         {
           "sha": "cfe7534bc910c6c427464d6973c8fd49f1a36b5f",
