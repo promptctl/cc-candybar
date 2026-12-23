@@ -4,15 +4,22 @@
     {
       "version": "pr-1269",
       "ref": "refs/pull/1269/merge",
-      "sha": "5e67ac2d45d98362f83b349024696b4b5dbe597c",
-      "timestamp": "2026-12-23T04:46:08.198Z",
+      "sha": "e2717a0844816c1bdea26dbc27888e95260860eb",
+      "timestamp": "2026-12-23T04:49:17.007Z",
       "commits": [
         {
-          "sha": "5e67ac2d45d98362f83b349024696b4b5dbe597c",
+          "sha": "e2717a0844816c1bdea26dbc27888e95260860eb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:44:01-07:00",
-          "message": "Merge ad512ce3225ddfe9b80562f5d49ec81e83d7c3f2 into f14455d6cf9eebe43967a90ae60562ff02a16b86\n"
+          "timestamp": "2026-12-23T04:47:22Z",
+          "message": "Merge ccc727c193c2c9553686e466942f17dfd3b9550c into f14455d6cf9eebe43967a90ae60562ff02a16b86\n"
+        },
+        {
+          "sha": "ccc727c193c2c9553686e466942f17dfd3b9550c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T21:47:02-07:00",
+          "message": "docs(tmux): state the early read's delay at the strength it was measured\n"
         },
         {
           "sha": "ad512ce3225ddfe9b80562f5d49ec81e83d7c3f2",
