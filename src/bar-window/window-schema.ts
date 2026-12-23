@@ -122,13 +122,20 @@ export const windowRecords = {
   PanelLost: { properties: { ...source, reason: text } },
   DetachPanel: { properties: source },
   ContentHeight: { properties: { ...source, rows: integer } },
-  PanelClients: { properties: { ...source, clients: list(ref("Client")) } },
-  PanelLayout: { properties: { ...source, layout: ref("Layout") } },
-  PanelReadRows: { properties: { ...source, seq: integer } },
-  PanelPrinted: { properties: { ...source, printed: ref("PrintedMarks") } },
-  PanelAvailability: {
-    properties: { ...source, availability: ref("Availability") },
+  // [LAW:one-source-of-truth] A helper's terminal observers belong to its
+  // display, not to an attachment: the clients it watches outlive a switch of
+  // the session it shows, and what they see is reported once, by client.
+  DisplayClients: {
+    properties: { generation: text, clients: list(ref("Client")) },
   },
+  DisplayReadRows: { properties: { generation: text, seq: integer } },
+  DisplayPrinted: {
+    properties: { generation: text, printed: ref("PrintedMarks") },
+  },
+  DisplayAvailability: {
+    properties: { generation: text, availability: ref("Availability") },
+  },
+  PanelLayout: { properties: { ...source, layout: ref("Layout") } },
   PanelState: {
     properties: {
       ...source,
@@ -183,13 +190,13 @@ export const windowMessages = {
   attachedHover: "AttachedHover",
   attachedPresented: "AttachedPresented",
   contentHeight: "ContentHeight",
-  panelClients: "PanelClients",
+  displayClients: "DisplayClients",
   panelLayout: "PanelLayout",
-  panelReadRows: "PanelReadRows",
-  panelPrinted: "PanelPrinted",
+  displayReadRows: "DisplayReadRows",
+  displayPrinted: "DisplayPrinted",
   panelHandoff: "PanelHandoff",
   handoffEnded: "HandoffEnded",
-  panelAvailability: "PanelAvailability",
+  displayAvailability: "DisplayAvailability",
   panelState: "PanelState",
   panelMetrics: "PanelMetrics",
   panelActivate: "PanelActivate",

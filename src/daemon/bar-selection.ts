@@ -41,6 +41,7 @@ export interface Placed {
 export type NoneWhy =
   | "conversation-unknown"
   | "no-webkit-window"
+  | "placing"
   | "rows-hidden"
   | "rows-unrecorded"
   | "rows-not-own"
@@ -81,6 +82,8 @@ export interface SelectionInputs {
   readonly sites: () => readonly HeldSite[];
   // The pane each client of a tmux server types into.
   readonly clientPanes: (socket: string) => ClientPanes | null;
+  // Whether a session's window demand has a site to follow.
+  readonly follows: (session: SessionId) => boolean;
   readonly placed: ReadonlyMap<SessionId, Placed>;
   // The answer last taken at a site: who printed its rows.
   readonly taken: (site: HeldSite) => Take | undefined;
@@ -92,6 +95,7 @@ export interface SelectionInputs {
 const NONE_SAYS: Readonly<Record<NoneWhy, string>> = {
   "conversation-unknown": "Claude is between conversations",
   "no-webkit-window": "The focused conversation does not use WebKit",
+  placing: "The bar is moving to the focused conversation",
   "rows-hidden": "The focused conversation's statusline is not on screen",
   "rows-unrecorded": "No answer taken where the rows print has been heard",
   "rows-not-own": "The rows shown are another conversation's",
@@ -137,38 +141,11 @@ function ownership(
     : "rows-unconfirmed";
 }
 
-// Claude's report names the conversation; the rows must be its own and its
-// process the one Claude names.
-function byClaude(
-  focused: { readonly pid: number; readonly conversation: SessionId | null },
-  inputs: SelectionInputs,
-): Selection {
-  const session = focused.conversation;
-  if (session === null) return { kind: "none", why: "conversation-unknown" };
-  const placed = inputs.placed.get(session);
-  if (placed === undefined) return { kind: "none", why: "no-webkit-window" };
-  const { placement } = placed;
-  if (placement.kind === "failed")
-    return { kind: "failed", session, issue: placement.issue };
-  if (placement.kind === "hidden") return { kind: "none", why: "rows-hidden" };
-  const owned = ownership(session, placed, inputs);
-  if (typeof owned === "string") return { kind: "none", why: owned };
-  return owned.pid === focused.pid
-    ? {
-        kind: "selected",
-        session,
-        pid: owned.pid,
-        layout: placement.layout,
-        by: "claude",
-      }
-    : { kind: "none", why: "rows-other-process" };
-}
-
 // [LAW:single-enforcer] The one site macOS shows the keyboard in: a terminal
 // site whose own client has it, or the pane a tmux client that has it types
 // into. Keyboard focus is one fact about the machine, so at most one site
 // holds it, and evidence naming two names none.
-function keyboardSite(inputs: SelectionInputs): HeldSite | NoneWhy {
+function keyboardSite(inputs: CandidateInputs): HeldSite | NoneWhy {
   const { keyboard } = inputs;
   if (keyboard.kind === "none") return "no-evidence";
   const has = (pid: number, tty: string) =>
@@ -189,18 +166,78 @@ function keyboardSite(inputs: SelectionInputs): HeldSite | NoneWhy {
   return found[0] ?? "no-evidence";
 }
 
-// With no report from Claude, the conversation whose own rows are at the site
-// macOS shows the keyboard in. An instance that has spoken for itself is never
-// overruled: one blurred, or showing another conversation, is no candidate.
-function byKeyboard(inputs: SelectionInputs): Selection {
+// [LAW:types-are-the-program] Who may carry the bar, from evidence that costs
+// nothing per session: Claude's own report of the conversation it shows, or
+// else the conversation whose answer was last taken at the site macOS shows
+// the keyboard in. Only this conversation's rows are then followed.
+export type Candidate =
+  | {
+      readonly kind: "candidate";
+      readonly session: SessionId;
+      readonly by: "claude";
+      // The process Claude says shows the conversation.
+      readonly pid: number;
+    }
+  | {
+      readonly kind: "candidate";
+      readonly session: SessionId;
+      readonly by: "macos";
+      // The site the keyboard is in, whose rows must be the session's own.
+      readonly site: HeldSite;
+    }
+  | { readonly kind: "none"; readonly why: NoneWhy };
+
+// The facts the candidate is read from: none of them a placement.
+export type CandidateInputs = Omit<SelectionInputs, "placed" | "follows">;
+
+// [LAW:effects-at-boundaries] The candidate, from the facts alone. An instance
+// that has spoken for itself is never overruled: one blurred, or showing
+// another conversation, is no candidate of the keyboard's.
+export function who(inputs: CandidateInputs): Candidate {
+  const { focused } = inputs;
+  if (focused !== null)
+    return focused.conversation === null
+      ? { kind: "none", why: "conversation-unknown" }
+      : {
+          kind: "candidate",
+          session: focused.conversation,
+          by: "claude",
+          pid: focused.pid,
+        };
   const site = keyboardSite(inputs);
   if (typeof site === "string") return { kind: "none", why: site };
   const take = inputs.taken(site);
   if (take === undefined) return { kind: "none", why: "rows-unrecorded" };
-  const session = take.printed.session;
+  const { session, pid } = take.printed;
+  const said =
+    pid === null ? { kind: "unheard" as const } : inputs.instance(pid);
+  const silent =
+    said.kind === "unheard" ||
+    (said.kind === "present" &&
+      said.focus === "unknown" &&
+      said.conversation === session);
+  return silent
+    ? { kind: "candidate", session, by: "macos", site }
+    : { kind: "none", why: "no-evidence" };
+}
+
+// The candidate's own rows, where its follower placed them, or why the bar
+// cannot sit there.
+function where(
+  candidate: Extract<Candidate, { kind: "candidate" }>,
+  inputs: SelectionInputs,
+): Selection {
+  const { session } = candidate;
   const placed = inputs.placed.get(session);
-  if (placed === undefined) return { kind: "none", why: "no-webkit-window" };
-  if (siteKey(placed.site) !== siteKey(site))
+  if (placed === undefined)
+    return {
+      kind: "none",
+      why: inputs.follows(session) ? "placing" : "no-webkit-window",
+    };
+  if (
+    candidate.by === "macos" &&
+    siteKey(placed.site) !== siteKey(candidate.site)
+  )
     return { kind: "none", why: "rows-not-own" };
   const { placement } = placed;
   if (placement.kind === "failed")
@@ -208,26 +245,22 @@ function byKeyboard(inputs: SelectionInputs): Selection {
   if (placement.kind === "hidden") return { kind: "none", why: "rows-hidden" };
   const owned = ownership(session, placed, inputs);
   if (typeof owned === "string") return { kind: "none", why: owned };
-  const said = inputs.instance(owned.pid);
-  const silent =
-    said.kind === "unheard" ||
-    (said.kind === "present" &&
-      said.focus === "unknown" &&
-      said.conversation === session);
-  return silent
-    ? {
-        kind: "selected",
-        session,
-        pid: owned.pid,
-        layout: placement.layout,
-        by: "macos",
-      }
-    : { kind: "none", why: "no-evidence" };
+  if (candidate.by === "claude" && owned.pid !== candidate.pid)
+    return { kind: "none", why: "rows-other-process" };
+  return {
+    kind: "selected",
+    session,
+    pid: owned.pid,
+    layout: placement.layout,
+    by: candidate.by,
+  };
 }
 
 // [LAW:effects-at-boundaries] The answer, from the facts alone.
-export const decide = (inputs: SelectionInputs): Selection =>
-  inputs.focused ? byClaude(inputs.focused, inputs) : byKeyboard(inputs);
+export const decide = (inputs: SelectionInputs): Selection => {
+  const candidate = who(inputs);
+  return candidate.kind === "none" ? candidate : where(candidate, inputs);
+};
 
 // [LAW:one-source-of-truth] A session's panel: the selection's inset, or
 // hidden with the reason its own placement gives, or else why the bar is not
@@ -268,11 +301,22 @@ export class BarSelection {
   // change in focus, takes, reads or placements re-decides at once, and an
   // answer equal to the last one wakes nobody.
   private readonly answer;
+  // [LAW:single-enforcer] The one session the display is bound to: the
+  // candidate, when its window demand has a site to follow. Nothing else is
+  // followed, attached or measured.
+  private readonly binding;
   private readonly stopLogging: () => void;
 
   constructor(facts: () => SelectionFacts, log: DaemonLogger) {
     this.answer = computed(() => decide({ ...facts(), placed: this.placed }), {
       equals: compareStructural,
+    });
+    this.binding = computed(() => {
+      const known = facts();
+      const candidate = who(known);
+      return candidate.kind === "candidate" && known.follows(candidate.session)
+        ? candidate.session
+        : null;
     });
     // [LAW:nothing-unseen] Each change of the answer, with what it was.
     this.stopLogging = reaction(
@@ -295,6 +339,10 @@ export class BarSelection {
 
   current(): Selection {
     return this.answer.get();
+  }
+
+  bound(): SessionId | null {
+    return this.binding.get();
   }
 
   // [LAW:dataflow-not-control-flow] What one session's panel is told, from

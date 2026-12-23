@@ -55,6 +55,22 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     // [LAW:one-source-of-truth] One window shows every session's bar, one
     // session at a time, however many sessions the renderer serves.
     private let display = PanelDisplay(PanelWindow())
+    // [LAW:one-source-of-truth] The display's one observer of each client it
+    // watches, kept across the attachments it shows.
+    private lazy var observers: ClientObservers = {
+        let observers = ClientObservers(observeTerminal: observe, availability: { [weak self] value in
+            guard let self else { return }
+            self.control.send(.displayAvailability(WindowDisplayAvailability(generation: self.generation, availability: value)))
+        }, printed: { [weak self] value in
+            guard let self else { return }
+            self.control.send(.displayPrinted(WindowDisplayPrinted(generation: self.generation, printed: value)))
+        })
+        observers.changed = { [weak self] viewer in
+            guard let self else { return }
+            for panel in self.panels.values { panel.placement.changed(viewer) }
+        }
+        return observers
+    }()
     // [LAW:one-source-of-truth] Where the keyboard is, watched once for every
     // session the host serves, by the one helper the host asks.
     private lazy var keyboard = KeyboardWatch { [weak self] at in
@@ -164,11 +180,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     }
 
     private func observePanel(_ source: WindowAttachPanel) -> RelatedPanel {
-        let placement = WindowPanel(display: display, observeTerminal: observe, availability: { [weak self] value in
-            self?.control.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
-        }, printed: { [weak self] value in
-            self?.control.send(.panelPrinted(WindowPanelPrinted(generation: source.generation, attachment: source.attachment, session: source.session, printed: value)))
-        }, presence: { [weak self] report in
+        let placement = WindowPanel(display: display, observers: observers, presence: { [weak self] report in
             self?.presence(source, report)
         }, metrics: { [weak self] value, fitted in
             self?.deliver(.panelMetrics(WindowPanelMetrics(generation: source.generation, attachment: source.attachment, session: source.session, metrics: value)),
@@ -288,14 +300,17 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                     self.control.send(.panelDetached(source))
                     done()
                 }
-            case let .panelClients(value):
-                try self.current(value.generation, value.session, value.attachment)?.placement.receive(.clients(WindowClients(clients: value.clients)))
+            case let .displayClients(value):
+                guard value.generation == self.generation else { done(); return }
+                try self.observers.watch(value.clients)
+                for panel in self.panels.values { panel.placement.realign() }
                 done()
             case let .panelLayout(value):
                 try self.current(value.generation, value.session, value.attachment)?.placement.receive(.layout(value.layout))
                 done()
-            case let .panelReadRows(value):
-                try self.current(value.generation, value.session, value.attachment)?.placement.receive(.readRows(WindowReadRows(seq: value.seq)))
+            case let .displayReadRows(value):
+                guard value.generation == self.generation else { done(); return }
+                self.observers.readRows(value.seq)
                 done()
             case let .panelHandoff(value):
                 guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }

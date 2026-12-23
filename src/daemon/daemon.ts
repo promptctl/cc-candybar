@@ -130,6 +130,7 @@ import { SessionContinuity } from "./session-continuity.js";
 import { BarSelection } from "./bar-selection.js";
 import { KeyboardFocus, watchedClients } from "./keyboard-focus.js";
 import { WindowDemands } from "./window-demand.js";
+import { DisplayBinding } from "./window-binding.js";
 import {
   behindText,
   reportLine,
@@ -992,10 +993,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
     return held;
   };
-  // [LAW:no-ambient-temporal-coupling] An attachment can measure before
-  // placement. Only a real delivery may give it a terminal or show a panel.
-  const measuring = new Map<SessionId, () => void>();
-  const measured = new Set<SessionId>();
   const declaredSurfaces = new DeclaredSurfaces({
     presenting: () => handoffs.sessions(),
     paneOf: (session) => {
@@ -1039,15 +1036,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      // A confirmed successor in the same physical pane owns the attached
-      // view. Its predecessor can still answer.
-      for (const [name, { link }] of renderers)
-        if (link.kind === "window")
-          link.panels(
-            [...new Set([...desired.keys(), ...measured])].filter(
-              (id) => panelOf(id) === name,
-            ),
-          );
+      // A handoff's end can move the bound session's panel back to its
+      // route's renderer without changing what the selection binds.
+      bindDisplay();
     },
     clock,
     log,
@@ -1158,6 +1149,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       instance: (pid) => claudeInstances.view(pid),
       keyboard: keyboardFocus.current(),
       sites: () => windowDemands.sites(),
+      follows: (session) => windowDemands.get(session)?.kind === "follow",
       clientPanes: (socket) => paneVisibility.clientPanes(socket),
       taken: (site) => statuslineTakes.taken(site),
       requested: (pid) => continuity.requested(pid),
@@ -1177,6 +1169,32 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       }
     },
     barSelection,
+  );
+  const displayBinding = new DisplayBinding<RendererName>(log, (name) => {
+    const link = renderers.get(name)?.link;
+    return link?.kind === "window" ? link : undefined;
+  });
+  // [LAW:single-enforcer] Only the bound session is attached, measured and
+  // watched, on the renderer its panel belongs to, so display work does not
+  // grow with the sessions open.
+  const bindDisplay = () => {
+    const session = barSelection.bound();
+    const watching = windowFollowers.watching();
+    handoffs.bind(session);
+    displayBinding.bind(
+      session === null
+        ? null
+        : {
+            renderer: panelOf(session),
+            session,
+            clients: watching?.session === session ? watching.clients : [],
+          },
+    );
+  };
+  const stopBindingDisplay = reaction(
+    () => [barSelection.bound(), windowFollowers.watching()],
+    bindDisplay,
+    { equals: compareStructural, fireImmediately: true },
   );
   // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
   // ones window followers lay out on among them, are observed whatever
@@ -1315,7 +1333,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
     commandsReady: (session) => {
-      measured.delete(session);
       aggregate(session);
     },
     displays: ({ sessionId: session, agent }) => {
@@ -1374,7 +1391,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       }
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
-      measured.delete(session);
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
       // session: a click goes to the renderer that drew its link, which need
       // not be the one its requests go to.
@@ -1550,6 +1566,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const clicks = new Map<string, Promise<void>>();
     const panel: PanelPorts = {
       keyboard: (at) => keyboardFocus.heard(at),
+      observed: (event) => windowFollowers.observed(event),
+      unobserved: (clients) => windowFollowers.unobserved(clients),
+      cleared: () => displayBinding.cleared(name),
       reset(id) {
         const session = sessionIdOf(id);
         if (panelOf(session) === name) {
@@ -1571,10 +1590,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         )
           handoffs.lost(session);
         windowFollowers.geometry(session, event);
-        if (event.kind === "contentHeight") {
-          measuring.get(session)?.();
-          measuring.delete(session);
-        }
         if (event.kind === "panelState" && event.state === "ready")
           handoffs.arrive(session);
       },
@@ -1828,6 +1843,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       name === engineInstance(inputs.rendererName, "webkit")
     )
       keyboardFocus.watchedBy(link.watchKeyboard);
+    if (link.kind === "window") displayBinding.started(name);
     return { bundleName, engine, reported, entry, stores, link, renderer };
   };
 
@@ -1873,22 +1889,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         link.serve();
         link.arm();
         await renderer.command({ kind: "stats" });
-        if (link.kind === "window") {
-          const panels = Object.entries(
-            declared.get(renderer.name)?.lanes ?? {},
-          ).flatMap(([id, lane]) =>
-            lane.lane === "window" ? [sessionIdOf(id)] : [],
-          );
-          const heights = panels.map(
-            (session) =>
-              new Promise<void>((resolve) => {
-                measured.add(session);
-                measuring.set(session, resolve);
-              }),
-          );
-          link.panels(panels);
-          await Promise.all(heights);
-        }
       }),
     );
   }
@@ -1944,6 +1944,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   function routeTo(session: SessionId, next: Route): void {
     const former = routes.get(session);
     routes.set(session, next);
+    // [LAW:single-enforcer] Routes are a plain map no reaction reads, so the
+    // panel of a session that moves renderer is moved here.
+    bindDisplay();
     if (!former || former.name === next.name) return;
     aggregate();
     const previous = renderers.get(former.name);
@@ -2517,6 +2520,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ["window followers close", () => windowFollowers.close()],
       ["bar selection close", () => barSelection.close()],
       ["keyboard focus close", () => keyboardFocus.close()],
+      ["display binding close", () => stopBindingDisplay()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
       // launcher's lifeline goes.

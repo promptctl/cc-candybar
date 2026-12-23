@@ -7,6 +7,7 @@ import type { KeyboardAt } from "../../src/bar-window/availability";
 import {
   decide,
   panelLayout,
+  who,
   type Placed,
   type SelectionInputs,
 } from "../../src/daemon/bar-selection";
@@ -73,6 +74,8 @@ interface World {
   keyboard?: KeyboardAt;
   // The pane each tmux client shows.
   panes?: { client7: string; client8: string };
+  // The sessions whose window demand has a site to follow.
+  follows?: SessionId[];
 }
 
 // s1 runs in pid 11 on %7, and s2 in pid 22 on %8, each with its own rows
@@ -111,6 +114,7 @@ function inputs(world: World = {}): SelectionInputs {
     requested: (pid) => requested.get(pid),
     keyboard: world.keyboard ?? { kind: "at", clients: [client7] },
     sites: () => [...all.values()].map(({ site }) => site),
+    follows: (session) => (world.follows ?? [s1, s2]).includes(session),
     clientPanes: (socket) =>
       socket === p7.socket
         ? {
@@ -146,8 +150,18 @@ describe("Claude's focus report decides", () => {
       {
         focused: { pid: 11, conversation: s1 },
         placed: [[s2, placed(p8)]],
+        follows: [s2],
       },
       "no-webkit-window",
+    ],
+    [
+      // The display is bound to it, and its follower has not placed it yet.
+      "a conversation the display is moving to",
+      {
+        focused: { pid: 11, conversation: s1 },
+        placed: [[s2, placed(p8)]],
+      },
+      "placing",
     ],
     [
       "rows scrolled away",
@@ -332,6 +346,45 @@ describe("with no report from Claude, the keyboard macOS shows", () => {
         }),
       ),
     ).toMatchObject({ kind: "selected", session: s1, by: "macos" });
+  });
+});
+
+describe("the candidate the display binds to", () => {
+  // Nothing is followed yet: the candidate comes before any placement.
+  const unplaced: World = { placed: [] };
+
+  test("is the conversation Claude reports focused, placed or not", () => {
+    expect(
+      who(inputs({ ...unplaced, focused: { pid: 22, conversation: s2 } })),
+    ).toEqual({ kind: "candidate", session: s2, by: "claude", pid: 22 });
+  });
+
+  test("is the conversation whose answer was last taken where the keyboard is, placed or not", () => {
+    const sites: HeldSite[] = [
+      { kind: "pane", pane: p7 },
+      { kind: "pane", pane: p8 },
+    ];
+    expect(who({ ...inputs(unplaced), sites: () => sites })).toEqual({
+      kind: "candidate",
+      session: s1,
+      by: "macos",
+      site: { kind: "pane", pane: p7 },
+    });
+  });
+
+  test("is no conversation whose process has said it is elsewhere", () => {
+    const sites: HeldSite[] = [{ kind: "pane", pane: p7 }];
+    expect(
+      who({
+        ...inputs({
+          ...unplaced,
+          instances: [
+            [11, { kind: "present", focus: "blurred", conversation: s1 }],
+          ],
+        }),
+        sites: () => sites,
+      }),
+    ).toEqual({ kind: "none", why: "no-evidence" });
   });
 });
 

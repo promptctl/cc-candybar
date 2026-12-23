@@ -17,12 +17,14 @@ export type PanelFrame = Tagged<"frame">;
 export type PanelEvent = Tagged<"presented" | "hover" | "press">;
 export type PanelLayout = Tagged<"layout">;
 export type NativeCommand = Tagged<"clients" | "layout" | "readRows" | "frame">;
-export type GeometryCommand = Tagged<"clients" | "layout" | "readRows">;
+export type GeometryCommand = Tagged<"layout" | "readRows">;
+// A client the display watches, and who reads its rows.
+export type DisplayClient = RecordOf<"Client">;
 export type PanelHandoff = RecordOf<"Handoff">;
 export type PanelControl = Tagged<
-  | "panelClients"
+  | "displayClients"
   | "panelLayout"
-  | "panelReadRows"
+  | "displayReadRows"
   | "panelPointer"
   | "panelHandoff"
   | "watchKeyboard"
@@ -34,8 +36,10 @@ export type PanelInput = Tagged<
   | "attachedPress"
   | "attachedPresented"
 >;
-export type PanelGeometry = Tagged<
-  "contentHeight" | "panelAvailability" | "panelPrinted" | "panelState"
+export type PanelGeometry = Tagged<"contentHeight" | "panelState">;
+// What the display's observers see of the clients it watches.
+export type DisplayObservation = Tagged<
+  "displayAvailability" | "displayPrinted"
 >;
 export type PanelAttachment = Tagged<"attachPanel" | "detachPanel">;
 // What native says the panel's pixels are to the person.
@@ -52,6 +56,7 @@ export type PageCommand = Tagged<
 >;
 export type PeerEvent =
   | PanelGeometry
+  | DisplayObservation
   | PanelInput
   | Tagged<
       | "engineReady"

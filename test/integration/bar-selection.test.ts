@@ -85,6 +85,7 @@ function host() {
       keyboard: keyboard.get(),
       sites: () => demands.sites(),
       clientPanes: (socket) => typing.get(socket) ?? null,
+      follows: (session) => demands.get(session)?.kind === "follow",
     }),
     log,
   );
@@ -141,23 +142,20 @@ function host() {
         ]),
       ),
     );
-  // A session's panel measures its content and sees its terminal.
+  // The bound session's panel measures its content, and the display sees
+  // its terminal.
   const measure = (session: SessionId) => {
-    const attachment = { session, generation: "g", attachment: "a" };
     windows.geometry(session, {
-      ...attachment,
+      session,
+      generation: "g",
+      attachment: "a",
       kind: "contentHeight",
       rows: 2,
     });
-    windows.geometry(session, {
-      ...attachment,
-      kind: "panelAvailability",
-      availability: {
-        ...client,
-        state: "visible",
-        columns: 90,
-        rows: 30,
-      },
+    windows.observed({
+      kind: "displayAvailability",
+      generation: "g",
+      availability: { ...client, state: "visible", columns: 90, rows: 30 },
     });
   };
   // A request reaches the host and Claude's client takes the answer.
@@ -241,7 +239,8 @@ test("the bar follows Claude's focus between idle conversations, each over its o
   h.says(PID2, "focused", s2);
   expect(h.selection.current()).toMatchObject({ session: s2, by: "claude" });
   expect(h.insets()).toEqual([s2]);
-  expect(h.reasonOf(s1)).toBe("Another conversation has the bar");
+  // The display left s1: its panel hides before it detaches.
+  expect(h.reasonOf(s1)).toBe("The display moved to another session");
   h.says(PID2, "blurred", s2);
   h.says(PID1, "focused", s1);
   expect(h.insets()).toEqual([s1]);
@@ -293,7 +292,7 @@ test("after /clear the new conversation waits for its own rows, and a read from 
   h.close();
 });
 
-test("one read that moves the keyboard between panes changes the answer once", () => {
+test("one read that moves the keyboard between panes moves the bar once, through its placement", () => {
   const h = host();
   h.follow([
     [s1, p7],
@@ -314,7 +313,9 @@ test("one read that moves the keyboard between panes changes the answer once", (
   expect(
     h.lines.slice(before).filter((line) => line.startsWith("bar selection")),
   ).toEqual([
-    expect.stringMatching(/^bar selection selected sid="s2" .* was=selected$/),
+    // The display binds to s2 and places it: no other answer between.
+    "bar selection none why=placing was=selected",
+    expect.stringMatching(/^bar selection selected sid="s2" .* was=none$/),
   ]);
   h.close();
 });

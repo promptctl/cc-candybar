@@ -2,10 +2,13 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { compareStructural } from "mobx";
 import { windowHelper } from "../install/window-runtime.js";
 import {
   encodeWindow,
   windowMessageOf,
+  type DisplayClient,
+  type DisplayObservation,
   type GeometryCommand,
   type PanelAttachment,
   type PanelControl,
@@ -14,6 +17,7 @@ import {
   type PanelGeometry,
 } from "../bar-window/panel-protocol.js";
 import {
+  clientKey,
   readKeyboardAt,
   type Client,
   type KeyboardAt,
@@ -33,13 +37,22 @@ import type { Timekeeper } from "../time.js";
 export interface PanelPorts {
   reset(session: string): void;
   geometry(event: PanelGeometry): void;
+  // What the display sees of a client it watches now.
+  observed(event: DisplayObservation): void;
+  // The display stopped watching these clients.
+  unobserved(clients: readonly Client[]): void;
   input(event: PanelInput, current: () => boolean): void;
   // Where the keyboard is among the clients this helper was asked to watch.
   keyboard(at: KeyboardAt): void;
+  // The window shows no session: every attachment is detached, or the
+  // helper has ended.
+  cleared(): void;
 }
 export interface WindowChannel extends Channel {
   configure(session: string, command: GeometryCommand | PanelHandoff): void;
   panels(sessions: readonly string[]): void;
+  // The clients the display watches; none stops its observers.
+  observe(clients: readonly DisplayClient[]): void;
   // The clients the keyboard may be in; none asks the helper to stop watching.
   watchKeyboard(clients: readonly Client[]): void;
 }
@@ -86,7 +99,13 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   let outgoing = "";
   let desired: readonly string[] = [];
   let watching: readonly Client[] = [];
+  let observing: readonly DisplayClient[] = [];
   const attachments = new Map<string, Attachment>();
+  // [LAW:no-ambient-temporal-coupling] Detaches sent whose window has not
+  // said it closed, by attachment.
+  const detaching = new Set<string>();
+  // The window shows nothing once no attachment is held or closing.
+  const clear = () => attachments.size === 0 && detaching.size === 0;
   const live = (session: string) =>
     finished || closing ? undefined : attachments.get(session);
   const retries = new Map<string, () => void>();
@@ -107,6 +126,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     cancelRetries();
     for (const session of attachments.keys()) panel.reset(session);
     attachments.clear();
+    detaching.clear();
+    panel.cleared();
+    panel.unobserved(observing);
     // [LAW:no-silent-failure] A fact this helper reported ends with it.
     if (watching.length > 0)
       panel.keyboard({
@@ -149,6 +171,14 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     if (ready && !closing)
       control({ kind: "watchKeyboard", generation, clients: [...watching] });
   };
+  const observe = () => {
+    if (ready && !closing)
+      control({ kind: "displayClients", generation, clients: [...observing] });
+  };
+  // [LAW:single-enforcer] Only the display watching a client now reports
+  // it: a report that crossed a change of the list replaces nothing.
+  const watches = (client: Client) =>
+    observing.some((known) => clientKey(known) === clientKey(client));
   function reconcile() {
     if (!ready || closing) return;
     const selected = new Set(desired);
@@ -163,6 +193,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     for (const [session, { id: attachment }] of attachments) {
       if (selected.has(session)) continue;
       attachments.delete(session);
+      detaching.add(attachment);
       panel.reset(session);
       control({ kind: "detachPanel", generation, session, attachment });
     }
@@ -182,8 +213,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "engineReady",
           "unavailable",
           "contentHeight",
-          "panelAvailability",
-          "panelPrinted",
+          "displayAvailability",
+          "displayPrinted",
           "panelState",
           "panelActivate",
           "handoffEnded",
@@ -206,11 +237,17 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (event.kind === "engineReady") {
         ready = true;
         reconcile();
+        if (observing.length > 0) observe();
         if (watching.length > 0) watchKeyboard();
+      } else if (event.kind === "displayAvailability") {
+        if (watches(event.availability)) panel.observed(event);
+      } else if (event.kind === "displayPrinted") {
+        if (watches(event.printed)) panel.observed(event);
       } else if (event.kind === "keyboardAt") {
         panel.keyboard(readKeyboardAt(event));
       } else if (event.kind === "panelDetached") {
         options.observed(`panel sid=${JSON.stringify(event.session)} detached`);
+        if (detaching.delete(event.attachment) && clear()) panel.cleared();
       } else {
         const attached = live(event.session);
         if (attached?.id !== event.attachment) return;
@@ -228,6 +265,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             options.observed(
               `panel sid=${JSON.stringify(session)} lost: ${reason}`,
             );
+            detaching.add(attachment);
             control({ kind: "detachPanel", generation, session, attachment });
             const count = (failures.get(session) ?? 0) + 1;
             failures.set(session, count);
@@ -253,8 +291,6 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             );
             panel.geometry(event);
             break;
-          case "panelAvailability":
-          case "panelPrinted":
           case "panelState":
             if (event.kind === "panelState" && event.state === "ready")
               failures.delete(event.session);
@@ -379,34 +415,49 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     panels(sessions) {
       desired = sessions;
       reconcile();
+      // [LAW:dataflow-not-control-flow] A window asked to show nothing that
+      // already shows nothing says so now; one closing says so when it has.
+      if (sessions.length === 0 && clear()) panel.cleared();
     },
     watchKeyboard(clients) {
       watching = clients;
       watchKeyboard();
     },
+    observe(clients) {
+      if (compareStructural(observing, clients)) return;
+      const kept = new Set(clients.map(clientKey));
+      const dropped = observing.filter(
+        (client) => !kept.has(clientKey(client)),
+      );
+      observing = clients;
+      observe();
+      if (dropped.length > 0) panel.unobserved(dropped);
+    },
     configure(session, command) {
-      const attachment = live(session)?.id;
-      if (!attachment) return;
-      const source = { generation, session, attachment };
-      if ("direction" in command)
-        return control({ ...source, kind: "panelHandoff", handoff: command });
+      const attached = () => {
+        const attachment = live(session)?.id;
+        return attachment && { generation, session, attachment };
+      };
+      if ("direction" in command) {
+        const source = attached();
+        if (source)
+          control({ ...source, kind: "panelHandoff", handoff: command });
+        return;
+      }
       // [LAW:types-are-the-program] Every geometry command has its one
       // control message; a new kind fails to compile until it has one.
       switch (command.kind) {
-        case "clients":
-          return control({
-            ...source,
-            kind: "panelClients",
-            clients: command.clients,
-          });
         case "readRows":
-          return control({
-            ...source,
-            kind: "panelReadRows",
-            seq: command.seq,
-          });
-        case "layout":
-          return control({ ...source, kind: "panelLayout", layout: command });
+          // A screen read is the display's, whichever session asked it.
+          if (ready && !closing)
+            control({ kind: "displayReadRows", generation, seq: command.seq });
+          return;
+        case "layout": {
+          const source = attached();
+          if (source)
+            control({ ...source, kind: "panelLayout", layout: command });
+          return;
+        }
       }
     },
     end: stop,

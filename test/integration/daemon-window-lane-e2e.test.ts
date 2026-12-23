@@ -22,7 +22,9 @@ type Events = Parameters<TmuxServerObserver["observe"]>[2];
 
 const socket = "/tmp/window-lane-e2e";
 const sid = "window-lane";
-test("new sessions and alternating pane targets share a single observer without starting placement commands", async () => {
+// [LAW:single-enforcer] The display binds to the one session focus evidence
+// names. Here nothing names one, so adding sessions adds no display work.
+test("new sessions and alternating pane targets share a single observer, and none is followed while nothing names one focused", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-window-lane");
   const projectDir = testDir("ccb-window-lane-");
   let daemon: InWorkerDaemon | undefined;
@@ -62,19 +64,12 @@ test("new sessions and alternating pane targets share a single observer without 
       () => observed.has(socket),
       "the follower's server observed",
     );
-    const log = (message: string) =>
-      eventually(
-        () => logLines(isolated.env).some((line) => line.includes(message)),
-        message,
-      );
     const events = observed.get(socket)!;
     const panels = Array.from({ length: 29 }, (_, i) => i + 7);
     const snapshot = (ids: number[]) => events.snapshot(serverRead(ids), 0);
     snapshot(panels);
     for (const id of panels.slice(1)) await speak("session-" + id, "%" + id);
-    await log('window sid="session-35" pane=%35 printed rows=2');
     await speak(sid, "%8");
-    await log('window sid="window-lane" pane=%8 printed rows=2');
     await speak();
     expect(opened).toEqual([socket]);
     expect(started().filter(({ args }) => args.includes("bar-window"))).toEqual(
@@ -93,10 +88,8 @@ test("new sessions and alternating pane targets share a single observer without 
       ),
     ).toEqual([]);
     snapshot(panels.slice(1));
-    await log(`window sid="${sid}" Claude's tmux pane closed`);
     snapshot(panels);
     await speak();
-    await log(`window sid="${sid}" ready`);
     // The window's bar says why the host cannot observe its server, in the
     // words every lane that needs the server uses.
     events.lost({ kind: "failed", reason: "server exited" });
@@ -108,6 +101,12 @@ test("new sessions and alternating pane targets share a single observer without 
         ),
       "the window's bar says the server is lost",
     );
+    // No session was bound, so no follower read a pane or placed a panel.
+    expect(
+      logLines(isolated.env).filter((line) =>
+        /window (bound sid|sid=".*" (pane|presence)=)/.test(line),
+      ),
+    ).toEqual([]);
   } finally {
     await daemon?.stop();
   }
