@@ -68,8 +68,7 @@ private final class WatchedViewer {
 }
 
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-    private let panel: NSPanel
-    private lazy var stacking = PanelStacking(panel, fit: fit) { [weak self] in self?.state($0) }
+    private let display: PanelDisplay
     private let page: URL?
     private(set) var web: WKWebView?
     private let observeTerminal: ObserveTerminal
@@ -99,8 +98,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         configuration.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: .zero, configuration: configuration)
         self.web = web
-        panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                         backing: .buffered, defer: false)
+        display = PanelDisplay(standalone: web)
         // [LAW:types-are-the-program] The standalone page draws every frame.
         // Only the latest return can still be waiting for its first picture.
         enum FirstFrame { case awaited(() -> Void), presented }
@@ -125,7 +123,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             }
         }
         super.init()
-        preparePanel()
         web.navigationDelegate = self
         configuration.userContentController.add(self, name: "panel")
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -133,46 +130,40 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     // A placement can follow its terminal for its whole life without ever
-    // needing a document. A returning placement installs its own content.
-    init(observeTerminal: @escaping ObserveTerminal,
+    // needing a document. A returning placement installs its own content in
+    // the renderer's one display, which it shares with every other session.
+    init(display: PanelDisplay, observeTerminal: @escaping ObserveTerminal,
          availability: @escaping (WindowAvailability) -> Void, presence: @escaping (PanelPresence) -> Void,
          metrics: @escaping PanelFit.Send) {
+        self.display = display
         self.page = nil
         self.observeTerminal = observeTerminal
         self.availability = availability
         self.presence = presence
-        panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 24), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         super.init()
         fit = PanelFit(metrics)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.ignoresMouseEvents = true
-        preparePanel()
     }
 
-    private func preparePanel() {
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.hasShadow = false
-        panel.animationBehavior = .none
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = web
-    }
-
-    func install(_ configuration: WKWebViewConfiguration) -> WKWebView {
-        let child = WKWebView(frame: NSRect(origin: .zero, size: panel.frame.size), configuration: configuration)
+    func install(_ configuration: WKWebViewConfiguration) -> WKWebView? {
+        let child = display.install(configuration, for: self)
         web = child
-        panel.contentView = child
         return child
     }
 
-    func acceptsInput(_ ready: Bool) { panel.ignoresMouseEvents = !ready }
+    func acceptsInput(_ child: WKWebView) { display.acceptsInput(child) }
 
     func removeDocument() {
-        panel.ignoresMouseEvents = true
-        panel.contentView = nil
+        if let web { display.remove(web) }
         web = nil
     }
+
+    // Another session's ask took the display, and its document with it.
+    func displaced() {
+        web = nil
+        state(.hidden(PanelDisplay.heldElsewhere))
+    }
+
+    func realign() { align() }
 
     func contentPresented() {
         guard !loaded else { return }
@@ -180,11 +171,11 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         align()
     }
 
+    // The display outlives every placement, so a retiring one only lets go.
     func retire() {
         loaded = false
-        stacking.hide()
+        display.release(self)
         viewers.removeAll()
-        panel.close()
     }
 
     deinit { if lock >= 0 { Darwin.close(lock) } }
@@ -219,12 +210,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     private func fail(_ reason: String) {
-        panel.orderOut(nil)
+        display.panel.orderOut(nil)
         presence(.unavailable(reason))
         exit(EXIT_FAILURE)
     }
 
-    private func state(_ report: PanelPresence) {
+    func state(_ report: PanelPresence) {
         let message = report.message
         if let lastState, lastState == message { return }
         lastState = message
@@ -233,7 +224,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func align() {
         func hide(_ report: PanelPresence) {
-            stacking.hide()
+            display.release(self)
             state(report)
         }
         guard loaded else { return }
@@ -255,11 +246,9 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             // NSPanel rounds its origin to whole points. Enclose the grid
             // so a half-point inset never leaves a strip of ANSI showing.
             let native = frame.flipped(within: primary.frame).integral
-            if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             // Placement may move while WebKit fits the first picture.
-            stacking.attach(to: id, area: native.flipped(within: primary.frame), cell: cell) { [weak self] in
-                self?.align()
-            }
+            display.place(self, frame: native, terminal: id, area: native.flipped(within: primary.frame), cell: cell,
+                          fit: fit) { [weak self] in self?.align() }
         }
     }
 

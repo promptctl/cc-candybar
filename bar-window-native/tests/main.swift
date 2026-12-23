@@ -33,18 +33,45 @@ do {
 
 // The TypeScript consumer sends this same set of commands.
 let probes = try JSONDecoder().decode([Probe].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
-expect(probes.map { $0.id } == (1...7).map(String.init), "Probe identities survive the wire")
+expect(probes.map { $0.id } == (1...9).map(String.init), "Probe identities survive the wire")
 expect(probes.map { $0.request } == [
-    .opener("alpha", script: "return marker"), .show("alpha"), .children,
-    .acceptsInput("alpha"), .blockPaint("alpha"), .hide("alpha"), .failChild("beta")
+    .opener("alpha", script: "return marker"),
+    .show("alpha", frame: ProbeFrame(x: 40, y: 300, width: 640, height: 24)), .children,
+    .acceptsInput("alpha"), .blockPaint("alpha"), .hide("alpha"), .failChild("beta"),
+    .window, .hit(x: 52.5, y: 312)
 ], "The native probe decodes every client operation")
 for invalid in [
     #"{"id":"1","operation":"opener","marker":"alpha"}"#,
     #"{"id":"1","operation":"failChild","marker":"alpha","script":"ignored"}"#,
     #"{"id":"1","operation":"show"}"#,
+    #"{"id":"1","operation":"show","marker":"alpha"}"#,
+    #"{"id":"1","operation":"hide","marker":"alpha","frame":{"x":0,"y":0,"width":1,"height":1}}"#,
+    #"{"id":"1","operation":"hit","x":1}"#,
     #"{"id":"1","operation":"unknown"}"#
 ] {
     expect((try? JSONDecoder().decode(Probe.self, from: Data(invalid.utf8))) == nil, "Invalid probe accepted: " + invalid)
+}
+
+// [LAW:no-ambient-temporal-coupling] The host's layouts for two sessions can
+// arrive in either order when the answer moves between them. Both orders leave
+// the newcomer holding the display and displace the old holder at most once.
+do {
+    final class Claimant {}
+    let a = Claimant(), b = Claimant()
+    var hiddenFirst = DisplayClaims<Claimant>()
+    expect(hiddenFirst.claim(a) == nil && hiddenFirst.holder === a, "The first ask holds the display")
+    expect(hiddenFirst.release(a) && hiddenFirst.holder == nil, "The holder's release empties the display")
+    expect(hiddenFirst.claim(b) == nil && hiddenFirst.holder === b, "An ask after the release displaces nobody")
+    var insetFirst = DisplayClaims<Claimant>()
+    _ = insetFirst.claim(a)
+    expect(insetFirst.claim(b) === a && insetFirst.holder === b, "A new ask displaces the holder")
+    expect(insetFirst.claim(a) == nil && insetFirst.holder === b, "A displaced session asking again cannot take it back")
+    expect(!insetFirst.release(a) && insetFirst.holder === b, "The old holder's late release leaves the newcomer")
+    expect(insetFirst.claim(b) == nil && insetFirst.holder === b, "The holder asking again displaces nobody")
+    var handBack = DisplayClaims<Claimant>()
+    _ = handBack.claim(a)
+    _ = handBack.claim(b)
+    expect(handBack.release(b) && handBack.holder === a, "A release hands the display to the newest session still asking")
 }
 
 // Exercise the benchmark's display gate without opening a window.

@@ -50,6 +50,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private let generation: String
     private let observe: ObserveTerminal
     private let web: WKWebView
+    // [LAW:one-source-of-truth] One window shows every session's bar, one
+    // session at a time, however many sessions the renderer serves.
+    private let display = PanelDisplay()
     private var terminal: TerminalRenderer?
     private var opening: (panel: RelatedPanel, token: UUID)?
     private var waiting = [(panel: RelatedPanel, token: UUID, message: WindowWire, drawn: () -> Void)]()
@@ -61,20 +64,47 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         panels.values.compactMap { panel in panel.web.map { (panel.source.session, $0) } }
     }
 
-    func directPanelTestDisplay(_ session: String, shown: Bool, done: @escaping (Bool) -> Void) {
+    func directPanelTestDisplay(_ session: String, shown frame: NSRect?, done: @escaping (Bool) -> Void) {
         guard let panel = panels.values.first(where: { $0.source.session == session && !$0.failed }) else { return done(false) }
-        let source = panel.source
-        if !shown {
-            presence(source, .hidden("Test terminal hidden"))
-            done(true)
-        } else if panel.ready {
-            done(true)
-        } else {
-            presence(source, .returning { [weak self] in
-                self?.presence(source, .ready)
-                done(true)
-            })
+        // [LAW:single-enforcer] The test reports through the placement's own
+        // state, as stacking does, so a later displacement is not taken for a
+        // repeat of an older one.
+        let placement = panel.placement
+        guard let frame else {
+            display.directPanelTestHide(placement)
+            placement.state(.hidden("Test terminal hidden"))
+            return done(true)
         }
+        guard display.directPanelTestShow(placement, frame: frame) else { return done(false) }
+        if panel.ready { return done(true) }
+        placement.state(.returning { [weak placement] in
+            placement?.state(.ready)
+            done(true)
+        })
+    }
+
+    private func directPanelTestSession(_ placement: WindowPanel?) -> Any {
+        panels.values.first { $0.placement === placement }?.source.session ?? NSNull()
+    }
+    // The display as a person would meet it: which window, where, whose
+    // document fills it, and whether it takes a click.
+    var directPanelTestWindow: [String: Any] {
+        let panel = display.panel
+        let content = panels.values.first { $0.web != nil && $0.web === panel.contentView }
+        return [
+            "identity": display.directPanelTestIdentity,
+            "holder": directPanelTestSession(display.directPanelTestHolder),
+            "content": content?.source.session ?? NSNull(),
+            "frame": [panel.frame.minX, panel.frame.minY, panel.frame.width, panel.frame.height],
+            "contentSize": [panel.contentView?.frame.width ?? 0, panel.contentView?.frame.height ?? 0],
+            "visible": panel.isVisible,
+            "acceptsInput": !panel.ignoresMouseEvents,
+        ]
+    }
+    func directPanelTestHit(_ screen: NSPoint) -> [String: Any]? {
+        guard let (web, point) = display.directPanelTestHit(screen),
+              let panel = panels.values.first(where: { $0.web === web }) else { return nil }
+        return ["session": panel.source.session, "x": point.x, "y": point.y]
     }
 #endif
     private let control = WindowControlOutput()
@@ -122,8 +152,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     func webView(_ view: WKWebView, createWebViewWith config: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard view === web, let (panel, token) = opening, panel.returning == token,
-              panel.web == nil, action.request.url?.absoluteString == "about:blank", action.targetFrame == nil else { return nil }
-        let child = panel.placement.install(config)
+              panel.web == nil, action.request.url?.absoluteString == "about:blank", action.targetFrame == nil,
+              let child = panel.placement.install(config) else { return nil }
         child.navigationDelegate = self
         // WebKit has identified this child. Its fonts and the renderer's
         // answer can load independently of the next window.open.
@@ -133,7 +163,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     }
 
     private func observePanel(_ source: WindowAttachPanel) -> RelatedPanel {
-        let placement = WindowPanel(observeTerminal: observe, availability: { [weak self] value in
+        let placement = WindowPanel(display: display, observeTerminal: observe, availability: { [weak self] value in
             self?.control.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
         }, presence: { [weak self] report in
             self?.presence(source, report)
@@ -164,7 +194,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             guard let child = panel.web else { return }
             deliver(message(.ready), onError: { self.lost(source, $0) }) {
                 guard panel.web === child else { return }
-                panel.placement.acceptsInput(true)
+                panel.placement.acceptsInput(child)
             }
             panel.ready = true
         case .obscured, .hidden, .unavailable:

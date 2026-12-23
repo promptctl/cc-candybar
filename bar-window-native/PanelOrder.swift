@@ -142,7 +142,6 @@ final class PanelStacking {
     private enum Return: Equatable { case unasked, drawing(UUID), drawn }
 
     private let panel: NSPanel
-    private let fit: PanelFit
     private let report: (PanelPresence) -> Void
     private let executable = NSRunningApplication.current.executableURL
     private let orders = PanelOrderReader()
@@ -150,15 +149,15 @@ final class PanelStacking {
     private var target: (terminal: CGWindowID, area: CGRect)?
     private var comeback = Return.unasked
 
-    init(_ panel: NSPanel, fit: PanelFit, report: @escaping (PanelPresence) -> Void) {
+    init(_ panel: NSPanel, report: @escaping (PanelPresence) -> Void) {
         self.panel = panel
-        self.fit = fit
         self.report = report
     }
     deinit { timer?.invalidate() }
 
-    // `area` is where the panel sits, in WindowServer coordinates.
-    func attach(to terminal: CGWindowID, area: CGRect, cell: CGSize, realign: @escaping () -> Void) {
+    // `area` is where the panel sits, in WindowServer coordinates. The fit is
+    // the holder's own: each session's page hears its cell size once.
+    func attach(to terminal: CGWindowID, area: CGRect, cell: CGSize, fit: PanelFit, realign: @escaping () -> Void) {
         // [LAW:no-ambient-temporal-coupling] Neither an earlier drawing
         // reply nor the ordering timer can show a grid still being fitted.
         guard fit.ready(cell, realign: realign) else {

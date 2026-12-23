@@ -56,11 +56,14 @@ export function stagePanel(root: string, extraProbe: string) {
     `const receive = window.receiveWindow;
       window.testAttachments = new Map();
       window.testChildWindows = new Map();
+      // Every child ever opened, so a test can see which are still open.
+      window.testOpened = [];
       let openingAttachment;
       // [LAW:one-source-of-truth] Keep page references to the native owner's attached children by attachment identity.
       const openChild = window.open.bind(window);
       window.open = (...args) => {
         const child = openChild(...args);
+        if (child) window.testOpened.push(child);
         if (openingAttachment && child) window.testChildWindows.set(openingAttachment, child);
         return child;
       };
