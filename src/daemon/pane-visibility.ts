@@ -296,7 +296,19 @@ const BAR_SAYS: Readonly<Record<ObservationLoss["kind"], boolean>> = {
   defect: false,
 };
 
+// [LAW:no-ambient-temporal-coupling] A point in a server's reads, taken when a
+// caller asks for one: the observation then holding the server, and the number
+// of the first read it sends after the asking. A read heard from a later
+// observation was made after the asking too.
+export interface ReadTicket {
+  readonly generation: number;
+  readonly read: number;
+}
+
 interface Observation {
+  // Counts up across every observation the host starts, so a later one is
+  // always greater.
+  readonly generation: number;
   view: TmuxServerView | null;
   panels: Asked<PanelView> | null;
   // What window followers were last woken for on this server.
@@ -316,6 +328,15 @@ interface Observation {
 // generation. Closing removes its authority before any external cleanup.
 export class PaneVisibility {
   private readonly servers = new Map<string, Observation>();
+  private started = 0;
+  // [LAW:one-source-of-truth] How far each server's reads have been heard: the
+  // observation, and the last read whose reply it has published. Set only
+  // after the read's layout is published, so it never vouches for a placement
+  // that has not been read yet. Observable, so what waits on a read follows it.
+  private readonly heardThrough = observable.map<string, ReadTicket>(
+    {},
+    { deep: false },
+  );
   // [LAW:one-source-of-truth] Where each observed server last read its panes
   // tiled. A loss leaves it standing, since the server's layout is then
   // unknown, not gone; it goes with its observation, or when a read finds a
@@ -379,12 +400,29 @@ export class PaneVisibility {
   // [LAW:nothing-unseen] Each asking is logged here: what asked for it (`why`),
   // and whether a client was there to make it. The read the observer makes for
   // it is logged where its timer fires.
-  readEarly(socket: string, why: string): void {
-    const client = this.servers.get(socket)?.client;
-    client?.readEarly();
+  // Returns the ticket a later read must reach. With no client to read, only
+  // the server's next observation can.
+  readEarly(socket: string, why: string): ReadTicket {
+    const held = this.servers.get(socket);
+    const client = held?.client ?? null;
+    const ticket: ReadTicket = {
+      generation: held?.generation ?? this.started,
+      read: client ? client.readEarly() : Infinity,
+    };
     this.log(
       "info",
-      `visibility socket=${JSON.stringify(socket)} early read ${client ? "asked" : "unheard"} ${why}`,
+      `visibility socket=${JSON.stringify(socket)} early read ${client ? `asked read=${ticket.read}` : "unheard"} ${why}`,
+    );
+    return ticket;
+  }
+
+  // Whether the server has been heard from a read made after `ticket`.
+  heardSince(socket: string, ticket: ReadTicket): boolean {
+    const heard = this.heardThrough.get(socket);
+    return (
+      heard !== undefined &&
+      (heard.generation > ticket.generation ||
+        (heard.generation === ticket.generation && heard.read >= ticket.read))
     );
   }
 
@@ -406,6 +444,7 @@ export class PaneVisibility {
       runInAction(() => {
         this.losses.delete(socket);
         this.geometries.delete(socket);
+        this.heardThrough.delete(socket);
       });
       observation.retry?.cancel();
       observation.client?.close();
@@ -451,6 +490,7 @@ export class PaneVisibility {
   private start(socket: string): void {
     const prior = this.servers.get(socket);
     const held: Observation = {
+      generation: ++this.started,
       view: null,
       panels: null,
       // Always place panels again on recovery, even with identical rows.
@@ -492,7 +532,7 @@ export class PaneVisibility {
     try {
       const client = this.observer.observe(socket, SERVER_READ, {
         lost,
-        snapshot: (raw) => {
+        snapshot: (raw, through) => {
           if (!current()) return;
           const read = readServer(raw);
           if (read.kind !== "read") return lost(read);
@@ -542,6 +582,14 @@ export class PaneVisibility {
             this.heard.changed(socket, view);
           }
           if (moved) this.heard.moved(socket);
+          const heard = this.heardThrough.get(socket);
+          if (heard?.generation !== held.generation || heard.read !== through)
+            runInAction(() =>
+              this.heardThrough.set(socket, {
+                generation: held.generation,
+                read: through,
+              }),
+            );
         },
       });
       if (current()) held.client = client;

@@ -423,8 +423,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       ...noTmuxReads,
         observe(_socket, _format, events) {
           // The source exists in a detached session and has no viewer.
-          events.snapshot("B 10\tP %7 $1 1 0 1 0 22 /dev/tty7\tC $9 no-output\tE 10");
-          return { readEarly() {}, close() {} };
+          events.snapshot("B 10\tP %7 $1 1 0 1 0 22 /dev/tty7\tC $9 no-output\tE 10", 0);
+          return { readEarly: () => 1, close() {} };
         },
       }),
     });

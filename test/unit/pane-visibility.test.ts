@@ -1,4 +1,4 @@
-import { autorun } from "mobx";
+import { autorun, reaction } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type {
   ObservationLoss,
@@ -179,8 +179,7 @@ test("a pane that only moves is published to what reads its place and to nothing
           row,
           ...["%1", "%2"].map((p) => "L " + window.layoutRow(p)),
           "W " + window.windowRow(),
-        ),
-      );
+        ), 0);
   const heights: number[][] = [];
   const stop = autorun(() =>
     heights.push(
@@ -248,7 +247,7 @@ function harness() {
     {
       observe(socket, _format, events) {
         const close = jest.fn(),
-          readEarly = jest.fn();
+          readEarly = jest.fn(() => 3);
         registrations.push({ socket, events, close, readEarly });
         return { close, readEarly };
       },
@@ -280,11 +279,38 @@ test("an early read reaches its server's open client alone, and each asking is l
       .map(([, line]) => String(line))
       .filter((line) => line.includes("early read")),
   ).toEqual([
-    'visibility socket="/a" early read asked pane=%1 rows=3 was=1',
+    'visibility socket="/a" early read asked read=3 pane=%1 rows=3 was=1',
     'visibility socket="/c" early read unheard pane=%2 rows=3 was=1',
     'visibility socket="/a" early read unheard pane=%1 rows=1 was=3',
     'visibility socket="/b" early read unheard pane=%3 rows=2 was=-',
   ]);
+});
+
+test("a server is heard since a ticket once its observation publishes the read the ticket names, or a later observation publishes any read", () => {
+  const { visibility, registrations, timers } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [first] = registrations;
+  const ticket = visibility.readEarly("/a", "pane=%1 rows=3 was=1");
+  const heard: boolean[] = [];
+  const stop = reaction(
+    () => visibility.heardSince("/a", ticket),
+    (now) => heard.push(now),
+    { fireImmediately: true },
+  );
+  first!.events.snapshot(snapshot(7, row), 2);
+  first!.events.snapshot(snapshot(7, row), 3);
+  expect(heard).toEqual([false, true]);
+  stop();
+  // A lost server's client reads nothing, so only its next observation can
+  // answer a ticket made now.
+  first!.events.lost({ kind: "failed", reason: "the control client ended" });
+  const unheard = visibility.readEarly("/a", "pane=%1 rows=1 was=3");
+  first!.events.snapshot(snapshot(7, row), 9);
+  expect(visibility.heardSince("/a", unheard)).toBe(false);
+  timers.fire();
+  registrations[1]!.events.snapshot(snapshot(7, row), 0);
+  expect(visibility.heardSince("/a", unheard)).toBe(true);
+  expect(visibility.heardSince("/b", ticket)).toBe(false);
 });
 
 test("an observer belongs to each interested socket until it loses its last consumer", () => {
@@ -293,16 +319,16 @@ test("an observer belongs to each interested socket until it loses its last cons
   visibility.reconcile(new Set(["/a", "/b"]));
   const [a, b] = registrations;
   expect(visibility.shown(hint("/a", "%2"))).toBe(true);
-  a!.events.snapshot(snapshot(7, row));
-  b!.events.snapshot(snapshot(8));
+  a!.events.snapshot(snapshot(7, row), 0);
+  b!.events.snapshot(snapshot(8), 0);
   expect(visibility.shown(hint("/a", "%1"))).toBe(true);
   expect(visibility.shown(hint("/a", "%2"))).toBe(false);
   expect(visibility.shown(hint("/b", "%1"))).toBe(false);
-  a!.events.snapshot(snapshot(7, row));
+  a!.events.snapshot(snapshot(7, row), 0);
   expect(changed).toHaveBeenCalledTimes(2);
   visibility.reconcile(new Set(["/a"]));
   expect(b!.close).toHaveBeenCalledTimes(1);
-  b!.events.snapshot(snapshot(8, row));
+  b!.events.snapshot(snapshot(8, row), 0);
   expect(changed).toHaveBeenCalledTimes(3);
   expect(a!.close).not.toHaveBeenCalled();
   expect(visibility.shown(hint("/b", "%1"))).toBe(true);
@@ -318,12 +344,12 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   const [a] = registrations;
   const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
   // The first read of an observation is news: nothing was read before it.
-  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW), 0);
   expect(moved.mock.calls).toEqual([["/a"]]);
   // An option set or a title change wakes a read and moves nothing laid out.
-  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW), 0);
   expect(moved).toHaveBeenCalledTimes(1);
-  a!.events.snapshot(snapshot(7, row, pane(90), WINDOW));
+  a!.events.snapshot(snapshot(7, row, pane(90), WINDOW), 0);
   expect(moved).toHaveBeenCalledTimes(2);
   a!.events.snapshot(
     snapshot(
@@ -332,8 +358,7 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
       pane(90),
       WINDOW,
       "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on|42",
-    ),
-  );
+    ), 0);
   expect(moved).toHaveBeenCalledTimes(3);
   a!.events.snapshot(
     snapshot(
@@ -342,8 +367,7 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
       pane(90),
       WINDOW,
       "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on|43",
-    ),
-  );
+    ), 0);
   expect(moved).toHaveBeenCalledTimes(3);
   expect(visibility.panels("/a")).toMatchObject({
     kind: "ok",
@@ -360,11 +384,10 @@ test("a read that changes a pane's facts and its place is heard with the place i
   const heard: Array<[string, number | undefined]> = [];
   changed.mockImplementation(() => heard.push(["changed", width()]));
   moved.mockImplementation(() => heard.push(["moved", width()]));
-  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW), 0);
   // Its mouse option turns off as its window widens.
   a!.events.snapshot(
-    snapshot(7, row.replace(" 1 45 ", " 0 45 "), pane(90), WINDOW),
-  );
+    snapshot(7, row.replace(" 1 45 ", " 0 45 "), pane(90), WINDOW), 0);
   expect(heard).toEqual([
     ["changed", 80],
     ["moved", 80],
@@ -379,10 +402,10 @@ test("a layout the host cannot read leaves the server heard and its panes' place
   const [a] = registrations;
   const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
   const newer = 'W @1|{"V":3,"L":{}}';
-  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW), 0);
   // A newer tmux's layout, as the window widens twice.
-  a!.events.snapshot(snapshot(7, row, pane(90), newer));
-  a!.events.snapshot(snapshot(7, row, pane(100), newer));
+  a!.events.snapshot(snapshot(7, row, pane(90), newer), 0);
+  a!.events.snapshot(snapshot(7, row, pane(100), newer), 0);
   expect(visibility.view("/a")?.panes.has("%1")).toBe(true);
   expect([visibility.geometry("/a"), visibility.issue("/a")]).toEqual([
     null,
@@ -399,14 +422,14 @@ test("a layout the host cannot read leaves the server heard and its panes' place
       'geometry socket="/a" unknown: tmux returned an unknown window layout version',
     ],
   ]);
-  a!.events.snapshot(snapshot(7, row, pane(100), WINDOW));
+  a!.events.snapshot(snapshot(7, row, pane(100), WINDOW), 0);
   expect(visibility.geometry("/a")?.panes.get("%1")?.width).toBe(100);
 });
 
 test("a hint naming another server than the socket's is a pane that is not shown, whatever the id", () => {
   const { visibility, registrations } = harness();
   visibility.reconcile(new Set(["/a"]));
-  registrations[0]!.events.snapshot(snapshot(7, row));
+  registrations[0]!.events.snapshot(snapshot(7, row), 0);
   expect(visibility.shown(hint("/a", "%1"))).toBe(true);
   expect(visibility.shown(hint("/a", "%1", 6))).toBe(false);
 });
@@ -416,7 +439,7 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
   const previous = registrations[0]!;
-  previous.events.snapshot(snapshot(7));
+  previous.events.snapshot(snapshot(7), 0);
   // A reader of the loss follows it as it changes.
   const issues: string[] = [];
   const stop = autorun(() => issues.push(visibility.issue("/a")));
@@ -432,9 +455,9 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
   timers.fire();
   // Restarting the observation does not hide the loss; a read ends it.
   expect(visibility.issue("/a")).toBe(unobservable("server exited"));
-  previous.events.snapshot(snapshot(7));
+  previous.events.snapshot(snapshot(7), 0);
   expect(changed).toHaveBeenCalledTimes(2);
-  registrations[1]!.events.snapshot(snapshot(17, row));
+  registrations[1]!.events.snapshot(snapshot(17, row), 0);
   expect(changed.mock.lastCall?.[1].serverPid).toBe(17);
   expect(visibility.issue("/a")).toBe("");
   previous.events.lost(failed("old completion"));
@@ -447,7 +470,7 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
 test("a server whose tmux cannot list clients cannot be observed, and says candybar needs tmux 3.4 or later", () => {
   const { visibility, registrations } = harness();
   visibility.reconcile(new Set(["/a"]));
-  registrations[0]!.events.snapshot(tooOld);
+  registrations[0]!.events.snapshot(tooOld, 0);
   expect(visibility.issue("/a")).toBe(
     unobservable("tmux listed no clients: candybar needs tmux 3.4 or later"),
   );
@@ -460,8 +483,8 @@ test("synchronous failure at registration retires the returned observer", () => 
   const visibility = new PaneVisibility(
     {
       observe(_socket, _format, events) {
-        events.snapshot("B 7\n");
-        return { close, readEarly: jest.fn() };
+        events.snapshot("B 7\n", 0);
+        return { close, readEarly: jest.fn(() => 1) };
       },
     },
     { changed, moved: jest.fn() },
@@ -492,7 +515,7 @@ test("a lost server is observed again on its own, later each time it stays lost,
   }
   expect(delays).toEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
   expect(registrations).toHaveLength(7);
-  registrations.at(-1)!.events.snapshot(snapshot(7, row));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row), 0);
   expect(visibility.issue("/a")).toBe("");
   lose();
   expect(visibility.issue("/a")).toBe(unobservable("tmux control client ended"));
@@ -506,7 +529,7 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   const { visibility, registrations, moved, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
   const layout = [placed("%1", 0, 23), WINDOW];
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout), 0);
   moved.mockClear();
   registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   expect(moved).toHaveBeenCalledTimes(1);
@@ -516,10 +539,10 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(moved).toHaveBeenCalledTimes(1);
   // The layout matches the host's last read, but the followers read the
   // server at the loss's wake, which may have moved since, so it wakes them.
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout), 0);
   expect(moved).toHaveBeenCalledTimes(2);
   expect(visibility.issue("/a")).toBe("");
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout), 0);
   expect(moved).toHaveBeenCalledTimes(2);
   registrations.at(-1)!.events.lost(failed("tmux control client ended"));
   expect(moved).toHaveBeenCalledTimes(3);
@@ -559,8 +582,8 @@ test("a request from a server lost as gone brings its backed-off retry forward t
 
 test.each<[string, (events: Events) => void]>([
   ["refused the read", (events) => events.lost(failed("unknown flag -B"))],
-  ["is too old to read", (events) => events.snapshot(tooOld)],
-  ["sent a read the host cannot parse", (events) => events.snapshot("B 7")],
+  ["is too old to read", (events) => events.snapshot(tooOld, 0)],
+  ["sent a read the host cannot parse", (events) => events.snapshot("B 7", 0)],
 ])("a request from a server that %s leaves its retry backed off", (_, ends) => {
   const { visibility, registrations, timers } = harness();
   const wanted = new Set(["/a"]);
