@@ -1775,29 +1775,43 @@ function solidVane(device: Device) {
       });
     draw(cellWidth);
     clock.turn(0);
-    const rest = part(world, "vane").centre[1];
-    world.use(api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "vane", at: point(0.3, 0.3) }, { stiffness: 10, damping: 0.05, length: 0.001 }));
-    const held = (why: string) => {
-      clock.turn(200);
-      // Falling free for 200 ms drops the vane about 200 mm. Held, it
-      // swings on the off-centre point by about 10 mm.
-      const drop = part(world, "vane").centre[1] - rest;
-      check(drop < 0.05, why + " (dropped " + drop + " m)");
-    };
-    return { world, root, draw, held };
+    const spring = world.use(api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "vane", at: point(0.3, 0.3) }, { stiffness: 10, damping: 0.05, length: 0.001 }));
+    return { world, root, clock, draw, spring };
   }
+  type Vane = ReturnType<typeof hung>;
+  // A display turn admits at most 100 ms of simulation, so the time a fall
+  // took is read from the frames. Over it, free fall from rest drops the
+  // vane g t² / 2, and a spring that holds it lets it swing a small part.
+  const fall = ({ world, clock }: Vane) => {
+    const start = frame(world).simulatedSeconds, from = part(world, "vane").centre[1];
+    for (let turn = 0; turn < 3; turn++) clock.turn(100);
+    const seconds = frame(world).simulatedSeconds - start;
+    return { seconds, drop: part(world, "vane").centre[1] - from, free: (9.81 * seconds ** 2) / 2 };
+  };
+  const close = (...vanes: Vane[]) => vanes.forEach(({ world, root }) => (world.dispose(), root.remove()));
   for (const cellWidth of [13.75, 14, 14.25]) {
     const vane = hung(cellWidth);
-    vane.held("A spring at (0.3, 0.3) on a " + 4 * cellWidth + " px vane did not hold it");
-    vane.world.dispose();
-    vane.root.remove();
+    const { drop, free } = fall(vane);
+    check(drop < free / 4, "A spring at (0.3, 0.3) on a " + 4 * cellWidth + " px vane did not hold it (dropped " + drop + " of " + free + " m)");
+    close(vane);
   }
-  const resized = hung(13.75);
-  resized.held("The spring on the 55 px vane did not hold it");
-  resized.draw(14);
-  resized.held("Resizing the vane from 55 to 56 px released its spring");
-  resized.world.dispose();
-  resized.root.remove();
+  // Two vanes move alike up to a 55 to 56 px resize, and one loses its
+  // spring just before it. Over the same simulated time after, the loose one
+  // falls freely, so the one still hanging has held its spring.
+  const intact = hung(13.75), loose = hung(13.75);
+  for (const vane of [intact, loose]) fall(vane);
+  check(JSON.stringify(frame(intact.world).pieces) === JSON.stringify(frame(loose.world).pieces), "The two vanes moved apart before the resize");
+  loose.spring();
+  for (const vane of [intact, loose]) {
+    vane.draw(14);
+    vane.clock.turn(0);
+  }
+  const [held, fell] = [intact, loose].map(fall);
+  check(held!.seconds === fell!.seconds && frame(intact.world).simulatedSeconds === frame(loose.world).simulatedSeconds,
+    "The two vanes simulated different times");
+  check(fell!.drop > (3 * fell!.free) / 4, "The vane released before the resize did not fall free (dropped " + fell!.drop + " of " + fell!.free + " m)");
+  check(held!.drop < held!.free / 4, "Resizing the vane from 55 to 56 px released its spring (dropped " + held!.drop + " of " + held!.free + " m)");
+  close(intact, loose);
 }
 
 export async function layouts(device: Device) {
