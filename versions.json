@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1262",
-      "ref": "refs/pull/1262/merge",
-      "sha": "0a7ae4c75f09909a81edfad4322576e3af24b4f3",
-      "timestamp": "2026-12-23T01:12:57.033Z",
-      "commits": [
-        {
-          "sha": "0a7ae4c75f09909a81edfad4322576e3af24b4f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T01:10:44Z",
-          "message": "Merge 14005351ed1fbda67815f7909796434b488e3c64 into 780874a4681a74a2311bb63d853bf5d9182cab69\n"
-        },
-        {
-          "sha": "14005351ed1fbda67815f7909796434b488e3c64",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:10:33-07:00",
-          "message": "fix(motion): keep fractional clock origin and identify conflicting handoffs\n"
-        },
-        {
-          "sha": "0610976b4813a7e34addce079a934ae0ff2f28bd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:06:14-07:00",
-          "message": "feat(motion): fork independent futures on one physical timeline\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "780874a4681a74a2311bb63d853bf5d9182cab69",
-      "timestamp": "2026-12-23T01:07:52.833Z",
+      "sha": "ad04f6f4a43ae35e315eb49c01d347cf3e5422c0",
+      "timestamp": "2026-12-23T01:17:44.991Z",
       "commits": [
         {
-          "sha": "780874a4681a74a2311bb63d853bf5d9182cab69",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T01:05:46Z",
-          "message": "chore(release): set `package.json` to 1.331.0\n\n## [1.331.0](https://github.com/promptctl/cc-candybar/compare/v1.330.1...v1.331.0) (2026-12-23)\n\n### Features\n\n* **motion:** keep gestures and live inputs in application Undo ([#1261](https://github.com/promptctl/cc-candybar/issues/1261)) ([bb8d163](https://github.com/promptctl/cc-candybar/commit/bb8d163a37f7ac947b4cbcab320f52ce442fa921))\n"
+          "sha": "ad04f6f4a43ae35e315eb49c01d347cf3e5422c0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:15:38-07:00",
+          "message": "feat(motion): fork independent futures on one physical timeline (#1262)\n\n* feat(motion): fork independent futures on one physical timeline\n\n* fix(motion): keep fractional clock origin and identify conflicting handoffs"
         }
       ]
     },
