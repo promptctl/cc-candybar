@@ -4,15 +4,22 @@
     {
       "version": "pr-1259",
       "ref": "refs/pull/1259/merge",
-      "sha": "bd3473c155dfe1215908f898ed4e7221cfcaa86c",
-      "timestamp": "2026-12-23T00:13:00.673Z",
+      "sha": "d03988aeaa3dd2aa211ca6c3d0442989b2f3dfde",
+      "timestamp": "2026-12-23T00:16:52.262Z",
       "commits": [
         {
-          "sha": "bd3473c155dfe1215908f898ed4e7221cfcaa86c",
+          "sha": "d03988aeaa3dd2aa211ca6c3d0442989b2f3dfde",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:11:29-07:00",
-          "message": "Merge afe522c68c74afe041ff65080633348f2b6ffac7 into 123c5524c4f309e2638fbd32ee3410c5ebdad901\n"
+          "timestamp": "2026-12-23T00:14:52Z",
+          "message": "Merge d99cab20aeaf15f4a1b6f429a13b915810ea354a into 123c5524c4f309e2638fbd32ee3410c5ebdad901\n"
+        },
+        {
+          "sha": "d99cab20aeaf15f4a1b6f429a13b915810ea354a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:14:39-07:00",
+          "message": "fix(motion): rebase relative intervals and share kick routes across stream handles\n"
         },
         {
           "sha": "afe522c68c74afe041ff65080633348f2b6ffac7",
