@@ -1,0 +1,23 @@
+.stage { container-type: inline-size }
+.stage > div {
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.stage[data-motion-presented] > div { opacity: 0; pointer-events: none }
+.stage button {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  width: min(140px, 27%);
+  height: 58px;
+  color: #19192b;
+  font: bold clamp(14px, 4cqi, 20px)/1 monospace;
+  white-space: pre;
+  cursor: pointer;
+}
+.stage.panel button[aria-pressed="false"] { margin-left: min(44px, 14%) }
+.stage.strip button { position: absolute; font-size: clamp(13px, 5cqi, 17px) }

@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1265",
+      "ref": "refs/pull/1265/merge",
+      "sha": "4f8348b404af1015224be35d2a02e987302c1e67",
+      "timestamp": "2026-12-23T02:32:41.298Z",
+      "commits": [
+        {
+          "sha": "4f8348b404af1015224be35d2a02e987302c1e67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:30:32-07:00",
+          "message": "Merge 5f056d22cf6951c47e5e902db5b36a9f862cd37e into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+        },
+        {
+          "sha": "5f056d22cf6951c47e5e902db5b36a9f862cd37e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:29:43-07:00",
+          "message": "fix(window): let an agent behind a pty wrapper take its pane from an exited one\n\nA pane's owner is held while the pane's root process lives, and the shell\noutlives every agent run in it. Antigravity CLI ran in a pane and owned it;\nafter it exited, Claude Code started in the same pane under a pty wrapper\n(hands' fritter), which puts the agent on a pty of its own. The ownership\nproof looked for the claimed process on the pane's tty, so it refused Claude\nCode, and the exited session kept the pane: its WebKit panel stayed over\nClaude Code's statusline, showed the Antigravity bar, took the clicks, and\nkept its dead session watched. Claude Code got no window follower, so its\nmenus never reserved statusline rows.\n\n- The proof follows a claimed process's ancestry to the first process on the\n  pane's tty, which must stand in the foreground. A wrapper in the foreground\n  shows its agent; a suspended or background job still stands nowhere.\n- A panel keeps its reserved rows while hidden, covered or returning, and\n  gives them up only when it cannot present. Releasing them there collapsed\n  Claude's footer under a panel about to return.\n- The daemon logs each change of a pane's owner and of a panel's presence.\n\nRefs brandon-window-apps-tz22.4n0.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "d06a88d941c1babf3dd40f2c08e3812212d519ca",
