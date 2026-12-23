@@ -4,15 +4,22 @@
     {
       "version": "pr-1272",
       "ref": "refs/pull/1272/merge",
-      "sha": "24b6e85010d05cff8ea696efabade7a535ccfe8a",
-      "timestamp": "2026-12-23T09:17:06.994Z",
+      "sha": "8d28d7a6432c9cd20df1c6f3aac9d0151d0f0b3d",
+      "timestamp": "2026-12-23T09:47:51.123Z",
       "commits": [
         {
-          "sha": "24b6e85010d05cff8ea696efabade7a535ccfe8a",
+          "sha": "8d28d7a6432c9cd20df1c6f3aac9d0151d0f0b3d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T02:15:21-07:00",
-          "message": "Merge 3c808658d31de7b570b56eb2c87619a181c1c9f0 into e2774a7cb2b6b8eb87fa87024752eb315c14e1ec\n"
+          "timestamp": "2026-12-23T09:45:52Z",
+          "message": "Merge 795e3ffa0773e1bb1fc6aabfaf0c373d5c0a253d into e2774a7cb2b6b8eb87fa87024752eb315c14e1ec\n"
+        },
+        {
+          "sha": "795e3ffa0773e1bb1fc6aabfaf0c373d5c0a253d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T02:45:34-07:00",
+          "message": "fix(window): make every screen read answer, and key a terminal's screen by its site\n\nA screen read that fails now reports why and still serves the host's ask,\nand a failed watch of the screen's text fails the measurement with\nAccessibility's error, so nothing waits on a read that never runs. A\nterminal's asks, served reads and marks are one record per site, read by\nsite everywhere, and a take's read ticket is a closure over its site's\nreader. Rows above the grid fail like rows below it, rows are built from\nthe helper's runs directly, and a take that moves a terminal's owner\nredeclares the windows at once. A request's site is held once, the\ntake path no longer logs on every tick, and a device with no name in /dev\nis an error in both runtimes.\n"
         },
         {
           "sha": "3c808658d31de7b570b56eb2c87619a181c1c9f0",
