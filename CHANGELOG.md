@@ -1,3 +1,9 @@
+## [1.333.1](https://github.com/promptctl/cc-candybar/compare/v1.333.0...v1.333.1) (2026-12-23)
+
+### Bug Fixes
+
+* **daemon:** keep WebKit session handoffs and shutdown clean ([#1264](https://github.com/promptctl/cc-candybar/issues/1264)) ([3f9ab29](https://github.com/promptctl/cc-candybar/commit/3f9ab29f956e38146f995407f77063c3fb733afb))
+
 ## [1.333.0](https://github.com/promptctl/cc-candybar/compare/v1.332.0...v1.333.0) (2026-12-23)
 
 ### Features
