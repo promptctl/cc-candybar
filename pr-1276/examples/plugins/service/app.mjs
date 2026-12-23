@@ -42,7 +42,10 @@ export function start(project, html, styles, failure = "") {
     })],
   ]);
   const routes = [...served.keys()];
+  // [LAW:nothing-unseen] The log names the project whose checks judge the
+  // page, as project.json chose it.
   const logs = [
+    "INFO  Project · " + project.title + " (" + project.id + ")",
     ...warnings.map((line) => "WARN  " + line),
     ...errors.map((line) => "ERROR " + line),
     errors.length ? "INFO  Startup aborted" : "INFO  Listening · " + routes.join("  "),

@@ -37,6 +37,9 @@ const byId = (/** @type {Page} */ page, /** @type {string} */ id) =>
   page.elements.find((element) => element.attrs.id === id);
 const within = (/** @type {Element} */ element, /** @type {string} */ tag) =>
   element.ancestors.some((ancestor) => ancestor.tag === tag);
+// An input's type is a keyword, which HTML matches without regard to case.
+const typed = (/** @type {Element | undefined} */ element, /** @type {string} */ type) =>
+  element?.attrs.type?.toLowerCase() === type;
 
 /** @type {Project} */
 const boxOffice = {
@@ -337,7 +340,7 @@ button[type="reset"], input[type="reset"] { margin-top: .6em; padding: .6em 1.2e
       const labelled =
         page.elements.some((element) => element.tag === "label" && element.attrs.for === id && !!element.text) ||
         !!radio?.ancestors.some((ancestor) => ancestor.tag === "label" && !!ancestor.text);
-      return radio?.tag === "input" && radio.attrs.type === "radio" && labelled ? radio : undefined;
+      return radio?.tag === "input" && typed(radio, "radio") && labelled ? radio : undefined;
     };
     const [leftDoor, rightDoor] = [door("left"), door("right")];
     // Radios share a group only by a name both carry. Unnamed, each is
@@ -348,7 +351,7 @@ button[type="reset"], input[type="reset"] { margin-top: .6em; padding: .6em 1.2e
     const replay = page.elements.some(
       (element) =>
         within(element, "form") &&
-        element.attrs.type === "reset" &&
+        typed(element, "reset") &&
         (element.tag === "button" || element.tag === "input"),
     );
     return {
