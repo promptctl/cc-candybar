@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e1f0b62ba9f5babd33bdb8dfb859963173574ade",
+      "timestamp": "2026-12-23T00:26:22.337Z",
+      "commits": [
+        {
+          "sha": "e1f0b62ba9f5babd33bdb8dfb859963173574ade",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:24:17-07:00",
+          "message": "fix(motion): restore continuous physical time and give each world one route per stream (#1259)\n\n* fix(motion): preserve physical time, contact prediction and host ownership through restore\n\n* refactor(motion): give each world one route per stream\n\n* fix(motion): rebase relative intervals and share kick routes across stream handles"
+        }
+      ]
+    },
+    {
       "version": "pr-1260",
       "ref": "refs/pull/1260/merge",
       "sha": "3ca90c21f2ba93f32a789817af3282f7d6e89c34",
@@ -20,57 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T17:22:02-07:00",
           "message": "fix(webkit): answer terminal polls directly on the renderer run loop\n\nRemove the dispatch handoffs per terminal exchange. Keep replies ordered through socket backpressure and show wall time alongside thread CPU on missed polls. Preserve the existing renderer mailbox and client deadline.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1259",
-      "ref": "refs/pull/1259/merge",
-      "sha": "d03988aeaa3dd2aa211ca6c3d0442989b2f3dfde",
-      "timestamp": "2026-12-23T00:16:52.262Z",
-      "commits": [
-        {
-          "sha": "d03988aeaa3dd2aa211ca6c3d0442989b2f3dfde",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:14:52Z",
-          "message": "Merge d99cab20aeaf15f4a1b6f429a13b915810ea354a into 123c5524c4f309e2638fbd32ee3410c5ebdad901\n"
-        },
-        {
-          "sha": "d99cab20aeaf15f4a1b6f429a13b915810ea354a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:14:39-07:00",
-          "message": "fix(motion): rebase relative intervals and share kick routes across stream handles\n"
-        },
-        {
-          "sha": "afe522c68c74afe041ff65080633348f2b6ffac7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:11:13-07:00",
-          "message": "refactor(motion): give each world one route per stream\n"
-        },
-        {
-          "sha": "c407230a1ce3eb151128595e9bed7bf4911855bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:09:31-07:00",
-          "message": "fix(motion): preserve physical time, contact prediction and host ownership through restore\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "123c5524c4f309e2638fbd32ee3410c5ebdad901",
-      "timestamp": "2026-12-23T00:04:44.064Z",
-      "commits": [
-        {
-          "sha": "123c5524c4f309e2638fbd32ee3410c5ebdad901",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:02:39-07:00",
-          "message": "feat(motion): commit input registrations and physical actions together (#1258)\n\n* feat(motion): commit input registrations and physical actions together\n\n* fix(motion): deliver a reconnected stream once and preserve registration errors"
         }
       ]
     },
