@@ -1,104 +1,49 @@
-// Bundled with the static guide. The operator selects one file in the
-// terminal. A browser cannot enumerate transcripts or change the selection.
+// Bundled with the static guide. The browser's terminal starts a fresh Claude
+// Code process. An explicit transcript selects the read-only activity viewer.
+import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { basename, dirname, extname, resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
-import { setTimeout as sleep } from "node:timers/promises";
+import { basename, extname, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { claudeConfigDir, detectClaudeConfigDir } from "../src/claude-settings";
 import { claudeTodayTarget } from "../src/agents/claude-code";
 import { TRANSCRIPT_LISTING } from "../src/daemon/cache/session-usage-store";
-import { stat, statVersion, TranscriptWindows, type Stamp } from "../src/utils/transcript-fs";
-import { CLAUDE_TRANSCRIPT_FORMAT } from "../src/utils/transcript-line";
-import { inProcessParser } from "../src/utils/transcript-parser";
+import { stat } from "../src/utils/transcript-fs";
 import { diagnosticMessage } from "../src/utils/describe-value";
-import { project, type Packet } from "./activity";
+import { followTranscript, sendActivity } from "./claude-feed";
+import { claudeTerminal } from "./claude-terminal";
+import { connectorRoutes, type ConnectorMode } from "./terminal-wire";
 
 declare const guideFiles: Record<string, string>;
 const help = `Usage: node candybar-connect.cjs [session ID or path to a Claude Code .jsonl file]
-With no argument, pick a recent session. No Claude settings are changed.`;
+With no argument, launch a fresh Claude Code session in the browser from this directory.
+Give a session ID or transcript path to open the read-only activity viewer.`;
 
-async function choose(input?: string): Promise<string> {
-  if (input?.endsWith(".jsonl")) {
+async function selectedTranscript(input: string): Promise<string> {
+  if (input.endsWith(".jsonl")) {
     const file = resolve(input);
     if (!(await stat(file)).isFile()) throw new Error("Select a regular .jsonl file.");
     return file;
   }
   const root = claudeConfigDir(detectClaudeConfigDir(process.env, process.cwd()), homedir());
   const files = await claudeTodayTarget([root]).transcripts(TRANSCRIPT_LISTING);
-  if (input) {
-    const hits = files.filter((file) => file.rawSessionId.startsWith(input));
-    if (hits.length !== 1)
-      throw new Error(`Found ${hits.length} sessions matching that ID. Pass a unique ID or .jsonl path.`);
-    return hits[0]!.path;
-  }
-  if (!files.length)
-    throw new Error(
-      `No transcripts found under ${root}/projects. Start Claude Code or specify a .jsonl file.`,
-    );
-  if (!process.stdin.isTTY) throw new Error(help);
-  const recent = [];
-  for (const file of files) {
-    try {
-      recent.push({ ...file, time: (await stat(file.path)).mtimeMs });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-  }
-  const choices = recent.sort((a, b) => b.time - a.time).slice(0, 10);
-  for (const [i, f] of choices.entries()) {
-    console.log(
-      `${i + 1}. ${new Date(f.time).toLocaleString()}   ${basename(dirname(f.path))}   ${f.rawSessionId}`,
-    );
-  }
-  const menu = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const selected = choices[Number(await menu.question("Follow session number › ")) - 1];
-    if (!selected) throw new Error("Select one of the listed sessions.");
-    return selected.path;
-  } finally {
-    menu.close();
-  }
+  const hits = files.filter((file) => file.rawSessionId.startsWith(input));
+  if (hits.length !== 1)
+    throw new Error(`Found ${hits.length} sessions matching that ID. Pass a unique ID or .jsonl path.`);
+  return hits[0]!.path;
 }
 
-function send(peer: WebSocket, message: Packet) {
-  return new Promise<void>((ok, fail) =>
-    peer.send(JSON.stringify(message), (err) => (err ? fail(err) : ok())),
-  );
-}
-
-// [LAW:no-ambient-temporal-coupling] One cursor per reader. The next window
-// waits for the previous send, including during a cold read or compaction.
-async function follow(path: string, peer: WebSocket) {
-  const windows = new TranscriptWindows(inProcessParser());
-  let cursor: { offset: number; ino: number } | undefined;
-  let seen: Stamp | undefined;
-  while (peer.readyState === peer.OPEN) {
-    if (seen && statVersion(path) === seen) {
-      await sleep(400);
-      continue;
-    }
-    const read = await windows.read({ path, format: CLAUDE_TRANSCRIPT_FORMAT }, cursor, undefined);
-    if (peer.readyState !== peer.OPEN) return;
-    if (read.kind !== "ok") {
-      if (read.kind === "failed") console.error(read.reason);
-      await send(peer, {
-        type: "error",
-        message: "Cannot read the selected transcript. Check the connector terminal and reconnect.",
-      });
-      peer.close(1011);
-      return;
-    }
-    const page = read.value;
-    const events = project(page.entries);
-    const reset = !cursor || page.reset;
-    if (reset || events.length || page.dropped) {
-      await send(peer, { type: "events", reset, events, skipped: page.dropped?.lines ?? 0 });
-    }
-    cursor = { offset: page.start + page.bytes, ino: page.ino };
-    seen = page.atEnd ? page.stamp : undefined;
-  }
+function openBrowser(url: string) {
+  const command = process.platform === "darwin" ? "open" : "xdg-open";
+  // [LAW:locality-or-seam] Stopping the launcher only stops the local
+  // session it owns. The desktop browser has its own process group.
+  const browser = spawn(command, [url], { detached: true, stdio: "ignore" });
+  const fallback = () => console.error("Could not open the browser automatically. Open the address above.");
+  browser.once("error", fallback);
+  browser.once("exit", (code) => {
+    if (code !== 0) fallback();
+  });
+  browser.unref();
 }
 
 const types: Record<string, string> = {
@@ -110,7 +55,7 @@ const types: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
-function serve(path: string) {
+function serve(mode: ConnectorMode, connect: (peer: WebSocket) => void, description: string) {
   const sockets = new WebSocketServer({ noServer: true });
   let host: string;
   const server = createServer((req, res) => {
@@ -123,32 +68,61 @@ function serve(path: string) {
     res.writeHead(200, {
       "Content-Type": types[extname(file)] ?? "text/plain;charset=utf-8",
       "Content-Encoding": "gzip",
-      "X-Candybar-Connector": "1",
+      "X-Candybar-Connector": mode,
     });
     res.end(Buffer.from(guideFiles[file]!, "base64"));
   });
-  // [LAW:effects-at-boundaries] Unrelated sites can open sockets to loopback.
-  // Require the browser's Origin to match this copy of the guide.
+  // [LAW:effects-at-boundaries] Only this copy of the guide can attach to
+  // the loopback socket that carries local terminal or transcript activity.
   server.on("upgrade", (req, socket, head) => {
-    if (req.headers.host !== host || req.headers.origin !== "http://" + host || req.url !== "/activity") {
+    if (req.headers.host !== host || req.headers.origin !== "http://" + host || req.url !== connectorRoutes[mode]) {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
     sockets.handleUpgrade(req, socket, head, (peer) => {
-      peer.on("error", (err) => console.error(err.message));
-      void follow(path, peer).catch((error) => {
-        console.error(diagnosticMessage(error));
-        peer.terminate();
-      });
+      peer.on("error", (error) => console.error(error.message));
+      connect(peer);
     });
   });
   server.listen(0, "127.0.0.1", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Missing loopback address");
     host = "127.0.0.1:" + address.port;
-    console.log("Following", basename(path), "· read-only · Ctrl+C to stop");
-    console.log("Open http://" + host + "/?recipe=claude#demo");
+    const url = "http://" + host + "/?recipe=claude#demo";
+    console.log(description + " · Ctrl+C to stop");
+    console.log("Open " + url);
+    if (mode === "terminal") openBrowser(url);
   });
+  function stop(code: number) {
+    process.exitCode = code;
+    server.close();
+    for (const peer of sockets.clients) peer.terminate();
+  }
+  process.once("SIGINT", () => stop(130));
+  process.once("SIGTERM", () => stop(143));
+  process.once("SIGHUP", () => stop(129));
+}
+
+async function start(input: string | undefined) {
+  if (input === undefined) {
+    const cwd = process.cwd();
+    serve("terminal", claudeTerminal(cwd, process.env), `Claude Code in ${cwd}`);
+    return;
+  }
+  const path = await selectedTranscript(input);
+  serve("1", (peer) => {
+    void followTranscript(path, {
+      active: () => peer.readyState === peer.OPEN,
+      publish: (packet) => sendActivity(peer, packet),
+    }).catch(async (error) => {
+      if (peer.readyState !== peer.OPEN) return;
+      console.error(diagnosticMessage(error));
+      await sendActivity(peer, {
+        type: "error", message: "Cannot read the selected transcript. Check the connector terminal and reconnect.",
+      }).catch(() => peer.terminate());
+      peer.close(1011);
+    });
+  }, `Following ${basename(path)} · read-only`);
 }
 
 const args = process.argv.slice(2);
@@ -157,9 +131,7 @@ else if (args.length > 1) {
   console.error(help);
   process.exitCode = 1;
 } else
-  void choose(args[0])
-    .then(serve)
-    .catch((error) => {
-      console.error(diagnosticMessage(error));
-      process.exitCode = 1;
-    });
+  void start(args[0]).catch((error) => {
+    console.error(diagnosticMessage(error));
+    process.exitCode = 1;
+  });

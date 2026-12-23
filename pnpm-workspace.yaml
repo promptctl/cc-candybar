@@ -9,11 +9,12 @@ supportedArchitectures:
   os: [ darwin, linux ]
   cpu: [ x64, arm64 ]
 
-# esbuild and unrs-resolver ship prebuilt binaries via optionalDependencies;
-# their postinstall fallbacks are intentionally never run (allowBuilds is the
+# esbuild, node-pty and unrs-resolver ship prebuilt binaries;
+# their install fallbacks are intentionally never run (allowBuilds is the
 # pnpm 11 key; pnpm 10 emits a cosmetic ignored-builds warning instead).
 allowBuilds:
   esbuild: false
+  node-pty: false
   unrs-resolver: false
 
 # An unmet peer fails resolution instead of warning: rich-js's mobx peer

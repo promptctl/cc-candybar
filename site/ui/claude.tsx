@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Guide } from "../guide-api";
 import type { Observation, Packet } from "../activity";
 import { diagnosticMessage } from "../../src/utils/describe-value";
+import { connectorRoutes, type ConnectorMode } from "../terminal-wire";
+import { ClaudeTerminal } from "./claude-terminal";
 
 function describe(event: Observation): string {
   switch (event.kind) {
@@ -19,11 +21,28 @@ function describe(event: Observation): string {
 
 interface Props {
   guide: Guide;
-  local: boolean;
+  local: ConnectorMode | null;
   restart: () => boolean;
+  columns: number;
 }
 
-export function Claude({ guide, local, restart }: Props) {
+export function Claude({ guide, local, restart, columns }: Props) {
+  if (local === "terminal") return <ClaudeTerminal {...{ guide, restart, columns }} />;
+  if (local === "1") return <ClaudeActivity {...{ guide, restart }} />;
+  return (
+    <Target area="claude" className="agent">
+      <h3>Run Claude Code with Candybar</h3>
+      <p>Download the launcher. Run it from the project you want to use and it opens a fresh Claude Code session in your browser.</p>
+      <pre>node ~/Downloads/candybar-connect.cjs</pre>
+      <p>Requires Claude Code on PATH and Node.js 20.19+ on macOS or glibc Linux (x64 or arm64).</p>
+      <a className="agent-action" download href="./candybar-connect.cjs">
+        ↓ Download launcher
+      </a>
+    </Target>
+  );
+}
+
+function ClaudeActivity({ guide, restart }: Pick<Props, "guide" | "restart">) {
   const socket = useRef<WebSocket | null>(null);
   const [state, setState] = useState({ connected: false, label: "Ready to connect" });
   const [events, setEvents] = useState<Observation[]>([]);
@@ -44,7 +63,7 @@ export function Claude({ guide, local, restart }: Props) {
 
   function connect() {
     try {
-      const peer = new WebSocket("ws://" + location.host + "/activity");
+      const peer = new WebSocket("ws://" + location.host + connectorRoutes["1"]);
       socket.current = peer;
       setState({ connected: true, label: "Connecting…" });
       peer.onmessage = ({ data }) => {
@@ -69,20 +88,6 @@ export function Claude({ guide, local, restart }: Props) {
       disconnect(diagnosticMessage(error));
     }
   }
-  if (!local)
-    return (
-      <Target area="claude" className="agent">
-        <h3>Follow your Claude Code session</h3>
-        <p>Download one file. Run it in a terminal with Node.js 20.19+ and select a session.</p>
-        <pre>node candybar-connect.cjs</pre>
-        <p>
-          Open the local address it prints, then choose Connect. Leave the process running while you work.
-        </p>
-        <a className="agent-action" download href="./candybar-connect.cjs">
-          ↓ Download connector
-        </a>
-      </Target>
-    );
   return (
     <Target area="claude" className="agent">
       <div className="agent-heading">

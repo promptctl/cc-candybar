@@ -1,6 +1,6 @@
 # Live sessions
 
-[Open Afterglow](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to investigate a ticket with a local coding agent. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
+[Open Afterglow](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to investigate a ticket with a local coding agent. [Run Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to use a fresh Claude Code terminal with Candybar in your browser.
 
 ## Take the on-call shift
 
@@ -172,22 +172,21 @@ In the browser the guide binds the same action name, `plugins.service.logs`, to 
 
 For your own project, publish the [readings](../examples/plugins/service/service.json) and replace the control program with your commands. Keep the counter lifetime tied to the process and update the snapshot after each action. See [authoring a plugin](./segment-authoring.md#a-segment-another-program-ships-plugins).
 
-## Follow a local Claude Code session
+## Run Claude Code in the browser
 
-1. Start Claude Code and send a prompt so it has a transcript.
-2. Choose **Connect Claude** in the guide and download `candybar-connect.cjs`. You need Node.js 20.19 or newer. The file includes the viewer and its dependencies. You can [read the connector source](../site/connector.ts) first.
-3. From the download directory, run the command below. Pick a session by number. You can also pass its ID, a unique ID prefix or a path ending in `.jsonl`.
+Download `candybar-connect.cjs` from the [Claude Code demo](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo). You need Claude Code available as `claude` on PATH and Node.js 20.19 or newer on macOS or glibc Linux, on x64 or arm64. Run the download from the project directory you want Claude to work in.
 
 ```bash
-node candybar-connect.cjs
+node ~/Downloads/candybar-connect.cjs
 ```
 
-4. Open the printed `http://127.0.0.1` address and choose **Connect**. Work in Claude Code as usual. A tool appears while it is in flight and moves to the completed tally when Claude receives its result. A check mark on a tool means it returned, even if the command failed.
-5. Choose **Disconnect** to leave the last reading visible. Reconnect to read the selected session again. Use Ctrl+C in the connector terminal to stop the viewer. Run the command again to choose a different session.
+The launcher opens a local browser page with xterm.js and starts a new Claude Code conversation there. If your desktop cannot open the browser, open the printed `http://127.0.0.1` address. Type a prompt in xterm.js and use the Candybar settings menu below it. As Claude works, a tool moves from in flight to the completed tally when its result arrives. A check mark means the tool returned, even if the command failed. Closing the tab ends its Claude process. Ctrl+C in the launcher terminal stops the local server.
 
-The connector follows one [Claude Code transcript](https://code.claude.com/docs/en/how-claude-code-works) under `~/.claude/projects` or your configured `CLAUDE_CONFIG_DIR`. If the session is missing, check which directory Claude uses, or give the connector the file path. Sessions with transcript persistence disabled have no file to follow.
+### Observe a saved conversation
 
-The viewer is read-only. The socket carries model and usage information, timing, turn boundaries, tool names and IDs that associate responses and tool results. Prompt text, tool arguments, output, file contents and task descriptions stay out of the stream. The local page displays a layout based on the [recorded fields](../examples/recipes/claude.json5). It cannot send keystrokes, change Claude settings or establish current rate limits from a transcript. The hosted guide never connects to your machine.
+Pass a session ID, unique ID prefix, or `.jsonl` path to open the read-only activity viewer. Open the printed address and choose **Connect**. Choose **Disconnect** to leave the last reading visible.
+
+The bar reads the [Claude Code transcript](https://code.claude.com/docs/en/how-claude-code-works) for the conversation the launcher starts, or the one you explicitly select. It follows conversation changes such as `/clear` when Claude reports them in its process record. The bar uses model and usage information, timing, turn boundaries, tool names and tool completion. If transcript persistence is disabled, the interactive terminal still opens and the bar waits for recorded activity. Both the terminal and the activity viewer are served from the launcher's loopback address. [Connector source](../site/connector.ts)
 
 ## Trace a tool from call to cell
 

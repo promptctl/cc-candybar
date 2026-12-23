@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createViewport, type HitMap, type Viewport } from "./grid";
 import type { Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
@@ -11,6 +11,12 @@ import { available, binding, pageBar, useSettled, type BarSurface } from "./cont
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
+
+export const TerminalAppearance = createContext<{
+  font: number | undefined;
+  light: boolean;
+  fitBar: (cols: number) => void;
+} | null>(null);
 
 // [LAW:locality-or-seam] Embedded controls share the terminal’s inspector and title bar.
 export interface WorkspaceOptions {
@@ -63,6 +69,8 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   }
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
+  const [fittedWidth, fitBar] = useState<number>();
+  const appearance = useMemo(() => ({ font, light, fitBar }), [font, light]);
   const embedded = typeof children === "function";
   // [LAW:no-ambient-temporal-coupling] Follow xterm's publications at
   // the source, including withdrawals between two terminal writes.
@@ -74,6 +82,12 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   const time = screen?.time;
   useLayoutEffect(() => {
     if (embedded) return;
+    // [LAW:one-source-of-truth] When a real xterm supplies its dimensions,
+    // the adjacent page bar draws to those same columns.
+    if (fittedWidth !== undefined) {
+      player.resize(fittedWidth);
+      return;
+    }
     const observer = new ResizeObserver(([entry]) => {
       // This is a terminal-cell measurement. Browser emoji and powerline caps
       // may be wider than one cell, so the bar can scroll at a fixed width.
@@ -82,7 +96,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
     });
     observer.observe(bounds.current!);
     return () => observer.disconnect();
-  }, [player, columns, font, embedded]);
+  }, [player, columns, font, embedded, fittedWidth]);
   const inspectButton = (
     <button
       type="button"
@@ -131,7 +145,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
           {embedded ? (
             children({ font, light, columns, inspectButton, map, viewport })
           ) : children ? (
-            <>{children}</>
+            <TerminalAppearance value={appearance}>{children}</TerminalAppearance>
           ) : (
             <Target area="replay" className="conversation">
               <div>

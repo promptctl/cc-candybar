@@ -312,6 +312,10 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 .agent{grid-template-columns:minmax(0,1fr)}
 .agent button:not(.agent-action){color:inherit;background:none;padding:6px 10px;border-color:#777189;font-size:13px}
 .agent button:not(.agent-action):hover{border-color:currentColor}
+.claude-workspace{min-width:0;margin-bottom:12px}
+.claude-workspace p{margin:0 0 6px;color:#cbc6dc;font:14px/1.5 var(--font)}
+.claude-console{height:clamp(280px,54dvh,600px);overflow:auto}
+.light .claude-workspace p{color:#635777}
 .live-links{margin-left:auto;display:flex;gap:4px}
 .live-links a{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;font:600 14px var(--font);text-decoration:none}
 .live-links a:is(:hover,[aria-current]){background:var(--wash)}

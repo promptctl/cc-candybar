@@ -18,9 +18,9 @@ export const recipes = {
   },
   claude: {
     label: "Local Claude Code",
-    title: "Follow an active session",
-    question: "Bring your own Claude Code activity into the bar with a read-only local connection.",
-    lesson: "The connector serves this guide on your machine. It shares tool names, timestamps, usage and turn boundaries over loopback. Prompts, tool inputs and output stay out of the feed. Use Ctrl+C to stop it. You can also pass a session ID or .jsonl path.",
+    title: "Use Candybar with Claude Code",
+    question: "Try Candybar in a fresh Claude Code terminal in your browser.",
+    lesson: "Watch Candybar as Claude uses tools. Open 🍫 to adjust the bar or use Inspect to see where a reading comes from.",
     moments: {},
   },
   context: {

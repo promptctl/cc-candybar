@@ -6,13 +6,7 @@ import { hitMap, type HitMap, type Viewport } from "./grid";
 import type { Screen } from "./player";
 import { attachShell } from "./shell";
 
-export function openConsole(
-  host: HTMLElement,
-  run: (command: string) => Promise<void>,
-  interrupt: () => void,
-  resize: (cols: number) => void,
-  viewport: Viewport,
-) {
+export function mountXterm(host: HTMLElement) {
   // [LAW:one-source-of-truth] CSS resolves both the responsive default and the visitor’s preference.
   const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
   const terminal = new Terminal({
@@ -60,6 +54,30 @@ export function openConsole(
   terminal.loadAddon(fit);
   terminal.open(host);
   fit.fit();
+  function setLight(light: boolean) {
+    const background = light ? "#fbf9f3" : "#191923";
+    if (terminal.options.theme?.background !== background) {
+      terminal.options.theme = {
+        ...terminal.options.theme,
+        background,
+        foreground: light ? "#1e192a" : "#f1ebff",
+        cursor: light ? "#6031c0" : "#c9afff",
+      };
+    }
+  }
+  return { terminal, fit, fontSize, setLight };
+}
+
+export function openConsole(
+  host: HTMLElement,
+  run: (command: string) => Promise<void>,
+  interrupt: () => void,
+  resize: (cols: number) => void,
+  viewport: Viewport,
+) {
+  // [LAW:locality-or-seam] Qwen owns its simulated prompt and can reserve
+  // cells for the bar. The shared terminal itself imposes no prompt policy.
+  const { terminal, fit, fontSize, setLight } = mountXterm(host);
   resize(terminal.cols);
 
   terminal.attachCustomKeyEventHandler((event) => {
@@ -155,14 +173,7 @@ export function openConsole(
     draw(next: Screen | null, light: boolean, width: number) {
       const reflow = columns !== width || terminal.options.fontSize !== fontSize();
       columns = width;
-      const background = light ? "#fbf9f3" : "#191923";
-      if (terminal.options.theme?.background !== background)
-        terminal.options.theme = {
-          ...terminal.options.theme,
-          background,
-          foreground: light ? "#1e192a" : "#f1ebff",
-          cursor: light ? "#6031c0" : "#c9afff",
-        };
+      setLight(light);
       shell.draw(next, reflow);
     },
     close() {
