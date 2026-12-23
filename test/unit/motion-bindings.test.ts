@@ -26,8 +26,8 @@ function world(onDelivery?: (push: Impulse) => void) {
   atTestEnd("the motion solver", () => solver.dispose());
   const faults: Array<{ source: object; error: MotionError }> = [];
   const rules = groups<string>({
-    apply: claims => solver.configure(now, claims),
-    wake() {},
+    apply: ({ claims }) => solver.configure(now, claims),
+    published() {},
     fault: (source, error) => faults.push({ source, error }),
     deliver(_source, keys, impulse) {
       solver.push(now, keys, impulse);
@@ -197,13 +197,13 @@ test("two moving stops take one speed change at the same instant", () => {
   // [LAW:behavior-not-structure] A second configuration has a later
   // physical date, so two callbacks for one source would separate the pins.
   const w = groups<string>({
-    apply(claims) {
+    apply({ claims }) {
       const changed = solver.configure(date, claims);
       if (date) date += 12;
       return changed;
     },
     fault(_source, error) { throw error; },
-    wake() {},
+    published() {},
     deliver() { throw Error("Unexpected kick"); },
   });
   atTestEnd("paired controls", w.dispose);
@@ -260,9 +260,9 @@ test("a shared value must satisfy each setting, and a different reading can stil
   };
   const accepted: Claims<string>[] = [], faults: MotionError[] = [];
   const w = groups<string>({
-    apply(claims) { accepted.push(claims); return false; },
+    apply({ claims }) { accepted.push(claims); return false; },
     fault(_source, error) { faults.push(error); },
-    wake() { throw Error("No fitted controls"); },
+    published(changed) { if (changed) throw Error("No fitted controls"); },
     deliver() { throw Error("Unexpected impulse"); },
   });
   atTestEnd("shared controls", w.dispose);

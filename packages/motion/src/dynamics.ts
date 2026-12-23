@@ -683,13 +683,19 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return { body, size: entry.sheet.sizePx };
   }
 
-  pick(key: K, portion: number, u: number, v: number): Grip | undefined {
+  pick(
+    key: K,
+    portion: number,
+    u: number,
+    v: number,
+    id?: symbol,
+  ): Grip | undefined {
     const target = this.grabbable(key, portion);
     if (!target) return;
     const { body, size } = target;
     const uv: Vec = [u, v];
     const local = body.anchor(uv, size);
-    if (local) return body.grips.pick(uv, local, (now) => this.change(now));
+    if (local) return body.grips.pick(uv, local, (now) => this.change(now), id);
     return undefined;
   }
 
@@ -1071,8 +1077,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return { body, point };
   }
 
-  intervalAt(key: K, uv: ControlPoint) {
-    return this.hit(key, uv).body.interval;
+  intervalAt(key: K, at: ControlPoint | number) {
+    if (typeof at !== "number") return this.hit(key, at).body.interval;
+    const part = this.grabbable(key, at);
+    if (!part) throw new MotionError("Missing grabbable piece");
+    return part.body.interval;
   }
 
   kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {

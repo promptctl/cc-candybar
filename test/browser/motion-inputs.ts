@@ -379,6 +379,71 @@ function replaceInputs(device: Device, reports: Report[]) {
   root.remove();
 }
 
+function recordedInputs(device: Device) {
+  const root = panel(), other = panel(), display = handClock(0);
+  const app = observable({ released: false });
+  const released = observe(() => app.released), pushes = events<Impulse>();
+  const choices: boolean[] = [];
+  let deliveries = 0;
+  const off = pushes.listen(() => { deliveries++; });
+  function mount(host: HTMLElement) {
+    return motion(rich(host, signal(job("Upload", 1)), display.clock), device, w =>
+      w.select(released, free => {
+        choices.push(free);
+        return free ? [api.free("job"), kick("job", pushes)] : [follow("job")];
+      }));
+  }
+  // [LAW:behavior-not-structure] The peer lives through both edits without
+  // ever rewinding. Redo must reach the same pose at the same instant.
+  const world = mount(root), peer = mount(other);
+  display.turn(0);
+  const history = world.record({ seconds: 0.025 });
+  const launch = api.strike("job", point(0.5, 0.5), impulse(0.001, 0));
+  const first = world.commit(launch);
+  const release = history.retain(first);
+  peer.commit(launch);
+  display.turn(17);
+  runInAction(() => { app.released = true; });
+  const push = impulse(0.0002, 0);
+  pushes.emit(push);
+  pushes.emit(push);
+  display.turn(18);
+  history.undo(first);
+  display.turn(0);
+  near(momentum(frame(world)), 0.0004, "Undo lost the release or repeated a push", 1e-8);
+
+  const nudge = api.strike("job", point(0.25, 0.5), impulse(0, 0.0003));
+  world.commit(nudge);
+  peer.commit(nudge);
+  display.turn(12);
+  history.redo(first);
+  display.turn(0);
+  const restored = frame(world), uninterrupted = frame(peer);
+  near(restored.simulatedSeconds, uninterrupted.simulatedSeconds, "Redo lost elapsed physical time");
+  check(Math.abs(restored.pieces[0]!.spin) > 0.01 && JSON.stringify(restored.pieces) === JSON.stringify(uninterrupted.pieces),
+    "Redo changed the flight or lost the edit made after Undo");
+  check(choices.join() === "false,false,true,true" && deliveries === 2,
+    "Replay repeated an application choice or broadcast");
+
+  release();
+  try {
+    history.undo(first);
+    throw Error("An unretained edit survived beyond the recording window");
+  } catch (error) {
+    if (!(error instanceof api.MotionError) || error instanceof api.HistoryConflict) throw error;
+  }
+  check(frame(world) === restored, "An expired edit disturbed the displayed frame");
+  pushes.emit(push);
+  display.turn(0);
+  near(momentum(frame(world)), momentum(restored) + push[0], "Redo lost the live selector's route", 1e-8);
+  history.dispose();
+  off();
+  world.dispose();
+  peer.dispose();
+  root.remove();
+  other.remove();
+}
+
 function checkpointInputs(device: Device) {
   const root = panel(), other = panel(), display = handClock(0);
   const commits = signal(job("Upload", 1)), friction = signal(0.2), pushes = events<Impulse>();
@@ -616,6 +681,7 @@ export function behaviors(device: Device, reports: Report[]) {
   sharedDate(device);
   handoff(device);
   replaceInputs(device, reports);
+  recordedInputs(device);
   checkpointInputs(device);
   retainedMaterial(device);
   materialHistory(device);

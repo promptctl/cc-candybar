@@ -98,8 +98,8 @@ function fixture() {
   const faults: object[] = [];
   const rules = groups<string>({
     apply: () => false,
-    wake() {
-      throw Error("Unexpected wake");
+    published(changed) {
+      if (changed) throw Error("Unexpected wake");
     },
     fault(source) {
       faults.push(source);

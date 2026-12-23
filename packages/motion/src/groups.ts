@@ -8,7 +8,6 @@ import {
 import type { Stream } from "./events.js";
 import {
   resolve,
-  type Claims,
   type Installation,
   type Replacement,
   type Rule,
@@ -22,8 +21,8 @@ import {
 } from "./values.js";
 
 interface Host<K> {
-  apply(next: Claims<K>): boolean;
-  wake(): void;
+  apply(next: Roster<K>): boolean;
+  published(changed: boolean): void;
   fault(input: object, error: MotionError): void;
   deliver(source: Stream<Impulse>, keys: readonly K[], impulse: Impulse): Stop;
 }
@@ -95,6 +94,32 @@ function roster<K>(
     typeof input === "number" ? input : take(input.source).setting(input, path),
   );
   return { installed, claims, samples };
+}
+
+export function recorded(samples: Samples, base: Samples): ReadSample {
+  return (source) => {
+    const sample = samples.get(source) ?? base.get(source);
+    if (!sample) throw new MotionError("Missing recorded reading");
+    return sample;
+  };
+}
+
+// [LAW:effects-at-boundaries] A live change owns only the choices it
+// made. Copying its whole roster would silently redo unrelated edits.
+export function liveChange<K>(before: Roster<K>, next: Roster<K>) {
+  const removed = [...before.installed.keys()].filter(
+    (group) => !next.installed.has(group),
+  );
+  const choices = [...next.installed].filter(
+    ([group, rules]) => before.installed.get(group) !== rules,
+  );
+  const { samples } = next;
+  return (base: Roster<K>) => {
+    const installed = new Map(base.installed);
+    for (const group of removed) installed.delete(group);
+    for (const [group, rules] of choices) installed.set(group, rules);
+    return roster(installed, recorded(samples, base.samples));
+  };
 }
 
 // [LAW:effects-at-boundaries] Replaying a replacement resolves ownership
@@ -319,9 +344,9 @@ export function groups<K>(host: Host<K>): Groups<K> {
         if ("source" in change && !change.current()) return;
       } while (!result);
       const adopt = inputs.prepare(result);
-      const changed = host.apply(result.claims);
+      const changed = host.apply(result);
       const release = adopt();
-      if (changed) host.wake();
+      host.published(changed);
       release();
     } finally {
       inputs.dispose();

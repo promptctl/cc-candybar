@@ -117,10 +117,10 @@ Read `frame.exchanges` once per sample. Each reshape or transfer reports the por
 
 ## Undo a collision
 
-Give Build the key `job` and its neighbor the key `tests`. Start with Tests on a layout spring. Install the pin once and keep its handle.
+Give Build the key `job` and its neighbor the key `tests`. Start with Tests on a layout spring. Call `controls` once with a function that adds an entry to your application's Undo stack.
 
 ```ts
-import { free, hold, impulse, point, replace, solid, strike, type World } from "@promptctl/motion";
+import { free, grab, hold, impulse, point, replace, solid, strike, type Edit, type World } from "@promptctl/motion";
 
 export function pinJob(world: World<string>) {
   const surface = { friction: 0, restitution: 0.3 };
@@ -132,21 +132,40 @@ export function pinJob(world: World<string>) {
   ] as const;
 }
 
-export function controls(world: World<string>) {
+export interface UndoEntry {
+  label: string;
+  undo(): void;
+  redo(): void;
+  dispose(): void;
+}
+
+export function controls(world: World<string>, push: (entry: UndoEntry) => void) {
   const release = pinJob(world);
-  const history = world.record({ seconds: 30 });
+  world.use(grab("tests"));
+  const history = world.record({
+    seconds: 30,
+    onGesture(edit, key) { save(edit, `Drag ${key}`); },
+  });
+  function save(edit: Edit, label: string) {
+    push({
+      label,
+      undo: () => history.undo(edit),
+      redo: () => history.redo(edit),
+      dispose: history.retain(edit),
+    });
+  }
   const before = world.checkpoint();
-  const launch = world.commit(...release);
+  save(world.commit(...release), "Launch Build");
   return {
-    undo: () => history.undo(launch),
-    redo: () => history.redo(launch),
     rewind: () => world.restore(before),
     dispose() { before.dispose(); history.dispose(); },
   };
 }
 ```
 
-Call Undo after the impact. Tests loses the momentum it received from Build. A later independent push still takes effect. Redo puts the launch back at its original time. Rewind returns to the saved instant and clears the recording. Checkpoints also work without recording.
+Undo **Launch Build** after impact. Tests loses the momentum it received from Build. Drag Tests while keeping the launch on your Redo stack. The optional `onGesture` callback receives one `Edit` and the control key after release. Redo **Launch Build** to put the launch back at its original time and see how it affects the drag. Redo keeps edits made after Undo.
+
+Withdrawing a loaded grip also completes its gesture. The recording window for a drag starts when it ends. The app owns the history cursor and labels. Move the cursor and update app state only after `undo()` or `redo()` succeeds. Here `history.retain(edit)` keeps each entry available beyond the 30-second window. Call the entry's `dispose()` when it leaves both stacks.
 
 `commit` resolves the final rules, then applies strikes and transfers in the order you give them. A refused operation leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
 
@@ -154,7 +173,9 @@ To hand off a drive, keep two handles from `world.use`. One can start empty. Use
 
 The transaction covers Motion state. Keep reading callbacks free of application actions. After `commit` returns its receipt, update your app's Undo stack and trigger any external effects. Presentation observers can initiate a new edit. A refused edit leaves the existing route, pending frame and active drag in place, even without a recording.
 
-Use one recording per live world. A new selection, changing installations outside a commit, a live reading change, a drag or suspension clears the recorded edits. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
+Recording is off by default. Use one recording per live world. Refits, drags, suspension, live readings, selector choices and adding or removing rule groups all preserve history. Motion replays accepted inputs in order and recomputes collisions through the present. Replay never repeats app actions or sends events to other worlds.
+
+A new layout selection, layout retirement or successful checkpoint restore clears even retained edits. Discard this world's entries on those changes and when closing the recording. Using an expired or cleared edit throws `MotionError`. In the example, `rewind()` restores the instant before launch and `dispose()` releases the checkpoint and recording.
 
 You can use `const saved = world.checkpoint()` with recording off. Restore it more than once with `world.restore(saved)`, then call `saved.dispose()` to release it. A checkpoint keeps the time since the last physical update. Saving between two frames leaves the same 100 ms catch-up limit on that interval. Time spent in storage contributes nothing.
 
