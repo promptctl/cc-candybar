@@ -4,15 +4,22 @@
     {
       "version": "pr-1263",
       "ref": "refs/pull/1263/merge",
-      "sha": "43ab593e045d834d5b48145c7134247727da5558",
-      "timestamp": "2026-12-23T01:32:24.346Z",
+      "sha": "57020746e55e8857c6f424d68d58a3a6d1edc9fd",
+      "timestamp": "2026-12-23T01:36:10.139Z",
       "commits": [
         {
-          "sha": "43ab593e045d834d5b48145c7134247727da5558",
+          "sha": "57020746e55e8857c6f424d68d58a3a6d1edc9fd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:29:53-07:00",
-          "message": "Merge d0724f37646f4230ecfbe40c176b967432346e50 into 03ef2c404d2b41a6a138a57dd135756f7c6127c5\n"
+          "timestamp": "2026-12-23T01:34:23Z",
+          "message": "Merge 5ffbc2f9e4ec885b1b9d757b9c56dee7eb900147 into 03ef2c404d2b41a6a138a57dd135756f7c6127c5\n"
+        },
+        {
+          "sha": "5ffbc2f9e4ec885b1b9d757b9c56dee7eb900147",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:34:11-07:00",
+          "message": "fix(motion): keep native actions available during a focus repaint\n"
         },
         {
           "sha": "d0724f37646f4230ecfbe40c176b967432346e50",
