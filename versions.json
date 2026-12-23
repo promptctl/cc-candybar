@@ -4,15 +4,22 @@
     {
       "version": "pr-1258",
       "ref": "refs/pull/1258/merge",
-      "sha": "a5e634e7847b5deb7fff5283d7daf8c17325ba47",
-      "timestamp": "2026-12-22T23:58:06.123Z",
+      "sha": "9258095f082a6cb5750a1cd13273775c1ccb5a31",
+      "timestamp": "2026-12-23T00:00:34.426Z",
       "commits": [
         {
-          "sha": "a5e634e7847b5deb7fff5283d7daf8c17325ba47",
+          "sha": "9258095f082a6cb5750a1cd13273775c1ccb5a31",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:54:50-07:00",
-          "message": "Merge 904a700765c87ba872e1a85f1078ba273df53072 into ed3468939749876c05172c641b9fa37f719d7896\n"
+          "timestamp": "2026-12-22T16:56:58-07:00",
+          "message": "Merge 32ed6958a0d4ae74e834b615fbd1d4de00a9d272 into ed3468939749876c05172c641b9fa37f719d7896\n"
+        },
+        {
+          "sha": "32ed6958a0d4ae74e834b615fbd1d4de00a9d272",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:56:47-07:00",
+          "message": "fix(motion): deliver a reconnected stream once and preserve registration errors\n"
         },
         {
           "sha": "904a700765c87ba872e1a85f1078ba273df53072",
