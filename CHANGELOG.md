@@ -1,3 +1,9 @@
+## [1.333.2](https://github.com/promptctl/cc-candybar/compare/v1.333.1...v1.333.2) (2026-12-23)
+
+### Bug Fixes
+
+* **window:** let an agent behind a pty wrapper take its pane from an exited one ([#1265](https://github.com/promptctl/cc-candybar/issues/1265)) ([b1f59dd](https://github.com/promptctl/cc-candybar/commit/b1f59dd037559a796475e49e79050559ca1e01c6))
+
 ## [1.333.1](https://github.com/promptctl/cc-candybar/compare/v1.333.0...v1.333.1) (2026-12-23)
 
 ### Bug Fixes
