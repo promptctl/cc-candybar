@@ -12,14 +12,15 @@ import { isBuiltin } from "node:module";
 // never loads a tool's entry. The tests may import the tools they test.
 // Jest's packages are the test zone's too (packageZoneOf).
 const MOTION_ROOT = "packages/motion/src/";
+const MOTION_EXAMPLE = "packages/motion/example/";
 const PANEL_ROOT = "src/window-app/";
-const SITE_UI = "site/ui/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 // The cc-candybar Claude Code plugin's hooks module runs inside Claude Code,
 // with no Node and no DOM (claude-mod).
 const CLAUDE_MOD_ROOT = "plugin/hooks/";
 const ZONE_ROWS = {
   [MOTION_ROOT]: "motion",
+  [MOTION_EXAMPLE]: "tools",
   [CLAUDE_MOD_ROOT]: "claude-mod",
   [`${MOTION_ROOT}scheduler.ts`]: "display-clock",
   "src/renderer/": "renderer",
@@ -144,11 +145,12 @@ const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 const browserApp = [MOTION_ROOT, PANEL_ROOT];
+const browserTools = ["site/ui/", MOTION_EXAMPLE];
 export const isBrowserApp = file => browserApp.some(root => file.startsWith(root));
 export const BROWSER_APP_FILES = browserApp.map(root => root + CODE_GLOB);
 export const BROWSER_FILES = [
   ...BROWSER_APP_FILES,
-  SITE_UI + CODE_GLOB,
+  ...browserTools.map(root => root + CODE_GLOB),
   BAR_WEB_ROOT + JS_GLOB,
   `${BAR_WEB_ROOT}**/*.d.{${DECLARATION_EXTENSIONS.join(",")}}`,
 ];
@@ -192,7 +194,7 @@ export const coverageOf = (file) =>
 
 export function environmentOf(file, zone) {
   if (zone === "claude-mod") return "claude-mod";
-  if (isBrowserApp(file) || file.startsWith(SITE_UI) || file.startsWith("test/browser/") ||
+  if (isBrowserApp(file) || browserTools.some(root => file.startsWith(root)) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";
@@ -210,7 +212,7 @@ export const LIB_FILES = globsOf(ownershipRows.filter(({zone}) => zone === "lib"
 // Directory probes belonging to the Node project. Exact files and browser
 // roots have their own real-file probes.
 export const OUTSIDE_JEST_ROOTS = tools.map(({row}) => row)
-  .filter((row) => row.endsWith("/") && row !== PANEL_ROOT && row !== BAR_WEB_ROOT);
+  .filter((row) => row.endsWith("/") && row !== PANEL_ROOT && row !== BAR_WEB_ROOT && !browserTools.includes(row));
 
 const ZONE_KEYS = Object.entries(ZONE_ROWS)
   .map(([row, zone]) => ({

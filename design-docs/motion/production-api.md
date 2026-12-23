@@ -223,13 +223,13 @@ Treat a successful restore as opening a saved document. The app restores its mat
 
 ### Continuing a physical system after restore
 
-Use the grip in [grip.ts](../../packages/motion/src/grip.ts) as a worked example. Each owner contributes to the same [Dynamics snapshot](../../packages/motion/src/dynamics.ts).
+Use the grip in [grip.ts](../../packages/motion/src/grip.ts) as a worked example. Each owner contributes to the same [Dynamics snapshot](../../packages/motion/src/dynamics.ts). A new editable relationship goes through [applyEdit](../../packages/motion/src/operations.ts) so live execution, [replay](../../packages/motion/src/history.ts) and [forks](../../packages/motion/src/fork.ts) all validate the target and apply the same operation. Use the world's [physical time](../../packages/motion/src/time.ts) for deadlines. Restoring on a different host clock changes that mapping once.
 
 1. **Capture what determines the next step.** A pull saves its identity, anchors and joint handle. Rapier saves the joint itself. A moving pin keeps its goal and remaining travel. Contacts keep observations awaiting paint. Retain clock fractions, accepted choices and any evolving random state with their owners.
 2. **Reconnect in the new solver.** Resolve native handles there. Derive geometry and scratch data from the saved material. A key and its original admission identify a sheet, and a cut interval identifies a piece within it. Replay preserves the admission of new material and checks each operation against its original targets.
 3. **Keep the live host in charge.** Only the same hand can resume its pull. A camera follows the grip identity into the new solver. Motion publishes the result against current actions without replaying application callbacks. Each discarded solver releases its own joints, event queue and native world.
 
-Compare the next pull, collision or wake against uninterrupted motion. A matching first image alone would miss a lost spring or an unpaid contact impulse.
+Compare the next pull, collision or wake against uninterrupted motion. A matching first image alone would miss a lost spring or an unpaid contact impulse. The [release rehearsal](../../packages/motion/example/rehearsal.ts) shows how to compare two futures through public observations, with no renderer or live input subscriptions in either branch.
 
 ## Independent lifetimes
 

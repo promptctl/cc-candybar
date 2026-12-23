@@ -103,7 +103,7 @@ function article(file, markdown) {
     : "";
   const body = `<main class="wrap reading" id="article">
     <aside>
-      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span>${links.join("")}<a href="../shatter.html">Shatter study →</a></nav>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span>${links.join("")}<a href="../shatter.html">Shatter study →</a><a href="../release.html">Release rehearsal →</a></nav>
       <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span>${contents.join("")}</nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">${guide ? "Guide" : "Reference"} / ${html(guide?.label ?? "Project")}</span>${tryIt}</div>
