@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "bf3ad16eab3dc0e283904c9d33cdd96ae4c76210",
-      "timestamp": "2026-12-23T01:50:08.255Z",
-      "commits": [
-        {
-          "sha": "bf3ad16eab3dc0e283904c9d33cdd96ae4c76210",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T01:47:44Z",
-          "message": "chore(release): set `package.json` to 1.333.0\n\n## [1.333.0](https://github.com/promptctl/cc-candybar/compare/v1.332.0...v1.333.0) (2026-12-23)\n\n### Features\n\n* **motion:** rehearse a release with independent RichJS and React histories ([#1263](https://github.com/promptctl/cc-candybar/issues/1263)) ([78131ca](https://github.com/promptctl/cc-candybar/commit/78131ca7e108acd6186500810a971cdd854e0340))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1264",
       "ref": "refs/pull/1264/merge",
-      "sha": "aa93419f914255c3657682f14ed8b9032e6b426f",
-      "timestamp": "2026-12-23T01:47:57.652Z",
+      "sha": "394627d4280b4df9ab7e2b886d51ae998d1e0e59",
+      "timestamp": "2026-12-23T01:51:10.509Z",
       "commits": [
         {
-          "sha": "aa93419f914255c3657682f14ed8b9032e6b426f",
+          "sha": "394627d4280b4df9ab7e2b886d51ae998d1e0e59",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T01:46:07Z",
-          "message": "Merge 84917bb88c5d06d995db82d9106a68d697a11df3 into 78131ca7e108acd6186500810a971cdd854e0340\n"
+          "timestamp": "2026-12-23T01:48:27Z",
+          "message": "Merge 561176a906c2f72e9884154c487780b11437857c into bf3ad16eab3dc0e283904c9d33cdd96ae4c76210\n"
+        },
+        {
+          "sha": "561176a906c2f72e9884154c487780b11437857c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:48:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/daemon-subscription-handoff\n"
         },
         {
           "sha": "84917bb88c5d06d995db82d9106a68d697a11df3",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T18:36:49-07:00",
           "message": "fix(daemon): keep WebKit session handoffs and shutdown clean\n\nDefer restored source demand until the session has a collector request, and stop forwarding declarations once cancellation begins. Retire WebKit over the control pipe so orderly stops are distinguishable from transport failures, including for older named helpers.\n\nRefs candybar-later-fixes-nwu9.de4\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "bf3ad16eab3dc0e283904c9d33cdd96ae4c76210",
+      "timestamp": "2026-12-23T01:50:08.255Z",
+      "commits": [
+        {
+          "sha": "bf3ad16eab3dc0e283904c9d33cdd96ae4c76210",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T01:47:44Z",
+          "message": "chore(release): set `package.json` to 1.333.0\n\n## [1.333.0](https://github.com/promptctl/cc-candybar/compare/v1.332.0...v1.333.0) (2026-12-23)\n\n### Features\n\n* **motion:** rehearse a release with independent RichJS and React histories ([#1263](https://github.com/promptctl/cc-candybar/issues/1263)) ([78131ca](https://github.com/promptctl/cc-candybar/commit/78131ca7e108acd6186500810a971cdd854e0340))\n"
         }
       ]
     },
