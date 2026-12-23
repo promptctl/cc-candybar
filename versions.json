@@ -4,15 +4,22 @@
     {
       "version": "pr-1274",
       "ref": "refs/pull/1274/merge",
-      "sha": "6f9615e821da9b8b5b7668127c7a1fd11021aad7",
-      "timestamp": "2026-12-23T13:51:52.520Z",
+      "sha": "3d8aa484006a38634b5199d974ddcd093b657e57",
+      "timestamp": "2026-12-23T14:12:05.210Z",
       "commits": [
         {
-          "sha": "6f9615e821da9b8b5b7668127c7a1fd11021aad7",
+          "sha": "3d8aa484006a38634b5199d974ddcd093b657e57",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T13:49:44Z",
-          "message": "Merge 019cb3c758ad307a2e028bd6e59007f7e8abeb53 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+          "timestamp": "2026-12-23T14:09:51Z",
+          "message": "Merge f1c6c57b59d2e65e817463165520a6d60c4f0b19 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+        },
+        {
+          "sha": "f1c6c57b59d2e65e817463165520a6d60c4f0b19",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T07:09:39-07:00",
+          "message": "fix(window): one unit turns a renderer's panel reports into the session's presentation\n\nReview pass 2 on PR 1274: nothing failed if the old ownership guard came\nback, the dead panelOf gates kept a second enforcer, resets were logged\nat only some call sites, and a closing channel left attachments neither\nlive nor ended.\n\n- panelPresentation(renderer, handoffs, followers) owns the reset and\n  geometry ports. The focus-switch followers test drives it with a real\n  PanelHandoffs: A's switch ends before its owner detaches A, and A\n  reserves none of its old panel's rows on return. With the old guard\n  mutated back in, the test fails on exactly that step.\n- The geometry and input ports' panelOf gates are gone: the binding\n  detaches a panel the moment its owner moves, and the channel drops a\n  detached attachment's reports.\n- The channel begins and ends every attachment through one helper that\n  logs why. Its attachments end when it starts closing, not when the\n  helper exits.\n"
         },
         {
           "sha": "019cb3c758ad307a2e028bd6e59007f7e8abeb53",
