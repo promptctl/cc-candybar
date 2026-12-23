@@ -4,39 +4,39 @@
     {
       "version": "pr-1268",
       "ref": "refs/pull/1268/merge",
-      "sha": "0b9880323fb51dd52961d3918057216960ee2fa7",
-      "timestamp": "2026-12-23T04:16:36.451Z",
+      "sha": "4f49c1ea2eb38856ecfba10603503458330b171c",
+      "timestamp": "2026-12-23T04:20:51.072Z",
       "commits": [
         {
-          "sha": "0b9880323fb51dd52961d3918057216960ee2fa7",
+          "sha": "4f49c1ea2eb38856ecfba10603503458330b171c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T04:14:29Z",
-          "message": "Merge 5c2ba7dcff43b6455eb0186eb1ab1b8286976c67 into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
+          "timestamp": "2026-12-23T04:18:32Z",
+          "message": "Merge 071f4f7be2bc44486a9772e067efa81722df4733 into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
         },
         {
-          "sha": "5c2ba7dcff43b6455eb0186eb1ab1b8286976c67",
+          "sha": "071f4f7be2bc44486a9772e067efa81722df4733",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-22T21:14:19-07:00",
           "message": "fix(tmux): observe every server a surface needs from the record the bar reads\n"
         },
         {
-          "sha": "0f95b6ae074f464b963bb12fb505ff41eb2acde3",
+          "sha": "4ded0f227fafb16a1256543f8be742131f141e1e",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-22T21:05:42-07:00",
           "message": "fix(tmux): name the server each surface needs where its window demand is written\n"
         },
         {
-          "sha": "5abed5c903b5f2d46649b48603827fb46273565b",
+          "sha": "6dd5cb684db49bf6ab540dd2841242d2a5b6099c",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-22T20:54:07-07:00",
           "message": "fix(tmux): log which bars say a server is lost, and prove the warning clears\n"
         },
         {
-          "sha": "e61934c825826e80c6006afeb81614356f3e686d",
+          "sha": "ed8f7a7249311aeb3c054afbf0dc69b224618449",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-22T20:40:11-07:00",
