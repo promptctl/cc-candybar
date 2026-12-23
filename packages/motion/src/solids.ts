@@ -41,6 +41,8 @@ interface MovingSurface {
   readonly radius: number;
   /** What its joints can add over the next `seconds` of travel. */
   jointAcceleration(seconds: number): Acceleration;
+  /** Wake it under a changed load, with every body its joints carry that to. */
+  wake(): void;
 }
 
 interface Site<K> extends ContactSite<K> {
@@ -173,9 +175,9 @@ function interval<K>(
       // neighbor can absorb the impulse like a fixed wall.
       if (distance <= resolution) {
         for (const {
-          site: { body },
+          site: { body, surface },
         } of [a, b])
-          if (body.isDynamic() && body.isSleeping()) body.wakeUp();
+          if (body.isSleeping()) surface.wake();
       }
       if (distance < -resolution) continue;
       if (distance <= 0) {
@@ -267,8 +269,10 @@ export class Solids<K> {
     });
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
+    // Only contact surfaces collide, and each is a site.
+    const neighbor = (other: Collider) => sites.get(other.handle)!.surface;
     const wakeNeighbors = () =>
-      solver.contactPairsWith(collider, (other) => other.parent()?.wakeUp());
+      solver.contactPairsWith(collider, (other) => neighbor(other).wake());
     return {
       capture: () => ({
         handle: collider.handle,
@@ -285,8 +289,8 @@ export class Solids<K> {
           // Less static friction can release a settled load. A change
           // in rebound alone supplies no work to a resting pair.
           if (reducedGrip) {
-            body.wakeUp();
-            other.parent()?.wakeUp();
+            surface.wake();
+            neighbor(other).wake();
           }
         });
       },

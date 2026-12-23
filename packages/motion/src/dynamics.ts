@@ -176,6 +176,7 @@ class Portion {
       solver,
       this.body,
       origin,
+      () => this.wake(),
       "handle" in initial ? initial.grips : undefined,
     );
     if ("handle" in initial) {
@@ -377,7 +378,7 @@ class Portion {
       body.setLinvel({ x: velocity[0], y: velocity[1] }, false);
       body.setAngvel(spin, false);
       this.grips.refit((at) => this.anchor(at, bounds.sizePx));
-      body.wakeUp();
+      this.wake();
       this.solid?.wakeNeighbors();
     }
     return balance;
@@ -405,7 +406,7 @@ class Portion {
     this.target(bounds);
     if (this.pin && drive?.kind === "hold")
       this.movePin(drive.speed, now, this.displacement(prior, bounds));
-    else if (this.dynamic) this.body.wakeUp();
+    else if (this.dynamic) this.wake();
     else {
       this.solid?.wakeNeighbors();
       this.seat();
@@ -435,9 +436,7 @@ class Portion {
     }
     const travel = { departs: now, arrives, remaining, speed };
     this.pin = { goal: to, travel };
-    this.body.setLinvel(prescribed(travel), true);
-    // A departing pin changes the load of every connection on it, as a
-    // moved fixed anchor does.
+    this.body.setLinvel(prescribed(travel), false);
     this.wakeJoined();
   }
 
@@ -467,12 +466,12 @@ class Portion {
       this.grips.clear();
       const { x, y } = body.translation();
       this.pin = { goal: { x, y }, travel: undefined };
-      body.setBodyType(RigidBodyType.KinematicVelocityBased, true);
-      body.setAngvel(0, true);
-      body.setLinvel({ x: 0, y: 0 }, true);
+      body.setBodyType(RigidBodyType.KinematicVelocityBased, false);
+      body.setAngvel(0, false);
+      body.setLinvel({ x: 0, y: 0 }, false);
     } else if (!this.dynamic) {
       this.pin = undefined;
-      body.setBodyType(RigidBodyType.Dynamic, true);
+      body.setBodyType(RigidBodyType.Dynamic, false);
       body.recomputeMassPropertiesFromColliders();
     }
     // A layout support carries the weight even on the first step after
@@ -480,7 +479,7 @@ class Portion {
     body.setGravityScale(enabled ? 0 : 1, false);
     body.setLinearDamping(enabled ? damping : 0);
     body.setAngularDamping(enabled ? damping : 0);
-    body.wakeUp();
+    this.wakeJoined();
     this.load(drive);
   }
 
@@ -519,29 +518,37 @@ class Portion {
   }
 
   join(other: Portion, data: JointData) {
-    return this.solver.createImpulseJoint(data, this.body, other.body, true);
+    return this.solver.createImpulseJoint(data, this.body, other.body, false);
   }
 
-  wakeUp() {
-    this.body.wakeUp();
-  }
-
-  // [LAW:one-source-of-truth] A changed load on this body reaches every
-  // body joined to it, however far along the joints, and stops at material
-  // on a prescribed path, which no pull moves. Rapier wakes a joined island
-  // together, but only within the step, after contact prediction has
-  // looked, and prediction treats a body still asleep as still.
-  wakeJoined() {
-    const joined = new Set<Portion>([this]);
+  // [LAW:single-enforcer] The one way Motion wakes a body. A changed load
+  // on dynamic material reaches every dynamic body joined to it, however far
+  // along the joints. Fixed or prescribed material takes no pull, so a load
+  // on it moves nothing and the wake neither passes it nor wakes it: Rapier
+  // wakes everything joined to an awake pin. Rapier also wakes a joined
+  // island, but only within the step, after contact prediction has looked,
+  // and prediction treats a body still asleep as still.
+  wake() {
+    const joined = new Set<Portion>(this.dynamic ? [this] : []);
     for (const portion of joined)
-      if (portion === this || portion.dynamic)
-        for (const link of portion.links) joined.add(link.other(portion));
-    for (const portion of joined) portion.wakeUp();
+      for (const link of portion.links) {
+        const other = link.other(portion);
+        if (other.dynamic) joined.add(other);
+      }
+    for (const portion of joined) portion.body.wakeUp();
+  }
+
+  // This body's own motion changed: a pin departed, a fixed anchor moved or
+  // a drive changed. That changes the load of every connection on it.
+  private wakeJoined() {
+    this.body.wakeUp();
+    for (const link of this.links) link.other(this).wake();
   }
 
   push([x, y]: Impulse, totalMass: number) {
     const share = this.mass / totalMass;
-    this.body.applyImpulse({ x: x * share, y: y * share }, true);
+    this.body.applyImpulse({ x: x * share, y: y * share }, false);
+    this.wake();
   }
 
   covers(point: Vec) {
@@ -558,8 +565,9 @@ class Portion {
     body.applyImpulseAtPoint(
       { x: jx, y: jy },
       { x: x + dx * c - dy * s, y: y + dx * s + dy * c },
-      true,
+      false,
     );
+    this.wake();
   }
 
   /** Forces, impulses, springs and grips move this material. */
@@ -710,9 +718,10 @@ class Link<K> implements Tie {
     for (const { portion } of ends) portion.links.add(this);
   }
 
-  // Rapier's deferred joint wake would leave the frame scheduler idle.
+  // Rapier's deferred joint wake would leave the frame scheduler idle. Each
+  // end wakes after the change, so a removal wakes both sides it parted.
   wake() {
-    for (const { portion } of this.ends) portion.wakeUp();
+    for (const { portion } of this.ends) portion.wake();
   }
 
   static join<K>(solver: Solver, spring: Spring<K>, ends: Ends<K>) {
@@ -783,7 +792,7 @@ class Link<K> implements Tie {
   detach() {
     if (!this.ends[0].portion.links.delete(this)) return;
     this.ends[1].portion.links.delete(this);
-    this.solver.removeImpulseJoint(this.joint, true);
+    this.solver.removeImpulseJoint(this.joint, false);
     this.wake();
   }
 

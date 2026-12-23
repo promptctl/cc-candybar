@@ -43,6 +43,8 @@ export class Grips {
     private readonly solver: World,
     private readonly body: RigidBody,
     private readonly origin: RigidBody,
+    /** Wakes the held body with everything joined to it. */
+    private readonly wake: () => void,
     saved?: readonly SavedGrip[],
   ) {
     if (saved)
@@ -128,7 +130,7 @@ export class Grips {
     point: Point,
     change: (now: number) => void,
   ): Grip {
-    const { points, body } = this;
+    const { points } = this;
     // [LAW:no-ambient-temporal-coupling] A late event names only its own
     // point, even if the same material has since been reclaimed and picked.
     return {
@@ -146,7 +148,7 @@ export class Grips {
         change(now);
         if (point.joint) point.joint.setAnchor2(target);
         else point.joint = this.spring(point.local, target);
-        body.wakeUp();
+        this.wake();
         return true;
       },
       release: (now) => {
@@ -162,7 +164,7 @@ export class Grips {
     if (!point.joint) return false;
     this.solver.removeImpulseJoint(point.joint, false);
     // Rapier's deferred joint wake would leave the frame scheduler idle.
-    this.body.wakeUp();
+    this.wake();
     return true;
   }
 

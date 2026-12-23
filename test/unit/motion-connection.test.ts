@@ -3,7 +3,7 @@ import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, free, grab, hold, solid, spring, type Rule } from "../../packages/motion/src/rules";
+import { follow, free, grab, hold, resolve as resolveOwned, solid, spring, type Rule } from "../../packages/motion/src/rules";
 import { impulse, point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -18,6 +18,12 @@ afterAll(() => {
 
 function box(x: number, y: number, w: number, h = 18): Bounds {
   return { originPx: [x, y], sizePx: [w, h], triangles: rectangle(0, 0, w, h) };
+}
+// One installation's successive rules, as `use` and its replacement keep
+// them: a spring whose settings change is that owner's same connection.
+function installation<K>() {
+  const owner = {};
+  return (rules: Rule<K>[]) => resolveOwned([[owner, rules]], (input) => input as never);
 }
 function fit<K extends string>(layout: Partial<Record<K, Bounds>>): MaterialFit<K, Bounds> {
   return {
@@ -520,21 +526,27 @@ describe("a spring's load reaches a wall within one tick", () => {
     expect(later.contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
   });
 
-  // A pin that departs changes the load on every body hanging from it, at
-  // any depth, before the first step it moves in. Each settles asleep just
-  // above a wall, and the one at the end of the chain strikes it.
+  // [LAW:behavior-not-structure] A changed load reaches every body hanging
+  // below it, at any depth, before the first step it moves in, whatever
+  // changed the load. Each body settles asleep just above a wall, and the
+  // one at the end of the chain strikes it within the tick.
   type Chain = Part | "tail";
   const bottom = (pieces: ReadonlyArray<{ key: string; centre: readonly [number, number] }>, key: Chain) =>
     pieces.find(p => p.key === key)!.centre[1] * 1000 + 10;
-  function departing(...hanging: Chain[]) {
+  // The upper spring's length and its point on the hook can vary. A bare
+  // body has mass but no contact surface.
+  function settled(hanging: Chain[], { hookAt = centre, bare = [] as Chain[] } = {}) {
     const world = new Dynamics<Chain>();
     atTestEnd("the motion solver", () => world.dispose());
-    const ties = hanging.map((key, i) =>
-      spring<Chain>({ key: i ? hanging[i - 1]! : "hook", at: centre }, { key, at: centre }, { stiffness: 2, damping: 0.05, length: 0.03 }));
-    world.configure(0, resolve([[
+    const installed = installation<Chain>();
+    const rules = (upper: number) => installed([
       hold("hook", { speed: 1 }), solid("wall", surface),
-      ...hanging.flatMap(key => [free(key), solid(key, surface)]), ...ties,
-    ]]));
+      ...hanging.flatMap(key => [free(key), ...(bare.includes(key) ? [] : [solid(key, surface)])]),
+      ...hanging.map((key, i) => spring<Chain>(
+        { key: i ? hanging[i - 1]! : "hook", at: i ? centre : hookAt }, { key, at: centre },
+        { stiffness: 2, damping: 0.05, length: i ? 0.03 : upper })),
+    ]);
+    world.configure(0, rules(0.03));
     const at = (wall: Bounds, hook = box(0, 0, 20, 20)) =>
       fit<Chain>({ hook, wall, ...Object.fromEntries(hanging.map((key, i) => [key, box(0, 30 * (i + 1), 20, 20)])) });
     world.fit(0, at(box(-40, 400, 100, 1)));
@@ -542,20 +554,43 @@ describe("a spring's load reaches a wall within one tick", () => {
     for (let t = 200; t <= 6000; t += 100) pieces = world.sample(t, "explicit").observation.pieces;
     expect(world.moving).toBe(false);
     const last = hanging.at(-1)!, floor = bottom(pieces, last) + 0.05;
-    world.fit(6000, at(box(-40, floor, 100, 1)));
-    world.fit(6000, at(box(-40, floor, 100, 1), box(0, 100, 20, 20)));
-    const first = world.sample(6000 + tick, "explicit").observation;
-    return { ...first, floor, last };
+    const wall = box(-40, floor, 100, 1);
+    world.fit(6000, at(wall));
+    // The first tick after the change, when a missed contact shows.
+    const strikes = () => {
+      const { contacts, pieces } = world.sample(6000 + tick, "explicit").observation;
+      expect(contacts.length).toBeGreaterThan(0);
+      expect(contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+      // The wall stops it within the tick, while the still-stretching spring
+      // presses it a fraction of a pixel in. Unpredicted, the tag ended this
+      // tick 3.4 px inside at 0.69 m/s with no contact.
+      expect(Math.abs(pieces.find(p => p.key === last)!.velocity[1])).toBeLessThan(0.05);
+      expect(bottom(pieces, last)).toBeLessThan(floor + 0.5);
+    };
+    return { world, rules, at, wall, strikes };
   }
   test.each([[["tag"]], [["tag", "tail"]]] as Chain[][][])("a chain asleep under a pin that starts down: %j", (hanging) => {
-    const { contacts, pieces, floor, last } = departing(...hanging);
-    expect(contacts.length).toBeGreaterThan(0);
-    expect(contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
-    // The wall stops it within the tick, while the still-stretching spring
-    // presses it a fraction of a pixel in. Unpredicted, the tag ended this
-    // tick 3.4 px inside at 0.69 m/s with no contact.
-    expect(Math.abs(pieces.find(p => p.key === last)!.velocity[1])).toBeLessThan(0.05);
-    expect(bottom(pieces, last)).toBeLessThan(floor + 0.5);
+    const { world, at, wall, strikes } = settled(hanging);
+    world.fit(6000, at(wall, box(0, 100, 20, 20)));
+    strikes();
+  });
+  // Each of these once woke only the bodies it touched, so the tail slept
+  // through the step that pulled it and ended it 1 to 1.8 px inside the
+  // wall with no contact.
+  test("a chain asleep under a spring that lengthens", () => {
+    const { world, rules, strikes } = settled(["tag", "tail"]);
+    world.configure(6000, rules(0.055));
+    strikes();
+  });
+  test("a chain asleep under a pin resized about its centre, off the spring's point", () => {
+    const { world, at, wall, strikes } = settled(["tag", "tail"], { hookAt: point(0.5, 0.75) });
+    world.fit(6000, at(wall, box(0, -50, 20, 120)));
+    strikes();
+  });
+  test("a chain asleep under a struck body", () => {
+    const { world, strikes } = settled(["tag", "tail"], { bare: ["tag"] });
+    world.push(6000, ["tag"], impulse(0, 0.0004));
+    strikes();
   });
 });
 
@@ -576,4 +611,30 @@ test("a departing pin leaves asleep a body joined to it only through fixed mater
   const { pieces } = world.sample(6000 + 1000 / 120);
   expect(pieces.find(p => p.key === "tag")!.velocity).not.toEqual([0, 0]);
   expect(pieces.find(p => p.key === "tail")!.velocity).toEqual([0, 0]);
+});
+
+// Fixed material transmits no pull. Retuning or striking one branch hung
+// from it wakes that branch alone; the other sleeps on. (Rapier wakes all
+// that hangs from a pin it has woken within its step, though their loads
+// are unchanged, so only fixed material shows where Motion's wake stops.)
+test.each(["retuned", "struck"])("a branch beside a %s branch on the same fixed hook sleeps on", (change) => {
+  type Pair = "hook" | "near" | "far";
+  const world = new Dynamics<Pair>();
+  atTestEnd("the motion solver", () => world.dispose());
+  const installed = installation<Pair>();
+  const rules = (length: number) => installed([
+    free("near"), free("far"),
+    spring<Pair>({ key: "hook", at: point(0.2, 0.5) }, { key: "near", at: centre }, { ...hanging, length }),
+    spring<Pair>({ key: "hook", at: point(0.8, 0.5) }, { key: "far", at: centre }, hanging),
+  ]);
+  world.configure(0, rules(0.05));
+  // Each branch hangs straight below its own point on a 60 px hook.
+  world.fit(0, fit<Pair>({ hook: box(0, 0, 60, 20), near: box(2, 40, 20, 20), far: box(38, 40, 20, 20) }));
+  for (let t = 100; t <= 6000; t += 100) world.sample(t, "explicit");
+  expect(world.moving).toBe(false);
+  if (change === "retuned") world.configure(6000, rules(0.06));
+  else world.push(6000, ["near"], impulse(0, 0.0004));
+  const { pieces } = world.sample(6000 + 1000 / 120, "explicit").observation;
+  expect(pieces.find(p => p.key === "near")!.velocity).not.toEqual([0, 0]);
+  expect(pieces.find(p => p.key === "far")!.velocity).toEqual([0, 0]);
 });
