@@ -16,6 +16,7 @@ import {
   type WindowChannel,
   type PanelPorts,
 } from "./webkit-channel.js";
+import { WindowHelpers } from "./window-helpers.js";
 import { channel as diagnosticChannel } from "node:diagnostics_channel";
 import { backedOffMs } from "../utils/period.js";
 import { streamedToFile } from "./streamed-file.js";
@@ -382,15 +383,15 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   let watched: Parameters<WindowChannel["watchKeyboard"]>[0] = [];
   let observing: Parameters<WindowChannel["observe"]>[0] = [];
   let running: WindowChannel | "stopped" = "stopped";
-  // [LAW:single-enforcer] Only a channel knows when its window is clear: a
-  // stopped engine's helper can still be drawing as it closes.
-  let newest: WindowChannel | undefined;
   const { clock, panel } = own;
+  const helpers = new WindowHelpers(() => panel.cleared(), clock);
   const core = processLink(own, (of, signal, heard) => {
     const observed = (message: string) =>
       log("info", `renderer ${name}[${of}] ${message}`);
-    const opened = { clock, launcher, entry, cwd, signal, heard, panel };
-    running = newest = webkitChannel({ ...opened, observed });
+    const opened = { clock, launcher, entry, cwd, signal, heard };
+    running = helpers.add((cleared) =>
+      webkitChannel({ ...opened, panel: { ...panel, cleared }, observed }),
+    );
     running.observe(observing);
     running.panels(placed);
     running.watchKeyboard(watched);
@@ -409,9 +410,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     },
     panels: (sessions) => {
       placed = sessions;
-      // An engine that never ran has no window to clear.
-      if (newest) newest.panels(sessions);
-      else if (sessions.length === 0) panel.cleared();
+      helpers.panels(sessions);
     },
     observe: (clients) => {
       observing = clients;

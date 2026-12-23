@@ -1602,9 +1602,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ...panelPresentation(name, handoffs, windowFollowers),
       input(event, current) {
         const session = sessionIdOf(event.session);
-        // [LAW:single-enforcer] A live attachment is the session's own panel:
-        // the binding detaches it the moment its owner moves.
-        if (!current()) return;
         if (event.kind === "attachedPresented")
           return handoffs.presented(session, event.presented.revision);
         if (event.kind === "handoffEnded")
@@ -1613,6 +1610,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         const previous = clicks.get(event.attachment) ?? Promise.resolve();
         const done = previous
           .then(async () => {
+            // [LAW:single-enforcer] A live attachment is the session's own
+            // panel: the binding detaches it the moment its owner moves.
             if (!current()) return;
             const href =
               event.kind === "attachedPress"

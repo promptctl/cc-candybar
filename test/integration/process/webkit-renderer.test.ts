@@ -898,11 +898,15 @@ test("an unavailable GUI preserves the selected binding until its config changes
     /renderer remote~webkit.*(?:down|requires a macOS GUI|Missing cc-candybar-window)/s;
   await expect(ask()).rejects.toThrow(down);
   select("node");
+  // While the binding moves, a request routed to the WebKit engine before the
+  // reload can reach it after the reload suspended it: that engine has not
+  // started again, which is the same move, not a failure of it.
+  const leaving = /renderer remote~webkit/;
   await eventually(async () => {
     try {
       return textOf(await ask()).includes("terminal is fresh");
     } catch (reason) {
-      if (down.test(String(reason))) return false;
+      if (leaving.test(String(reason))) return false;
       throw reason;
     }
   }, "the headless session can change its binding with the GUI still unavailable");
