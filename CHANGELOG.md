@@ -1,3 +1,9 @@
+## [1.331.0](https://github.com/promptctl/cc-candybar/compare/v1.330.1...v1.331.0) (2026-12-23)
+
+### Features
+
+* **motion:** keep gestures and live inputs in application Undo ([#1261](https://github.com/promptctl/cc-candybar/issues/1261)) ([bb8d163](https://github.com/promptctl/cc-candybar/commit/bb8d163a37f7ac947b4cbcab320f52ce442fa921))
+
 ## [1.330.1](https://github.com/promptctl/cc-candybar/compare/v1.330.0...v1.330.1) (2026-12-23)
 
 ### Bug Fixes
