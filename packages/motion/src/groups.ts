@@ -22,7 +22,7 @@ import {
 
 interface Host<K> {
   apply(next: Roster<K>): boolean;
-  wake(): void;
+  published(changed: boolean): void;
   fault(input: object, error: MotionError): void;
   deliver(source: Stream<Impulse>, keys: readonly K[], impulse: Impulse): Stop;
 }
@@ -346,7 +346,7 @@ export function groups<K>(host: Host<K>): Groups<K> {
       const adopt = inputs.prepare(result);
       const changed = host.apply(result);
       const release = adopt();
-      if (changed) host.wake();
+      host.published(changed);
       release();
     } finally {
       inputs.dispose();

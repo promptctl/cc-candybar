@@ -282,15 +282,18 @@ export function motion<K extends string>(
   const behaviors = groups<K>({
     apply(next) {
       open();
-      const changed = update((now) => {
+      return update((now) => {
         const result = dynamics.configure(now, next.claims);
         changes.configured(now, next);
         return result;
       });
-      for (const view of views) view.recheckGrip();
-      return changed;
     },
-    wake,
+    published(changed) {
+      // Withdrawing a grip can complete an application edit. Its
+      // observer must see the new rules and the new input routes.
+      for (const view of views) view.recheckGrip();
+      if (changed) wake();
+    },
     fault(source, error) {
       device.report({
         kind: "fault",

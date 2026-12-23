@@ -165,7 +165,7 @@ export function controls(world: World<string>, push: (entry: UndoEntry) => void)
 
 Undo **Launch Build** after impact. Tests loses the momentum it received from Build. Drag Tests while keeping the launch on your Redo stack. The optional `onGesture` callback receives one `Edit` and the control key after release. Redo **Launch Build** to put the launch back at its original time and see how it affects the drag. Redo keeps edits made after Undo.
 
-The app owns the history cursor and labels. Move the cursor and update app state only after `undo()` or `redo()` succeeds. Here `history.retain(edit)` keeps each entry available beyond the 30-second window. Call the entry's `dispose()` when it leaves both stacks.
+Withdrawing a loaded grip also completes its gesture. The recording window for a drag starts when it ends. The app owns the history cursor and labels. Move the cursor and update app state only after `undo()` or `redo()` succeeds. Here `history.retain(edit)` keeps each entry available beyond the 30-second window. Call the entry's `dispose()` when it leaves both stacks.
 
 `commit` resolves the final rules, then applies strikes and transfers in the order you give them. A refused operation leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
 

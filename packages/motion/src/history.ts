@@ -67,7 +67,7 @@ interface Accepted<K> {
   readonly targets: ReadonlyArray<{
     key: K;
     admission: symbol | undefined;
-    hit?: { at: ControlPoint; interval: Vec };
+    hit?: { at: ControlPoint | number; interval: Vec };
   }>;
 }
 
@@ -149,15 +149,18 @@ export function history<K extends string>(
   ): Accepted<K> {
     const targets = [];
     const live = host.live();
-    function remember(key: K, at?: ControlPoint) {
+    function remember(key: K, at?: ControlPoint | number) {
       const admission = live.identity(key, now);
-      const hit = at && { at, interval: live.intervalAt(key, at) };
+      const hit =
+        at === undefined
+          ? undefined
+          : { at, interval: live.intervalAt(key, at) };
       return { key, admission, hit };
     }
     if (input.kind === "push") {
       for (const key of input.keys) targets.push(remember(key));
     } else if (input.kind === "pull") {
-      if (input.start) targets.push(remember(input.key));
+      if (input.start) targets.push(remember(input.key, input.portion));
     } else {
       for (const action of input.edit.actions)
         targets.push(
@@ -180,7 +183,7 @@ export function history<K extends string>(
         if (hit) {
           const [left, right] = physical.intervalAt(key, hit.at);
           if (left !== hit.interval[0] || right !== hit.interval[1])
-            throw new MotionError("The strike would hit a different piece");
+            throw new MotionError("The input would hit a different piece");
         }
       } catch (cause) {
         throw new HistoryConflict(event.id, key, cause);
@@ -435,7 +438,8 @@ export function history<K extends string>(
           if (entry) {
             entry.at = now;
             const notify = log.onGesture;
-            if (released && notify) return () => notify(id, key);
+            if (notify && first?.kind === "input" && first.enabled)
+              return () => notify(id, key);
           }
         }
         return released;

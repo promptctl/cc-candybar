@@ -27,7 +27,7 @@ function world(onDelivery?: (push: Impulse) => void) {
   const faults: Array<{ source: object; error: MotionError }> = [];
   const rules = groups<string>({
     apply: ({ claims }) => solver.configure(now, claims),
-    wake() {},
+    published() {},
     fault: (source, error) => faults.push({ source, error }),
     deliver(_source, keys, impulse) {
       solver.push(now, keys, impulse);
@@ -203,7 +203,7 @@ test("two moving stops take one speed change at the same instant", () => {
       return changed;
     },
     fault(_source, error) { throw error; },
-    wake() {},
+    published() {},
     deliver() { throw Error("Unexpected kick"); },
   });
   atTestEnd("paired controls", w.dispose);
@@ -262,7 +262,7 @@ test("a shared value must satisfy each setting, and a different reading can stil
   const w = groups<string>({
     apply({ claims }) { accepted.push(claims); return false; },
     fault(_source, error) { faults.push(error); },
-    wake() { throw Error("No fitted controls"); },
+    published(changed) { if (changed) throw Error("No fitted controls"); },
     deliver() { throw Error("Unexpected impulse"); },
   });
   atTestEnd("shared controls", w.dispose);

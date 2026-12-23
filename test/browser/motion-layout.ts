@@ -650,12 +650,16 @@ async function undoDrag(device: Device) {
   const root = host();
   const { world, clock, draw } = row(device, root);
   const actions: string[] = [];
-  world.use(api.grab("build"));
+  const editing = api.signal(true);
+  world.select(editing, enabled => enabled ? [api.grab("build")] : []);
   draw([job("build", "Build", actions), job("tests", "Tests", actions)]);
   const gestures: { edit: Edit; key: string }[] = [];
   const history = world.record({
     seconds: 30,
-    onGesture(edit, key) { gestures.push({ edit, key }); },
+    onGesture(edit, key) {
+      if (!editing.get()) world.use(api.grab("build"));
+      gestures.push({ edit, key });
+    },
   });
 
   const build = () => part(world, "build");
@@ -694,6 +698,15 @@ async function undoDrag(device: Device) {
     "Undoing the supply interrupted the recorded drag");
   await click(local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
   check(gestures.length === 1 && actions.join() === "Build", "Expected one drag and one fresh click");
+  const second = await hold(clock, local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
+  await second.move(10, 0);
+  editing.set(false);
+  await second.release();
+  check(gestures[1]?.key === "build" && gestures.at(-1) === gestures[1],
+    "Withdrawing a loaded grip did not hand off a single edit under the new rules");
+  history.undo(gestures[1].edit);
+  clock.turn(0);
+  check(!editing.get(), "Undoing an interrupted drag rewound its selector");
   history.dispose();
   world.dispose();
   root.remove();
@@ -939,17 +952,31 @@ async function reclaimHistory(device: Device) {
   root.remove();
 }
 
-function pieceHistory(device: Device) {
+async function pieceHistory(device: Device) {
   const root = host();
   const { world, clock, draw } = row(device, root);
   const push = api.events<Impulse>();
   const material = world.use();
-  world.use(follow("job"), api.kick("job", push), api.kick("tests", push));
+  world.use(follow("job"), api.grab("job"), api.kick("job", push), api.kick("tests", push));
   const tests = job("tests", "Tests");
   draw([tests]);
-  const history = world.record({ seconds: 3 });
+  const gestures: Edit[] = [];
+  const history = world.record({ seconds: 3, onGesture: edit => gestures.push(edit) });
   const split = world.commit(api.replace(material, api.material("job", { density: 1, cuts: [0.5] })));
   draw([tests, job("job", "Build")]);
+  const hand = await hold(clock, local(root, 62, 12));
+  await hand.move(0, 12);
+  await hand.release();
+  const [drag] = gestures;
+  check(drag, "Expected a drag on the left piece");
+  try {
+    history.undo(split);
+    throw Error("A drag on the left piece was redirected to the whole sheet");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.dependent === drag && error.target === "job", "Lost the dependent drag");
+  }
+  history.undo(drag);
   const hit = world.commit(api.strike("job", point(0.75, 0.5), impulse(0.001, 0)));
   clock.turn(0);
   const struck = frame(world);
@@ -1296,7 +1323,7 @@ export async function layouts(device: Device) {
   undoCollision(device);
   await checkpointCollision(device);
   await reclaimHistory(device);
-  pieceHistory(device);
+  await pieceHistory(device);
   undoPin(device);
   await bindingChanges(device);
   await reflow(device);
