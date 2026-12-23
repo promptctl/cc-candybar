@@ -1174,6 +1174,82 @@ async function connectionReplay(device: Device) {
     close(w);
   }
 
+  // Each step is an input 15 ms after the last, into an empty installation;
+  // a step that returns null without acting keeps the same timeline.
+  type Group = ReturnType<World<string>["use"]>;
+  type Step = (w: Mount, group: Group) => Edit | null;
+  function script(...steps: Step[]) {
+    const w = mount();
+    const group = w.world.use();
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    const edits = steps.map((step) => {
+      w.clock.turn(15);
+      return step(w, group);
+    });
+    w.clock.turn(10);
+    return { ...w, history, edits };
+  }
+  const swap = () => api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } });
+  const hang = (stiffness: number | ReturnType<typeof signal<number>>) =>
+    api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness });
+  const idle: Step = () => null;
+  const swapped: Step = (w) => w.world.commit(swap());
+  const swappedAndHung: Step = (w, group) => w.world.commit(swap(), api.replace(group, hang(1)));
+  const hangs: Step = (w, group) => w.world.commit(api.replace(group, hang(1)));
+  const rehung = (stiffness: number): Step => (w, group) => w.world.commit(api.replace(group, hang(stiffness)));
+  const closeAll = (...worlds: Array<ReturnType<typeof script>>) => {
+    for (const w of worlds) {
+      w.history.dispose();
+      close(w);
+    }
+  };
+
+  // A spring one edit installed along with new material exists only because
+  // of that edit. A later input that restates or retunes it bound nothing new
+  // when accepted, but replayed without that edit it would bind the spring to
+  // the earlier material. Undo refuses, naming that input and the vane, and
+  // the run and every later input, Undo and Redo go on as if never asked.
+  for (const stiffness of [1, 2]) {
+    const why = "Undoing the material and spring under a spring " + (stiffness === 1 ? "restated" : "retuned");
+    const asked = script(swappedAndHung, rehung(stiffness)), control = script(swappedAndHung, rehung(stiffness));
+    refused(asked, () => asked.history.undo(asked.edits[0]!), asked.edits[1]!, why);
+    const same = (step: string) => check(motionOf(asked) === motionOf(control), why + ": " + step + " diverged");
+    for (const w of [asked, control]) w.clock.turn(50);
+    same("the run");
+    const nudges = [asked, control].map((w) => w.world.commit(api.strike("build", point(0.5, 0.5), impulse(0.0002, 0))));
+    for (const w of [asked, control]) w.clock.turn(10);
+    same("a later input");
+    [asked, control].forEach((w, i) => w.history.undo(nudges[i]!));
+    for (const w of [asked, control]) w.clock.turn(0);
+    same("a later Undo");
+    [asked, control].forEach((w, i) => w.history.redo(nudges[i]!));
+    for (const w of [asked, control]) w.clock.turn(10);
+    same("a later Redo");
+    closeAll(asked, control);
+  }
+
+  // Installed in an edit of its own, the spring can be undone first: the
+  // retune then installs it, on the same material, as if it had come alone.
+  // Undoing the material under it is refused alike.
+  const split = script(swapped, hangs, rehung(2)), alone = script(swapped, idle, rehung(2));
+  split.history.undo(split.edits[1]!);
+  for (const w of [split, alone]) w.clock.turn(0);
+  check(motionOf(split) === motionOf(alone), "Undoing the spring did not leave the retune to install it");
+  refused(split, () => split.history.undo(split.edits[0]!), split.edits[2]!, "Undoing the material under a retune");
+  closeAll(split, alone);
+
+  // With nothing after it to bind the spring, Undo removes the spring with
+  // its material, as if neither had come. A reading that tunes the spring
+  // installs nothing of its own.
+  const k = signal(1), unread = signal(1);
+  const tuned = script((w, group) => w.world.commit(swap(), api.replace(group, hang(k))), () => (k.set(2), null));
+  const never = script(idle, () => (unread.set(2), null));
+  tuned.history.undo(tuned.edits[0]!);
+  for (const w of [tuned, never]) w.clock.turn(0);
+  check(motionOf(tuned) === motionOf(never), "Undoing the spring's only installation left a spring");
+  closeAll(tuned, never);
+
   // A spring committed while the vane awaits its fit binds at that fit. An
   // unrelated earlier Undo replays the wait and the binding, and Undo of the
   // spring itself leaves the vane hanging free, though the fit recorded

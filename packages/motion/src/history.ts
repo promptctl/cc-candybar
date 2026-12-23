@@ -53,9 +53,10 @@ type Input<K> =
       impulse: Impulse;
       skipped: readonly K[];
     };
-// [LAW:one-source-of-truth] The connections an input bound, released or
-// moved, each with where its ends lay afterwards. The solver's own
-// resolution supplies them, the same one that binds the joints.
+// [LAW:one-source-of-truth] The connections bound, released or moved
+// between two readings of the solver, each with where its ends lay in the
+// second. The solver's own resolution supplies both, the same one that
+// binds the joints.
 type Joins<K> = ReadonlyArray<{
   readonly owner: Owner;
   readonly pair: string;
@@ -105,9 +106,12 @@ interface Accepted<K> {
     admission: symbol | undefined;
     hit?: { at: ControlPoint | number; interval: Vec };
   }>;
-  readonly joins: Joins<K>;
+  readonly bound: Attachments<K>;
 }
 
+// [LAW:one-source-of-truth] Each event that can bind a connection keeps
+// where every installed connection lay just after it was first accepted:
+// the evidence a replay of it is held to. A successful replay keeps it.
 type Event<K> =
   | { kind: "sample"; now: number }
   | { kind: "pause"; now: number }
@@ -116,16 +120,19 @@ type Event<K> =
       kind: "rules";
       now: number;
       apply: ReturnType<typeof liveChange<K>>;
-      joins: Joins<K>;
+      bound: Attachments<K>;
     }
   | {
       kind: "refit";
       now: number;
       layout: Layout<K>;
       admission: symbol;
-      joins: Joins<K>;
+      bound: Attachments<K>;
     }
   | Accepted<K>;
+
+// A pull or a push changes no rule and no material, so it binds nothing.
+const unbound: Attachments<never> = new Map();
 
 interface Entry<K> {
   readonly before: State<K>;
@@ -196,7 +203,7 @@ export function history<K extends string>(
     input: Input<K>,
     id = identify(),
     samples = rules.current().samples,
-    joins: Joins<K> = [],
+    bound: Attachments<K> = unbound,
     placements: readonly K[] = [],
   ): Accepted<K> {
     const remembered = [];
@@ -228,7 +235,7 @@ export function history<K extends string>(
       enabled: true,
       targets: remembered,
       samples,
-      joins,
+      bound,
     };
   }
 
@@ -248,23 +255,31 @@ export function history<K extends string>(
     }
   }
 
-  // [LAW:one-source-of-truth] Replay must bind each connection where the
-  // recorded input bound it. Another admission, another piece, or a lost
-  // attachment would apply the same input to different matter.
-  function requireJoins(
+  // [LAW:one-source-of-truth] What a replayed input does to a connection is
+  // read from the replay itself, not from what it did when first accepted: an
+  // input that changed nothing then can bind a spring once an earlier edit is
+  // gone. A connection that continues across it on the same ends is its to
+  // retune or restate, whatever material that now is. One it newly binds,
+  // moves or loses must lie where the input first left it. Another admission,
+  // another piece or a lost attachment would apply it to different matter.
+  // Removing a spring binds nothing, and nor does one the original run never
+  // had at that point.
+  function replayBinding(
     physical: Solver<K>,
-    joins: Joins<K>,
+    evidence: Attachments<K>,
     dependent: Edit | null,
+    replay: () => void,
   ) {
-    if (!joins.length) return;
-    const now = physical.attachments();
-    for (const { owner, pair, ends } of joins) {
-      const found = now.get(owner)?.get(pair);
-      // A spring absent on either side was installed or removed by the
-      // very input being undone or redone. That is the edit's own effect.
-      if (!ends || !found) continue;
+    const before = physical.attachments();
+    replay();
+    for (const { owner, pair, ends } of joined(
+      before,
+      physical.attachments(),
+    )) {
+      const original = evidence.get(owner)?.get(pair);
+      if (!ends || !original) continue;
       for (const i of [0, 1] as const) {
-        if (sameEnd(ends[i], found[i])) continue;
+        if (sameEnd(original[i], ends[i])) continue;
         const { key } = ends[i];
         throw new HistoryConflict(
           dependent,
@@ -374,19 +389,23 @@ export function history<K extends string>(
           else if (event.kind === "pause") physical.pause(event.now);
           else if (event.kind === "resume") physical.resume(event.now);
           else if (event.kind === "rules") {
-            current = event.apply(current);
-            try {
-              physical.configure(event.now, current.claims);
-            } catch (cause) {
-              // A live rule change has no application edit to depend on.
-              if (cause instanceof RuleConflict)
-                throw new HistoryConflict(null, cause.key, cause);
-              throw cause;
-            }
-            requireJoins(physical, event.joins, null);
+            const { now, apply } = event;
+            // A live rule change has no application edit to depend on.
+            replayBinding(physical, event.bound, null, () => {
+              current = apply(current);
+              try {
+                physical.configure(now, current.claims);
+              } catch (cause) {
+                if (cause instanceof RuleConflict)
+                  throw new HistoryConflict(null, cause.key, cause);
+                throw cause;
+              }
+            });
           } else if (event.kind === "refit") {
-            physical.fit(event.now, event.layout, event.admission);
-            requireJoins(physical, event.joins, null);
+            const { now, layout, admission } = event;
+            replayBinding(physical, event.bound, null, () =>
+              physical.fit(now, layout, admission),
+            );
           } else {
             if (event.id === selected) {
               if (event.enabled === enabled)
@@ -395,16 +414,17 @@ export function history<K extends string>(
             }
             if (event.enabled) {
               requireTargets(physical, event);
-              const { samples } = event;
-              current = apply(
-                physical,
-                current,
-                event.now,
-                event.input,
-                recorded(samples, current.samples),
-                event.id,
-              );
-              requireJoins(physical, event.joins, event.id);
+              const { now, input, samples, id } = event;
+              replayBinding(physical, event.bound, id, () => {
+                current = apply(
+                  physical,
+                  current,
+                  now,
+                  input,
+                  recorded(samples, current.samples),
+                  id,
+                );
+              });
             }
           }
           return event;
@@ -542,9 +562,7 @@ export function history<K extends string>(
           rules: rules.current(),
         };
         attempt(before, (physical, base, read) => {
-          const bound = physical.attachments();
           const next = apply(physical, base, now, input, read);
-          const joins = joined(bound, physical.attachments());
           const event =
             log &&
             accepted(
@@ -552,7 +570,7 @@ export function history<K extends string>(
               input,
               id,
               next.samples,
-              joins,
+              physical.attachments(),
               changedPlacements(base.claims, next.claims),
             );
           return {
@@ -609,13 +627,13 @@ export function history<K extends string>(
     suspension(now: number, kind: "pause" | "resume") {
       if (log) append({ kind, now });
     },
-    configured(now: number, next: Roster<K>, bound: Attachments<K>) {
+    configured(now: number, next: Roster<K>) {
       if (log)
         append({
           kind: "rules",
           now,
           apply: liveChange(rules.current(), next),
-          joins: joined(bound, host.live().attachments()),
+          bound: host.live().attachments(),
         });
     },
     sample(now: number) {
@@ -625,7 +643,6 @@ export function history<K extends string>(
       now: number,
       layout: Layout<K> | { kind: "retired" },
       admission: symbol,
-      bound: Attachments<K>,
     ) {
       if (layout.kind !== "refit") reset();
       else if (log)
@@ -634,7 +651,7 @@ export function history<K extends string>(
           now,
           admission,
           layout: { kind: "refit", members: layout.members },
-          joins: joined(bound, host.live().attachments()),
+          bound: host.live().attachments(),
         });
     },
     delivered(

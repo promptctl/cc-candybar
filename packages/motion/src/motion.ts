@@ -90,9 +90,8 @@ export function motion<K extends string>(
     try {
       update((now) => {
         const admission = Symbol("material admission");
-        const bound = dynamics.attachments();
         dynamics.fit(now, fit, admission);
-        changes.fit(now, fit, admission, bound);
+        changes.fit(now, fit, admission);
       });
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
@@ -285,9 +284,8 @@ export function motion<K extends string>(
     apply(next) {
       open();
       return update((now) => {
-        const bound = dynamics.attachments();
         const result = dynamics.configure(now, next.claims);
-        changes.configured(now, next, bound);
+        changes.configured(now, next);
         return result;
       });
     },
