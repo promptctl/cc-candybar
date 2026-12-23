@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1273",
+      "ref": "refs/pull/1273/merge",
+      "sha": "4b5a07f1e0408fbcdc7d6b1c019470248a9674d4",
+      "timestamp": "2026-12-23T12:06:06.159Z",
+      "commits": [
+        {
+          "sha": "4b5a07f1e0408fbcdc7d6b1c019470248a9674d4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T05:04:07-07:00",
+          "message": "Merge 3056215a6adea69190e4beb96dd69ee93fb259bb into 962a4631d2b17701a7ca72b6a5a5ca613365bf5a\n"
+        },
+        {
+          "sha": "3056215a6adea69190e4beb96dd69ee93fb259bb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T05:03:34-07:00",
+          "message": "test(window): a previous generation's held height and press act on nothing\n"
+        },
+        {
+          "sha": "7a611e1ece1ba60493fb483d1748af7d6444a033",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T05:02:48-07:00",
+          "message": "feat(window): the native display holds one attachment, and the bar follows focus across renderers\n\nThe helper refuses a second attachment, since the host binds the display to\none session; the newest-asker arbitration between sessions goes. Process\ntests bind sessions through Claude's focus report and follow the bar A to B\nto A across two renderers' windows and a renderer restart.\n"
+        },
+        {
+          "sha": "4c2144205e4269756eb051c76d7132735a1de4c1",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T04:36:18-07:00",
+          "message": "feat(window): bind the one WebKit display to the focused session\n\nThe display attaches, measures and watches only the session Claude's focus\nreport or the keyboard names. Client observations move from each panel to\nthe display, so an added session costs no document, measurement or terminal\nobservation. A move between renderers waits for the old window to say it is\nclear; handoffs open and survive only for the bound session.\n"
+        },
+        {
+          "sha": "2fd5cd92dc63a117b5948af45f93f9c43133f8de",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T04:06:18-07:00",
+          "message": "feat(window): read where the keyboard is once for every WebKit session\n\nThe macOS keyboard fallback asked each session's own terminal sampler where\nfocus was, so every WebKit session added an Accessibility observer, its\nlisteners and, for kitty, WezTerm and Ghostty, a half-second poll. Claude\nreports its focus as unknown until its terminal sends a blur, and tmux sends\nnone unless focus events are on, so for most tmux users that fallback is the\nonly evidence there is.\n\nOne window helper, the host's own build's, now watches the keyboard for every\nsession: it follows only the frontmost terminal, asks it once which tab is\nfocused (polling only while a GPU terminal is frontmost), and reports which of\nthe clients it was given that tab holds. The selection matches those clients to\nthe sites the sessions print at, a tmux site through the client's active pane,\nand then proves the rows are that conversation's own as before.\n\nWhere each WebKit session prints is now one record that both the selection and\nthe window followers read, so the selection no longer depends on the followers\nit configures.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "962a4631d2b17701a7ca72b6a5a5ca613365bf5a",
