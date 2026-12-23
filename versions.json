@@ -4,15 +4,22 @@
     {
       "version": "pr-1265",
       "ref": "refs/pull/1265/merge",
-      "sha": "65a0a7a7766675c22a421b02e0b14d30c21802a0",
-      "timestamp": "2026-12-23T03:11:22.082Z",
+      "sha": "aed83a62f74f785ecb0335bbd3abd81ce33e30e0",
+      "timestamp": "2026-12-23T03:19:21.124Z",
       "commits": [
         {
-          "sha": "65a0a7a7766675c22a421b02e0b14d30c21802a0",
+          "sha": "aed83a62f74f785ecb0335bbd3abd81ce33e30e0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T03:09:11Z",
-          "message": "Merge 2c94f46a029dfd608d550f93eb9dd1c35ffcf3ff into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+          "timestamp": "2026-12-23T03:17:12Z",
+          "message": "Merge 37e8ff8c55d97fdc47338726dd86b52ff255fb3d into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+        },
+        {
+          "sha": "37e8ff8c55d97fdc47338726dd86b52ff255fb3d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T20:17:00-07:00",
+          "message": "test(tmux): a hidden pane's handoff test no longer races the election\n\nA hidden pane goes on drawing its session at the rate of an unseen one\n(the failing frame read '≤1 fps … handoff-next'), so asserting it had not\nyet drawn the new session only held while the owner change landed after\nthe render returned. It failed on main at 03ef2c404 and 780874a46 and on\nthis branch twice. The test keeps what returning must hold: the handoff\nwhile hidden, the new session drawn on return, and the same pane.\n"
         },
         {
           "sha": "2c94f46a029dfd608d550f93eb9dd1c35ffcf3ff",
