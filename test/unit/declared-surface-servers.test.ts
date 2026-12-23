@@ -1,3 +1,4 @@
+import { compareStructural, reaction } from "mobx";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
 import {
   sessionIdOf,
@@ -20,11 +21,12 @@ test("the servers a session's surface needs follow its lane, its handoff and its
     onStatusline = sessionIdOf("on-statusline"),
     noPane = sessionIdOf("no-pane");
   let presenting: SessionId[] = [handingOff];
+  let movedTo: string | null = null;
   const surfaces = new DeclaredSurfaces({
     paneOf: (sid) =>
       sid === noPane
         ? { kind: "refused", reason: "not in tmux" }
-        : paneOn(`/tmp/${sid}`),
+        : paneOn(sid === onPane && movedTo ? movedTo : `/tmp/${sid}`),
     host: { node: ["/test/node"], bundle: "/test/bundle", socket: "/test/d" },
     edge: {
       find: async () => null,
@@ -66,4 +68,18 @@ test("the servers a session's surface needs follow its lane, its handoff and its
       [onWindow, `/tmp/${onWindow}`],
     ]),
   );
+
+  // Observed, so the host's observation follows a session's server whatever
+  // changed it, and a report that changes nothing wakes nothing.
+  const seen: string[][] = [];
+  const stop = reaction(
+    () => [...surfaces.servers().values()].sort(),
+    (servers) => seen.push(servers),
+    { equals: compareStructural },
+  );
+  surfaces.reported();
+  movedTo = "/tmp/elsewhere";
+  surfaces.reported();
+  expect(seen).toEqual([["/tmp/elsewhere", `/tmp/${onWindow}`]]);
+  stop();
 });

@@ -321,15 +321,6 @@ export class WindowFollowers {
     this.place(session, follower);
   }
 
-  // The tmux servers a followed session lays out on, which the host observes.
-  sockets(): ReadonlySet<string> {
-    return new Set(
-      [...this.desired.values()].flatMap((want) =>
-        want.kind === "follow" ? [want.pane.socket] : [],
-      ),
-    );
-  }
-
   private resolve(want: WindowDemand): Resolved {
     if (want.target.kind === "refused")
       return { kind: "refuse", reason: want.target.reason };

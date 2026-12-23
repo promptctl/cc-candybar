@@ -1116,12 +1116,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       }
     },
   );
-  // [LAW:single-enforcer] A window follower hears its tmux server only
-  // through this host's one observer of it, so the servers followers lay out
-  // on are observed whatever changed their demand. The reconcile runs on a
-  // later turn, since a demand changes inside the work a reconcile drives.
-  const stopObservingWindows = reaction(
-    () => windowFollowers.sockets(),
+  // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
+  // ones window followers lay out on among them, are observed whatever
+  // changed their demand, so a server a bar can say is lost is one the host
+  // observes. The reconcile runs on a later turn, since a demand changes
+  // inside the work a reconcile drives.
+  const stopObservingSurfaces = reaction(
+    () => new Set(declaredSurfaces.servers().values()),
     () => clock.defer("tmux reconcile", () => reconcileTmux()),
     { equals: compareStructural },
   );
@@ -1205,7 +1206,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const pane = visible && paneHint(visible.hints.tmux);
       if (pane) sockets.add(pane.socket);
     }
-    for (const socket of windowFollowers.sockets()) sockets.add(socket);
+    for (const socket of declaredSurfaces.servers().values())
+      sockets.add(socket);
     paneVisibility.reconcile(sockets, live);
     // A saved switch or a returning physical hello can arrive after the
     // render. Replay cached candidates only when their source gains interest.
@@ -2431,7 +2433,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       [
         "tmux observations close",
         () => {
-          stopObservingWindows();
+          stopObservingSurfaces();
           stopLoggingTmuxIssues();
           paneVisibility.reconcile(new Set());
         },

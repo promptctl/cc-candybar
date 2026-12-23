@@ -1,4 +1,4 @@
-import { autorun, compareStructural, reaction } from "mobx";
+import { autorun } from "mobx";
 import {
   readServer,
   type ServerGeometry,
@@ -253,27 +253,6 @@ test("a panel that cannot present says why as the window's issue, followed and l
     ["info", `window sid="a" presence=hidden was=unavailable why="the panel says so"`],
     ["info", `window sid="a" ready`],
   ]);
-  stop();
-});
-
-test("the servers followers lay out on are observable, so the host observes them whatever changed a demand", () => {
-  const { windows } = followers();
-  const a = sessionIdOf("a");
-  const one = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  const seen: string[][] = [];
-  const stop = reaction(
-    () => windows.sockets(),
-    (sockets) => seen.push([...sockets]),
-    { equals: compareStructural },
-  );
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: one } }]]));
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: one } }]]));
-  windows.declare(
-    new Map([
-      [a, { target: { kind: "pane", hint: { ...one, socket: "/tmp/two" } } }],
-    ]),
-  );
-  expect(seen).toEqual([["/tmp/one"], ["/tmp/two"]]);
   stop();
 });
 

@@ -119,7 +119,8 @@ export class DeclaredSurfaces {
   // [LAW:one-source-of-truth] The tmux server each session's surface needs
   // observed: the server of the pane the session reported, for a session on
   // the pane or window lane or whose window still presents through a handoff.
-  // Written with the window demand, so the two name the same sessions.
+  // The host observes every server named here, so what a bar says of one is
+  // what the host heard of it.
   private readonly needed = observable.map<SessionId, string>();
   constructor(private readonly deps: Dependencies) {}
 
