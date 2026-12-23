@@ -195,7 +195,12 @@ export class TmuxSourceAuthority {
     const pane = fact?.process ?? null;
     if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
     if (!sameTerminalProcess(held.owner, pane))
-      this.clearOwner(held, "the pane runs another process");
+      this.clearOwner(
+        held,
+        pane === null
+          ? "the pane runs no process"
+          : "the pane runs another process",
+      );
     held.physical = pane;
     this.refresh(held);
   }

@@ -106,22 +106,30 @@ async function foregroundOn(
       reason: "source pane root has no matching foreground tty",
     };
   // A parent off the tty cannot join the pane's foreground: the walk from a
-  // member reads only the tty's rows, where a pid they lack has left it.
-  const onTty: ParentOf = async (pid) => {
-    const member = members.get(pid);
-    return member ? { kind: "parent", pid: member.parent } : { kind: "gone" };
-  };
+  // member stops at the pane's root or at the first pid off the tty, so it
+  // reads parents of the tty's own rows alone.
+  const ofRow: ParentOf = async (pid) => ({
+    kind: "parent",
+    pid: members.get(pid)!.parent,
+  });
   const inGroup = [...members.values()].filter(
     (p) => p.group === root.foreground && p.foreground === root.foreground,
   );
   const descent = await Promise.all(
-    inGroup.map((p) => firstAncestor(p.pid, (at) => at === pane.pid, onTty)),
+    inGroup.map((p) =>
+      firstAncestor(p.pid, (at) => at === pane.pid || !members.has(at), ofRow),
+    ),
   );
   return {
     ok: true,
     onTty: new Set(members.keys()),
     foreground: new Set(
-      inGroup.filter((_, i) => descent[i]!.kind === "found").map((p) => p.pid),
+      inGroup
+        .filter((_, i) => {
+          const walk = descent[i]!;
+          return walk.kind === "found" && walk.pid === pane.pid;
+        })
+        .map((p) => p.pid),
     ),
     parentOf,
   };
@@ -268,7 +276,8 @@ export function createTmuxSourceEdges(
 }
 
 // [LAW:single-enforcer] The edges the machine runs: its kernel's terminal
-// readers where it has them, and the process probe's one parent read.
+// readers and the process probe's parent read where it has a kernel reader,
+// and the ps listing for both where it does not.
 export const machineSourceEdges = (
   launcher: Pick<Launcher, "launch" | "clock">,
   kernel: Kernel | undefined,
