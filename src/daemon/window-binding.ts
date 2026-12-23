@@ -26,8 +26,12 @@ export interface Display {
 
 export class DisplayBinding<R extends string> {
   private target: BoundDisplay<R> | null = null;
-  // The renderer last told to show the target, and what it was told.
-  private shown: BoundDisplay<R> | null = null;
+  // What the display last told to show a target was told, and that display:
+  // only a display that exists is ever shown.
+  private shown: {
+    readonly target: BoundDisplay<R>;
+    readonly display: Display;
+  } | null = null;
   // [LAW:no-ambient-temporal-coupling] Renderers told to show nothing whose
   // window has not said it is clear. No timer ends the wait: a wedged helper
   // is its supervisor's to restart, and its end clears its window.
@@ -56,12 +60,11 @@ export class DisplayBinding<R extends string> {
     const { target, shown } = this;
     // One renderer's window moves between its sessions by itself: it detaches
     // the old attachment before it attaches the new one.
-    if (shown !== null && shown.renderer !== target?.renderer) {
-      const old = this.display(shown.renderer);
+    if (shown !== null && shown.target.renderer !== target?.renderer) {
       this.shown = null;
-      this.clearing.add(shown.renderer);
-      old?.observe([]);
-      old?.panels([]);
+      this.clearing.add(shown.target.renderer);
+      shown.display.observe([]);
+      shown.display.panels([]);
     }
     if (target === null) return;
     const waiting = [...this.clearing].filter((r) => r !== target.renderer);
@@ -72,7 +75,7 @@ export class DisplayBinding<R extends string> {
       );
       return;
     }
-    if (compareStructural(this.shown, target)) return;
+    if (compareStructural(this.shown?.target, target)) return;
     const display = this.display(target.renderer);
     if (display === undefined) {
       this.log(
@@ -81,11 +84,11 @@ export class DisplayBinding<R extends string> {
       );
       return;
     }
-    // [LAW:types-are-the-program] A renderer shown is not being cleared: it
-    // moves between its own sessions itself, so a clear it owed before is
-    // waited on by no one.
+    // [LAW:single-enforcer] The one place a renderer is shown takes it out of
+    // the wait: it moves between its own sessions itself, so a clear it owed
+    // before is waited on by no one.
     this.clearing.delete(target.renderer);
-    this.shown = target;
+    this.shown = { target, display };
     display.observe(target.clients);
     display.panels([target.session]);
   }

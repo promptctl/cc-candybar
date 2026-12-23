@@ -159,7 +159,8 @@ export class WindowFollowers {
   } | null = null;
   // [LAW:one-source-of-truth] What the display sees of each client it
   // watches, by client: a switch between two sessions shown in one client
-  // keeps the last measurement. The display reports only clients it watches.
+  // keeps the last measurement. The display reports only clients it watches,
+  // and its record of a client ends when it stops watching it.
   private readonly observations = new Map<string, Availability>();
   private readonly watched = observable.box<Watching | null>(null, {
     deep: false,
@@ -401,8 +402,6 @@ export class WindowFollowers {
   ) {
     follower.issues.setLayout(issueOf(next.placement));
     const watching = new Set(next.clients.map(clientKey));
-    for (const key of this.observations.keys())
-      if (!watching.has(key)) this.observations.delete(key);
     const preferred = follower.preferred;
     follower.preferred =
       next.selected ??

@@ -67,13 +67,19 @@ export class WindowDemands {
   }
 
   // [LAW:one-source-of-truth] The places the WebKit sessions print at, each
-  // once: a conversation that replaced another in the same pane or terminal
-  // prints at the same place, and the answer last taken there says whose
-  // rows it shows.
+  // once: a pane, or a Claude process on its terminal. Two conversations in
+  // one place (after /clear or resume) are one place the keyboard can be in,
+  // and the answer last taken there says whose rows it shows.
   sites(): HeldSite[] {
     const sites = new Map<string, HeldSite>();
     for (const want of this.desired.values())
-      if (want.kind === "follow") sites.set(siteKey(want.site), want.site);
+      if (want.kind === "follow")
+        sites.set(
+          want.site.kind === "pane"
+            ? siteKey(want.site)
+            : `${siteKey(want.site)}:${want.site.pid}`,
+          want.site,
+        );
     return [...sites.values()];
   }
 }

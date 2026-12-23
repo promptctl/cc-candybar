@@ -1,4 +1,12 @@
-import { autorun, computed, observable, runInAction } from "mobx";
+import {
+  autorun,
+  compareStructural,
+  computed,
+  observable,
+  reaction,
+  runInAction,
+} from "mobx";
+import { clientKey } from "../../src/bar-window/availability";
 import {
   panelLayout,
   type Placed,
@@ -65,6 +73,16 @@ function followers() {
     },
     configure,
     firstPlaced(demands),
+  );
+  // The display, as the host's channel is to the followers: it watches the
+  // bound session's clients and reports each one it stops watching.
+  reaction(
+    () => windows.watching()?.clients ?? [],
+    (clients, before) => {
+      const kept = new Set(clients.map(clientKey));
+      windows.unobserved(before.filter((c) => !kept.has(clientKey(c))));
+    },
+    { equals: compareStructural },
   );
   function observe(socket: string, server: number, ...rows: string[]) {
     const read = readServer(

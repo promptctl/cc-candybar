@@ -10,7 +10,14 @@ private let focusNotices = [kAXFocusedWindowChangedNotification, kAXFocusedUIEle
 
 private let onFocusNotice: AXObserverCallback = { _, _, _, context in
     guard let context else { return }
-    Unmanaged<KeyboardWatch>.fromOpaque(context).takeUnretainedValue().noticed()
+    Unmanaged<FocusNotices>.fromOpaque(context).takeUnretainedValue().watch?.noticed()
+}
+
+// [LAW:no-ambient-temporal-coupling] What Accessibility holds, unretained, as
+// its notices' context: it outlives the watch until the observer leaves the
+// observation loop, so a notice already queued finds no watch, never a freed one.
+private final class FocusNotices {
+    weak var watch: KeyboardWatch?
 }
 
 // An attribute's value as an Accessibility element, when it is one.
@@ -68,9 +75,11 @@ final class KeyboardWatch {
     private var asking = false
     private var again = false
     private var last: KeyboardAt?
+    private let notices = FocusNotices()
 
     init(report: @escaping (KeyboardAt) -> Void) {
         self.report = report
+        notices.watch = self
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification,
                      NSWorkspace.didHideApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
@@ -90,7 +99,17 @@ final class KeyboardWatch {
         listeners.append((center, token))
     }
 
-    deinit { for (center, token) in listeners { center.removeObserver(token) } }
+    deinit {
+        for (center, token) in listeners { center.removeObserver(token) }
+        // No loop work holds the watch once it ends, so its loop state is read
+        // here and retired on the loop it was installed on.
+        let (ax, poll, notices) = (followed?.ax, self.poll, self.notices)
+        ObservationLoop.submit {
+            poll?.invalidate()
+            if let ax { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(ax), .commonModes) }
+            withExtendedLifetime(notices) {}
+        }
+    }
 
     // The clients the keyboard may be in. None stops the watch.
     func watch(_ clients: [WindowViewer]) {
@@ -150,7 +169,7 @@ final class KeyboardWatch {
     private func follow(_ app: NSRunningApplication, _ terminal: LocalTerminal) throws {
         let (observer, element) = try observeApplication(app.processIdentifier, terminal: terminal.name, notices: focusNotices,
                                                          callback: onFocusNotice,
-                                                         context: Unmanaged.passUnretained(self).toOpaque())
+                                                         context: Unmanaged.passUnretained(notices).toOpaque())
         followed = (app, terminal, observer, element)
         // A GPU terminal posts no notice when its tab changes, so its focused
         // tab is read again every half second, and only while it is frontmost.
