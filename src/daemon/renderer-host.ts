@@ -585,6 +585,7 @@ export function rendererHost(
         try {
           return await slot(queuedMs, holder.since);
         } finally {
+          history.slotFinished();
           holder = null;
         }
       },

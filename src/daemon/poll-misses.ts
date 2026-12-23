@@ -51,6 +51,12 @@ export class MailboxHistory {
     };
   }
 
+  // An expired command or a disconnected client can leave its slot before
+  // it starts a turn. Stop the gap once that drains the mailbox.
+  slotFinished(): void {
+    if (this.waitingSince && this.queued === 0) this.waitingSince = undefined;
+  }
+
   get queued(): number {
     return Object.values(this.queue).reduce((sum, count) => sum + count, 0);
   }

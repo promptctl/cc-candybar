@@ -62,3 +62,20 @@ test("a waiting poll separates host CPU during an exchange from a gap with work 
   expect(next).toMatchObject({ gapMs: 17, gapHostThreadCpuMs: 2 });
   expect(idle).not.toHaveProperty("gapMs");
 });
+
+test("an abandoned last draw leaves no queue gap across an idle mailbox", () => {
+  const mailbox = new MailboxHistory(DEFAULT_RENDERER_NAME, () => 10);
+  mailbox.begin("context", null, 0, 0 as Monotonic);
+  const abandoned = mailbox.enqueue("request");
+  mailbox.end(60 as Monotonic, 59 as Monotonic);
+  mailbox.slotFinished();
+  abandoned();
+  mailbox.slotFinished();
+
+  const snapshot = mailbox.watch();
+  mailbox.enqueue("context")();
+  mailbox.begin("context", null, 0, 1060 as Monotonic);
+  const [fresh] = snapshot().turns;
+  expect(fresh).not.toHaveProperty("gapMs");
+  expect(fresh).not.toHaveProperty("gapHostThreadCpuMs");
+});
