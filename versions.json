@@ -4,15 +4,22 @@
     {
       "version": "pr-1270",
       "ref": "refs/pull/1270/merge",
-      "sha": "30d0815c3dedcf18bb746d9aba17bc01e48da86d",
-      "timestamp": "2026-12-23T06:33:44.713Z",
+      "sha": "d71508042af16d2bc4e98be711949b5f543483d4",
+      "timestamp": "2026-12-23T06:45:49.724Z",
       "commits": [
         {
-          "sha": "30d0815c3dedcf18bb746d9aba17bc01e48da86d",
+          "sha": "d71508042af16d2bc4e98be711949b5f543483d4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T06:31:44Z",
-          "message": "Merge cfdd3592f84cbec1aae35ef427c98e8a256dbc38 into 84deadb32cc71ccfb6464f9691c9a1ff66b698a2\n"
+          "timestamp": "2026-12-23T06:44:03Z",
+          "message": "Merge 5f95cce5ddb33320da21aa7a617a9e9a3446ab30 into 84deadb32cc71ccfb6464f9691c9a1ff66b698a2\n"
+        },
+        {
+          "sha": "5f95cce5ddb33320da21aa7a617a9e9a3446ab30",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T23:43:44-07:00",
+          "message": "fix(window): hear one tmux read in one action, and keep takes in the shared LRU\n\nLaw review pass 2 on the bar selection.\n\n- A read's geometry, the placements it moves and how far the server's reads\n  have been heard are published in one action, so a read that both moves the\n  keyboard and confirms a take changes the answer once.\n- The take record and process continuity use the shared observable LRU\n  instead of hand-built copies of it.\n- The Swift sampler keeps one record of the tab's Accessibility window, read\n  by the notice filter, the keyboard reading and grid measurement alike.\n- The take seam's comment says what it carries and where it leads.\n"
         },
         {
           "sha": "cfdd3592f84cbec1aae35ef427c98e8a256dbc38",
