@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111119">
+  <title>Release rehearsal · cc-candybar Motion</title>
+  <link rel="stylesheet" href="./release.css">
+  <link rel="stylesheet" href="./hosts.css">
+</head>
+<body>
+  <header>
+    <strong><i aria-hidden="true"></i>cc-candybar</strong>
+    <span>Motion lab</span>
+    <a href="https://github.com/promptctl/cc-candybar/tree/main/packages/motion/example">View source ↗</a>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>Release rehearsal</h1>
+        <p>How far will <b>Checks</b> move when <b>Launch</b> hits it? Compare two layouts, then try the release in either one.</p>
+      </div>
+      <div class="settings">
+        <label for="speed">Gate speed <output id="speed-value" for="speed">0.4 m/s</output></label>
+        <input type="range" id="speed" min="0.1" max="1.2" step="0.1" value="0.4">
+        <label class="toggle"><input type="checkbox" id="record" checked> Record for Undo</label>
+      </div>
+    </div>
+    <div id="experiments"></div>
+    <template id="experiment">
+      <section>
+        <div class="live">
+          <div class="session">
+            <span class="number"></span>
+            <h2></h2>
+            <span class="activity">Starting</span>
+          </div>
+          <div class="stage"></div>
+          <div class="tools">
+            <output class="message" aria-live="polite"></output>
+            <button class="compare">Compare now</button>
+            <button class="restart">New run</button>
+          </div>
+        </div>
+        <div class="forecast">
+          <div class="caption">Checks travel <span>Next 250 ms</span></div>
+          <svg viewBox="0 0 320 74" aria-hidden="true" preserveAspectRatio="none">
+            <defs>
+              <pattern width="40" height="18" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 H 0 V 18" stroke="#3e3e52" fill="none" />
+              </pattern>
+            </defs>
+            <rect width="320" height="74" />
+            <path class="hit" />
+            <path class="wait" />
+          </svg>
+          <div class="legend">
+            <span>Launch <b class="peak">—</b></span>
+            <span>Wait <b class="baseline">—</b></span>
+          </div>
+        </div>
+      </section>
+    </template>
+    <div class="notes">
+      <article><strong>Change the run</strong>Click Checks to send a pulse or drag it by one end. Click Gate to move the stop. Both layouts share the gate speed.</article>
+      <article><strong>Undo the launch</strong>Launch becomes Undo, then Redo. Later pulses, drags and gate moves stay in the run. Changing recording resets both layouts.</article>
+      <article><strong>Read the forecast</strong>Compare now samples two futures from one instant. The chart shows horizontal travel from that instant. The controls stay live.</article>
+    </div>
+    <p id="error" role="alert"></p>
+    <noscript>Enable JavaScript to run the rehearsal.</noscript>
+  </main>
+  <script type="module" src="./release.js"></script>
+</body>
+</html>
