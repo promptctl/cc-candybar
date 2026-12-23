@@ -153,15 +153,25 @@ export function attachShell(
   terminal.onData((data) => {
     terminal.scrollToBottom();
     if (data === "\x03") {
-      interrupt();
-      prompt.clear();
+      // Ctrl+C stops a running turn and keeps the next message being
+      // drafted. With nothing running, it clears the draft.
+      if (busy) interrupt();
+      else prompt.clear();
       write("^C", "note");
     } else if (data === "\x0c") {
       queue += "\x1b[H\x1b[2J";
       paint();
-    } else if (!busy) {
+    } else {
+      // [LAW:no-silent-failure] The prompt stays live while Qwen works.
+      // A draft offered then is kept, with the reason it did not run.
       const command = prompt.input(data);
       if (command === undefined) return paint();
+      if (busy)
+        return write(
+          "Qwen is still working. Press Enter when it finishes, or Ctrl+C to stop it.",
+          "note",
+        );
+      prompt.accept();
       write("❯ " + command);
       if (!command.trim()) return;
       busy = true;

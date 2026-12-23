@@ -26,7 +26,9 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     const wide=await drawn(80),narrow=await drawn(36);
     let cols=80, rows=18, painted, resize, opening;
     const commands=[];
-    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},(_,initial)=>{
+    // A turn lasts until this settles.
+    let turn, interrupts=0;
+    const shell=attachShell(term,async text=>{commands.push(text);await turn},()=>{interrupts++},(_,initial)=>{
       opening=initial;
       return {cols,rows};
     },
@@ -222,6 +224,47 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(footer-1),"next lin!e");
       assert.equal(buffer.cursorX,cursorBeforeSwitch);
       assert.ok((await draw()).window);
+
+      // The prompt stays live while a turn runs. Enter keeps the next
+      // message and says why it did not run; Ctrl+C stops the turn and
+      // keeps it; once the turn ends, Enter runs it.
+      // The prompt row and the transcript row above it.
+      const prompted=(text,above)=>waitForFrame((_,first)=>row(first-1)===text && (above===undefined || row(first-2)===above));
+      let release;
+      turn=new Promise(resolve=>release=resolve);
+      const running=prompted("❯ ","❯ first");
+      term.input("\\x15");term.input("first");term.input("\\r");
+      await running;
+      assert.equal(commands.at(-1),"first");
+      const drafted=prompted("❯ second");
+      term.input("second");
+      await drafted;
+      const kept=waitForFrame((_,first)=>row(first-1)==="❯ second" && all().includes("Qwen is still work"));
+      term.input("\\r");
+      await kept;
+      assert.equal(commands.at(-1),"first");
+      const stopped=prompted("❯ second","^C");
+      term.input("\\x03");
+      await stopped;
+      assert.equal(interrupts,1);
+      release();
+      await turn;
+      // The shell ends the turn when the run's promise chain settles,
+      // which a macrotask follows.
+      await new Promise(resolve=>setImmediate(resolve));
+      const ran=prompted("❯ ","❯ second");
+      term.input("\\r");
+      await ran;
+      assert.equal(commands.at(-1),"second");
+      await new Promise(resolve=>setImmediate(resolve));
+      // With nothing running, Ctrl+C clears the draft and stops nothing.
+      const typed=prompted("❯ third");
+      term.input("third");
+      await typed;
+      const cleared=prompted("❯ ","^C");
+      term.input("\\x03");
+      await cleared;
+      assert.equal(interrupts,1);
     } finally {
       shell.close();
     }
