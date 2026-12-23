@@ -1,3 +1,9 @@
+## [1.337.2](https://github.com/promptctl/cc-candybar/compare/v1.337.1...v1.337.2) (2026-12-23)
+
+### Bug Fixes
+
+* **site:** end a repeating Qwen turn, report a lost GPU device, keep the prompt live ([#1275](https://github.com/promptctl/cc-candybar/issues/1275)) ([3ca3879](https://github.com/promptctl/cc-candybar/commit/3ca38797cf173460e5ed1f706090c76c17432a9f))
+
 ## [1.337.1](https://github.com/promptctl/cc-candybar/compare/v1.337.0...v1.337.1) (2026-12-23)
 
 ### Bug Fixes
