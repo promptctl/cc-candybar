@@ -51,6 +51,7 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
 import type { TmuxHint } from "../../src/tmux-hint";
+import type { Took } from "../../src/daemon/statusline-takes";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
@@ -194,8 +195,8 @@ function scripted(
 interface Meets {
   // The request answered, where a case's is not the frame-encoded one.
   readonly request?: typeof REQ;
-  // Hears the rows of an answer its client took, and the pane they print in.
-  readonly took?: (pane: TmuxHint, rows: number) => void;
+  // Hears the answer its client took: whose it was, and where it prints.
+  readonly took?: (took: Took) => void;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.
@@ -296,12 +297,20 @@ const TWO_ROWS = ["menu", "bar"].map((text) => ({
 }));
 
 // How the answer fared, and what the host hears of its rows.
+const CLAUDE_PID = 4242;
 test.each([
-  ["took", TAKEN, [[PANE, 2]]],
-  ["never took", hungUpBefore("the client left"), []],
+  [
+    "took",
+    CLAUDE_PID,
+    TAKEN,
+    [[{ pid: CLAUDE_PID, session: REQ.sighting.sessionId, pane: PANE, rows: 2 }]],
+  ],
+  ["never took", CLAUDE_PID, hungUpBefore("the client left"), []],
+  // No process to bind the rows to, so no take.
+  ["took, from a process it cannot name,", undefined, TAKEN, []],
 ] as const)(
   "of an ANSI answer Claude's statusline in a tmux pane %s, the host hears the rows only once it is taken",
-  async (_what, delivery, told) => {
+  async (_what, pid, delivery, told) => {
     const took = jest.fn();
     const { renderer } = scripted(output([present(1)]));
     const made = await answer(KNOWN, renderer, [], [], undefined, {
@@ -309,6 +318,7 @@ test.each([
         ...REQ,
         encoding: "ansi",
         hints: { ...REQ.hints, tmux: PANE },
+        sighting: { ...REQ.sighting, pid },
       },
       publish: () => ({ ...FRAME, rows: TWO_ROWS }),
       took,

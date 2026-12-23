@@ -15,8 +15,7 @@ function followers() {
   const geometries = new Map<string, ServerGeometry>();
   const panels = new Map<string, ServerRead["panels"]>();
   const log = jest.fn(),
-    configure = jest.fn(),
-    readEarly = jest.fn();
+    configure = jest.fn();
   const windows = new WindowFollowers(
     log,
     true,
@@ -24,7 +23,6 @@ function followers() {
       geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,
       panels: (socket) => panels.get(socket) ?? null,
-      readEarly,
     },
     configure,
   );
@@ -46,7 +44,6 @@ function followers() {
     geometries,
     log,
     configure,
-    readEarly,
     observe,
   };
 }
@@ -99,52 +96,6 @@ test("a session's panel asks for its rows before it shows, and no longer once it
   // Declared again, it starts from no measurement.
   windows.declare(new Map([[a, follow]]));
   expect(windows.rows(a)).toBe(0);
-  windows.declare(new Map());
-  windows.close();
-});
-
-test("an answer Claude took, of another height than its last in a followed pane, reads that pane's server early once", () => {
-  const { windows, readEarly } = followers();
-  const a = sessionIdOf("a");
-  const pane = { socket: "/tmp/tmux", pane: "%7", server: 7, truecolor: null };
-  const follow = { target: { kind: "pane", hint: pane } } as const;
-  // No follower stands on the pane, so no panel waits on its rows.
-  windows.statuslineTaken(pane, 1);
-  expect(readEarly).not.toHaveBeenCalled();
-  windows.declare(new Map([[a, follow]]));
-  // The first answer taken under a panel: where its rows stand is unread.
-  windows.statuslineTaken(pane, 1);
-  expect(readEarly.mock.calls).toEqual([
-    [pane.socket, 'sid="a" pane=%7 rows=1 was=-'],
-  ]);
-  // The same height moves nothing, however many answers carry it and
-  // whatever a read found of them.
-  windows.statuslineTaken(pane, 1);
-  windows.statuslineTaken(pane, 1);
-  expect(readEarly).toHaveBeenCalledTimes(1);
-  // A menu opens, and the footer grows.
-  windows.statuslineTaken(pane, 14);
-  expect(readEarly.mock.calls[1]).toEqual([
-    pane.socket,
-    'sid="a" pane=%7 rows=14 was=1',
-  ]);
-  // Another pane there, the same pane id on another server, and the server
-  // that replaced this one are none of them the followed pane.
-  windows.statuslineTaken({ ...pane, pane: "%8" }, 5);
-  windows.statuslineTaken({ ...pane, socket: "/tmp/other" }, 5);
-  windows.statuslineTaken({ ...pane, server: 8 }, 5);
-  expect(readEarly).toHaveBeenCalledTimes(2);
-  // A retiring follower's panel is leaving the pane.
-  windows.declare(new Map());
-  windows.statuslineTaken(pane, 5);
-  expect(readEarly).toHaveBeenCalledTimes(2);
-  // The follower that replaces it has heard of no answer there.
-  windows.declare(new Map([[a, follow]]));
-  windows.statuslineTaken(pane, 14);
-  expect(readEarly.mock.calls[2]).toEqual([
-    pane.socket,
-    'sid="a" pane=%7 rows=14 was=-',
-  ]);
   windows.declare(new Map());
   windows.close();
 });

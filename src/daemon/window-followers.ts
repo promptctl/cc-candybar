@@ -57,7 +57,6 @@ interface Following {
   // A cached view can predate a split. Only the disappearance of a pane
   // we have actually seen closes it.
   source: "waiting" | "live" | "closed";
-  takenRows: number | null;
 }
 
 // [LAW:one-source-of-truth] Whether a panel's rows stay reserved, for every
@@ -100,7 +99,7 @@ export class WindowFollowers {
     // there.
     private readonly servers: Pick<
       PaneVisibility,
-      "view" | "geometry" | "panels" | "readEarly"
+      "view" | "geometry" | "panels"
     >,
     private readonly configure: (
       session: SessionId,
@@ -279,31 +278,6 @@ export class WindowFollowers {
     ]);
   }
 
-  // Claude's statusline in `pane` took an answer `rows` rows tall. An answer of
-  // another height than the last moves the rows a panel there stands on, which
-  // tmux reports up to a second later, so the pane's server is read early for it.
-  // [LAW:dataflow-not-control-flow] exception: the early read is an effect, and
-  // it runs once for a change of height, never for each answer. The rows a read
-  // finds can go on differing from the answer's for as long as the pane hides
-  // them, in copy mode or scrolled away, so a read for each answer would find
-  // them no sooner than the subscription does.
-  statuslineTaken(pane: TmuxHint, rows: number): void {
-    const key = paneKey(pane);
-    for (const [session, follower] of this.active) {
-      if (
-        follower.source === "closed" ||
-        paneKey(follower.pane) !== key ||
-        follower.takenRows === rows
-      )
-        continue;
-      this.servers.readEarly(
-        pane.socket,
-        `sid=${JSON.stringify(session)} pane=${pane.pane} rows=${rows} was=${follower.takenRows ?? "-"}`,
-      );
-      follower.takenRows = rows;
-    }
-  }
-
   // Only the session itself can reclaim a closed pane after a process
   // returns. A new process in the same pane can belong to someone else.
   heardFrom(session: SessionId, pane: TmuxHint) {
@@ -316,7 +290,6 @@ export class WindowFollowers {
     const view = this.servers.view(pane.socket);
     if (!view || !runsProcess(view, pane)) return;
     follower.source = "live";
-    follower.takenRows = null;
     this.present(session, "measuring", "Claude's pane runs again");
     this.place(session, follower);
   }
@@ -365,7 +338,6 @@ export class WindowFollowers {
             ),
           logPrinted: changeLogger(this.log),
           source: "waiting",
-          takenRows: null,
           sent: prior?.sent,
         };
         this.active.set(session, follower);

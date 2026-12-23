@@ -54,7 +54,14 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
   writeFileSync(bar, BAR);
   // Claude's statusline request, as it names the model the session runs, and
   // as it names another, whose payload hides the bar's lower rows.
-  const opus = renderBody(sid, projectDir, { tmux: pane }, configFlag(bar));
+  // The client names the Claude process that ran it, which the take binds the
+  // pane's rows to.
+  const opus = renderBody(
+    sid,
+    projectDir,
+    { tmux: pane, parentPid: 4242 },
+    configFlag(bar),
+  );
   const haiku: RenderAsk = {
     ...opus,
     hookData: {
@@ -119,7 +126,7 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
 
     expect(rowsOf(first)).toHaveLength(3);
     expect(readEarly).toHaveBeenCalledTimes(1);
-    await logged(isolated.env, `early read asked read=1 sid=${JSON.stringify(sid)} pane=%7 rows=3 was=-`);
+    await logged(isolated.env, `early read asked read=1 pid=4242 sid=${JSON.stringify(sid)} pane=%7 rows=3 was=-`);
     expect(earlyReads(isolated.env)).toHaveLength(1);
 
     // An answer of the height last read asks for no read: the rows a read finds
@@ -134,7 +141,7 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
     const third = await statuslineTaken(haiku);
     expect(rowsOf(third)).toHaveLength(1);
     expect(readEarly).toHaveBeenCalledTimes(2);
-    await logged(isolated.env, `early read asked read=1 sid=${JSON.stringify(sid)} pane=%7 rows=1 was=3`);
+    await logged(isolated.env, `early read asked read=1 pid=4242 sid=${JSON.stringify(sid)} pane=%7 rows=1 was=3`);
     expect(earlyReads(isolated.env)).toHaveLength(2);
   } finally {
     await daemon.stop();

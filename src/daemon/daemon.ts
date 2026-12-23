@@ -178,6 +178,7 @@ import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { gitAt } from "./readings.js";
 import { checkoutObservations } from "./checkout-observations.js";
+import { StatuslineTakes } from "./statusline-takes.js";
 import type { CheckoutReads } from "../utils/git-root.js";
 import {
   RewriteRecovery,
@@ -1115,6 +1116,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         link.configure(session, command);
       }
     },
+  );
+  const statuslineTakes = new StatuslineTakes((socket, why) =>
+    paneVisibility.readEarly(socket, why),
   );
   // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
   // ones window followers lay out on among them, are observed whatever
@@ -2138,8 +2142,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    statuslineTaken: (pane, rows) =>
-      windowFollowers.statuslineTaken(pane, rows),
+    statuslineTaken: (took) => statuslineTakes.took(took),
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
