@@ -1,53 +1,80 @@
 <!doctype html>
 <html lang="en">
-<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
+<head><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/release.html">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fbf9f3">
-  <link rel="icon" href="./icon.svg">
-  <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=bb8c1cb1d54f">
-<title>Motion playground · cc-candybar</title><link rel="stylesheet" href="./motion-style.css?v=bb8c1cb1d54f">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111119">
+  <title>Release rehearsal · cc-candybar Motion</title>
+  <link rel="stylesheet" href="./release.css?v=78131ca7e108">
+  <link rel="stylesheet" href="./hosts.css?v=78131ca7e108">
 </head>
 <body>
-<a class="skip" href="#demo">Skip to main content</a>
-<svg hidden xmlns="http://www.w3.org/2000/svg">
-  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
-  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-</svg>
-<header class="wrap top">
-  <a class="brand" href="./"><img width="39" height="39" src="./icon.svg" alt="">cc-candybar</a>
-  <nav aria-label="Main">
-    <a href="./#demo">Live demo</a><a href="./#recipes">Recipes</a><a href="./?recipe=builder#demo" data-builder>Bar builder</a><a href="./docs/index.html">Docs</a>
-  </nav>
-  <a class="github" href="https://github.com/promptctl/cc-candybar">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.1 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.6 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#out"/></svg>
-  </a>
-</header>
-<main class="wrap motion" id="demo">
-  <h1>Motion playground</h1>
-  <p>Fitting the bar…</p>
-</main>
-<script type="module">
-  import { boot } from "./motion-player.js?v=bb8c1cb1d54f";
-  const host = document.getElementById("demo");
-  Promise.all([import("./transport.js?v=bb8c1cb1d54f"), fetch("./examples.json?v=bb8c1cb1d54f").then(r => r.json())])
-    .then(([{guide}, examples]) => boot(host, guide, examples))
-    .catch(error => { host.textContent = "Could not open the playground. " + error.message; });
-</script>
-
-<footer class="wrap"><a class="brand" href="./"><img width="32" height="32" src="./icon.svg" alt="">cc-candybar</a>
-  <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
-  <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
-  <a href="https://github.com/promptctl/cc-candybar">GitHub ↗</a>
-  <a href="#top">Back to top ↑</a>
-</footer>
-<div role="status" id="notice"></div>
+  <header>
+    <strong><i aria-hidden="true"></i>cc-candybar</strong>
+    <span>Motion lab</span>
+    <a href="https://github.com/promptctl/cc-candybar/tree/main/packages/motion/example">View source ↗</a>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>Release rehearsal</h1>
+        <p>How far will <b>Checks</b> move when <b>Launch</b> hits it? Compare two layouts, then try the release in either one.</p>
+      </div>
+      <div class="settings">
+        <label for="speed">Gate speed <output id="speed-value" for="speed">0.4 m/s</output></label>
+        <input type="range" id="speed" min="0.1" max="1.2" step="0.1" value="0.4">
+        <label class="toggle"><input type="checkbox" id="record" checked> Record for Undo</label>
+      </div>
+    </div>
+    <div id="experiments"></div>
+    <template id="experiment">
+      <section>
+        <div class="live">
+          <div class="session">
+            <span class="number"></span>
+            <h2></h2>
+            <span class="activity">Starting</span>
+          </div>
+          <div class="stage"></div>
+          <div class="tools">
+            <output class="message" aria-live="polite"></output>
+            <button class="compare">Compare now</button>
+            <button class="restart">New run</button>
+          </div>
+        </div>
+        <div class="forecast">
+          <div class="caption">Checks travel <span>Next 250 ms</span></div>
+          <svg viewBox="0 0 320 74" aria-hidden="true" preserveAspectRatio="none">
+            <defs>
+              <pattern width="40" height="18" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 H 0 V 18" stroke="#3e3e52" fill="none" />
+              </pattern>
+            </defs>
+            <rect width="320" height="74" />
+            <path class="hit" />
+            <path class="wait" />
+          </svg>
+          <div class="legend">
+            <span>Launch <b class="peak">—</b></span>
+            <span>Wait <b class="baseline">—</b></span>
+          </div>
+        </div>
+      </section>
+    </template>
+    <div class="notes">
+      <article><strong>Change the run</strong>Click Checks to send a pulse or drag it by one end. Click Gate to move the stop. Both layouts share the gate speed.</article>
+      <article><strong>Undo the launch</strong>Launch becomes Undo, then Redo. Later pulses, drags and gate moves stay in the run. Changing recording resets both layouts.</article>
+      <article><strong>Read the forecast</strong>Compare now samples two futures from one instant. The chart shows horizontal travel from that instant. The controls stay live.</article>
+    </div>
+    <p id="error" role="alert"></p>
+    <noscript>Enable JavaScript to run the rehearsal.</noscript>
+  </main>
+  <script type="module" src="./release.js?v=78131ca7e108"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   var MANIFEST_URL = "../versions.json";
   var INDEX_URL = "../_versions/";
-  var CURRENT = "pr-1263";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
