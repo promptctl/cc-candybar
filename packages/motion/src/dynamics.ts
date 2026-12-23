@@ -523,6 +523,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
   private lastMs = 0;
+  private pendingMs = 0;
   private remainder = 0;
   private untilTick = dt;
   private simulated = 0;
@@ -574,6 +575,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     };
     const { drives, grabs, materials, solids } = this.claims;
     const { lastMs, remainder, untilTick, simulated, omitted, pauses } = this;
+    const pendingMs = this.pendingMs + (at - lastMs);
     return Object.freeze({
       open(now = at) {
         const next = new Dynamics<K, S>(saved);
@@ -581,15 +583,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.claims = { drives, grabs, materials, solids };
           // Saving between display turns leaves the whole unsampled
           // interval under one catch-up limit, even after a long restore.
-          const offset = now - at;
-          next.lastMs = lastMs + offset;
+          next.lastMs = now;
+          next.pendingMs = pendingMs;
           next.remainder = remainder;
           next.untilTick = untilTick;
           next.simulated = simulated;
           next.omitted = omitted;
           next.pauses = pauses;
-          for (const [key, entry] of entries)
-            next.reconnect(key, entry, offset);
+          for (const [key, entry] of entries) next.reconnect(key, entry, at);
           return next;
         } catch (error) {
           next.dispose();
@@ -733,7 +734,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
   elapse(nowMs: number) {
-    const elapsed = (nowMs - this.lastMs) / 1000;
+    const elapsed = (this.pendingMs + (nowMs - this.lastMs)) / 1000;
+    this.pendingMs = 0;
     this.lastMs = nowMs;
     if (this.moving) {
       const admitted = this.suspended ? 0 : Math.min(elapsed, maxElapsed);
@@ -809,7 +811,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.untilTick = dt;
   }
 
-  private reconnect(key: K, saved: Entry<S, SavedPortion>, offset: number) {
+  private reconnect(key: K, saved: Entry<S, SavedPortion>, at: number) {
     if (saved.status === "unmeasured") {
       this.entries.set(key, saved);
       return;
@@ -817,8 +819,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // [LAW:no-ambient-temporal-coupling] A stored instant does not
     // consume any of a coasting support's remaining lifetime.
     const entry =
-      saved.status === "retiring"
-        ? { ...saved, portions: [], expires: saved.expires + offset }
+      saved.status === "retiring" && at !== this.lastMs
+        ? {
+            ...saved,
+            portions: [],
+            expires: this.lastMs + (saved.expires - at),
+          }
         : { ...saved, portions: [] };
     this.entries.set(key, entry);
     this.install(key, entry, saved.portions);

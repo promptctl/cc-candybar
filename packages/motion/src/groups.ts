@@ -5,7 +5,7 @@ import {
   type Reading,
   type Stop,
 } from "./contract.js";
-import { connect, type Stream } from "./events.js";
+import type { Stream } from "./events.js";
 import {
   resolve,
   type Claims,
@@ -155,10 +155,10 @@ export function groups<K>(host: Host<K>): Groups<K> {
   // Updating the slots runs no application code or subscription cleanup.
   function adopt(next: Roster<K>) {
     const { kicks } = next.claims;
-    for (const source of active.claims.kicks.keys())
-      if (!kicks.has(source)) source[connect](world, null);
-    for (const [source, keys] of kicks)
-      source[connect](world, (value) => deliver(source, keys, value));
+    for (const route of active.claims.kicks.keys())
+      if (!kicks.has(route)) route(world, null);
+    for (const [route, { source, keys }] of kicks)
+      route(world, (value) => deliver(source, keys, value));
     active = next;
   }
 

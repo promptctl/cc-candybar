@@ -110,6 +110,18 @@ test("equal kick registrations recover after a bad occurrence and stop independe
   expect(w.faults).toHaveLength(2);
 });
 
+test("the emitting and read-only handles deliver to both targets through the same route", () => {
+  const source = events<Impulse>();
+  const { emit, ...feed } = source;
+  const peer = world();
+  peer.use(follow("job"), follow("stop"), kick("job", source), kick("stop", feed));
+  peer.fit(100);
+  emit(impulse(peer.sample(0).job.mass, 0));
+  const { job, stop } = peer.sample(0);
+  expect(job.velocity[0]).toBeCloseTo(1, 6);
+  expect(stop.velocity[0]).toBeCloseTo(1, 6);
+});
+
 test("retargeting a peer during delivery affects the nested kick and preserves the original kicks", () => {
   const source = events<Impulse>(), switched = signal(false);
   const first = world(([x]) => {
