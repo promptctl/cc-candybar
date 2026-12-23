@@ -1335,8 +1335,10 @@ function hiddenDeadline(device: Device) {
 
 // [LAW:behavior-not-structure] A press on a physical cut names one piece,
 // and its action and grip both belong to that piece. At a cut on a cell
-// boundary the right piece owns its leftmost cell. Once it moves away, the
-// left piece's exposed edge belongs to the left piece's own last cell.
+// boundary the right piece owns its leftmost cell and the left piece its
+// last, including its edge exposed once the right piece moves away. At
+// 7.8 px the ray meets the right piece where its crossing reads
+// 54.599999999999994 px, short of the 54.6 px cell boundary.
 async function cutEdge(device: Device) {
   for (const cellWidth of [10, 7.8]) {
     const name = cellWidth + " px cells";
@@ -1359,14 +1361,15 @@ async function cutEdge(device: Device) {
       action: (_, _row, column) => ({ generation: 1, activate: () => void cells.push(column) }),
     });
     clock.turn(0);
-    const boundary = local(root, Math.fround(0.7 * 10 * cellWidth), 10);
+    const edge = local(root, Math.fround(0.7 * 10 * cellWidth), 10);
     const rest = frame(world).pieces.map((p) => p.centre[1]);
     check(rest.length === 2, name + ": expected two pieces");
 
-    const press = await hold(clock, boundary);
+    // A click moves nothing, so the pull that follows meets the same face.
+    const press = await hold(clock, edge);
     await press.release();
     check(cells.join() === "7", name + ": the right piece's press activated cell " + cells);
-    const pull = await hold(clock, boundary);
+    const pull = await hold(clock, edge);
     await pull.move(0, 8);
     await pull.move(0, 8);
     const pulled = frame(world).pieces.map((p) => p.centre[1]);
@@ -1379,7 +1382,7 @@ async function cutEdge(device: Device) {
     clock.turn(12);
     check(frame(world).pieces[1]!.centre[1] > 0.03, name + ": the right piece stayed in view");
     cells.length = 0;
-    const exposed = await hold(clock, boundary);
+    const exposed = await hold(clock, edge);
     await exposed.release();
     check(cells.join() === "6", name + ": the left piece's exposed edge activated cell " + cells);
     world.dispose();

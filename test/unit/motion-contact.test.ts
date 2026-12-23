@@ -353,6 +353,22 @@ test.each([0, 5, 10, 15, 20])("a pin retimed between whole microseconds arrives 
   expect(trip(149).velocity[0]).toBeCloseTo(0.4, 6);
 });
 
+test("a checkpoint between whole microseconds carries the retimed trip to its arrival", () => {
+  const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+  const world = mounted({ a: box(20) }, elastic, hold("a", { speed: 0.4 }));
+  world.fit(0, fit({ a: box(100) }));
+  world.configure(85.005, pin(0.8));
+  world.configure(135.005, pin(0.4));
+  world.sample(140.0025, "explicit");
+  const restored = world.capture().open(1140.0025);
+  atTestEnd("the restored solver", () => restored.dispose());
+  for (const [now, later] of [[149, 1149], [150, 1150]] as const) {
+    const live = world.sample(now, "explicit").observation;
+    expect(restored.sample(later, "explicit").observation).toEqual(live);
+  }
+  expect(world.sample(150).observation.pieces[0]!.velocity[0]).toBe(0);
+});
+
 // [LAW:behavior-not-structure] Leaving the layout ends a pin the way a
 // release does. Only static material leaves with its placement.
 test.each([

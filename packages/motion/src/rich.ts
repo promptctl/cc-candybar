@@ -107,6 +107,15 @@ function inscribe(
     throw new MotionError("Glyph advances do not match the fitted cells");
 }
 
+// [LAW:one-source-of-truth] A cut is a fraction of the sheet's width. It
+// lies on the boundary before column k exactly when k / columns is that
+// same fraction, even where fraction × columns rounds off k. Otherwise it
+// passes through a cell, and each piece holds part of that cell.
+function inCells(fraction: number, columns: number) {
+  const k = Math.round(fraction * columns);
+  return k / columns === fraction ? k : fraction * columns;
+}
+
 /** The body cells a face carries: its terminal row and sheet columns. */
 interface Carried {
   readonly row: number;
@@ -294,14 +303,13 @@ function sheet<K extends string>(
     triangles,
     source: key,
     generation,
-    // [LAW:one-source-of-truth] A cut is a fraction of the sheet's width,
-    // so in cells it lies at that fraction of the columns. Each piece keeps
-    // the cells on its own side of that one number, whatever its pixels say.
+    // [LAW:one-source-of-truth] Each piece keeps the cells on its own side
+    // of its cuts, whatever the pixels at the cut say.
     actionAt({ at: [x], face, piece: [a, b] }) {
       const cells = carried[face];
       if (!cells) return null;
-      const first = Math.max(cells.from, Math.floor(a * columns));
-      const last = Math.min(cells.to, Math.ceil(b * columns)) - 1;
+      const first = Math.max(cells.from, Math.floor(inCells(a, columns)));
+      const last = Math.min(cells.to, Math.ceil(inCells(b, columns))) - 1;
       const column = Math.min(Math.max(Math.floor(x / cw), first), last);
       return actions.get(cells.row)?.get(left + column) ?? null;
     },
