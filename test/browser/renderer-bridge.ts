@@ -88,9 +88,11 @@ const refusal = (run: Promise<unknown>) =>
     (error: unknown) => String(error),
   );
 
-// A, B and A again, each visit after the last one was hidden.
+// A, B, A and B again. The switch to B follows A's hide. The switch back to A
+// arrives before B's hide, as it can when B lets go of native's display or is
+// lost: native has already emptied the display, so A's return ends B's visit.
 async function switches() {
-  const { state, open, disposed, ready } = display();
+  const { state, open, opened, disposed, ready } = display();
   const first = state("A", "covered");
   await ready();
   await first;
@@ -100,14 +102,24 @@ async function switches() {
   await ready();
   await second;
   const afterB = open();
-  // Native hides the old session before the new one returns, so a second
-  // document is a broken order.
-  const overlap = await refusal(state("A", "covered"));
-  await state("B", "hidden");
+  opened[1]!.document.body.scrollTop = 5;
   const third = state("A", "covered");
   await ready();
   await third;
-  return { afterA, afterB, overlap, afterReturn: open(), disposed };
+  const afterReturn = open();
+  await state("B", "hidden");
+  const afterLateHide = open();
+  const fourth = state("B", "covered");
+  await ready();
+  await fourth;
+  return {
+    afterA,
+    afterB,
+    afterReturn,
+    afterLateHide,
+    scrollTop: opened[3]!.document.body.scrollTop,
+    disposed,
+  };
 }
 
 // A visit hidden while it waits for its first picture, whose wait then fails

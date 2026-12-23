@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import WebKit
 
 func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
     if !condition() { fputs("\(explanation)\n", stderr); exit(1) }
@@ -75,6 +76,62 @@ do {
     _ = handBack.claim(a)
     _ = handBack.claim(b)
     expect(handBack.release(b) && handBack.holder === a, "A release hands the display to the newest session still asking")
+}
+
+// [LAW:no-ambient-temporal-coupling] Every change of holder empties the window
+// before any session hears of it, so no session is told it holds the display
+// while another's picture or document is still in it.
+do {
+    final class Log { var lines: [String] = [] }
+    final class Session: DisplayClaimant {
+        let name: String, log: Log
+        init(_ name: String, _ log: Log) { self.name = name; self.log = log }
+        func state(_ report: PanelPresence) { log.lines.append(name + ": " + report.message.reason) }
+        func realign() { log.lines.append(name + " realigns") }
+    }
+    // A window that records what the display does to it, and holds no document.
+    final class Window: DisplayWindow {
+        let log: Log
+        init(_ log: Log) { self.log = log }
+        var document: WKWebView? { nil }
+        func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+                   fit: PanelFit) {
+            log.lines.append("placed " + ((claimant as? Session)?.name ?? "a stranger"))
+        }
+        func hide() { log.lines.append("hidden") }
+        func fill(_ configuration: WKWebViewConfiguration) -> WKWebView { preconditionFailure("This window opens no document") }
+        func acceptInput() { log.lines.append("takes clicks") }
+        func empty() { log.lines.append("emptied") }
+    }
+    func run(_ steps: (PanelDisplay, Session, Session) -> Void) -> [String] {
+        let log = Log()
+        let display = PanelDisplay(Window(log))
+        steps(display, Session("A", log), Session("B", log))
+        return log.lines
+    }
+    let fit = PanelFit { _, _ in }
+    func ask(_ display: PanelDisplay, _ session: Session) {
+        display.place(session, frame: .zero, terminal: 1, area: .zero, cell: CGSize(width: 8, height: 16), fit: fit)
+    }
+    let held = PanelDisplay.heldElsewhere
+    let handBack = run { display, a, b in
+        ask(display, a)
+        ask(display, b)
+        ask(display, a)
+        display.release(b)
+        display.release(a)
+    }
+    expect(handBack == ["placed A", "hidden", "emptied", "A: " + held, "placed B", "A: " + held,
+                        "hidden", "emptied", "A realigns", "hidden", "emptied"],
+           "A new ask empties the window before the old holder hears it is hidden, and a release empties it before handing it back: \(handBack)")
+    let lateHide = run { display, a, b in
+        ask(display, a)
+        ask(display, b)
+        display.release(a)
+        display.release(b)
+    }
+    expect(lateHide == ["placed A", "hidden", "emptied", "A: " + held, "placed B", "hidden", "emptied"],
+           "A displaced session's late release touches nothing, and the holder's release hands the display to nobody: \(lateHide)")
 }
 
 // Exercise the benchmark's display gate without opening a window.

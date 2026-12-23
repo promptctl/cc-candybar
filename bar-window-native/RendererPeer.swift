@@ -54,7 +54,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private let web: WKWebView
     // [LAW:one-source-of-truth] One window shows every session's bar, one
     // session at a time, however many sessions the renderer serves.
-    private let display = PanelDisplay()
+    private let display = PanelDisplay(PanelWindow())
     private var terminal: TerminalRenderer?
     private var opening: (panel: RelatedPanel, token: UUID)?
     private var waiting = [(panel: RelatedPanel, token: UUID, message: WindowWire, drawn: () -> Void)]()
@@ -181,7 +181,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             waiting.append((panel, token, message(.covered), drawn))
             openNext()
         case .ready:
-            guard let child = panel.web else { return }
+            // [LAW:no-silent-failure] Ready follows the session's own drawing,
+            // which only a document in the display can make.
+            guard let child = panel.web else { return lost(source, "The bar was ready with no document in the display") }
             deliver(message(.ready), onError: { self.lost(source, $0) }) { self.display.acceptsInput(child) }
             panel.ready = true
         case .obscured, .hidden, .unavailable:

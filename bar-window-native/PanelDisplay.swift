@@ -20,6 +20,23 @@ protocol BarSurface: AnyObject {
     func document(for claimant: DisplayClaimant) -> WKWebView?
 }
 
+// [LAW:effects-at-boundaries] The window a shared display hands between
+// sessions, as the display drives it. Which session it shows is decided above.
+protocol DisplayWindow: AnyObject {
+    var document: WKWebView? { get }
+    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+               fit: PanelFit)
+    func hide()
+    func fill(_ configuration: WKWebViewConfiguration) -> WKWebView
+    func acceptInput()
+    func empty()
+#if DIRECT_PANEL_TEST
+    func directPanelTestMove(_ frame: NSRect)
+    var directPanelTestFacts: [String: Any] { get }
+    func directPanelTestHit(_ screen: NSPoint) -> (web: WKWebView, point: NSPoint)?
+#endif
+}
+
 // [LAW:types-are-the-program] Who the one display shows: the newest placement
 // still asking for it. Asking again keeps a placement's place, so only a new
 // ask displaces the holder, and a release hands the display back to the
@@ -47,7 +64,7 @@ struct DisplayClaims {
 
 // [LAW:single-enforcer] A native window a bar is drawn in. Only it moves,
 // stacks and fills its panel.
-final class PanelWindow: BarSurface {
+final class PanelWindow: BarSurface, DisplayWindow {
     private let panel: NSPanel
     private lazy var stacking = PanelStacking(panel)
 #if DIRECT_PANEL_TEST
@@ -144,8 +161,10 @@ final class PanelWindow: BarSurface {
 // fills it, so a switch can never show one session's picture at another's
 // rows or let it take a click.
 final class PanelDisplay: BarSurface {
-    private let window = PanelWindow()
+    private let window: DisplayWindow
     private var claims = DisplayClaims()
+
+    init(_ window: DisplayWindow) { self.window = window }
 
     static let heldElsewhere = "Another session's bar holds the display"
 
@@ -172,8 +191,8 @@ final class PanelDisplay: BarSurface {
     // [LAW:no-ambient-temporal-coupling] Every change of holder goes through
     // here before the next holder can be placed or asked to draw: the old
     // picture leaves the screen, its document leaves the window, and the
-    // window stops taking clicks. The page then hears the old session hidden
-    // before the new one returns.
+    // window stops taking clicks. So a return always finds the window empty
+    // of every other session, whenever the old session's hide arrives.
     private func vacate() {
         window.hide()
         window.empty()

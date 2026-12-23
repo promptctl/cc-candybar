@@ -53,8 +53,10 @@ interface Shown {
 export class RendererBridge {
   private renderer?: RendererPage;
   private readonly panels = new Map<string, Attachment>();
-  // [LAW:types-are-the-program] Native has one display, so the page shows at
-  // most one document. Native hides the old session before the new one returns.
+  // [LAW:single-enforcer] Native has one display, so the page shows at most
+  // one document. Native alone decides which session holds it, and empties it
+  // before any other session returns, so a return ends whatever visit the page
+  // was showing. The old session's hide can arrive after that return.
   private shown?: Shown;
 
   get bound(): boolean {
@@ -84,12 +86,20 @@ export class RendererBridge {
     }
   }
 
+  // A visit ends: the session's next visit returns to its scroll offset, and
+  // its height is measured without a document until then.
+  private leave(shown: Shown): void {
+    const { panel } = shown;
+    panel.scrollTop ??= shown.child.document.body.scrollTop;
+    this.close(panel);
+    if (!panel.rows) this.measure(panel);
+  }
+
   private async open(
     panel: Attachment,
     state: Extract<PanelUpdate, { kind: "panelState" }>,
   ) {
-    if (this.shown)
-      throw new Error("The display still shows another panel's document");
+    if (this.shown) this.leave(this.shown);
     const child = window.open("about:blank", "_blank");
     if (!child) throw new Error("WebKit refused the related window");
     panel.stopMeasuring();
@@ -166,11 +176,7 @@ export class RendererBridge {
     }
     if (message.kind === "panelState") {
       if (message.state === "hidden" || message.state === "unavailable") {
-        if (shown) {
-          panel.scrollTop ??= shown.child.document.body.scrollTop;
-          this.close(panel);
-          if (!panel.rows) this.measure(panel);
-        }
+        if (shown) this.leave(shown);
         return;
       }
       if (!shown && message.state === "covered")
