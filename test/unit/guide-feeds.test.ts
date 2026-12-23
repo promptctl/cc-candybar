@@ -285,14 +285,50 @@ test("passing checks still allow a second edit for an unmet part of the request"
 
 test("a stuck model leaves a visible limit and the failed attempts available for a follow-up", async () => {
   const { run, files, output, events } = fixture("EDIT");
+  let attempt = 990;
   const notes = await run("Fix it", async (request) =>
-    answer(request.grammar ? "EDIT 999-999" : "Could not edit."),
+    answer(request.grammar ? `EDIT ${++attempt}-${attempt}` : "Could not edit."),
   );
   expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(12);
   expect(output).toContainEqual(expect.stringContaining("limit of 12 actions"));
   expect(notes).toContain("Invalid line range");
   expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
   expect(files).toEqual([]);
+});
+
+test("a repeated failure ends the turn with an answer instead of spending the remaining steps", async () => {
+  const { run, files, output, events } = fixture("EDIT");
+  const notes = await run("Fix it", async (request) =>
+    answer(request.grammar ? "EDIT 999-999" : "Could not edit."),
+  );
+  expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(2);
+  expect(output).not.toContainEqual(expect.stringContaining("limit of"));
+  expect(notes).toContain("Qwen › Could not edit.");
+  expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
+  expect(files).toEqual([]);
+});
+
+test("a follow-up edit that keeps returning the saved file ends the turn once it repeats", async () => {
+  const { run, session, files, output, events } = fixture("EDIT");
+  session.savePage = (html: string): Outcome => {
+    if (html === session.source) return { state: "returned", result: "Qwen returned the same file. No changes." };
+    files.push(html);
+    return { state: "returned", result: "Saved" };
+  };
+  let documents = 0;
+  const notes = await run("/edit Point the link at /tickets", async (request) => {
+    if (request.document) {
+      documents++;
+      return answer("<main><a href='/tickets'>Tickets</a></main>");
+    }
+    return answer(request.grammar ? "EDIT" : "The link opens /tickets.");
+  });
+  expect(files).toEqual(["<main><a href='/tickets'>Tickets</a></main>\n"]);
+  expect(documents).toBe(3);
+  expect(output.filter((line) => line.includes("same file"))).toHaveLength(2);
+  expect(output).not.toContainEqual(expect.stringContaining("limit of"));
+  expect(notes).toContain("Qwen › The link opens /tickets.");
+  expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
 });
 
 test("only the final model document is saved, including open-ended changes outside the original incident", async () => {

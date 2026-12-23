@@ -384,6 +384,11 @@ export async function turn(message: string, session: Session, infer: Inference) 
     record({ at: now(), kind: "result", ids: [id], failed: outcome.state === "failed" });
     session.output(text, { id, action, ...outcome });
     journal.push(tool + "\n" + text);
+    // [LAW:dataflow-not-control-flow] Decoding is greedy, so a step that
+    // repeats the previous action and its result hands the next choice the
+    // same evidence, and every remaining step would repeat it. The turn has
+    // stalled, and answers from what it has.
+    if (journal.at(-1) === journal.at(-2)) break;
   }
   // A bounded turn still reports what happened and retains the evidence
   // for a follow-up. It must not masquerade as a user interruption.

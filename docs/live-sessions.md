@@ -58,7 +58,7 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 | Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
 | Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
 
-Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions the harness asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
+Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action repeats the previous one with the same result, the harness asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
 
 ## Use the terminal
 
