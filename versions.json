@@ -4,15 +4,22 @@
     {
       "version": "pr-1274",
       "ref": "refs/pull/1274/merge",
-      "sha": "3d8aa484006a38634b5199d974ddcd093b657e57",
-      "timestamp": "2026-12-23T14:12:05.210Z",
+      "sha": "e182b1869cadfa5b693f3b65638c6cfbd7f0a125",
+      "timestamp": "2026-12-23T14:26:57.063Z",
       "commits": [
         {
-          "sha": "3d8aa484006a38634b5199d974ddcd093b657e57",
+          "sha": "e182b1869cadfa5b693f3b65638c6cfbd7f0a125",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T14:09:51Z",
-          "message": "Merge f1c6c57b59d2e65e817463165520a6d60c4f0b19 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+          "timestamp": "2026-12-23T14:24:55Z",
+          "message": "Merge c4d4e82d19636de916f161bb566c96c30634d69f into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+        },
+        {
+          "sha": "c4d4e82d19636de916f161bb566c96c30634d69f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T07:24:43-07:00",
+          "message": "fix(window): a closing or suspended window is clear only once its helper says so\n\nReview pass 3 on PR 1274: ending a closing channel's attachments emptied\nthem without marking them detaching, so the channel reported its window\nclear while the helper still drew the panel, and the display binding\ncould show a second renderer's bar beside it. A suspended engine's link\nreported clear at once for the same reason.\n\n- endAll moves each ended attachment into detaching, so the window is\n  clear only when the helper says the panel closed or exits.\n- A window link forwards its panels to its newest channel, closing or\n  ended, so only the channel decides when its window is clear. An engine\n  that never ran is clear at once, as before.\n- reconcile refuses a finished channel, as live() already does, so a\n  helper that exited by itself attaches nothing.\n"
         },
         {
           "sha": "f1c6c57b59d2e65e817463165520a6d60c4f0b19",
