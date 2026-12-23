@@ -27,9 +27,13 @@ export interface Solid {
   remove(): void;
 }
 
-interface Site<K> extends ContactSite<K> {
+interface MovingSurface {
   readonly radius: number;
   readonly grips: Grips;
+}
+
+interface Site<K> extends ContactSite<K> {
+  readonly surface: MovingSurface;
   readonly vertices: readonly Vector[] | undefined;
 }
 
@@ -105,7 +109,10 @@ function support<K>(
 const resolution = 5e-7;
 
 function sweep<K>(site: Site<K>, gravity: number) {
-  const { body, radius, grips } = site;
+  const { body, surface } = site;
+  // The centroid can shift when a transfer changes the solver's mass
+  // distribution without replacing the contact collider.
+  const { radius, grips } = surface;
   const moving = body.isDynamic() && !body.isSleeping();
   const v = body.linvel();
   const force = moving ? body.userForce() : { x: 0, y: 0 };
@@ -216,8 +223,7 @@ export class Solids<K> {
     body: RigidBody,
     cut: Cut,
     bounds: Bounds,
-    radius: number,
-    grips: Grips,
+    surface: MovingSurface,
     properties: Surface | SavedSolid,
   ): Solid {
     const { solver, sites, retuned } = this;
@@ -246,8 +252,7 @@ export class Solids<K> {
       interval: cut.interval,
       body,
       collider,
-      radius,
-      grips,
+      surface,
       vertices,
     });
     // Rapier ordinarily wakes affected islands on the next step. An idle

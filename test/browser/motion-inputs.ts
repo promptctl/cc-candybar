@@ -379,6 +379,54 @@ function replaceInputs(device: Device, reports: Report[]) {
   root.remove();
 }
 
+function checkpointInputs(device: Device) {
+  const root = panel(), other = panel(), display = handClock(0);
+  const commits = signal(job("Upload", 1)), friction = signal(0.2), pushes = events<Impulse>();
+  const surface = api.solid("job", { friction, restitution: 0 });
+  const mount = (host: HTMLElement) => motion(rich(host, commits, display.clock), device,
+    w => w.use(follow("job"), kick("job", pushes)));
+  const world = mount(root), peer = mount(other);
+  const remove = world.use(surface);
+  peer.use(surface);
+  display.turn(0);
+  const saved = world.checkpoint();
+  function refuse(target: World<"job">, why: string) {
+    const before = frame(target), pending = display.pending();
+    try {
+      target.restore(saved);
+      throw Error(why);
+    } catch (error) {
+      if (!(error instanceof api.MotionError)) throw error;
+    }
+    check(frame(target) === before && display.pending() === pending, "Refused restore disturbed the display");
+  }
+
+  friction.set(0.7);
+  pushes.emit(impulse(0.001, 0));
+  display.turn(0);
+  refuse(world, "Restored over a different live reading");
+  friction.set(0.2);
+  pushes.emit(impulse(0.001, 0));
+  display.turn(0);
+  near(momentum(frame(world)), 0.002, "Refused restore lost a kick", 1e-8);
+  refuse(peer, "A peer accepted a foreign checkpoint");
+  world.restore(saved);
+  display.turn(0);
+  near(momentum(frame(world)), 0, "Returning to the saved reading failed to restore motion");
+  near(momentum(frame(peer)), 0.002, "Restoring one world rewound its peer", 1e-8);
+
+  // [LAW:behavior-not-structure] Reusing the very same rule gives its new owner a distinct lifetime.
+  remove();
+  world.use(surface);
+  display.turn(0);
+  refuse(world, "Restored through a replacement installation");
+  saved.dispose();
+  world.dispose();
+  peer.dispose();
+  root.remove();
+  other.remove();
+}
+
 function retainedMaterial(device: Device) {
   const root = panel(),
     display = handClock(0),
@@ -568,6 +616,7 @@ export function behaviors(device: Device, reports: Report[]) {
   sharedDate(device);
   handoff(device);
   replaceInputs(device, reports);
+  checkpointInputs(device);
   retainedMaterial(device);
   materialHistory(device);
 }

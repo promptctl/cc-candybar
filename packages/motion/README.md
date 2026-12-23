@@ -156,13 +156,17 @@ The transaction covers Motion state. Keep reading callbacks free of application 
 
 Use one recording per live world. A new selection, changing installations outside a commit, a live reading change, a drag or suspension clears the recorded edits. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
 
-Restoring requires matching layout geometry and bindings. You can save and restore a pull while the same pointer still holds the spring. Once it lets go, restoring that pull throws `MotionError`. A fresh press at the same spot is a different grip.
+You can use `const saved = world.checkpoint()` with recording off. Restore it more than once with `world.restore(saved)`, then call `saved.dispose()` to release it. A checkpoint keeps the time since the last physical update. Saving between two frames leaves the same 100 ms catch-up limit on that interval. Time spent in storage contributes nothing.
+
+Restore the application's matching geometry and live values first. Keep the original installation handles. A new owner using the same rule is a different installation. Motion restores the physical state while using the host's current ink, order and actions. A mismatch or a checkpoint from another world throws `MotionError` and leaves the live session usable. You can restore a pull while the same pointer still holds its spring. A later press at the same spot is a different grip.
 
 A control that coasts out and returns within its reclaim window keeps its material. If removing an earlier edit would instead create fresh material under that key, replay refuses a later strike aimed at the original piece. The conflict leaves the current layout and action usable.
 
 ## Connect live inputs
 
 Each job completion can nudge a button, even if several jobs finish in a single update. Use `events` for occurrences and `signal` for a current value. A MobX 7 application can supply the same reading using `observe` from `@promptctl/motion/mobx`. Here the job button already follows its layout. Share one feed across any number of fits.
+
+Each stream keeps one route per world. An emission uses the targets in that route at the start of delivery, including repeated kicks. Change the route while delivering and the next emission uses the new targets, even if it happens inside the first delivery. Listeners receive notifications in emission order.
 
 ```ts
 import { events, impulse, kick, type Impulse, type World } from "@promptctl/motion";

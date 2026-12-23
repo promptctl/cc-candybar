@@ -141,17 +141,26 @@ export interface Claims<K> {
   readonly materials: ReadonlyMap<K, MaterialProperties>;
 }
 
+// A read-only projection and the emitting handle share one stream.
+type Kicks<K> = Map<
+  Stream<Impulse>[typeof connect],
+  {
+    source: Stream<Impulse>;
+    keys: K[];
+  }
+>;
+
 // [LAW:single-enforcer] Check all owners, even for keys awaiting a fit.
 // An impulse contributes alongside any number of other impulses.
 export function resolve<K>(
   groups: Iterable<ReadonlyArray<Rule<K>>>,
   read: ReadSetting,
-): Claims<K> & { kicks: Map<Stream<Impulse>, K[]> } {
+): Claims<K> & { kicks: Kicks<K> } {
   const drives = new Map<K, Drive>();
   const solids = new Map<K, Surface>();
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
-  const kicks = new Map<Stream<Impulse>, K[]>();
+  const kicks: Kicks<K> = new Map();
   for (const rules of groups) {
     for (const {
       [definition]: { key, evaluate },
@@ -159,9 +168,10 @@ export function resolve<K>(
       const choice = evaluate(read);
       switch (choice.kind) {
         case "kick": {
-          const targets = kicks.get(choice.source);
-          if (targets) targets.push(key);
-          else kicks.set(choice.source, [key]);
+          const route = choice.source[connect];
+          const targets = kicks.get(route);
+          if (targets) targets.keys.push(key);
+          else kicks.set(route, { source: choice.source, keys: [key] });
           break;
         }
         case "grab":

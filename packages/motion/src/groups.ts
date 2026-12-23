@@ -5,7 +5,7 @@ import {
   type Reading,
   type Stop,
 } from "./contract.js";
-import { connect, type Stream } from "./events.js";
+import type { Stream } from "./events.js";
 import {
   resolve,
   type Claims,
@@ -36,7 +36,6 @@ interface Selector<K> {
 type Group<K> = Installation | Selector<K>;
 
 export interface Roster<K> {
-  readonly bindings: symbol;
   readonly samples: Samples;
   readonly installed: ReadonlyMap<Group<K>, ReadonlyArray<Rule<K>>>;
   readonly claims: ReturnType<typeof resolve<K>>;
@@ -83,7 +82,6 @@ interface Subscription {
 function roster<K>(
   installed: Roster<K>["installed"],
   read: ReadSample,
-  bindings = Symbol("motion bindings"),
 ): Roster<K> {
   const samples = new Map<Source, Sample>();
   function take(source: Source) {
@@ -96,7 +94,7 @@ function roster<K>(
   const claims = resolve(installed.values(), (input, path) =>
     typeof input === "number" ? input : take(input.source).setting(input, path),
   );
-  return { installed, claims, bindings, samples };
+  return { installed, claims, samples };
 }
 
 // [LAW:effects-at-boundaries] Replaying a replacement resolves ownership
@@ -119,7 +117,7 @@ export function replaceRules<K>(
     replaced.add(installation);
     next.set(installation, rules);
   }
-  return roster(next, read, base.bindings);
+  return roster(next, read);
 }
 
 // [LAW:decomposition] A group owns its choice of rules. The world owns
@@ -131,15 +129,18 @@ export function groups<K>(host: Host<K>): Groups<K> {
   // A selector can install a second group on its own reading before
   // either group commits. They share the first subscription and sample.
   const staged = new Map<Source, ReturnType<typeof watch>>();
-  let connected = new Map<Stream<Impulse>, Stop>();
+  const world = Symbol("motion world");
   let closed = false;
 
   function open() {
     if (closed) throw new MotionError("Motion world is disposed");
   }
 
-  function deliver(source: Stream<Impulse>, value: Impulse) {
-    const keys = active.claims.kicks.get(source)!;
+  function deliver(
+    source: Stream<Impulse>,
+    keys: readonly K[],
+    value: Impulse,
+  ) {
     try {
       requireImpulse(value, `${keys.join(",")}.kick`);
     } catch (cause) {
@@ -147,6 +148,18 @@ export function groups<K>(host: Host<K>): Groups<K> {
       return () => host.fault(source, error);
     }
     return host.deliver(source, keys, value);
+  }
+
+  // [LAW:one-source-of-truth] Each stream owns one slot for this world.
+  // A route captures all the targets of this revision, including repeats.
+  // Updating the slots runs no application code or subscription cleanup.
+  function adopt(next: Roster<K>) {
+    const { kicks } = next.claims;
+    for (const route of active.claims.kicks.keys())
+      if (!kicks.has(route)) route(world, null);
+    for (const [route, { source, keys }] of kicks)
+      route(world, (value) => deliver(source, keys, value));
+    active = next;
   }
 
   function watch(source: Source) {
@@ -233,23 +246,6 @@ export function groups<K>(host: Host<K>): Groups<K> {
           throw new MotionError("A live reading differs from the saved value");
         used.set(source, actual);
       }
-      const streams = new Map<Stream<Impulse>, Stop>();
-      let adopted = false;
-      for (const source of next.claims.kicks.keys()) {
-        const existing = connected.get(source);
-        if (existing) streams.set(source, existing);
-        else {
-          // A presentation observer can reattach this source before its
-          // retired listener is released. Only the adopted route delivers.
-          const stop: Stop = source[connect]((value) =>
-            connected.get(source) === stop ? deliver(source, value) : () => {},
-          );
-          releaseUnused.push(() => {
-            if (!adopted) stop();
-          });
-          streams.set(source, stop);
-        }
-      }
       open();
       for (const [source, lease] of staged)
         if (used.get(source) === lease && !lease.current())
@@ -257,13 +253,9 @@ export function groups<K>(host: Host<K>): Groups<K> {
       const retired: Stop[] = [];
       for (const [source, lease] of readings)
         if (!used.has(source)) retired.push(lease.stop);
-      for (const [source, stop] of connected)
-        if (!streams.has(source)) retired.push(stop);
       return () => {
-        adopted = true;
-        active = next;
+        adopt(next);
         readings = used;
-        connected = streams;
         for (const [source, lease] of staged)
           if (used.get(source) === lease) staged.delete(source);
         return () => runAll(retired);
@@ -375,13 +367,9 @@ export function groups<K>(host: Host<K>): Groups<K> {
     },
     dispose() {
       closed = true;
-      const stops = [
-        ...connected.values(),
-        ...Array.from(readings.values(), (r) => r.stop),
-      ];
-      active = empty;
+      const stops = Array.from(readings.values(), (r) => r.stop);
+      adopt(empty);
       readings.clear();
-      connected.clear();
       runAll(stops);
     },
   };

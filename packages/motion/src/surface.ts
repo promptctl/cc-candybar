@@ -203,6 +203,7 @@ export class Surface<K> {
   }
 
   reconnect() {
+    this.withdraw();
     // The current pointer may continue to pull, never to activate a
     // control it pressed in a different physical history.
     if (this.press?.dragging && this.press.grip?.valid)
