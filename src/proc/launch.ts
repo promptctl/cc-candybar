@@ -792,8 +792,11 @@ function launchChannel(state: LaunchState, opts: ChannelOpts): Channel {
   const ended = track(
     state,
     launchPiped(state, opts, {
-      read: (s, category, stream, ends, which) =>
-        relay(s, category, stream, ends, opts.heard[which]),
+      read: (s, category, stream, ends, which) => {
+        if (which === "stdout" && opts.heard.stdoutClosed)
+          stream?.once("close", opts.heard.stdoutClosed);
+        return relay(s, category, stream, ends, opts.heard[which]);
+      },
       opened: (opened, spawned) => {
         input = opened;
         pid = spawned;

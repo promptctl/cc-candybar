@@ -86,7 +86,10 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     retries.clear();
   }
   let why: LaunchResult | undefined;
-  let legacyControlClosed = false;
+  let controlDone!: (legacyStop: boolean) => void;
+  const controlEnded = new Promise<boolean>((done) => {
+    controlDone = done;
+  });
 
   function finish(result: LaunchResult) {
     if (finished) return;
@@ -101,19 +104,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     };
     if (server?.listening) server.close(remove);
     else remove();
-    // [LAW:single-enforcer] A named bundle can still use a helper that
-    // acknowledges control EOF with unavailable and exit 1. Keep the actual
-    // exit code, accepting only that pair on a graceful stop we requested.
-    if (
-      legacyControlClosed &&
-      !terminate.signal.aborted &&
-      !result.ok &&
-      result.reason === "non-zero" &&
-      result.exitCode === 1
-    ) {
-      const { stdout, stderr, exitCode } = result;
-      resolve({ ok: true, stdout, stderr, exitCode });
-    } else resolve(why ?? result);
+    resolve(why ?? result);
   }
   function stop() {
     closing = true;
@@ -127,6 +118,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   function abort() {
     stop();
     terminate.abort();
+    controlDone(false);
   }
   function fail(error: unknown) {
     if (finished || closing) return;
@@ -182,8 +174,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
         "WebKit control event",
       );
       if (event.kind === "unavailable") {
-        if (closing)
-          legacyControlClosed = event.reason === "Renderer control closed";
+        controlDone(closing && event.reason === "Renderer control closed");
         fail(event.reason);
         return;
       }
@@ -275,7 +266,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     directory = fs.mkdtempSync("/tmp/cc-candybar-wk-");
     const socket = path.join(directory, "peer");
     server = net.createServer((client) => {
-      if (connection || closing || finished) {
+      // An already launched peer can connect after we close its stdin.
+      if (connection || finished || terminate.signal.aborted) {
         client.destroy();
         return;
       }
@@ -305,12 +297,31 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           envOverlay: { CC_CANDYBAR_RENDERER_CPU: generation },
           category: "renderer",
           signal: terminate.signal,
-          heard: { stdout: events.push, stderr: options.heard.stderr },
+          heard: {
+            stdout: events.push,
+            stdoutClosed: () => {
+              events.end();
+              controlDone(false);
+            },
+            stderr: options.heard.stderr,
+          },
         });
         peer.ended
-          .then((result) => {
-            events.end();
-            finish(result);
+          .then(async (result) => {
+            // [LAW:no-ambient-temporal-coupling] Older named helpers report
+            // control EOF and exit 1 in either order. Only this exit waits
+            // for that report, bounded by pipe close or the supervisor's abort.
+            if (
+              closing &&
+              !result.ok &&
+              result.reason === "non-zero" &&
+              result.exitCode === 1 &&
+              (await controlEnded) &&
+              !terminate.signal.aborted
+            ) {
+              const { stdout, stderr, exitCode } = result;
+              finish({ ok: true, stdout, stderr, exitCode });
+            } else finish(result);
           })
           .catch((error) => finish(failure(error)));
       } catch (error) {

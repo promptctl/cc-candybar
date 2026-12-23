@@ -4,6 +4,7 @@
 // platform gate, which a non-darwin host meets as a failed launch.
 
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -121,6 +122,31 @@ const line = (value: object) => JSON.stringify(value) + "\n";
   },
 );
 
+(process.platform === "darwin" ? test : test.skip)(
+  "a stop while the launched helper connects leaves its socket open until exit",
+  async () => {
+    const f = fixture();
+    f.channel.write("boot\n");
+    const opts = await f.launched;
+    f.channel.end();
+    const socket = net.connect(String(opts.args?.at(-2)));
+    try {
+      // The queued boot crosses only after the host has accepted the socket.
+      let received = "";
+      for await (const bytes of socket) {
+        received += String(bytes);
+        if (received.includes("\n")) break;
+      }
+      expect(received).toBe("boot\n");
+    } finally {
+      socket.destroy();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
 (process.platform === "darwin" ? test : test.skip).each([
   { stop: true, reason: "Renderer control closed", ok: true },
   { stop: false, reason: "Renderer control closed", ok: false },
@@ -133,7 +159,6 @@ const line = (value: object) => JSON.stringify(value) + "\n";
     try {
       const opts = await f.launched;
       if (stop) f.channel.end();
-      if (reason) opts.heard.stdout(line({ kind: "unavailable", reason }));
       f.ended.resolve({
         ok: false,
         reason: "non-zero",
@@ -142,6 +167,10 @@ const line = (value: object) => JSON.stringify(value) + "\n";
         stdout: "",
         stderr: "",
       });
+      // A process result can arrive before the last bytes of stdout.
+      await f.ended.promise;
+      if (reason) opts.heard.stdout(line({ kind: "unavailable", reason }));
+      opts.heard.stdoutClosed?.();
       expect((await f.channel.ended).ok).toBe(ok);
     } finally {
       fs.rmSync(f.root, { recursive: true, force: true });
