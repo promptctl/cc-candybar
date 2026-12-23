@@ -4,15 +4,22 @@
     {
       "version": "pr-1271",
       "ref": "refs/pull/1271/merge",
-      "sha": "d51d85466a45eb20adf9b6cb756ec049044bfa43",
-      "timestamp": "2026-12-23T07:47:18.506Z",
+      "sha": "ffe215758bbe8fe91ecd386f7db5054a923338dc",
+      "timestamp": "2026-12-23T07:59:53.830Z",
       "commits": [
         {
-          "sha": "d51d85466a45eb20adf9b6cb756ec049044bfa43",
+          "sha": "ffe215758bbe8fe91ecd386f7db5054a923338dc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T07:45:07Z",
-          "message": "Merge c369738fbafd76ec821543a45daa5d29e4a4b557 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+          "timestamp": "2026-12-23T07:58:00Z",
+          "message": "Merge 36aabeda5a3ee5d814490661c27996e524ac9ce7 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+        },
+        {
+          "sha": "36aabeda5a3ee5d814490661c27996e524ac9ce7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:57:48-07:00",
+          "message": "fix(window): let a return end whatever visit the page shows, and test the display's handovers\n\nReview pass 2 on the one-panel display.\n\n- The page follows native's one decision: a session's return ends whatever\n  visit was shown, keeping its scroll offset, instead of throwing when the\n  old session's hide has not arrived yet. Native empties its window before\n  any other session returns, but a release or a lost session reaches the\n  page after the next holder can return, and a lost holder's next session\n  was then marked lost too.\n- The display drives its window through a port, so a unit test with a fake\n  window pins the order of every handover: emptied before the displaced\n  session hears it is hidden, and emptied before a release hands the\n  display back.\n- A ready report for a session with no document in the display is a loud,\n  recoverable loss instead of a silent drop.\n"
         },
         {
           "sha": "c369738fbafd76ec821543a45daa5d29e4a4b557",
