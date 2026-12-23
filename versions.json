@@ -2,45 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1268",
-      "ref": "refs/pull/1268/merge",
-      "sha": "4f49c1ea2eb38856ecfba10603503458330b171c",
-      "timestamp": "2026-12-23T04:20:51.072Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "d13b735f669a7297d68612f4c4ad06e15f2906c4",
+      "timestamp": "2026-12-23T04:27:00.715Z",
       "commits": [
         {
-          "sha": "4f49c1ea2eb38856ecfba10603503458330b171c",
+          "sha": "d13b735f669a7297d68612f4c4ad06e15f2906c4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T04:18:32Z",
-          "message": "Merge 071f4f7be2bc44486a9772e067efa81722df4733 into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
-        },
-        {
-          "sha": "071f4f7be2bc44486a9772e067efa81722df4733",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:14:19-07:00",
-          "message": "fix(tmux): observe every server a surface needs from the record the bar reads\n"
-        },
-        {
-          "sha": "4ded0f227fafb16a1256543f8be742131f141e1e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:05:42-07:00",
-          "message": "fix(tmux): name the server each surface needs where its window demand is written\n"
-        },
-        {
-          "sha": "6dd5cb684db49bf6ab540dd2841242d2a5b6099c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:54:07-07:00",
-          "message": "fix(tmux): log which bars say a server is lost, and prove the warning clears\n"
-        },
-        {
-          "sha": "ed8f7a7249311aeb3c054afbf0dc69b224618449",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:40:11-07:00",
-          "message": "fix(tmux): say why on every bar whose lane needs an unobservable tmux server\n\nA tmux pane bar opens only once the host has read the session's pane in its\nserver, so a server the host cannot observe left the pane bar silently\nunopened: only the WebKit window's issue carried \"The host cannot observe\nthis tmux server: …\". On tmux 3.2 and 3.3 every read is refused with\n\"candybar needs tmux 3.4 or later\", so the pane bar was dead there with no\nword at all.\n\nThe loss now has one account, the host's observation of the server, and one\npayload field, displays.tmuxIssue, set for every session whose lane (the\ntmux pane or the WebKit window) needs that server and \"\" for any other. The\nbar shows it as its own ⚠, the renderer menu gives it beside the tmux pane\nand WebKit options, and it clears when a read of the server succeeds. The\nwindow's issue keeps only the window's own causes.\n\nTicket: candybar-tmux-events-y457.oee\n"
+          "timestamp": "2026-12-22T21:25:08-07:00",
+          "message": "fix(tmux): say why on every bar whose lane needs an unobservable tmux server (#1268)\n\n* fix(tmux): say why on every bar whose lane needs an unobservable tmux server\n\nA tmux pane bar opens only once the host has read the session's pane in its\nserver, so a server the host cannot observe left the pane bar silently\nunopened: only the WebKit window's issue carried \"The host cannot observe\nthis tmux server: …\". On tmux 3.2 and 3.3 every read is refused with\n\"candybar needs tmux 3.4 or later\", so the pane bar was dead there with no\nword at all.\n\nThe loss now has one account, the host's observation of the server, and one\npayload field, displays.tmuxIssue, set for every session whose lane (the\ntmux pane or the WebKit window) needs that server and \"\" for any other. The\nbar shows it as its own ⚠, the renderer menu gives it beside the tmux pane\nand WebKit options, and it clears when a read of the server succeeds. The\nwindow's issue keeps only the window's own causes.\n\nTicket: candybar-tmux-events-y457.oee\n\n* fix(tmux): log which bars say a server is lost, and prove the warning clears\n\n* fix(tmux): name the server each surface needs where its window demand is written\n\n* fix(tmux): observe every server a surface needs from the record the bar reads\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -112,21 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e298c5c5c04b6bc015bac9f31991b6cf8f3382ea",
-      "timestamp": "2026-12-23T03:36:59.308Z",
-      "commits": [
-        {
-          "sha": "e298c5c5c04b6bc015bac9f31991b6cf8f3382ea",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T03:33:30Z",
-          "message": "chore(release): set `package.json` to 1.333.2\n\n## [1.333.2](https://github.com/promptctl/cc-candybar/compare/v1.333.1...v1.333.2) (2026-12-23)\n\n### Bug Fixes\n\n* **window:** let an agent behind a pty wrapper take its pane from an exited one ([#1265](https://github.com/promptctl/cc-candybar/issues/1265)) ([b1f59dd](https://github.com/promptctl/cc-candybar/commit/b1f59dd037559a796475e49e79050559ca1e01c6))\n"
         }
       ]
     },
