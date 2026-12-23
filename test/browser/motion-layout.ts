@@ -1670,7 +1670,62 @@ async function cutEdge(device: Device) {
   }
 }
 
+// [LAW:behavior-not-structure] A solid rectangle is solid at every size. A
+// spring to a point beside the diagonal its two faces share attaches, and a
+// resize keeps it attached. A four-cell vane 56 px wide once had that point
+// between its faces: the spring was refused, and a 55 to 56 px resize let
+// the vane fall free.
+function solidVane(device: Device) {
+  function hung(cellWidth: number) {
+    const root = host(128, 32);
+    const clock = handClock(0);
+    const commits = signal<RichCommit<"hook" | "vane">>({ state: "pending" });
+    const world = motion(rich(root, commits, clock.clock), device, (w) => w.use(api.hold("hook"), api.free("vane")));
+    let revision = 0;
+    const draw = (width: number) =>
+      commits.set({
+        state: "ready",
+        revision: ++revision,
+        selection: "vane",
+        fit: FlexStrip.fit(
+          [
+            { key: "hook" as const, content: new RichText("H", { end: "", style: "#ffffff on #c62333" }) },
+            { key: "vane" as const, content: new RichText("VANE", { end: "", style: "#ffffff on #1546c6" }) },
+          ],
+          { maxWidth: 10, colorSystem: ColorDepth.TRUECOLOR },
+        ),
+        geometry: { originPx: [0, 0], cellPx: [width, 22] },
+        action: () => ({ generation: 1, activate() {} }),
+      });
+    draw(cellWidth);
+    clock.turn(0);
+    const rest = part(world, "vane").centre[1];
+    world.use(api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "vane", at: point(0.3, 0.3) }, { stiffness: 10, damping: 0.05, length: 0.001 }));
+    const held = (why: string) => {
+      clock.turn(200);
+      // Falling free for 200 ms drops the vane about 200 mm. Held, it
+      // swings on the off-centre point by about 10 mm.
+      const drop = part(world, "vane").centre[1] - rest;
+      check(drop < 0.05, why + " (dropped " + drop + " m)");
+    };
+    return { world, root, draw, held };
+  }
+  for (const cellWidth of [13.75, 14, 14.25]) {
+    const vane = hung(cellWidth);
+    vane.held("A spring at (0.3, 0.3) on a " + 4 * cellWidth + " px vane did not hold it");
+    vane.world.dispose();
+    vane.root.remove();
+  }
+  const resized = hung(13.75);
+  resized.held("The spring on the 55 px vane did not hold it");
+  resized.draw(14);
+  resized.held("Resizing the vane from 55 to 56 px released its spring");
+  resized.world.dispose();
+  resized.root.remove();
+}
+
 export async function layouts(device: Device) {
+  solidVane(device);
   await cutEdge(device);
   hiddenDeadline(device);
   await joined(device);
