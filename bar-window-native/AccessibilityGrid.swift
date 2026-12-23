@@ -120,8 +120,9 @@ func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, t
         // Terminal.app exposes an empty scroll range as a disabled bar at
         // zero. Its document fits the viewport, so no history can be visible.
         let emptyRange = attribute(bar, kAXEnabledAttribute) as? Bool == false && !viewport.scrollable
-        // [LAW:no-silent-failure] A tab scrolled back is the person looking
-        // at history: nothing to act on, so it hides the bar without a ⚠.
+        // [LAW:types-are-the-program] A tab scrolled back is the person looking
+        // at history, its own state and not a failure: nothing to act on, so
+        // it hides the bar without a ⚠.
         if !emptyRange && position.doubleValue < 1 { return .history }
     } else if viewport.scrollable { return .unavailable("Cannot observe the terminal scroll position") }
     guard !viewport.showingHistory else { return .history }
