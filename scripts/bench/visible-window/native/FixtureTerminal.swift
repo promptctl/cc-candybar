@@ -21,6 +21,7 @@ final class FixtureTerminal: TerminalObservationSource {
         let frame = window.frame
         let box = CGRect(x: frame.minX, y: screen.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
         let grid = CellGrid(firstCell: CGRect(origin: box.origin, size: CGSize(width: 8, height: 16)), columns: Int(frame.width / 8), rows: Int(frame.height / 16))
-        report(.visible(window: CGWindowID(window.windowNumber), frame: box, grid: .measured(grid)))
+        // The fixture terminal is the window the benchmark keeps in front.
+        report(.visible(window: CGWindowID(window.windowNumber), frame: box, grid: .measured(grid), keyboard: .focused))
     }
 }

@@ -24,8 +24,12 @@ private final class Driver: NSObject, WKUIDelegate {
                 peer.directPanelTestOpener.callAsyncJavaScript(script, arguments: ["marker": marker], in: nil, in: .page, completionHandler: answer)
             case .children:
                 finish(["value": peer.directPanelTestChildren.map { $0.session }.sorted()])
-            case let .show(session): peer.directPanelTestDisplay(session, shown: true, done: displayed)
-            case let .hide(session): peer.directPanelTestDisplay(session, shown: false, done: displayed)
+            case .window: finish(["value": peer.directPanelTestWindow])
+            case let .hit(x, y):
+                guard let hit = peer.directPanelTestHit(NSPoint(x: x, y: y)) else { return finish(["missing": true]) }
+                finish(["value": hit])
+            case let .show(session, frame): peer.directPanelTestDisplay(session, shown: frame.rect, done: displayed)
+            case let .hide(session): peer.directPanelTestDisplay(session, shown: nil, done: displayed)
             case let .acceptsInput(session):
                 guard let window = child(session)?.window else { return finish(["missing": true]) }
                 finish(["value": !window.ignoresMouseEvents])

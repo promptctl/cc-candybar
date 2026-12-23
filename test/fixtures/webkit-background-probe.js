@@ -4,6 +4,24 @@ function observeLink(page) {
   const work = {
     views: new Map(),
     empty: new Set(),
+    // One press reply can be parked after the renderer answered it, so a
+    // switch can happen while the document that pressed still waits.
+    /** @type {{ held: boolean, release: (() => void) | undefined } | undefined} */
+    press: undefined,
+    holdPress() {
+      work.press = { held: false, release: undefined };
+      return true;
+    },
+    pressHeld() {
+      return work.press?.held === true;
+    },
+    releasePress() {
+      const hold = work.press;
+      if (!hold?.release) throw new Error("No press is held");
+      work.press = undefined;
+      hold.release();
+      return true;
+    },
     changed(session) {
       page.receiveLink(JSON.stringify([{ session }]));
     },
@@ -27,6 +45,15 @@ function observeLink(page) {
   const send = link.postMessage.bind(link);
   link.postMessage = async (text) => {
     const { kind, session } = JSON.parse(text);
+    const hold = work.press;
+    if (kind === "press" && hold && !hold.held) {
+      const answer = await send(text);
+      await new Promise((resolve) => {
+        hold.release = () => resolve(undefined);
+        hold.held = true;
+      });
+      return answer;
+    }
     if (kind !== "height" && kind !== "view") return send(text);
     work.views.set(session, (work.views.get(session) ?? 0) + 1);
     const result = await send(text);

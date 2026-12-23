@@ -39,7 +39,13 @@ interface Attachment {
   stopMeasuring: () => void;
   metrics?: Extract<PanelUpdate, { kind: "panelMetrics" }>;
   handoff?: Extract<PanelUpdate, { kind: "panelHandoff" }>;
-  document?: { child: Window; view: AttachedView };
+}
+
+// One visit of one attachment to the display: its own document and view.
+interface Shown {
+  panel: Attachment;
+  child: Window;
+  view: AttachedView;
 }
 
 // [LAW:one-source-of-truth] Placement outlives a document. The attachment
@@ -47,6 +53,11 @@ interface Attachment {
 export class RendererBridge {
   private renderer?: RendererPage;
   private readonly panels = new Map<string, Attachment>();
+  // [LAW:single-enforcer] Native has one display, so the page shows at most
+  // one document. Native alone decides which session holds it, and empties it
+  // before any other session returns, so a return ends whatever visit the page
+  // was showing. The old session's hide can arrive after that return.
+  private shown?: Shown;
 
   get bound(): boolean {
     return this.renderer !== undefined;
@@ -65,9 +76,9 @@ export class RendererBridge {
   }
 
   private close(panel: Attachment): void {
-    const current = panel.document;
-    if (!current) return;
-    panel.document = undefined;
+    const current = this.shown;
+    if (current?.panel !== panel) return;
+    this.shown = undefined;
     try {
       current.view.dispose();
     } finally {
@@ -75,10 +86,20 @@ export class RendererBridge {
     }
   }
 
+  // A visit ends: the session's next visit returns to its scroll offset, and
+  // its height is measured without a document until then.
+  private leave(shown: Shown): void {
+    const { panel } = shown;
+    panel.scrollTop ??= shown.child.document.body.scrollTop;
+    this.close(panel);
+    if (!panel.rows) this.measure(panel);
+  }
+
   private async open(
     panel: Attachment,
     state: Extract<PanelUpdate, { kind: "panelState" }>,
   ) {
+    if (this.shown) this.leave(this.shown);
     const child = window.open("about:blank", "_blank");
     if (!child) throw new Error("WebKit refused the related window");
     panel.stopMeasuring();
@@ -93,7 +114,7 @@ export class RendererBridge {
         () => ++panel.sequence,
         panel.rows,
       );
-      panel.document = { child, view };
+      this.shown = { panel, child, view };
       if (panel.metrics) await view.update(panel.metrics);
       if (panel.handoff) {
         const handoff = panel.handoff;
@@ -104,12 +125,12 @@ export class RendererBridge {
       await view.ready();
       // [LAW:no-ambient-temporal-coupling] The browser can clamp a saved
       // offset to the new content only after the rows have been laid out.
-      if (panel.document?.child === child && panel.scrollTop !== undefined) {
+      if (this.shown?.child === child && panel.scrollTop !== undefined) {
         child.document.body.scrollTop = panel.scrollTop;
         delete panel.scrollTop;
       }
     } catch (error) {
-      if (panel.document?.child === child) this.close(panel);
+      if (this.shown?.child === child) this.close(panel);
       else child.close();
       throw error;
     }
@@ -145,8 +166,9 @@ export class RendererBridge {
       this.close(panel);
       return;
     }
+    const shown = this.shown?.panel === panel ? this.shown : undefined;
     if (message.kind === "panelMetrics") panel.metrics = message;
-    if (message.kind === "panelHandoff" && !panel.document) {
+    if (message.kind === "panelHandoff" && !shown) {
       if (message.handoff.direction === "web") panel.handoff = message;
       else if (message.handoff.seed === panel.handoff?.handoff.seed)
         panel.handoff = undefined;
@@ -154,16 +176,12 @@ export class RendererBridge {
     }
     if (message.kind === "panelState") {
       if (message.state === "hidden" || message.state === "unavailable") {
-        if (panel.document) {
-          panel.scrollTop ??= panel.document.child.document.body.scrollTop;
-          this.close(panel);
-          if (!panel.rows) this.measure(panel);
-        }
+        if (shown) this.leave(shown);
         return;
       }
-      if (!panel.document && message.state === "covered")
+      if (!shown && message.state === "covered")
         return this.open(panel, message);
     }
-    return panel.document?.view.update(message);
+    return shown?.view.update(message);
   }
 }

@@ -52,6 +52,8 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       children,
       acceptsInput,
       duringPaint,
+      window: panelWindow,
+      hit,
     } = stagePanel(
       root,
       fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
@@ -65,11 +67,13 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
           marker: { kind: "input", path: "model.display_name" },
           picked: { kind: "state", key: "picked", default: "untouched" },
           trap: { kind: "state", key: "trap", default: "clean" },
+          settled: { kind: "state", key: "settled", default: "unsettled" },
         },
         actions: {
           choose: { set: "picked", to: "plain", on: { "alt+left": "modify" } },
           modify: { do: ["markModified", "applyLook"] },
           markModified: { set: "picked", to: "modified" },
+          settle: { set: "settled", to: "settled" },
           applyLook: {
             settings: [
               { key: "shade", value: "muted" },
@@ -93,7 +97,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         segments: {
           mark: {
             template:
-              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }} {{ action "settle" "settle" }} {{ .settled }}',
           },
         },
         root: { h: ["mark"] },
@@ -124,6 +128,9 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       frameRequest(daemon.sockPath, request(sid, label));
     const a = "alpha-private-bar",
       b = "beta-private-bar";
+    // Two places on the screen, in AppKit coordinates, one row of cells tall.
+    const PANEL = { x: 40, y: 300, width: 640, height: 24 },
+      OTHER = { x: 120, y: 520, width: 480, height: 24 };
     // Compare the actual direct DOM to the published window frame used by
     // the legacy page, including styles and gesture roles. Close the
     // reference subscription before dispatching any pointer event.
@@ -201,7 +208,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       expect(await owner(a, "return panelWork.scriptPolicy()")).toBe(
         "WebAssembly only",
       );
-      await show(a);
+      await show(a, PANEL);
       await owner(b, "panelWork.empty.add(marker); return true;");
       await draw(b);
       await measured(b, "empty");
@@ -254,10 +261,32 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         return panelWork.views.get(marker) - before;`,
       );
       expect(hiddenReads).toBe(0);
-      await show(b);
-      expect(await children()).toEqual([a, b]);
+      // [LAW:one-source-of-truth] One window shows whichever session holds
+      // it. Every look finds the same window, filled by that session's one
+      // document, and never on the screen.
+      const { identity } = await panelWindow();
+      const display = async (
+        holder: string | null,
+        frame?: typeof PANEL,
+      ): Promise<void> => {
+        expect(await panelWindow()).toMatchObject({
+          identity,
+          holder,
+          visible: false,
+          // The holder's document fills the whole window. Nobody's fills it
+          // while nobody holds it.
+          document: frame ? { width: frame.width, height: frame.height } : null,
+          ...(frame && { frame }),
+        });
+        expect(
+          await owner(
+            a,
+            "return testOpened.filter((child) => !child.closed).length",
+          ),
+        ).toBe(holder ? 1 : 0);
+      };
+      await display(a, PANEL);
       const rest = await parity(a);
-      await parity(b);
       expect(
         await probe(
           a,
@@ -265,6 +294,8 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         ),
       ).toEqual({ font: true, layout: "pre" });
       const choose = "document.querySelector('[data-action=choose]')";
+      const press = (control: string) =>
+        `${control}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`;
       const move = `const el=${choose}, box=el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:box.x+1,clientY:box.y+1}));return true;`;
       expect(await probe(a, move)).toBe(true);
       await eventually(
@@ -293,7 +324,6 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       );
       expect(await parity(a)).toBeGreaterThan(rest);
       expect(await probe(a, "return window.markNode.isConnected")).toBe(true);
-      expect(await parity(b)).toBe(rest);
       // An ordered-out menu loses its document. Its replacement still
       // shows the scrolled rows and accepts the next press in sequence.
       const offset = await probe(
@@ -302,7 +332,9 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       );
       expect(offset).toBeGreaterThan(0);
       await hide(a);
-      await show(a);
+      await display(null);
+      await show(a, PANEL);
+      await display(a, PANEL);
       expect(await probe(a, "return document.body.scrollTop")).toBe(offset);
 
       // Reject a replay, a retired attachment, an old generation and an input
@@ -322,16 +354,65 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
-      await probe(
+
+      // The switch to B comes with no terminal request between the visits.
+      // B's bar is drawn once, at the top of B's rows, in the same window.
+      // The host's layout for B can arrive before its hide for A.
+      await show(b, OTHER);
+      await hide(a);
+      await display(b, OTHER);
+      expect(await children()).toEqual([b]);
+      expect(
+        await probe(
+          b,
+          `const bar = document.querySelector('main').getBoundingClientRect();
+          return {
+            bars: document.querySelectorAll('main').length,
+            sheets: document.querySelectorAll('link[rel=stylesheet]').length,
+            canvases: document.querySelectorAll('canvas').length,
+            viewport: [window.innerWidth, window.innerHeight],
+            inView: bar.top >= 0 && bar.bottom <= window.innerHeight,
+            own: document.body.textContent.includes('${b}'),
+            other: document.body.textContent.includes('${a}'),
+          };`,
+        ),
+      ).toEqual({
+        bars: 1,
+        sheets: 1,
+        canvases: 1,
+        viewport: [OTHER.width, OTHER.height],
+        inView: true,
+        own: true,
+        other: false,
+      });
+      expect(await parity(b)).toBe(rest);
+      // A press at the screen point over B's control lands in B's document,
+      // on that control, and acts on B alone.
+      const centre = (await probe(
         b,
-        `${choose}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+        `const box=${choose}.getBoundingClientRect(); return {x: box.x + box.width / 2, y: box.y + box.height / 2};`,
+      )) as { x: number; y: number };
+      const landed = await hit(
+        OTHER.x + centre.x,
+        OTHER.y + OTHER.height - centre.y,
       );
+      expect(landed.session).toBe(b);
+      expect(landed.x).toBeCloseTo(centre.x, 0);
+      expect(landed.y).toBeCloseTo(centre.y, 0);
+      expect(
+        await probe(
+          b,
+          `const el=document.elementFromPoint(${landed.x},${landed.y}).closest('[data-run]'); el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0})); return el.dataset.action;`,
+        ),
+      ).toBe("choose");
       await eventually(
         async () => textOf(await draw(b)).includes("plain clean"),
-        "the previous document's first press",
+        "the first press after the switch to reach B",
       );
+      expect(textOf(await draw(a))).toContain("modified clean");
       await hide(b);
-      expect(await children()).toEqual([a]);
+      await display(null);
+      expect(await children()).toEqual([]);
       const before = await owner(b, "return panelWork.views.get(marker)");
       expect(textOf(await draw(b, "returned"))).toContain("returned");
       expect(await owner(b, "return panelWork.views.get(marker)")).toEqual(
@@ -351,7 +432,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         };
         return true;`,
       );
-      await show(b);
+      await show(b, OTHER);
       expect(await acceptsInput(b)).toBe(false);
       await owner(
         b,
@@ -374,37 +455,52 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         "the control displayed immediately on reveal",
       );
 
-      const scope = (sid: string) =>
-        `return opener.testAttachments.get('${sid}').attachment`;
-      const previousA = await probe(a, scope(a)),
-        previousB = await probe(b, scope(b));
-      await probe(
-        b,
-        "window.originalBar=document.querySelector('main');return true",
+      // A press from A's first visit, held past B's visit and A's return,
+      // takes no effect when its answer finally comes. A press in A's second
+      // visit, sent after the release, is the barrier it would have preceded.
+      // The host's hide for B can arrive before its layout for A.
+      await hide(b);
+      await show(a, PANEL);
+      await owner(a, "return panelWork.holdPress()");
+      await probe(a, press(choose));
+      await eventually(
+        async () => (await owner(a, "return panelWork.pressHeld()")) === true,
+        "the first visit's press to be held",
       );
+      await show(b, OTHER);
+      await hide(a);
+      await display(b, OTHER);
+      await hide(b);
+      await show(a, PANEL);
+      await display(a, PANEL);
+      await owner(a, "return panelWork.releasePress()");
+      await probe(a, press("document.querySelector('[data-action=settle]')"));
+      await eventually(
+        async () => textOf(await draw(a)).includes(" settled"),
+        "the second visit's press to arrive",
+      );
+      expect(textOf(await draw(a))).toContain("modified clean");
+
+      // A lost document takes its attachment, never the window.
+      const scope = (sid: string) =>
+        owner(sid, "return testAttachments.get(marker)?.attachment ?? null");
+      const previousA = await scope(a),
+        previousB = await scope(b);
       await failChild(a);
       await measured(a, "replacement");
       await eventually(
         async () => {
-          const current = await owner(
-            a,
-            "return testAttachments.get(marker)?.attachment ?? null",
-          );
+          const current = await scope(a);
           return typeof current === "string" && current !== previousA;
         },
         () => "a new attachment after child failure",
       );
-      await show(a);
+      await show(a, PANEL);
+      await display(a, PANEL);
       expect(await probe(a, "return document.body.textContent")).toContain(
         "modified clean",
       );
-      expect(await probe(b, scope(b))).toBe(previousB);
-      expect(
-        await probe(
-          b,
-          "return window.originalBar===document.querySelector('main')",
-        ),
-      ).toBe(true);
+      expect(await scope(b)).toBe(previousB);
       expect(textOf(await draw(a))).toContain("modified clean");
       expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
       const log = fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8");

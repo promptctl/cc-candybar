@@ -67,11 +67,11 @@ private final class WatchedViewer {
     var announced: WindowAvailability?
 }
 
-final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-    private let panel: NSPanel
-    private lazy var stacking = PanelStacking(panel, fit: fit) { [weak self] in self?.state($0) }
+final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler, DisplayClaimant {
+    private let surface: BarSurface
     private let page: URL?
-    private(set) var web: WKWebView?
+    // [LAW:one-source-of-truth] The window says which document fills it.
+    var web: WKWebView? { surface.document(for: self) }
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
@@ -98,9 +98,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         guard lock >= 0 else { throw LocationFailure("Cannot own session window: \(String(cString: strerror(errno)))") }
         configuration.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: .zero, configuration: configuration)
-        self.web = web
-        panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                         backing: .buffered, defer: false)
+        surface = PanelWindow(page: web)
         // [LAW:types-are-the-program] The standalone page draws every frame.
         // Only the latest return can still be waiting for its first picture.
         enum FirstFrame { case awaited(() -> Void), presented }
@@ -125,7 +123,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             }
         }
         super.init()
-        preparePanel()
         web.navigationDelegate = self
         configuration.userContentController.add(self, name: "panel")
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -133,46 +130,21 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     // A placement can follow its terminal for its whole life without ever
-    // needing a document. A returning placement installs its own content.
-    init(observeTerminal: @escaping ObserveTerminal,
+    // needing a document. A returning placement's document fills the
+    // renderer's one display, which it shares with every other session.
+    init(display: PanelDisplay, observeTerminal: @escaping ObserveTerminal,
          availability: @escaping (WindowAvailability) -> Void, presence: @escaping (PanelPresence) -> Void,
          metrics: @escaping PanelFit.Send) {
+        surface = display
         self.page = nil
         self.observeTerminal = observeTerminal
         self.availability = availability
         self.presence = presence
-        panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 24), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         super.init()
         fit = PanelFit(metrics)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.ignoresMouseEvents = true
-        preparePanel()
     }
 
-    private func preparePanel() {
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.hasShadow = false
-        panel.animationBehavior = .none
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = web
-    }
-
-    func install(_ configuration: WKWebViewConfiguration) -> WKWebView {
-        let child = WKWebView(frame: NSRect(origin: .zero, size: panel.frame.size), configuration: configuration)
-        web = child
-        panel.contentView = child
-        return child
-    }
-
-    func acceptsInput(_ ready: Bool) { panel.ignoresMouseEvents = !ready }
-
-    func removeDocument() {
-        panel.ignoresMouseEvents = true
-        panel.contentView = nil
-        web = nil
-    }
+    func realign() { align() }
 
     func contentPresented() {
         guard !loaded else { return }
@@ -180,11 +152,11 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         align()
     }
 
+    // The display outlives every placement, so a retiring one only lets go.
     func retire() {
         loaded = false
-        stacking.hide()
+        surface.release(self)
         viewers.removeAll()
-        panel.close()
     }
 
     deinit { if lock >= 0 { Darwin.close(lock) } }
@@ -219,12 +191,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     private func fail(_ reason: String) {
-        panel.orderOut(nil)
+        surface.release(self)
         presence(.unavailable(reason))
         exit(EXIT_FAILURE)
     }
 
-    private func state(_ report: PanelPresence) {
+    func state(_ report: PanelPresence) {
         let message = report.message
         if let lastState, lastState == message { return }
         lastState = message
@@ -233,7 +205,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func align() {
         func hide(_ report: PanelPresence) {
-            stacking.hide()
+            surface.release(self)
             state(report)
         }
         guard loaded else { return }
@@ -255,11 +227,8 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             // NSPanel rounds its origin to whole points. Enclose the grid
             // so a half-point inset never leaves a strip of ANSI showing.
             let native = frame.flipped(within: primary.frame).integral
-            if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             // Placement may move while WebKit fits the first picture.
-            stacking.attach(to: id, area: native.flipped(within: primary.frame), cell: cell) { [weak self] in
-                self?.align()
-            }
+            surface.place(self, frame: native, terminal: id, area: native.flipped(within: primary.frame), cell: cell, fit: fit)
         }
     }
 
