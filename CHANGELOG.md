@@ -1,3 +1,9 @@
+## [1.332.0](https://github.com/promptctl/cc-candybar/compare/v1.331.0...v1.332.0) (2026-12-23)
+
+### Features
+
+* **motion:** fork independent futures on one physical timeline ([#1262](https://github.com/promptctl/cc-candybar/issues/1262)) ([ad04f6f](https://github.com/promptctl/cc-candybar/commit/ad04f6f4a43ae35e315eb49c01d347cf3e5422c0))
+
 ## [1.331.0](https://github.com/promptctl/cc-candybar/compare/v1.330.1...v1.331.0) (2026-12-23)
 
 ### Features
