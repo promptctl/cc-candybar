@@ -81,3 +81,13 @@ test("a helper that ended is not waited on", async () => {
   expect(gone.asked).toEqual([]);
   expect(cleared).toBe(1);
 });
+
+test("a helper that ends without saying its window is clear holds nothing back", async () => {
+  let cleared = 0;
+  const helpers = new WindowHelpers(() => cleared++, heldClock(new Date(0)));
+  const silent = helperOf(helpers);
+  helpers.panels([]);
+  expect(cleared).toBe(0);
+  await silent.end();
+  expect(cleared).toBe(1);
+});

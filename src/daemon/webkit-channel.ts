@@ -273,15 +273,18 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
         switch (event.kind) {
           case "panelLost": {
             const { session, attachment, reason } = event;
+            // [LAW:no-ambient-temporal-coupling] The window holds the lost
+            // panel until the helper says it closed, and says so before any
+            // port runs: a reset can move the display at once.
             attachments.delete(session);
+            detaching.add(attachment);
+            control({ kind: "detachPanel", generation, session, attachment });
             restart(session, `lost: ${reason}`);
             panel.geometry({
               ...event,
               kind: "panelState",
               state: "unavailable",
             });
-            detaching.add(attachment);
-            control({ kind: "detachPanel", generation, session, attachment });
             const count = (failures.get(session) ?? 0) + 1;
             failures.set(session, count);
             retries.set(

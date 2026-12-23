@@ -39,12 +39,15 @@ function fixture() {
   const observed: DisplayObservation[] = [];
   const unobserved: Parameters<PanelPorts["unobserved"]>[0][] = [];
   let cleared = 0;
+  // What a reset does beyond the channel, as the host's ports can: move the
+  // display at once, say.
+  const hooks = { reset: (_session: string) => {} };
   const panel: PanelPorts = {
     keyboard: (at) => keyboard.push(at),
     observed: (event) => observed.push(event),
     unobserved: (clients) => unobserved.push(clients),
     cleared: () => cleared++,
-    reset: () => {},
+    reset: (session) => hooks.reset(session),
     geometry: (event) => geometry.push(event),
     input: (event, current) => {
       if (event.kind === "panelActivate") activations.push(current);
@@ -81,6 +84,7 @@ function fixture() {
     keyboard,
     observed,
     unobserved,
+    hooks,
     cleared: () => cleared,
   };
 }
@@ -268,6 +272,38 @@ const line = (value: object) => JSON.stringify(value) + "\n";
       fs.rmSync(f.root, { recursive: true, force: true });
     }
     expect(f.cleared()).toBe(3);
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "a lost panel keeps its window from being clear until the helper says it closed, even when its reset moves the display at once",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      const { session, attachment } = f.written
+        .map((text) => JSON.parse(text))
+        .find((message) => message.kind === "attachPanel");
+      // The reset ends the switch that held the panel, and the display moves
+      // away before the channel's handler returns.
+      f.hooks.reset = () => f.channel.panels([]);
+      opts.heard.stdout(
+        line({ kind: "panelLost", generation, session, attachment, reason: "gone" }),
+      );
+      expect(f.cleared()).toBe(0);
+      opts.heard.stdout(
+        line({ kind: "panelDetached", generation, session, attachment }),
+      );
+      expect(f.cleared()).toBe(1);
+    } finally {
+      f.channel.end();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
   },
 );
 

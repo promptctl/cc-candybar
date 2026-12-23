@@ -31,6 +31,8 @@ export class WindowHelpers {
     this.clock.detach("window helper ends", async () => {
       await helper.ended;
       this.open.delete(key);
+      // A helper that has ended draws nothing, whatever it said before.
+      this.clear(key);
     });
     return helper;
   }
