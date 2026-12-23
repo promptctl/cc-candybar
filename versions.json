@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1277",
+      "ref": "refs/pull/1277/merge",
+      "sha": "a658828e1e5692835af4294caf5a6ca191cad7ef",
+      "timestamp": "2026-12-23T21:15:57.319Z",
+      "commits": [
+        {
+          "sha": "a658828e1e5692835af4294caf5a6ca191cad7ef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T14:14:01-07:00",
+          "message": "Merge 866a017548bf21fb6622d5333b7325a6b74eebd7 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+        },
+        {
+          "sha": "866a017548bf21fb6622d5333b7325a6b74eebd7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T14:13:07-07:00",
+          "message": "feat(site): build and remix arcade games with small Qwen tool calls\n\nThe Qwen demo gains an Arcade project: describe a small game, play it in\nthe preview, then change it one request at a time.\n\n- A game is a short list of settings (theme, hero, controls, pace, lives,\n  blaster, goal, and up to four groups of sprites with a movement, a\n  contact and a count). index.html carries it in an inert data block; the\n  page and the downloaded kit load one fixed player, arcade.js.\n- One inference turns a request into the lines that change the game. The\n  decoding grammar is generated from the game and the request: a change\n  writes each setting at most once, in order, and only to a value the game\n  does not have, and a value the request names (a sprite, its movement,\n  contact or count, a theme, a goal) is the only one it can write. A new\n  game is written whole and is playable by construction. A request the\n  game cannot take is answered without asking Qwen.\n- Every change is applied atomically and checked before the page is saved,\n  so a broken or partial change leaves the game as it was.\n- The simulation is deterministic and runs on a fixed step; the player\n  draws with DOM in the preview, driven by the host, and standalone.\n- The Service serves a project's saved scripts with their content type.\n- The Qwen workspace focuses its prompt once it is both launched and\n  loaded, so a launch before the terminal loads no longer throws.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
