@@ -41,3 +41,24 @@ test("a recording holds the mailbox and a miss keeps counts at capture after the
   ]);
   expect(mailbox.watch()().turns).toEqual([]);
 });
+
+test("a waiting poll separates host CPU during an exchange from a gap with work queued", () => {
+  let cpu = 20;
+  const mailbox = new MailboxHistory(DEFAULT_RENDERER_NAME, () => cpu);
+  const snapshot = mailbox.watch();
+  mailbox.begin("context", null, 0, 10 as Monotonic);
+  const dequeue = mailbox.enqueue("request");
+  cpu += 1.25;
+  mailbox.answered();
+  cpu += 0.5;
+  mailbox.end(46 as Monotonic, 45 as Monotonic);
+  dequeue();
+  cpu += 2;
+  mailbox.begin("request", null, 30, 63 as Monotonic);
+  mailbox.end(70 as Monotonic, 69 as Monotonic);
+  mailbox.begin("due", null, 0, 500 as Monotonic);
+  const [exchange, next, idle] = snapshot().turns;
+  expect(exchange).toMatchObject({ hostThreadCpuMs: 1.25, landingMs: 1 });
+  expect(next).toMatchObject({ gapMs: 17, gapHostThreadCpuMs: 2 });
+  expect(idle).not.toHaveProperty("gapMs");
+});

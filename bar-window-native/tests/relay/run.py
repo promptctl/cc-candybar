@@ -62,8 +62,12 @@ def check_generation(listener, generation, page):
                 # Acknowledgement on the ordered control stream is a barrier
                 # after the stale command. Alpha must still report a measurement.
                 assert event(peer) == dict(kind="panelDetached", **beta)
-                conn.sendall(b"report alpha-1\n")
+                # Leave the echo larger than the socket buffer unread. The
+                # following request must still reach JS and notify the panel.
+                large = b"abcd" * (512 * 1024) + b"\n"
+                conn.sendall(large + b"report alpha-1\n")
                 assert event(peer) == dict(kind="contentHeight", **alpha, rows=2)
+                assert stream.readline() == large
                 assert stream.readline() == b"report alpha-1\n"
                 command(peer, "detachPanel", alpha)
                 assert event(peer) == dict(kind="panelDetached", **alpha)

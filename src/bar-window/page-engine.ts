@@ -12,6 +12,7 @@ export const WINDOW_GESTURES: Pointer["gestures"] = [...ALL_GESTURES, HOVER];
 // rows derived from the same live state as the terminal's answers.
 export interface WindowEnginePorts {
   monotonic(): number;
+  threadCpuMs?(): number | null;
   warn(message: string): void;
   send(line: string): void;
   ended(reason: string): void;

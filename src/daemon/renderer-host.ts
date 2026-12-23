@@ -100,6 +100,7 @@ import {
   MailboxHistory,
   type InputKind,
   type PollTrace,
+  type TurnTiming,
 } from "./poll-misses.js";
 import { isPollFact } from "../renderer-interface/poll-validity.js";
 import { PollFrames, type PollFrame } from "./poll-frames.js";
@@ -138,14 +139,12 @@ type SettlePresentation = (
   present: Pick<HeardPresent, "id" | "session" | "displayedEvents">,
   reason: string | null,
 ) => void;
-type TakenTurn = Heard<TurnOutcome> & {
-  readonly settlePresentation: SettlePresentation;
-  readonly queuedMs: number;
-  readonly turnMs: number | null;
-  readonly hopMs: number | null;
-  // Failure preparing the origin this context will draw from.
-  readonly configFailure?: Failure;
-};
+type TakenTurn = Heard<TurnOutcome> &
+  Readonly<TurnTiming> & {
+    readonly settlePresentation: SettlePresentation;
+    // Failure preparing the origin this context will draw from.
+    readonly configFailure?: Failure;
+  };
 
 // [LAW:nothing-unseen] Give every secondary renderer failure its own field
 // in the diagnostic for the input that encountered it.
@@ -194,6 +193,7 @@ export interface HostWorld {
   // proof loaded it.
   readonly home: string;
   readonly turnTrace?: TurnTrace;
+  readonly threadCpuMs?: () => number | null;
   readonly authorizeRun: (
     request: RequestedRun,
     captures: readonly RunEvidence[],
@@ -428,7 +428,7 @@ type ConfigTurn = {
 export interface TurnTrace {
   readonly hasSubscribers: boolean;
   publish(
-    detail: Pick<HostTurn, "queuedMs" | "turnMs" | "hopMs"> & {
+    detail: Readonly<TurnTiming> & {
       readonly renderer: RendererName;
       readonly kind: Event["kind"];
       readonly frames: number;
@@ -476,7 +476,7 @@ export function rendererHost(
   // [LAW:nothing-unseen] The input whose slot holds the mailbox, and since
   // when: its answer, its changes landing and their `effect-done` turns.
   let holder: { input: string; readonly since: Monotonic } | null = null;
-  const history = new MailboxHistory(name);
+  const history = new MailboxHistory(name, world.threadCpuMs);
   const polls = new PollFrames();
   // [LAW:one-source-of-truth] A due observes the sessions of admitted clicks
   // whose slots have yet to land. Outliving effects do not keep a menu busy.
@@ -673,6 +673,7 @@ export function rendererHost(
       landedFrom = recordTaken("renderer round-trip timing", () =>
         clock.monotonic(),
       );
+      history.answered();
       let output = heardOutput(answered);
       polls.answered(input, output);
       recordDiagnostics(output.diagnostics);
@@ -725,6 +726,7 @@ export function rendererHost(
             : spanMs(sentAt, landedFrom) - turnMs,
       };
       span.turnMs = turnMs;
+      span.threadCpuMs = turn.threadCpuMs;
       span.hopMs = turn.hopMs;
       // [LAW:nothing-unseen] The turn's own time first, then the landing's.
       stages.add("turn", turn.turnMs);
@@ -738,6 +740,7 @@ export function rendererHost(
           frames: frames.length,
           queuedMs,
           turnMs,
+          threadCpuMs: turn.threadCpuMs,
           hopMs: turn.hopMs,
         });
       if (input.event.kind === "start")

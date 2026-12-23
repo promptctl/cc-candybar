@@ -9,8 +9,9 @@ final class TerminalRenderer {
 
     private let loop = CFRunLoopGetCurrent()!
     private let socket: FileHandle
-    private let writes = DispatchQueue(label: "cc-candybar.renderer-writes")
-    private var pendingWriteBytes = 0
+    private let reader = WindowLineReader()
+    private var descriptor: CFFileDescriptor!
+    private var pending = Data()
     private let fail: (String) -> Void
     private var engine: JSValue!
 
@@ -19,27 +20,66 @@ final class TerminalRenderer {
         fail = { reason in DispatchQueue.main.async { failed(reason) } }
     }
 
-    static func start(folder: URL, socket: FileHandle, notify: @escaping Notify,
+    static func start(folder: URL, socket: FileHandle, generation: String, notify: @escaping Notify,
                       failed: @escaping (String) -> Void, ready: @escaping (TerminalRenderer) -> Void) {
         Thread.detachNewThread {
             Thread.current.name = "cc-candybar.renderer"
             Thread.current.qualityOfService = .userInitiated
             let renderer = TerminalRenderer(socket: socket, failed: failed)
             do {
-                try autoreleasepool { try renderer.load(folder, notify: notify) }
-                RunLoop.current.add(NSMachPort(), forMode: .default)
-                DispatchQueue.main.async { ready(renderer) }
-                RunLoop.current.run()
+                try autoreleasepool { try renderer.load(folder, generation: generation, notify: notify) }
+                try renderer.serve(ready)
             } catch { renderer.fail(error.localizedDescription) }
         }
     }
 
-    func submit(_ action: @escaping () -> Void) {
+    // [LAW:single-enforcer] This run loop owns the socket in both directions.
+    // A completed answer can go straight to the host without scheduling a
+    // reader or writer on another thread. FileHandle still owns the fd.
+    private func serve(_ ready: @escaping (TerminalRenderer) -> Void) throws {
+        let fd = socket.fileDescriptor
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 else {
+            throw LocationFailure("Cannot configure renderer socket: " + String(cString: strerror(errno)))
+        }
+        var context = CFFileDescriptorContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
+                                              retain: nil, release: nil, copyDescription: nil)
+        descriptor = CFFileDescriptorCreate(nil, fd, false, { _, events, info in
+            let renderer = Unmanaged<TerminalRenderer>.fromOpaque(info!).takeUnretainedValue()
+            autoreleasepool { renderer.service(events) }
+        }, &context)
+        guard let descriptor else { throw LocationFailure("Cannot watch renderer socket") }
+        defer { CFFileDescriptorInvalidate(descriptor) }
+        guard let source = CFFileDescriptorCreateRunLoopSource(nil, descriptor, 0) else {
+            throw LocationFailure("Cannot create renderer socket source")
+        }
+        CFRunLoopAddSource(loop, source, .defaultMode)
+        CFFileDescriptorEnableCallBacks(descriptor, kCFFileDescriptorReadCallBack)
+        DispatchQueue.main.async { ready(self) }
+        withExtendedLifetime(self) { CFRunLoopRun() }
+    }
+
+    private func service(_ events: CFOptionFlags) {
+        do {
+            if events & kCFFileDescriptorWriteCallBack != 0 { try flush() }
+            if events & kCFFileDescriptorReadCallBack != 0 {
+                guard try reader.readChunk(socket.fileDescriptor, receive: receive) else {
+                    throw LocationFailure("Renderer socket closed")
+                }
+                CFFileDescriptorEnableCallBacks(descriptor, kCFFileDescriptorReadCallBack)
+            }
+        } catch {
+            CFRunLoopStop(loop)
+            fail(error.localizedDescription)
+        }
+    }
+
+    private func submit(_ action: @escaping () -> Void) {
         CFRunLoopPerformBlock(loop, CFRunLoopMode.defaultMode.rawValue) { autoreleasepool { action() } }
         CFRunLoopWakeUp(loop)
     }
 
-    private func load(_ folder: URL, notify: @escaping Notify) throws {
+    private func load(_ folder: URL, generation: String, notify: @escaping Notify) throws {
         guard let context = JSContext() else { throw LocationFailure("Cannot create renderer context") }
         let log: @convention(block) (String) -> Void = { fputs("WebKit renderer: " + $0 + "\n", stderr) }
         context.setObject(log, forKeyedSubscript: "terminalLog" as NSString)
@@ -60,7 +100,18 @@ final class TerminalRenderer {
             }
         }
         let ended: @convention(block) (String) -> Void = { [weak self] reason in self?.fail(reason) }
-        engine = context.globalObject.invokeMethod("openTerminal", withArguments: [send, changed, now, ended])
+        // Older hosts reject extra output fields. Only this peer's launcher
+        // can opt into the calling thread's CPU clock for its answers.
+        var arguments: [Any] = [send, changed, now, ended]
+        if ProcessInfo.processInfo.environment["CC_CANDYBAR_RENDERER_CPU"] == generation {
+            let cpu: @convention(block) () -> NSNumber? = {
+                var time = timespec()
+                guard clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0 else { return nil }
+                return NSNumber(value: Double(time.tv_sec) * 1000 + Double(time.tv_nsec) / 1_000_000)
+            }
+            arguments.append(cpu)
+        }
+        engine = context.globalObject.invokeMethod("openTerminal", withArguments: arguments)
         try check(context)
         guard engine?.isObject == true else { throw LocationFailure("Missing terminal renderer") }
     }
@@ -72,7 +123,7 @@ final class TerminalRenderer {
         }
     }
 
-    func receive(_ bytes: Data) throws {
+    private func receive(_ bytes: Data) throws {
         let line = String(decoding: bytes, as: UTF8.self)
         guard line.utf8.elementsEqual(bytes) else { throw LocationFailure("Invalid UTF-8 renderer line") }
         engine.invokeMethod("receive", withArguments: [line])
@@ -101,15 +152,29 @@ final class TerminalRenderer {
         var data = Data(bytes)
         data.append(10)
         // A peer that stops reading cannot retain unlimited output.
-        guard pendingWriteBytes + data.count <= 2 * (windowLineLimit + 1) else {
+        guard pending.count + data.count <= 2 * (windowLineLimit + 1) else {
             return fail("Renderer socket output backlog exceeded 32 MiB")
         }
-        pendingWriteBytes += data.count
-        writes.async { [data] in
-            do {
-                try self.socket.write(contentsOf: data)
-                self.submit { self.pendingWriteBytes -= data.count }
-            } catch { self.fail(error.localizedDescription) }
+        if !pending.isEmpty {
+            pending.append(data)
+            return
+        }
+        pending = data
+        do { try flush() } catch { fail(error.localizedDescription) }
+    }
+
+    private func flush() throws {
+        let fd = socket.fileDescriptor
+        let count = pending.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+        if count > 0 {
+            pending.removeFirst(count)
+        } else if count < 0 && errno != EAGAIN && errno != EINTR {
+            throw LocationFailure("Cannot write renderer socket: " + String(cString: strerror(errno)))
+        }
+        // A slow host must not stall the VM or let a later line overtake
+        // this one. Writable callbacks are one-shot, just like reads.
+        if !pending.isEmpty {
+            CFFileDescriptorEnableCallBacks(descriptor, kCFFileDescriptorWriteCallBack)
         }
     }
 }

@@ -1659,6 +1659,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       },
       {
         turnTrace: inputs.turnTrace,
+        threadCpuMs: engine === "webkit" ? inputs.threadCpuMs : undefined,
         authorizeRun: (request, captures) =>
           authorizeRun(linkSigner, request, captures),
         perform: (act, actsOn) => acts.perform(act, actsOn),

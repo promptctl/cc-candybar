@@ -664,6 +664,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "theme",
   "themeDefault",
   "themeDefaults",
+  "threadCpuMs",
   "tick",
   "timeZone",
   "timestampMs",
@@ -1202,6 +1203,7 @@ const C237 = new Set([
   "stored",
   "diagnostics",
   "turnMs",
+  "threadCpuMs",
   "subscriptions",
 ]);
 const C238 = new Set(["session", "frame"]);
@@ -1771,6 +1773,7 @@ const C445 = new Set([
   "stored",
   "diagnostics",
   "turnMs",
+  "threadCpuMs",
   "failure",
   "secondary",
   "subscriptions",
@@ -6163,6 +6166,7 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v: unknown) {
     stored: w.field(o, "stored", read_readonly_StoreWrite),
     ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     turnMs: w.field(o, "turnMs", read_number_null),
+    ...w.optional(o, "threadCpuMs", w.number),
     ...w.optional(o, "subscriptions", read_Subscriptions),
   };
 }
@@ -6191,6 +6195,7 @@ function read_Omit_readonly_record_TurnRecord_readonly_3(v: unknown) {
     stored: w.field(o, "stored", read_readonly_StoreWrite),
     ...w.optional(o, "diagnostics", read_readonly_Diagnostic_Diagnostic),
     turnMs: w.field(o, "turnMs", read_number_null),
+    ...w.optional(o, "threadCpuMs", w.number),
     failure: w.field(o, "failure", read_Failure),
     ...w.optional(
       o,
