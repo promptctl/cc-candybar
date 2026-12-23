@@ -10,14 +10,41 @@ import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 import type { PrintedRows } from "../render/printed-statusline.js";
 
+export type InsetLayout = PanelLayout & { readonly placement: "inset" };
+
+// [LAW:types-are-the-program] Where a panel goes: over one viewer's cells,
+// hidden for an ordinary reason, or nowhere for a failure the bar shows.
+export type Placement =
+  | { readonly kind: "inset"; readonly layout: InsetLayout }
+  | { readonly kind: "hidden"; readonly reason: string }
+  | { readonly kind: "failed"; readonly issue: string };
+
 export interface LayoutResult {
-  clients: Client[];
-  selected?: Client;
-  layout: PanelLayout;
-  issue?: string;
+  readonly clients: Client[];
+  readonly selected?: Client;
+  readonly placement: Placement;
 }
 
-export const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
+// [LAW:single-enforcer] The one way to hide a panel, which says why: the
+// panel reports it as its presence's cause.
+export const hiddenBecause = (reason: string): PanelLayout => ({
+  kind: "layout",
+  placement: "hidden",
+  reason,
+});
+
+// [LAW:one-source-of-truth] What a panel is told of a placement: its cells,
+// or hidden with the reason, a failure's being its issue.
+export const layoutOf = (placement: Placement): PanelLayout =>
+  placement.kind === "inset"
+    ? placement.layout
+    : hiddenBecause(
+        placement.kind === "hidden" ? placement.reason : placement.issue,
+      );
+
+// The failure a placement shows on the bar, or none.
+export const issueOf = (placement: Placement): string =>
+  placement.kind === "failed" ? placement.issue : "";
 
 interface ClientRow {
   readonly layout: ClientLayout;
@@ -154,7 +181,13 @@ export function placePanel(
   const tiles = view.floats.get(claude.window) ?? [];
   const sourceVisible = !claude.zoomed || claude.active;
   if (!statusline || statusline.top + statusline.rows > claude.height)
-    return { clients, layout: hidden };
+    return {
+      clients,
+      placement: {
+        kind: "hidden",
+        reason: "Claude's statusline is not printed in its pane",
+      },
+    };
   const left = claude.left,
     top = claude.top + statusline.top;
   // [LAW:single-enforcer] The same client that supplies the viewport
@@ -169,7 +202,7 @@ export function placePanel(
     }
     if (!sourceVisible) continue;
     if (observation.state === "remeasuring") continue;
-    if (!("columns" in observation)) {
+    if (observation.state === "visible") {
       issue ??= observation.reason;
       continue;
     }
@@ -206,10 +239,21 @@ export function placePanel(
     return {
       clients,
       selected: client,
-      layout: covered
-        ? hidden
-        : { kind: "layout", placement: "inset", ...client, ...box },
+      placement: covered
+        ? {
+            kind: "hidden",
+            reason: "A floating tmux pane covers Claude's statusline",
+          }
+        : {
+            kind: "inset",
+            layout: { kind: "layout", placement: "inset", ...client, ...box },
+          },
     };
   }
-  return { clients, layout: hidden, issue };
+  return {
+    clients,
+    placement: issue
+      ? { kind: "failed", issue }
+      : { kind: "hidden", reason: "No terminal shows Claude's statusline" },
+  };
 }

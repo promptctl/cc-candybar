@@ -73,6 +73,21 @@ do {
     expect(!ready(other) && !ready(size), "Returning to a previously fitted size needs a fresh reply")
 }
 let onConsole: [String: Any] = [kCGSessionOnConsoleKey: true]
+// Only positive evidence puts the keyboard in this tab: the terminal frontmost,
+// its focused window this tab's, and focus on its one split's text.
+expect(keyboardFocus(frontmost: false, splits: 1, focusedWindowIsTarget: true, focusedIsText: true) == .elsewhere,
+       "Another app holding focus puts it elsewhere")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: false, focusedIsText: false) == .elsewhere,
+       "Another terminal window holding focus puts it elsewhere")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: nil, focusedIsText: false) == .unknown,
+       "A window Accessibility cannot name says nothing")
+expect(keyboardFocus(frontmost: true, splits: 2, focusedWindowIsTarget: true, focusedIsText: true) == .unknown,
+       "Several splits in the window leave whose text is focused unknown")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, focusedIsText: false) == .unknown,
+       "Focus on something other than the terminal's text is no evidence")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, focusedIsText: true) == .focused,
+       "Focus on the one split's text in this tab's window is")
+
 expect(SessionLockState.parse(session: onConsole) == .unlocked,
        "The public on-console flag identifies an unlocked session when the private lock flag is absent")
 expect(SessionLockState.parse(session: [

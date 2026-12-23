@@ -79,7 +79,7 @@ describe("tmux panes follow effective display settings", () => {
     placement?: boolean;
     view?: "hidden" | "closed";
     fail: boolean;
-    snapshot?: (raw: string) => void;
+    snapshot?: (raw: string, through: number) => void;
   }
   const placements = testChanges();
   const servers = new Map<string, Fixture>();
@@ -111,7 +111,7 @@ describe("tmux panes follow effective display settings", () => {
         `P %9 $0 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
       );
     placements.notify();
-    s.snapshot?.([...rows, "C $0 terminal", "C $9 no-output", `E ${s.serverPid}`].join("\t"));
+    s.snapshot?.([...rows, "C $0 terminal", "C $9 no-output", `E ${s.serverPid}`].join("\t"), 0);
   }
   function enroll(s: Fixture, instance: string): void {
     let leave: () => void = () => {};
@@ -164,7 +164,7 @@ describe("tmux panes follow effective display settings", () => {
           return {
             // No read comes sooner than this server's own publishing, so
             // nothing here can pass by leaning on an early one.
-            readEarly() {},
+            readEarly: () => 1,
             close() {
               if (s.snapshot === events.snapshot) delete s.snapshot;
             },

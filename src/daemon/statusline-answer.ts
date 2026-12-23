@@ -4,7 +4,7 @@
 // encoding the client asked for.
 
 import { claudePane, markStatusline } from "../render/printed-statusline.js";
-import type { TmuxHint } from "../tmux-hint.js";
+import type { Took } from "./statusline-takes.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -247,9 +247,8 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
-    // Hears that it took an answer `rows` rows tall, which it prints in
-    // `pane`.
-    readonly took: (pane: TmuxHint, rows: number) => void;
+    // Hears the answer Claude Code's client took, which it prints in a pane.
+    readonly took: (took: Took) => void;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -561,7 +560,8 @@ export async function answerStatusline(
             : `the client did not take the answer: ${delivery.lost}`,
         );
         // An answer Claude takes from its client sets the pane's rows, and those
-        // rows are marked only in a tmux pane. The host hears of those rows alone.
+        // rows are marked only in a tmux pane. The host hears of those rows alone,
+        // and of the process that took them, or that the client named none.
         // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
         // the type's own case, not a guard against a value that should be there.
         // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
@@ -569,7 +569,13 @@ export async function answerStatusline(
         // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,
         // so the height it last recorded goes stale until the subscription reports
         // the pane, about a second later.
-        if (pane && delivery.kind === "taken") recipient.took(pane, rows);
+        if (pane && delivery.kind === "taken")
+          recipient.took({
+            pid: request.sighting.pid ?? null,
+            session: request.sighting.sessionId,
+            pane,
+            rows,
+          });
       },
     };
   }

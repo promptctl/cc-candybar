@@ -19,7 +19,7 @@ import {
   type Taking,
 } from "./claude-instances.js";
 import { NO_SOCKET_LINK, socketLink } from "./claude-socket-link.js";
-import type { Observation } from "../../plugin/hooks/observation.js";
+import type { HeardObservation } from "./claude-observation.js";
 import type { Host } from "../host";
 import type { RepositoryReads } from "./cache/git-service.js";
 import { DaemonLog } from "./log";
@@ -125,6 +125,7 @@ import {
   type SessionStorage,
 } from "./session-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
+import { BarSelection } from "./bar-selection.js";
 import {
   behindText,
   reportLine,
@@ -178,6 +179,7 @@ import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { gitAt } from "./readings.js";
 import { checkoutObservations } from "./checkout-observations.js";
+import { StatuslineTakes } from "./statusline-takes.js";
 import type { CheckoutReads } from "../utils/git-root.js";
 import {
   RewriteRecovery,
@@ -383,7 +385,7 @@ export interface ServedDaemon extends DaemonResources {
   readonly enroll: DeclaredSurfaces["enroll"];
   // A Claude Code instance's observation, sent by the connection `holder`.
   readonly observeClaude: (
-    observation: Observation,
+    observation: HeardObservation,
     order: RequestId,
     holder: ClaimHolder,
   ) => Taking;
@@ -1103,6 +1105,20 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     clock,
   );
+  const statuslineTakes = new StatuslineTakes((socket, why) =>
+    paneVisibility.readEarly(socket, why),
+  );
+  const continuity = new SessionContinuity(inputs.claudeProcessStart);
+  const barSelection = new BarSelection(
+    () => ({
+      focused: claudeInstances.focused(),
+      instance: (pid) => claudeInstances.view(pid),
+      taken: (pane) => statuslineTakes.taken(pane),
+      requested: (pid) => continuity.requested(pid),
+      heardSince: (socket, ticket) => paneVisibility.heardSince(socket, ticket),
+    }),
+    log,
+  );
   const windowFollowers = new WindowFollowers(
     log,
     inputs.nativeWindowSupported,
@@ -1115,6 +1131,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         link.configure(session, command);
       }
     },
+    barSelection,
   );
   // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
   // ones window followers lay out on among them, are observed whatever
@@ -2086,7 +2103,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     bundle: bundle.path,
     sourceDigest: bundle.digest,
     sessionBook,
-    continuity: new SessionContinuity(inputs.claudeProcessStart),
+    continuity,
     claudeInstances,
     claudeSocketLink:
       paths.linkedSocket === null
@@ -2138,8 +2155,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    statuslineTaken: (pane, rows) =>
-      windowFollowers.statuslineTaken(pane, rows),
+    statuslineTaken: (took) => statuslineTakes.took(took),
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
@@ -2439,6 +2455,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         },
       ],
       ["window followers close", () => windowFollowers.close()],
+      ["bar selection close", () => barSelection.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
       // launcher's lifeline goes.

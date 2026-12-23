@@ -20,11 +20,17 @@ export interface ObservationLoss {
   readonly reason: string;
 }
 
+// [LAW:no-ambient-temporal-coupling] The observation numbers its reads in the
+// order it sends them, and tmux answers them in that order on one stream, so a
+// snapshot heard after read n's reply was expanded after tmux handled read n.
+// `through` on a snapshot is the last read whose reply has arrived.
 export interface TmuxObservation {
   // Reads the format once, soon, for a change the caller expects before the
   // server's next expansion would report it. Reads asked for before that one
   // are the same read. The observation hears the change without it, later.
-  readEarly(): void;
+  // Returns the number of the first read sent from now: a snapshot whose
+  // `through` reaches it was expanded after this asking.
+  readEarly(): number;
   close(): void;
 }
 
@@ -36,7 +42,7 @@ export interface TmuxServerObserver {
     socket: string,
     format: string,
     events: {
-      snapshot: (raw: string) => void;
+      snapshot: (raw: string, through: number) => void;
       lost: (loss: ObservationLoss) => void;
     },
   ): TmuxObservation;
@@ -67,6 +73,9 @@ type Events = Parameters<TmuxServerObserver["observe"]>[2];
 interface Subscription {
   readonly events: Events;
   read(): void;
+  // The reads sent, and the last one answered.
+  sent: number;
+  through: number;
 }
 interface Server {
   users: number;
@@ -110,7 +119,11 @@ function connect(launcher: ClientLauncher, socket: string, server: Server) {
       if (client) pending.shift()?.(rows, error);
       else if (error) stop({ kind: "failed", reason: error });
     } else if (word === "%subscription-changed") {
-      server.subscription?.events.snapshot(line.slice(line.indexOf(" : ") + 3));
+      const subscription = server.subscription;
+      subscription?.events.snapshot(
+        line.slice(line.indexOf(" : ") + 3),
+        subscription.through,
+      );
     } else if (FOCUS.has(word)) server.subscription?.read();
   });
   let said = "";
@@ -257,26 +270,41 @@ export function productionTmuxServerObserver(
       const subscribe =
         spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled([["display-message", "-p", format]]) + "\n";
-      const answer: Reply = (rows, error) => {
-        if (server.subscription !== subscription) return;
-        if (error) connection.stop({ kind: "failed", reason: error });
-        else if (rows.length) events.snapshot(rows.join("\n"));
+      // A subscription is answered with nothing; its values come as notices.
+      const subscribed: Reply = (_rows, error) => {
+        if (server.subscription === subscription && error)
+          connection.stop({ kind: "failed", reason: error });
       };
       // A change right after a focus read can restore the last subscription
       // value. Re-subscribe so tmux will send that value on its next tick.
       const subscription: Subscription = {
         events,
-        read: () => connection.send(expand + subscribe, answer, answer),
+        sent: 0,
+        through: 0,
+        read: () => {
+          const read = ++subscription.sent;
+          // [LAW:no-silent-failure] An expansion always names its server, so
+          // an empty reply reaches the snapshot's reader as the defect it is.
+          const expanded: Reply = (rows, error) => {
+            if (server.subscription !== subscription) return;
+            if (error)
+              return connection.stop({ kind: "failed", reason: error });
+            subscription.through = read;
+            events.snapshot(rows.join("\n"), read);
+          };
+          connection.send(expand + subscribe, expanded, subscribed);
+        },
       };
       server.subscription = subscription;
-      connection.send(subscribe, answer);
+      connection.send(subscribe, subscribed);
       let early: (() => void) | undefined;
       const label = `visibility socket=${JSON.stringify(socket)} early read`;
       return {
         readEarly() {
+          const next = subscription.sent + 1;
           if (server.subscription !== subscription) {
             log("info", `${label} dropped with its observation`);
-            return;
+            return next;
           }
           early ??= launcher.clock.after(
             "tmux early read " + socket,
@@ -288,6 +316,7 @@ export function productionTmuxServerObserver(
             },
             { unref: true },
           );
+          return next;
         },
         close() {
           if (server.subscription !== subscription) return;
@@ -299,7 +328,7 @@ export function productionTmuxServerObserver(
           release();
           server.client?.send(
             spelled([["refresh-client", "-B", "ccb"]]) + "\n",
-            answer,
+            subscribed,
           );
         },
       };

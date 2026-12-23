@@ -1,0 +1,284 @@
+// [LAW:one-source-of-truth] Which one conversation may carry the WebKit bar,
+// and the cells of its own statusline rows, or why none may. Every panel is
+// configured from this one answer, so no panel lies over rows another
+// conversation printed or takes a click meant for another.
+
+import {
+  compareStructural,
+  computed,
+  observable,
+  reaction,
+  runInAction,
+} from "mobx";
+
+import type { KeyboardFocus } from "../bar-window/availability.js";
+import {
+  hiddenBecause,
+  layoutOf,
+  type InsetLayout,
+  type Placement,
+} from "../bar-window/layout.js";
+import type { PanelLayout } from "../bar-window/panel-protocol.js";
+import type { PrintedRows } from "../render/printed-statusline.js";
+import type { TmuxHint } from "../tmux-hint.js";
+import type { DaemonLogger } from "../utils/logger.js";
+import type { InstanceView } from "./claude-instances.js";
+import type { SessionId } from "./foundations/session-id.js";
+import type { ReadTicket } from "./pane-visibility.js";
+import type { Take } from "./statusline-takes.js";
+
+// What one WebKit session's follower found in its pane at its last placement.
+export interface Placed {
+  readonly pane: TmuxHint;
+  // Where its panel would sit, or why it cannot, before the selection.
+  readonly placement: Placement;
+  // The statusline rows marked in the pane, or null for none whole.
+  readonly printed: PrintedRows | null;
+  // Whether tmux gives this pane its window's keys.
+  readonly paneActive: boolean;
+  // Where the terminal showing the pane has its keyboard focus.
+  readonly keyboard: KeyboardFocus;
+}
+
+// [LAW:types-are-the-program] Why no conversation carries the bar.
+export type NoneWhy =
+  | "conversation-unknown"
+  | "no-webkit-window"
+  | "rows-hidden"
+  | "rows-unrecorded"
+  | "rows-not-own"
+  | "rows-unattributed"
+  | "rows-other-process"
+  | "ownership-stale"
+  | "rows-unconfirmed"
+  | "evidence-conflicts"
+  | "no-evidence";
+
+export type Selection =
+  | {
+      readonly kind: "selected";
+      readonly session: SessionId;
+      readonly pid: number;
+      readonly layout: InsetLayout;
+      // Whose word put focus there: Claude's own report, or macOS showing
+      // the keyboard in the pane's terminal.
+      readonly by: "claude" | "macos";
+    }
+  | { readonly kind: "none"; readonly why: NoneWhy }
+  | {
+      readonly kind: "failed";
+      readonly session: SessionId;
+      readonly issue: string;
+    };
+
+export interface SelectionInputs {
+  // The instance Claude reports focused, if any (ClaudeInstances.focused).
+  readonly focused: {
+    readonly pid: number;
+    readonly conversation: SessionId | null;
+  } | null;
+  readonly instance: (pid: number) => InstanceView;
+  readonly placed: ReadonlyMap<SessionId, Placed>;
+  // The answer last taken in a pane: who printed its rows.
+  readonly taken: (pane: TmuxHint) => Take | undefined;
+  // The conversation a process last asked a statusline for.
+  readonly requested: (pid: number) => SessionId | undefined;
+  readonly heardSince: (socket: string, ticket: ReadTicket) => boolean;
+}
+
+// What a panel whose own rows are fine says when no conversation has the bar.
+const NONE_SAYS: Readonly<Record<NoneWhy, string>> = {
+  "conversation-unknown": "Claude is between conversations",
+  "no-webkit-window": "The focused conversation does not use WebKit",
+  "rows-hidden": "The focused conversation's statusline is not on screen",
+  "rows-unrecorded": "No answer taken in the pane has been heard",
+  "rows-not-own": "The rows in the pane are another conversation's",
+  "rows-unattributed":
+    "The rows in the pane were printed by an unnamed process",
+  "rows-other-process":
+    "The rows in the pane were printed by another Claude process",
+  "ownership-stale":
+    "The conversation has changed since its statusline was printed",
+  "rows-unconfirmed": "The statusline rows have not been read since printing",
+  "evidence-conflicts": "More than one terminal shows keyboard focus",
+  "no-evidence": "Keyboard focus is not in a Claude conversation",
+};
+
+// [LAW:types-are-the-program] Why a panel whose rows are fine is hidden: what
+// the answer says instead, for every answer.
+const elsewhere = (selection: Selection): string => {
+  switch (selection.kind) {
+    case "selected":
+      return "Another conversation has the bar";
+    case "none":
+      return NONE_SAYS[selection.why];
+    case "failed":
+      return "The focused conversation's statusline cannot be placed";
+  }
+};
+
+// [LAW:single-enforcer] Whose rows a pane shows: the conversation whose
+// answer was last taken there, by a process that still asks for it, with a
+// read made after the take finding exactly that answer's rows.
+function ownership(
+  session: SessionId,
+  placed: Placed,
+  inputs: SelectionInputs,
+): { readonly pid: number } | NoneWhy {
+  const take = inputs.taken(placed.pane);
+  if (take === undefined) return "rows-unrecorded";
+  const { pid, session: printedFor, rows } = take.printed;
+  if (printedFor !== session) return "rows-not-own";
+  if (pid === null) return "rows-unattributed";
+  if (inputs.requested(pid) !== session) return "ownership-stale";
+  const marked = placed.printed;
+  return inputs.heardSince(placed.pane.socket, take.heard) &&
+    marked?.via === "poll" &&
+    marked.rows === rows
+    ? { pid }
+    : "rows-unconfirmed";
+}
+
+// Claude's report names the conversation; the rows must be its own and its
+// process the one Claude names.
+function byClaude(
+  focused: { readonly pid: number; readonly conversation: SessionId | null },
+  inputs: SelectionInputs,
+): Selection {
+  const session = focused.conversation;
+  if (session === null) return { kind: "none", why: "conversation-unknown" };
+  const placed = inputs.placed.get(session);
+  if (placed === undefined) return { kind: "none", why: "no-webkit-window" };
+  const { placement } = placed;
+  if (placement.kind === "failed")
+    return { kind: "failed", session, issue: placement.issue };
+  if (placement.kind === "hidden") return { kind: "none", why: "rows-hidden" };
+  const owned = ownership(session, placed, inputs);
+  if (typeof owned === "string") return { kind: "none", why: owned };
+  return owned.pid === focused.pid
+    ? {
+        kind: "selected",
+        session,
+        pid: owned.pid,
+        layout: placement.layout,
+        by: "claude",
+      }
+    : { kind: "none", why: "rows-other-process" };
+}
+
+// With no report from Claude, macOS must show the keyboard in exactly one
+// conversation's own rows. An instance that has spoken for itself is never
+// overruled: one blurred, or showing another conversation, is no candidate.
+function byMacos(inputs: SelectionInputs): Selection {
+  const found: Array<Extract<Selection, { kind: "selected" }>> = [];
+  for (const [session, placed] of inputs.placed) {
+    const { placement } = placed;
+    if (
+      placement.kind !== "inset" ||
+      !placed.paneActive ||
+      placed.keyboard !== "focused"
+    )
+      continue;
+    const owned = ownership(session, placed, inputs);
+    if (typeof owned === "string") continue;
+    const said = inputs.instance(owned.pid);
+    const silent =
+      said.kind === "unheard" ||
+      (said.kind === "present" &&
+        said.focus === "unknown" &&
+        said.conversation === session);
+    if (silent)
+      found.push({
+        kind: "selected",
+        session,
+        pid: owned.pid,
+        layout: placement.layout,
+        by: "macos",
+      });
+  }
+  if (found.length > 1) return { kind: "none", why: "evidence-conflicts" };
+  return found[0] ?? { kind: "none", why: "no-evidence" };
+}
+
+// [LAW:effects-at-boundaries] The answer, from the facts alone.
+export const decide = (inputs: SelectionInputs): Selection =>
+  inputs.focused ? byClaude(inputs.focused, inputs) : byMacos(inputs);
+
+// [LAW:one-source-of-truth] A session's panel: the selection's inset, or
+// hidden with the reason its own placement gives, or else why the bar is not
+// there.
+export function panelLayout(
+  session: SessionId,
+  placed: Placed | undefined,
+  selection: Selection,
+): PanelLayout {
+  if (selection.kind === "selected" && selection.session === session)
+    return selection.layout;
+  if (placed === undefined)
+    return hiddenBecause("The host has not placed this statusline yet");
+  return placed.placement.kind === "inset"
+    ? hiddenBecause(elsewhere(selection))
+    : layoutOf(placed.placement);
+}
+
+const described = (selection: Selection): string =>
+  selection.kind === "selected"
+    ? `selected sid=${JSON.stringify(selection.session)} pid=${selection.pid} by=${selection.by} cells=${selection.layout.column},${selection.layout.row} ${selection.layout.width}x${selection.layout.height}`
+    : selection.kind === "none"
+      ? `none why=${selection.why}`
+      : `failed sid=${JSON.stringify(selection.session)} issue=${JSON.stringify(selection.issue)}`;
+
+// The facts the selection reads beside the placements it is told of.
+export type SelectionFacts = Omit<SelectionInputs, "placed">;
+
+export class BarSelection {
+  // [LAW:one-source-of-truth] Where each WebKit session's rows are, as its
+  // follower last found them: the one record the answer and every panel's
+  // layout are read from.
+  private readonly placed = observable.map<SessionId, Placed>(
+    {},
+    { deep: false },
+  );
+  // [LAW:no-ambient-temporal-coupling] Every input is observable, so any
+  // change in focus, takes, reads or placements re-decides at once, and an
+  // answer equal to the last one wakes nobody.
+  private readonly answer;
+  private readonly stopLogging: () => void;
+
+  constructor(facts: () => SelectionFacts, log: DaemonLogger) {
+    this.answer = computed(() => decide({ ...facts(), placed: this.placed }), {
+      equals: compareStructural,
+    });
+    // [LAW:nothing-unseen] Each change of the answer, with what it was.
+    this.stopLogging = reaction(
+      () => this.answer.get(),
+      (now, was) =>
+        log("info", `bar selection ${described(now)} was=${was?.kind ?? "-"}`),
+      { fireImmediately: true },
+    );
+  }
+
+  // A placement equal to the last one changes no fact.
+  place(session: SessionId, placed: Placed): void {
+    if (compareStructural(this.placed.get(session), placed)) return;
+    runInAction(() => this.placed.set(session, placed));
+  }
+
+  forget(session: SessionId): void {
+    runInAction(() => this.placed.delete(session));
+  }
+
+  current(): Selection {
+    return this.answer.get();
+  }
+
+  // [LAW:dataflow-not-control-flow] What one session's panel is told, from
+  // its placement and the answer, whichever moved.
+  layoutFor(session: SessionId): PanelLayout {
+    return panelLayout(session, this.placed.get(session), this.answer.get());
+  }
+
+  close(): void {
+    this.stopLogging();
+  }
+}

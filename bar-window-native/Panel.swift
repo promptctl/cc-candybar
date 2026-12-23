@@ -21,6 +21,26 @@ private struct Inset {
     }
 }
 
+// [LAW:parse-dont-validate] Where the host placed the panel: over one viewer's
+// cells, or hidden, for the reason the host gives.
+private enum Placement {
+    case inset(Inset)
+    case hidden(String)
+
+    init(_ layout: WindowLayout) throws {
+        if let inset = try Inset(layout) {
+            self = .inset(inset)
+        } else if let reason = layout.reason, !reason.isEmpty {
+            self = .hidden(reason)
+        } else { throw LocationFailure("A hidden placement names no reason") }
+    }
+
+    var viewer: Viewer? {
+        if case let .inset(inset) = self { return inset.viewer }
+        return nil
+    }
+}
+
 private struct Viewer: Hashable {
     let pid: Int32
     let tty: String
@@ -61,7 +81,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         self?.deliver(.metrics(value), then: fitted)
     }
     private var viewers = [Viewer: WatchedViewer]()
-    private var placement: Inset?
+    private var placement = Placement.hidden("The host has placed no statusline yet")
     private var loaded = false
     private var revision = 0
     private var lastState: (WindowPanelStateState, String)?
@@ -217,12 +237,16 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             state(report)
         }
         guard loaded else { return }
-        guard let inset = placement else { return hide(.hidden("Claude's tmux pane is not on screen")) }
+        let inset: Inset
+        switch placement {
+        case let .hidden(reason): return hide(.hidden(reason))
+        case let .inset(placed): inset = placed
+        }
         switch viewers[inset.viewer]?.observation ?? .locating {
         case .locating: hide(.hidden("Locating terminal tab"))
-        case let .hidden(reason), let .visible(_, _, .remeasuring(reason)): hide(.hidden(reason))
-        case let .unavailable(reason), let .visible(_, _, .unavailable(reason)): hide(.unavailable(reason))
-        case let .visible(id, _, .measured(cells)):
+        case let .hidden(reason), let .visible(_, _, .remeasuring(reason), _): hide(.hidden(reason))
+        case let .unavailable(reason), let .visible(_, _, .unavailable(reason), _): hide(.unavailable(reason))
+        case let .visible(id, _, .measured(cells), _):
             guard let frame = cells.frame(column: inset.column, row: inset.row, width: inset.width, height: inset.height) else {
                 return hide(.hidden("Reserved pane is outside the terminal viewport"))
             }
@@ -263,21 +287,24 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         var reason: String?
         var columns: Int?
         var rows: Int?
+        var keyboard: WindowAvailabilityKeyboard?
         switch value {
         case .locating: state = .locating
         case let .hidden(why): state = .hidden; reason = why
         case let .unavailable(why): state = .unavailable; reason = why
-        case let .visible(_, _, .measured(cells)): state = .visible; columns = cells.columns; rows = cells.rows
-        case .visible(_, _, .remeasuring): state = .remeasuring
-        case let .visible(_, _, .unavailable(why)): state = .visible; reason = why
+        case let .visible(_, _, .measured(cells), focus):
+            state = .visible; columns = cells.columns; rows = cells.rows
+            keyboard = focus
+        case .visible(_, _, .remeasuring, _): state = .remeasuring
+        case let .visible(_, _, .unavailable(why), _): state = .visible; reason = why
         }
         let message = WindowAvailability(pid: Int(viewer.pid), tty: viewer.tty, state: state,
-                                         reason: reason, columns: columns, rows: rows)
+                                         reason: reason, columns: columns, rows: rows, keyboard: keyboard)
         if watched.announced != message {
             watched.announced = message
             availability(message)
         }
-        if placement?.viewer == viewer { align() }
+        if placement.viewer == viewer { align() }
     }
 
     private func deliver(_ message: WindowWire, then done: @escaping () -> Void = {}) {
@@ -299,7 +326,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case let .clients(value):
             try observe(value.clients.map { try Viewer(pid: $0.pid, tty: $0.tty) })
         case let .layout(value):
-            placement = try Inset(value)
+            placement = try Placement(value)
             align()
         case let .frame(frame):
             guard loaded, frame.revision > revision else { throw LocationFailure("Invalid presentation frame") }

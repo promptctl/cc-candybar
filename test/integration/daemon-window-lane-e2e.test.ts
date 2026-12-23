@@ -44,7 +44,7 @@ test("new sessions and alternating pane targets share a single observer without 
         observe(socket, _format, events) {
           opened.push(socket);
           observed.set(socket, events);
-          return { readEarly() {}, close() {} };
+          return { readEarly: () => 1, close() {} };
         },
       }),
       launcher,
@@ -69,7 +69,7 @@ test("new sessions and alternating pane targets share a single observer without 
       );
     const events = observed.get(socket)!;
     const panels = Array.from({ length: 29 }, (_, i) => i + 7);
-    const snapshot = (ids: number[]) => events.snapshot(serverRead(ids));
+    const snapshot = (ids: number[]) => events.snapshot(serverRead(ids), 0);
     snapshot(panels);
     for (const id of panels.slice(1)) await speak("session-" + id, "%" + id);
     await log('window sid="session-35" pane=%35 printed rows=2');
@@ -188,7 +188,7 @@ test("a tmux pane bar on a server the host cannot observe says why until it is o
         ...noTmuxReads,
         observe(socket, _format, events) {
           observed.set(socket, events);
-          return { readEarly() {}, close() {} };
+          return { readEarly: () => 1, close() {} };
         },
       }),
       launcher,
@@ -219,7 +219,7 @@ test("a tmux pane bar on a server the host cannot observe says why until it is o
     // The host observes the server again: the bar's warning goes.
     await eventually(() => retries.length > 0, "the observation's retry held");
     retries.shift()!();
-    observed.get(socket)!.snapshot(serverRead([7]));
+    observed.get(socket)!.snapshot(serverRead([7]), 0);
     await eventually(
       async () =>
         !(await messagesOf(daemon!, paneSession, projectDir, tmuxConfig)).some(
@@ -264,7 +264,7 @@ test("the first configured reply precedes command reads and new tmux observation
       },
       observe(socket) {
         observed.push(socket);
-        return { readEarly() {}, close() {} };
+        return { readEarly: () => 1, close() {} };
       },
     }),
   });

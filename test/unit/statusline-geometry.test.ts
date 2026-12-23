@@ -9,6 +9,8 @@ import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
 import { composeBar } from "../../src/render/frame";
 import {
   markStatusline,
+  PRINTED_ROWS,
+  printedRows,
   reserveStatusline,
 } from "../../src/render/printed-statusline";
 import {
@@ -182,7 +184,7 @@ test.each([
 // can be blank, and an unmarked edge hides the window with no warning.
 test("a blank row at either edge carries its marker", () => {
   const row = (text: string) => ({ kind: "bar" as const, runs: [{ text }] });
-  const frame = (rows: ReturnType<typeof row>[]) =>
+  const frame = (rows: Array<ReturnType<typeof row>>) =>
     ({
       depth: "none",
       rows,
@@ -230,4 +232,72 @@ test("a footer with no room for a statusline leaves the frame to Claude", () => 
     pending: [],
   } as const;
   expect(reserveStatusline<string>(frame, 4, 0)).toBe(frame);
+});
+
+// The escapes a composed bar carries, which tmux's search never sees: SGR and
+// OSC 8 links.
+const ESC = String.fromCharCode(0x1b),
+  BEL = String.fromCharCode(0x07);
+const ESCAPES = new RegExp(
+  `${ESC}\\[[0-9;:]*m|${ESC}\\][^${BEL}${ESC}]*(${BEL}|${ESC}\\\\)`,
+  "g",
+);
+// tmux's `C/r` search over a pane's text, as PRINTED_ROWS asks it: the line,
+// numbered from 1, of the first match of each pattern, or 0.
+const sample = (lines: readonly string[]) => {
+  const text = lines.map((line) => line.replace(ESCAPES, ""));
+  return [...PRINTED_ROWS.matchAll(/#\{C\/r:([^}]*)\}/g)]
+    .map(([, pattern]) => {
+      const re = new RegExp(pattern!, "u");
+      return text.findIndex((line) => re.test(line)) + 1;
+    })
+    .join(":");
+};
+
+const linked = (count: number) =>
+  ({
+    depth: "none",
+    rows: Array.from({ length: count }, (_, i) => ({
+      kind: "bar" as const,
+      runs: [
+        { text: "model " + i, link: "https://example.org/" + i },
+        { text: " · cost" },
+      ],
+    })),
+    nextChange: Infinity,
+    motion: "still",
+    pending: [],
+  }) as const;
+
+// [LAW:single-enforcer] The rows a read finds are the rows the answer
+// printed, which is the count a take records, so ownership can compare them.
+test.each([1, 3])(
+  "a %i-row answer reads back from the pane as that many rows",
+  (count) => {
+    const lines = composeBar(markStatusline(linked(count), "poll"))
+      .trimEnd()
+      .split("\n");
+    expect(printedRows(sample(lines))).toEqual({
+      via: "poll",
+      top: 0,
+      rows: count,
+    });
+  },
+);
+
+test("a footer Claude clips at the bottom loses its end, and no rows are read", () => {
+  const lines = composeBar(markStatusline(linked(3), "poll"))
+    .trimEnd()
+    .split("\n");
+  expect(printedRows(sample(lines.slice(0, 2)))).toBeNull();
+});
+
+// Marks are zero-width joiners, so the native statusline keeps every cell's
+// width and every link it had.
+test("marking a row with text changes no visible cell or link", () => {
+  const frame = linked(3);
+  expect(composeBar(frame)).toContain("https://example.org/2");
+  expect(
+    composeBar(markStatusline(frame, "poll")).replaceAll("\u034f", ""),
+  ).toBe(composeBar(frame));
 });

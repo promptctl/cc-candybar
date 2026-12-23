@@ -153,7 +153,8 @@ struct WindowLayout: Codable, Equatable {
     let row: Int?
     let width: Int?
     let height: Int?
-    enum CodingKeys: String, CodingKey { case placement, pid, tty, column, row, width, height }
+    let reason: String?
+    enum CodingKeys: String, CodingKey { case placement, pid, tty, column, row, width, height, reason }
     var webFields: [String: Any] {
         var fields: [String: Any] = ["placement": placement.rawValue]
         if let pid { fields["pid"] = pid }
@@ -162,6 +163,7 @@ struct WindowLayout: Codable, Equatable {
         if let row { fields["row"] = row }
         if let width { fields["width"] = width }
         if let height { fields["height"] = height }
+        if let reason { fields["reason"] = reason }
         return fields
     }
 }
@@ -175,6 +177,7 @@ extension WindowLayout {
         row = fields.contains(.row) ? try fields.windowInteger(forKey: .row) : nil
         width = fields.contains(.width) ? try fields.windowInteger(forKey: .width) : nil
         height = fields.contains(.height) ? try fields.windowInteger(forKey: .height) : nil
+        reason = fields.contains(.reason) ? try fields.decode(String.self, forKey: .reason) : nil
     }
 }
 struct WindowOwned: Codable, Equatable {
@@ -214,6 +217,7 @@ extension WindowUnavailable {
     }
 }
 enum WindowAvailabilityState: String, Codable { case locating, remeasuring, hidden, unavailable, visible }
+enum WindowAvailabilityKeyboard: String, Codable { case focused, elsewhere, unknown }
 struct WindowAvailability: Codable, Equatable {
     let pid: Int
     let tty: String
@@ -221,12 +225,14 @@ struct WindowAvailability: Codable, Equatable {
     let reason: String?
     let columns: Int?
     let rows: Int?
-    enum CodingKeys: String, CodingKey { case pid, tty, state, reason, columns, rows }
+    let keyboard: WindowAvailabilityKeyboard?
+    enum CodingKeys: String, CodingKey { case pid, tty, state, reason, columns, rows, keyboard }
     var webFields: [String: Any] {
         var fields: [String: Any] = ["pid": pid, "tty": tty, "state": state.rawValue]
         if let reason { fields["reason"] = reason }
         if let columns { fields["columns"] = columns }
         if let rows { fields["rows"] = rows }
+        if let keyboard { fields["keyboard"] = keyboard.rawValue }
         return fields
     }
 }
@@ -239,6 +245,7 @@ extension WindowAvailability {
         reason = fields.contains(.reason) ? try fields.decode(String.self, forKey: .reason) : nil
         columns = fields.contains(.columns) ? try fields.windowInteger(forKey: .columns) : nil
         rows = fields.contains(.rows) ? try fields.windowInteger(forKey: .rows) : nil
+        keyboard = fields.contains(.keyboard) ? try fields.decode(WindowAvailabilityKeyboard.self, forKey: .keyboard) : nil
     }
 }
 struct WindowPresented: Codable, Equatable {

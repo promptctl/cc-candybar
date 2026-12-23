@@ -55,10 +55,25 @@ enum GridMeasurement: Equatable {
     case unavailable(String)
 }
 
+// [LAW:effects-at-boundaries] The reading of the sampler's Accessibility facts:
+// whether keyboard focus is in this terminal tab's text, shown elsewhere, or
+// not something Accessibility can show here. Only `focused` is evidence that
+// the person is typing into this tab.
+// `focusedWindowIsTarget` is nil when Accessibility cannot name this tab's
+// window. Focus in this window's text counts only when the tab holds one native
+// split, since several splits share one window.
+func keyboardFocus(frontmost: Bool, splits: Int, focusedWindowIsTarget: Bool?,
+                   focusedIsText: Bool) -> WindowAvailabilityKeyboard {
+    guard frontmost else { return .elsewhere }
+    guard let focusedWindowIsTarget else { return .unknown }
+    guard focusedWindowIsTarget else { return .elsewhere }
+    return splits == 1 && focusedIsText ? .focused : .unknown
+}
+
 // Terminal visibility and the availability of a measured cell grid are separate observations.
 enum TerminalObservation: Equatable {
     case locating
-    case visible(window: UInt32, frame: CGRect, grid: GridMeasurement)
+    case visible(window: UInt32, frame: CGRect, grid: GridMeasurement, keyboard: WindowAvailabilityKeyboard)
     case hidden(String)
     case unavailable(String)
 }
