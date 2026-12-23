@@ -224,7 +224,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 self.fail(error?.localizedDescription ?? "Window page has no renderer engine"); return
             }
             TerminalRenderer.start(folder: self.page.deletingLastPathComponent(), socket: self.socket,
-                                   notify: self.notify, failed: self.fail, ready: self.serve)
+                                   generation: self.generation, notify: self.notify, failed: self.fail, ready: self.serve)
         }
     }
 
@@ -233,11 +233,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         // ready before the host can send a turn or attach a panel.
         terminal = renderer
         control.send(.engineReady(WindowEngineReady(generation: generation)))
-        follow(socket.fileDescriptor, submit: renderer.submit) { bytes, done in
-            try renderer.receive(bytes)
-            done()
-        }
-        follow(STDIN_FILENO, submit: { DispatchQueue.main.async(execute: $0) }) { bytes, done in
+        followControl { bytes, done in
             let command = try JSONDecoder().decode(WindowWire.self, from: bytes)
             switch command {
             case let .attachPanel(source):
@@ -292,20 +288,19 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             done()
         }
     }
-    // Bound each reader to one outstanding line on its own receiver.
-    private func follow(_ fd: Int32, submit: @escaping (@escaping () -> Void) -> Void,
-                        receive: @escaping (Data, @escaping () -> Void) throws -> Void) {
+    // AppKit finishes one command before the control reader admits the next.
+    private func followControl(_ receive: @escaping (Data, @escaping () -> Void) throws -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                try readWindowLines(fd) { bytes in
+                try readWindowLines(STDIN_FILENO) { bytes in
                     let consumed = DispatchSemaphore(value: 0)
-                    submit {
+                    DispatchQueue.main.async {
                         do { try receive(bytes) { consumed.signal() } }
-                        catch { DispatchQueue.main.async { self.fail(error.localizedDescription) } }
+                        catch { self.fail(error.localizedDescription) }
                     }
                     consumed.wait()
                 }
-                DispatchQueue.main.async { self.fail(fd == STDIN_FILENO ? "Renderer control closed" : "Renderer socket closed") }
+                DispatchQueue.main.async { self.fail("Renderer control closed") }
             } catch { DispatchQueue.main.async { self.fail(error.localizedDescription) } }
         }
     }

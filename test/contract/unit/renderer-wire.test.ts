@@ -169,10 +169,19 @@ test("both presentation paths carry the displayed event in their turn's answer",
     wake: null,
     stored: [],
   };
+  let wall = 0;
+  let cpu = 10;
   const renderer = timed(
-    { answer: async () => output },
-    () => 0,
+    {
+      answer: async () => {
+        wall += 119;
+        cpu += 3.25;
+        return output;
+      },
+    },
+    () => wall,
     unexpectedTimingProblem,
+    () => cpu,
   );
   const heard: RendererLine[] = [];
   const transport = linesOver(undefined, { renderer, heard });
@@ -184,7 +193,7 @@ test("both presentation paths carry the displayed event in their turn's answer",
     at: 7 as Instant,
     tick: 0 as Tick,
   });
-  expect(answer).toEqual({ ...output, turnMs: 0 });
+  expect(answer).toEqual({ ...output, turnMs: 119, threadCpuMs: 3.25 });
   expect(heard).toMatchObject([{ kind: "output", output }]);
 });
 

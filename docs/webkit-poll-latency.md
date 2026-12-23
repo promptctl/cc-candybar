@@ -350,6 +350,40 @@ unavailable viewer. The viewer events had no timestamps.
 These are bridge round trips. The helpers do no panel painting or
 statusline drawing. The sample cannot attribute an individual long wait.
 
+## Waiting for the terminal socket
+
+Five warmed sessions missed a poll in the same second on v1.327.1.
+The 119 ms draw ended about 400 ms before the next queue formed. Two
+context exchanges took 35 and 63 ms, including 19 and 54 ms outside the
+renderer turns. Another 17 ms elapsed between them. Those wall times alone
+cannot identify a blocked thread or tell how much CPU it used.
+
+The helper used to wait for separate dispatch workers to read each message
+and write each answer. Its JavaScriptCore run loop now handles both directly.
+In an isolated Mac helper, occupying the reply queue for 54 ms as one
+session changed left a second session queued for 57 ms. It missed its
+remaining 47 ms. With the same queue occupied and the new transport, the
+second session received changed text and a working action in 4.8 ms. The
+action changed only that session. This reproduces a way to lose the poll.
+The original worker schedule is unknown.
+
+With 28 warmed sessions changing once per second for 20 seconds, both
+helpers delivered all 560 first attempts. The p95 went from 8.7 to 6.6 ms
+in this sample. The renderer still runs one turn at a time. With a separate
+119 ms pause inside a draw, another session received its own clickable frame
+in 138 ms with the full 150 ms budget. A client with only 47 ms left missed.
+
+In `poll-misses.log`, compare `turnMs` with `threadCpuMs` on a WebKit turn.
+The latter counts CPU on the renderer thread during the answer. In the
+short-budget pause probe the pair was 126 and 3.45 ms. `hopMs` covers the
+rest of the exchange, including encoding, transport and decoding.
+`hostThreadCpuMs` covers all host thread activity during the round trip,
+including work for other sessions. It can overlap the renderer's work.
+`gapMs` and `gapHostThreadCpuMs` describe the interval after the preceding
+top-level turn landed when more work was already queued. A missing CPU
+measurement is unknown. A large wall-to-CPU difference alone cannot
+distinguish a blocking call from time waiting to run.
+
 ## How to check a live interval
 
 1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,

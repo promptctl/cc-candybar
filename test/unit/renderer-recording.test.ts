@@ -49,6 +49,7 @@ const output: Timed<RendererOutput> = {
   record: [],
   wake: null,
   turnMs: 142,
+  threadCpuMs: 3.25,
 };
 
 function memoryFile() {
@@ -93,6 +94,7 @@ test("each generation publishes its construction and completed inputs from send 
   });
   expect(await turn).toBe(output);
   expect(await capture.finish()).toMatch(/Saved 1 renderer turns/);
+  const { turnMs, threadCpuMs, ...semantic } = output;
   expect(lines.map((line) => JSON.parse(line))).toEqual([
     expect.objectContaining({
       kind: "boot",
@@ -102,7 +104,7 @@ test("each generation publishes its construction and completed inputs from send 
     {
       kind: "turn",
       input: { ...input, event: { kind: "due", pendingClicks: [] } },
-      output: expect.not.objectContaining({ turnMs: expect.anything() }),
+      output: semantic,
     },
     { kind: "end", turns: 1 },
   ]);

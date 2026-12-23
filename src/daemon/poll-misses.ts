@@ -7,20 +7,21 @@ import type { ClientDeadline } from "./foundations/request-deadline.js";
 import { nothing } from "../utils/nothing.js";
 
 export type InputKind = Event["kind"] | "recording";
-interface Timing {
-  readonly queuedMs: number;
-  readonly turnMs: number | null;
-  readonly hopMs: number | null;
+export interface TurnTiming {
+  queuedMs: number;
+  turnMs: number | null;
+  threadCpuMs?: number;
+  hopMs: number | null;
 }
 
-interface Turn {
+interface Turn extends TurnTiming {
   readonly kind: InputKind;
   readonly session: SessionId | null;
   readonly start: Monotonic;
-  readonly queuedMs: number;
-  turnMs: number | null;
-  hopMs: number | null;
   landingMs: number | null;
+  hostThreadCpuMs?: number;
+  gapMs?: number;
+  gapHostThreadCpuMs?: number;
 }
 
 // [LAW:nothing-unseen] Keep only numbers, kinds and session ids. A miss
@@ -31,15 +32,29 @@ export class MailboxHistory {
   private readonly queue: Partial<Record<InputKind, number>> = {};
   private readonly turns: Turn[] = [];
   private sequence = 0;
-  private readonly stack: Array<{ turn: Turn; nestedMs: number | null }> = [];
+  private readonly stack: Array<{
+    turn: Turn;
+    nestedMs: number | null;
+    cpu?: number | null;
+  }> = [];
+  private waitingSince?: { at: Monotonic; cpu?: number | null };
 
-  constructor(readonly renderer: RendererName) {}
+  constructor(
+    readonly renderer: RendererName,
+    private readonly hostCpuMs?: () => number | null,
+  ) {}
 
   enqueue(kind: InputKind): () => void {
     this.queue[kind] = (this.queue[kind] ?? 0) + 1;
     return () => {
       if (--this.queue[kind]! === 0) delete this.queue[kind];
     };
+  }
+
+  // An expired command or a disconnected client can leave its slot before
+  // it starts a turn. Stop the gap once that drains the mailbox.
+  slotFinished(): void {
+    if (this.waitingSince && this.queued === 0) this.waitingSince = undefined;
   }
 
   get queued(): number {
@@ -61,9 +76,26 @@ export class MailboxHistory {
       hopMs: null,
       landingMs: null,
     };
+    const cpu = this.hostCpuMs?.();
+    const waiting = this.waitingSince;
+    if (waiting) {
+      turn.gapMs = roundMs(start - waiting.at, 3);
+      if (cpu != null && waiting.cpu != null)
+        turn.gapHostThreadCpuMs = roundMs(cpu - waiting.cpu, 3);
+      this.waitingSince = undefined;
+    }
     this.turns[this.sequence++ % HISTORY] = turn;
-    this.stack.push({ turn, nestedMs: 0 });
+    this.stack.push({ turn, nestedMs: 0, cpu });
     return turn;
+  }
+
+  // All host thread activity during the exchange, including work for other
+  // sessions while the renderer was answering.
+  answered(): void {
+    const { turn, cpu } = this.stack.at(-1)!;
+    const end = this.hostCpuMs?.();
+    if (cpu != null && end != null)
+      turn.hostThreadCpuMs = roundMs(end - cpu, 3);
   }
 
   // [LAW:one-source-of-truth] Config and effect turns can run inside a
@@ -73,6 +105,9 @@ export class MailboxHistory {
     if (at !== null && landedFrom !== null && nestedMs !== null)
       turn.landingMs = roundMs(at - landedFrom - nestedMs, 2);
     const parent = this.stack.at(-1);
+    // Only count time between top-level turns when work was already queued.
+    if (!parent && at !== null && this.queued > 0)
+      this.waitingSince = { at, cpu: this.hostCpuMs?.() };
     if (parent && parent.nestedMs !== null)
       parent.nestedMs = at === null ? null : parent.nestedMs + at - turn.start;
   }
@@ -109,7 +144,7 @@ export class PollTrace {
   private current?: { mailbox: MailboxHistory; read: () => Snapshot };
   private loss?: { at: Monotonic; memory: RendererMemoryPanel | null };
   private readonly own: Array<
-    Timing & { renderer: RendererName; kind: Event["kind"] }
+    TurnTiming & { renderer: RendererName; kind: Event["kind"] }
   > = [];
   private readonly cancel: () => void;
 
@@ -169,9 +204,9 @@ export class PollTrace {
   took(
     renderer: RendererName,
     kind: Event["kind"],
-    { queuedMs, turnMs, hopMs }: Timing,
+    { queuedMs, turnMs, threadCpuMs, hopMs }: TurnTiming,
   ): void {
-    this.own.push({ renderer, kind, queuedMs, turnMs, hopMs });
+    this.own.push({ renderer, kind, queuedMs, turnMs, threadCpuMs, hopMs });
   }
 
   readonly capture = (): void => {

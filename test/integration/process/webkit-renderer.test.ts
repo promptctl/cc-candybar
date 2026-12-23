@@ -25,6 +25,7 @@ import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { chargeProbe } from "../../../src/daemon/memory-report";
 import { processLauncher } from "../../helpers/host";
 import {
+  click,
   clickAnswer,
   frameRequest,
   renderBody,
@@ -201,7 +202,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       await measured(b, "empty");
       // [LAW:behavior-not-structure] Hold both AppKit and the child until
       // the visible and background sessions get fresh, actionable answers.
-      await duringPaint(a, () =>
+      const [visible] = await duringPaint(a, () =>
         Promise.all(
           [a, b].map(async (sid) => {
             const label = "inside-" + sid;
@@ -221,15 +222,15 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
               throw new Error("Changed poll failed: " + JSON.stringify(answer));
             const frame = parseFrame(answer.frame);
             expect(textOf(frame)).toContain(label);
-            expect(linksOf(frame)).toContainEqual({
-              text: "choose",
-              url: expect.stringContaining("/direct~webkit/"),
-            });
+            const link = linksOf(frame).find(({ text }) => text === "choose");
+            expect(link?.url).toContain("/direct~webkit/");
+            return link!.url;
           }),
         ),
       );
-      await draw(a);
-      await draw(b);
+      await click(daemon.sockPath, visible!);
+      expect(textOf(await draw(a))).toContain("plain clean");
+      expect(textOf(await draw(b))).toContain("untouched clean");
       expect(await children()).toEqual([a]);
       // The first usable measurement must be possible without a child.
       await owner(

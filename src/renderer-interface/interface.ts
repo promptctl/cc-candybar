@@ -97,7 +97,10 @@ export interface Renderer {
 }
 
 // A completed answer whose transport timing failed has no duration.
-export type Timed<O> = O & { readonly turnMs: number | null };
+export type Timed<O> = O & {
+  readonly turnMs: number | null;
+  readonly threadCpuMs?: number;
+};
 
 export interface TimedRenderer {
   answer(input: EventInput): Promise<Timed<RendererOutput>>;
@@ -109,13 +112,22 @@ export function timed(
   renderer: Renderer,
   monotonic: () => number,
   warn: (message: string) => void,
+  threadCpuMs?: () => number | null,
 ): TimedRenderer {
   return {
     answer: async (input) => {
       const from = monotonic();
+      const cpu = threadCpuMs?.();
       const output = await renderer.answer(input);
       try {
-        return { ...output, turnMs: Math.round(monotonic() - from) };
+        const turnMs = Math.round(monotonic() - from);
+        const end = threadCpuMs?.();
+        if (cpu == null || end == null) return { ...output, turnMs };
+        return {
+          ...output,
+          turnMs,
+          threadCpuMs: Math.round((end - cpu) * 1000) / 1000,
+        };
       } catch (thrown) {
         // [LAW:effects-at-boundaries] Timing is transport telemetry. Its
         // failure leaves the completed renderer answer intact for replay.

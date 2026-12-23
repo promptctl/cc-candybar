@@ -100,7 +100,7 @@ export class RendererRecording {
       throw error;
     }
     if (captured === undefined || !this.active) return timed;
-    const { turnMs: _transportTiming, ...output } = timed;
+    const { turnMs: _transportTiming, threadCpuMs: _cpu, ...output } = timed;
     this.admit(
       () => recordingOutputProblem(output),
       () => {

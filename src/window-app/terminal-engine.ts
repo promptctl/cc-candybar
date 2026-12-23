@@ -15,6 +15,7 @@ function openTerminal(
   notify: (text: string, done: () => void) => void,
   monotonic: () => number,
   ended: (reason: string) => void,
+  threadCpuMs?: () => number | null,
 ) {
   const changes = changesTo(
     (text) => new Promise((done) => notify(text, () => done(""))),
@@ -23,6 +24,7 @@ function openTerminal(
   const engine = CandybarRenderer.windowEngineOf({
     send,
     monotonic,
+    threadCpuMs,
     warn: terminalLog,
     ended,
     changed: changes.changed,
