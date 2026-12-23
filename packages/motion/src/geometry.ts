@@ -112,8 +112,11 @@ function clip(input: readonly Vec[], x: number, keepRight: boolean) {
   let a = input.at(-1)!;
   for (const b of input) {
     if ((a[0] < x && b[0] > x) || (b[0] < x && a[0] > x)) {
-      const t = (x - a[0]) / (b[0] - a[0]);
-      out.push([x, a[1] + t * (b[1] - a[1])]);
+      // Two faces sharing this edge must cut it at the very same point, so
+      // the crossing is found from the edge's left end, whatever the winding.
+      const [p, q] = a[0] < b[0] ? [a, b] : [b, a];
+      const t = (x - p[0]) / (q[0] - p[0]);
+      out.push([x, p[1] + t * (q[1] - p[1])]);
     }
     if (keepRight ? b[0] >= x : b[0] <= x) out.push(b);
     a = b;
