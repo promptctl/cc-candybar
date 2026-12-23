@@ -270,11 +270,10 @@ export function productionTmuxServerObserver(
       const subscribe =
         spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled([["display-message", "-p", format]]) + "\n";
-      const answer: Reply = (rows, error) => {
-        if (server.subscription !== subscription) return;
-        if (error) connection.stop({ kind: "failed", reason: error });
-        else if (rows.length)
-          events.snapshot(rows.join("\n"), subscription.through);
+      // A subscription is answered with nothing; its values come as notices.
+      const subscribed: Reply = (_rows, error) => {
+        if (server.subscription === subscription && error)
+          connection.stop({ kind: "failed", reason: error });
       };
       // A change right after a focus read can restore the last subscription
       // value. Re-subscribe so tmux will send that value on its next tick.
@@ -284,15 +283,20 @@ export function productionTmuxServerObserver(
         through: 0,
         read: () => {
           const read = ++subscription.sent;
+          // [LAW:no-silent-failure] An expansion always names its server, so
+          // an empty reply reaches the snapshot's reader as the defect it is.
           const expanded: Reply = (rows, error) => {
+            if (server.subscription !== subscription) return;
+            if (error)
+              return connection.stop({ kind: "failed", reason: error });
             subscription.through = read;
-            answer(rows, error);
+            events.snapshot(rows.join("\n"), read);
           };
-          connection.send(expand + subscribe, expanded, answer);
+          connection.send(expand + subscribe, expanded, subscribed);
         },
       };
       server.subscription = subscription;
-      connection.send(subscribe, answer);
+      connection.send(subscribe, subscribed);
       let early: (() => void) | undefined;
       const label = `visibility socket=${JSON.stringify(socket)} early read`;
       return {
@@ -324,7 +328,7 @@ export function productionTmuxServerObserver(
           release();
           server.client?.send(
             spelled([["refresh-client", "-B", "ccb"]]) + "\n",
-            answer,
+            subscribed,
           );
         },
       };

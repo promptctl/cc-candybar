@@ -1,5 +1,9 @@
 import { autorun, computed, observable, runInAction } from "mobx";
-import type { Placed, Selection } from "../../src/daemon/bar-selection";
+import {
+  panelLayout,
+  type Placed,
+  type Selection,
+} from "../../src/daemon/bar-selection";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
   readServer,
@@ -21,13 +25,13 @@ import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 function firstPlaced() {
   const placed = observable.map<SessionId, Placed>({}, { deep: false });
   const answer = computed((): Selection => {
-    for (const [session, { result }] of placed)
-      if (result.layout.placement === "inset")
+    for (const [session, { placement }] of placed)
+      if (placement.kind === "inset")
         return {
           kind: "selected",
           session,
           pid: 1,
-          layout: { ...result.layout, placement: "inset" },
+          layout: placement.layout,
           by: "claude",
         };
     return { kind: "none", why: "no-evidence" };
@@ -36,7 +40,8 @@ function firstPlaced() {
     place: (session: SessionId, at: Placed) =>
       runInAction(() => placed.set(session, at)),
     forget: (session: SessionId) => runInAction(() => placed.delete(session)),
-    current: () => answer.get(),
+    layoutFor: (session: SessionId) =>
+      panelLayout(session, placed.get(session), answer.get()),
   };
 }
 

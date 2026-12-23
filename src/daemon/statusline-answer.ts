@@ -561,19 +561,17 @@ export async function answerStatusline(
         );
         // An answer Claude takes from its client sets the pane's rows, and those
         // rows are marked only in a tmux pane. The host hears of those rows alone,
-        // from a process it can name: the take binds the rows to it.
-        // [LAW:no-defensive-null-guards] The pane and the process are absent by
-        // design, so these are the type's own cases, not guards against a value
-        // that should be there.
+        // and of the process that took them, or that the client named none.
+        // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
+        // the type's own case, not a guard against a value that should be there.
         // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
         // records no height. One that timed out still prints a one-row notice
         // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,
         // so the height it last recorded goes stale until the subscription reports
         // the pane, about a second later.
-        const pid = request.sighting.pid;
-        if (pane && pid !== undefined && delivery.kind === "taken")
+        if (pane && delivery.kind === "taken")
           recipient.took({
-            pid,
+            pid: request.sighting.pid ?? null,
             session: request.sighting.sessionId,
             pane,
             rows,

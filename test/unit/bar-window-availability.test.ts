@@ -12,6 +12,7 @@ test.each(["focused", "elsewhere", "unknown"] as const)(
     expect(readAvailability({ ...grid, keyboard })).toEqual({
       kind: "availability",
       ...grid,
+      state: "measured",
       keyboard,
     });
   },

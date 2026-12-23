@@ -1,13 +1,18 @@
 // [LAW:verifiable-goals] A session new to the host continues the one its
 // Claude Code process was showing, and only that process's.
 
+import { reaction } from "mobx";
+
 import {
   SessionContinuity,
   continuityFacts,
   type Arrival,
   type ProcessRecordSource,
 } from "../../src/daemon/session-continuity";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 
 const A = sessionIdOf("a");
 const B = sessionIdOf("b");
@@ -133,20 +138,33 @@ test("what the log says of a new session", () => {
   });
 });
 
-test("a process whose agent keeps no records is still known by the session it shows, and continues none", () => {
+test("a process whose agent keeps no records is still known by the session it asks for, and continues none", () => {
   const { continuity, reads } = processes({});
-  const bare: ProcessRecordSource = {
-    kind: "process",
-    pid: 9,
-    recordDir: null,
-  };
-  expect(continuity.showing(9)).toBeUndefined();
+  const bare: ProcessRecordSource = { kind: "process-without-records", pid: 9 };
+  expect(continuity.requested(9)).toBeUndefined();
   expect(continuity.observe(A, bare, true)).toEqual(
     fresh("process-showed-none"),
   );
   expect(continuity.observe(B, bare, true)).toEqual(
-    fresh("process-has-no-record"),
+    fresh("agent-keeps-no-records"),
   );
-  expect(continuity.showing(9)).toBe(B);
+  expect(continuity.requested(9)).toBe(B);
   expect(reads).toEqual([]);
+});
+
+test("a process asking for the same session again changes nothing a reader follows", () => {
+  const { continuity } = processes({});
+  const bare: ProcessRecordSource = { kind: "process-without-records", pid: 9 };
+  continuity.observe(A, bare, true);
+  const woke: Array<SessionId | undefined> = [];
+  const stop = reaction(
+    () => continuity.requested(9),
+    (session) => woke.push(session),
+  );
+  continuity.observe(A, bare, false);
+  continuity.observe(A, bare, false);
+  expect(woke).toEqual([]);
+  continuity.observe(B, bare, true);
+  expect(woke).toEqual([B]);
+  stop();
 });

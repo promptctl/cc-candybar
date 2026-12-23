@@ -59,16 +59,21 @@ function host() {
   // replies through some read have been heard.
   let sent = 0;
   const through = observable.box(0);
-  const takes = new StatuslineTakes(() => ({ generation: 1, read: ++sent }));
+  const takes = new StatuslineTakes(() => ({
+    kind: "read",
+    generation: 1,
+    read: ++sent,
+  }));
   const continuity = new SessionContinuity(() => "started");
   const instances = new ClaudeInstances(log);
   const selection = new BarSelection(
     () => ({
       focused: instances.focused(),
       instance: (pid) => instances.view(pid),
-      owner: (pane) => takes.owner(pane),
-      showing: (pid) => continuity.showing(pid),
-      heardSince: (_socket, ticket) => through.get() >= ticket.read,
+      taken: (pane) => takes.taken(pane),
+      requested: (pid) => continuity.requested(pid),
+      heardSince: (_socket, ticket) =>
+        ticket.kind === "read" && through.get() >= ticket.read,
     }),
     log,
   );
@@ -90,9 +95,20 @@ function host() {
     },
     selection,
   );
-  const read = () => {
+  // A read of the server, with the keyboard in %7 or, swapped, in %8.
+  const read = (active: "%7" | "%8" = "%7") => {
+    const swapped =
+      active === "%7"
+        ? rows
+        : rows.map((row) =>
+            row
+              .replace("P %7 $1 1 0 1", "P %7 $1 1 0 0")
+              .replace("P %8 $1 1 0 0", "P %8 $1 1 0 1")
+              .replace("|24|0|1|1|", "|24|0|0|1|")
+              .replace("|72|24|0|0|1|", "|72|24|0|1|1|"),
+          );
     const found = readServer(
-      [`B 7`, ...rows, "C $9 no-output", `E 7`].join("\t"),
+      [`B 7`, ...swapped, "C $9 no-output", `E 7`].join("\t"),
     );
     if (found.kind !== "read" || found.geometry.kind !== "ok")
       throw new Error("unreadable fixture");
@@ -258,5 +274,31 @@ test("after /clear the new conversation waits for its own rows, and a read from 
   expect(h.lines).toContainEqual(
     expect.stringMatching(/^bar selection selected sid="s3" pid=101 by=claude/),
   );
+  h.close();
+});
+
+test("one read that moves the keyboard between panes changes the answer once", () => {
+  const h = host();
+  h.follow([
+    [s1, p7],
+    [s2, p8],
+  ]);
+  h.read();
+  h.measure(s1);
+  h.measure(s2);
+  h.draws(PID1, s1, p7);
+  h.draws(PID2, s2, p8);
+  h.heard();
+  expect(h.selection.current()).toMatchObject({ session: s1, by: "macos" });
+  const before = h.lines.length;
+  // tmux reports %8 active and %7 not, in the same read.
+  h.read("%8");
+  expect(h.selection.current()).toMatchObject({ session: s2, by: "macos" });
+  expect(h.insets()).toEqual([s2]);
+  expect(
+    h.lines.slice(before).filter((line) => line.startsWith("bar selection")),
+  ).toEqual([
+    expect.stringMatching(/^bar selection selected sid="s2" .* was=selected$/),
+  ]);
   h.close();
 });

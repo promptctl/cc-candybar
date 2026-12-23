@@ -1113,8 +1113,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     () => ({
       focused: claudeInstances.focused(),
       instance: (pid) => claudeInstances.view(pid),
-      owner: (pane) => statuslineTakes.owner(pane),
-      showing: (pid) => continuity.showing(pid),
+      taken: (pane) => statuslineTakes.taken(pane),
+      requested: (pid) => continuity.requested(pid),
       heardSince: (socket, ticket) => paneVisibility.heardSince(socket, ticket),
     }),
     log,

@@ -1,10 +1,10 @@
 import AppKit
 import ApplicationServices
 
-// Ordered by how much of a sample each redoes: keyboard focus alone, the
-// window's position, or everything from the grid up.
+// Ordered by how much of a sample each redoes: the window's position and
+// keyboard focus, or everything from the grid up.
 private enum Refresh: Int {
-    case keyboard, position, grid
+    case position, grid
 }
 
 // The notices that say keyboard focus moved within the terminal app.
@@ -148,6 +148,9 @@ private final class TerminalSampler {
     private var terminal: LocalTerminal { client.terminal }
     private var previousDisplay: Display?
     private var targetWindow: AXUIElement?
+    // The Accessibility window at this tab's frame, found when the grid was
+    // last measured. A move or a focus change leaves it the same window.
+    private var frameWindow: AXUIElement?
     private var scrollBar: AXUIElement?
     private let report: (TerminalObservation) -> Void
     private var poll: Timer?
@@ -228,6 +231,7 @@ private final class TerminalSampler {
         if let ax { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(ax), .commonModes) }
         scrollBar = nil
         targetWindow = nil
+        frameWindow = nil
         ax = nil
         axApp = nil
         tab.detach()
@@ -272,10 +276,10 @@ private final class TerminalSampler {
                 notifiedWindow = unsafeBitCast(window, to: AXUIElement.self)
             } else { notifiedWindow = nil }
             // [LAW:carrying-cost] Focus moving to another window of the
-            // terminal changes only where the keyboard is, so it asks the
-            // tab nothing.
+            // terminal changes only where the keyboard is, so it measures no
+            // grid.
             if let notifiedWindow, !CFEqual(targetWindow, notifiedWindow) {
-                if focusNotices.contains(notice) { invalidate(.keyboard) }
+                if focusNotices.contains(notice) { invalidate(.position) }
                 return
             }
         }
@@ -348,11 +352,8 @@ private final class TerminalSampler {
         let display = Display.containing(frame, in: displays)
         let sameDisplay = previousDisplay == display
         previousDisplay = display
-        let window = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
-        let keyboard = self.keyboard(app: app, window: window, splits: session.nativeSplits)
-        if change == .keyboard, case let .visible(id, old, grid, _) = last, id == session.window, old == frame {
-            return .visible(window: id, frame: frame, grid: grid, keyboard: keyboard)
-        }
+        // [LAW:carrying-cost] A move or a focus change reads only the focus
+        // attributes, of the window found when the grid was measured.
         if change != .grid, sameDisplay, case let .visible(id, old, grid, _) = last,
            id == session.window, old.size == frame.size {
             let translated: GridMeasurement
@@ -361,8 +362,11 @@ private final class TerminalSampler {
                     dx: frame.minX - old.minX, dy: frame.minY - old.minY),
                     columns: measurement.columns, rows: measurement.rows))
             } else { translated = grid }
-            return .visible(window: id, frame: frame, grid: translated, keyboard: keyboard)
+            return .visible(window: id, frame: frame, grid: translated,
+                            keyboard: self.keyboard(app: app, window: frameWindow, splits: session.nativeSplits))
         }
+        frameWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
+        let keyboard = self.keyboard(app: app, window: frameWindow, splits: session.nativeSplits)
         guard let ttyGrid = TTYGrid(tty: tty, display: display) else {
             return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read attaching tty grid dimensions"),
                             keyboard: keyboard)
@@ -377,7 +381,7 @@ private final class TerminalSampler {
                             grid: size.measure(in: frame, scale: ttyGrid.backingScale, columns: ttyGrid.columns, rows: ttyGrid.rows),
                             keyboard: keyboard)
         }
-        targetWindow = window
+        targetWindow = frameWindow
         let grid = targetWindow.map {
             measureGrid(window: $0, frame: frame, session: session, terminal: terminal, tty: ttyGrid, watchScroll: observeScroll)
         } ?? .unavailable("Accessibility could not identify this terminal's cell grid")
@@ -387,7 +391,7 @@ private final class TerminalSampler {
     // Where the terminal's keyboard focus is, read from Accessibility: the
     // focused window against the window at this tab's frame, and
     // whether the focused element is text in it.
-    private func keyboard(app: NSRunningApplication, window: AXUIElement?, splits: Int) -> KeyboardFocus {
+    private func keyboard(app: NSRunningApplication, window: AXUIElement?, splits: Int) -> WindowAvailabilityKeyboard {
         let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
         let focusedWindow = axApp.flatMap { element(attribute($0, kAXFocusedWindowAttribute)) }
         let focused = axApp.flatMap { element(attribute($0, kAXFocusedUIElementAttribute)) }

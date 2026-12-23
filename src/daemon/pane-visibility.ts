@@ -297,10 +297,21 @@ const BAR_SAYS: Readonly<Record<ObservationLoss["kind"], boolean>> = {
 };
 
 // [LAW:no-ambient-temporal-coupling] A point in a server's reads, taken when a
-// caller asks for one: the observation then holding the server, and the number
-// of the first read it sends after the asking. A read heard from a later
-// observation was made after the asking too.
-export interface ReadTicket {
+// caller asks for one: the first read the observation then holding the server
+// sends after the asking, or, with no client there to read, any read of an
+// observation started after it. A read heard from a later observation was
+// made after the asking too.
+export type ReadTicket =
+  | {
+      readonly kind: "read";
+      readonly generation: number;
+      readonly read: number;
+    }
+  | { readonly kind: "next-observation"; readonly after: number };
+
+// How far a server's reads have been heard: the observation, and the last
+// read whose reply it has published.
+interface HeardThrough {
   readonly generation: number;
   readonly read: number;
 }
@@ -333,7 +344,7 @@ export class PaneVisibility {
   // observation, and the last read whose reply it has published. Set only
   // after the read's layout is published, so it never vouches for a placement
   // that has not been read yet. Observable, so what waits on a read follows it.
-  private readonly heardThrough = observable.map<string, ReadTicket>(
+  private readonly heardThrough = observable.map<string, HeardThrough>(
     {},
     { deep: false },
   );
@@ -404,14 +415,17 @@ export class PaneVisibility {
   // the server's next observation can.
   readEarly(socket: string, why: string): ReadTicket {
     const held = this.servers.get(socket);
-    const client = held?.client ?? null;
-    const ticket: ReadTicket = {
-      generation: held?.generation ?? this.started,
-      read: client ? client.readEarly() : Infinity,
-    };
+    // Every observation started from now on is numbered past `started`.
+    const ticket: ReadTicket = held?.client
+      ? {
+          kind: "read",
+          generation: held.generation,
+          read: held.client.readEarly(),
+        }
+      : { kind: "next-observation", after: this.started };
     this.log(
       "info",
-      `visibility socket=${JSON.stringify(socket)} early read ${client ? `asked read=${ticket.read}` : "unheard"} ${why}`,
+      `visibility socket=${JSON.stringify(socket)} early read ${ticket.kind === "read" ? `asked read=${ticket.read}` : "unheard"} ${why}`,
     );
     return ticket;
   }
@@ -419,11 +433,11 @@ export class PaneVisibility {
   // Whether the server has been heard from a read made after `ticket`.
   heardSince(socket: string, ticket: ReadTicket): boolean {
     const heard = this.heardThrough.get(socket);
-    return (
-      heard !== undefined &&
-      (heard.generation > ticket.generation ||
-        (heard.generation === ticket.generation && heard.read >= ticket.read))
-    );
+    if (heard === undefined) return false;
+    return ticket.kind === "next-observation"
+      ? heard.generation > ticket.after
+      : heard.generation > ticket.generation ||
+          (heard.generation === ticket.generation && heard.read >= ticket.read);
   }
 
   shown(hint: TmuxHint | null): boolean {

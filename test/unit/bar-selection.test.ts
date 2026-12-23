@@ -29,7 +29,7 @@ const p7: TmuxHint = {
 const p8: TmuxHint = { ...p7, pane: "%8" };
 const client7 = { pid: 70, tty: "/dev/ttys7" };
 const client8 = { pid: 80, tty: "/dev/ttys8" };
-const HEARD: ReadTicket = { generation: 1, read: 5 };
+const HEARD: ReadTicket = { kind: "read", generation: 1, read: 5 };
 
 const inset = (client: typeof client7, row: number) =>
   ({
@@ -47,7 +47,7 @@ function placed(pane: TmuxHint, over: Partial<Placed> = {}): Placed {
   const client = pane === p7 ? client7 : client8;
   return {
     pane,
-    result: { clients: [client], selected: client, layout: inset(client, 23) },
+    placement: { kind: "inset", layout: inset(client, 23) },
     printed: { via: "poll", top: 23, rows: 1 },
     paneActive: true,
     keyboard: "focused",
@@ -55,19 +55,17 @@ function placed(pane: TmuxHint, over: Partial<Placed> = {}): Placed {
   };
 }
 
-const take = (session: SessionId, pane: TmuxHint, rows = 1): Take => ({
-  session,
-  pane,
-  rows,
+const take = (pid: number | null, session: SessionId, rows = 1): Take => ({
+  printed: { pid, session, rows },
   heard: HEARD,
 });
 
 interface World {
   focused?: SelectionInputs["focused"];
   placed?: Array<[SessionId, Placed]>;
-  // Pane owner: the process and its take.
-  takes?: Array<[number, Take]>;
-  showing?: Array<[number, SessionId]>;
+  // The answer last taken in each pane.
+  takes?: Array<[TmuxHint, Take]>;
+  requested?: Array<[number, SessionId]>;
   heardThrough?: number;
   instances?: Array<[number, InstanceView]>;
 }
@@ -78,13 +76,13 @@ function inputs(world: World = {}): SelectionInputs {
   const takes = new Map(
     (
       world.takes ?? [
-        [11, take(s1, p7)],
-        [22, take(s2, p8)],
+        [p7, take(11, s1)],
+        [p8, take(22, s2)],
       ]
-    ).map(([pid, t]) => [paneKey(t.pane), { pid, take: t }]),
+    ).map(([pane, t]) => [paneKey(pane), t]),
   );
-  const showing = new Map(
-    world.showing ?? [
+  const requested = new Map(
+    world.requested ?? [
       [11, s1],
       [22, s2],
     ],
@@ -100,10 +98,12 @@ function inputs(world: World = {}): SelectionInputs {
         [s2, placed(p8, { keyboard: "elsewhere" })],
       ],
     ),
-    owner: (pane) => takes.get(paneKey(pane)),
-    showing: (pid) => showing.get(pid),
+    taken: (pane) => takes.get(paneKey(pane)),
+    requested: (pid) => requested.get(pid),
     heardSince: (_socket, ticket) =>
-      through >= ticket.read && ticket.generation === 1,
+      ticket.kind === "read" &&
+      through >= ticket.read &&
+      ticket.generation === 1,
   };
 }
 
@@ -140,13 +140,9 @@ describe("Claude's focus report decides", () => {
           [
             s1,
             placed(p7, {
-              result: {
-                clients: [client7],
-                layout: {
-                  kind: "layout",
-                  placement: "hidden",
-                  reason: "Terminal is showing scrollback",
-                },
+              placement: {
+                kind: "hidden",
+                reason: "Terminal is showing scrollback",
               },
             }),
           ],
@@ -161,13 +157,23 @@ describe("Claude's focus report decides", () => {
       {
         focused: { pid: 11, conversation: s2 },
         placed: [[s2, placed(p7)]],
-        showing: [[11, s2]],
+        requested: [[11, s2]],
       },
       "rows-not-own",
     ],
     [
+      "a pane where no take has been heard",
+      { focused: { pid: 11, conversation: s1 }, takes: [[p8, take(22, s2)]] },
+      "rows-unrecorded",
+    ],
+    [
+      "rows a client that named no process took",
+      { focused: { pid: 11, conversation: s1 }, takes: [[p7, take(null, s1)]] },
+      "rows-unattributed",
+    ],
+    [
       "rows its process has moved on from",
-      { focused: { pid: 11, conversation: s1 }, showing: [[11, s2]] },
+      { focused: { pid: 11, conversation: s1 }, requested: [[11, s2]] },
       "ownership-stale",
     ],
     [
@@ -179,7 +185,7 @@ describe("Claude's focus report decides", () => {
       "a take of another height than the rows read",
       {
         focused: { pid: 11, conversation: s1 },
-        takes: [[11, take(s1, p7, 3)]],
+        takes: [[p7, take(11, s1, 3)]],
       },
       "rows-unconfirmed",
     ],
@@ -196,7 +202,7 @@ describe("Claude's focus report decides", () => {
     [
       "another process's rows under the focused conversation's name",
       { focused: { pid: 22, conversation: s1 } },
-      "rows-not-own",
+      "rows-other-process",
     ],
   ])("none for %s", (_what, world, why) => {
     expect(decide(inputs(world))).toEqual({ kind: "none", why });
@@ -204,15 +210,7 @@ describe("Claude's focus report decides", () => {
 
   test("a placement failure of the focused conversation is a failure, not a hidden state", () => {
     const failing = placed(p7, {
-      result: {
-        clients: [],
-        layout: {
-          kind: "layout",
-          placement: "hidden",
-          reason: "Claude's tmux pane closed",
-        },
-        issue: "Claude's tmux pane closed",
-      },
+      placement: { kind: "failed", issue: "Claude's tmux pane closed" },
     });
     expect(
       decide(
@@ -328,15 +326,37 @@ describe("each panel's layout", () => {
       reason: "Claude is between conversations",
     });
     const scrolled = placed(p7, {
-      result: {
-        clients: [client7],
-        layout: {
-          kind: "layout",
-          placement: "hidden",
-          reason: "Terminal is showing scrollback",
-        },
-      },
+      placement: { kind: "hidden", reason: "Terminal is showing scrollback" },
     });
-    expect(panelLayout(s1, scrolled, none)).toEqual(scrolled.result.layout);
+    expect(panelLayout(s1, scrolled, none)).toEqual({
+      kind: "layout",
+      placement: "hidden",
+      reason: "Terminal is showing scrollback",
+    });
+  });
+
+  test("names no holder when the focused conversation's placement failed, and shows a failure's issue on its own panel", () => {
+    const failing = placed(p7, {
+      placement: { kind: "failed", issue: "Claude's tmux pane closed" },
+    });
+    const failed = decide(
+      inputs({
+        focused: { pid: 11, conversation: s1 },
+        placed: [
+          [s1, failing],
+          [s2, placed(p8)],
+        ],
+      }),
+    );
+    expect(panelLayout(s1, failing, failed)).toEqual({
+      kind: "layout",
+      placement: "hidden",
+      reason: "Claude's tmux pane closed",
+    });
+    expect(panelLayout(s2, own(s2), failed)).toEqual({
+      kind: "layout",
+      placement: "hidden",
+      reason: "The focused conversation's statusline cannot be placed",
+    });
   });
 });

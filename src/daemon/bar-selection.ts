@@ -12,7 +12,12 @@ import {
 } from "mobx";
 
 import type { KeyboardFocus } from "../bar-window/availability.js";
-import { hiddenBecause, type LayoutResult } from "../bar-window/layout.js";
+import {
+  hiddenBecause,
+  layoutOf,
+  type InsetLayout,
+  type Placement,
+} from "../bar-window/layout.js";
 import type { PanelLayout } from "../bar-window/panel-protocol.js";
 import type { PrintedRows } from "../render/printed-statusline.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -20,13 +25,13 @@ import type { DaemonLogger } from "../utils/logger.js";
 import type { InstanceView } from "./claude-instances.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { ReadTicket } from "./pane-visibility.js";
-import type { Owner } from "./statusline-takes.js";
+import type { Take } from "./statusline-takes.js";
 
 // What one WebKit session's follower found in its pane at its last placement.
 export interface Placed {
   readonly pane: TmuxHint;
   // Where its panel would sit, or why it cannot, before the selection.
-  readonly result: LayoutResult;
+  readonly placement: Placement;
   // The statusline rows marked in the pane, or null for none whole.
   readonly printed: PrintedRows | null;
   // Whether tmux gives this pane its window's keys.
@@ -35,14 +40,15 @@ export interface Placed {
   readonly keyboard: KeyboardFocus;
 }
 
-type InsetLayout = PanelLayout & { readonly placement: "inset" };
-
 // [LAW:types-are-the-program] Why no conversation carries the bar.
 export type NoneWhy =
   | "conversation-unknown"
   | "no-webkit-window"
   | "rows-hidden"
+  | "rows-unrecorded"
   | "rows-not-own"
+  | "rows-unattributed"
+  | "rows-other-process"
   | "ownership-stale"
   | "rows-unconfirmed"
   | "evidence-conflicts"
@@ -73,49 +79,65 @@ export interface SelectionInputs {
   } | null;
   readonly instance: (pid: number) => InstanceView;
   readonly placed: ReadonlyMap<SessionId, Placed>;
-  readonly owner: (pane: TmuxHint) => Owner | undefined;
-  readonly showing: (pid: number) => SessionId | undefined;
+  // The answer last taken in a pane: who printed its rows.
+  readonly taken: (pane: TmuxHint) => Take | undefined;
+  // The conversation a process last asked a statusline for.
+  readonly requested: (pid: number) => SessionId | undefined;
   readonly heardSince: (socket: string, ticket: ReadTicket) => boolean;
 }
 
-// What a panel says when its rows are fine but another answer holds the bar.
-const NOT_SELECTED: Readonly<Record<NoneWhy | "other", string>> = {
+// What a panel whose own rows are fine says when no conversation has the bar.
+const NONE_SAYS: Readonly<Record<NoneWhy, string>> = {
   "conversation-unknown": "Claude is between conversations",
   "no-webkit-window": "The focused conversation does not use WebKit",
   "rows-hidden": "The focused conversation's statusline is not on screen",
+  "rows-unrecorded": "No answer taken in the pane has been heard",
   "rows-not-own": "The rows in the pane are another conversation's",
+  "rows-unattributed":
+    "The rows in the pane were printed by an unnamed process",
+  "rows-other-process":
+    "The rows in the pane were printed by another Claude process",
   "ownership-stale":
     "The conversation has changed since its statusline was printed",
   "rows-unconfirmed": "The statusline rows have not been read since printing",
   "evidence-conflicts": "More than one terminal shows keyboard focus",
   "no-evidence": "Keyboard focus is not in a Claude conversation",
-  other: "Another conversation has the bar",
+};
+
+// [LAW:types-are-the-program] Why a panel whose rows are fine is hidden: what
+// the answer says instead, for every answer.
+const elsewhere = (selection: Selection): string => {
+  switch (selection.kind) {
+    case "selected":
+      return "Another conversation has the bar";
+    case "none":
+      return NONE_SAYS[selection.why];
+    case "failed":
+      return "The focused conversation's statusline cannot be placed";
+  }
 };
 
 // [LAW:single-enforcer] Whose rows a pane shows: the conversation whose
-// answer the pane's process last took, still the one it draws for, with a
+// answer was last taken there, by a process that still asks for it, with a
 // read made after the take finding exactly that answer's rows.
 function ownership(
   session: SessionId,
   placed: Placed,
   inputs: SelectionInputs,
 ): { readonly pid: number } | NoneWhy {
-  const owner = inputs.owner(placed.pane);
-  if (owner?.take.session !== session) return "rows-not-own";
-  if (inputs.showing(owner.pid) !== session) return "ownership-stale";
-  const rows = placed.printed;
-  return inputs.heardSince(placed.pane.socket, owner.take.heard) &&
-    rows?.via === "poll" &&
-    rows.rows === owner.take.rows
-    ? { pid: owner.pid }
+  const take = inputs.taken(placed.pane);
+  if (take === undefined) return "rows-unrecorded";
+  const { pid, session: printedFor, rows } = take.printed;
+  if (printedFor !== session) return "rows-not-own";
+  if (pid === null) return "rows-unattributed";
+  if (inputs.requested(pid) !== session) return "ownership-stale";
+  const marked = placed.printed;
+  return inputs.heardSince(placed.pane.socket, take.heard) &&
+    marked?.via === "poll" &&
+    marked.rows === rows
+    ? { pid }
     : "rows-unconfirmed";
 }
-
-const isInset = (layout: PanelLayout): layout is InsetLayout =>
-  layout.placement === "inset";
-
-const insetOf = ({ result: { layout } }: Placed): InsetLayout | undefined =>
-  isInset(layout) ? layout : undefined;
 
 // Claude's report names the conversation; the rows must be its own and its
 // process the one Claude names.
@@ -127,15 +149,21 @@ function byClaude(
   if (session === null) return { kind: "none", why: "conversation-unknown" };
   const placed = inputs.placed.get(session);
   if (placed === undefined) return { kind: "none", why: "no-webkit-window" };
-  if (placed.result.issue)
-    return { kind: "failed", session, issue: placed.result.issue };
-  const layout = insetOf(placed);
-  if (layout === undefined) return { kind: "none", why: "rows-hidden" };
+  const { placement } = placed;
+  if (placement.kind === "failed")
+    return { kind: "failed", session, issue: placement.issue };
+  if (placement.kind === "hidden") return { kind: "none", why: "rows-hidden" };
   const owned = ownership(session, placed, inputs);
   if (typeof owned === "string") return { kind: "none", why: owned };
   return owned.pid === focused.pid
-    ? { kind: "selected", session, pid: owned.pid, layout, by: "claude" }
-    : { kind: "none", why: "rows-not-own" };
+    ? {
+        kind: "selected",
+        session,
+        pid: owned.pid,
+        layout: placement.layout,
+        by: "claude",
+      }
+    : { kind: "none", why: "rows-other-process" };
 }
 
 // With no report from Claude, macOS must show the keyboard in exactly one
@@ -144,8 +172,12 @@ function byClaude(
 function byMacos(inputs: SelectionInputs): Selection {
   const found: Array<Extract<Selection, { kind: "selected" }>> = [];
   for (const [session, placed] of inputs.placed) {
-    const layout = insetOf(placed);
-    if (!layout || !placed.paneActive || placed.keyboard !== "focused")
+    const { placement } = placed;
+    if (
+      placement.kind !== "inset" ||
+      !placed.paneActive ||
+      placed.keyboard !== "focused"
+    )
       continue;
     const owned = ownership(session, placed, inputs);
     if (typeof owned === "string") continue;
@@ -160,7 +192,7 @@ function byMacos(inputs: SelectionInputs): Selection {
         kind: "selected",
         session,
         pid: owned.pid,
-        layout,
+        layout: placement.layout,
         by: "macos",
       });
   }
@@ -177,15 +209,16 @@ export const decide = (inputs: SelectionInputs): Selection =>
 // there.
 export function panelLayout(
   session: SessionId,
-  placed: Placed,
+  placed: Placed | undefined,
   selection: Selection,
 ): PanelLayout {
   if (selection.kind === "selected" && selection.session === session)
     return selection.layout;
-  if (placed.result.layout.placement === "hidden") return placed.result.layout;
-  return hiddenBecause(
-    NOT_SELECTED[selection.kind === "none" ? selection.why : "other"],
-  );
+  if (placed === undefined)
+    return hiddenBecause("The host has not placed this statusline yet");
+  return placed.placement.kind === "inset"
+    ? hiddenBecause(elsewhere(selection))
+    : layoutOf(placed.placement);
 }
 
 const described = (selection: Selection): string =>
@@ -199,8 +232,9 @@ const described = (selection: Selection): string =>
 export type SelectionFacts = Omit<SelectionInputs, "placed">;
 
 export class BarSelection {
-  // [LAW:one-way-deps] Followers report where each session's rows are, and
-  // read the answer back, so the answer is built before any follower.
+  // [LAW:one-source-of-truth] Where each WebKit session's rows are, as its
+  // follower last found them: the one record the answer and every panel's
+  // layout are read from.
   private readonly placed = observable.map<SessionId, Placed>(
     {},
     { deep: false },
@@ -236,6 +270,12 @@ export class BarSelection {
 
   current(): Selection {
     return this.answer.get();
+  }
+
+  // [LAW:dataflow-not-control-flow] What one session's panel is told, from
+  // its placement and the answer, whichever moved.
+  layoutFor(session: SessionId): PanelLayout {
+    return panelLayout(session, this.placed.get(session), this.answer.get());
   }
 
   close(): void {

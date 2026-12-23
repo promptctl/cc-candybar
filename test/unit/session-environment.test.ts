@@ -179,9 +179,8 @@ describe("a reported environment", () => {
     });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
     expect(checked.processRecord).toEqual({
-      kind: "process",
+      kind: "process-without-records",
       pid: 42,
-      recordDir: null,
     });
   });
 

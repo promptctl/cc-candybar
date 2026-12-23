@@ -303,11 +303,25 @@ test.each([
     "took",
     CLAUDE_PID,
     TAKEN,
-    [[{ pid: CLAUDE_PID, session: REQ.sighting.sessionId, pane: PANE, rows: 2 }]],
+    [
+      [
+        {
+          pid: CLAUDE_PID,
+          session: REQ.sighting.sessionId,
+          pane: PANE,
+          rows: 2,
+        },
+      ],
+    ],
   ],
   ["never took", CLAUDE_PID, hungUpBefore("the client left"), []],
-  // No process to bind the rows to, so no take.
-  ["took, from a process it cannot name,", undefined, TAKEN, []],
+  // The rows still change hands, to a process the host cannot name.
+  [
+    "took, from a process it cannot name,",
+    undefined,
+    TAKEN,
+    [[{ pid: null, session: REQ.sighting.sessionId, pane: PANE, rows: 2 }]],
+  ],
 ] as const)(
   "of an ANSI answer Claude's statusline in a tmux pane %s, the host hears the rows only once it is taken",
   async (_what, pid, delivery, told) => {

@@ -294,7 +294,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case let .unavailable(why): state = .unavailable; reason = why
         case let .visible(_, _, .measured(cells), focus):
             state = .visible; columns = cells.columns; rows = cells.rows
-            keyboard = WindowAvailabilityKeyboard(rawValue: focus.rawValue)
+            keyboard = focus
         case .visible(_, _, .remeasuring, _): state = .remeasuring
         case let .visible(_, _, .unavailable(why), _): state = .visible; reason = why
         }

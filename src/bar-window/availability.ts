@@ -1,8 +1,9 @@
+import { oneOf, read } from "../utils/wire-shape.js";
 import type { Message } from "./presentation.js";
 import { KEYBOARD_FOCUS } from "./window-schema.js";
 
 export type KeyboardFocus = (typeof KEYBOARD_FOCUS)[number];
-const KEYBOARD: ReadonlySet<unknown> = new Set(KEYBOARD_FOCUS);
+const keyboardFocus = oneOf(KEYBOARD_FOCUS);
 
 export interface Client {
   readonly tty: string;
@@ -15,9 +16,13 @@ export type Availability = Client & {
 } & (
     | { readonly state: "locating" }
     | { readonly state: "remeasuring" }
-    | { readonly state: "hidden" | "unavailable"; readonly reason: string }
+    | { readonly state: "hidden"; readonly reason: string }
+    | { readonly state: "unavailable"; readonly reason: string }
+    // [LAW:types-are-the-program] A visible terminal whose cell grid was
+    // measured, which the wire also calls visible, beside one whose grid
+    // could not be.
     | {
-        readonly state: "visible";
+        readonly state: "measured";
         readonly columns: number;
         readonly rows: number;
         readonly keyboard: KeyboardFocus;
@@ -37,6 +42,7 @@ export function readAvailability(event: Message): Availability {
     const client = { kind: "availability" as const, pid, tty };
     if (state === "locating" || state === "remeasuring")
       return { ...client, state };
+    const focus = read(keyboardFocus, keyboard);
     if (
       state === "visible" &&
       typeof columns === "number" &&
@@ -45,14 +51,14 @@ export function readAvailability(event: Message): Availability {
       typeof rows === "number" &&
       Number.isSafeInteger(rows) &&
       rows > 0 &&
-      KEYBOARD.has(keyboard)
+      focus.kind === "read"
     )
       return {
         ...client,
-        state,
+        state: "measured",
         columns,
         rows,
-        keyboard: keyboard as KeyboardFocus,
+        keyboard: focus.value,
       };
     if (typeof reason === "string" && reason.length > 0) {
       if (state === "visible" && columns === undefined && rows === undefined)
