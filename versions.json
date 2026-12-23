@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "4bf50be313e34d5d25fc0ab8aed3084c32103a55",
+      "timestamp": "2026-12-23T00:54:02.054Z",
+      "commits": [
+        {
+          "sha": "4bf50be313e34d5d25fc0ab8aed3084c32103a55",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T00:50:34Z",
+          "message": "chore(release): set `package.json` to 1.330.1\n\n## [1.330.1](https://github.com/promptctl/cc-candybar/compare/v1.330.0...v1.330.1) (2026-12-23)\n\n### Bug Fixes\n\n* **webkit:** answer terminal polls directly on the renderer run loop ([#1260](https://github.com/promptctl/cc-candybar/issues/1260)) ([30f41d9](https://github.com/promptctl/cc-candybar/commit/30f41d9dadf3475cb898e5588803c465e580898d))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1261",
       "ref": "refs/pull/1261/merge",
       "sha": "a4eb1eb8a11b67f670e5c8309c1205847e023551",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T17:31:50-07:00",
           "message": "feat(motion): keep gestures and live inputs in application Undo\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "30f41d9dadf3475cb898e5588803c465e580898d",
-      "timestamp": "2026-12-23T00:43:53.045Z",
-      "commits": [
-        {
-          "sha": "30f41d9dadf3475cb898e5588803c465e580898d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:41:40-07:00",
-          "message": "fix(webkit): answer terminal polls directly on the renderer run loop (#1260)\n\nService the nonblocking socket on the existing JavaScriptCore thread. Preserve per-session ordering and bounded writes. Report thread CPU and queued gaps on missed polls without changing the 150 ms budget."
         }
       ]
     },
