@@ -146,11 +146,9 @@ export interface MemberState<K> {
   readonly status: "fitted" | "clipped";
 }
 
-export interface Frame<K> {
+export interface Observation<K> {
   /** Layout order includes first admissions that have never had geometry. */
   readonly members: ReadonlyArray<MemberState<K>>;
-  readonly revision: number;
-  readonly sample: number;
   readonly pieces: ReadonlyArray<Piece<K>>;
   /** Solved impulses since the previous sample, in simulation order. */
   readonly contacts: ReadonlyArray<Contact<K>>;
@@ -158,6 +156,11 @@ export interface Frame<K> {
   readonly exchanges: ReadonlyArray<Exchange<K>>;
   readonly simulatedSeconds: number;
   readonly omittedSeconds: number;
+}
+
+export interface Frame<K> extends Observation<K> {
+  readonly revision: number;
+  readonly sample: number;
   readonly simulationMs: number;
   readonly submissionMs: number;
   readonly copyMs: number;

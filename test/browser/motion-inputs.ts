@@ -23,7 +23,7 @@ function panel(width = 360) {
   root.style.cssText = "position:relative;width:" + width + "px;height:120px";
   return root;
 }
-function job(label: string, revision: number, cellWidth = 12): RichCommit<"job"> {
+function job(label: string, revision: number, cellWidth = 12, left = 20): RichCommit<"job"> {
   const content = new RichText(label, {
     style: revision === 1 ? "#ffffff on #153080" : "#ffffff on #109343",
     end: "",
@@ -37,7 +37,7 @@ function job(label: string, revision: number, cellWidth = 12): RichCommit<"job">
     selection: "jobs",
     revision,
     fit,
-    geometry: { cellPx: [cellWidth, 24], originPx: [20, 16] },
+    geometry: { cellPx: [cellWidth, 24], originPx: [left, 16] },
     action: () => null,
   };
 }
@@ -444,6 +444,16 @@ function recordedInputs(device: Device) {
   other.remove();
 }
 
+function refuses(run: () => void, why: string) {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof api.MotionError) return;
+    throw error;
+  }
+  throw Error(why);
+}
+
 function checkpointInputs(device: Device) {
   const root = panel(), other = panel(), display = handClock(0);
   const commits = signal(job("Upload", 1)), friction = signal(0.2), pushes = events<Impulse>();
@@ -457,12 +467,7 @@ function checkpointInputs(device: Device) {
   const saved = world.checkpoint();
   function refuse(target: World<"job">, why: string) {
     const before = frame(target), pending = display.pending();
-    try {
-      target.restore(saved);
-      throw Error(why);
-    } catch (error) {
-      if (!(error instanceof api.MotionError)) throw error;
-    }
+    refuses(() => target.restore(saved), why);
     check(frame(target) === before && display.pending() === pending, "Refused restore disturbed the display");
   }
 
@@ -490,6 +495,78 @@ function checkpointInputs(device: Device) {
   peer.dispose();
   root.remove();
   other.remove();
+}
+
+function forkInputs(device: Device) {
+  const root = panel(), display = handClock(0), commits = signal(job("Upload", 1));
+  const pushes = events<Impulse>(), rate = signal(0.2);
+  const calls: string[] = [];
+  const speed = {
+    get() { calls.push("read"); return rate.get(); },
+    subscribe(refresh: Stop) { calls.push("subscribe"); return rate.subscribe(refresh); },
+  };
+  const world = motion(rich(root, commits, display.clock), device, w => w.select(speed, () => {
+    calls.push("select");
+    return [kick("job", pushes)];
+  }));
+  const pin = api.hold("job", { speed }), drive = world.use(pin);
+  display.turn(0);
+  commits.set(job("Upload", 2, 12, 160));
+  display.turn(0);
+  const saved = world.checkpoint();
+
+  // [LAW:behavior-not-structure] Run the launch independently in display
+  // turns short enough to cover the entire flight without a stall.
+  const release = api.replace(drive, api.free("job"));
+  const supply = api.transfer("job", { add: { from: "stock", mass: 0.001 } });
+  const hit = api.strike("job", point(0.5, 0.25), impulse(0.0003, 0));
+  display.turn(50);
+  world.commit(release, supply, hit);
+  rate.set(0.4);
+  display.turn(100);
+  const { exchanges } = frame(world);
+  display.turn(100);
+  const live = frame(world);
+  check(exchanges[0]?.incoming?.source === "stock" && Math.abs(live.pieces[0]!.spin) > 0.01,
+    "The independent launch missed the supply or strike");
+  const off = world.presentation.subscribe(() => calls.push("paint"));
+  calls.length = 0;
+
+  const held = saved.fork(), flight = saved.fork();
+  held.commit(api.replace(drive, pin));
+  refuses(() => held.commit(api.replace(drive, api.hold("job", { speed: { ...speed } }))),
+    "A fork sampled a new reading");
+  const overdraw = api.transfer("job", { remove: { to: "bin", mass: 1 } });
+  refuses(() => held.commit(release, supply, hit, overdraw), "A fork removed more than the available mass");
+  const start = held.advance(0.05);
+  near(start.pieces[0]!.velocity[0], 0.2, "Fork lost the saved pin speed");
+  check(JSON.stringify(start) === JSON.stringify(flight.advance(0.05)), "Refused edit changed the next sample");
+  flight.commit(release, supply, hit);
+  const pinned = held.advance(0.2);
+  near(pinned.pieces[0]!.centre[0], start.pieces[0]!.centre[0] + 0.04, "Launch disturbed the moving pin");
+  held.dispose();
+  refuses(() => held.advance(0), "Advanced a disposed fork");
+  check(!calls.length && frame(world) === live, "Fork reached the application " + calls);
+  off();
+  pushes.emit(impulse(0.001, 0));
+  display.turn(0);
+  near(momentum(frame(world)), momentum(live) + 0.001, "Fork disturbed the live kick", 1e-8);
+  world.dispose();
+  root.remove();
+
+  const late = saved.fork();
+  saved.dispose();
+  refuses(() => saved.fork(), "Opened a discarded checkpoint");
+  check(JSON.stringify(late.advance(0.25)) === JSON.stringify(pinned), "A branch changed the saved trajectory");
+  late.dispose();
+  const launched = flight.advance(0.2);
+  near(launched.simulatedSeconds, 0.25, "Fork capped deliberate advancement");
+  near(launched.omittedSeconds, 0, "Fork omitted requested time");
+  check(JSON.stringify(launched.pieces) === JSON.stringify(live.pieces) &&
+    JSON.stringify(launched.exchanges) === JSON.stringify(exchanges),
+    "Fork diverged from the independent launch or received the live kick");
+  flight.dispose();
+  check(!calls.length, "A fork reached the disposed application " + calls);
 }
 
 function retainedMaterial(device: Device) {
@@ -683,6 +760,7 @@ export function behaviors(device: Device, reports: Report[]) {
   replaceInputs(device, reports);
   recordedInputs(device);
   checkpointInputs(device);
+  forkInputs(device);
   retainedMaterial(device);
   materialHistory(device);
 }

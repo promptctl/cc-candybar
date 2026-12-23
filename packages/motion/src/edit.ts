@@ -1,4 +1,4 @@
-import { MotionError, type Stop } from "./contract.js";
+import { MotionError, type Observation, type Stop } from "./contract.js";
 import type { Installation, Replacement, Rule } from "./rules.js";
 import {
   admit,
@@ -94,17 +94,26 @@ export class HistoryConflict extends MotionError {
   }
 }
 
+export interface Fork<K> {
+  commit(first: Operation<K>, ...rest: Array<Operation<K>>): void;
+  advance(seconds: number): Observation<K>;
+  dispose(): void;
+}
+
 const saved = Symbol("checkpoint");
 export interface Checkpoint<K> {
   readonly [saved]: (key: K) => K;
+  fork(): Fork<K>;
   dispose(): void;
 }
 
 export function checkpointHandle<K>(
+  open: (point: Checkpoint<K>) => Fork<K>,
   release: (point: Checkpoint<K>) => void,
 ): Checkpoint<K> {
   const handle: Checkpoint<K> = {
     [saved]: (key) => key,
+    fork: () => open(handle),
     dispose: () => release(handle),
   };
   return handle;

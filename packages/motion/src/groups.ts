@@ -96,9 +96,9 @@ function roster<K>(
   return { installed, claims, samples };
 }
 
-export function recorded(samples: Samples, base: Samples): ReadSample {
+export function recorded(samples: Samples, base?: Samples): ReadSample {
   return (source) => {
-    const sample = samples.get(source) ?? base.get(source);
+    const sample = samples.get(source) ?? base?.get(source);
     if (!sample) throw new MotionError("Missing recorded reading");
     return sample;
   };

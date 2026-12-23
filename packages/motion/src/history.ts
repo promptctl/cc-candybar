@@ -1,8 +1,7 @@
 import { MotionError, failure, type Stop, type Vec } from "./contract.js";
-import type { Dynamics, Snapshot } from "./dynamics.js";
+import type { Dynamics } from "./dynamics.js";
 import {
   HistoryConflict,
-  checkpointHandle,
   edit,
   identify,
   type Checkpoint,
@@ -13,12 +12,14 @@ import type { MaterialFit } from "./geometry.js";
 import {
   liveChange,
   recorded,
-  replaceRules,
   type ReadSample,
   type Roster,
   type Samples,
   type groups,
 } from "./groups.js";
+import { save, type State } from "./fork.js";
+import { applyEdit } from "./operations.js";
+import { units } from "./time.js";
 import type { Sheet } from "./layout.js";
 import { target } from "./rules.js";
 import type { ControlPoint, Impulse } from "./values.js";
@@ -32,11 +33,6 @@ interface Host<K> {
   live(): Solver<K>;
   version(): number;
   publish(next: Solver<K>): void;
-}
-
-interface State<K> {
-  readonly physics: Snapshot<K, Sheet>;
-  readonly rules: Roster<K>;
 }
 
 // [LAW:no-ambient-temporal-coupling] A display drains contacts and caps
@@ -92,7 +88,7 @@ export function history<K extends string>(
   host: Host<K>,
   rules: ReturnType<typeof groups<K>>,
 ) {
-  let saved = new WeakMap<Checkpoint<K>, State<K>>();
+  const saved = new WeakMap<Checkpoint<K>, State<K>>();
   let log:
     | {
         window: number;
@@ -111,7 +107,7 @@ export function history<K extends string>(
   function expire(now: number) {
     if (!log) return;
     const { entries, held } = log;
-    while (entries.length && entries[0]!.at < now - log.window) {
+    while (entries.length && units(now - entries[0]!.at) > log.window) {
       if (entries[0]!.events.some((e) => e.kind === "input" && held.has(e.id)))
         break;
       entries.shift();
@@ -223,20 +219,7 @@ export function history<K extends string>(
         );
       return base;
     }
-    const { changes, actions } = input.edit;
-    const next = replaceRules(base, changes, read);
-    if (next !== base) physical.configure(now, next.claims);
-    for (const action of actions) {
-      try {
-        if ("flow" in action)
-          physical.transfer(now, action.key, action.flow, action.admission);
-        else physical.kick(now, action.key, action.point, action.impulse);
-      } catch (error) {
-        if (replay) throw new HistoryConflict(replay, action.key, error);
-        throw error;
-      }
-    }
-    return next;
+    return applyEdit(physical, base, now, input.edit, read, replay);
   }
 
   function attempt(
@@ -340,11 +323,16 @@ export function history<K extends string>(
   const record: Editor<K>["record"] = ({ seconds, onGesture }) => {
     host.layout();
     if (log) throw new MotionError("Already recording this world");
-    if (!Number.isFinite(seconds * 1000) || !(seconds > 0))
+    const window = units(seconds * 1000);
+    if (
+      !Number.isFinite(seconds) ||
+      !Number.isSafeInteger(window) ||
+      !(window > 0)
+    )
       throw new MotionError("Expected a positive history duration");
     const entries: Array<Entry<K>> = [];
     const held = new Map<Edit, number>();
-    log = { window: seconds * 1000, entries, held, onGesture };
+    log = { window, entries, held, onGesture };
     function check(now: number) {
       if (log?.entries !== entries) throw new MotionError("Recording disposed");
       expire(now);
@@ -480,12 +468,7 @@ export function history<K extends string>(
     checkpoint() {
       host.layout();
       const physics = host.update((now) => host.live().capture(now));
-      const handle = checkpointHandle<K>((item) => saved.delete(item));
-      saved.set(handle, {
-        physics,
-        rules: rules.current(),
-      });
-      return handle;
+      return save(saved, { physics, rules: rules.current() });
     },
     restore(checkpoint) {
       const current = host.layout();
@@ -565,7 +548,6 @@ export function history<K extends string>(
     dispose() {
       reset();
       log = undefined;
-      saved = new WeakMap();
     },
   };
 }

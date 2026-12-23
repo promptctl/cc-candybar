@@ -132,25 +132,62 @@ test("a loaded grip continues on its own cut after restoration and releases into
   expect(end.spin).toBeCloseTo(start.spin, 5);
 });
 
-test("restoring on a long-running clock preserves a complete unsampled tick", () => {
+const tickMs = 1000 / 120;
+
+test.each([tickMs, 4])("a tick saved at %s ms finishes on a long-running clock", (savedAt) => {
   const world = mounted(free("job"));
-  const tick = 1000 / 120;
   const nextDay = 86_400_000;
-  const restored = world.capture(tick).open(nextDay);
+  const restored = world.capture(savedAt).open(nextDay);
   atTestEnd("the restored solver", () => restored.dispose());
-  const live = world.sample(tick).observation;
-  expect(live.simulatedSeconds).toBeGreaterThan(0);
-  expect(restored.sample(nextDay).observation).toEqual(live);
+  const draft = restored.capture().open();
+  atTestEnd("the edit before the first display", () => draft.dispose());
+  const live = world.sample(tickMs).observation;
+  expect(live.simulatedSeconds).toBe(1 / 120);
+  const firstDisplay = nextDay + (tickMs - savedAt);
+  expect(restored.sample(firstDisplay).observation).toEqual(live);
+  expect(draft.sample(firstDisplay).observation).toEqual(live);
 });
 
-test("a restore preserves the exact end of a fractional retirement interval", () => {
+test("fractional display dates leave the end of the first tick unchanged", () => {
+  const world = mounted(free("job"));
+  world.sample(1.2348);
+  world.sample(2.4696);
+  expect(world.sample(tickMs).observation.simulatedSeconds).toBe(1 / 120);
+});
+
+test("explicit time stops simulating the last coasting body at expiry even in one long advance", () => {
+  const world = mounted(free("job"));
+  world.fit(0, { kind: "refit", members: new Map() });
+  const saved = world.capture();
+  const whole = saved.open(0), split = saved.open(0);
+  atTestEnd("the long advance", () => whole.dispose());
+  atTestEnd("the split advance", () => split.dispose());
+  const expired = split.sample(180, "explicit").observation;
+  expect(expired.pieces).toHaveLength(0);
+  expect(expired.simulatedSeconds).toBe(21 / 120);
+  expect(expired.omittedSeconds).toBe(0);
+  expect(split.sample(1000, "explicit").observation).toEqual(expired);
+  expect(whole.sample(1000, "explicit").observation).toEqual(expired);
+  const display = world.sample(1000).observation;
+  expect(display.pieces).toHaveLength(0);
+  expect(display.simulatedSeconds).toBe(0.1);
+  expect(display.omittedSeconds).toBe(0.9);
+});
+
+test.each([[0.4, 470.3], [0.3, 470.2]])("material removed at %s ms expires at %s ms after restore", (removed, expiry) => {
   const world = mounted(drive);
-  world.fit(0.4, { kind: "refit", members: new Map() });
+  const original = world.identity("job");
+  world.fit(removed, { kind: "refit", members: new Map() });
   const restored = world.capture(10.4).open(300.3);
   atTestEnd("the restored solver", () => restored.dispose());
+  expect(restored.identity("job", expiry - 0.001)).toBe(original);
+  expect(restored.identity("job", expiry)).toBeUndefined();
   const admission = Symbol("next fit");
-  restored.fit(470.3, fit(60), admission);
+  world.fit(removed + 180, fit(60), admission);
+  restored.fit(expiry, fit(60), admission);
+  expect(world.identity("job")).toBe(admission);
   expect(restored.identity("job")).toBe(admission);
+  expect(restored.sample(expiry).observation).toEqual(world.sample(removed + 180).observation);
 });
 
 test("reclaim keeps the material, while the same key admitted at expiry gets a new lifetime", () => {

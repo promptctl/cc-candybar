@@ -29,6 +29,7 @@ import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { redistribute } from "./matter.js";
 import type { Claims, Drive } from "./rules.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
+import { physicalTime, units, unitsPerSecond } from "./time.js";
 import {
   defaultMaterial,
   type ControlPoint,
@@ -44,15 +45,16 @@ import {
 const gravity = Math.fround(9.81);
 const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
-const dt = 1 / 120;
+const tick = unitsPerSecond / 120;
 const tickPrecision = 1e-12;
 // [LAW:no-ambient-temporal-coupling] Admit at most twelve full ticks after a stalled
 // display. Expose the gap separately from simulated time.
-const maxElapsed = 0.1;
+const displayLimit = 12 * tick;
+type Advance = "display" | "explicit";
 
 // [LAW:domain-language] The host may reclaim a coasting support for
 // 180 ms, even when a stalled display admits less time to the solver.
-const reclaimMs = 180;
+const reclaim = units(180);
 
 export interface Fragment<K> {
   readonly cut: Cut;
@@ -522,10 +524,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
-  private lastMs = 0;
-  private pendingMs = 0;
+  private date = physicalTime();
+  private instant = 0;
+  private processed = 0;
   private remainder = 0;
-  private untilTick = dt;
+  private untilTick = tick;
   private simulated = 0;
   private omitted = 0;
 
@@ -553,7 +556,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       : this.solver.createRigidBody(RigidBodyDesc.fixed());
   }
 
-  capture(at = this.lastMs): Snapshot<K, S> {
+  capture(at?: number): Snapshot<K, S> {
     // [LAW:decomposition] Rapier saves the interacting bodies and their
     // constraints. Keep only values and handles to reconnect Motion to them.
     const entries = new Map<K, Entry<S, SavedPortion>>();
@@ -574,23 +577,33 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       exchanges: this.exchanges.slice(),
     };
     const { drives, grabs, materials, solids } = this.claims;
-    const { lastMs, remainder, untilTick, simulated, omitted, pauses } = this;
-    const pendingMs = this.pendingMs + (at - lastMs);
+    const {
+      date,
+      processed,
+      remainder,
+      untilTick,
+      simulated,
+      omitted,
+      pauses,
+    } = this;
+    const instant = at === undefined ? this.instant : date(at);
     return Object.freeze({
-      open(now = at) {
+      open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
           next.claims = { drives, grabs, materials, solids };
-          // Saving between display turns leaves the whole unsampled
-          // interval under one catch-up limit, even after a long restore.
-          next.lastMs = now;
-          next.pendingMs = pendingMs;
+          // [LAW:no-ambient-temporal-coupling] An edit keeps the live clock.
+          // A restore anchors it at the saved instant. Both still owe the
+          // solver the interval since its last display or input.
+          next.date = now === undefined ? date : physicalTime(now, instant);
+          next.instant = instant;
+          next.processed = processed;
           next.remainder = remainder;
           next.untilTick = untilTick;
           next.simulated = simulated;
           next.omitted = omitted;
           next.pauses = pauses;
-          for (const [key, entry] of entries) next.reconnect(key, entry, at);
+          for (const [key, entry] of entries) next.reconnect(key, entry);
           return next;
         } catch (error) {
           next.dispose();
@@ -615,12 +628,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   configure(now: number, next: Claims<K>) {
+    const instant = this.date(now);
     const changed: Array<() => void> = [];
     let driveChanged = false;
     for (const [key, entry] of this.entries) {
       if (
         entry.status === "unmeasured" ||
-        (entry.status === "retiring" && entry.expires <= now)
+        (entry.status === "retiring" && entry.expires <= instant)
       )
         continue;
       // [LAW:one-source-of-truth] Material belongs to the admitted support
@@ -739,31 +753,53 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
-  elapse(nowMs: number) {
-    const elapsed = (this.pendingMs + (nowMs - this.lastMs)) / 1000;
-    this.pendingMs = 0;
-    this.lastMs = nowMs;
-    if (this.moving) {
-      const admitted = this.suspended ? 0 : Math.min(elapsed, maxElapsed);
-      this.omitted += elapsed - admitted;
-      this.remainder += admitted;
-      while (this.remainder + tickPrecision >= this.untilTick) {
-        const interval = this.untilTick;
-        this.step(interval);
-        this.untilTick = dt;
-        this.remainder -= interval;
-        if (this.remainder < tickPrecision || !this.moving) this.remainder = 0;
-      }
+  elapse(nowMs: number, mode: Advance = "display") {
+    this.instant = this.date(nowMs);
+    const elapsed = this.instant - this.processed;
+    const limit = mode === "display" ? displayLimit : elapsed;
+    const admitted = this.suspended ? 0 : Math.min(elapsed, limit);
+    if (this.moving) this.omitted += elapsed - admitted;
+
+    // [LAW:no-ambient-temporal-coupling] A coasting body may be the last
+    // thing keeping the solver awake. Stop at its deadline even if the next
+    // sample is much later. The entire display shares one catch-up budget.
+    const end = this.processed + admitted;
+    let deadline = this.retireThrough(this.processed);
+    while (deadline <= end) {
+      this.advanceTo(deadline);
+      deadline = this.retireThrough(deadline);
     }
+    this.advanceTo(end);
+    if (deadline <= this.instant) this.retireThrough(this.instant);
+    this.processed = this.instant;
+    if (!this.moving) {
+      this.remainder = 0;
+      this.untilTick = tick;
+    }
+  }
+
+  private advanceTo(instant: number) {
+    this.remainder += instant - this.processed;
+    this.processed = instant;
+    while (this.remainder >= this.untilTick && this.moving) {
+      this.step(this.untilTick);
+      this.remainder -= this.untilTick;
+      this.untilTick = tick;
+    }
+  }
+
+  private retireThrough(instant: number) {
+    let next = Infinity;
     for (const [key, entry] of this.entries) {
-      if (entry.status !== "retiring" || entry.expires > nowMs) continue;
+      if (entry.status !== "retiring") continue;
+      if (entry.expires > instant) {
+        next = Math.min(next, entry.expires);
+        continue;
+      }
       for (const p of entry.portions) p.retire();
       this.entries.delete(key);
     }
-    if (!this.moving) {
-      this.remainder = 0;
-      this.untilTick = dt;
-    }
+    return next;
   }
 
   // [LAW:single-enforcer] Only current claims on attached portions supply
@@ -776,22 +812,26 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
-  private step(seconds: number) {
-    let remaining = seconds;
+  private step(interval: number) {
+    // [LAW:one-source-of-truth] Subdivide for contacts and pin arrivals in
+    // seconds. Only the full integer interval advances the world clock.
+    let remaining = interval / unitsPerSecond;
+    let time = this.simulated / unitsPerSecond;
     while (remaining > tickPrecision) {
       let duration = remaining;
       this.driven((body, drive) => {
         if (drive.kind === "follow") body.drive();
         if (drive.kind === "hold") duration = Math.min(duration, body.arrival);
       });
-      const elapsed = this.solids.step(this.simulated, duration);
-      this.simulated += elapsed;
+      const elapsed = this.solids.step(time, duration);
+      time += elapsed;
       remaining -= elapsed;
       this.driven((body, drive) => {
         if (drive.kind === "follow") body.settle();
         if (drive.kind === "hold") body.advancePin(elapsed);
       });
     }
+    this.simulated += interval;
   }
 
   // [LAW:no-ambient-temporal-coupling] Split a tick at a change of physical
@@ -814,24 +854,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         for (const p of entry.portions) p.retire();
     this.entries.clear();
     this.remainder = 0;
-    this.untilTick = dt;
+    this.untilTick = tick;
   }
 
-  private reconnect(key: K, saved: Entry<S, SavedPortion>, at: number) {
+  private reconnect(key: K, saved: Entry<S, SavedPortion>) {
     if (saved.status === "unmeasured") {
       this.entries.set(key, saved);
       return;
     }
-    // [LAW:no-ambient-temporal-coupling] A stored instant does not
-    // consume any of a coasting support's remaining lifetime.
-    const entry =
-      saved.status === "retiring" && at !== this.lastMs
-        ? {
-            ...saved,
-            portions: [],
-            expires: this.lastMs + (saved.expires - at),
-          }
-        : { ...saved, portions: [] };
+    const entry = { ...saved, portions: [] };
     this.entries.set(key, entry);
     this.install(key, entry, saved.portions);
   }
@@ -860,11 +891,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:one-source-of-truth] The key and its admitting fit identify the
   // same material through clipping, retirement, reclaim and solver rebuild.
-  identity(key: K, now = this.lastMs): symbol | undefined {
+  identity(key: K, now?: number): symbol | undefined {
     const entry = this.entries.get(key);
     // A delivery may retire an unrelated body on its way to the first
     // moving recipient. Both sides of replay observe the same instant.
-    if (entry?.status === "retiring" && entry.expires <= now) return;
+    if (entry?.status === "retiring") {
+      const instant = now === undefined ? this.instant : this.date(now);
+      if (entry.expires <= instant) return;
+    }
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
   }
 
@@ -929,7 +963,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         ...prior,
         status: "retiring",
         from: prior.status,
-        expires: this.lastMs + reclaimMs,
+        expires: this.instant + reclaim,
       });
       changes.push(() =>
         portions.forEach((p) => {
@@ -1013,7 +1047,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.exchanges.push({
       key,
       interval: [...p.interval],
-      time: this.simulated,
+      time: this.simulated / unitsPerSecond,
       ...balance,
     });
   }
@@ -1092,8 +1126,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     body.impulse(point, impulse);
   }
 
-  sample(now: number) {
-    this.elapse(now);
+  sample(now: number, mode: Advance = "display") {
+    this.elapse(now, mode);
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K, S>> = [];
     const members: Array<MemberState<K>> = [];
@@ -1119,8 +1153,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         pieces,
         contacts: this.solids.contacts.take(),
         exchanges,
-        simulatedSeconds: this.simulated,
-        omittedSeconds: this.omitted,
+        simulatedSeconds: this.simulated / unitsPerSecond,
+        omittedSeconds: this.omitted / unitsPerSecond,
       },
     };
   }

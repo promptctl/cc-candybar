@@ -161,6 +161,20 @@ export function controls(world: World<string>, push: (entry: UndoEntry) => void)
     dispose() { before.dispose(); history.dispose(); },
   };
 }
+
+export function compare(world: World<string>) {
+  const before = world.checkpoint();
+  const coast = before.fork();
+  const nudged = before.fork();
+  try {
+    nudged.commit(strike("tests", point(0.5, 0.5), impulse(0.001, 0)));
+    return [coast.advance(0.25), nudged.advance(0.25)];
+  } finally {
+    coast.dispose();
+    nudged.dispose();
+    before.dispose();
+  }
+}
 ```
 
 Undo **Launch Build** after impact. Tests loses the momentum it received from Build. Drag Tests while keeping the launch on your Redo stack. The optional `onGesture` callback receives one `Edit` and the control key after release. Redo **Launch Build** to put the launch back at its original time and see how it affects the drag. Redo keeps edits made after Undo.
@@ -177,7 +191,11 @@ Recording is off by default. Use one recording per live world. Refits, drags, su
 
 A new layout selection, layout retirement or successful checkpoint restore clears even retained edits. Discard this world's entries on those changes and when closing the recording. Using an expired or cleared edit throws `MotionError`. In the example, `rewind()` restores the instant before launch and `dispose()` releases the checkpoint and recording.
 
-You can use `const saved = world.checkpoint()` with recording off. Restore it more than once with `world.restore(saved)`, then call `saved.dispose()` to release it. A checkpoint keeps the time since the last physical update. Saving between two frames leaves the same 100 ms catch-up limit on that interval. Time spent in storage contributes nothing.
+Call `compare(world)` mid-flight to see where Tests would land with and without a push. Each fork owns a solver and uses the layout, readings and grab targets saved at that instant. It has no subscriptions, camera or animation loop. Use the original installation handles with `replace`. For new settings, supply numbers or readings saved in the checkpoint. An unknown reading or a failed operation leaves the fork unchanged.
+
+`advance(seconds)` runs the full requested interval in physical ticks. `advance(0)` samples the current instant. Each result includes pieces, elapsed simulation time, and the contacts and exchanges since the last sample. You can keep the results after disposal. Closing a fork, the checkpoint or the live world leaves other open forks alone.
+
+You can use `const saved = world.checkpoint()` with recording off. Restore it more than once with `world.restore(saved)`, then call `saved.dispose()` to release it. Motion maps clock readings to the nearest third of a microsecond. Each 120 Hz tick spans exactly 25,000 of those units. A checkpoint keeps the time since the last physical update. Saving between two frames leaves the same 100 ms catch-up limit on that interval. Time spent in storage contributes nothing.
 
 Restore the application's matching geometry and live values first. Keep the original installation handles. A new owner using the same rule is a different installation. Motion restores the physical state while using the host's current ink, order and actions. A mismatch or a checkpoint from another world throws `MotionError` and leaves the live session usable. You can restore a pull while the same pointer still holds its spring. A later press at the same spot is a different grip.
 
