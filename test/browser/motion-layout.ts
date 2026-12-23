@@ -732,6 +732,85 @@ function undoCollision(device: Device) {
   }
 }
 
+async function checkpointCollision(device: Device) {
+  const root = host(), detail = host();
+  const { world, clock, draw } = row(device, root);
+  const release = caller.pinJob(world);
+  const actions: string[] = [];
+  const build = job("job", "Build"), tests = job("tests", "Tests");
+  draw([job("deploy", "Start", actions), build, tests]);
+  const camera = world.view(detail, 1);
+  world.commit(...release);
+  clock.elapse(18);
+  world.commit(api.transfer("tests", { add: { from: "stock", mass: 0.001 } }));
+
+  // [LAW:no-ambient-temporal-coupling] The impact and supply await one
+  // paint. Saving halfway through its delay must leave one catch-up budget.
+  clock.elapse(60);
+  const saved = world.checkpoint();
+  function observe(ms: number) {
+    clock.turn(ms);
+    const { members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds } = frame(world);
+    check(frame(camera).pieces === pieces && frame(camera).contacts === contacts,
+      "The second camera missed the restored sample");
+    return { members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds, pending: clock.pending() };
+  }
+  function continueMotion() {
+    const impact = observe(60);
+    const [supply] = impact.exchanges;
+    check(impact.exchanges.length === 1 && supply?.incoming?.source === "stock" && impact.omittedSeconds > 0 &&
+      impact.contacts.some(c => c.normalImpulse > 0 && c.time < supply.time),
+      "The delayed display lost the impact, transfer or omitted time");
+    world.impulse("tests", point(0.5, 0.5), impulse(0, 0.0002));
+    return JSON.stringify([impact, observe(17)]);
+  }
+  const uninterrupted = continueMotion();
+  function verifyRun(label: string) {
+    const actual = continueMotion();
+    if (actual === uninterrupted) return;
+    let at = 0;
+    while (uninterrupted[at] === actual[at]) at++;
+    const detail = (record: string) => record.slice(Math.max(0, at - 72), at + 100);
+    throw Error(label + " diverged: " + detail(actual) + " vs " + detail(uninterrupted));
+  }
+  world.commit(api.transfer("tests", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.002 } }));
+  clock.turn(500);
+  world.restore(saved);
+  verifyRun("Replacement");
+
+  draw([]);
+  clock.turn(190);
+  const retry = job("deploy", "Retry", actions);
+  draw([retry, build, job("tests", "Checks")]);
+  const main = frame(world), other = frame(camera);
+  try {
+    world.restore(saved);
+    throw Error("Restored into a different geometry");
+  } catch (error) {
+    if (!(error instanceof api.MotionError)) throw error;
+  }
+  check(frame(world) === main && frame(camera) === other, "A refused restore displaced a live frame");
+  const at = local(detail, 25, 12);
+  await click(at);
+  check(actions.join() === "Retry", "A refused restore lost the live action");
+
+  draw([retry, build, tests]);
+  const held = await hold(clock, at);
+  world.restore(saved);
+  check(world.presentation.get().state === "pending" && camera.presentation.get().state === "pending",
+    "Restore left a camera on the abandoned sample");
+  verifyRun("Refit");
+  await held.release();
+  check(actions.join() === "Retry", "The restored camera completed an obsolete press");
+  await click(at);
+  check(actions.join() === "Retry,Retry", "Restore revived the original action");
+  saved.dispose();
+  camera.dispose();
+  world.dispose();
+  detail.remove();
+  root.remove();
+}
+
 function undoPin(device: Device) {
   const one = api.events<Impulse>(), both = api.events<Impulse>();
   function mount() {
@@ -1161,6 +1240,7 @@ export async function layouts(device: Device) {
   await failedGripEdit(device);
   await packedRow(device);
   undoCollision(device);
+  await checkpointCollision(device);
   await reclaimHistory(device);
   pieceHistory(device);
   undoPin(device);

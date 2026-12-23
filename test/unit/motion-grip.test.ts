@@ -132,6 +132,27 @@ test("a loaded grip continues on its own cut after restoration and releases into
   expect(end.spin).toBeCloseTo(start.spin, 5);
 });
 
+test("restoring on a long-running clock preserves a complete unsampled tick", () => {
+  const world = mounted(free("job"));
+  const tick = 1000 / 120;
+  const nextDay = 86_400_000;
+  const restored = world.capture(tick).open(nextDay);
+  atTestEnd("the restored solver", () => restored.dispose());
+  const live = world.sample(tick).observation;
+  expect(live.simulatedSeconds).toBeGreaterThan(0);
+  expect(restored.sample(nextDay).observation).toEqual(live);
+});
+
+test("a restore preserves the exact end of a fractional retirement interval", () => {
+  const world = mounted(drive);
+  world.fit(0.4, { kind: "refit", members: new Map() });
+  const restored = world.capture(10.4).open(300.3);
+  atTestEnd("the restored solver", () => restored.dispose());
+  const admission = Symbol("next fit");
+  restored.fit(470.3, fit(60), admission);
+  expect(restored.identity("job")).toBe(admission);
+});
+
 test("reclaim keeps the material, while the same key admitted at expiry gets a new lifetime", () => {
   const world = mounted(drive, permission);
   const original = world.identity("job");

@@ -213,7 +213,7 @@ function compare(world: World<RowKey>) {
 
 Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. The returned observations survive disposal.
 
-For exact recovery, keep `const before = world.checkpoint()` and call `world.restore(before)` after the experiment. Restore starts a fresh history at the saved instant. Rebase remaining deadlines to the live clock. Fork instead to preserve the original timeline.
+For exact recovery, keep `const before = world.checkpoint()` and call `world.restore(before)` after the experiment. Restore starts a fresh history at the saved instant. The checkpoint retains the time already elapsed since the last sample. Restore rebases the solver clock and remaining deadlines together. Saving halfway through a 120 ms display gap still allows only 100 ms of catch-up. Reuse the checkpoint for another run, then release it with `before.dispose()`. Fork to preserve the original timeline.
 
 Treat a successful restore as opening a saved document. The app restores its matching label state and clears the old Undo and Redo entries for that world. Even retained receipts belong to the old timeline. A refused restore preserves both stacks. Also remove their entries when closing a recording or unmounting its world.
 
