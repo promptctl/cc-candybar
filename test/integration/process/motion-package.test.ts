@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { buildSync } from "esbuild";
 import { shellEnvironment } from "../../../scripts/lib/shell";
@@ -30,6 +30,8 @@ function installConsumer(site: string) {
     },
   }));
   run("pnpm", "install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile");
+  const exampleRoot = path.join(site, "example");
+  cpSync(path.join(site, "node_modules/@promptctl/motion/example"), exampleRoot, { recursive: true });
   const readme = readFileSync(path.join(site, "node_modules/@promptctl/motion/README.md"), "utf8");
   const example = readme.split("## Move an existing job button\n")[1]!;
   const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
@@ -133,7 +135,9 @@ function installConsumer(site: string) {
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
   `);
   run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",
-    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "--jsx", "react-jsx", "example.ts", "row.ts");
+    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "--jsx", "react-jsx", "example.ts", "row.ts", "example/release.ts");
+  run("node_modules/.bin/esbuild", "example/release.ts", "--bundle", "--jsx=automatic", "--format=esm",
+    "--outfile=example/release.js");
   run("node_modules/.bin/esbuild", "example.ts", "--bundle", "--jsx=automatic", "--global-name=caller",
     "--metafile=dependencies.json", "--outfile=app.js");
   const inputs = Object.keys(JSON.parse(readFileSync(path.join(site, "dependencies.json"), "utf8")).inputs);
@@ -152,5 +156,13 @@ describeChrome("Packed motion library", () => {
       query: "", size: { width: 1280, height: 700 }, webgl: true,
     });
     expect(result).toBe("live material");
+    const release = path.join(site, "example");
+    buildSync({ entryPoints: ["test/browser/motion-rehearsal.ts"], outfile: path.join(release, "visitor.js"), bundle: true });
+    const rehearsal = await runChrome(release, {
+      html: () => readFileSync(path.join(release, "release.html"), "utf8")
+        .replace("</body>", '<script src="visitor.js"></script></body>'),
+      query: "", size: { width: 1280, height: 940 }, webgl: true,
+    });
+    expect(rehearsal).toBe("independent histories");
   }, 60_000); // Includes packing, a fresh install, strict tsc and a cold Chrome start.
 });

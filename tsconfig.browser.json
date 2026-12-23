@@ -3,11 +3,15 @@
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
+    "paths": {
+      "@promptctl/motion": ["./packages/motion/src/index.ts"],
+      "@promptctl/motion/mobx": ["./packages/motion/src/mobx.ts"]
+    },
     "types": []
   },
   "include": [
     "src/window-app/**/*", "site/ui/**/*",
-    "test/browser/**/*", "packages/motion/src/**/*",
+    "test/browser/**/*", "packages/motion/src/**/*", "packages/motion/example/**/*",
     "scripts/bar-web/**/*.js", "scripts/bar-web/**/*.jsx",
     "scripts/bar-web/**/*.mjs", "scripts/bar-web/**/*.cjs",
     "scripts/bar-web/**/*.d.ts", "scripts/bar-web/**/*.d.mts", "scripts/bar-web/**/*.d.cts"

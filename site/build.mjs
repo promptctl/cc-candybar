@@ -67,6 +67,7 @@ async function connector(outputs) {
     "/* ws\n" + license + "*/\nconst guideFiles=" + JSON.stringify(assets) + ";\n" + result.outputFiles.map(f => f.text).join(""));
 }
 const page = path.join(here, "..", "scripts", "bar-web");
+const rehearsal = path.join(here, "..", "packages", "motion", "example");
 
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
@@ -96,10 +97,16 @@ const parserBundle = await build({
 const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
 const asset = file => file === parser ? bundledParser : readFileSync(file, "utf8");
 const ctx = await context({
+  // [LAW:one-source-of-truth] Resolve the example's public imports against
+  // the same Motion sources as typecheck, even on a fresh Pages checkout.
+  tsconfig: path.join(here, "..", "tsconfig.browser.json"),
   entryPoints: [
     {out:"shatter",in:path.join(here,"ui","shatter","main.ts")},
     {out:"shatter",in:path.join(here,"shatter.css")},
     {out:"shatter",in:path.join(here,"shatter.html")},
+    ...["release.ts", "release.css", "release.html", "hosts.css"].map(file => ({
+      out: path.parse(file).name, in: path.join(rehearsal, file),
+    })),
     ...Object.entries({
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
@@ -138,6 +145,12 @@ const ctx = await context({
     setup(build) {
       build.onLoad({ filter: /shatter\.html$/ }, ({path:file}) => ({
         loader:"copy",contents:readFileSync(file,"utf8").replaceAll("{{tag}}",tag)
+      }));
+      // [LAW:one-source-of-truth] The archive's HTML also runs standalone.
+      // Add the Pages revision to local assets only in the published copy.
+      build.onLoad({ filter: /release\.html$/ }, ({ path: file }) => ({
+        loader: "copy",
+        contents: readFileSync(file, "utf8").replaceAll(/(?:href|src)="\.\/[^"]+\.(?:css|js)(?=")/g, "$&" + tag),
       }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.

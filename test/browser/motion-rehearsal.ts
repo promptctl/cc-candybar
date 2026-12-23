@@ -1,0 +1,59 @@
+import { centre, click, land, nextFrame, until } from "./runner";
+
+function requireState(condition: unknown, message: string) {
+  if (!condition) throw Error(message);
+}
+
+async function exercise() {
+  function healthy() {
+    const error = document.querySelector("#error")!.textContent;
+    if (error) throw Error(error);
+    return true;
+  }
+  function button(id: string, action: string) {
+    return document.querySelector<HTMLButtonElement>(`#${id} [data-command="${action}"]`)!;
+  }
+  const status = (id: string) => document.querySelector(`#${id} .message`)?.textContent;
+  const ready = (id: string) => healthy() &&
+    !!document.querySelector(`#${id} [data-motion-presented]`) &&
+    !!document.querySelector(`#${id} .compare:enabled`);
+  await until("both installed layouts with forecasts", () => ready("strip") && ready("panel"));
+  for (const id of ["strip", "panel"]) {
+    const peak = parseFloat(document.querySelector(`#${id} .peak`)!.textContent!);
+    const wait = parseFloat(document.querySelector(`#${id} .baseline`)!.textContent!);
+    requireState(peak > wait && wait === 0, `Missing impact prediction for ${id}`);
+  }
+  await click(centre(button("panel", "launch")));
+  await until("the React launch", () => ready("panel") && button("panel", "launch").textContent === "Undo");
+  requireState(button("strip", "launch").textContent === "Launch", "A launch crossed layouts");
+  const panel = document.querySelector<HTMLElement>("#panel .stage")!;
+  panel.style.width = "320px";
+  await nextFrame();
+  await until("the smaller React fit", () => ready("panel") && button("panel", "launch").offsetWidth < 100);
+  button("panel", "checks").click();
+  button("panel", "gate").click();
+  await until("the closed gate", () => ready("panel") && !!status("panel")?.includes("1 pulse · Gate closed"));
+  button("panel", "launch").click();
+  await until("an independent Undo", () => ready("panel") && button("panel", "launch").textContent === "Redo");
+  requireState(status("panel") === "Launch undone · 1 pulse · Gate closed", "Undo lost later input");
+  requireState(document.querySelector("#panel")!.getAttribute("data-choice") === "wait",
+    "The forecast still highlights the omitted launch");
+  button("panel", "launch").click();
+  await until("Redo", () => ready("panel") && status("panel") === "Launched · 1 pulse · Gate closed");
+  document.querySelector<HTMLButtonElement>("#panel .compare")!.click();
+  requireState(!document.querySelector("#panel")!.hasAttribute("data-choice"),
+    "The old experiment leaked into a fresh forecast");
+  await click(centre(button("strip", "launch")));
+  await until("a separate terminal launch", () => ready("strip") && button("strip", "launch").textContent === "Undo");
+  document.querySelector<HTMLButtonElement>("#strip .restart")!.click();
+  await until("a fresh strip", () => ready("strip") && button("strip", "launch").textContent === "Launch");
+  requireState(status("panel") === "Launched · 1 pulse · Gate closed", "Restart replaced another layout");
+  document.querySelector<HTMLInputElement>("#record")!.click();
+  await until("ordinary operation", () => ready("strip") && ready("panel"));
+  button("panel", "launch").click();
+  await until("a launch without history", () => ready("panel") && status("panel")?.startsWith("Launched") === true);
+  requireState(button("panel", "launch").textContent === "Launch", "Offered Undo without history");
+  return "independent histories";
+}
+
+land(exercise());

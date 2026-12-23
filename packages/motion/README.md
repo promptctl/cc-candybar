@@ -4,6 +4,26 @@ Give a fitted RichJS control a physical response to a changing target. The appli
 
 From the Candybar checkout, run `pnpm --dir packages/motion pack --pack-destination /tmp`. In a separate browser project install that archive and `@promptctl/rich-js@^0.37.0`. Bundle as browser ESM. Device creation needs WebGL 2 and WebAssembly.
 
+## Rehearse a release
+
+[Open the live example](https://promptctl.github.io/cc-candybar/main/release.html). Press **Launch**, pulse or drag **Checks**, move **Gate**, then press **Undo** where Launch was. Only the launch is removed. **Redo** puts it back at its original instant. The RichJS strip and React panel share the gate speed through MobX. Each keeps its own layout, inputs and history.
+
+**Compare now** forks the same checkpoint twice, launches in one copy and waits in the other. Each line shows the horizontal distance of Checks from its starting position over 250 ms. The numbers are the peaks. The copies are discarded before you interact again. Launch takes a fresh forecast just before impact. Later inputs can change the outcome.
+
+Recording retains the launch and subsequent inputs so you can keep using Undo. **New run** releases that history for one layout. Changing **Record for Undo** restarts both.
+
+The installed archive includes the source. In a browser project with the archive and RichJS installed, run the following and open `/release.html` on the local server.
+
+```sh
+pnpm add react@19 react-dom@19 mobx@^7.0.3
+pnpm add -D esbuild
+cp -R node_modules/@promptctl/motion/example ./rehearsal
+pnpm exec esbuild rehearsal/release.ts --bundle --jsx=automatic --format=esm \
+  --outfile=rehearsal/release.js --servedir=rehearsal
+```
+
+Start with [rehearsal.ts](example/rehearsal.ts) for the physical setup and forecasts, [hosts.tsx](example/hosts.tsx) for the two layouts and [release.ts](example/release.ts) for the live controls and Undo.
+
 ## Move an existing job button
 
 Give the button a positioned parent that leaves room for travel. Keep the original focus ring on the parent. The canvas covers it only while a drawing is available.
