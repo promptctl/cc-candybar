@@ -4,15 +4,22 @@
     {
       "version": "pr-1274",
       "ref": "refs/pull/1274/merge",
-      "sha": "e182b1869cadfa5b693f3b65638c6cfbd7f0a125",
-      "timestamp": "2026-12-23T14:26:57.063Z",
+      "sha": "4e7396f2013cc21a23c16ac99064cb9a6c9b55f2",
+      "timestamp": "2026-12-23T14:49:59.541Z",
       "commits": [
         {
-          "sha": "e182b1869cadfa5b693f3b65638c6cfbd7f0a125",
+          "sha": "4e7396f2013cc21a23c16ac99064cb9a6c9b55f2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T14:24:55Z",
-          "message": "Merge c4d4e82d19636de916f161bb566c96c30634d69f into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+          "timestamp": "2026-12-23T14:48:02Z",
+          "message": "Merge fd2e973949e72cdaec10691f619b7547ddd4a447 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+        },
+        {
+          "sha": "fd2e973949e72cdaec10691f619b7547ddd4a447",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T07:47:51-07:00",
+          "message": "fix(window): a window engine is clear once every helper it opened says so\n\nReview pass 4 on PR 1274 (no major findings) noted that a suspended\ngeneration's helper can still be closing as the next one starts, so\nneither helper alone speaks for the engine's window.\n\n- WindowHelpers holds the helpers one window engine has opened until\n  each ends, asks them all to show nothing, and reports the engine's\n  window clear once every one asked has said so. An engine with no\n  helper is clear at once.\n- The input port's synchronous liveness check could never fire (the\n  channel calls it in the turn it checked); the citation moves to the\n  check inside the click chain.\n- The darwin webkit-renderer case that switches an unavailable WebKit\n  binding back to Node tolerates any failure named for the old engine\n  while the binding moves: a request routed before the reload can reach\n  the engine after the reload suspended it (\"has not started\").\n"
         },
         {
           "sha": "c4d4e82d19636de916f161bb566c96c30634d69f",
