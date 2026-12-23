@@ -20,7 +20,7 @@ function box(x: number): Member<Bounds> {
   return { status: "fitted", sheet: { originPx: [x, 0], sizePx: [20, 20], triangles: rectangle(0, 0, 20, 20) } };
 }
 
-function world() {
+function world(onDelivery?: (push: Impulse) => void) {
   let now = 0;
   const solver = new Dynamics<string>();
   atTestEnd("the motion solver", () => solver.dispose());
@@ -31,6 +31,7 @@ function world() {
     fault: (source, error) => faults.push({ source, error }),
     deliver(_source, keys, impulse) {
       solver.push(now, keys, impulse);
+      onDelivery?.(impulse);
       return () => {};
     },
   });
@@ -107,6 +108,34 @@ test("equal kick registrations recover after a bad occurrence and stop independe
   expect(peer.sample(0).job.velocity[0]).toBeCloseTo(1, 6);
   expect(w.sample(0).job.velocity[0]).toBeCloseTo(3, 6);
   expect(w.faults).toHaveLength(2);
+});
+
+test("retargeting a peer during delivery affects the nested kick and preserves the original kicks", () => {
+  const source = events<Impulse>(), switched = signal(false);
+  const first = world(([x]) => {
+    if (x === 0) return;
+    switched.set(true);
+    source.emit(impulse(0, x));
+  });
+  first.use(follow("job"), kick("job", source));
+  first.fit(100);
+  const peer = world();
+  peer.use(follow("job"), follow("stop"));
+  peer.select(switched, on => on
+    ? [kick("stop", source)]
+    : [kick("job", source), kick("job", source)]);
+  peer.fit(100);
+  const notices: Impulse[] = [];
+  source.listen(push => notices.push(push));
+
+  // [LAW:behavior-not-structure] Perpendicular impulses leave each
+  // occurrence's recipients and multiplicity visible in the final velocities.
+  const { mass } = peer.sample(0).job;
+  source.emit(impulse(mass, 0));
+  const { job, stop } = peer.sample(0);
+  expect(job.velocity).toEqual([expect.closeTo(2, 6), 0]);
+  expect(stop.velocity).toEqual([0, expect.closeTo(1, 6)]);
+  expect(notices).toEqual([[mass, 0], [0, mass]]);
 });
 
 test("unknown settings and conflicting owners leave the placements available", () => {

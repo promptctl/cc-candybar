@@ -166,6 +166,8 @@ A control that coasts out and returns within its reclaim window keeps its materi
 
 Each job completion can nudge a button, even if several jobs finish in a single update. Use `events` for occurrences and `signal` for a current value. A MobX 7 application can supply the same reading using `observe` from `@promptctl/motion/mobx`. Here the job button already follows its layout. Share one feed across any number of fits.
 
+Each stream keeps one route per world. An emission uses the targets in that route at the start of delivery, including repeated kicks. Change the route while delivering and the next emission uses the new targets, even if it happens inside the first delivery. Listeners receive notifications in emission order.
+
 ```ts
 import { events, impulse, kick, type Impulse, type World } from "@promptctl/motion";
 import { observe } from "@promptctl/motion/mobx";
