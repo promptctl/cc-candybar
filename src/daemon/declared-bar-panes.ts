@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createAtom } from "mobx";
+import { createAtom, observable, runInAction } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -116,7 +116,17 @@ export class DeclaredSurfaces {
   // [LAW:one-source-of-truth] Says when a client's assignment moves to
   // another session, so what is read off the assignments follows them.
   private readonly assignments = createAtom("bar pane assignments");
+  // [LAW:one-source-of-truth] The tmux server each session's surface needs
+  // observed: the server of the pane the session reported, for a session on
+  // the pane or window lane or whose window still presents through a handoff.
+  // Written with the window demand, so the two name the same sessions.
+  private readonly needed = observable.map<SessionId, string>();
   constructor(private readonly deps: Dependencies) {}
+
+  // Observed, so what reads it follows the sessions and their servers.
+  servers(): ReadonlyMap<SessionId, string> {
+    return this.needed;
+  }
 
   // The strips a session stands in: the drawing panes assigned the session.
   strips(session: SessionId): Strip[] {
@@ -228,9 +238,18 @@ export class DeclaredSurfaces {
   }
   reported(): void {
     const windows = new Map<SessionId, WindowDemand>();
+    const servers = new Map<SessionId, string>();
     const sessions = new Set(this.deps.presenting?.());
-    for (const [sid, declared] of Object.entries(this.lanes))
+    const panes: SessionId[] = [];
+    for (const [sid, declared] of Object.entries(this.lanes)) {
       if (declared.lane === "window") sessions.add(sid as SessionId);
+      if (declared.lane === "pane") panes.push(sid as SessionId);
+    }
+    for (const sid of [...sessions, ...panes]) {
+      const reported = this.deps.paneOf(sid);
+      if (reported.kind === "pane") servers.set(sid, reported.hint.socket);
+    }
+    runInAction(() => this.needed.replace(servers));
     for (const sid of sessions) {
       const reported = this.deps.paneOf(sid);
       const target: SessionPane =

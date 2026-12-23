@@ -810,8 +810,9 @@ export function drawRender(
             message: `Terminal animation fell behind. A scheduled draw was ${lagMs} ms late.`,
           }),
         ]),
-    // The server the window follows comes before the window, as the menu's
-    // one reason for the WebKit window puts it (src/config/lanes.ts).
+    // Why the host cannot observe the tmux server the session's lane needs,
+    // pane or window, comes before the window's own reason, as the menu's one
+    // reason for the WebKit window puts it (src/config/lanes.ts).
     ...(document.displays.tmuxIssue !== ""
       ? [alone({ kind: "tmux", message: document.displays.tmuxIssue })]
       : []),

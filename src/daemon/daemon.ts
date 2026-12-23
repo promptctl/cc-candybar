@@ -74,6 +74,7 @@ import { StatedTroubles } from "./stated-troubles";
 import { Collector } from "./collector.js";
 import { FrameFeeds } from "./frame-feed.js";
 import { PaneVisibility } from "./pane-visibility.js";
+import { logIssueChanges } from "./issue-log.js";
 import type { TmuxReads, TmuxServerObserver } from "./tmux-server-observer.js";
 import {
   TmuxSourceAuthority,
@@ -930,12 +931,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // Retain the server until its last physical or rendering consumer leaves.
   const physical = new Map<TmuxHint, number>();
   let sessionsUsingTerminalPanes = new Set<SessionId>();
-  // [LAW:one-source-of-truth] The tmux server each of those sessions' lanes
-  // needs observed: the socket of the pane its placement names, written only
-  // by the reconcile that decides which servers the lanes need, which runs
-  // on every lane declaration, request and committed move. Observable, so a
-  // session's display facts follow it.
-  const laneServers = observable.map<SessionId, string>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
   const handoffs: PanelHandoffs = new PanelHandoffs({
@@ -1130,27 +1125,25 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     () => clock.defer("tmux reconcile", () => reconcileTmux()),
     { equals: compareStructural },
   );
+  // Why the host cannot observe the tmux server the session's surface needs,
+  // "" while it can or the session needs none.
+  const tmuxIssueOf = (session: SessionId): string => {
+    const server = declaredSurfaces.servers().get(session);
+    return server === undefined ? "" : paneVisibility.issue(server);
+  };
   // [LAW:nothing-unseen] Which bars say a tmux server cannot be observed, and
   // when each stops: the loss itself is logged once per server.
-  const stopLoggingTmuxIssues = reaction(
+  const stopLoggingTmuxIssues = logIssueChanges(
+    log,
+    "tmux",
     () =>
       new Map(
-        [...laneServers].map(([sid, socket]) => [
+        [...declaredSurfaces.servers().keys()].map((sid) => [
           sid,
-          paneVisibility.issue(socket),
+          tmuxIssueOf(sid),
         ]),
       ),
-    (next, prior) => {
-      for (const sid of new Set([...prior.keys(), ...next.keys()])) {
-        const reason = next.get(sid) ?? "";
-        if ((prior.get(sid) ?? "") !== reason)
-          log(
-            reason ? "warn" : "info",
-            `tmux sid=${JSON.stringify(sid)} ${reason || "clear"}`,
-          );
-      }
-    },
-    { equals: compareStructural },
+    "clear",
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
@@ -1183,16 +1176,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (!serving()) return;
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
-    const servers = new Map<SessionId, string>();
     for (const sid of sessionsUsingTerminalPanes) {
       const latest = placementOf(sid);
       const pane = latest ? paneHint(latest.hints.tmux) : null;
-      if (pane) {
-        sources.set(paneKey(pane), pane);
-        servers.set(sid, pane.socket);
-      }
+      if (pane) sources.set(paneKey(pane), pane);
     }
-    runInAction(() => laneServers.replace(servers));
     const previous = interestedSources;
     // A newer packet (including a shell that reports no pane) cannot withdraw
     // a confirmed or pending source while its session still asks for a pane.
@@ -1275,10 +1263,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         agentOf(agent).statuslineFooter,
       );
       const windowRows = windowFollowers.rows(session);
-      const server = laneServers.get(session);
       return {
         windowIssue: windowFollowers.issue(session),
-        tmuxIssue: server === undefined ? "" : paneVisibility.issue(server),
+        tmuxIssue: tmuxIssueOf(session),
         ...(windowRows > 0 && { windowRows }),
         ...(inputs.nativeWindowSupported && { macKeyboard: true }),
         ...(windowFollowers.visible(session) && { windowShown: true }),

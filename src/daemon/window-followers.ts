@@ -1,4 +1,4 @@
-import { compareStructural, observable, reaction, runInAction } from "mobx";
+import { compareStructural, observable, runInAction } from "mobx";
 import { printedRows } from "../render/printed-statusline.js";
 import {
   clientKey,
@@ -8,6 +8,7 @@ import {
 } from "../bar-window/availability.js";
 import { hidden, placePanel, type LayoutResult } from "../bar-window/layout.js";
 import { WindowIssues } from "../bar-window/issues.js";
+import { logIssueChanges } from "./issue-log.js";
 import type {
   GeometryCommand,
   PanelGeometry,
@@ -106,20 +107,11 @@ export class WindowFollowers {
       command: GeometryCommand,
     ) => void,
   ) {
-    // [LAW:nothing-unseen] A session's window issue is logged as it changes.
-    this.stopLogging = reaction(
+    this.stopLogging = logIssueChanges(
+      log,
+      "window",
       () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s)])),
-      (next, prior) => {
-        for (const session of new Set([...prior.keys(), ...next.keys()])) {
-          const reason = next.get(session) ?? "";
-          if ((prior.get(session) ?? "") !== reason)
-            log(
-              reason ? "warn" : "info",
-              `window sid=${JSON.stringify(session)} ${reason || "ready"}`,
-            );
-        }
-      },
-      { equals: compareStructural },
+      "ready",
     );
   }
 
