@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1272",
-      "ref": "refs/pull/1272/merge",
-      "sha": "1f88a62010b5787b81174af846a67aa41bbe202a",
-      "timestamp": "2026-12-23T10:14:38.210Z",
-      "commits": [
-        {
-          "sha": "1f88a62010b5787b81174af846a67aa41bbe202a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T10:12:53Z",
-          "message": "Merge 51ebc19d1865291595e5d42b9e64dba4d925673b into e2774a7cb2b6b8eb87fa87024752eb315c14e1ec\n"
-        },
-        {
-          "sha": "51ebc19d1865291595e5d42b9e64dba4d925673b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T03:12:35-07:00",
-          "message": "docs(window): cite a scrolled-back tab as its own state, not a hidden failure\n"
-        },
-        {
-          "sha": "ed21ce58468376816d90cde7a3b0e8277e47103e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T03:06:57-07:00",
-          "message": "fix(window): hold a request's site once for its take and its window\n\nThe reply holds the request's site through the daemon's one hold and\nhands it to the answer, so the take and the window lane agree and the\ntake path reads no kernel. A stale screen report replaces nothing, an\nunread screen says so, an empty panel hides for its own reason, and a\ntab measured again after any refresh wants a read. A take reports a\nchange of owner only when the conversation changes, and restart names\na terminal device with the same lookup the attach path uses.\n"
-        },
-        {
-          "sha": "795e3ffa0773e1bb1fc6aabfaf0c373d5c0a253d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T02:45:34-07:00",
-          "message": "fix(window): make every screen read answer, and key a terminal's screen by its site\n\nA screen read that fails now reports why and still serves the host's ask,\nand a failed watch of the screen's text fails the measurement with\nAccessibility's error, so nothing waits on a read that never runs. A\nterminal's asks, served reads and marks are one record per site, read by\nsite everywhere, and a take's read ticket is a closure over its site's\nreader. Rows above the grid fail like rows below it, rows are built from\nthe helper's runs directly, and a take that moves a terminal's owner\nredeclares the windows at once. A request's site is held once, the\ntake path no longer logs on every tick, and a device with no name in /dev\nis an error in both runtimes.\n"
-        },
-        {
-          "sha": "3c808658d31de7b570b56eb2c87619a181c1c9f0",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T02:14:49-07:00",
-          "message": "feat(window): read Claude's statusline rows off its terminal's screen outside tmux\n\nThe window helper now reads the printed-row marks for a client the host\nsays it reads itself: the visible text of the tab's terminal, through\nAccessibility, at most once per half second with a trailing read, on each\ntext change, measured grid and host ask, reporting the highest ask a read\nserved. Terminal.app and iTerm2 are read; Ghostty, kitty and WezTerm are\nrefused with the reason the bar shows. The tab is found by its own device,\nso a pty wrapper between it and the client no longer hides it, and a tab\nscrolled back is hidden rather than failed.\n"
-        },
-        {
-          "sha": "b45ce227ef4c909a77b4ddf6d5289582cbca7e2a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T01:58:55-07:00",
-          "message": "feat(window): hold each statusline at its print site, a tmux pane or Claude's own terminal\n\nThe host now resolves where a statusline answer prints: the tmux pane the\nclient names, or, outside tmux, the terminal device Claude Code's process\nwrites to (read from the kernel). Takes, the selection's ownership and\nwindow demand key by that site, and a follower reads a terminal site's\nrows from the window helper's screen reads, answering read tickets by the\nhelper's served sequence.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e2774a7cb2b6b8eb87fa87024752eb315c14e1ec",
-      "timestamp": "2026-12-23T08:20:28.866Z",
+      "sha": "20467fb122e05b7ebca9ab099a5cd830b3f6af2a",
+      "timestamp": "2026-12-23T10:20:39.563Z",
       "commits": [
         {
-          "sha": "e2774a7cb2b6b8eb87fa87024752eb315c14e1ec",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T08:17:05Z",
-          "message": "chore(release): set `package.json` to 1.335.0\n\n## [1.335.0](https://github.com/promptctl/cc-candybar/compare/v1.334.0...v1.335.0) (2026-12-23)\n\n### Features\n\n* **window:** show every session's WebKit bar in one native panel ([#1271](https://github.com/promptctl/cc-candybar/issues/1271)) ([c22ea1c](https://github.com/promptctl/cc-candybar/commit/c22ea1c4fc0a9ca3bdfd8a4cdacba866416e6e57))\n"
+          "sha": "20467fb122e05b7ebca9ab099a5cd830b3f6af2a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T03:18:44-07:00",
+          "message": "feat(window): cover Claude's statusline with the WebKit bar outside tmux (#1272)\n\n* feat(window): hold each statusline at its print site, a tmux pane or Claude's own terminal\n\nThe host now resolves where a statusline answer prints: the tmux pane the\nclient names, or, outside tmux, the terminal device Claude Code's process\nwrites to (read from the kernel). Takes, the selection's ownership and\nwindow demand key by that site, and a follower reads a terminal site's\nrows from the window helper's screen reads, answering read tickets by the\nhelper's served sequence.\n\n* feat(window): read Claude's statusline rows off its terminal's screen outside tmux\n\nThe window helper now reads the printed-row marks for a client the host\nsays it reads itself: the visible text of the tab's terminal, through\nAccessibility, at most once per half second with a trailing read, on each\ntext change, measured grid and host ask, reporting the highest ask a read\nserved. Terminal.app and iTerm2 are read; Ghostty, kitty and WezTerm are\nrefused with the reason the bar shows. The tab is found by its own device,\nso a pty wrapper between it and the client no longer hides it, and a tab\nscrolled back is hidden rather than failed.\n\n* fix(window): make every screen read answer, and key a terminal's screen by its site\n\nA screen read that fails now reports why and still serves the host's ask,\nand a failed watch of the screen's text fails the measurement with\nAccessibility's error, so nothing waits on a read that never runs. A\nterminal's asks, served reads and marks are one record per site, read by\nsite everywhere, and a take's read ticket is a closure over its site's\nreader. Rows above the grid fail like rows below it, rows are built from\nthe helper's runs directly, and a take that moves a terminal's owner\nredeclares the windows at once. A request's site is held once, the\ntake path no longer logs on every tick, and a device with no name in /dev\nis an error in both runtimes.\n\n* fix(window): hold a request's site once for its take and its window\n\nThe reply holds the request's site through the daemon's one hold and\nhands it to the answer, so the take and the window lane agree and the\ntake path reads no kernel. A stale screen report replaces nothing, an\nunread screen says so, an empty panel hides for its own reason, and a\ntab measured again after any refresh wants a read. A take reports a\nchange of owner only when the conversation changes, and restart names\na terminal device with the same lookup the attach path uses.\n\n* docs(window): cite a scrolled-back tab as its own state, not a hidden failure\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
