@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ad04f6f4a43ae35e315eb49c01d347cf3e5422c0",
-      "timestamp": "2026-12-23T01:17:44.991Z",
+      "sha": "03ef2c404d2b41a6a138a57dd135756f7c6127c5",
+      "timestamp": "2026-12-23T01:26:31.529Z",
       "commits": [
         {
-          "sha": "ad04f6f4a43ae35e315eb49c01d347cf3e5422c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:15:38-07:00",
-          "message": "feat(motion): fork independent futures on one physical timeline (#1262)\n\n* feat(motion): fork independent futures on one physical timeline\n\n* fix(motion): keep fractional clock origin and identify conflicting handoffs"
+          "sha": "03ef2c404d2b41a6a138a57dd135756f7c6127c5",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T01:23:20Z",
+          "message": "chore(release): set `package.json` to 1.332.0\n\n## [1.332.0](https://github.com/promptctl/cc-candybar/compare/v1.331.0...v1.332.0) (2026-12-23)\n\n### Features\n\n* **motion:** fork independent futures on one physical timeline ([#1262](https://github.com/promptctl/cc-candybar/issues/1262)) ([ad04f6f](https://github.com/promptctl/cc-candybar/commit/ad04f6f4a43ae35e315eb49c01d347cf3e5422c0))\n"
         }
       ]
     },
