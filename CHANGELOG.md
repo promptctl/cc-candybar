@@ -1,3 +1,9 @@
+## [1.337.0](https://github.com/promptctl/cc-candybar/compare/v1.336.0...v1.337.0) (2026-12-23)
+
+### Features
+
+* **window:** one WebKit bar follows the focused Claude Code session ([#1273](https://github.com/promptctl/cc-candybar/issues/1273)) ([dd8424d](https://github.com/promptctl/cc-candybar/commit/dd8424d960a1982edff27aee2b0e348e1518316a))
+
 ## [1.336.0](https://github.com/promptctl/cc-candybar/compare/v1.335.0...v1.336.0) (2026-12-23)
 
 ### Features
