@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1261",
-      "ref": "refs/pull/1261/merge",
-      "sha": "477a3daa8bcc40142da0b13aeb02b08beb611d84",
-      "timestamp": "2026-12-23T00:56:46.349Z",
-      "commits": [
-        {
-          "sha": "477a3daa8bcc40142da0b13aeb02b08beb611d84",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:51:25Z",
-          "message": "Merge 8f195ef5c8d49a405877e006cbc8b2f1f7557740 into 4bf50be313e34d5d25fc0ab8aed3084c32103a55\n"
-        },
-        {
-          "sha": "8f195ef5c8d49a405877e006cbc8b2f1f7557740",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:51:14-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-app-history-dve\n"
-        },
-        {
-          "sha": "322ebdf4c24f3dcc05f059f7b49f5856948772bf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:43:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-app-history-dve\n"
-        },
-        {
-          "sha": "10e75d918a96dde513510090059c2bf704c0a43e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:35:04-07:00",
-          "message": "fix(motion): preserve picked fragments and complete interrupted gestures after adoption\n"
-        },
-        {
-          "sha": "6f27685c25f239a2f2925d4d910be78af0d5ffd6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:32:21-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-app-history-dve\n"
-        },
-        {
-          "sha": "d48ab962e610305b9303af2aea20982c7f93f149",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:31:50-07:00",
-          "message": "feat(motion): keep gestures and live inputs in application Undo\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4bf50be313e34d5d25fc0ab8aed3084c32103a55",
-      "timestamp": "2026-12-23T00:54:02.054Z",
+      "sha": "bb8d163a37f7ac947b4cbcab320f52ce442fa921",
+      "timestamp": "2026-12-23T01:00:37.624Z",
       "commits": [
         {
-          "sha": "4bf50be313e34d5d25fc0ab8aed3084c32103a55",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T00:50:34Z",
-          "message": "chore(release): set `package.json` to 1.330.1\n\n## [1.330.1](https://github.com/promptctl/cc-candybar/compare/v1.330.0...v1.330.1) (2026-12-23)\n\n### Bug Fixes\n\n* **webkit:** answer terminal polls directly on the renderer run loop ([#1260](https://github.com/promptctl/cc-candybar/issues/1260)) ([30f41d9](https://github.com/promptctl/cc-candybar/commit/30f41d9dadf3475cb898e5588803c465e580898d))\n"
+          "sha": "bb8d163a37f7ac947b4cbcab320f52ce442fa921",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:58:44-07:00",
+          "message": "feat(motion): keep gestures and live inputs in application Undo (#1261)\n\n* feat(motion): keep gestures and live inputs in application Undo\n\n* fix(motion): preserve picked fragments and complete interrupted gestures after adoption"
         }
       ]
     },
