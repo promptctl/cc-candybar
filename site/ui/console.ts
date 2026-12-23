@@ -4,12 +4,11 @@ import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { FitAddon } from "@xterm/addon-fit";
 import { hitMap, type HitMap, type Viewport } from "./grid";
 import type { Screen } from "./player";
-import { attachShell } from "./shell";
+import { attachShell, type Agent } from "./shell";
 
 export function openConsole(
   host: HTMLElement,
-  run: (command: string) => Promise<void>,
-  interrupt: () => void,
+  agent: Agent,
   resize: (cols: number) => void,
   viewport: Viewport,
 ) {
@@ -128,7 +127,7 @@ export function openConsole(
     if (pending.display.current()) publish(pending);
     else pending = undefined;
   });
-  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
+  const shell = attachShell(terminal, agent, measure, resize, (display, first) => {
     if (display && follow) {
       follow = false;
       revealCursor();

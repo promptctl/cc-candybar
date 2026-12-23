@@ -102,7 +102,7 @@ export async function fitted(
     projection: Projection;
   }>();
   const viewport = createViewport();
-  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, viewport);
+  const shell = openConsole(terminal, { busy: false, run: async () => {}, interrupt: () => false }, () => {}, viewport);
   const stop = viewport.subscribe(() => {
     const map = viewport.get();
     if (map?.display !== display) return;

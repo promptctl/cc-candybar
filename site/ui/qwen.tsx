@@ -61,13 +61,13 @@ export function Qwen({
     void modelRequirement().then((result) => {
       if (!disposed) report(result);
     });
-    const app = openSession(guide, files, show, (progress, choice) => new Engine(progress, choice));
+    const app = openSession(guide, files, show, (progress, choice, lost) => new Engine(progress, choice, lost));
     session.current = app;
     import("./console")
       .then(({ openConsole }) => {
         if (disposed) return;
-        app.attach((run, stop) => {
-          const console = openConsole(host.current!, run, stop, (cols) => player.resize(cols), viewport);
+        app.attach((agent) => {
+          const console = openConsole(host.current!, agent, (cols) => player.resize(cols), viewport);
           shell.current = console;
           return console;
         });

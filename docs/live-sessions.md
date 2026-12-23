@@ -58,7 +58,7 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 | Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
 | Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
 
-Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action repeats the previous one with the same result, the harness asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
+Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
 
 ## Use the terminal
 
@@ -71,9 +71,9 @@ Launching starts the download without sending a prompt. The terminal title and C
 | `/source` | Print the saved file in the terminal |
 | `/help` | Show available inputs |
 | `Shift+Enter` | Add a line to your draft |
-| `Ctrl+C` | Interrupt Qwen while it works, or clear the draft when it is idle |
+| `Ctrl+C` | Stop Qwen while it loads or works, or clear the draft when it is idle |
 
-You can type your next message while Qwen works. Press Enter after it finishes to send it. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
+You can type your next message while Qwen loads or works. Press Enter after it finishes to send it. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
 
 ## Inspect a reading and take it home
 

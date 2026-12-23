@@ -1,30 +1,34 @@
-type Granted = {
-  lost: Promise<{ reason: "unknown" | "destroyed"; message: string }>;
-};
+// What this report reads of WebGPU's GPUDeviceLostInfo. The unit tests
+// compile without the DOM library, so the seam names only these two fields.
+export interface DeviceLoss {
+  reason: "unknown" | "destroyed";
+  message: string;
+}
 
 // [LAW:no-silent-failure] WebLLM logs a lost GPU device to the console and
 // unloads the model, so the next call fails on a freed object with no word of
-// the cause. The worker owns the GPU, so it watches every device it grants
-// WebLLM and reports a loss in the browser's own words. An unload destroys its
-// device on purpose, and the browser says so in the reason.
-export function watchDeviceLoss<D extends Granted>(
-  adapter: { requestDevice(...args: never[]): Promise<D> },
+// the cause. An unload destroys its device on purpose, and the browser says
+// so in the reason. Any other loss is reported in the browser's own words.
+export function lossReport({ reason, message }: DeviceLoss) {
+  if (reason === "destroyed") return undefined;
+  return [
+    "Qwen lost its GPU device.",
+    "The browser reported: " + (message || "no details."),
+    "The GPU may be out of memory. Send a message to reload Qwen, or choose a smaller model.",
+  ].join("\n");
+}
+
+// The worker owns the GPU, so it watches every device it grants WebLLM.
+export function watchDeviceLoss(
+  adapter: { requestDevice(...args: unknown[]): Promise<{ lost: Promise<DeviceLoss> }> },
   report: (message: string) => void,
 ) {
   const request = adapter.requestDevice;
-  adapter.requestDevice = async function (this: unknown, ...args: never[]) {
+  adapter.requestDevice = async function (this: unknown, ...args: unknown[]) {
     const device = await request.apply(this, args);
-    void device.lost.then(({ reason, message }) => {
-      if (reason === "unknown")
-        report(
-          [
-            "Qwen lost its GPU device.",
-            message,
-            "The GPU may be out of memory. Send a message to reload Qwen, or choose a smaller model.",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-        );
+    void device.lost.then((loss) => {
+      const message = lossReport(loss);
+      if (message) report(message);
     });
     return device;
   };

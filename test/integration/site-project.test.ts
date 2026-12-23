@@ -26,9 +26,22 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     const wide=await drawn(80),narrow=await drawn(36);
     let cols=80, rows=18, painted, resize, opening;
     const commands=[];
-    // A turn lasts until this settles.
-    let turn, interrupts=0;
-    const shell=attachShell(term,async text=>{commands.push(text);await turn},()=>{interrupts++},(_,initial)=>{
+    // A turn lasts until this settles. The agent, not the shell, knows
+    // whether one is running.
+    let turn, running, interrupts=0;
+    const agent={
+      get busy(){return !!running},
+      run(text){
+        commands.push(text);
+        running=Promise.resolve(turn).finally(()=>{running=undefined});
+        return running;
+      },
+      interrupt(){
+        if (running) interrupts++;
+        return !!running;
+      }
+    };
+    const shell=attachShell(term,agent,(_,initial)=>{
       opening=initial;
       return {cols,rows};
     },
@@ -239,7 +252,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       const drafted=prompted("❯ second");
       term.input("second");
       await drafted;
-      const kept=waitForFrame((_,first)=>row(first-1)==="❯ second" && all().includes("Qwen is still work"));
+      const kept=waitForFrame((_,first)=>row(first-1)==="❯ second" && all().includes("Qwen is busy"));
       term.input("\\r");
       await kept;
       assert.equal(commands.at(-1),"first");
@@ -247,16 +260,20 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       term.input("\\x03");
       await stopped;
       assert.equal(interrupts,1);
+      // An empty Enter is not a draft. It echoes, with no note about the turn.
+      const echoed=prompted("❯ ","❯ ");
+      term.input("\\x15");term.input("\\r");
+      await echoed;
       release();
-      await turn;
-      // The shell ends the turn when the run's promise chain settles,
-      // which a macrotask follows.
-      await new Promise(resolve=>setImmediate(resolve));
+      await running;
+      const retyped=prompted("❯ second");
+      term.input("second");
+      await retyped;
       const ran=prompted("❯ ","❯ second");
       term.input("\\r");
       await ran;
       assert.equal(commands.at(-1),"second");
-      await new Promise(resolve=>setImmediate(resolve));
+      await running;
       // With nothing running, Ctrl+C clears the draft and stops nothing.
       const typed=prompted("❯ third");
       term.input("third");
@@ -375,12 +392,13 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
         return requested;
       }
     };
-    let run,stop,view;
+    let run,stop,view,agent;
     const output=[];
-    const session=openSession(guide,examples.plugins.service,v=>view=v,(p,m)=>new Engine(p,m));
-    session.attach((execute,interrupt)=>{
-      run=execute;
-      stop=interrupt;
+    const session=openSession(guide,examples.plugins.service,v=>view=v,(p,m,lost)=>new Engine(p,m,lost));
+    session.attach(given=>{
+      agent=given;
+      run=given.run;
+      stop=given.interrupt;
       return {columns:36,begin(){},close(){},write(text){output.push(text)}};
     });
     assert.match(output.join("\\n"),/hour\\.\\nNobody/);
@@ -442,8 +460,11 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(text(pushed),/███░░░░░ Loading 37%/);
     assert.match(pushed.ansi(),/Loading 37%/);
     pushed.commit();
+    assert.ok(agent.busy,"a model load is work Ctrl+C stops");
     await activate("Stop Qwen");
     await loading;
+    assert.equal(agent.busy,false);
+    assert.equal(agent.interrupt(),false,"nothing is left to stop");
     assert.ok(workers[0].stopped);
     await until("Interrupted");
     await activate("WebKit window");
@@ -594,6 +615,16 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.source,first);
     stop();
     await assert.rejects(followup,/Interrupted/);
+    // A worker that fails between requests has no request to reject. The
+    // model it held is gone, and the terminal says so.
+    const loadedAgain=session.load(choice);
+    workers.at(-1).send({type:"ready"});
+    await loadedAgain;
+    assert.equal(view.loaded,true);
+    workers.at(-1).send({type:"error",message:"Qwen lost its GPU device."});
+    assert.ok(workers.at(-1).stopped);
+    assert.equal(output.at(-1),"Qwen lost its GPU device.");
+    assert.equal(view.loaded,false);
     session.close();
   `);
 });
@@ -663,7 +694,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),original);
     session.navigate("/book");
     assert.equal(view.page.status,404);
-    session.attach(execute=>{
+    session.attach(agent=>{
+      const execute=agent.run;
       run=(message,...tools)=>{
         const plan=tools.includes("EDIT") ? ${changePlan} : ${readPlan};
         actions=[plan,...tools,"CHAT"];

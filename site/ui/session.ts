@@ -7,6 +7,7 @@ import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type ToolStep, type Inspection, type Outcome } from "../repair";
 import type { openConsole } from "./console";
 import type { Engine, Progress } from "./engine";
+import type { Agent } from "./shell";
 
 // [LAW:one-source-of-truth] Count the reports that reach the transcript,
 // including the selector and a rejected edit. Never estimate streamed work.
@@ -81,7 +82,7 @@ export function openSession(
   guide: Guide,
   files: Files,
   show: (view: View) => void,
-  connect: (progress: Progress, choice: QwenModel) => Model,
+  connect: (progress: Progress, choice: QwenModel, lost: (error: Error) => void) => Model,
 ) {
   let service = launch(guide, files);
   let page: Page | null = null;
@@ -208,10 +209,19 @@ export function openSession(
   }
   function interrupt() {
     if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
-    if (progress) {
+    const working = !!progress;
+    if (working) {
       active?.abort(new Error("Interrupted"));
       model?.stop();
     }
+    return working;
+  }
+  // The worker failed between requests, so the model it held is gone.
+  function lost(error: Error) {
+    settled = "Failed";
+    shell?.write(diagnosticMessage(error), "error");
+    display();
+    publish();
   }
   function navigate(path: string) {
     if (closed) return;
@@ -294,7 +304,6 @@ export function openSession(
     }
     if (message.length > 600) return write("Use at most 600 characters per message.", "error");
     if (!model) return write("Qwen is unavailable. You can still use Candybar and the site.", "error");
-    if (progress) return write("Qwen is still loading. Send your request when it’s ready.", "note");
     active = new AbortController();
     working(model.ready ? "Thinking…" : "Loading…");
     try {
@@ -315,8 +324,8 @@ export function openSession(
           output(text, step) {
             if (closed) return;
             if (step === "PLAN") return write("Plan · " + text, "note");
-            if (step === "LIMIT") {
-              settled = "Limit reached";
+            if (step === "HALT") {
+              settled = "Stopped early";
               return write(text, "note");
             }
             if (step === "CHAT") return write("Qwen › " + text);
@@ -384,7 +393,7 @@ export function openSession(
       if (choice !== next) {
         model?.stop();
         choice = next;
-        model = connect(working, next);
+        model = connect(working, next, lost);
         guide.setQwenModel(next);
       }
       if (!model) throw new Error("No Qwen model selected.");
@@ -406,8 +415,14 @@ export function openSession(
       }
     },
     // [LAW:decomposition] The site and monitor are live while xterm loads.
-    attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
-      const console = mount((message) => execute(message, console.write), interrupt);
+    attach(mount: (agent: Agent) => Shell) {
+      const console = mount({
+        get busy() {
+          return !!progress;
+        },
+        run: (message) => execute(message, console.write),
+        interrupt,
+      });
       shell = console;
       const actions = new Map<string, () => void>();
       for (const name of projectActions) {

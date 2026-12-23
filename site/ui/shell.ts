@@ -20,10 +20,18 @@ function literal(text: string) {
   return text.replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " "));
 }
 
+// [LAW:one-source-of-truth] The agent alone knows whether Qwen is working,
+// whether loading a model or running a turn. The prompt asks it, never a copy.
+export interface Agent {
+  readonly busy: boolean;
+  run(command: string): Promise<void>;
+  /** Stops a load or a turn, and says whether there was one to stop. */
+  interrupt(): boolean;
+}
+
 export function attachShell(
   terminal: Terminal,
-  run: (command: string) => Promise<void>,
-  interrupt: () => void,
+  agent: Agent,
   measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
   present: (display: Screen["display"] | undefined, first: number) => void,
@@ -42,7 +50,6 @@ export function attachShell(
   }
   let opening: ReturnType<typeof wrapOpening> | undefined;
   let closed = false;
-  let busy = false;
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
@@ -153,10 +160,9 @@ export function attachShell(
   terminal.onData((data) => {
     terminal.scrollToBottom();
     if (data === "\x03") {
-      // Ctrl+C stops a running turn and keeps the next message being
-      // drafted. With nothing running, it clears the draft.
-      if (busy) interrupt();
-      else prompt.clear();
+      // Ctrl+C stops Qwen and keeps the next message being drafted. With
+      // nothing to stop, it clears the draft.
+      if (!agent.interrupt()) prompt.clear();
       write("^C", "note");
     } else if (data === "\x0c") {
       queue += "\x1b[H\x1b[2J";
@@ -166,22 +172,15 @@ export function attachShell(
       // A draft offered then is kept, with the reason it did not run.
       const command = prompt.input(data);
       if (command === undefined) return paint();
-      if (busy)
-        return write(
-          "Qwen is still working. Press Enter when it finishes, or Ctrl+C to stop it.",
-          "note",
-        );
-      prompt.accept();
+      const message = command.trim();
+      if (message && agent.busy)
+        return write("Qwen is busy. Press Enter when it’s ready, or Ctrl+C to stop it.", "note");
+      prompt.accept(command);
       write("❯ " + command);
-      if (!command.trim()) return;
-      busy = true;
-      void run(command.trim())
-        .catch((error) => {
-          if (!closed) write(diagnosticMessage(error), "error");
-        })
-        .finally(() => {
-          busy = false;
-        });
+      if (!message) return;
+      void agent.run(message).catch((error) => {
+        if (!closed) write(diagnosticMessage(error), "error");
+      });
     }
   });
 

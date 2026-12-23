@@ -1,5 +1,6 @@
 import { project } from "../../site/activity";
 import {
+  choose,
   turn,
   type Completion,
   type Inference,
@@ -285,11 +286,15 @@ test("passing checks still allow a second edit for an unmet part of the request"
 
 test("a stuck model leaves a visible limit and the failed attempts available for a follow-up", async () => {
   const { run, files, output, events } = fixture("EDIT");
-  let attempt = 990;
+  // Alternating failures never repeat the previous result, so only the limit ends the turn.
+  let attempt = 0;
   const notes = await run("Fix it", async (request) =>
-    answer(request.grammar ? `EDIT ${++attempt}-${attempt}` : "Could not edit."),
+    answer(
+      request.grammar ? (++attempt % 2 ? "EDIT 999-999" : "EDIT 1-1") : request.document ? "" : "Could not edit.",
+    ),
   );
-  expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(12);
+  expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(6);
+  expect(output.filter((line) => line.includes("empty edit"))).toHaveLength(6);
   expect(output).toContainEqual(expect.stringContaining("limit of 12 actions"));
   expect(notes).toContain("Invalid line range");
   expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
@@ -298,10 +303,13 @@ test("a stuck model leaves a visible limit and the failed attempts available for
 
 test("a repeated failure ends the turn with an answer instead of spending the remaining steps", async () => {
   const { run, files, output, events } = fixture("EDIT");
+  // A new range that fails the same way teaches Qwen nothing either.
+  let attempt = 990;
   const notes = await run("Fix it", async (request) =>
-    answer(request.grammar ? "EDIT 999-999" : "Could not edit."),
+    answer(request.grammar ? `EDIT ${++attempt}-${attempt}` : "Could not edit."),
   );
   expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(2);
+  expect(output).toContainEqual(expect.stringContaining("repeated its last action"));
   expect(output).not.toContainEqual(expect.stringContaining("limit of"));
   expect(notes).toContain("Qwen › Could not edit.");
   expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
@@ -326,9 +334,33 @@ test("a follow-up edit that keeps returning the saved file ends the turn once it
   expect(files).toEqual(["<main><a href='/tickets'>Tickets</a></main>\n"]);
   expect(documents).toBe(3);
   expect(output.filter((line) => line.includes("same file"))).toHaveLength(2);
+  expect(output).toContainEqual(expect.stringContaining("repeated its last action"));
   expect(output).not.toContainEqual(expect.stringContaining("limit of"));
   expect(notes).toContain("Qwen › The link opens /tickets.");
   expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
+});
+
+// Every string a grammar of quoted literals, rule names and alternatives admits.
+function language(grammar: string) {
+  const rules = new Map(grammar.split("\n").map((line) => line.split(" ::= ") as [string, string]));
+  const expand = (body: string): string[] =>
+    body.split(" | ").flatMap((alternative) =>
+      (alternative.match(/"[^"]*"|\S+/g) ?? []).reduce<string[]>(
+        (prefixes, term) =>
+          prefixes.flatMap((prefix) =>
+            (term.startsWith('"') ? [JSON.parse(term) as string] : expand(rules.get(term)!)).map((s) => prefix + s),
+          ),
+        [""],
+      ),
+    );
+  return expand(rules.get("root")!).sort();
+}
+
+test("Qwen can only choose an edit range inside the file, first line no later than the last", () => {
+  expect(language(choose("", ["EDIT", "CHAT"], 3).grammar!)).toEqual(
+    ["CHAT", "EDIT", "EDIT 1-1", "EDIT 1-2", "EDIT 1-3", "EDIT 2-2", "EDIT 2-3", "EDIT 3-3"].sort(),
+  );
+  expect(language(choose("", ["TEST", "CHAT"], 3).grammar!)).toEqual(["CHAT", "TEST"]);
 });
 
 test("only the final model document is saved, including open-ended changes outside the original incident", async () => {

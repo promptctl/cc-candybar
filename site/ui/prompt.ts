@@ -27,7 +27,8 @@ export class Prompt {
           break;
         case Key.Enter:
           // [LAW:single-enforcer] Enter offers the draft. Whoever runs it
-          // accepts it, and a draft nobody can run yet stays as typed.
+          // accepts the text it runs, and a draft nobody can run yet stays
+          // as typed.
           if (keys.length === 1) return line.buffer();
           line.insert("\n");
           break;
@@ -80,8 +81,7 @@ export class Prompt {
     return undefined;
   }
 
-  accept() {
-    const text = this.line.buffer();
+  accept(text: string) {
     if (text.trim()) this.history.append(text);
     this.clear();
   }
