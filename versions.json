@@ -4,15 +4,22 @@
     {
       "version": "pr-1265",
       "ref": "refs/pull/1265/merge",
-      "sha": "cab4b1522ad381faa99479ba171bb5abf40d03f5",
-      "timestamp": "2026-12-23T03:04:52.042Z",
+      "sha": "65a0a7a7766675c22a421b02e0b14d30c21802a0",
+      "timestamp": "2026-12-23T03:11:22.082Z",
       "commits": [
         {
-          "sha": "cab4b1522ad381faa99479ba171bb5abf40d03f5",
+          "sha": "65a0a7a7766675c22a421b02e0b14d30c21802a0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T03:02:51Z",
-          "message": "Merge e4498bed02de346d3c9bcada7730891bac09fba3 into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+          "timestamp": "2026-12-23T03:09:11Z",
+          "message": "Merge 2c94f46a029dfd608d550f93eb9dd1c35ffcf3ff into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+        },
+        {
+          "sha": "2c94f46a029dfd608d550f93eb9dd1c35ffcf3ff",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T20:08:58-07:00",
+          "message": "refactor(window): name what stops a pane's foreground walk, and why an owner was cleared\n\nLaw review pass 3 on #1265 found no major findings. Its minor notes: the\nforeground walk stops at the first pid off the pane's tty instead of\ncalling it ended, an owner cleared from a pane that runs nothing says so,\nand the edges' comment says where each reader takes parents from.\n"
         },
         {
           "sha": "e4498bed02de346d3c9bcada7730891bac09fba3",
