@@ -4,15 +4,22 @@
     {
       "version": "pr-1271",
       "ref": "refs/pull/1271/merge",
-      "sha": "fa0ceccd34b1d553f2c9bf23867abd7e061ccff5",
-      "timestamp": "2026-12-23T07:30:46.155Z",
+      "sha": "d51d85466a45eb20adf9b6cb756ec049044bfa43",
+      "timestamp": "2026-12-23T07:47:18.506Z",
       "commits": [
         {
-          "sha": "fa0ceccd34b1d553f2c9bf23867abd7e061ccff5",
+          "sha": "d51d85466a45eb20adf9b6cb756ec049044bfa43",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:28:58-07:00",
-          "message": "Merge 1de19cba41baaec79192834ecfe5d4d39a305650 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+          "timestamp": "2026-12-23T07:45:07Z",
+          "message": "Merge c369738fbafd76ec821543a45daa5d29e4a4b557 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+        },
+        {
+          "sha": "c369738fbafd76ec821543a45daa5d29e4a4b557",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:44:54-07:00",
+          "message": "refactor(window): let the shared display own its document and empty itself on every handover\n\nReview pass 1 on the one-panel display.\n\n- The standalone page gets a window of its own (PanelWindow); only the\n  renderer's shared display arbitrates between sessions (PanelDisplay over a\n  PanelWindow). Sharing one type made the standalone page lose its document\n  whenever the display emptied on release.\n- Every change of holder goes through one vacate step: off screen, no\n  document, no clicks. A release no longer hands the window to the next\n  session while the old document still fills it.\n- A placement's document is read from the window instead of kept beside it.\n- Opening a document for a session that does not hold the display is a\n  precondition failure, not a nil blamed on WebKit.\n- Stacking reports go to the placement that attached, and the display talks\n  to placements through a small protocol instead of the concrete type.\n- The direct-panel test hook is exactly the production hold; the WebKit\n  renderer test sends the hide the host would send, in both orders.\n- The window probe reports a frame in the shape a show request takes, and a\n  null document when none fills the window.\n"
         },
         {
           "sha": "1de19cba41baaec79192834ecfe5d4d39a305650",
