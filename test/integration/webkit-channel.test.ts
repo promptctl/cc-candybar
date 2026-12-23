@@ -97,8 +97,8 @@ const line = (value: object) => JSON.stringify(value) + "\n";
         session: "s1",
         attachment: latest().attachment,
       };
-      const send = (attachment: string) => {
-        const panel = { ...source, attachment };
+      const send = (attachment: string, from = generation) => {
+        const panel = { ...source, generation: from, attachment };
         opts.heard.stdout(line({ kind: "contentHeight", ...panel, rows: 3 }));
         opts.heard.stdout(
           line({
@@ -111,6 +111,9 @@ const line = (value: object) => JSON.stringify(value) + "\n";
         );
       };
       send("stale");
+      // A height and a press the helper's previous generation held until
+      // after its restart name the live attachment, and still act on nothing.
+      send(source.attachment, "previous");
       send(source.attachment);
       send(source.attachment);
       expect(f.activations.map((current) => current())).toEqual([true]);
