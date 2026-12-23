@@ -75,6 +75,9 @@ export function targets<K>(rule: Rule<K>): readonly K[] {
   return rule[definition].keys;
 }
 
+// Known issue: the id keeps the ends in the order given, so spring(a, b) and
+// spring(b, a) between the same two points are not duplicates. Both install,
+// doubling the stiffness and damping between those points.
 export function connection<K>({ ends }: Spring<K>) {
   return JSON.stringify(ends.map(({ key, at: [u, v] }) => [key, u, v]));
 }

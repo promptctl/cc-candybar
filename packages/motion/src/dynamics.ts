@@ -917,6 +917,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     );
     const physical = changed.length > 0 || relinked;
     // A connection point that misses its material refuses the whole change.
+    // Known issue: withdraw() above has already released the pointer's grips
+    // and advanced the solver, so a refused change still drops a held grip
+    // while the claims keep the grab.
     const plan = this.plan(next.connections);
     if (physical && !released) this.change(now);
     for (const apply of changed) apply();
@@ -1340,6 +1343,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const pending = this.exchanges.length;
     try {
       for (const change of changes) change();
+      // Known issue: a refit that moves a connection point off its material
+      // throws here, after the new material is installed. The host then
+      // discards every control and fails the world. Undo replay of such a
+      // refit throws a plain MotionError rather than a HistoryConflict.
       this.connect();
     } catch (error) {
       this.exchanges.length = pending;
