@@ -519,6 +519,12 @@ describe("a follower of Claude's own terminal", () => {
     windows.geometry(session, measured(30));
     expect(configure).toHaveBeenLastCalledWith(
       session,
+      hidden("Claude's terminal screen has not been read yet"),
+    );
+    // A read that finds no marks is a different fact from no read.
+    windows.geometry(session, printed(0, []));
+    expect(configure).toHaveBeenLastCalledWith(
+      session,
       hidden("Claude's statusline is not on its terminal's screen"),
     );
     windows.geometry(session, printed(0, footer));
@@ -612,6 +618,25 @@ describe("a follower of Claude's own terminal", () => {
     const seq = lastAsk(configure);
     windows.geometry(session, printed(seq, footer));
     expect(heard()).toBe(true);
+  });
+
+  test("a report from a read begun before the latest served one replaces nothing", () => {
+    const { windows, configure } = followers();
+    windows.declare(atScreen);
+    windows.geometry(session, content);
+    windows.geometry(session, measured(30));
+    windows.readScreen(screen, "a take");
+    const seq = lastAsk(configure);
+    windows.geometry(session, printed(seq, footer));
+    // An older read's report crosses the newer one on its way to the host.
+    windows.geometry(session, printed(seq - 1, []));
+    expect(windows.printed(screen)).toEqual({ via: "poll", top: 27, rows: 2 });
+    expect(configure).toHaveBeenLastCalledWith(session, {
+      ...inset,
+      row: 27,
+      width: 90,
+      height: 2,
+    });
   });
 
   test("a read of another terminal changes nothing at this one", () => {

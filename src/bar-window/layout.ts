@@ -144,9 +144,10 @@ export function readPanelView(
   return { clients, floats };
 }
 
-// What a terminal's screen last showed of Claude's statusline: the rows its
-// marks hold, or null for none whole, or why the read failed.
+// What a terminal's screen last showed of Claude's statusline: nothing yet,
+// the rows its marks hold or null for none whole, or why the read failed.
 export type ScreenMarks =
+  | { readonly kind: "unread" }
   | { readonly kind: "read"; readonly rows: PrintedRows | null }
   | { readonly kind: "failed"; readonly reason: string };
 
@@ -176,6 +177,11 @@ function placeMarks(
   grid: Extract<Availability, { state: "measured" }>,
   marks: ScreenMarks,
 ): Placement {
+  if (marks.kind === "unread")
+    return {
+      kind: "hidden",
+      reason: "Claude's terminal screen has not been read yet",
+    };
   if (marks.kind === "failed") return { kind: "failed", issue: marks.reason };
   const statusline = marks.rows;
   if (!statusline)

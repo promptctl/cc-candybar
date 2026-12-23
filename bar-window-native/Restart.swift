@@ -91,7 +91,9 @@ func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) thr
     guard "\(stamp.tv_sec).\(stamp.tv_usec)" == birth else {
         throw LocationFailure("This Claude process changed after the click")
     }
-    guard let name = devname(initial.kp_eproc.e_tdev, S_IFCHR) else {
+    // [LAW:one-source-of-truth] The one reader of a process's terminal path:
+    // no terminal is gone, and a device with no name is its own failure.
+    guard let tty = try deviceName(initial.kp_eproc.e_tdev) else {
         throw LocationFailure("Claude's original terminal is no longer available")
     }
     // Ctrl+C reaches the terminal's foreground process group, which must be
@@ -99,7 +101,6 @@ func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) thr
     guard initial.kp_eproc.e_tpgid == initial.kp_eproc.e_pgid else {
         throw LocationFailure("Claude is not in the foreground of its terminal")
     }
-    let tty = "/dev/" + String(cString: name)
     let fd = open(tty, O_WRONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { throw LocationFailure("Cannot identify Claude's terminal") }
     defer { close(fd) }

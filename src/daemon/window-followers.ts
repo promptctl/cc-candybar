@@ -79,16 +79,10 @@ type Reading =
       // we have actually seen closes it.
       source: "waiting" | "live" | "closed";
     }
-  | {
-      readonly kind: "terminal";
-      readonly pid: number;
-      readonly tty: string;
-    };
+  | Extract<HeldSite, { kind: "terminal" }>;
 
 const siteOf = (reading: Reading): HeldSite =>
-  reading.kind === "pane"
-    ? { kind: "pane", pane: reading.pane }
-    : { kind: "terminal", pid: reading.pid, tty: reading.tty };
+  reading.kind === "pane" ? { kind: "pane", pane: reading.pane } : reading;
 
 // [LAW:one-source-of-truth] Who reads a site's rows, told to the window
 // helper with each client it observes there, in the wire's own values.
@@ -105,11 +99,7 @@ interface Screen {
   readonly served: number;
   readonly marks: ScreenMarks;
 }
-const UNREAD: Screen = {
-  asked: 0,
-  served: 0,
-  marks: { kind: "read", rows: null },
-};
+const UNREAD: Screen = { asked: 0, served: 0, marks: { kind: "unread" } };
 
 // [LAW:parse-dont-validate] A helper's report of one screen read.
 const marksOf = ({
@@ -118,7 +108,7 @@ const marksOf = ({
 }: {
   readonly runs: ReadonlyArray<{ row: number; count: number }>;
   readonly failure: string | null;
-}): ScreenMarks =>
+}): Exclude<ScreenMarks, { kind: "unread" }> =>
   failure === null
     ? { kind: "read", rows: printedRowsOfRuns(runs) }
     : { kind: "failed", reason: failure };
@@ -307,12 +297,12 @@ export class WindowFollowers {
   ): void {
     const { tty, served, runs } = printed;
     const was = this.screen(tty);
+    // [LAW:one-source-of-truth] A record's marks are those of the read that
+    // served its latest ask. A report from a read begun before that one
+    // crossed it on the way here, and replaces nothing.
+    if (served < was.served) return;
     const marks = marksOf(printed);
-    this.screens.set(terminalKey(tty), {
-      asked: was.asked,
-      served: Math.max(was.served, served),
-      marks,
-    });
+    this.screens.set(terminalKey(tty), { asked: was.asked, served, marks });
     const said =
       marks.kind === "failed"
         ? `failed ${marks.reason}`
@@ -420,18 +410,17 @@ export class WindowFollowers {
       kind: "availability",
       state: "locating",
     };
-    const marks: ScreenMarks = hasContent
-      ? this.screen(reading.tty).marks
-      : { kind: "read", rows: null };
+    const { marks } = this.screen(reading.tty);
+    // An empty panel takes no rows, which is its own reason to hide, not a
+    // fact about the screen.
+    const placement: Placement = hasContent
+      ? placeScreen(seen, marks)
+      : { kind: "hidden", reason: "The bar has drawn nothing to show yet" };
     this.publish(
       session,
       follower,
-      {
-        clients: [client],
-        selected: client,
-        placement: placeScreen(seen, marks),
-      },
-      marks.kind === "read" ? marks.rows : null,
+      { clients: [client], selected: client, placement },
+      hasContent && marks.kind === "read" ? marks.rows : null,
       // [LAW:types-are-the-program] A terminal's grid is measured only for a
       // tab that holds one split, so a measured tab's keys are Claude's.
       seen.state === "measured",
@@ -586,7 +575,7 @@ export class WindowFollowers {
         const reading: Reading =
           next.site.kind === "pane"
             ? { kind: "pane", pane: next.site.pane, source: "waiting" }
-            : { kind: "terminal", pid: next.site.pid, tty: next.site.tty };
+            : next.site;
         const follower: Following = {
           reading,
           observations: prior?.observations ?? new Map(),

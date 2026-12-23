@@ -9,7 +9,8 @@ import {
   prints,
   type PrintSite,
 } from "../render/printed-statusline.js";
-import type { Taken } from "./statusline-takes.js";
+import type { Took } from "./statusline-takes.js";
+import type { SiteHold } from "./print-sites.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -252,8 +253,10 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
+    // Where the waiting client's rows print, as the host holds the site.
+    readonly site: SiteHold;
     // Hears the answer Claude Code's client took, and the site it prints at.
-    readonly took: (took: Taken<PrintSite>) => void;
+    readonly took: (took: Took) => void;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -529,6 +532,8 @@ export async function answerStatusline(
       request.encoding === "ansi"
         ? printSite(request)
         : { kind: "refused", reason: "the client draws the frame itself" };
+    // The rows are taken at a site only where they print marked.
+    const held: SiteHold = site.kind === "refused" ? site : recipient.site;
     let resp: Response;
     let rows: number;
     try {
@@ -572,18 +577,19 @@ export async function answerStatusline(
         // An answer Claude takes from its client sets its site's rows. The
         // host hears of those rows alone, and of the process that took them,
         // or that the client named none.
-        // [LAW:types-are-the-program] A take is recorded by its site; a
-        // refused site names none, so its answer sets no site's rows.
+        // [LAW:types-are-the-program] A take is recorded at the site the host
+        // holds for this request, the one its window lane places from. A site
+        // it cannot hold is refused there, with the reason, and binds no rows.
         // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
         // records no height. One that timed out still prints a one-row notice
         // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,
         // so the height it last recorded goes stale until the subscription reports
         // the site, about a second later.
-        if (prints(site) && delivery.kind === "taken")
+        if (held.kind !== "refused" && delivery.kind === "taken")
           recipient.took({
             pid: request.sighting.pid ?? null,
             session: request.sighting.sessionId,
-            site,
+            site: held,
             rows,
           });
       },

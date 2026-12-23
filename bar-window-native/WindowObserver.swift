@@ -353,7 +353,8 @@ private final class TerminalSampler {
     // the host's asks waiting on reads that never run, so a failed watch fails
     // the measurement the bar sits on, with Accessibility's error.
     private func watchText(_ element: AXUIElement) -> String? {
-        guard rows != nil, let ax else { return nil }
+        guard rows != nil else { return nil }
+        guard let ax else { return "Accessibility is not observing \(terminal.name), so its screen text cannot be followed" }
         if text.map({ CFEqual($0, element) }) == true { return nil }
         unwatchText()
         let result = AXObserverAddNotification(ax, element, kAXValueChangedNotification as CFString,
@@ -512,12 +513,14 @@ private final class TerminalSampler {
         } else if case .locating = snapshot {
             // Discovery belongs to the same pending measurement.
         } else { remeasurementStarted = nil }
+        let wasMeasured = last?.measured == true
         if snapshot != last { last = snapshot; report(snapshot) }
-        // [LAW:carrying-cost] Only a measured grid can move the marks' rows; a
-        // move or a focus change cannot. A tab no longer measured has no text
-        // to follow.
-        if case .visible(_, _, .measured, _) = snapshot {
-            if change == .grid { rows?.want() }
+        // [LAW:carrying-cost] A newly measured grid can move the marks' rows:
+        // a remeasure, or a tab that comes back measured however it was
+        // refreshed. A move of a measured tab carries its grid, and the rows
+        // with it. A tab no longer measured has no text to follow.
+        if snapshot.measured {
+            if change == .grid || !wasMeasured { rows?.want() }
         } else { unwatchText() }
     }
 

@@ -21,10 +21,10 @@ export interface Printed {
   readonly rows: number;
 }
 
-// One answer a Claude Code client took, and the site it prints at: as the
-// request names it, then as the host holds it.
-export interface Taken<Site> extends Printed {
-  readonly site: Site;
+// One answer a Claude Code client took, and the site the host holds it
+// prints at.
+export interface Took extends Printed {
+  readonly site: HeldSite;
 }
 
 // [LAW:types-are-the-program] Whether a read of a site made after some moment
@@ -63,8 +63,8 @@ export class StatuslineTakes {
   // once for each change in what a site's rows are, by process, conversation
   // or height. An unchanged take writes nothing, so a steady tick wakes no
   // reader: its rows are where the take already proved them. Answers whether
-  // the take changed whose rows the site shows.
-  took({ site, ...printed }: Taken<HeldSite>): boolean {
+  // the take changed whose rows the site shows: the conversation they are.
+  took({ site, ...printed }: Took): boolean {
     const key = siteKey(site);
     const was = this.takes.get(key);
     if (compareStructural(was?.printed, printed)) {
@@ -76,6 +76,6 @@ export class StatuslineTakes {
       `${siteLabel(site)} ${described(printed)} was=${was ? described(was.printed) : "-"}`,
     );
     this.takes.set(key, { printed, heard });
-    return true;
+    return was?.printed.session !== printed.session;
   }
 }

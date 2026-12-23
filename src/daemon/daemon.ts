@@ -976,9 +976,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   // [LAW:single-enforcer] Where a request's statusline rows print, held at
   // the device a terminal site writes to.
-  // [LAW:one-source-of-truth] Held once per request, so every surface that
-  // reads one request agrees on its site, and a refresh of every window reads
-  // the kernel only for requests it has not seen.
+  // [LAW:one-source-of-truth] Held once per request, so its answer's take and
+  // every surface that reads the request agree on its site, and a refresh of
+  // every window reads the kernel only for requests it has not seen. The
+  // request's type is the renderers' too, so the hold is kept beside it here
+  // rather than on it.
   const heldSites = new WeakMap<CheckedRenderRequest, SiteHold>();
   const siteOfRequest = (req: CheckedRenderRequest): SiteHold => {
     let held = heldSites.get(req);
@@ -2187,16 +2189,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
+    heldSite: siteOfRequest,
     statuslineTaken: (took) => {
-      const site = holdSite(took.site, inputs.terminalOf);
-      // [LAW:types-are-the-program] A site the host cannot hold has no reader
-      // to bind rows to. Its refusal is the window lane's to show, where the
-      // same request's site is held for the surface, so the take adds nothing.
-      if (site.kind === "refused") return;
       // [LAW:no-ambient-temporal-coupling] Which session a terminal's window
       // belongs to is its last take's, so a take that moves it redeclares the
       // windows now rather than at the session's next request.
-      if (statuslineTakes.took({ ...took, site })) declaredSurfaces.reported();
+      if (statuslineTakes.took(took)) declaredSurfaces.reported();
     },
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);

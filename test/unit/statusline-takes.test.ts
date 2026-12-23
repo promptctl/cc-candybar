@@ -6,7 +6,7 @@ import { reaction } from "mobx";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { HeldSite } from "../../src/daemon/print-sites";
-import { StatuslineTakes, type Taken } from "../../src/daemon/statusline-takes";
+import { StatuslineTakes, type Took } from "../../src/daemon/statusline-takes";
 import type { TmuxHint } from "../../src/tmux-hint";
 
 const at = (pane: TmuxHint): HeldSite => ({ kind: "pane", pane });
@@ -34,7 +34,7 @@ function rig() {
   return { takes, asked, hear };
 }
 
-const took = (over: Partial<Taken<HeldSite>> = {}): Taken<HeldSite> => ({
+const took = (over: Partial<Took> = {}): Took => ({
   pid: 101,
   session: a,
   site: pane,
@@ -52,10 +52,11 @@ test("a take binds a pane's rows to its process and conversation, and each chang
   // capabilities is the same pane.
   expect(takes.took(took())).toBe(false);
   takes.took(took({ site: at({ ...hint, truecolor: "truecolor" }) }));
-  // A menu opens and the footer grows; /clear gives the rows another
-  // conversation; the process moves to another pane.
-  takes.took(took({ rows: 14 }));
-  takes.took(took({ rows: 14, session: b }));
+  // A menu opens and the footer grows: the rows change, their conversation
+  // does not. /clear gives the rows another conversation; the process moves
+  // to another pane.
+  expect(takes.took(took({ rows: 14 }))).toBe(false);
+  expect(takes.took(took({ rows: 14, session: b }))).toBe(true);
   takes.took(took({ rows: 14, session: b, site: other }));
   expect(asked).toEqual([
     ["/tmp/tmux", 'pane=%7 pid=101 sid="a" rows=1 was=-'],
