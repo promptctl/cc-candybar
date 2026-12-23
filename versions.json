@@ -4,15 +4,22 @@
     {
       "version": "pr-1273",
       "ref": "refs/pull/1273/merge",
-      "sha": "4b5a07f1e0408fbcdc7d6b1c019470248a9674d4",
-      "timestamp": "2026-12-23T12:06:06.159Z",
+      "sha": "da46692d36a086a775201a40aec5636e5166e13c",
+      "timestamp": "2026-12-23T12:36:25.566Z",
       "commits": [
         {
-          "sha": "4b5a07f1e0408fbcdc7d6b1c019470248a9674d4",
+          "sha": "da46692d36a086a775201a40aec5636e5166e13c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T05:04:07-07:00",
-          "message": "Merge 3056215a6adea69190e4beb96dd69ee93fb259bb into 962a4631d2b17701a7ca72b6a5a5ca613365bf5a\n"
+          "timestamp": "2026-12-23T12:34:31Z",
+          "message": "Merge c4ada2efb74e167e96d8663fca4327758361ea48 into 962a4631d2b17701a7ca72b6a5a5ca613365bf5a\n"
+        },
+        {
+          "sha": "c4ada2efb74e167e96d8663fca4327758361ea48",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T05:34:17-07:00",
+          "message": "fix(window): bind the display from observable routes, and watch the keyboard wherever WebKit sessions render\n\nReview pass 1 on the WebKit display binding:\n\n- The display target is a reaction over observable facts: the one\n  follower's watch record, observable routes and warm routes, and\n  observable handoff owners. The hand-placed rebinds in routeTo and the\n  windows callback, DisplayBinding.started and the reconciling ternary\n  are gone.\n- The keyboard is watched by a WebKit renderer some session renders on,\n  the host's own first, so sessions on named renderers keep keyboard\n  evidence. Only the current watcher's reports count, and a replaced\n  watcher is told to watch none.\n- A pane or terminal two conversations print at (after /clear or resume)\n  is one site, so the keyboard there names the conversation whose answer\n  was taken last instead of a conflict.\n- One rule names a pane site's tmux clients, with the server check, for\n  both the watch list and the selection. The candidate is computed once\n  for the answer and the binding.\n- The follower is one nullable slot, and a display released to no\n  session says so.\n- Native: the renderer holds one attachment slot, its attach refusal is\n  the one check, and every detach is answered. The keyboard watch logs\n  and retries a client whose terminal is not found, reports a failed\n  window frame read, and shares one Accessibility observer setup with\n  the terminal sampler.\n- The unused per-panel clients message is gone from the wire, and a\n  keyboard report pairing clients with a reason, or neither, is refused.\n- The native relay test attaches one panel at a time and expects the\n  current initial hidden reason.\n"
         },
         {
           "sha": "3056215a6adea69190e4beb96dd69ee93fb259bb",
