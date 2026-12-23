@@ -185,7 +185,9 @@ test("restoring a removed pin preserves the previous hit, next impact and remain
   const live = flight();
   const saved = live.capture();
   live.fit(10, fit(row));
-  expect(live.sample(25).observation.pieces.some(p => p.key === "stop")).toBe(false);
+  const coasting = live.sample(25).observation.pieces.find(p => p.key === "stop")!;
+  expect(coasting.status).toBe("retiring");
+  expect(coasting.velocity[1]).toBeGreaterThan(0);
 
   const restored = saved.open(1010);
   atTestEnd("the restored solver", () => restored.dispose());
@@ -312,6 +314,33 @@ test("a pin released one tick before arrival keeps its full speed wherever the s
     world.configure(195, resolve([[solid("a", elastic), free("a")]]));
     expect(world.sample(195).observation.pieces[0]!.velocity[0]).toBeCloseTo(0.4, 6);
   }
+});
+
+// [LAW:behavior-not-structure] Leaving the layout ends a pin the way a
+// release does. Only static material leaves with its placement.
+test.each([
+  ["in transit", 0.4],
+  ["at rest", 0],
+])("removing a pin %s coasts exactly as releasing it first", (_, speed) => {
+  function removed(releaseFirst: boolean) {
+    const world = mounted({ a: box(0) }, elastic, hold("a", { speed: 0.4 }));
+    if (speed) world.fit(0, fit({ a: box(80) }));
+    world.sample(100, "explicit");
+    if (releaseFirst) world.configure(100, resolve([[solid("a", elastic), free("a")]]));
+    world.fit(100, { kind: "refit", members: new Map() });
+    return world.sample(150, "explicit").observation.pieces;
+  }
+  const direct = removed(false);
+  expect(direct).toEqual(removed(true));
+  expect(direct[0]!.status).toBe("retiring");
+  expect(direct[0]!.velocity[0]).toBeCloseTo(speed, 6);
+  expect(direct[0]!.velocity[1]).toBeGreaterThan(0);
+});
+
+test("static material leaves with its placement", () => {
+  const world = mounted({ a: box(0) }, elastic);
+  world.fit(10, { kind: "refit", members: new Map() });
+  expect(world.sample(20).observation.pieces).toEqual([]);
 });
 
 test("a resting pin's speed affects its next journey without advancing a neighboring spring", () => {

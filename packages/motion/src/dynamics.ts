@@ -460,8 +460,14 @@ class Portion {
     );
   }
 
+  /** Forces, impulses, springs and grips move this material. */
   get dynamic() {
     return this.body.isDynamic();
+  }
+
+  /** The material has motion of its own, prescribed or dynamic. */
+  get mobile() {
+    return !this.body.isFixed();
   }
 
   get moving() {
@@ -999,7 +1005,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         continue;
       }
       const { sheet, portions } = prior;
-      if (!portions.some((p) => p.dynamic)) {
+      // [LAW:types-are-the-program] Layout membership ends here. Static
+      // material leaves with its placement. Mobile material is released, as
+      // if its drive ended first, and coasts in the world until reclaimed.
+      if (!portions.some((p) => p.mobile)) {
         changes.push(() => portions.forEach((p) => p.retire()));
         continue;
       }
