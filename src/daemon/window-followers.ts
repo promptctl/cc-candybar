@@ -166,8 +166,9 @@ export class WindowFollowers {
     deep: false,
   });
   // [LAW:one-source-of-truth] What the session's one attachment measured. It
-  // ends only as an attachment begins or ends: the channel never sends an
-  // attachment's height twice, so a live one's is never re-learned.
+  // ends only as an attachment begins or ends: the page reports a height only
+  // when it changes, so one ended while its attachment lives is never
+  // re-learned.
   private readonly height = observable.map<
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
@@ -275,7 +276,7 @@ export class WindowFollowers {
       this.clickIssue(session, "");
       this.height.delete(session);
       if (this.presence.has(session))
-        this.present(session, "measuring", "a new attachment");
+        this.present(session, "measuring", "its attachment began or ended");
     });
     const follower = this.followerOf(session);
     if (!follower) return;

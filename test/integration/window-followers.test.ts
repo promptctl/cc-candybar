@@ -25,6 +25,13 @@ import {
 } from "../../src/daemon/window-followers";
 import type { PanelPresence } from "../../src/bar-window/panel-protocol";
 import { WindowDemands } from "../../src/daemon/window-demand";
+import {
+  DEFAULT_RENDERER_NAME,
+  engineInstance,
+} from "../../src/daemon/foundations/renderer-name";
+import { PanelHandoffs } from "../../src/daemon/panel-handoff";
+import { panelPresentation } from "../../src/daemon/panel-presentation";
+import { heldClock } from "../helpers/held-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 
@@ -351,16 +358,33 @@ const hidden = (reason: unknown) => ({
   reason,
 });
 
-test("a menu's expansion held across a focus switch changes nothing of the other conversation, and its bar covers only the rows Claude prints for it", () => {
+test("a menu's expansion held across a focus switch changes nothing of the other conversation, a conversation the display returns to reserves no rows its old panel measured, and its bar covers only the rows Claude prints for it", () => {
   const { windows, observe, configure, focus } = followers();
   const a = sessionIdOf("a"),
     b = sessionIdOf("b");
+  const web = engineInstance(DEFAULT_RENDERER_NAME, "webkit");
+  const handoffs = new PanelHandoffs({
+    clock: heldClock(new Date(0)),
+    seed: () => 1,
+    visible: (to) => windows.visible(to),
+    printed: () => null,
+    terminal: () => undefined,
+    send: () => {},
+    released: () => {},
+  });
+  // What the WebKit renderer's panel reports, as its channel delivers it.
+  const shown = panelPresentation(web, handoffs, windows);
+  // The display binds a session, and a switch keeps only that session's.
+  const bind = (to: SessionId) => {
+    focus(to);
+    handoffs.bind(to);
+  };
   const at = (id: string) => following({ ...pane, pane: id });
   const report = (to: SessionId) => ({ ...attachment, session: to });
   const measured = (to: SessionId, rows: number) =>
-    windows.geometry(to, { ...report(to), kind: "contentHeight", rows });
+    shown.geometry({ ...report(to), kind: "contentHeight", rows });
   const ready = (to: SessionId) =>
-    windows.geometry(to, {
+    shown.geometry({
       ...report(to),
       kind: "panelState",
       state: "ready",
@@ -388,35 +412,40 @@ test("a menu's expansion held across a focus switch changes nothing of the other
       [b, at("%8")],
     ]),
   );
+  bind(a);
   printed("22:0:23", "18:0:19");
   windows.observed(active);
   measured(a, 2);
   ready(a);
   expect(told(a)).toEqual(inset);
+  // A switches into the terminal: the WebKit renderer keeps A's panel.
+  handoffs.selected(a, web, "window", "statusline");
+  expect(handoffs.owner(a)).toBe(web);
   // A's menu opens. Its twelve rows are measured, but the report is held,
-  // so Claude still prints A's two rows; focus moves to B meanwhile.
-  focus(b);
+  // so Claude still prints A's two rows; focus moves to B meanwhile. The
+  // switch ends, moving A's panel off the WebKit renderer, before that
+  // renderer detaches A's attachment and its held report with it.
+  bind(b);
+  expect(handoffs.owner(a)).toBeUndefined();
   expect(told(a)).toEqual(hidden("The display moved to another session"));
   expect(windows.rows(a)).toBe(0);
+  const calls = configure.mock.calls.length;
+  shown.reset(a);
+  expect(configure.mock.calls.length).toBe(calls);
   measured(b, 2);
   ready(b);
   const bShown = { ...inset, row: 16, column: 8, width: 72 };
   expect(told(b)).toEqual(bShown);
   expect(windows.rows(b)).toBe(2);
-  // The held report lands from A's attachment before it detaches. B's rows,
-  // place and room are B's own, and A, which has no display, reserves none.
-  const calls = configure.mock.calls.length;
-  measured(a, 12);
-  expect(configure.mock.calls.length).toBe(calls);
-  expect([windows.rows(a), windows.rows(b)]).toEqual([0, 2]);
-  // A's attachment detaches, whichever renderer owns A's panel by then.
-  windows.reset(a);
-  // Back on A, whose menu is still open: its new attachment measures twelve
-  // rows, Claude has room for seven and prints them, and the bar covers
-  // exactly those seven, scrolling the rest.
-  focus(a);
+  // Back on A, whose menu is still open. Until its new attachment measures,
+  // A reserves nothing: not the two rows its old panel measured.
+  bind(a);
   expect(told(b)).toEqual(hidden("The display moved to another session"));
   expect(windows.rows(a)).toBe(0);
+  shown.reset(a);
+  expect(windows.rows(a)).toBe(0);
+  // The new attachment measures twelve rows; Claude has room for seven and
+  // prints them, and the bar covers exactly those seven, scrolling the rest.
   measured(a, 12);
   ready(a);
   expect(windows.rows(a)).toBe(12);
@@ -428,6 +457,7 @@ test("a menu's expansion held across a focus switch changes nothing of the other
   expect(windows.rows(a)).toBe(2);
   printed("22:0:23", "18:0:19");
   expect(told(a)).toEqual(inset);
+  handoffs.close();
   windows.declare(new Map());
   windows.close();
 });

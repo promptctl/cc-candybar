@@ -108,6 +108,18 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   const clear = () => attachments.size === 0 && detaching.size === 0;
   const live = (session: string) =>
     finished || closing ? undefined : attachments.get(session);
+  // [LAW:nothing-unseen] Every attachment begins and ends here, so the log
+  // says why the session's panel starts again.
+  const restart = (session: string, why: string) => {
+    options.observed(`panel sid=${JSON.stringify(session)} ${why}`);
+    panel.reset(session);
+  };
+  // [LAW:no-ambient-temporal-coupling] An attachment ends the moment it stops
+  // being live, not when the helper exits.
+  const endAll = (why: string) => {
+    for (const session of attachments.keys()) restart(session, why);
+    attachments.clear();
+  };
   const retries = new Map<string, () => void>();
   const failures = new Map<string, number>();
   function cancelRetries() {
@@ -124,8 +136,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     if (finished) return;
     finished = true;
     cancelRetries();
-    for (const session of attachments.keys()) panel.reset(session);
-    attachments.clear();
+    endAll("closed");
     detaching.clear();
     panel.cleared();
     panel.unobserved(observing);
@@ -147,6 +158,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   function stop() {
     closing = true;
     cancelRetries();
+    endAll("closing");
     // [LAW:no-ambient-temporal-coupling] Control EOF asks the owner to
     // retire. Keep the renderer socket open until finish so a disconnect
     // cannot race that request and report a transport failure.
@@ -194,19 +206,15 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (selected.has(session)) continue;
       attachments.delete(session);
       detaching.add(attachment);
-      // [LAW:nothing-unseen] Each reset ends what the session's panel
-      // measured, so the log says when an attachment begins or ends.
-      options.observed(`panel sid=${JSON.stringify(session)} detach`);
-      panel.reset(session);
+      restart(session, "detach");
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
       if (attachments.has(session) || retries.has(session)) continue;
       const attachment = randomUUID();
       attachments.set(session, { id: attachment, sequence: 0 });
-      options.observed(`panel sid=${JSON.stringify(session)} attach`);
       control({ kind: "attachPanel", generation, session, attachment });
-      panel.reset(session);
+      restart(session, "attach");
     }
   }
   const events = lineSplitter((line) => {
@@ -260,15 +268,12 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           case "panelLost": {
             const { session, attachment, reason } = event;
             attachments.delete(session);
-            panel.reset(session);
+            restart(session, `lost: ${reason}`);
             panel.geometry({
               ...event,
               kind: "panelState",
               state: "unavailable",
             });
-            options.observed(
-              `panel sid=${JSON.stringify(session)} lost: ${reason}`,
-            );
             detaching.add(attachment);
             control({ kind: "detachPanel", generation, session, attachment });
             const count = (failures.get(session) ?? 0) + 1;
