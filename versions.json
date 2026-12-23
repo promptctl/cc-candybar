@@ -2,73 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1275",
-      "ref": "refs/pull/1275/merge",
-      "sha": "657f961ace9c0479327b42c813ddff574ff1365f",
-      "timestamp": "2026-12-23T18:28:41.990Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "3ca38797cf173460e5ed1f706090c76c17432a9f",
+      "timestamp": "2026-12-23T18:34:30.492Z",
       "commits": [
         {
-          "sha": "657f961ace9c0479327b42c813ddff574ff1365f",
+          "sha": "3ca38797cf173460e5ed1f706090c76c17432a9f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T18:26:42Z",
-          "message": "Merge 66708ce8338224c82c8523752055d42314833fd5 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
-        },
-        {
-          "sha": "66708ce8338224c82c8523752055d42314833fd5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T11:26:30-07:00",
-          "message": "test(site): run the bundled Qwen worker with the GPUAdapter a real worker has, and see a lost device reach the host\n"
-        },
-        {
-          "sha": "f9a3d971fa0773f8d9c2889791c47c14770ac5e0",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T11:20:20-07:00",
-          "message": "docs(site): state when a lost worker reaches the session, and match the docs to the terminal's advice\n"
-        },
-        {
-          "sha": "8dd8db4665aad3c79b5906a48887654a780c07ec",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T11:13:26-07:00",
-          "message": "fix(site): report every lost GPU device, let the session decide what runs, and judge a stall by the file\n\nWebLLM destroys its own device when a buffer allocation runs out of memory,\nso a loss with reason \"destroyed\" is the out-of-memory case the report\nexists for. This worker never unloads, so every loss is reported.\n\nThe session alone decides whether a message can run now: offer() returns a\nrun, or none while a message has to wait for Qwen. Manual commands such as\n/help and /source run while Qwen loads or works. Every way Qwen stops short\n(an interrupt, a failed load or turn, a worker lost between requests) is\nreported in one place, with one way forward.\n\nA turn stalls only when a step leaves the file unchanged and repeats the\nprevious action's result; an edit that changes the file is progress even\nwhen its diff reads like the last one. decision() is the one parser that\nchecks a range against the file, and the test decoder honours the grammar,\nso the stall and limit tests run on failures the shipped decoder can reach.\n"
-        },
-        {
-          "sha": "6f9a40804e91ec3ef191ae411a5034e104dc390b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T11:00:58-07:00",
-          "message": "fix(site): let the Qwen session own when a draft can run, report an idle GPU loss, keep edits inside the file\n\nThe shell asked its own turn-only flag whether Qwen was working, so Ctrl+C\nduring a model load cleared the draft and never stopped the download, and\nEnter during a load consumed the draft. The shell now asks the session,\nwhose working state covers loads and turns, and Ctrl+C always reaches the\nsession's interrupt, which says whether it stopped anything.\n\nA worker error between requests had no request to reject and was dropped,\nso a GPU lost while Qwen was idle went unreported. The engine now hands\nsuch an error to the session, which writes it to the terminal.\n\nA turn ends when an action gets the same result as the one before it,\nwhatever line range it tried, and says so in the transcript as the step\nlimit does. The decoding grammar now admits only line ranges inside the\nfile, first line no later than the last.\n"
-        },
-        {
-          "sha": "cb94e92ec6d5c7c7c58bd9435939fb88333906cc",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T10:42:39-07:00",
-          "message": "fix(site): keep the Qwen prompt live while a turn runs\n"
-        },
-        {
-          "sha": "1d5e46b18e557bd3fd05679d87de0a78d9fbd56c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T10:14:51-07:00",
-          "message": "docs(site): say what a visitor sees when Qwen loses its GPU device\n"
-        },
-        {
-          "sha": "aa2b01ec9f0bf65e5b0b6fc4dfbc664aa22005c5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T09:16:00-07:00",
-          "message": "fix(site): say Qwen lost its GPU device instead of a freed-object error\n\nWebLLM logs a lost device to the console and unloads the model, so the\nvisitor saw \"Cannot pass deleted object as a pointer of type GrammarMatcher\".\nThe worker now watches each device it grants WebLLM and reports a loss in\nthe browser's words, with what the visitor can do. The host already\nreplaces a worker that errs, so the next message reloads the cached model.\n"
-        },
-        {
-          "sha": "6af48c45dd37002662186022f700efac8b15800f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T08:47:07-07:00",
-          "message": "fix(site): end a Qwen turn whose step repeats the previous action and result\n\nDecoding is greedy, so a repeated action with the same result hands the next\nchoice the same evidence. Qwen 4B kept re-sending an edit that returned the\nsaved file for 11 steps after its fix passed every check; 0.8B repeated one\nrejected range 12 times. The turn now answers after the first repeat.\n"
+          "timestamp": "2026-12-23T11:32:23-07:00",
+          "message": "fix(site): end a repeating Qwen turn, report a lost GPU device, keep the prompt live (#1275)\n\n* fix(site): end a Qwen turn whose step repeats the previous action and result\n\nDecoding is greedy, so a repeated action with the same result hands the next\nchoice the same evidence. Qwen 4B kept re-sending an edit that returned the\nsaved file for 11 steps after its fix passed every check; 0.8B repeated one\nrejected range 12 times. The turn now answers after the first repeat.\n\n* fix(site): say Qwen lost its GPU device instead of a freed-object error\n\nWebLLM logs a lost device to the console and unloads the model, so the\nvisitor saw \"Cannot pass deleted object as a pointer of type GrammarMatcher\".\nThe worker now watches each device it grants WebLLM and reports a loss in\nthe browser's words, with what the visitor can do. The host already\nreplaces a worker that errs, so the next message reloads the cached model.\n\n* docs(site): say what a visitor sees when Qwen loses its GPU device\n\n* fix(site): keep the Qwen prompt live while a turn runs\n\n* fix(site): let the Qwen session own when a draft can run, report an idle GPU loss, keep edits inside the file\n\nThe shell asked its own turn-only flag whether Qwen was working, so Ctrl+C\nduring a model load cleared the draft and never stopped the download, and\nEnter during a load consumed the draft. The shell now asks the session,\nwhose working state covers loads and turns, and Ctrl+C always reaches the\nsession's interrupt, which says whether it stopped anything.\n\nA worker error between requests had no request to reject and was dropped,\nso a GPU lost while Qwen was idle went unreported. The engine now hands\nsuch an error to the session, which writes it to the terminal.\n\nA turn ends when an action gets the same result as the one before it,\nwhatever line range it tried, and says so in the transcript as the step\nlimit does. The decoding grammar now admits only line ranges inside the\nfile, first line no later than the last.\n\n* fix(site): report every lost GPU device, let the session decide what runs, and judge a stall by the file\n\nWebLLM destroys its own device when a buffer allocation runs out of memory,\nso a loss with reason \"destroyed\" is the out-of-memory case the report\nexists for. This worker never unloads, so every loss is reported.\n\nThe session alone decides whether a message can run now: offer() returns a\nrun, or none while a message has to wait for Qwen. Manual commands such as\n/help and /source run while Qwen loads or works. Every way Qwen stops short\n(an interrupt, a failed load or turn, a worker lost between requests) is\nreported in one place, with one way forward.\n\nA turn stalls only when a step leaves the file unchanged and repeats the\nprevious action's result; an edit that changes the file is progress even\nwhen its diff reads like the last one. decision() is the one parser that\nchecks a range against the file, and the test decoder honours the grammar,\nso the stall and limit tests run on failures the shipped decoder can reach.\n\n* docs(site): state when a lost worker reaches the session, and match the docs to the terminal's advice\n\n* test(site): run the bundled Qwen worker with the GPUAdapter a real worker has, and see a lost device reach the host\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -182,21 +126,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81",
-      "timestamp": "2026-12-23T15:32:44.066Z",
-      "commits": [
-        {
-          "sha": "3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T15:29:13Z",
-          "message": "chore(release): set `package.json` to 1.337.1\n\n## [1.337.1](https://github.com/promptctl/cc-candybar/compare/v1.337.0...v1.337.1) (2026-12-23)\n\n### Bug Fixes\n\n* **window:** end a panel's height whichever renderer's attachment ends ([#1274](https://github.com/promptctl/cc-candybar/issues/1274)) ([8b37a0c](https://github.com/promptctl/cc-candybar/commit/8b37a0cf0386653931bc37bc08f27e1be399794b))\n"
         }
       ]
     },
