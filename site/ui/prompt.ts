@@ -26,12 +26,10 @@ export class Prompt {
           line.insert(data.join("").replace(/\p{Cc}/gu, ""));
           break;
         case Key.Enter:
-          if (keys.length === 1) {
-            const text = line.buffer();
-            if (text.trim()) this.history.append(text);
-            this.clear();
-            return text;
-          }
+          // [LAW:single-enforcer] Enter offers the draft. Whoever runs it
+          // accepts the text it runs, and a draft nobody can run yet stays
+          // as typed.
+          if (keys.length === 1) return line.buffer();
           line.insert("\n");
           break;
         case Key.ShiftEnter:
@@ -81,6 +79,11 @@ export class Prompt {
       }
     }
     return undefined;
+  }
+
+  accept(text: string) {
+    if (text.trim()) this.history.append(text);
+    this.clear();
   }
 
   clear() {

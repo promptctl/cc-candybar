@@ -61,7 +61,9 @@ test("the bundled Qwen worker uses registered model IDs and streams tools and HT
   fs.renameSync(runtime, path.join(out, "registry.js"));
   fs.writeFileSync(runtime, `
     export { prebuiltAppConfig } from "./registry.js";
-    export function CreateMLCEngine(model) {
+    export async function CreateMLCEngine(model) {
+      // WebLLM requests its own device, as the real engine does.
+      await new GPUAdapter().requestDevice();
       async function* create({ extra_body, response_format }) {
         if (extra_body?.enable_thinking !== false) throw new Error("Thinking must be disabled");
         const parts = response_format?.type === "grammar"
@@ -77,6 +79,13 @@ test("the bundled Qwen worker uses registered model IDs and streams tools and HT
     import assert from "node:assert/strict";
     import { prebuiltAppConfig } from ${JSON.stringify(runtime)};
     globalThis.onmessage = null;
+    // The page starts the worker only where WebGPU exists.
+    let loseDevice;
+    globalThis.GPUAdapter = class {
+      async requestDevice() {
+        return { lost: new Promise(resolve => loseDevice = resolve) };
+      }
+    };
     const send = data => new Promise((resolve, reject) => {
       const chunks = [];
       globalThis.postMessage = ({ type, text, message, content }) => {
@@ -99,6 +108,14 @@ test("the bundled Qwen worker uses registered model IDs and streams tools and HT
       const html = "<p>" + model + "</p>";
       assert.deepEqual(edit, { chunks: ["<p>", html], content: html });
     }
+    // A device the engine was granted, lost while Qwen is idle, still reaches
+    // the host. WebLLM destroys its own device when an allocation runs out of memory.
+    const reported = new Promise(resolve => globalThis.postMessage = resolve);
+    loseDevice({ message: "Device was destroyed." });
+    const report = await reported;
+    assert.equal(report.type, "error");
+    assert.ok(report.message.startsWith("Qwen lost its GPU device."), report.message);
+    assert.ok(report.message.includes("The browser reported: Device was destroyed."), report.message);
   `);
 });
 
