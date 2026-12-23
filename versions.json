@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1266",
+      "ref": "refs/pull/1266/merge",
+      "sha": "2347e2aaa5db0a262b06577a267b1ec3793c618a",
+      "timestamp": "2026-12-23T02:48:41.560Z",
+      "commits": [
+        {
+          "sha": "2347e2aaa5db0a262b06577a267b1ec3793c618a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:46:46-07:00",
+          "message": "Merge 9ab149f5e88ae9314fb8ad125912e9b2225a4b9d into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+        },
+        {
+          "sha": "9ab149f5e88ae9314fb8ad125912e9b2225a4b9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:45:39-07:00",
+          "message": "test(motion): refuse an Undo that would replace static material\n\nA pinned job now coasts when the layout removes it, as a released one\ndoes, so omitting its release no longer changes which body a later\nstrike reaches. Static material is what leaves with its placement, so\nthe refused-Undo case now starts from a job with no drive.\n"
+        },
+        {
+          "sha": "9216514f5ca45824683d8f756631de1ad48390bb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:44:43-07:00",
+          "message": "refactor(motion): hold a raycast crossing on its face in the geometry\n\nReading the point on the face a raycast chose is a geometric decision,\nso it lives with the cut that made the face. The unit test now drives\nit over the real cut faces with the noisy weights a float32 crossing\nreports, without loading Three or the DOM types into the unit program.\n"
+        },
+        {
+          "sha": "bea71d4cfd694a65cdce51d4c3c3cc197e2633e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:41:54-07:00",
+          "message": "refactor(motion): let bodies report their joints to contact prediction\n\nContact prediction imported grips, because Rapier's userForce() omits\njoint forces and the predictor must bound what a joint can add. Each new\nkind of joint would have taught the predictor about itself. A moving\nbody now reports one joint acceleration bound, summed over whatever\njoints it has, and one notion of being held, which decides both\nwhether it may rest under load and whether its spring keeps it awake.\n\nA body's applied force and torque had two writers that each reset them.\nOne method now rebuilds them every step from all contributors, so a\nsecond contributor cannot be erased by the order of the calls.\n"
+        },
+        {
+          "sha": "50345df123f40d62adbcbb8c08dee93910fa26e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:40:26-07:00",
+          "message": "fix(motion): release every driven control the layout removes\n\nWhether material outlived its layout membership was decided by asking\nRapier whether the body was dynamic. A kinematic pin is not, so a pin\nremoved mid-trip vanished, while the same pin released first and then\nremoved coasted at its speed, as the README promises.\n\nRemoval now asks whether the material has motion of its own: anything\nnot static is released, exactly as ending its drive first would, and\ncoasts as retiring until reclaimed. Static material still leaves with\nits placement. Responding to forces (grabs, pushes, kicks) stays a\nseparate question, read from the same body type.\n"
+        },
+        {
+          "sha": "911810f0ee67e6c5f605c4bef41f4cc682806d41",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:39:20-07:00",
+          "message": "fix(motion): read a pressed point from the material's own geometry\n\nA press at a physical cut got three answers. Three.js chose the right\npiece, the float32 texture attributes reconstructed the point just left\nof the cut, so RichJS named the left piece's cell, and the solver's\ncoverage test said the press missed the right piece entirely.\n\nA hit now names its face and reads the point from that face's float64\ntriangle, held on the face the raycast chose. A cut edge is then the\nvery number the cut produced. The point travels in sheet pixels to the\naction lookup, the grip and history, so each reads one value. A pick no\nlonger re-asks the portion's coverage: the face already proves it.\nRefit still asks, because there a reshape can leave the point off the\nmaterial.\n\nThe unit run now transpiles three, which ships ESM only.\n"
+        },
+        {
+          "sha": "ea646e4da1ee7b6788be6138bc4d506e00885db7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:35:12-07:00",
+          "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1265",
       "ref": "refs/pull/1265/merge",
       "sha": "4f8348b404af1015224be35d2a02e987302c1e67",
