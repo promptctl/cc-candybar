@@ -316,6 +316,43 @@ test("a pin released one tick before arrival keeps its full speed wherever the s
   }
 });
 
+// [LAW:behavior-not-structure] A speed change retimes the rest of the trip
+// from the distance still to travel, wherever the scene sits.
+// 0.4 m/s for 25 ms, 1.28 m/s for 25 ms and 0.4 m/s again cover 10 + 32 + 38 px.
+test.each([0, 400])("a pin retimed twice arrives at 145 ms when the scene starts at %d px", x => {
+  function trip(release: number) {
+    const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+    const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+    world.fit(0, fit({ a: box(x + 80) }));
+    world.configure(25, pin(1.28));
+    world.configure(50, pin(0.4));
+    world.sample(release, "explicit");
+    world.configure(release, resolve([[solid("a", elastic), free("a")]]));
+    return world.sample(release).observation.pieces[0]!;
+  }
+  const arrived = trip(145);
+  expect(arrived.velocity[0]).toBe(0);
+  expect(arrived.centre[0]).toBeCloseTo((x + 80 + 24) / 1000, 6);
+  expect(trip(144).velocity[0]).toBeCloseTo(0.4, 6);
+});
+
+// 0.4 m/s to 85.005 ms, 0.8 m/s to 135.005 ms, then 0.4 m/s covers the
+// remaining 5.998 mm in 14.995 ms, ending at 150 ms between whole microseconds.
+test.each([0, 5, 10, 15, 20])("a pin retimed between whole microseconds arrives at 150 ms when the scene starts at %d px", x => {
+  function trip(release: number) {
+    const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+    const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+    world.fit(0, fit({ a: box(x + 80) }));
+    world.configure(85.005, pin(0.8));
+    world.configure(135.005, pin(0.4));
+    world.sample(release, "explicit");
+    world.configure(release, resolve([[solid("a", elastic), free("a")]]));
+    return world.sample(release).observation.pieces[0]!;
+  }
+  expect(trip(150).velocity[0]).toBe(0);
+  expect(trip(149).velocity[0]).toBeCloseTo(0.4, 6);
+});
+
 // [LAW:behavior-not-structure] Leaving the layout ends a pin the way a
 // release does. Only static material leaves with its placement.
 test.each([

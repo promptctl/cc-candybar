@@ -74,23 +74,40 @@ function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
 // [LAW:one-source-of-truth] A pin owns its trajectory on the physical
 // timeline. Rapier integrates the prescribed velocity, but its float32
 // pose never decides when the journey ends.
+// [LAW:types-are-the-program] Progress is relative: the displacement still
+// to travel at departure and the requested speed. The goal is the absolute
+// pose where the trip ends. Only the arrival instant is rounded, to the
+// timeline, so it never feeds back into the velocity or the next leg.
 interface Travel {
-  readonly from: Vector;
   readonly departs: number;
   readonly arrives: number;
+  readonly remaining: Vector;
+  readonly speed: Speed;
 }
 interface Pin {
   readonly goal: Vector;
   readonly travel: Travel | undefined;
 }
 
-function along({ goal, travel }: Pin, now: number): Vector {
-  if (!travel) return goal;
-  const { from, departs, arrives } = travel;
-  const f = (now - departs) / (arrives - departs);
+const still: Vector = { x: 0, y: 0 };
+
+/** The displacement a pin has still to travel at this instant. */
+function ahead({ travel }: Pin, now: number): Vector {
+  if (!travel || now >= travel.arrives) return still;
+  const { departs, remaining, speed } = travel;
+  const distance = Math.hypot(remaining.x, remaining.y);
+  const left = Math.max(
+    0,
+    1 - (speed * (now - departs)) / unitsPerSecond / distance,
+  );
+  return { x: remaining.x * left, y: remaining.y * left };
+}
+
+function prescribed({ remaining, speed }: Travel): Vector {
+  const distance = Math.hypot(remaining.x, remaining.y);
   return {
-    x: from.x + (goal.x - from.x) * f,
-    y: from.y + (goal.y - from.y) * f,
+    x: (remaining.x * speed) / distance,
+    y: (remaining.y * speed) / distance,
   };
 }
 
@@ -360,11 +377,9 @@ class Portion {
     now: number,
   ) {
     this.target(bounds);
-    if (this.pin && drive?.kind === "hold") {
-      const { x, y } = this.displacement(prior, bounds);
-      const { goal } = this.pin;
-      this.movePin(drive.speed, now, { x: goal.x + x, y: goal.y + y });
-    } else if (this.dynamic) this.body.wakeUp();
+    if (this.pin && drive?.kind === "hold")
+      this.movePin(drive.speed, now, this.displacement(prior, bounds));
+    else if (this.dynamic) this.body.wakeUp();
     else {
       this.solid?.wakeNeighbors();
       this.seat();
@@ -374,21 +389,24 @@ class Portion {
   // [LAW:domain-language] A pin holds the pose it acquired. Reflow carries
   // the pin by the layout displacement, without a one-tick teleport. A new
   // trip departs from where the prescribed one has reached at this instant.
-  movePin(speed: Speed, now: number, goal?: Vector) {
+  movePin(speed: Speed, now: number, shift: Vector = still) {
     if (!this.pin) return;
-    const to = goal ?? this.pin.goal;
-    const from = along(this.pin, now);
-    const dx = to.x - from.x,
-      dy = to.y - from.y;
+    const { goal } = this.pin;
+    const left = ahead(this.pin, now);
+    const remaining = { x: left.x + shift.x, y: left.y + shift.y };
+    const to = { x: goal.x + shift.x, y: goal.y + shift.y };
     const arrives =
-      now + Math.round((Math.hypot(dx, dy) / speed) * unitsPerSecond);
+      now +
+      Math.round(
+        (Math.hypot(remaining.x, remaining.y) / speed) * unitsPerSecond,
+      );
     if (arrives === now) {
       this.rest(to);
       return;
     }
-    this.pin = { goal: to, travel: { from, departs: now, arrives } };
-    const seconds = (arrives - now) / unitsPerSecond;
-    this.body.setLinvel({ x: dx / seconds, y: dy / seconds }, true);
+    const travel = { departs: now, arrives, remaining, speed };
+    this.pin = { goal: to, travel };
+    this.body.setLinvel(prescribed(travel), true);
   }
 
   /** The instant on the physical timeline when the current trip ends. */
