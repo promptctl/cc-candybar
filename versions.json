@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1276",
-      "ref": "refs/pull/1276/merge",
-      "sha": "826278e72782018e94832f20914efa72b9448c1f",
-      "timestamp": "2026-12-23T19:47:56.179Z",
-      "commits": [
-        {
-          "sha": "826278e72782018e94832f20914efa72b9448c1f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T19:45:43Z",
-          "message": "Merge 213bf9e2d167e5e26dd0af5669ca18cec1ebc9e1 into 33bde3662ec32e1bccd5cf78da1d9e309f5c37be\n"
-        },
-        {
-          "sha": "213bf9e2d167e5e26dd0af5669ca18cec1ebc9e1",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T12:45:29-07:00",
-          "message": "fix(site): refuse a doubled page by its doctype token\n\nReview pass 2 on the project picker.\n\n- The second-document check counted doctypes in the source outside the\n  tree's node ranges. parse5 folds the whitespace around an ignored doctype\n  into one text node that covers it, so a starter page doubled with a\n  newline between the copies was accepted, and a doctype inside template\n  content was refused. The parser now counts doctype tokens as it receives\n  them. The tests double each project's own starter.\n- An input's type matches case-insensitively, as HTML matches it.\n- The boot log names the project whose checks judge the page.\n- The solved-page helper no longer reuses the name starter.\n"
-        },
-        {
-          "sha": "636ec7b97f8b454e6619097ac12797fb3cd48f37",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T12:32:38-07:00",
-          "message": "fix(site): judge each project's page the way the browser shows it\n\nReview pass 1 on the project picker.\n\n- The edit check refuses a reply that holds a second HTML document. The\n  parser merges it into the first body, so every project judged a page\n  the visitor never sees. Per-project duplicate handling is gone.\n- A page element carries its ancestors as elements. Doors labelled by a\n  wrapping label count, unnamed radios no longer pass as one choice, and\n  Ghost Line's route is the first #route list.\n- Ghost Line's clues, drafted request and checks all come from its stop\n  list, and a missing stop no longer satisfies \"comes straight after\".\n- Hatchery reads style attributes and ignores CSS comments.\n- Box Office's link opens the box office only if the server serves it.\n- One route table serves requests and lists the routes.\n- The build writes the service plugin's index.html, poster.css and\n  project.json from the default project. The repository copies are gone.\n- project.json errors name the file and the valid projects.\n- The address bar shows the origin links resolve against.\n- The Chrome phase picks a project before launch and checks that the\n  session works on it.\n"
-        },
-        {
-          "sha": "cfe7534bc910c6c427464d6973c8fd49f1a36b5f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T12:07:10-07:00",
-          "message": "feat(site): let visitors choose a playable project for Qwen\n\nThe Qwen demo offered one scenario. A visitor now picks a project before\nlaunch: Box Office (the original ticket outage), Hatchery (easy: name,\npaint and hatch a creature), Ghost Line (order a train's stops from clues,\nthen dispatch it) or Time Loop (hard: finish a two-door story with a\nreplay). The card shows each project's difficulty and goal.\n\nEvery project is a value of one definition in the service plugin:\nbrief, starter request, starter page and art, its own pages, and a\nreview of the parsed saved page that yields boot warnings, errors and\ngoal checks. The service takes the project, so the browser session,\nrestart, undo and the downloaded kit judge the page the same way. The\nkit learns its project from project.json.\n\nThe chosen brief reaches the terminal inbox, the tour, the preview hint\nand Qwen's context. Its starter request waits at the prompt to edit or\nsend.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "33bde3662ec32e1bccd5cf78da1d9e309f5c37be",
-      "timestamp": "2026-12-23T18:43:07.144Z",
+      "sha": "89822285018c6ce49eb5d3b9028360f14725a9c1",
+      "timestamp": "2026-12-23T19:53:25.138Z",
       "commits": [
         {
-          "sha": "33bde3662ec32e1bccd5cf78da1d9e309f5c37be",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T18:39:33Z",
-          "message": "chore(release): set `package.json` to 1.337.2\n\n## [1.337.2](https://github.com/promptctl/cc-candybar/compare/v1.337.1...v1.337.2) (2026-12-23)\n\n### Bug Fixes\n\n* **site:** end a repeating Qwen turn, report a lost GPU device, keep the prompt live ([#1275](https://github.com/promptctl/cc-candybar/issues/1275)) ([3ca3879](https://github.com/promptctl/cc-candybar/commit/3ca38797cf173460e5ed1f706090c76c17432a9f))\n"
+          "sha": "89822285018c6ce49eb5d3b9028360f14725a9c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T12:51:10-07:00",
+          "message": "feat(site): let visitors choose a playable project for Qwen (#1276)\n\n* feat(site): let visitors choose a playable project for Qwen\n\nThe Qwen demo offered one scenario. A visitor now picks a project before\nlaunch: Box Office (the original ticket outage), Hatchery (easy: name,\npaint and hatch a creature), Ghost Line (order a train's stops from clues,\nthen dispatch it) or Time Loop (hard: finish a two-door story with a\nreplay). The card shows each project's difficulty and goal.\n\nEvery project is a value of one definition in the service plugin:\nbrief, starter request, starter page and art, its own pages, and a\nreview of the parsed saved page that yields boot warnings, errors and\ngoal checks. The service takes the project, so the browser session,\nrestart, undo and the downloaded kit judge the page the same way. The\nkit learns its project from project.json.\n\nThe chosen brief reaches the terminal inbox, the tour, the preview hint\nand Qwen's context. Its starter request waits at the prompt to edit or\nsend.\n\n* fix(site): judge each project's page the way the browser shows it\n\nReview pass 1 on the project picker.\n\n- The edit check refuses a reply that holds a second HTML document. The\n  parser merges it into the first body, so every project judged a page\n  the visitor never sees. Per-project duplicate handling is gone.\n- A page element carries its ancestors as elements. Doors labelled by a\n  wrapping label count, unnamed radios no longer pass as one choice, and\n  Ghost Line's route is the first #route list.\n- Ghost Line's clues, drafted request and checks all come from its stop\n  list, and a missing stop no longer satisfies \"comes straight after\".\n- Hatchery reads style attributes and ignores CSS comments.\n- Box Office's link opens the box office only if the server serves it.\n- One route table serves requests and lists the routes.\n- The build writes the service plugin's index.html, poster.css and\n  project.json from the default project. The repository copies are gone.\n- project.json errors name the file and the valid projects.\n- The address bar shows the origin links resolve against.\n- The Chrome phase picks a project before launch and checks that the\n  session works on it.\n\n* fix(site): refuse a doubled page by its doctype token\n\nReview pass 2 on the project picker.\n\n- The second-document check counted doctypes in the source outside the\n  tree's node ranges. parse5 folds the whitespace around an ignored doctype\n  into one text node that covers it, so a starter page doubled with a\n  newline between the copies was accepted, and a doctype inside template\n  content was refused. The parser now counts doctype tokens as it receives\n  them. The tests double each project's own starter.\n- An input's type matches case-insensitively, as HTML matches it.\n- The boot log names the project whose checks judge the page.\n- The solved-page helper no longer reuses the name starter.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
