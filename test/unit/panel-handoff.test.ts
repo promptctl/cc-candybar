@@ -196,6 +196,55 @@ test("a session the display does not show opens no switch, and one it leaves end
   expect(commands.at(-1)).toMatchObject({ direction: "cancel" });
 });
 
+test("a presentation, completion or press from the conversation focus left changes nothing of the one it moved to", () => {
+  const clock = heldClock(new Date(0));
+  const sent: Array<[string, PanelHandoff]> = [];
+  const ended: Array<[string, string]> = [];
+  let seed = 40;
+  const host = new PanelHandoffs({
+    clock,
+    seed: () => ++seed,
+    visible: () => true,
+    printed: () => footer,
+    terminal: () => reading(),
+    send: (to, _owner, command) => sent.push([to, command]),
+    released: (to, _owner, why) => ended.push([to, why]),
+  });
+  const a = sessionIdOf("a"),
+    b = sessionIdOf("b");
+  const drawn = (to: string) =>
+    sent.flatMap(([at, c]) => (at === to && c.frame ? [c] : []));
+  const press = (revision: number) => ({
+    at: { row: 0, run: 0 },
+    revision,
+    button: 0,
+    ctrl: false,
+    shift: false,
+    alt: false,
+  });
+  // A's switch into the terminal draws, and its panel is slow to present.
+  host.bind(a);
+  host.selected(a, web, "window", "statusline");
+  const fromA = drawn(a)[0]!;
+  // Focus moves to B, whose own switch opens and is presented.
+  host.bind(b);
+  expect(ended).toEqual([[a, "superseded"]]);
+  host.selected(b, web, "window", "statusline");
+  const fromB = drawn(b)[0]!;
+  host.presented(b, fromB.frame!.revision);
+  const toB = sent.filter(([to]) => to === b).length;
+  // A's late presentation, completion and press find no switch of A's and
+  // reach none of B's.
+  host.presented(a, fromA.frame!.revision);
+  host.end(a, "complete", fromA.seed);
+  expect(host.href(a, press(fromA.frame!.revision))).toBeUndefined();
+  expect(sent.filter(([to]) => to === b)).toHaveLength(toB);
+  expect(ended).toEqual([[a, "superseded"]]);
+  expect(host.owner(b)).toBe(web);
+  expect(host.href(b, press(fromB.frame!.revision))).toBe("signed");
+  host.close();
+});
+
 test("invisible windows, disabled motion, reversal, missing destinations and shutdown leave no presentation", () => {
   const { host, view, commands, clock, select, back } = rig();
   view.visible = false;

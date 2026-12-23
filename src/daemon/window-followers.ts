@@ -267,10 +267,20 @@ export class WindowFollowers {
       : 0;
   }
 
+  // [LAW:one-source-of-truth] A height is the measurement of the attachment
+  // that reported it, so it ends when that attachment does, whichever renderer
+  // owns the session's panel by then: a focus switch ends a handoff before its
+  // owner's attachment detaches. An attachment that measured nothing (a fresh
+  // attach, or another renderer's) ends none, and one that survives a refusal
+  // keeps its height for the return.
+  endMeasurement(session: SessionId, attachment: string): void {
+    if (this.height.get(session)?.attachment !== attachment) return;
+    runInAction(() => this.height.delete(session));
+  }
+
   reset(session: SessionId): void {
     runInAction(() => {
       this.clickIssue(session, "");
-      this.height.delete(session);
       if (this.presence.has(session))
         this.present(session, "measuring", "a new attachment");
     });

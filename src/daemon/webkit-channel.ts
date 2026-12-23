@@ -35,7 +35,9 @@ import {
 import { backedOffMs } from "../utils/period.js";
 import type { Timekeeper } from "../time.js";
 export interface PanelPorts {
-  reset(session: string): void;
+  // `attachment` began or ended, and either way the session's presentation
+  // starts again: whatever that attachment measured no longer stands.
+  reset(session: string, attachment: string): void;
   geometry(event: PanelGeometry): void;
   // What the display sees of a client it watches now.
   observed(event: DisplayObservation): void;
@@ -124,7 +126,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     if (finished) return;
     finished = true;
     cancelRetries();
-    for (const session of attachments.keys()) panel.reset(session);
+    for (const [session, { id }] of attachments) panel.reset(session, id);
     attachments.clear();
     detaching.clear();
     panel.cleared();
@@ -194,7 +196,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (selected.has(session)) continue;
       attachments.delete(session);
       detaching.add(attachment);
-      panel.reset(session);
+      panel.reset(session, attachment);
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
@@ -202,7 +204,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       const attachment = randomUUID();
       attachments.set(session, { id: attachment, sequence: 0 });
       control({ kind: "attachPanel", generation, session, attachment });
-      panel.reset(session);
+      panel.reset(session, attachment);
     }
   }
   const events = lineSplitter((line) => {
@@ -256,7 +258,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           case "panelLost": {
             const { session, attachment, reason } = event;
             attachments.delete(session);
-            panel.reset(session);
+            panel.reset(session, attachment);
             panel.geometry({
               ...event,
               kind: "panelState",

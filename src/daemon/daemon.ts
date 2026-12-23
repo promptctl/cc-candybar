@@ -1598,8 +1598,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       observed: (event) => windowFollowers.observed(event),
       unobserved: (clients) => windowFollowers.unobserved(clients),
       cleared: () => displayBinding.cleared(name),
-      reset(id) {
+      reset(id, attachment) {
         const session = sessionIdOf(id);
+        // [LAW:one-source-of-truth] A height ends with the attachment that
+        // measured it, on whichever renderer: ownership can move first.
+        windowFollowers.endMeasurement(session, attachment);
         if (panelOf(session) === name) {
           handoffs.lost(session);
           windowFollowers.reset(session);

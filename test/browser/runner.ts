@@ -73,9 +73,11 @@ export const shownOf = (display: Display) => display.lines.flat().flatMap((cell)
 // testing, pointer capture and the click that follows a press all happen
 // in the browser. Its fields are Input.dispatchMouseEvent's.
 export const mouse = (event: {
-  type: "mousePressed" | "mouseReleased" | "mouseMoved";
+  type: "mousePressed" | "mouseReleased" | "mouseMoved" | "mouseWheel";
   x: number;
   y: number;
+  deltaX?: number;
+  deltaY?: number;
   button?: "none" | "left" | "middle" | "right";
   buttons?: number;
   clickCount?: number;
