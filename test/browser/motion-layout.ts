@@ -973,6 +973,56 @@ async function reclaimHistory(device: Device) {
   root.remove();
 }
 
+// [LAW:behavior-not-structure] Each connection is its own edit. Undoing one
+// leaves the world a run that never received it would reach, and a replay
+// refuses a connection whose material changed at either end.
+async function connectionHistory(device: Device) {
+  const settings = { stiffness: 1, damping: 0.05, length: 0.03 };
+  const left = api.spring({ key: "left", at: point(0.5, 0.5) }, { key: "vane", at: point(0.1, 0.5) }, settings);
+  const right = api.spring({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.9, 0.5) }, settings);
+  const strip = [job("left", "L"), job("vane", "Vane"), job("right", "R")];
+  function mount() {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    world.use(api.hold("left"), api.hold("right"), api.free("vane"));
+    const groups = [world.use(), world.use()] as const;
+    draw(strip);
+    return { root, world, clock, draw, groups };
+  }
+  const both = mount(), alone = mount();
+  const history = both.world.record({ seconds: 30 });
+  const first = both.world.commit(api.replace(both.groups[0], left));
+  both.world.commit(api.replace(both.groups[1], right));
+  alone.world.commit(api.replace(alone.groups[1], right));
+  both.clock.turn(80);
+  alone.clock.turn(80);
+  check(part(both.world, "vane").spin !== part(alone.world, "vane").spin, "The two connections acted alike");
+  history.undo(first);
+  both.clock.turn(0);
+  check(JSON.stringify(frame(both.world).pieces) === JSON.stringify(frame(alone.world).pieces),
+    "Undoing one connection disturbed the other");
+  history.dispose();
+
+  const replay = both.world.record({ seconds: 30 });
+  const replaced = both.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
+  const tied = both.world.commit(api.replace(both.groups[0], left));
+  both.clock.turn(20);
+  const intact = frame(both.world);
+  try {
+    replay.undo(replaced);
+    throw Error("Undo reconnected a spring to different material");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.dependent === tied && error.target === "vane", "Conflict named the wrong connection or end");
+  }
+  check(frame(both.world) === intact, "A refused Undo changed the displayed frame");
+  replay.dispose();
+  for (const { world, root } of [both, alone]) {
+    world.dispose();
+    root.remove();
+  }
+}
+
 async function pieceHistory(device: Device) {
   const root = host();
   const { world, clock, draw } = row(device, root);
@@ -1344,6 +1394,7 @@ export async function layouts(device: Device) {
   undoCollision(device);
   await checkpointCollision(device);
   await reclaimHistory(device);
+  await connectionHistory(device);
   await pieceHistory(device);
   undoPin(device);
   await bindingChanges(device);

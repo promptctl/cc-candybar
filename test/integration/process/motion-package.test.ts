@@ -42,6 +42,7 @@ function installConsumer(site: string) {
     ["load", "Change the load on a moving control"],
     ["undo", "Undo a collision"],
     ["stop", "Change a moving stop’s speed"],
+    ["hang", "Hang one control from another"],
   ] as const) {
     const source = example.split("## " + heading + "\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
     writeFileSync(path.join(site, file + ".ts"), source);
@@ -129,6 +130,7 @@ function installConsumer(site: string) {
     export { jobFeed } from "./feed";
     export { movingStop } from "./stop";
     export { pinJob } from "./undo";
+    export { hangTag } from "./hang";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";

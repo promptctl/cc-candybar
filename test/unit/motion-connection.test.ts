@@ -1,7 +1,7 @@
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { free, hold, spring, targets, type Rule } from "../../packages/motion/src/rules";
+import { free, grab, hold, solid, spring, targets, type Rule } from "../../packages/motion/src/rules";
 import { point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -93,13 +93,70 @@ test("an end that leaves the layout suspends its connection until it returns", (
   expect(coasting.find(p => p.key === "right")!.status).toBe("retiring");
   expect(Math.sign(coasting.find(p => p.key === "vane")!.spin)).toBe(1);
 
-  const kept = hung(a);
+  // The control loses the same end at the same instant and never regains it.
+  const gone = hung(a, b);
+  gone.fit(3000, fit({ left: sheets.left, vane: sheets.vane }));
+  expect(gone.sample(3050, "explicit").observation).toEqual(world.sample(3050, "explicit").observation);
   world.fit(3050, fit(sheets));
+  gone.fit(3050, fit({ left: sheets.left, vane: sheets.vane }));
   const returned = world.sample(3050).observation.pieces.find(p => p.key === "right")!;
   expect(returned.status).toBe("fitted");
-  // The returning end pulls again: the vane's right side stops falling
-  // sooner than it does on the one remaining connection.
-  expect(vane(world, 3400, "explicit").angle).toBeLessThan(vane(kept, 3400, "explicit").angle);
+  // The returning end pulls again, so the vane's right side stops falling.
+  expect(vane(world, 3400, "explicit").angle).toBeLessThan(vane(gone, 3400, "explicit").angle);
+});
+
+test("choosing an equal connection again changes nothing", () => {
+  const world = hung(a, b);
+  const before = world.sample(3000).observation;
+  const again = spring<Key>({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.875, 0.5) }, settings);
+  expect(world.configure(3000, resolve([base, [a], [again]]))).toBe(false);
+  expect(world.moving).toBe(false);
+  expect(world.sample(3000).observation).toEqual(before);
+  expect(() => resolve([base, [a], [b], [again]])).toThrow(/Duplicate connection between right and vane/);
+});
+
+test("a connection point off the material is refused", () => {
+  const world = hung(a);
+  const halfVane = { ...sheets.vane, triangles: rectangle(0, 0, 48, 18) };
+  world.fit(3000, fit({ ...sheets, vane: halfVane }));
+  const before = world.sample(3000).observation.pieces;
+  expect(() => world.configure(3000, resolve([base, [a], [b]]))).toThrow(/misses the material of vane/);
+  expect(world.sample(3000).observation.pieces).toEqual(before);
+});
+
+// [LAW:behavior-not-structure] A spring to a resting pin, with the grip's
+// own constants, is the same load as a grip. Contact prediction must date
+// the collision it drives into a wall the same way.
+test("a spring to a resting pin strikes a wall exactly as a grip does", () => {
+  const job = box(0, 0, 48), wall = box(51, 0, 16), post = box(46, 5, 8, 8);
+  const surface = { friction: 0, restitution: 0.5 };
+  type Part = "job" | "wall" | "post";
+  function world(rules: Rule<Part>[], layout: Partial<Record<Part, Bounds>>) {
+    const solver = new Dynamics<Part>();
+    atTestEnd("the motion solver", () => solver.dispose());
+    solver.configure(0, resolve([[free("job"), solid("job", surface), solid("wall", surface), ...rules]]));
+    solver.fit(0, { kind: "refit", members: new Map(Object.entries(layout).map(([k, s]) => [k as Part, { status: "fitted", sheet: s }] as const)) });
+    return solver;
+  }
+  const gripped = world([grab("job")], { job, wall });
+  const hand = gripped.pick({ key: "job", portion: 0, at: [24, 9] })!;
+  hand.move(0, [0.05, 0.009]);
+
+  const mass = gripped.sample(0).observation.pieces[0]!.mass;
+  const frequency = 80;
+  const tied = world([hold("post"), spring<Part>(
+    { key: "post", at: point(0.5, 0.5) },
+    { key: "job", at: point(0.5, 0.5) },
+    { stiffness: mass * frequency ** 2, damping: mass * 2 * 0.7 * frequency },
+  )], { job, wall, post });
+
+  const [g, t] = [gripped, tied].map(w => w.sample(40, "explicit").observation);
+  expect(g!.contacts.length).toBeGreaterThan(0);
+  expect(t!.contacts.length).toBe(g!.contacts.length);
+  t!.contacts.forEach((c, i) => expect(c.time).toBeCloseTo(g!.contacts[i]!.time, 6));
+  const [gj, tj] = [g, t].map(o => o!.pieces.find(p => p.key === "job")!);
+  expect(tj!.velocity[0]).toBeCloseTo(gj!.velocity[0], 5);
+  expect(tj!.centre[0]).toBeCloseTo(gj!.centre[0], 6);
 });
 
 test("a restored checkpoint continues both connections exactly", () => {

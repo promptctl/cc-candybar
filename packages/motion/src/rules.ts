@@ -32,8 +32,9 @@ export interface Anchor<K> {
   readonly at: ControlPoint;
 }
 
-// [LAW:types-are-the-program] A connection relates two pieces of material.
-// Its identity is the rule that made it, so each comes and goes alone.
+// [LAW:types-are-the-program] A connection relates two points of material.
+// Those two points identify it, as a key identifies a drive: an equal
+// choice made again is the same connection, and its settings are values.
 export interface Spring<K> {
   readonly ends: readonly [Anchor<K>, Anchor<K>];
   readonly stiffness: number;
@@ -72,6 +73,10 @@ function rule<K>(
 
 export function targets<K>(rule: Rule<K>): readonly K[] {
   return rule[definition].keys;
+}
+
+export function connection<K>({ ends }: Spring<K>) {
+  return JSON.stringify(ends.map(({ key, at: [u, v] }) => [key, u, v]));
 }
 
 /** Join two points of material with a spring. Ends are `point(u, v)`. */
@@ -192,7 +197,7 @@ export interface Claims<K> {
   readonly solids: ReadonlyMap<K, Surface>;
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
-  readonly connections: ReadonlyMap<Rule<K>, Spring<K>>;
+  readonly connections: ReadonlyMap<string, Spring<K>>;
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -214,7 +219,7 @@ export function resolve<K>(
   const solids = new Map<K, Surface>();
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
-  const connections = new Map<Rule<K>, Spring<K>>();
+  const connections = new Map<string, Spring<K>>();
   const kicks: Kicks<K> = new Map();
   for (const rules of groups) {
     for (const rule of rules) {
@@ -224,14 +229,17 @@ export function resolve<K>(
       } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
-        case "spring":
-          if (connections.has(rule))
+        case "spring": {
+          const id = connection(choice.spring);
+          const [a, b] = choice.spring.ends;
+          if (connections.has(id))
             throw new RuleConflict(
               String(key),
-              `Duplicate connection from ${key}`,
+              `Duplicate connection between ${a.key} and ${b.key}`,
             );
-          connections.set(rule, choice.spring);
+          connections.set(id, choice.spring);
           break;
+        }
         case "kick": {
           const route = choice.source[connect];
           const targets = kicks.get(route);

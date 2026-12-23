@@ -35,7 +35,6 @@ import {
   type Anchor,
   type Claims,
   type Drive,
-  type Rule,
   type Spring,
 } from "./rules.js";
 import { tetherAcceleration, type Tether } from "./tether.js";
@@ -759,7 +758,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     materials: new Map(),
     connections: new Map(),
   };
-  private links = new Map<Rule<K>, Link<K>>();
+  private links = new Map<string, Link<K>>();
   private pauses = 0;
 
   constructor(saved?: {
@@ -800,7 +799,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     };
     const links = Array.from(
       this.links,
-      ([rule, link]) => [rule, link.capture()] as const,
+      ([id, link]) => [id, link.capture()] as const,
     );
     const { drives, grabs, materials, solids, connections } = this.claims;
     const {
@@ -829,7 +828,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.omitted = omitted;
           next.pauses = pauses;
           for (const [key, entry] of entries) next.reconnect(key, entry);
-          for (const [rule, link] of links) next.relink(rule, link);
+          for (const [id, link] of links) next.relink(id, link);
           return next;
         } catch (error) {
           next.dispose();
@@ -917,13 +916,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       next.connections,
     );
     const physical = changed.length > 0 || relinked;
+    // A connection point that misses its material refuses the whole change.
+    const plan = this.plan(next.connections);
     if (physical && !released) this.change(now);
     for (const apply of changed) apply();
     this.claims = next;
-    this.connect();
+    this.connect(plan);
     return released || driveChanged || (physical && this.moving);
   }
 
+  // [LAW:parse-dont-validate] A connection point on attached material must
+  // land on it, as a strike must. Unmeasured or coasting material answers
+  // no end, which suspends the connection until it returns.
   private endpoint({ key, at }: Anchor<K>): End<K> | undefined {
     const entry = this.entries.get(key);
     if (entry?.status !== "fitted" && entry?.status !== "clipped") return;
@@ -931,33 +935,39 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const point = pointPx(at, sizePx);
     // A later piece has greater depth when two faces share a cut edge.
     const portion = entry.portions.findLast((p) => p.covers(point));
-    return portion && { key, portion, local: portion.local(point, sizePx) };
+    if (!portion)
+      throw new MotionError(`A connection point misses the material of ${key}`);
+    return { key, portion, local: portion.local(point, sizePx) };
+  }
+
+  private plan(connections: Claims<K>["connections"]) {
+    return Array.from(connections, ([id, spring]) => {
+      const [a, b] = spring.ends.map((end) => this.endpoint(end));
+      return { id, spring, ends: a && b && ([a, b] as const) };
+    });
   }
 
   // [LAW:dataflow-not-control-flow] The joints follow from the installed
-  // connections and the attached material, whatever changed either. An end
-  // that is unmeasured or coasting suspends its connection until it returns.
-  // Both ends on one rigid piece exert only internal force, so need none.
-  private connect() {
-    const next = new Map<Rule<K>, Link<K>>();
-    for (const [rule, spring] of this.claims.connections) {
-      const [a, b] = spring.ends.map((end) => this.endpoint(end));
-      if (!a || !b || a.portion === b.portion) continue;
-      const ends = [a, b] as const;
-      const prior = this.links.get(rule);
+  // connections and the attached material, whatever changed either. Both
+  // ends on one rigid piece exert only internal force, so need no joint.
+  private connect(plan = this.plan(this.claims.connections)) {
+    const next = new Map<string, Link<K>>();
+    for (const { id, spring, ends } of plan) {
+      if (!ends || ends[0].portion === ends[1].portion) continue;
+      const prior = this.links.get(id);
       next.set(
-        rule,
+        id,
         prior?.matches(spring, ends)
           ? prior
           : Link.join(this.solver, spring, ends),
       );
     }
-    for (const [rule, link] of this.links)
-      if (next.get(rule) !== link) link.detach();
+    for (const [id, link] of this.links)
+      if (next.get(id) !== link) link.detach();
     this.links = next;
   }
 
-  private relink(rule: Rule<K>, { handle, spring, ends }: SavedLink<K>) {
+  private relink(id: string, { handle, spring, ends }: SavedLink<K>) {
     const [a, b] = ends.map(({ key, portion, local }) => {
       const entry = this.entries.get(key);
       const found =
@@ -968,7 +978,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       return { key, portion: found, local };
     });
     const joint = this.solver.getImpulseJoint(handle);
-    this.links.set(rule, new Link(this.solver, spring, [a!, b!], joint));
+    this.links.set(id, new Link(this.solver, spring, [a!, b!], joint));
   }
 
   private grabbable(key: K, portion: number) {

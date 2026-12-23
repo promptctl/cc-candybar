@@ -280,6 +280,24 @@ Each world samples a shared reading once per notification. Every affected settin
 
 **Migrating early callers.** Replace the `bindInputs` speed connection with `hold("stop", { speed })` and each kick connection with `kick("job", source)`. Change `events<Vec>()` to `events<Impulse>()` and `source.emit([x, y])` to `source.emit(impulse(x, y))`. This keeps local points and impulses distinct even when both contain two numbers.
 
+## Hang one control from another
+
+A spring joins two points of material. Each end names a control and a `point(u, v)` on it. Stiffness is in N/m, damping in N s/m and the rest length in metres.
+
+```ts
+import { free, hold, point, spring, type Setup } from "@promptctl/motion";
+
+export function hangTag(w: Setup<"hook" | "tag">) {
+  w.use(hold("hook"), free("tag"));
+  return w.use(spring({ key: "hook", at: point(0.5, 0.5) }, { key: "tag", at: point(0.5, 0.1) },
+    { stiffness: 2, damping: 0.05, length: 0.03 }));
+}
+```
+
+Give each connection its own `use` or `select` so that it can be added, removed and undone alone. Its two points identify it. Choosing an equal spring again changes nothing, and two springs between the same points conflict. Stiffness and damping accept live readings like other settings. A moving pin carries its end.
+
+While either control awaits its first fit or coasts after removal, the connection is suspended. It acts again when both are back. A point that misses the material refuses the change. A full material replacement keeps the connection on the new material. Undo refuses to replay a connection when the material at either end differs from when it was made.
+
 ## Refit a strip and inspect it at a second scale
 
 Send the next `FlexStrip.fit` result in one revision. Use each key once per fit. During a reorder or wrap the keys keep their material. `frame.members` records layout order, including keys admitted as `clipped` before they have any visible area. `frame.pieces` lists actual material. A visible separator can give an empty label material. A fully clipped first admission creates none. Removal cancels input immediately. The last control in the fit paints above its neighbors. Only the foremost material can receive a press, including when it covers an active control with a separator. Removing a visible control with a drive releases it, exactly as ending the drive first would. Pinned material keeps the velocity of its trip, and all of it coasts under gravity as `retiring` for 180 ms. The coasting material passes behind the current controls. A later admission starts at the new target. A successfully admitted selection replaces everything immediately. An unsupported proposal withdraws the image and input, preserving the last accepted selection’s motion and action generations until a valid commit.

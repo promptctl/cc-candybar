@@ -507,6 +507,9 @@ declare function solid<K>(key: K, surface: { friction: Setting; restitution: Set
 declare function hold<K>(key: K, pin?: { speed?: Setting }): Rule<K>
 declare function lamp<K>(key: K, intensity: Reading<number>): Rule<K>
 declare function cord<K>(a: K, b: K): Rule<K>
+type Anchor<K> = { key: K; at: ControlPoint }
+declare function spring<K>(a: Anchor<K>, b: Anchor<K>,
+  settings: { stiffness: Setting; damping?: Setting; length?: number }): Rule<K>
 declare function kick<K>(key: K, impulses: Stream<Impulse>): Rule<K>
 declare function vessel<K>(key: K, settings: { fill: Reading<number> }): Rule<K>
 

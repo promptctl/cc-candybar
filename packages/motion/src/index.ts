@@ -59,6 +59,8 @@ export {
   kick,
   material,
   solid,
+  spring,
+  type Anchor,
   type ContactProperties,
   type Installation,
   type Rule,
