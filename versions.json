@@ -4,15 +4,22 @@
     {
       "version": "pr-1273",
       "ref": "refs/pull/1273/merge",
-      "sha": "da46692d36a086a775201a40aec5636e5166e13c",
-      "timestamp": "2026-12-23T12:36:25.566Z",
+      "sha": "4468feb0d483f4215c3135f4c3b3e45558af984b",
+      "timestamp": "2026-12-23T12:56:09.600Z",
       "commits": [
         {
-          "sha": "da46692d36a086a775201a40aec5636e5166e13c",
+          "sha": "4468feb0d483f4215c3135f4c3b3e45558af984b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T12:34:31Z",
-          "message": "Merge c4ada2efb74e167e96d8663fca4327758361ea48 into 962a4631d2b17701a7ca72b6a5a5ca613365bf5a\n"
+          "timestamp": "2026-12-23T12:54:03Z",
+          "message": "Merge e4ba67c156ff579187d4d21bc0299876c76e437a into 962a4631d2b17701a7ca72b6a5a5ca613365bf5a\n"
+        },
+        {
+          "sha": "e4ba67c156ff579187d4d21bc0299876c76e437a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T05:53:49-07:00",
+          "message": "fix(window): list each Claude process on a terminal as its own place, and keep the shown display\n\nReview pass 2 on the WebKit display binding:\n\n- The sites the keyboard can be in collapse only identical places: one\n  pane, or one Claude process on its terminal. Two processes on one\n  terminal stay distinct, so the keyboard watch resolves the live one.\n- The display binding keeps the display it showed, so letting it go\n  needs no second lookup, and the citation for taking a shown renderer\n  out of the wait names the one place that does it.\n- The follower no longer prunes what the display saw of its clients on\n  every placement. A display's record of a client ends when the display\n  stops watching it, and the followers test models that display.\n- The keyboard watch hands Accessibility a context that outlives it, and\n  removes its observer and poll from the observation loop when it ends.\n- The page's one-document comment and the memory say the host detaches\n  one session before attaching the next, and why a return ends the\n  visit shown.\n"
         },
         {
           "sha": "c4ada2efb74e167e96d8663fca4327758361ea48",
