@@ -56,6 +56,22 @@ test("a window is clear once every helper asked to show nothing has said so, the
   expect(cleared).toBe(1);
 });
 
+test("a helper that fails as it opens says its window is clear, and that clear says nothing of the engine's window", () => {
+  let cleared = 0;
+  const helpers = new WindowHelpers(() => cleared++, heldClock(new Date(0)));
+  const open = helperOf(helpers);
+  const failed = helpers.add((clear) => {
+    clear();
+    return { panels: () => clear(), ended: new Promise<never>(() => {}) };
+  });
+  expect(failed).toBeDefined();
+  expect(cleared).toBe(0);
+  helpers.panels([]);
+  expect(cleared).toBe(0);
+  open.clear();
+  expect(cleared).toBe(1);
+});
+
 test("a helper that ended is not waited on", async () => {
   let cleared = 0;
   const helpers = new WindowHelpers(() => cleared++, heldClock(new Date(0)));

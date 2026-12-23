@@ -10,9 +10,12 @@ type Helper = Pick<WindowChannel, "panels" | "ended">;
 // helper speaks for the engine's window: it is clear once every helper asked
 // to show nothing has said so.
 export class WindowHelpers {
-  private readonly open = new Set<Helper>();
+  // [LAW:no-ambient-temporal-coupling] Each helper is known by a key that
+  // exists before it opens: a helper that fails as it opens says its window
+  // is clear before it has been handed back.
+  private readonly open = new Map<object, Helper>();
   // Asked to show nothing, and not yet clear.
-  private waiting = new Set<Helper>();
+  private waiting = new Set<object>();
 
   constructor(
     private readonly cleared: () => void,
@@ -22,23 +25,24 @@ export class WindowHelpers {
   // Opens a helper that reports its window clear through the callback it is
   // handed, and holds it until it ends.
   add<H extends Helper>(open: (cleared: () => void) => H): H {
-    const helper = open(() => this.clear(helper));
-    this.open.add(helper);
+    const key = {};
+    const helper = open(() => this.clear(key));
+    this.open.set(key, helper);
     this.clock.detach("window helper ends", async () => {
       await helper.ended;
-      this.open.delete(helper);
+      this.open.delete(key);
     });
     return helper;
   }
 
   panels(sessions: readonly string[]): void {
-    this.waiting = new Set(sessions.length === 0 ? this.open : []);
-    for (const helper of this.open) helper.panels(sessions);
+    this.waiting = new Set(sessions.length === 0 ? this.open.keys() : []);
+    for (const helper of this.open.values()) helper.panels(sessions);
     // An engine with no helper has no window to clear.
     if (sessions.length === 0 && this.open.size === 0) this.cleared();
   }
 
-  private clear(helper: Helper): void {
-    if (this.waiting.delete(helper) && this.waiting.size === 0) this.cleared();
+  private clear(key: object): void {
+    if (this.waiting.delete(key) && this.waiting.size === 0) this.cleared();
   }
 }

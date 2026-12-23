@@ -18,6 +18,12 @@ import type {
   PanelGeometry,
 } from "../../src/bar-window/panel-protocol";
 import type { KeyboardAt } from "../../src/bar-window/availability";
+import { processRenderer } from "../../src/daemon/renderer-process";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
+import { heldClock } from "../helpers/held-clock";
+import { eventually } from "../helpers/test-end";
+import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wk-test-"));
@@ -376,3 +382,55 @@ const line = (value: object) => JSON.stringify(value) + "\n";
     fs.rmSync(f.root, { recursive: true, force: true });
   },
 );
+
+// Off macOS the helper needs a GUI session, and on it this entry has no
+// helper beside it: either way the channel fails as it opens.
+test("a WebKit engine whose helper cannot open goes down saying why", async () => {
+  const logs: string[] = [];
+  const link = processRenderer({
+    log: (_level, message) => void logs.push(message),
+    clock: heldClock(new Date(0)),
+    start: async () => {},
+    ended: () => {},
+    wrote: () => {},
+    launcher: {
+      launchChannel: () => {
+        throw new Error("a helper that cannot open is never launched");
+      },
+    },
+    node: [process.execPath],
+    entry: path.join(os.tmpdir(), "no-such-install", "dist", "index.mjs"),
+    cwd: os.tmpdir(),
+    heapCapMb: 512,
+    engine: "webkit",
+    panel: {
+      keyboard: () => {},
+      observed: () => {},
+      unobserved: () => {},
+      cleared: () => {},
+      reset: () => {},
+      geometry: () => {},
+      input: () => {},
+    },
+    name: DEFAULT_RENDERER_NAME,
+    boot: () => ({
+      settingsTransactions: true,
+      settingsReels: true,
+      locations: {
+        home: "/home",
+        configHome: "/config",
+        dataHome: "/data",
+        dataDirs: [],
+      },
+      region: SAMPLE_REGION,
+      memoryLimitBytes: byteCountOf(1),
+    }),
+  });
+  link.arm();
+  const why = /requires a macOS GUI session|Missing cc-candybar-window/;
+  await eventually(() => {
+    const state = link.process();
+    return state.kind === "not-running" && why.test(state.why);
+  }, "the engine down with its helper's reason");
+  link.suspend();
+});

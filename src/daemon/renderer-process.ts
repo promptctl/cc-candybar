@@ -378,7 +378,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     return { kind: "windowless", ...processLink(own, open) };
   }
   // [LAW:one-type-per-behavior] A window engine places its panels through
-  // the generation running now; a stopped one places them as it starts again.
+  // every helper it has open, and a new generation places them as it starts.
   let placed: readonly string[] = [];
   let watched: Parameters<WindowChannel["watchKeyboard"]>[0] = [];
   let observing: Parameters<WindowChannel["observe"]>[0] = [];
