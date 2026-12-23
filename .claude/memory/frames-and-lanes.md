@@ -58,7 +58,7 @@ Antigravity CLI cuts the other way: it shows every row up to its whole terminal,
 
 tmux reports a subscription's change late, so a panel trails a footer that changed height. An early read of the server closes that gap, and nothing may depend on it: a read that lands before Claude repaints finds the old rows, and the subscription still reports the new ones. It is asked for a change in the height of the answers Claude takes, never for each answer, and never by comparing an answer with the rows last read: copy mode or a scrolled transcript can hide a pane's rows for as long, so a read per answer would find them no sooner than the subscription does.
 
-A pane's owner, which decides whose bar its strip and its window show, is held while the pane's root process lives, and a shell outlives every agent run in it. So an agent that exits back to its shell keeps the pane until the next agent there proves itself, and a proof the next agent can't meet leaves the dead session's bar over the live one. People run agents behind pty wrappers, which put the agent on a terminal of its own, so the proof follows the agent's ancestry to the pane's tty instead of looking for the agent there.
+People run agents behind pty wrappers, which put the agent on a terminal of its own, so a pane's ownership proof follows the agent's ancestry to the pane's tty instead of looking for the agent there. A proof the agent can't meet leaves whichever session owned the pane before it showing over it.
 
 ## Strips
 

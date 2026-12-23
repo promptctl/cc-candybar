@@ -31,7 +31,7 @@ export function fakeProbe(): FakeProbe {
     parentOf: async (pid): Promise<ParentRead> => {
       const row = table.get(pid);
       return row === undefined
-        ? { kind: "unavailable", detail: `fake probe: no process ${pid}` }
+        ? { kind: "gone" }
         : { kind: "parent", pid: row.parent };
     },
     startTime: async (pid): Promise<StartTimeRead> => {

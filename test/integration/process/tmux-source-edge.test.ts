@@ -1,15 +1,13 @@
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { kernelFor } from "../../src/proc/kernel";
-import { privatePty } from "../helpers/private-pty";
-import { processLauncher } from "../helpers/host";
+import { kernelFor } from "../../../src/proc/kernel";
+import { privatePty } from "../../helpers/private-pty";
+import { processLauncher } from "../../helpers/host";
 import path from "node:path";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import {
-  createTmuxSourceEdges,
-  TmuxSourceAuthority,
-} from "../../src/daemon/tmux-source-authority";
-import { testDir } from "../helpers/test-end";
+import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
+import { TmuxSourceAuthority } from "../../../src/daemon/tmux-source-authority";
+import { machineSourceEdges } from "../../../src/daemon/tmux-source-edge";
+import { testDir } from "../../helpers/test-end";
 
 test("a reported process confirms only its own private pane, and a new session on the same process takes it on its next report", async () => {
   const root = testDir("candy-owner-");
@@ -55,7 +53,7 @@ test("a reported process confirms only its own private pane, and a new session o
   const kernel = kernelFor(path.resolve("dist/index.mjs"));
   const launch = jest.fn(processLauncher.launch);
   const authority = new TmuxSourceAuthority({
-    ...createTmuxSourceEdges({ clock: processLauncher.clock, launch }, kernel),
+    ...machineSourceEdges({ clock: processLauncher.clock, launch }, kernel),
     confirmed,
     log: () => {},
   });
@@ -136,7 +134,7 @@ test("an agent a pty wrapper shows from a terminal of its own confirms the pane 
   };
   const sid = sessionIdOf("wrapped");
   const authority = new TmuxSourceAuthority({
-    ...createTmuxSourceEdges(
+    ...machineSourceEdges(
       processLauncher,
       kernelFor(path.resolve("dist/index.mjs")),
     ),

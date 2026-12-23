@@ -24,8 +24,16 @@ export interface SourceClaim {
   readonly pid: number;
 }
 
+// A confirmed proof names the claimed process that stood, and the pane's
+// foreground process it stood through: itself, or the pty wrapper that shows
+// it.
 export type SourceProof =
-  | { readonly kind: "confirmed"; readonly sid: SessionId }
+  | {
+      readonly kind: "confirmed";
+      readonly sid: SessionId;
+      readonly pid: number;
+      readonly through: number;
+    }
   | { readonly kind: "unknown"; readonly reason: string };
 
 export interface SourceEdges {
@@ -186,7 +194,8 @@ export class TmuxSourceAuthority {
     held.located = fact !== undefined;
     const pane = fact?.process ?? null;
     if (pane !== null && sameTerminalProcess(held.physical, pane)) return;
-    if (!sameTerminalProcess(held.owner, pane)) this.clearOwner(held);
+    if (!sameTerminalProcess(held.owner, pane))
+      this.clearOwner(held, "the pane runs another process");
     held.physical = pane;
     this.refresh(held);
   }
@@ -234,11 +243,15 @@ export class TmuxSourceAuthority {
           held.reason = proof.reason;
         } else {
           const was = held.owner;
-          if (!was || was.sid !== proof.sid) {
-            if (was && was.sid !== proof.sid)
+          if (was?.sid !== proof.sid) {
+            if (was)
               for (const [key, claim] of held.claims)
                 if (claim.sid === was.sid) held.claims.delete(key);
-            this.elect(held, { sid: proof.sid, ...held.physical });
+            this.elect(
+              held,
+              { sid: proof.sid, ...held.physical },
+              `process ${proof.pid} stands in the pane through process ${proof.through}`,
+            );
           }
           held.reason = null;
         }
@@ -249,21 +262,22 @@ export class TmuxSourceAuthority {
     }
   }
 
-  private clearOwner(held: Held): void {
-    if (held.owner !== null) this.elect(held, null);
+  private clearOwner(held: Held, why: string): void {
+    if (held.owner !== null) this.elect(held, null, why);
   }
 
   // [LAW:single-enforcer] Every change of a pane's owner, which decides whose
   // bar the pane and its window show.
-  // [LAW:nothing-unseen] Each one is logged, with the owner it replaced.
-  private elect(held: Held, owner: Held["owner"]): void {
+  // [LAW:nothing-unseen] Each one is logged, with the owner it replaced and
+  // why.
+  private elect(held: Held, owner: Held["owner"], why: string): void {
     const was = held.owner?.sid;
     held.owner = owner;
     this.deps.log(
       "info",
       `source ${describe(held.source)}: owner ${
         owner ? `sid=${JSON.stringify(owner.sid)}` : "none"
-      } was=${was ? JSON.stringify(was) : "none"}`,
+      } was=${was ? JSON.stringify(was) : "none"}: ${why}`,
     );
     this.deps.confirmed(held.source, owner?.sid ?? null);
   }
@@ -277,7 +291,7 @@ export class TmuxSourceAuthority {
       const named = [...held.claims].filter(([, claim]) => sids.has(claim.sid));
       for (const [key] of named) held.claims.delete(key);
       const owned = held.owner !== null && sids.has(held.owner.sid);
-      if (owned) this.clearOwner(held);
+      if (owned) this.clearOwner(held, "its agent ended");
       if (owned || named.length > 0) this.refresh(held);
     }
   }
@@ -290,7 +304,7 @@ export class TmuxSourceAuthority {
     held.version++;
     held.physical = null;
     held.claims.clear();
-    this.clearOwner(held);
+    this.clearOwner(held, "the pane is released");
   }
 
   close(): void {

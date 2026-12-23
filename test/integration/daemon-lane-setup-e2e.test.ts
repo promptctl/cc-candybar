@@ -178,7 +178,12 @@ describe("tmux panes follow effective display settings", () => {
             (c) => c.sid === s.session && c.pid === s.root,
           );
           return confirmed
-            ? { kind: "confirmed", sid: sessionIdOf(s.session) }
+            ? {
+                kind: "confirmed",
+                sid: sessionIdOf(s.session),
+                pid: s.root,
+                through: s.root,
+              }
             : {
                 kind: "unknown",
                 reason: "fixture pane holds another session",

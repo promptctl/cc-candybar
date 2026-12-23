@@ -17,6 +17,7 @@ import {
   type ProcessProbe,
   type StartTimeRead,
 } from "../proc/process-fingerprint.js";
+import { firstAncestor } from "../proc/ancestry.js";
 import type { Timekeeper } from "../time.js";
 import { eventLine } from "../utils/logfmt.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -628,28 +629,24 @@ const UNSEEN_DESCENT: Readonly<
   unread: "launch cannot tell its agent",
 };
 
-// [LAW:dataflow-not-control-flow] exception: which parent is read next
-// depends on the last read. The walk ends at the ancestor, at the machine's
-// first process or a pid seen twice, or at a parent that cannot be read.
+// A process runs under a launch when the walk up its parents meets the
+// launch's process. One that has ended can no longer tell.
 async function runsUnder(
   pid: number,
   ancestor: number,
   probe: Pick<ProcessProbe, "parentOf">,
 ): Promise<Descent> {
-  const seen = new Set<number>();
-  for (let at = pid; at !== ancestor; ) {
-    if (at <= 1 || seen.has(at))
-      return { kind: "elsewhere", why: `its parents never reach ${ancestor}` };
-    seen.add(at);
-    const read = await probe.parentOf(at);
-    if (read.kind === "unavailable")
-      return {
-        kind: "unread",
-        why: `process ${at}'s parent cannot be read: ${read.detail}`,
+  const walk = await firstAncestor(
+    pid,
+    (at) => at === ancestor,
+    probe.parentOf,
+  );
+  return walk.kind === "found"
+    ? { kind: "under" }
+    : {
+        kind: walk.kind === "elsewhere" ? "elsewhere" : "unread",
+        why: walk.why,
       };
-    at = read.pid;
-  }
-  return { kind: "under" };
 }
 
 const startOf = (read: StartTimeRead): string | null =>

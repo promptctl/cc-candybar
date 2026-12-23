@@ -87,9 +87,11 @@ function startTimeCommand(pid: number): LaunchOpts {
   };
 }
 
-// The parent of a process, unavailable for an ended or unreadable pid.
+// The parent of a process; gone for a process that has ended; unavailable
+// for one whose record cannot be read, which may still be running.
 export type ParentRead =
   | { kind: "parent"; pid: number }
+  | { kind: "gone" }
   | { kind: "unavailable"; detail: string };
 
 function parentCommand(pid: number): LaunchOpts {
@@ -144,6 +146,23 @@ export interface ProcessProbe {
   startTime(pid: number): Promise<StartTimeRead>;
   parentOf(pid: number): Promise<ParentRead>;
 }
+
+// [LAW:single-enforcer] A process has ended when the kernel has no process
+// by its pid. A read that failed any other way says nothing of whether it
+// runs: it may belong to another user, or its record may be refused.
+function ended(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
+
+// A parent read that failed names the process gone only once the kernel says
+// it has ended.
+const settled = (pid: number, read: ParentRead): ParentRead =>
+  read.kind === "unavailable" && ended(pid) ? { kind: "gone" } : read;
 
 function processAlive(pid: number): boolean {
   try {
@@ -225,7 +244,7 @@ export function systemProbe(
         try {
           return { kind: "parent", pid: (await kernel.info(pid)).parent };
         } catch (error) {
-          return { kind: "unavailable", detail: String(error) };
+          return settled(pid, { kind: "unavailable", detail: String(error) });
         }
       },
     };
@@ -234,7 +253,7 @@ export function systemProbe(
     startTime: async (pid) =>
       startTimeOf(await launcher.launch(startTimeCommand(pid))),
     parentOf: async (pid) =>
-      parentOf(await launcher.launch(parentCommand(pid))),
+      settled(pid, parentOf(await launcher.launch(parentCommand(pid)))),
   };
 }
 
