@@ -17,12 +17,17 @@ export interface Tether {
 }
 
 // [LAW:one-source-of-truth] Rapier's userForce() omits joint forces. Bound
-// each spring's pull along the line of its ends, including the turn it
-// gives a corner, with the constants Rapier solves.
+// each spring's pull over the whole candidate step, with the constants
+// Rapier solves. The ends move apart or together at most at their relative
+// speed, spin included, so the stretch can grow by that drift whether or
+// not the spring is damped. Where the ends can meet within the step, a
+// compressed spring has no direction to project on, so its whole pull
+// counts along both axes. A lever arm turns the body by at most the pull.
 export function tetherAcceleration(
   body: RigidBody,
   radius: number,
   tethers: Iterable<Tether>,
+  seconds: number,
 ): Acceleration {
   let ax = 0,
     ay = 0,
@@ -48,18 +53,16 @@ export function tetherAcceleration(
     const dx = target.x - anchor.x,
       dy = target.y - anchor.y;
     const distance = Math.hypot(dx, dy);
-    if (!distance) continue;
-    const closing = dx * (v.x - velocity.x) + dy * (v.y - velocity.y);
+    const closing = Math.hypot(v.x - velocity.x, v.y - velocity.y);
+    const drift = closing * seconds;
     const pull =
-      stiffness * Math.abs(distance - length) +
-      (damping * Math.abs(closing)) / distance;
+      stiffness * (Math.abs(distance - length) + drift) + damping * closing;
+    if (!pull) continue;
     // A pull along a face cannot close a gap perpendicular to it.
-    ax += (Math.abs(dx) / distance) * pull;
-    ay += (Math.abs(dy) / distance) * pull;
-    turn +=
-      (Math.abs((anchor.x - centre.x) * dy - (anchor.y - centre.y) * dx) /
-        distance) *
-      pull;
+    const apart = distance - drift;
+    ax += apart > 0 ? Math.min(1, (Math.abs(dx) + drift) / apart) * pull : pull;
+    ay += apart > 0 ? Math.min(1, (Math.abs(dy) + drift) / apart) * pull : pull;
+    turn += Math.hypot(anchor.x - centre.x, anchor.y - centre.y) * pull;
   }
   const mass = body.mass();
   return {

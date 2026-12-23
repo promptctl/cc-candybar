@@ -472,3 +472,56 @@ test("a restored checkpoint continues both connections exactly", () => {
   control.configure(3250, resolve([base, A]));
   expect(restored.sample(5400, "explicit").observation).toEqual(control.sample(3400, "explicit").observation);
 });
+
+// [LAW:behavior-not-structure] Contact prediction bounds how far a spring can
+// carry a face over the whole step, so the impact resolves inside the tick
+// it happens in: a real contact, a real impulse and motion that respects it.
+describe("a spring's load reaches a wall within one tick", () => {
+  type Part = "hook" | "tag" | "wall";
+  const tick = 1000 / 120;
+  const surface = { friction: 0, restitution: 0 };
+  // Rapier allows a contact 0.001 of its 0.08 m length unit, 0.08 px.
+  const allowed = 0.1;
+  function strike(wall: Bounds, hookFrom: Bounds, hookTo: Bounds, damping: number) {
+    const world = new Dynamics<Part>();
+    atTestEnd("the motion solver", () => world.dispose());
+    world.configure(0, resolve([[
+      hold("hook", { speed: 1 }), free("tag"), solid("tag", surface), solid("wall", surface),
+      spring<Part>({ key: "hook", at: centre }, { key: "tag", at: centre }, { stiffness: 2, damping, length: 0.03 }),
+    ]]));
+    world.fit(0, fit<Part>({ hook: hookFrom, tag: box(0, 0, 20, 20), wall }));
+    if (hookTo !== hookFrom) world.fit(0, fit<Part>({ hook: hookTo, tag: box(0, 0, 20, 20), wall }));
+    const first = world.sample(tick, "explicit").observation;
+    return { ...first, later: world.sample(4 * tick, "explicit").observation };
+  }
+  test("a spring compressed to zero length", () => {
+    const hook = box(0, 0, 20, 20);
+    const { contacts, pieces, later } = strike(box(-40, 21, 100, 1), hook, hook, 0.05);
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts[0]!.time).toBeLessThan(tick / 1000);
+    expect(contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+    // The tag's lower face stops at the wall's upper face in that tick.
+    const tag = pieces.find(p => p.key === "tag")!;
+    expect(tag.centre[1] * 1000 + 10).toBeLessThan(21 + allowed);
+    expect(tag.velocity[1]).toBeLessThan(0.05);
+    // The compressed spring keeps pressing, and the wall keeps holding.
+    const held = later.pieces.find(p => p.key === "tag")!;
+    expect(held.centre[1] * 1000 + 10).toBeLessThan(22);
+    expect(held.velocity[1]).toBeLessThan(0.05);
+    expect(later.contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+  });
+  test("a moving endpoint with no damping", () => {
+    const { contacts, pieces, later } = strike(box(20.5, -40, 1, 100), box(30, 0, 20, 20), box(130, 0, 20, 20), 0);
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts[0]!.time).toBeLessThan(tick / 1000);
+    expect(contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+    const tag = pieces.find(p => p.key === "tag")!;
+    expect(tag.centre[0] * 1000 + 10).toBeLessThan(20.5 + allowed);
+    expect(tag.velocity[0]).toBeLessThan(0.05);
+    // The wall holds the tag back while the hook pulls on past it.
+    const held = later.pieces.find(p => p.key === "tag")!;
+    expect(held.centre[0] * 1000 + 10).toBeLessThan(21.5);
+    expect(held.velocity[0]).toBeLessThan(0.05);
+    expect(later.contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+  });
+});

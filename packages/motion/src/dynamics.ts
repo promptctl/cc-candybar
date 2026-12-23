@@ -471,12 +471,14 @@ class Portion {
 
   // [LAW:locality-or-seam] Every joint on this body adds its bound here:
   // the pointer's grips and each connection to other material.
-  jointAcceleration() {
+  jointAcceleration(seconds: number) {
     const links = Array.from(this.links, (link) => link.tether(this));
-    return tetherAcceleration(this.body, this.radius, [
-      ...this.grips.tethers(),
-      ...links,
-    ]);
+    return tetherAcceleration(
+      this.body,
+      this.radius,
+      [...this.grips.tethers(), ...links],
+      seconds,
+    );
   }
 
   /** A joint bears this body, so it may rest wherever its loads balance. */

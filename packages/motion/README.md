@@ -294,9 +294,9 @@ export function hangTag(w: Setup<"hook" | "tag">) {
 }
 ```
 
-Give each connection its own `use` or `select` so that it can be added, removed and undone alone. Its two points identify it. Choosing an equal spring again changes nothing, and two springs between the same points conflict. Stiffness and damping accept live readings like other settings. A moving pin carries its end.
+Each `use` or `select` owns the springs it chooses, so each can be added, removed and undone alone. Within one owner a spring's two points identify it, in either order. Choosing an equal spring again changes nothing, and one group cannot name the same two points twice. Separate owners may join the same two points, and each of their springs acts. A change to a spring's stiffness, damping or length changes only that owner's spring, from that instant. Stiffness and damping accept live readings like other settings. A moving pin carries its end, and moving a fixed control wakes whatever hangs from it.
 
-While either control awaits its first fit or coasts after removal, the connection is suspended. It acts again when both are back. A point that misses the material refuses the change. A full material replacement keeps the connection on the new material. Undo refuses to replay a connection when the material at either end differs from when it was made.
+While either control awaits its first fit or coasts after removal, the connection is suspended. A refit that leaves no material under an installed point suspends that connection alone. It acts again once both points are back on material. A new spring whose point misses measured material refuses the change, and the world keeps its previous rules and grips. A full material replacement keeps the connection on the new material. Undo and Redo throw `HistoryConflict` rather than replay an input that would bind a spring to other material or another piece, or lose its joint. When that input was a live `use`, a selector's choice or a layout fit, the conflict's `dependent` is `null`.
 
 ## Refit a strip and inspect it at a second scale
 

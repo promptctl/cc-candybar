@@ -39,7 +39,8 @@ export interface Acceleration {
 // contact prediction never learns what any one joint is.
 interface MovingSurface {
   readonly radius: number;
-  jointAcceleration(): Acceleration;
+  /** What its joints can add over the next `seconds` of travel. */
+  jointAcceleration(seconds: number): Acceleration;
 }
 
 interface Site<K> extends ContactSite<K> {
@@ -118,7 +119,7 @@ function support<K>(
 // Nothing extends either surface or authorizes an impulse across a gap.
 const resolution = 5e-7;
 
-function sweep<K>(site: Site<K>, gravity: number) {
+function sweep<K>(site: Site<K>, gravity: number, seconds: number) {
   const { body, surface } = site;
   // The centroid can shift when a transfer changes the solver's mass
   // distribution without replacing the contact collider.
@@ -129,7 +130,7 @@ function sweep<K>(site: Site<K>, gravity: number) {
   const ax = moving ? force.x / body.mass() : 0;
   const ay = moving ? force.y / body.mass() + gravity * body.gravityScale() : 0;
   const spin = Math.abs(body.angvel()) * radius;
-  const joints = moving ? surface.jointAcceleration() : still;
+  const joints = moving ? surface.jointAcceleration(seconds) : still;
   const extra = moving
     ? joints.turn +
       (Math.abs(body.userTorque()) * radius) / body.principalInertia()
@@ -145,7 +146,9 @@ function interval<K>(
   seconds: number,
 ) {
   let limit = seconds;
-  const bodies = Array.from(sites.values(), (site) => sweep(site, gravity));
+  const bodies = Array.from(sites.values(), (site) =>
+    sweep(site, gravity, seconds),
+  );
   for (const [index, a] of bodies.entries()) {
     for (let j = index + 1; j < bodies.length; j++) {
       const b = bodies[j]!;
