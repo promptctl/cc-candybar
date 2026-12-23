@@ -1,3 +1,9 @@
+## [1.333.0](https://github.com/promptctl/cc-candybar/compare/v1.332.0...v1.333.0) (2026-12-23)
+
+### Features
+
+* **motion:** rehearse a release with independent RichJS and React histories ([#1263](https://github.com/promptctl/cc-candybar/issues/1263)) ([78131ca](https://github.com/promptctl/cc-candybar/commit/78131ca7e108acd6186500810a971cdd854e0340))
+
 ## [1.332.0](https://github.com/promptctl/cc-candybar/compare/v1.331.0...v1.332.0) (2026-12-23)
 
 ### Features
