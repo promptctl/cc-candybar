@@ -36,7 +36,6 @@ interface Selector<K> {
 type Group<K> = Installation | Selector<K>;
 
 export interface Roster<K> {
-  readonly bindings: symbol;
   readonly samples: Samples;
   readonly installed: ReadonlyMap<Group<K>, ReadonlyArray<Rule<K>>>;
   readonly claims: ReturnType<typeof resolve<K>>;
@@ -83,7 +82,6 @@ interface Subscription {
 function roster<K>(
   installed: Roster<K>["installed"],
   read: ReadSample,
-  bindings = Symbol("motion bindings"),
 ): Roster<K> {
   const samples = new Map<Source, Sample>();
   function take(source: Source) {
@@ -96,7 +94,7 @@ function roster<K>(
   const claims = resolve(installed.values(), (input, path) =>
     typeof input === "number" ? input : take(input.source).setting(input, path),
   );
-  return { installed, claims, bindings, samples };
+  return { installed, claims, samples };
 }
 
 // [LAW:effects-at-boundaries] Replaying a replacement resolves ownership
@@ -119,7 +117,7 @@ export function replaceRules<K>(
     replaced.add(installation);
     next.set(installation, rules);
   }
-  return roster(next, read, base.bindings);
+  return roster(next, read);
 }
 
 // [LAW:decomposition] A group owns its choice of rules. The world owns

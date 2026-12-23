@@ -39,7 +39,9 @@ import {
   type Transfer,
 } from "./values.js";
 
-const gravity = 9.81;
+// Contact prediction and Rapier must see the same gravity before and
+// after the native world passes through a float32 snapshot.
+const gravity = Math.fround(9.81);
 const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
 const dt = 1 / 120;
@@ -97,7 +99,7 @@ class Portion {
   private pivot: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
-  private radius = 0;
+  radius = 0;
   private solid?: Solid;
   private pin?: Pin;
   constructor(
@@ -265,16 +267,7 @@ class Portion {
     }
     this.solid?.remove();
     this.solid =
-      surface &&
-      solids.add(
-        key,
-        this.body,
-        this.shape,
-        bounds,
-        this.radius,
-        this.grips,
-        surface,
-      );
+      surface && solids.add(key, this.body, this.shape, bounds, this, surface);
   }
 
   get interval() {
@@ -559,7 +552,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       : this.solver.createRigidBody(RigidBodyDesc.fixed());
   }
 
-  capture(): Snapshot<K, S> {
+  capture(at = this.lastMs): Snapshot<K, S> {
     // [LAW:decomposition] Rapier saves the interacting bodies and their
     // constraints. Keep only values and handles to reconnect Motion to them.
     const entries = new Map<K, Entry<S, SavedPortion>>();
@@ -582,18 +575,21 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const { drives, grabs, materials, solids } = this.claims;
     const { lastMs, remainder, untilTick, simulated, omitted, pauses } = this;
     return Object.freeze({
-      open(now = lastMs) {
+      open(now = at) {
         const next = new Dynamics<K, S>(saved);
         try {
           next.claims = { drives, grabs, materials, solids };
-          next.lastMs = now;
+          // Saving between display turns leaves the whole unsampled
+          // interval under one catch-up limit, even after a long restore.
+          const offset = now - at;
+          next.lastMs = lastMs + offset;
           next.remainder = remainder;
           next.untilTick = untilTick;
           next.simulated = simulated;
           next.omitted = omitted;
           next.pauses = pauses;
           for (const [key, entry] of entries)
-            next.reconnect(key, entry, now - lastMs);
+            next.reconnect(key, entry, offset);
           return next;
         } catch (error) {
           next.dispose();
@@ -858,6 +854,33 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // moving recipient. Both sides of replay observe the same instant.
     if (entry?.status === "retiring" && entry.expires <= now) return;
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
+  }
+
+  // [LAW:one-source-of-truth] The saved material sets the geometry. The
+  // live host supplies the current ink and stacking order. This is neither
+  // a physical input nor a display turn, so leave unsampled time intact.
+  reconcile({ members }: MaterialFit<K, S>) {
+    const next = new Map<K, Entry<S>>();
+    for (const [key, entry] of this.entries)
+      if (entry.status === "retiring") next.set(key, entry);
+    if (next.size + members.size !== this.entries.size)
+      throw new MotionError("Checkpoint requires the original layout");
+    for (const [key, member] of members) {
+      const entry = this.entries.get(key);
+      if (
+        member.status === "clipped" &&
+        (entry?.status === "clipped" || entry?.status === "unmeasured")
+      )
+        next.set(key, entry);
+      else if (
+        member.status === "fitted" &&
+        entry?.status === "fitted" &&
+        refit(entry.sheet, member.sheet) === "ink"
+      )
+        next.set(key, { ...entry, sheet: member.sheet });
+      else throw new MotionError(`Checkpoint layout differs at ${key}`);
+    }
+    this.entries = next;
   }
 
   // [LAW:no-ambient-temporal-coupling] Build the next set before changing

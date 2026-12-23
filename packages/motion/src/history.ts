@@ -10,7 +10,7 @@ import {
   type Editor,
   type Recording,
 } from "./edit.js";
-import { refit, type MaterialFit } from "./geometry.js";
+import type { MaterialFit } from "./geometry.js";
 import {
   replaceRules,
   type ReadSample,
@@ -73,21 +73,6 @@ interface Entry<K> {
   readonly at: number;
 }
 
-function matches<K>(a: Layout<K>, b: Layout<K>) {
-  if (a.members.size !== b.members.size) return false;
-  for (const [key, prior] of a.members) {
-    const next = b.members.get(key);
-    if (prior.status !== next?.status) return false;
-    if (
-      prior.status === "fitted" &&
-      next.status === "fitted" &&
-      refit(prior.sheet, next.sheet) !== "ink"
-    )
-      return false;
-  }
-  return true;
-}
-
 // [LAW:effects-at-boundaries] Only physical facts enter the private solver.
 // Reuse the accepted group choices. Do not resample a selector, send a
 // broadcast to peer worlds, or restore an old binding to an action.
@@ -95,7 +80,7 @@ export function history<K extends string>(
   host: Host<K>,
   rules: ReturnType<typeof groups<K>>,
 ) {
-  let saved = new WeakMap<Checkpoint<K>, State<K> & { layout: Layout<K> }>();
+  let saved = new WeakMap<Checkpoint<K>, State<K>>();
   let log:
     | { window: number; entries: Array<Entry<K>>; held: Map<Edit, number> }
     | undefined;
@@ -387,19 +372,10 @@ export function history<K extends string>(
       return id;
     },
     checkpoint() {
-      const { members, kind } = host.layout();
-      const physics = host.update((now) => {
-        const copy = host.live().capture().open();
-        try {
-          copy.elapse(now);
-          return copy.capture();
-        } finally {
-          copy.dispose();
-        }
-      });
+      host.layout();
+      const physics = host.update((now) => host.live().capture(now));
       const handle = checkpointHandle<K>((item) => saved.delete(item));
       saved.set(handle, {
-        layout: { members, kind },
         physics,
         rules: rules.current(),
       });
@@ -410,18 +386,19 @@ export function history<K extends string>(
       const state = saved.get(checkpoint);
       if (!state)
         throw new MotionError("Checkpoint disposed or owned by another world");
+      // A reading may have returned to its saved value. The subscription
+      // stage checks values. Only the actual installed owners can resume.
+      const { installed } = rules.current();
       if (
-        state.rules.bindings !== rules.current().bindings ||
-        !matches(state.layout, current)
+        state.rules.installed.size !== installed.size ||
+        [...installed.keys()].some((owner) => !state.rules.installed.has(owner))
       )
-        throw new MotionError(
-          "Checkpoint requires its original bindings and layout",
-        );
+        throw new MotionError("Checkpoint requires its original installations");
       host.update((now) =>
         attempt(
           state,
           (physical, base) => {
-            physical.fit(now, { kind: "refit", members: current.members });
+            physical.reconcile(current);
             return { rules: base, accept: reset };
           },
           now,
