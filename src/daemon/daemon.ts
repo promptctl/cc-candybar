@@ -1343,6 +1343,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
   >();
   const aggregate = (ready?: SessionId): void => {
+    // [LAW:single-enforcer] Views close one renderer at a time after their
+    // consumers close. Never republish the remaining views into that teardown.
+    if (cancelling()) return;
     const sources: Record<SessionId, Subscriptions["sources"][SessionId]> = {};
     const lanes: Record<SessionId, Subscriptions["lanes"][SessionId]> = {};
     const surfaces: typeof lanes = {};
@@ -1352,10 +1355,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     for (const [name, subscription] of declared) {
       for (const folder of subscription.managedFolders) folders.add(folder);
       for (const [id, values] of Object.entries(subscription.sources)) {
-        if (routes.get(id as SessionId)?.name !== name) continue;
+        const sid = id as SessionId;
+        if (routes.get(sid)?.name !== name) continue;
+        // The first poll selects a route before checkout yields a request.
+        // Keep restored demand for the replay after its first context.
+        if (warmRoutes.has(sid) && !collector.currentSession(sid)) continue;
         // [LAW:single-enforcer] A source read uses this renderer's admitted
         // folders. Another renderer holding the same path confers no access.
-        sources[id as SessionId] = values.filter(
+        sources[sid] = values.filter(
           (source) =>
             source.kind !== "plugin" ||
             subscription.managedFolders.has(source.folder),

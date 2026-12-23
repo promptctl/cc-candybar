@@ -30,6 +30,10 @@ import { effectsUrl, VERB_SET_STATE, VERB_SLASH } from "../../src/click/wire";
 import type { RenderOrigin } from "../../src/config-hint";
 import type { DaemonInputs, ServedDaemon } from "../../src/daemon/daemon";
 import { inProcessRenderer } from "../../src/in-process-renderer";
+import { asyncCheckoutFiles } from "../../src/utils/git-root";
+import { heardRequest } from "../helpers/click";
+import { worldStateOf } from "../helpers/main-renderer";
+import { testAnswer } from "../helpers/test-end";
 import {
   processPort,
   type RendererPort,
@@ -371,6 +375,78 @@ describe("the daemon is a value", () => {
     await expect((await closing).settled).resolves.toEqual({ unreaped: [] });
   });
 
+  test("a restored session takes its new environment after another poll passes its checkout read", async () => {
+    writeConfig(`{
+      variables: { label: { kind: "env", name: "BAR_LABEL" } },
+      segments: { mark: { template: "{{ .label }}" } },
+      root: { h: ["mark"] },
+    }`);
+    const slow = mkdtempSync(path.join(projectDir, "waiting-"));
+    const session = sessionIdOf("restored");
+    const request = {
+      ...renderRequest(session),
+      hookData: hookData(session, slow),
+      cwd: slow,
+      ...keyedEnvironment(plainEnvironment({ BAR_LABEL: "new value" })),
+    };
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const local = inProcessRenderer();
+    const { daemon, daemonLog, paths } = prepareDaemon({
+      host: hostNow(),
+      paths: daemonPaths(hostNow()),
+      renderer: (prepared) => ({
+        start(own) {
+          const link = local(prepared).start(own);
+          // Like the process adapter, put the restore ahead of the stats barrier.
+          return { ...link, arm: () => own.clock.detach("restore", own.start) };
+        },
+      }),
+      checkoutFiles: {
+        ...asyncCheckoutFiles,
+        async realpath(file) {
+          if (file === slow) {
+            entered.resolve();
+            await release.promise;
+          }
+          return asyncCheckoutFiles.realpath(file);
+        },
+      },
+    });
+    openLogs.push(daemonLog);
+    try {
+      await daemon.warm([
+        {
+          bundle: DEFAULT_RENDERER_NAME,
+          reported: bundleAt(root).path,
+          engine: "node",
+          live: {
+            context: heardRequest(session, slow, { args: request.args }),
+            worldState: worldStateOf(session),
+          },
+        },
+      ]);
+      const running = daemon.serve();
+      const first = frameOf(running, request);
+      try {
+        await testAnswer(entered.promise, "the restored session's checkout");
+        await frameOf(running, renderRequest("other"));
+      } finally {
+        release.resolve();
+      }
+      expect(textOf(await first)).toContain("new value");
+      await daemonLog.drained();
+      expect(readFileSync(paths.log, "utf8")).not.toContain(
+        'subscriptions name session "restored"',
+      );
+    } finally {
+      release.resolve();
+      await (
+        await daemon.close()
+      ).settled;
+    }
+  });
+
   test("shutdown closes a primary still booting without requesting its journal or views", async () => {
     const renderer = waitingRenderer(DEFAULT_RENDERER_NAME);
     const daemon = construct({ renderer: renderer.port });
@@ -586,6 +662,7 @@ describe("the daemon is a value", () => {
     }
     await Promise.all(openLogs.map((log) => log.drained()));
     const log = readFileSync(daemonPaths(hostNow()).log, "utf8");
+    expect(log).not.toContain('subscriptions name session "worktree-drains"');
     expect(log).toMatch(
       /\[info\] render .*sid=render-during-drain .*outcome=closing/,
     );

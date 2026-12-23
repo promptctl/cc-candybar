@@ -121,6 +121,34 @@ const line = (value: object) => JSON.stringify(value) + "\n";
   },
 );
 
+(process.platform === "darwin" ? test : test.skip).each([
+  { stop: true, reason: "Renderer control closed", ok: true },
+  { stop: false, reason: "Renderer control closed", ok: false },
+  { stop: true, reason: "Renderer socket closed", ok: false },
+  { stop: true, reason: null, ok: false },
+])(
+  "older helper exit 1 after stop=$stop and $reason resolves with ok=$ok",
+  async ({ stop, reason, ok }) => {
+    const f = fixture();
+    try {
+      const opts = await f.launched;
+      if (stop) f.channel.end();
+      if (reason) opts.heard.stdout(line({ kind: "unavailable", reason }));
+      f.ended.resolve({
+        ok: false,
+        reason: "non-zero",
+        exitCode: 1,
+        signal: null,
+        stdout: "",
+        stderr: "",
+      });
+      expect((await f.channel.ended).ok).toBe(ok);
+    } finally {
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
 (process.platform === "darwin" ? test.skip : test)(
   "off macOS the channel ends as a failed launch",
   async () => {

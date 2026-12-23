@@ -86,6 +86,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     retries.clear();
   }
   let why: LaunchResult | undefined;
+  let legacyControlClosed = false;
 
   function finish(result: LaunchResult) {
     if (finished) return;
@@ -100,15 +101,27 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     };
     if (server?.listening) server.close(remove);
     else remove();
-    resolve(why ?? result);
+    // [LAW:single-enforcer] A named bundle can still use a helper that
+    // acknowledges control EOF with unavailable and exit 1. Keep the actual
+    // exit code, accepting only that pair on a graceful stop we requested.
+    if (
+      legacyControlClosed &&
+      !terminate.signal.aborted &&
+      !result.ok &&
+      result.reason === "non-zero" &&
+      result.exitCode === 1
+    ) {
+      const { stdout, stderr, exitCode } = result;
+      resolve({ ok: true, stdout, stderr, exitCode });
+    } else resolve(why ?? result);
   }
   function stop() {
     closing = true;
     cancelRetries();
-    // The EOF retires this generation's panels and owner. The supervisor's
-    // launch signal also reaches a peer that will not respond to its stdin.
+    // [LAW:no-ambient-temporal-coupling] Control EOF asks the owner to
+    // retire. Keep the renderer socket open until finish so a disconnect
+    // cannot race that request and report a transport failure.
     peer?.end();
-    connection?.end();
     if (!peer) finish(failure("renderer stopped before attachment"));
   }
   function abort() {
@@ -169,6 +182,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
         "WebKit control event",
       );
       if (event.kind === "unavailable") {
+        if (closing)
+          legacyControlClosed = event.reason === "Renderer control closed";
         fail(event.reason);
         return;
       }

@@ -300,7 +300,14 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                     }
                     consumed.wait()
                 }
-                DispatchQueue.main.async { self.fail("Renderer control closed") }
+                // Only a complete control stream reaches EOF here. An earlier
+                // failure owns the exit while its diagnostic drains.
+                DispatchQueue.main.async {
+                    guard !self.ending else { return }
+                    self.ending = true
+                    for panel in self.panels.values { panel.close() }
+                    exit(EXIT_SUCCESS)
+                }
             } catch { DispatchQueue.main.async { self.fail(error.localizedDescription) } }
         }
     }
