@@ -4,15 +4,22 @@
     {
       "version": "pr-1268",
       "ref": "refs/pull/1268/merge",
-      "sha": "0af53f60afa7e51ea09b5b152ca60b1b4853dd6e",
-      "timestamp": "2026-12-23T03:42:36.583Z",
+      "sha": "9d20dc8397334e3239190505e815dba94a33341a",
+      "timestamp": "2026-12-23T03:56:08.034Z",
       "commits": [
         {
-          "sha": "0af53f60afa7e51ea09b5b152ca60b1b4853dd6e",
+          "sha": "9d20dc8397334e3239190505e815dba94a33341a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:40:33-07:00",
-          "message": "Merge e61934c825826e80c6006afeb81614356f3e686d into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
+          "timestamp": "2026-12-23T03:54:18Z",
+          "message": "Merge 5abed5c903b5f2d46649b48603827fb46273565b into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
+        },
+        {
+          "sha": "5abed5c903b5f2d46649b48603827fb46273565b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T20:54:07-07:00",
+          "message": "fix(tmux): log which bars say a server is lost, and prove the warning clears\n"
         },
         {
           "sha": "e61934c825826e80c6006afeb81614356f3e686d",
