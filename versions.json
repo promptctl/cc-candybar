@@ -4,15 +4,22 @@
     {
       "version": "pr-1274",
       "ref": "refs/pull/1274/merge",
-      "sha": "8e597605ed1efc93fe60dc4bd26bd5a07455ba36",
-      "timestamp": "2026-12-23T13:30:12.887Z",
+      "sha": "6f9615e821da9b8b5b7668127c7a1fd11021aad7",
+      "timestamp": "2026-12-23T13:51:52.520Z",
       "commits": [
         {
-          "sha": "8e597605ed1efc93fe60dc4bd26bd5a07455ba36",
+          "sha": "6f9615e821da9b8b5b7668127c7a1fd11021aad7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T06:28:11-07:00",
-          "message": "Merge 123757321361df9b77613d802e74a1e369312a9f into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+          "timestamp": "2026-12-23T13:49:44Z",
+          "message": "Merge 019cb3c758ad307a2e028bd6e59007f7e8abeb53 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+        },
+        {
+          "sha": "019cb3c758ad307a2e028bd6e59007f7e8abeb53",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T06:49:34-07:00",
+          "message": "fix(window): every renderer's attachment end restarts the session's panel\n\nReview pass 1 on the measured-height fix found the height was still a\nper-session copy that each attachment end had to remember to delete. The\ndisplay binding keeps one live attachment per session, so any renderer's\nattach or detach ends what the session's panel measured and presented.\n\n- The daemon's reset port runs the followers' reset for every renderer.\n  PanelHandoffs.lost takes the renderer and ends a switch only when its\n  owner's panel is lost, so the port has no ownership branch.\n- The attachment-matched endMeasurement and the attachment argument on\n  PanelPorts.reset are gone; the followers' reset deletes the height as\n  before.\n- declare() no longer deletes a height: the attachment's end does, and a\n  live attachment's height is never re-sent.\n- The channel logs each attach and detach request.\n- Tests: the handoff late-events case uses rig() and one press helper; a\n  case shows a non-owner's lost panel leaves the switch; the duplicate\n  followers case is gone; the wheel has its own runner helper.\n"
         },
         {
           "sha": "123757321361df9b77613d802e74a1e369312a9f",
