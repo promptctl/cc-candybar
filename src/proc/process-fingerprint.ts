@@ -87,9 +87,11 @@ function startTimeCommand(pid: number): LaunchOpts {
   };
 }
 
-// The parent of a process, unavailable for an ended or unreadable pid.
+// The parent of a process; gone for a process that has ended; unavailable
+// for one whose record cannot be read, which may still be running.
 export type ParentRead =
   | { kind: "parent"; pid: number }
+  | { kind: "gone" }
   | { kind: "unavailable"; detail: string };
 
 function parentCommand(pid: number): LaunchOpts {
@@ -145,16 +147,31 @@ export interface ProcessProbe {
   parentOf(pid: number): Promise<ParentRead>;
 }
 
-function processAlive(pid: number): boolean {
+// [LAW:single-enforcer] What the kernel says of a pid when signalled: a
+// process of ours runs there, another user's does (EPERM), or none does
+// (ESRCH). Whether a process is ours and whether it has ended are both read
+// here.
+function signalled(pid: number): "ours" | "foreign" | "gone" {
   try {
     process.kill(pid, 0);
-    return true;
+    return "ours";
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ESRCH" || code === "EPERM") return false;
+    if (code === "ESRCH") return "gone";
+    if (code === "EPERM") return "foreign";
     throw error;
   }
 }
+
+// A parent read that failed names the process gone only once the kernel says
+// no process runs at its pid. Any other failure says nothing of whether it
+// runs.
+const settled = (pid: number, read: ParentRead): ParentRead =>
+  read.kind === "unavailable" && signalled(pid) === "gone"
+    ? { kind: "gone" }
+    : read;
+
+const processAlive = (pid: number): boolean => signalled(pid) === "ours";
 
 // [LAW:one-source-of-truth] Existing leases contain C-locale UTC lstart.
 // The day is space-padded. A different spelling evicts a live older daemon.
@@ -225,7 +242,7 @@ export function systemProbe(
         try {
           return { kind: "parent", pid: (await kernel.info(pid)).parent };
         } catch (error) {
-          return { kind: "unavailable", detail: String(error) };
+          return settled(pid, { kind: "unavailable", detail: String(error) });
         }
       },
     };
@@ -234,7 +251,7 @@ export function systemProbe(
     startTime: async (pid) =>
       startTimeOf(await launcher.launch(startTimeCommand(pid))),
     parentOf: async (pid) =>
-      parentOf(await launcher.launch(parentCommand(pid))),
+      settled(pid, parentOf(await launcher.launch(parentCommand(pid)))),
   };
 }
 

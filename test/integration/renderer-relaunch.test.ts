@@ -158,7 +158,7 @@ function relaunch(terminal: Terminal) {
         expect(pane).toEqual({ pid: 4321, tty: "/dev/ttys004" });
         expect(claims).toEqual([{ sid, pid }]);
         return terminal.kind === "pane" && terminal.foreground
-          ? { kind: "confirmed", sid }
+          ? { kind: "confirmed", sid, pid, through: pid }
           : { kind: "unknown", reason: "no reported process in front" };
       },
     },

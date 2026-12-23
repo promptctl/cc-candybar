@@ -21,15 +21,27 @@ static napi_value info(napi_env env, napi_callback_info call) {
         napi_throw_type_error(env, NULL, "Expected a process ID");
         return NULL;
     }
-    struct proc_bsdinfo data;
-    int size = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &data, sizeof data);
+    // [LAW:one-source-of-truth] The kernel's process table, as ps and the
+    // terminal read see it: readable for every user's process, where
+    // proc_pidinfo refuses another user's. A pid with no process reads empty.
+    int mib[] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid };
+    struct kinfo_proc data;
+    size_t size = sizeof data;
+    if (sysctl(mib, 4, &data, &size, NULL, 0) < 0) {
+        napi_throw_error(env, NULL, strerror(errno));
+        return NULL;
+    }
+    if (size == 0) {
+        napi_throw_error(env, "ESRCH", strerror(ESRCH));
+        return NULL;
+    }
     if (size != sizeof data) {
-        napi_throw_error(env, NULL, size <= 0 ? strerror(errno) : "Incomplete process record");
+        napi_throw_error(env, NULL, "Incomplete process record");
         return NULL;
     }
     napi_create_object(env, &result);
-    napi_create_uint32(env, data.pbi_ppid, &parent);
-    napi_create_int64(env, data.pbi_start_tvsec, &start);
+    napi_create_uint32(env, data.kp_eproc.e_ppid, &parent);
+    napi_create_int64(env, data.kp_proc.p_starttime.tv_sec, &start);
     napi_set_named_property(env, result, "parent", parent);
     napi_set_named_property(env, result, "start", start);
     return result;

@@ -59,6 +59,19 @@ interface Following {
   takenRows: number | null;
 }
 
+// [LAW:one-source-of-truth] Whether a panel's rows stay reserved, for every
+// presence. They hold while it is hidden, which the host also hears of a
+// panel covered or about to return: released there, Claude's footer shrinks
+// under a panel that then lands on rows that moved. A panel that cannot
+// present here needs no room.
+const HOLDS_ROWS: Readonly<Record<"measuring" | PanelPresence, boolean>> = {
+  measuring: true,
+  ready: true,
+  covered: true,
+  hidden: true,
+  unavailable: false,
+};
+
 export class WindowFollowers {
   private readonly desired = observable.map<SessionId, Resolved>(
     {},
@@ -136,12 +149,11 @@ export class WindowFollowers {
     return this.presence.get(session) === "ready";
   }
 
-  // [LAW:one-source-of-truth] A first measurement can request room before
-  // placement. An idle panel's last height still lets a follower locate it,
-  // but cannot reserve blank rows in the current terminal reply.
+  // [LAW:one-source-of-truth] The rows a panel asks for are its content's,
+  // from its first measurement on, before any placement.
   rows(session: SessionId): number {
     const state = this.presence.get(session);
-    return state === "measuring" || state === "ready"
+    return state !== undefined && HOLDS_ROWS[state]
       ? (this.height.get(session)?.rows ?? 0)
       : 0;
   }
@@ -150,7 +162,8 @@ export class WindowFollowers {
     runInAction(() => {
       this.clickIssue(session, "");
       this.height.delete(session);
-      if (this.presence.has(session)) this.presence.set(session, "measuring");
+      if (this.presence.has(session))
+        this.present(session, "measuring", "a new attachment");
     });
     const follower = this.active.get(session);
     if (!follower) return;
@@ -173,7 +186,7 @@ export class WindowFollowers {
     }
     if (!follower || follower.source === "closed") return;
     if (event.kind === "panelState") {
-      runInAction(() => this.presence.set(session, event.state));
+      this.present(session, event.state, event.reason || "the panel says so");
       follower.issues.setSurface(
         event.state === "unavailable" ? event.reason : "",
       );
@@ -217,7 +230,7 @@ export class WindowFollowers {
       if (follower.source === "waiting" && !seen.view.panes.has(pane.pane))
         return hide();
       follower.source = "closed";
-      runInAction(() => this.presence.delete(session));
+      this.present(session, undefined, "Claude's tmux pane closed");
       return hide("Claude's tmux pane closed");
     }
     follower.source = "live";
@@ -316,7 +329,7 @@ export class WindowFollowers {
     if (!view || !runsProcess(view, pane)) return;
     follower.source = "live";
     follower.takenRows = null;
-    runInAction(() => this.presence.set(session, "measuring"));
+    this.present(session, "measuring", "Claude's pane runs again");
     this.place(session, follower);
   }
 
@@ -378,15 +391,37 @@ export class WindowFollowers {
         };
         this.active.set(session, follower);
         if (!this.presence.has(session))
-          this.presence.set(session, "measuring");
+          this.present(session, "measuring", "the window follows the session");
         this.notePrinted(session, follower, this.measured(next.pane));
         this.place(session, follower);
       }
     });
   }
 
+  // [LAW:single-enforcer] Every change of a panel's presence, which decides
+  // whether it shows, takes input and holds rows.
+  // [LAW:nothing-unseen] Each one is logged, with the presence it replaced
+  // and why.
+  private present(
+    session: SessionId,
+    state: "measuring" | PanelPresence | undefined,
+    why: string,
+  ): void {
+    const was = this.presence.get(session);
+    if (was === state) return;
+    this.log(
+      "info",
+      `window sid=${JSON.stringify(session)} presence=${state ?? "none"} was=${was ?? "none"} why=${JSON.stringify(why)}`,
+    );
+    runInAction(() =>
+      state === undefined
+        ? this.presence.delete(session)
+        : this.presence.set(session, state),
+    );
+  }
+
   private retire(session: SessionId) {
-    this.presence.delete(session);
+    this.present(session, undefined, "the window is retired");
     this.said.delete(session);
     if (!this.active.delete(session)) return;
     this.configure(session, hidden);

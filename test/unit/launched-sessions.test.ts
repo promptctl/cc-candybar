@@ -379,10 +379,28 @@ describe("a process whose parents cannot be read", () => {
     const { owner, lines, report } = launches(probe);
     await owner.hold(LAUNCHED);
     owner.release(sid("born"), RESTARTED);
+    probe.start(AGENT, null, null);
     await report("cleared", "L1");
     expect(owner.holds(sid("cleared"))).toBe(false);
     expect(
       lines.some((l) => l.startsWith("launch cannot tell its agent")),
+    ).toBe(true);
+    probe.start(AGENT, null, LAUNCHED_PID);
+    await report("cleared", "L1");
+    expect(owner.holds(sid("cleared"))).toBe(true);
+  });
+});
+
+describe("a process that ended before its parents were read", () => {
+  test("is said, and a later report from its pid is read as another process's", async () => {
+    const probe = fakeProbe();
+    const { owner, lines, report } = launches(probe);
+    await owner.hold(LAUNCHED);
+    owner.release(sid("born"), RESTARTED);
+    await report("cleared", "L1");
+    expect(owner.holds(sid("cleared"))).toBe(false);
+    expect(
+      lines.some((l) => l.startsWith("launch named by a process that ended")),
     ).toBe(true);
     probe.start(AGENT, null, LAUNCHED_PID);
     await report("cleared", "L1");

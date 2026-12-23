@@ -1,42 +1,46 @@
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import type { PaneProcess } from "./pane-visibility.js";
-import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
+import type {
+  SourceClaim,
+  SourceEdges,
+  SourceProof,
+} from "./tmux-source-authority.js";
 import { KeyedSerialQueue } from "../utils/keyed-serial-queue.js";
 import type { Kernel, TerminalProcess as Member } from "../proc/kernel.js";
-import { PS_BOUND } from "../proc/process-fingerprint.js";
+import { firstAncestor } from "../proc/ancestry.js";
+import {
+  PS_BOUND,
+  systemProbe,
+  type ProcessProbe,
+} from "../proc/process-fingerprint.js";
 import { sleep } from "../time.js";
 
 const MAX_TTY_PROCESSES = 128;
 const unknown = (reason: string): SourceProof => ({ kind: "unknown", reason });
 
-function rooted(
-  pid: number,
-  root: number,
-  members: ReadonlyMap<number, Member>,
-): boolean {
-  const seen = new Set<number>();
-  while (!seen.has(pid)) {
-    if (pid === root) return true;
-    seen.add(pid);
-    const member = members.get(pid);
-    if (!member) return false;
-    pid = member.parent;
-  }
-  return false;
-}
-
 interface Unread {
   readonly ok: false;
   readonly reason: string;
 }
+
+// Where a process descends from, whatever its terminal.
+type ParentOf = ProcessProbe["parentOf"];
+
 type Processes =
-  | { readonly ok: true; readonly terminals: Map<string, Map<number, Member>> }
+  | {
+      readonly ok: true;
+      readonly terminals: Map<string, Map<number, Member>>;
+      readonly parentOf: ParentOf;
+    }
   | Unread;
 
-// [LAW:parse-dont-validate] Partition once, so a parent on another tty
-// cannot complete this pane's ancestry or count towards its process limit.
+// [LAW:parse-dont-validate] Partition once, so a pane's foreground is read off
+// its tty alone: a process on another tty cannot join it or count towards its
+// process limit. Ancestry crosses terminals, and the listing holds every
+// process, so a pid it lacks has ended.
 export function processesByTty(listing: string): Processes {
   const terminals = new Map<string, Map<number, Member>>();
+  const parents = new Map<number, number>();
   for (const line of listing.trim().split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s*$/.exec(line);
     if (!match)
@@ -48,6 +52,7 @@ export function processesByTty(listing: string): Processes {
       members = new Map();
       terminals.set(path, members);
     }
+    parents.set(Number(id), Number(parent));
     members.set(Number(id), {
       pid: Number(id),
       parent: Number(parent),
@@ -55,24 +60,43 @@ export function processesByTty(listing: string): Processes {
       foreground: Number(foreground),
     });
   }
-  return { ok: true, terminals };
+  return {
+    ok: true,
+    terminals,
+    parentOf: async (pid) => {
+      const parent = parents.get(pid);
+      return parent === undefined
+        ? { kind: "gone" }
+        : { kind: "parent", pid: parent };
+    },
+  };
 }
 
+// The processes on a pane's tty, those of them in its foreground (in the
+// tty's foreground group, descended from the pane's root through the tty),
+// and where any process descends from: from the same listing on the ps path,
+// and read live after the tty's rows on the kernel's.
 export type Foreground =
-  | { readonly ok: true; readonly members: readonly Member[] }
+  | {
+      readonly ok: true;
+      readonly onTty: ReadonlySet<number>;
+      readonly foreground: ReadonlySet<number>;
+      readonly parentOf: ParentOf;
+    }
   | Unread;
-export function foregroundMembers(
+export async function foregroundMembers(
   pane: PaneProcess,
   listing: Processes,
-): Foreground {
+): Promise<Foreground> {
   if (!listing.ok) return listing;
-  return foregroundOn(pane, listing.terminals.get(pane.tty));
+  return foregroundOn(pane, listing.terminals.get(pane.tty), listing.parentOf);
 }
 
-function foregroundOn(
+async function foregroundOn(
   pane: PaneProcess,
   members: ReadonlyMap<number, Member> | undefined,
-): Foreground {
+  parentOf: ParentOf,
+): Promise<Foreground> {
   if (members && members.size > MAX_TTY_PROCESSES)
     return { ok: false, reason: "too many processes on the source tty" };
   const root = members?.get(pane.pid);
@@ -81,20 +105,76 @@ function foregroundOn(
       ok: false,
       reason: "source pane root has no matching foreground tty",
     };
+  // A parent off the tty cannot join the pane's foreground: the walk from a
+  // member stops at the pane's root or at the first pid off the tty, so it
+  // reads parents of the tty's own rows alone.
+  const ofRow: ParentOf = async (pid) => ({
+    kind: "parent",
+    pid: members.get(pid)!.parent,
+  });
+  const inGroup = [...members.values()].filter(
+    (p) => p.group === root.foreground && p.foreground === root.foreground,
+  );
+  const descent = await Promise.all(
+    inGroup.map((p) =>
+      firstAncestor(p.pid, (at) => at === pane.pid || !members.has(at), ofRow),
+    ),
+  );
   return {
     ok: true,
-    members: [...members.values()].filter(
-      (p) =>
-        p.group === root.foreground &&
-        p.foreground === root.foreground &&
-        rooted(p.pid, pane.pid, members),
+    onTty: new Set(members.keys()),
+    foreground: new Set(
+      inGroup
+        .filter((_, i) => {
+          const walk = descent[i]!;
+          return walk.kind === "found" && walk.pid === pane.pid;
+        })
+        .map((p) => p.pid),
     ),
+    parentOf,
   };
+}
+
+// Whether a claimed process stands in a pane, and through which of the
+// pane's foreground processes; or why it does not; or that nobody can tell.
+type Standing =
+  | { readonly kind: "stands"; readonly through: number }
+  | { readonly kind: "not" | "unread"; readonly why: string };
+
+// [LAW:one-source-of-truth] A process stands in a pane when the first
+// process of its ancestry on the pane's tty is in the pane's foreground: the
+// process itself, or a pty wrapper that shows it from a terminal of its own.
+// A suspended or background job on the pane's tty is that first process
+// itself, outside the foreground, so it stands nowhere.
+async function standing(
+  pane: Extract<Foreground, { ok: true }>,
+  pid: number,
+): Promise<Standing> {
+  const walk = await firstAncestor(
+    pid,
+    (at) => pane.onTty.has(at),
+    pane.parentOf,
+  );
+  switch (walk.kind) {
+    case "found":
+      return pane.foreground.has(walk.pid)
+        ? { kind: "stands", through: walk.pid }
+        : {
+            kind: "not",
+            why: `process ${walk.pid} on the pane's tty is outside its foreground`,
+          };
+    case "elsewhere":
+    case "gone":
+      return { kind: "not", why: walk.why };
+    case "unread":
+      return { kind: "unread", why: walk.why };
+  }
 }
 
 export function createTmuxSourceEdges(
   launcher: Pick<Launcher, "launch" | "clock">,
-  kernel?: Pick<Kernel, "terminal" | "terminals">,
+  kernel?: Pick<Kernel, "terminal" | "terminals"> &
+    Pick<ProcessProbe, "parentOf">,
 ): SourceEdges {
   // [LAW:no-ambient-temporal-coupling] For whole-table readers,
   // collect requests until the 75 ms window and the previous scan both
@@ -114,7 +194,11 @@ export function createTmuxSourceEdges(
     const requested = ttys;
     ttys = new Set();
     if (kernel?.terminals)
-      return { ok: true, terminals: await kernel.terminals(requested) };
+      return {
+        ok: true,
+        terminals: await kernel.terminals(requested),
+        parentOf: kernel.parentOf,
+      };
     const result = await launcher.launch({
       ...OWNER_CONTEXT,
       bin: "ps",
@@ -134,7 +218,11 @@ export function createTmuxSourceEdges(
         return foregroundMembers(pane, await pending);
       }
       const rows = kernel.terminal(pane.tty, MAX_TTY_PROCESSES + 1);
-      return foregroundOn(pane, new Map(rows.map((row) => [row.pid, row])));
+      return foregroundOn(
+        pane,
+        new Map(rows.map((row) => [row.pid, row])),
+        kernel.parentOf,
+      );
     } catch (error) {
       return {
         ok: false,
@@ -148,16 +236,53 @@ export function createTmuxSourceEdges(
         return unknown("invalid source pane tty");
       const foreground = await foregroundOf(pane);
       if (!foreground.ok) return unknown(foreground.reason);
-      const table = new Map(foreground.members.map((p) => [p.pid, p]));
       // [LAW:one-source-of-truth] The one bar, for every agent: the agent
       // process a claim names confirms its session by standing in the
       // pane's foreground. No record outranks it and no agent is held to
       // a stronger proof.
-      const byPid = claims.filter((c) => table.has(c.pid));
-      if (byPid.length === 1) return { kind: "confirmed", sid: byPid[0]!.sid };
-      if (byPid.length > 1)
+      const read = await Promise.all(
+        claims.map(async (claim) => ({
+          claim,
+          standing: await standing(foreground, claim.pid),
+        })),
+      );
+      const stand: Array<SourceClaim & { through: number }> = [];
+      const not: string[] = [];
+      for (const { claim, standing } of read)
+        switch (standing.kind) {
+          case "stands":
+            stand.push({ ...claim, through: standing.through });
+            break;
+          case "not":
+            not.push(`${claim.pid}: ${standing.why}`);
+            break;
+          // [LAW:no-silent-failure] A claim nobody can place might stand,
+          // so the pane's owner cannot be told while it is unread.
+          case "unread":
+            return unknown(
+              `cannot tell whether process ${claim.pid} stands in the source pane: ${standing.why}`,
+            );
+        }
+      if (stand.length > 1)
         return unknown("ambiguous reported processes in the source pane");
-      return unknown("no reported process in the source pane foreground");
+      if (stand.length === 1) return { kind: "confirmed", ...stand[0]! };
+      // [LAW:nothing-unseen] Why each claim stands nowhere, so the log tells
+      // an exited agent from a background job.
+      return unknown(
+        `no reported process in the source pane foreground (${not.join("; ")})`,
+      );
     },
   };
 }
+
+// [LAW:single-enforcer] The edges the machine runs: its kernel's terminal
+// readers and the process probe's parent read where it has a kernel reader,
+// and the ps listing for both where it does not.
+export const machineSourceEdges = (
+  launcher: Pick<Launcher, "launch" | "clock">,
+  kernel: Kernel | undefined,
+): SourceEdges =>
+  createTmuxSourceEdges(
+    launcher,
+    kernel && { ...kernel, parentOf: systemProbe(launcher, kernel).parentOf },
+  );

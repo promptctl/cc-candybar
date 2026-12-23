@@ -13,6 +13,7 @@ import {
 } from "../../src/daemon/pane-visibility";
 import type { ObservationLoss } from "../../src/daemon/tmux-server-observer";
 import { WindowFollowers } from "../../src/daemon/window-followers";
+import type { PanelPresence } from "../../src/bar-window/panel-protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 
@@ -79,6 +80,18 @@ test("a session's panel asks for its rows before it shows, and no longer once it
   expect(windows.rows(b)).toBe(0);
   asks(2);
   expect(windows.rows(a)).toBe(2);
+  // Shown, covered or hidden (the host hears a covered or returning panel
+  // as hidden), the panel keeps its room; one that cannot present here
+  // gives it up, and takes it back when it can.
+  const rowsWhen = (state: PanelPresence) => {
+    windows.geometry(a, { ...source, kind: "panelState", state, reason: "" });
+    return windows.rows(a);
+  };
+  expect(
+    (["ready", "covered", "hidden", "unavailable", "ready"] as const).map(
+      rowsWhen,
+    ),
+  ).toEqual([2, 2, 2, 0, 2]);
   // A new attachment has measured nothing.
   windows.reset(a);
   expect(windows.rows(a)).toBe(0);
@@ -172,7 +185,7 @@ test("the rows the host reads printed in a followed pane are logged once for eac
   read("-");
   geometries.clear();
   windows.tmuxMoved(hint.socket);
-  expect(log.mock.calls).toEqual([
+  expect(printed(log)).toEqual([
     // The follower's first line reads its pane before any move there.
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["info", 'window sid="a" pane=%1 printed rows=1 top=39 via=poll'],
@@ -181,6 +194,10 @@ test("the rows the host reads printed in a followed pane are logged once for eac
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
   ]);
 });
+
+// The lines that say what a follower's pane prints.
+const printed = (log: jest.Mock) =>
+  log.mock.calls.filter(([, line]) => / printed /.test(line));
 
 // The server as the host reads it, with `sample` where tmux looks for the marks in
 // every pane.
@@ -210,7 +227,7 @@ test("a follower logs the rows its pane prints as it starts, before any move the
   // The host has read the server before the follower starts: fourteen rows printed.
   geometries.set(hint.socket, footerOf(window, "27:0:40"));
   windows.declare(new Map([[a, { target: { kind: "pane", hint } }]]));
-  expect(log.mock.calls).toEqual([
+  expect(printed(log)).toEqual([
     ["info", 'window sid="a" pane=%1 printed rows=14 top=26 via=poll'],
   ]);
 });
@@ -241,9 +258,15 @@ test("a lost observer of the session's server shows while the host holds the los
   said("Needs Accessibility");
   expect(seen).toEqual(["", lost, "", "Needs Accessibility"]);
   expect(log.mock.calls).toEqual([
+    ["info", 'window sid="a" presence=measuring was=none why="the window follows the session"'],
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["warn", `window sid="a" ${lost}`],
+    ["info", `window sid="a" presence=hidden was=measuring why="the panel says so"`],
     ["info", `window sid="a" ready`],
+    [
+      "info",
+      `window sid="a" presence=unavailable was=hidden why="Needs Accessibility"`,
+    ],
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
   stop();
@@ -270,7 +293,12 @@ test("the host's defect in reading the session's server stays off the bar, whose
   );
   expect(windows.issue(a)).toBe("Needs Accessibility");
   expect(log.mock.calls).toEqual([
+    ["info", 'window sid="a" presence=measuring was=none why="the window follows the session"'],
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
+    [
+      "info",
+      `window sid="a" presence=unavailable was=measuring why="Needs Accessibility"`,
+    ],
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
 });

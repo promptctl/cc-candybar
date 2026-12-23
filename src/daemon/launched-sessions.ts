@@ -17,6 +17,7 @@ import {
   type ProcessProbe,
   type StartTimeRead,
 } from "../proc/process-fingerprint.js";
+import { firstAncestor } from "../proc/ancestry.js";
 import type { Timekeeper } from "../time.js";
 import { eventLine } from "../utils/logfmt.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -113,12 +114,12 @@ type Phase =
 // agent starts inherits the launch's id, a tmux server and every pane it
 // later opens included, so the id alone says only that a process came from
 // the agent at some point, never that it is the agent. While its parents are
-// read, the latest session it reported waits; one whose parents could not be
-// read is read again at its next report.
+// read, the latest session it reported waits. One whose parents could not be
+// read is read again at its next report, and so is one that ended before
+// they were: a later report from its pid is another process's.
 type Verdict =
   | { readonly kind: "agent" }
-  | { readonly kind: "elsewhere" }
-  | { readonly kind: "unread" }
+  | { readonly kind: "elsewhere" | "gone" | "unread" }
   | Reading;
 interface Reading {
   readonly kind: "reading";
@@ -136,6 +137,7 @@ const AGENT: Verdict = { kind: "agent" };
 const REFUSED_ONCE_ENDED: Readonly<Record<Verdict["kind"], boolean>> = {
   agent: true,
   reading: true,
+  gone: true,
   unread: true,
   elsewhere: false,
 };
@@ -456,6 +458,7 @@ export class LaunchedSessions {
       case "reading":
         verdict.latest = sighted;
         return;
+      case "gone":
       case "unread":
       case undefined: {
         const reading: Reading = { kind: "reading", latest: sighted };
@@ -613,11 +616,12 @@ export class LaunchedSessions {
 }
 
 // [LAW:types-are-the-program] Whether a process runs under another: it is
-// that process, or its parents lead to it; or they lead elsewhere; or a
-// parent could not be read, which says nothing about where they lead.
+// that process, or its parents lead to it; or they lead elsewhere; or one of
+// them ended; or a parent could not be read, which says nothing about where
+// they lead.
 type Descent =
   | { readonly kind: "under" }
-  | { readonly kind: "elsewhere" | "unread"; readonly why: string };
+  | { readonly kind: "elsewhere" | "gone" | "unread"; readonly why: string };
 
 // What the log says of a process that named a launch and was not found
 // under it.
@@ -625,31 +629,23 @@ const UNSEEN_DESCENT: Readonly<
   Record<Exclude<Descent["kind"], "under">, string>
 > = {
   elsewhere: "launch named by another process",
+  gone: "launch named by a process that ended",
   unread: "launch cannot tell its agent",
 };
 
-// [LAW:dataflow-not-control-flow] exception: which parent is read next
-// depends on the last read. The walk ends at the ancestor, at the machine's
-// first process or a pid seen twice, or at a parent that cannot be read.
+// A process runs under a launch when the walk up its parents meets the
+// launch's process.
 async function runsUnder(
   pid: number,
   ancestor: number,
   probe: Pick<ProcessProbe, "parentOf">,
 ): Promise<Descent> {
-  const seen = new Set<number>();
-  for (let at = pid; at !== ancestor; ) {
-    if (at <= 1 || seen.has(at))
-      return { kind: "elsewhere", why: `its parents never reach ${ancestor}` };
-    seen.add(at);
-    const read = await probe.parentOf(at);
-    if (read.kind === "unavailable")
-      return {
-        kind: "unread",
-        why: `process ${at}'s parent cannot be read: ${read.detail}`,
-      };
-    at = read.pid;
-  }
-  return { kind: "under" };
+  const walk = await firstAncestor(
+    pid,
+    (at) => at === ancestor,
+    probe.parentOf,
+  );
+  return walk.kind === "found" ? { kind: "under" } : walk;
 }
 
 const startOf = (read: StartTimeRead): string | null =>
