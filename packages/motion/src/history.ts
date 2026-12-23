@@ -11,7 +11,13 @@ import {
   type Recording,
 } from "./edit.js";
 import { refit, type MaterialFit } from "./geometry.js";
-import type { Roster, groups } from "./groups.js";
+import {
+  replaceRules,
+  type ReadSample,
+  type Roster,
+  type Samples,
+  type groups,
+} from "./groups.js";
 import type { Sheet } from "./layout.js";
 import { target } from "./rules.js";
 import type { ControlPoint, Impulse } from "./values.js";
@@ -23,7 +29,8 @@ interface Host<K> {
   update<T>(change: (now: number) => T): T;
   layout(): Layout<K>;
   live(): Solver<K>;
-  publish(next: Solver<K>, rules: Roster<K>): void;
+  version(): number;
+  publish(next: Solver<K>): void;
 }
 
 interface State<K> {
@@ -47,6 +54,7 @@ interface Accepted<K> {
   readonly id: Edit;
   readonly input: Input<K>;
   readonly enabled: boolean;
+  readonly samples: Samples;
   readonly targets: ReadonlyArray<{
     key: K;
     admission: symbol | undefined;
@@ -120,6 +128,7 @@ export function history<K extends string>(
     now: number,
     input: Input<K>,
     id = identify(),
+    samples = rules.current().samples,
   ): Accepted<K> {
     const targets = [];
     const live = host.live();
@@ -141,7 +150,7 @@ export function history<K extends string>(
         for (const rule of change.rules) targets.push(remember(target(rule)));
       }
     }
-    return { kind: "input", now, id, input, enabled: true, targets };
+    return { kind: "input", now, id, input, enabled: true, targets, samples };
   }
 
   function requireTargets(physical: Solver<K>, event: Accepted<K>) {
@@ -165,6 +174,7 @@ export function history<K extends string>(
     base: Roster<K>,
     now: number,
     input: Input<K>,
+    read: ReadSample,
     replay?: Edit,
   ) {
     if (input.kind === "push") {
@@ -181,7 +191,7 @@ export function history<K extends string>(
       return base;
     }
     const { changes, actions } = input.edit;
-    const next = changes.length ? rules.prepare(base, changes) : base;
+    const next = replaceRules(base, changes, read);
     if (next !== base) physical.configure(now, next.claims);
     for (const action of actions) {
       try {
@@ -201,6 +211,7 @@ export function history<K extends string>(
     run: (
       physical: Solver<K>,
       base: Roster<K>,
+      read: ReadSample,
     ) => {
       rules: Roster<K>;
       accept: Stop;
@@ -208,22 +219,37 @@ export function history<K extends string>(
     rebase?: number,
   ) {
     const physical = before.physics.open(rebase);
-    let next;
+    const inputs = rules.stage();
+    const version = host.version();
+    let retire: Stop;
     try {
-      next = run(physical, before.rules);
+      const next = run(physical, before.rules, inputs.read);
+      const adopt = inputs.prepare(next.rules);
+      // A subscription can deliver another edit or impulse synchronously.
+      // The draft predates that input and cannot replace its result.
+      host.layout();
+      if (version !== host.version())
+        throw new MotionError("Motion changed during input registration");
       // A spring belongs to a particular live hand. Restoring a previous
       // pull after release would create a force nobody could let go of.
       const held = host.live().heldGrips();
       for (const id of physical.heldGrips())
         if (!held.has(id))
           throw new MotionError("A saved grip has been released");
+      next.accept();
+      retire = adopt();
     } catch (error) {
       physical.dispose();
       if (error instanceof MotionError) throw error;
       throw failure("Cannot apply physical edit", error);
+    } finally {
+      inputs.dispose();
     }
-    next.accept();
-    host.publish(physical, next.rules);
+    try {
+      host.publish(physical);
+    } finally {
+      retire();
+    }
   }
 
   function replay(entries: Array<Entry<K>>, selected: Edit, enabled: boolean) {
@@ -252,11 +278,19 @@ export function history<K extends string>(
             }
             if (event.enabled) {
               requireTargets(physical, event);
+              const { samples } = event;
               current = apply(
                 physical,
                 current,
                 event.now,
                 event.input,
+                (source) => {
+                  const sample =
+                    samples.get(source) ?? current.samples.get(source);
+                  if (!sample)
+                    throw new MotionError("Missing recorded reading");
+                  return sample;
+                },
                 event.id,
               );
             }
@@ -333,17 +367,18 @@ export function history<K extends string>(
           physics: host.live().capture(),
           rules: rules.current(),
         };
-        attempt(before, (physical, base) => {
-          const next = apply(physical, base, now, input);
+        attempt(before, (physical, base, read) => {
+          const next = apply(physical, base, now, input, read);
+          const event = log && accepted(now, input, id, next.samples);
           return {
             rules: next,
             accept() {
-              if (!log) return;
+              if (!log || !event) return;
               expire(now);
               log.entries.push({
                 before,
                 at: now,
-                events: [accepted(now, input, id)],
+                events: [event],
               });
             },
           };

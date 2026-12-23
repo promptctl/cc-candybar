@@ -263,6 +263,122 @@ function sharedDate(device: Device) {
   root.remove();
 }
 
+function handoff(device: Device) {
+  const root = panel(), display = handClock(0);
+  const world = motion(rich(root, signal(job("Upload", 1)), display.clock), device, () => {});
+  const pin = world.use(api.hold("job")), flight = world.use();
+  display.turn(0);
+  const kicks = events<Impulse>();
+  const hit = api.strike("job", point(0.5, 0.5), impulse(0.0001, 0));
+  const seen: string[] = [];
+  const off = world.presentation.subscribe(() => {
+    const { state } = world.presentation.get();
+    seen.push(state);
+    if (state === "pending" && seen.length === 1) {
+      kicks.emit(impulse(0.001, 0));
+      world.commit(hit);
+    }
+  });
+  // [LAW:behavior-not-structure] In isolation the strike hits a pin and
+  // the new drive conflicts. Only the complete handoff permits both.
+  world.commit(hit, hit, api.replace(flight, api.free("job"), kick("job", kicks)), api.replace(pin));
+  display.turn(0);
+  off();
+  check(seen.join() === "pending,current", "Handoff published an intermediate outcome " + seen);
+  near(momentum(frame(world)), 0.0013, "Lost a strike, the new kick or the observer's edit", 1e-8);
+  const detach = world.presentation.subscribe(() => {
+    if (world.presentation.get().state !== "pending") return;
+    world.commit(api.replace(flight, api.free("job"), kick("job", kicks)));
+    kicks.emit(impulse(0.0002, 0));
+  });
+  world.commit(api.replace(flight, api.free("job")));
+  detach();
+  display.turn(0);
+  near(momentum(frame(world)), 0.0015, "A retired listener repeated the reconnected kick", 1e-8);
+  world.dispose();
+  root.remove();
+}
+
+function replaceInputs(device: Device, reports: Report[]) {
+  function source() {
+    const value = signal(0.2);
+    let listeners = 0;
+    const friction = {
+      ...value,
+      subscribe(refresh: Stop) {
+        const stop = value.subscribe(refresh);
+        listeners++;
+        return () => { listeners--; stop(); };
+      },
+    };
+    const pushes = events<Impulse>();
+    return { friction, pushes, listeners: () => listeners };
+  }
+  const root = panel(), display = handClock(0);
+  const world = motion(rich(root, signal(job("Upload", 1)), display.clock), device, w => w.use(follow("job")));
+  const old = source(), next = source();
+  const inputs = world.use(kick("job", old.pushes), api.solid("job", { friction: old.friction, restitution: 0 }));
+  display.turn(0);
+  const history = world.record({ seconds: 1 });
+  const before = frame(world), pending = display.pending();
+  const incoming = kick("job", next.pushes);
+  const offline = {
+    get: () => 0,
+    subscribe(): never { throw Error("Restitution offline"); },
+  };
+  const staged = {
+    get: next.friction.get,
+    subscribe(refresh: Stop) {
+      const stop = next.friction.subscribe(refresh);
+      return () => { stop(); throw Error("Cleanup failed"); };
+    },
+  };
+  try {
+    world.commit(api.replace(inputs, incoming, api.solid("job", { friction: staged, restitution: offline })));
+    throw Error("Accepted an unavailable reading");
+  } catch (error) {
+    if (!(error instanceof api.MotionError) || !error.message.includes("Restitution offline")) throw error;
+  }
+  check(reports.some(r => r.kind === "fault" && r.source === staged && r.error.message.includes("Cleanup failed")),
+    "Staged cleanup failure went unreported");
+  check(frame(world) === before && display.pending() === pending, "A refused subscription invalidated the display");
+  function probe(active: typeof old, expected: number) {
+    check(active.listeners() === 1 && old.listeners() + next.listeners() === 1, "Lost or leaked a reading");
+    old.pushes.emit(impulse(0.0001, 0));
+    next.pushes.emit(impulse(0.001, 0));
+    display.turn(0);
+    near(momentum(frame(world)), expected, "Wrong stream received a kick", 1e-8);
+  }
+  probe(old, 0.0001);
+  const swap = world.commit(api.replace(inputs, incoming, api.solid("job", { friction: next.friction, restitution: 0 })));
+  probe(next, 0.0011);
+  old.friction.set(0.7);
+  try {
+    history.undo(swap);
+    throw Error("Reconnected an input with a different live value");
+  } catch (error) {
+    if (!(error instanceof api.MotionError)) throw error;
+    check(next.listeners() === 1 && old.listeners() === 0, "Refused Undo leaked a subscription");
+  }
+  old.friction.set(0.2);
+  // [LAW:no-ambient-temporal-coupling] Undo changes the next delivery.
+  // Kicks already received remain independent inputs at their original date.
+  history.undo(swap);
+  probe(old, 0.0012);
+  history.redo(swap);
+  probe(next, 0.0022);
+  next.friction.set(-1);
+  check(reports.some(r => r.kind === "fault" && r.source === next.friction), "Replacement reading stopped updating");
+  world.commit(api.replace(inputs));
+  check(!old.listeners() && !next.listeners(), "Removing the rules retained a reading");
+  next.pushes.emit(impulse(0.001, 0));
+  display.turn(0);
+  near(momentum(frame(world)), 0.0022, "Removed kick remained connected", 1e-8);
+  history.dispose();
+  world.dispose();
+  root.remove();
+}
+
 function retainedMaterial(device: Device) {
   const root = panel(),
     display = handClock(0),
@@ -450,6 +566,8 @@ export function behaviors(device: Device, reports: Report[]) {
   release(device, reports);
   intervals(device, reports);
   sharedDate(device);
+  handoff(device);
+  replaceInputs(device, reports);
   retainedMaterial(device);
   materialHistory(device);
 }

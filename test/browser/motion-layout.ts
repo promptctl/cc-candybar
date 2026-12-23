@@ -590,6 +590,62 @@ function moveStop(name: string, world: World<string>, clock: ReturnType<typeof h
   check(Math.abs(x() - target) < 1e-6, name + " changed the destination with the speed");
 }
 
+async function failedGripEdit(device: Device) {
+  async function pull(attempt: boolean) {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    const push = api.events<Impulse>();
+    const recipient = world.use(api.kick("tests", push));
+    world.use(api.grab("build"));
+    draw([job("build", "Build"), job("tests", "Tests")]);
+    const hand = await hold(clock, local(root, 25, 12));
+    await hand.move(0, 16);
+    world.commit(api.transfer("build", { add: { from: "stock", mass: 0.001 } }));
+
+    // [LAW:no-ambient-temporal-coupling] A refused edit must not split a
+    // delayed frame into two shorter intervals with separate catch-up budgets.
+    clock.elapse(61);
+    if (attempt) {
+      const before = world.presentation.get();
+      let published = 0;
+      const stop = world.presentation.subscribe(() => published++);
+      try {
+        // Only the replacement is too light for the final withdrawal.
+        world.commit(
+          api.replace(recipient, api.kick("build", push)),
+          api.transfer("build", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.0005 } }),
+          api.transfer("build", { remove: { to: "bin", mass: 0.001 } }),
+        );
+        throw Error("Withdrew more than the replacement weighed");
+      } catch (error) {
+        if (!(error instanceof api.MotionError) || !error.message.includes("Removal")) throw error;
+      }
+      stop();
+      check(!published && world.presentation.get() === before && clock.pending() === 1,
+        "A failed replacement published or displaced the pending frame");
+    }
+    clock.turn(60);
+    const { pieces, exchanges, simulatedSeconds, omittedSeconds } = frame(world);
+    check(exchanges.length === 1 && exchanges[0]?.incoming?.source === "stock" && omittedSeconds > 0,
+      "The delayed frame lost its supply or its time limit");
+    const loaded = part(world, "build");
+    push.emit(impulse(0.001, 0));
+    await hand.move(0, 64);
+    const pulled = frame(world).pieces;
+    check(part(world, "build").centre[1] > loaded.centre[1] && part(world, "tests").velocity[0] > 0,
+      "The next pull or the original kick recipient was lost");
+    await hand.release();
+    clock.turn(12);
+    const released = frame(world).pieces;
+    world.dispose();
+    root.remove();
+    return JSON.stringify({ pieces, exchanges, simulatedSeconds, omittedSeconds, pulled, released });
+  }
+  // [LAW:behavior-not-structure] Only one hand encounters the failed edit.
+  const control = await pull(false);
+  check(await pull(true) === control, "The failed replacement changed the next frame, pull or release");
+}
+
 function undoCollision(device: Device) {
   const updates = api.events<Impulse>();
   let deliveries = 0;
@@ -1102,6 +1158,7 @@ export async function layouts(device: Device) {
   await joined(device);
   await membership(device);
   await grips(device);
+  await failedGripEdit(device);
   await packedRow(device);
   undoCollision(device);
   await reclaimHistory(device);

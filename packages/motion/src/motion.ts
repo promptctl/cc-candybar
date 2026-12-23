@@ -43,6 +43,7 @@ export function motion<K extends string>(
   let main: Viewport<K>;
   let pendingCostMs = 0;
   let sample = 0;
+  let version = 0;
 
   // [LAW:no-ambient-temporal-coupling] Each publication can reenter. A newer revision or an
   // unmount owns every subsequent display, including the remaining views.
@@ -76,6 +77,7 @@ export function motion<K extends string>(
   }
 
   function update<T>(change: (now: number) => T) {
+    version++;
     const start = measure.now();
     try {
       return change(time.now());
@@ -324,16 +326,16 @@ export function motion<K extends string>(
     {
       update,
       live: () => dynamics,
+      version: () => version,
       layout() {
         const { fit } = active();
         if (dynamics.suspended || fit.kind === "retired")
           throw new MotionError("Physical edits require a live layout");
         return fit;
       },
-      publish(next, rules) {
+      publish(next) {
         const { fit } = active();
         const previous = dynamics;
-        behaviors.adopt(rules);
         dynamics = next;
         // [LAW:one-source-of-truth] No camera can repaint a sample from
         // the abandoned solver or finish an action pressed on that sample.
