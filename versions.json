@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1264",
+      "ref": "refs/pull/1264/merge",
+      "sha": "aa93419f914255c3657682f14ed8b9032e6b426f",
+      "timestamp": "2026-12-23T01:47:57.652Z",
+      "commits": [
+        {
+          "sha": "aa93419f914255c3657682f14ed8b9032e6b426f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T01:46:07Z",
+          "message": "Merge 84917bb88c5d06d995db82d9106a68d697a11df3 into 78131ca7e108acd6186500810a971cdd854e0340\n"
+        },
+        {
+          "sha": "84917bb88c5d06d995db82d9106a68d697a11df3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:45:55-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/daemon-subscription-handoff\n"
+        },
+        {
+          "sha": "2d8bf9f8bfe7cd04f4f338ec68b1ee655425aa95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:45:53-07:00",
+          "message": "fix(daemon): let a stopping helper connect and finish its control output\n\nA launched peer can still be connecting when its stdin closes. Accept its first socket through a requested stop. An older peer’s last stdout record may follow process exit, so wait for that record only on the matching nonzero stop, bounded by stdout close or the existing supervisor grace.\n"
+        },
+        {
+          "sha": "c9dfb41582de1f0d298d0a9b298d012b967b53b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:36:49-07:00",
+          "message": "fix(daemon): keep WebKit session handoffs and shutdown clean\n\nDefer restored source demand until the session has a collector request, and stop forwarding declarations once cancellation begins. Retire WebKit over the control pipe so orderly stops are distinguishable from transport failures, including for older named helpers.\n\nRefs candybar-later-fixes-nwu9.de4\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "78131ca7e108acd6186500810a971cdd854e0340",
@@ -13,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T18:41:47-07:00",
           "message": "feat(motion): rehearse a release with independent RichJS and React histories (#1263)\n\n* feat(motion): rehearse a release with independent RichJS and React histories\n\n* fix(motion): keep native actions available during a focus repaint\n\n* fix(motion): distinguish native fallback from graphics recovery"
-        }
-      ]
-    },
-    {
-      "version": "pr-1264",
-      "ref": "refs/pull/1264/merge",
-      "sha": "b49ffb2bd81ec5f9bdce6e4b803b26771a6aed6d",
-      "timestamp": "2026-12-23T01:39:03.100Z",
-      "commits": [
-        {
-          "sha": "b49ffb2bd81ec5f9bdce6e4b803b26771a6aed6d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:37:12-07:00",
-          "message": "Merge c9dfb41582de1f0d298d0a9b298d012b967b53b2 into 03ef2c404d2b41a6a138a57dd135756f7c6127c5\n"
-        },
-        {
-          "sha": "c9dfb41582de1f0d298d0a9b298d012b967b53b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:36:49-07:00",
-          "message": "fix(daemon): keep WebKit session handoffs and shutdown clean\n\nDefer restored source demand until the session has a collector request, and stop forwarding declarations once cancellation begins. Retire WebKit over the control pipe so orderly stops are distinguishable from transport failures, including for older named helpers.\n\nRefs candybar-later-fixes-nwu9.de4\n"
         }
       ]
     },
