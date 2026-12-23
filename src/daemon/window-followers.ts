@@ -1,4 +1,4 @@
-import { compareStructural, observable, reaction, runInAction } from "mobx";
+import { compareStructural, observable, runInAction } from "mobx";
 import { printedRows } from "../render/printed-statusline.js";
 import {
   clientKey,
@@ -8,6 +8,7 @@ import {
 } from "../bar-window/availability.js";
 import { hidden, placePanel, type LayoutResult } from "../bar-window/layout.js";
 import { WindowIssues } from "../bar-window/issues.js";
+import { logIssueChanges } from "./issue-log.js";
 import type {
   GeometryCommand,
   PanelGeometry,
@@ -95,45 +96,32 @@ export class WindowFollowers {
   constructor(
     private readonly log: DaemonLogger,
     private readonly supported: boolean,
-    // The host's one observer of each tmux server: why it cannot hear one,
-    // and the panes it last read there.
+    // The host's one observer of each tmux server: the panes it last read
+    // there.
     private readonly servers: Pick<
       PaneVisibility,
-      "loss" | "view" | "geometry" | "panels" | "readEarly"
+      "view" | "geometry" | "panels" | "readEarly"
     >,
     private readonly configure: (
       session: SessionId,
       command: GeometryCommand,
     ) => void,
   ) {
-    // [LAW:nothing-unseen] A session's window issue is logged as it changes.
-    this.stopLogging = reaction(
+    this.stopLogging = logIssueChanges(
+      log,
+      "window",
       () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s)])),
-      (next, prior) => {
-        for (const session of new Set([...prior.keys(), ...next.keys()])) {
-          const reason = next.get(session) ?? "";
-          if ((prior.get(session) ?? "") !== reason)
-            log(
-              reason ? "warn" : "info",
-              `window sid=${JSON.stringify(session)} ${reason || "ready"}`,
-            );
-        }
-      },
-      { equals: compareStructural },
+      "ready",
     );
   }
 
   // [LAW:one-source-of-truth] Each cause clears only its own diagnostic.
-  // The bar shows the most relevant live issue.
+  // The bar shows the most relevant live issue of the window's own; why the
+  // host cannot observe its server is the server's (PaneVisibility.issue).
   issue(session: SessionId): string {
     const want = this.desired.get(session);
     if (want === undefined) return "";
     if (want.kind === "refuse") return want.reason;
-    const lost = this.servers.loss(want.pane.socket);
-    // [LAW:single-enforcer] A bar shows what the person at it can act on; the
-    // host's defect in reading the server is its log's alone.
-    if (lost && lost.kind !== "defect")
-      return `The host cannot observe this tmux server: ${lost.reason}`;
     return this.inputIssues.get(session) || this.said.get(session) || "";
   }
 
@@ -331,15 +319,6 @@ export class WindowFollowers {
     follower.takenRows = null;
     this.present(session, "measuring", "Claude's pane runs again");
     this.place(session, follower);
-  }
-
-  // The tmux servers a followed session lays out on, which the host observes.
-  sockets(): ReadonlySet<string> {
-    return new Set(
-      [...this.desired.values()].flatMap((want) =>
-        want.kind === "follow" ? [want.pane.socket] : [],
-      ),
-    );
   }
 
   private resolve(want: WindowDemand): Resolved {

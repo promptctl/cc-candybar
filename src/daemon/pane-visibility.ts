@@ -286,6 +286,16 @@ function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
 const RETRY: Every = { okMs: 0, failedMs: 5000 };
 const RETRY_MAX_MS = 60_000;
 
+// [LAW:types-are-the-program] Whether a bar says each kind of loss, total
+// over the kinds, so a new kind decides here before any bar shows it.
+// [LAW:single-enforcer] A bar shows what the person at it can act on; the
+// host's defect in reading the server is its log's alone.
+const BAR_SAYS: Readonly<Record<ObservationLoss["kind"], boolean>> = {
+  gone: true,
+  failed: true,
+  defect: false,
+};
+
 interface Observation {
   view: TmuxServerView | null;
   panels: Asked<PanelView> | null;
@@ -338,8 +348,13 @@ export class PaneVisibility {
     private readonly clock: Pick<Timekeeper, "after" | "monotonic">,
   ) {}
 
-  loss(socket: string): ObservationLoss | undefined {
-    return this.losses.get(socket);
+  // Why the host cannot observe the server, as the bar of every session whose
+  // lane needs the observation says it; "" while it can.
+  issue(socket: string): string {
+    const lost = this.losses.get(socket);
+    return lost && BAR_SAYS[lost.kind]
+      ? `The host cannot observe this tmux server: ${lost.reason}`
+      : "";
   }
 
   // The panes of the server's last read, while it is heard.

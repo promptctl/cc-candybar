@@ -38,6 +38,9 @@ const failed = (reason: string): ObservationLoss => ({
   reason,
 });
 const gone = (reason: string): ObservationLoss => ({ kind: "gone", reason });
+// What every bar whose lane needs the server says of a loss.
+const unobservable = (reason: string) =>
+  `The host cannot observe this tmux server: ${reason}`;
 
 test("the snapshot shows viewed current windows and every window a control client views, respecting zoom", () => {
   const shown = (...clients: string[]) =>
@@ -306,7 +309,7 @@ test("an observer belongs to each interested socket until it loses its last cons
   visibility.reconcile(new Set());
   expect(a!.close).toHaveBeenCalledTimes(1);
   // Dropping a server nobody wants is not losing it.
-  expect(visibility.loss("/a")).toBeUndefined();
+  expect(visibility.issue("/a")).toBe("");
 });
 
 test("a follower is woken when its layout rows differ, not on every read", () => {
@@ -381,9 +384,9 @@ test("a layout the host cannot read leaves the server heard and its panes' place
   a!.events.snapshot(snapshot(7, row, pane(90), newer));
   a!.events.snapshot(snapshot(7, row, pane(100), newer));
   expect(visibility.view("/a")?.panes.has("%1")).toBe(true);
-  expect([visibility.geometry("/a"), visibility.loss("/a")]).toEqual([
+  expect([visibility.geometry("/a"), visibility.issue("/a")]).toEqual([
     null,
-    undefined,
+    "",
   ]);
   expect([changed, moved].map((heard) => heard.mock.calls.length)).toEqual([
     1, 3,
@@ -415,8 +418,8 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
   const previous = registrations[0]!;
   previous.events.snapshot(snapshot(7));
   // A reader of the loss follows it as it changes.
-  const losses: Array<ObservationLoss | undefined> = [];
-  const stop = autorun(() => losses.push(visibility.loss("/a")));
+  const issues: string[] = [];
+  const stop = autorun(() => issues.push(visibility.issue("/a")));
   moved.mockClear();
   previous.events.lost(failed("server exited"));
   expect(previous.close).toHaveBeenCalledTimes(1);
@@ -428,22 +431,32 @@ test("loss publishes unknown, its retry reconnects; the old observer cannot publ
   expect(registrations).toHaveLength(1);
   timers.fire();
   // Restarting the observation does not hide the loss; a read ends it.
-  expect(visibility.loss("/a")).toEqual(failed("server exited"));
+  expect(visibility.issue("/a")).toBe(unobservable("server exited"));
   previous.events.snapshot(snapshot(7));
   expect(changed).toHaveBeenCalledTimes(2);
   registrations[1]!.events.snapshot(snapshot(17, row));
   expect(changed.mock.lastCall?.[1].serverPid).toBe(17);
-  expect(visibility.loss("/a")).toBeUndefined();
+  expect(visibility.issue("/a")).toBe("");
   previous.events.lost(failed("old completion"));
   expect(changed).toHaveBeenCalledTimes(3);
   expect(previous.close).toHaveBeenCalledTimes(1);
-  expect(losses).toEqual([undefined, failed("server exited"), undefined]);
+  expect(issues).toEqual(["", unobservable("server exited"), ""]);
   stop();
+});
+
+test("a server whose tmux cannot list clients cannot be observed, and says candybar needs tmux 3.4 or later", () => {
+  const { visibility, registrations } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  registrations[0]!.events.snapshot(tooOld);
+  expect(visibility.issue("/a")).toBe(
+    unobservable("tmux listed no clients: candybar needs tmux 3.4 or later"),
+  );
 });
 
 test("synchronous failure at registration retires the returned observer", () => {
   const close = jest.fn();
   const changed = jest.fn();
+  const log = jest.fn();
   const visibility = new PaneVisibility(
     {
       observe(_socket, _format, events) {
@@ -452,16 +465,18 @@ test("synchronous failure at registration retires the returned observer", () => 
       },
     },
     { changed, moved: jest.fn() },
-    jest.fn(),
+    log,
     handTimers().clock,
   );
   visibility.reconcile(new Set(["/s"]));
   expect(close).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenCalledWith("/s", null);
-  expect(visibility.loss("/s")).toEqual({
-    kind: "defect",
-    reason: "incomplete tmux server snapshot",
-  });
+  // The host's own defect is its log's, never a bar's.
+  expect(log.mock.calls).toContainEqual([
+    "warn",
+    'visibility socket="/s" lost=1 defect: incomplete tmux server snapshot',
+  ]);
+  expect(visibility.issue("/s")).toBe("");
 });
 
 test("a lost server is observed again on its own, later each time it stays lost, and promptly again once read", () => {
@@ -478,9 +493,9 @@ test("a lost server is observed again on its own, later each time it stays lost,
   expect(delays).toEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
   expect(registrations).toHaveLength(7);
   registrations.at(-1)!.events.snapshot(snapshot(7, row));
-  expect(visibility.loss("/a")).toBeUndefined();
+  expect(visibility.issue("/a")).toBe("");
   lose();
-  expect(visibility.loss("/a")).toEqual(failed("tmux control client ended"));
+  expect(visibility.issue("/a")).toBe(unobservable("tmux control client ended"));
   expect(timers.due()).toEqual([5000]);
   // A server nobody wants any more is not observed again.
   visibility.reconcile(new Set());
@@ -503,7 +518,7 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   // server at the loss's wake, which may have moved since, so it wakes them.
   registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   expect(moved).toHaveBeenCalledTimes(2);
-  expect(visibility.loss("/a")).toBeUndefined();
+  expect(visibility.issue("/a")).toBe("");
   registrations.at(-1)!.events.snapshot(snapshot(7, row, ...layout));
   expect(moved).toHaveBeenCalledTimes(2);
   registrations.at(-1)!.events.lost(failed("tmux control client ended"));

@@ -1,24 +1,16 @@
-import {
-  autorun,
-  compareStructural,
-  observable,
-  reaction,
-  runInAction,
-} from "mobx";
+import { autorun } from "mobx";
 import {
   readServer,
   type ServerGeometry,
   type TmuxServerView,
   type ServerRead,
 } from "../../src/daemon/pane-visibility";
-import type { ObservationLoss } from "../../src/daemon/tmux-server-observer";
 import { WindowFollowers } from "../../src/daemon/window-followers";
 import type { PanelPresence } from "../../src/bar-window/panel-protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 
 function followers() {
-  const losses = observable.map<string, ObservationLoss>({}, { deep: false });
   const views = new Map<string, TmuxServerView>();
   const geometries = new Map<string, ServerGeometry>();
   const panels = new Map<string, ServerRead["panels"]>();
@@ -29,7 +21,6 @@ function followers() {
     log,
     true,
     {
-      loss: (socket) => losses.get(socket),
       geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,
       panels: (socket) => panels.get(socket) ?? null,
@@ -51,7 +42,6 @@ function followers() {
   }
   return {
     windows,
-    losses,
     views,
     geometries,
     log,
@@ -232,8 +222,8 @@ test("a follower logs the rows its pane prints as it starts, before any move the
   ]);
 });
 
-test("a lost observer of the session's server shows while the host holds the loss, whatever the follower says", () => {
-  const { windows, losses, log } = followers();
+test("a panel that cannot present says why as the window's issue, followed and logged as it changes", () => {
+  const { windows, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
   windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
@@ -249,49 +239,9 @@ test("a lost observer of the session's server shows while the host holds the los
   // What draws the bar reads the issue and follows it.
   const seen: string[] = [];
   const stop = autorun(() => seen.push(windows.issue(a)));
-  const exited = { kind: "failed", reason: "server exited" } as const;
-  runInAction(() => losses.set("/tmp/one", exited));
-  const lost = "The host cannot observe this tmux server: server exited";
-  said("");
-  runInAction(() => losses.set("/tmp/other", exited));
-  runInAction(() => losses.delete("/tmp/one"));
   said("Needs Accessibility");
-  expect(seen).toEqual(["", lost, "", "Needs Accessibility"]);
-  expect(log.mock.calls).toEqual([
-    ["info", 'window sid="a" presence=measuring was=none why="the window follows the session"'],
-    ["info", 'window sid="a" pane=%1 printed none sample=unread'],
-    ["warn", `window sid="a" ${lost}`],
-    ["info", `window sid="a" presence=hidden was=measuring why="the panel says so"`],
-    ["info", `window sid="a" ready`],
-    [
-      "info",
-      `window sid="a" presence=unavailable was=hidden why="Needs Accessibility"`,
-    ],
-    ["warn", `window sid="a" Needs Accessibility`],
-  ]);
-  stop();
-});
-
-test("the host's defect in reading the session's server stays off the bar, whose issue is the follower's", () => {
-  const { windows, losses, log } = followers();
-  const a = sessionIdOf("a");
-  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
-  windows.geometry(a, {
-    session: a,
-    generation: "1",
-    attachment: "a",
-    kind: "panelState",
-    state: "unavailable",
-    reason: "Needs Accessibility",
-  });
-  runInAction(() =>
-    losses.set("/tmp/one", {
-      kind: "defect",
-      reason: "unrecognized tmux snapshot row",
-    }),
-  );
-  expect(windows.issue(a)).toBe("Needs Accessibility");
+  said("");
+  expect(seen).toEqual(["", "Needs Accessibility", ""]);
   expect(log.mock.calls).toEqual([
     ["info", 'window sid="a" presence=measuring was=none why="the window follows the session"'],
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
@@ -300,27 +250,9 @@ test("the host's defect in reading the session's server stays off the bar, whose
       `window sid="a" presence=unavailable was=measuring why="Needs Accessibility"`,
     ],
     ["warn", `window sid="a" Needs Accessibility`],
+    ["info", `window sid="a" presence=hidden was=unavailable why="the panel says so"`],
+    ["info", `window sid="a" ready`],
   ]);
-});
-
-test("the servers followers lay out on are observable, so the host observes them whatever changed a demand", () => {
-  const { windows } = followers();
-  const a = sessionIdOf("a");
-  const one = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  const seen: string[][] = [];
-  const stop = reaction(
-    () => windows.sockets(),
-    (sockets) => seen.push([...sockets]),
-    { equals: compareStructural },
-  );
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: one } }]]));
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: one } }]]));
-  windows.declare(
-    new Map([
-      [a, { target: { kind: "pane", hint: { ...one, socket: "/tmp/two" } } }],
-    ]),
-  );
-  expect(seen).toEqual([["/tmp/one"], ["/tmp/two"]]);
   stop();
 });
 

@@ -69,6 +69,10 @@ const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
 // Why a session outside tmux cannot have a display that lives in its pane, or
 // type a slash line into it.
 export const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+// Why a display drawn from the session's tmux pane cannot be: outside tmux,
+// that; inside it, `reason`, a template the session's facts fill.
+const PANE_DISPLAY = (reason: string) =>
+  `${NEEDS_TMUX}{{ if ${IN_TMUX} }}${reason}{{ end }}`;
 
 // [LAW:single-enforcer] The variable saying why a slash click cannot type in
 // the session a draw is for, "" when it can (NEEDS_TMUX): the need is the
@@ -134,7 +138,12 @@ export const RENDERERS = {
     about: "animates the bar in a tmux pane split under this session's pane",
     onStatusline: false,
     needs: IN_A_TMUX_PANE,
-    unavailable: { kind: "template", template: NEEDS_TMUX },
+    // Its pane opens only once a read of the session's server has shown the
+    // session's pane, so a server the host cannot observe is a reason.
+    unavailable: {
+      kind: "template",
+      template: PANE_DISPLAY("{{ .displays.tmuxIssue }}"),
+    },
   },
   // The window lies over the rows the agent's statusline printed, found by
   // the marks in them (src/render/printed-statusline.ts).
@@ -145,10 +154,13 @@ export const RENDERERS = {
       "animates the bar over this session's statusline and follows its terminal window",
     onStatusline: true,
     needs: IN_A_TMUX_PANE,
-    // The window helper's own reason, once it has tried and cannot.
+    // Why the host cannot observe the server it follows, or else the window
+    // helper's own reason, once it has tried and cannot.
     unavailable: {
       kind: "template",
-      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+      template: PANE_DISPLAY(
+        "{{ or .displays.tmuxIssue .displays.windowIssue }}",
+      ),
     },
   },
 } as const satisfies Readonly<
