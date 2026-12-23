@@ -1,3 +1,9 @@
+## [1.330.1](https://github.com/promptctl/cc-candybar/compare/v1.330.0...v1.330.1) (2026-12-23)
+
+### Bug Fixes
+
+* **webkit:** answer terminal polls directly on the renderer run loop ([#1260](https://github.com/promptctl/cc-candybar/issues/1260)) ([30f41d9](https://github.com/promptctl/cc-candybar/commit/30f41d9dadf3475cb898e5588803c465e580898d))
+
 ## [1.330.0](https://github.com/promptctl/cc-candybar/compare/v1.329.0...v1.330.0) (2026-12-23)
 
 ### Features
