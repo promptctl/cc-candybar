@@ -4,15 +4,22 @@
     {
       "version": "pr-1274",
       "ref": "refs/pull/1274/merge",
-      "sha": "4e7396f2013cc21a23c16ac99064cb9a6c9b55f2",
-      "timestamp": "2026-12-23T14:49:59.541Z",
+      "sha": "6a28633f48d98c38500cbdc54ef9dc6b8bab1667",
+      "timestamp": "2026-12-23T15:03:53.645Z",
       "commits": [
         {
-          "sha": "4e7396f2013cc21a23c16ac99064cb9a6c9b55f2",
+          "sha": "6a28633f48d98c38500cbdc54ef9dc6b8bab1667",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T14:48:02Z",
-          "message": "Merge fd2e973949e72cdaec10691f619b7547ddd4a447 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+          "timestamp": "2026-12-23T15:02:01Z",
+          "message": "Merge 7440917ce6c515216f5837dd1df2814c6137b5c5 into 1b93deb3fc8187a142e3ed50471956faa9010b22\n"
+        },
+        {
+          "sha": "7440917ce6c515216f5837dd1df2814c6137b5c5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T08:01:49-07:00",
+          "message": "fix(window): a window helper that fails as it opens no longer crashes its engine's start\n\nReview pass 5 on PR 1274: WindowHelpers handed each helper a clear\ncallback that read the helper before open() returned it. A WebKit\nchannel that fails as it opens (no macOS GUI, no helper installed)\nreports its window clear at once, so the callback threw a ReferenceError\nout of the engine's spawn and the engine never went down with its reason.\n\n- Each helper is keyed by a value that exists before it opens.\n- A worker case: a WebKit engine whose helper cannot open goes down\n  saying why, on either platform. A unit case: a helper's clear from\n  inside open() says nothing of the engine's window.\n- The darwin webkit-renderer case's widened tolerance is reverted. Its\n  \"has not started\" failure was this crash, not a routing race; with the\n  fix it passes with only the named failures tolerated.\n- The window link's comment says panels reach every open helper.\n"
         },
         {
           "sha": "fd2e973949e72cdaec10691f619b7547ddd4a447",
