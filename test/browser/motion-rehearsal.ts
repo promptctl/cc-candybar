@@ -1,4 +1,4 @@
-import { centre, click, land, nextFrame, until } from "./runner";
+import { centre, click, key, land, nextFrame, until } from "./runner";
 
 function requireState(condition: unknown, message: string) {
   if (!condition) throw Error(message);
@@ -48,6 +48,17 @@ async function exercise() {
   document.querySelector<HTMLButtonElement>("#strip .restart")!.click();
   await until("a fresh strip", () => ready("strip") && button("strip", "launch").textContent === "Launch");
   requireState(status("panel") === "Launched · 1 pulse · Gate closed", "Restart replaced another layout");
+  for (const id of ["strip", "panel"]) {
+    button(id, "gate").focus();
+    await nextFrame();
+    await key("Tab");
+    requireState(document.activeElement === document.querySelector(`#${id} .compare`),
+      `Leaving Gate skipped Compare in ${id}`);
+  }
+  const launch = button("strip", "launch");
+  launch.focus();
+  launch.click();
+  requireState(launch.textContent === "Undo", "Focusing Launch swallowed its activation");
   document.querySelector<HTMLInputElement>("#record")!.click();
   await until("ordinary operation", () => ready("strip") && ready("panel"));
   button("panel", "launch").click();

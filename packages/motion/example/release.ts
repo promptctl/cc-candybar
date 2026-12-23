@@ -79,12 +79,19 @@ function experiment(
       message.value = `${action} · ${pulses} pulse${pulses === 1 ? "" : "s"} · Gate ${tight ? "closed" : "open"}`;
     }
 
+    // Focus changes can repaint a button during Tab or activation. The
+    // native buttons keep their actions and use the last observed mass.
+    function sample(view = world.presentation.get()) {
+      if (view.state === "current") return view.frame;
+      return "previous" in view ? view.previous : null;
+    }
+
     function predict(fromLaunch: boolean) {
-      const view = world.presentation.get();
-      if (view.state !== "current") return;
+      const frame = sample();
+      if (!frame) return;
       const saved = world.checkpoint();
       try {
-        chart(section, forecast(saved, input.launch(view.frame)));
+        chart(section, forecast(saved, input.launch(frame)));
         atLaunch = fromLaunch;
         forecastTime.textContent = fromLaunch
           ? "At launch · 250 ms"
@@ -96,11 +103,11 @@ function experiment(
     }
 
     function activate(key: Command) {
-      const view = world.presentation.get();
-      if (view.state !== "current") return;
+      const frame = sample();
+      if (!frame) return;
       try {
         if (key === "checks") {
-          input.pulse(view.frame);
+          input.pulse(frame);
           pulses++;
         } else if (key === "gate") {
           tight = !tight;
@@ -118,7 +125,7 @@ function experiment(
             // Date the prediction and the real launch at the same instant.
             world.batch(() => {
               predict(true);
-              launch = world.commit(input.launch(view.frame));
+              launch = world.commit(input.launch(frame));
             });
             if (history && launch) {
               history.retain(launch);
@@ -138,7 +145,7 @@ function experiment(
 
     const unsubscribe = world.presentation.subscribe(() => {
       const view = world.presentation.get();
-      compare.disabled = view.state !== "current";
+      compare.disabled = !sample(view);
       if (view.state === "current") {
         const state = view.activity === "idle" ? "At rest" : "Moving";
         if (activity.textContent !== state) activity.textContent = state;
