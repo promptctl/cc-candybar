@@ -2,88 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1270",
-      "ref": "refs/pull/1270/merge",
-      "sha": "d71508042af16d2bc4e98be711949b5f543483d4",
-      "timestamp": "2026-12-23T06:45:49.724Z",
-      "commits": [
-        {
-          "sha": "d71508042af16d2bc4e98be711949b5f543483d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T06:44:03Z",
-          "message": "Merge 5f95cce5ddb33320da21aa7a617a9e9a3446ab30 into 84deadb32cc71ccfb6464f9691c9a1ff66b698a2\n"
-        },
-        {
-          "sha": "5f95cce5ddb33320da21aa7a617a9e9a3446ab30",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:43:44-07:00",
-          "message": "fix(window): hear one tmux read in one action, and keep takes in the shared LRU\n\nLaw review pass 2 on the bar selection.\n\n- A read's geometry, the placements it moves and how far the server's reads\n  have been heard are published in one action, so a read that both moves the\n  keyboard and confirms a take changes the answer once.\n- The take record and process continuity use the shared observable LRU\n  instead of hand-built copies of it.\n- The Swift sampler keeps one record of the tab's Accessibility window, read\n  by the notice filter, the keyboard reading and grid measurement alike.\n- The take seam's comment says what it carries and where it leads.\n"
-        },
-        {
-          "sha": "cfdd3592f84cbec1aae35ef427c98e8a256dbc38",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:31:31-07:00",
-          "message": "fix(window): answer whose rows a pane shows by the pane, from one record of placements\n\nLaw review pass 1 on the bar selection.\n\n- The take record is keyed by the pane the rows print in, so a process that\n  returns to a pane takes its rows back, and the bound counts panes. Recency\n  is kept apart from the observable record in both the take record and\n  process continuity, so a steady tick wakes no reader.\n- A client that names no process still takes a pane's rows, to no process\n  the selection can select.\n- The selection owns every placement. Each panel follows the layout the\n  selection gives it through its own reaction, and one tmux read places\n  every follower on its server in one action, so the answer changes once.\n- A placement is inset, hidden or failed; an availability whose grid was\n  measured has its own state; a read ticket says whether it waits for a read\n  or for the next observation; the keyboard is parsed, not cast.\n- The answer says why in every case: unrecorded, unattributed and\n  other-process rows are their own reasons, and a failed answer names no\n  holder on other panels.\n- An empty expansion reply reaches the snapshot reader as a defect.\n- The Swift sampler finds the tab's window when it measures the grid and\n  reuses it for moves and focus changes, and uses the generated keyboard\n  enum.\n"
-        },
-        {
-          "sha": "db064b608f948761321f1d62baf97546c65d52d8",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:05:40-07:00",
-          "message": "test(render): the rows a pane reads back are the rows an answer printed\n\nA 1-row and a 3-row answer read back through tmux's search as their own\nrow count, which is what ownership compares with a take. A footer clipped\nat the bottom reads back as no rows, and marking a row with text changes no\nvisible cell or link.\n"
-        },
-        {
-          "sha": "cf44f9b17be16d09d96c6bbb4ced7307a0e7e8d5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:03:59-07:00",
-          "message": "feat(window): put the WebKit bar on one conversation's own rows, or none\n\nOne computed answer now says which conversation may carry the WebKit bar\nand where its panel goes, or why none may, and every session's panel is\nconfigured from it. The selected session's panel gets its inset; every other\npanel is hidden with the reason, so it shows nothing and takes no click.\n\nClaude's own focus report decides which conversation is focused. Without\none, macOS must show the keyboard in the tmux pane's terminal, in exactly one\nconversation's rows, and an instance that has reported itself blurred or on\nanother conversation is never overruled.\n\nRows count as a conversation's own only when its process's last taken answer\nwas for it, the process still draws for it, and a read sent after that take\nfound exactly that answer's rows. After /clear the new conversation shows no\nbar until its own rows are read, and a late snapshot from before its take\nnever places it.\n\nThe record of which session each process shows now follows every reported\nprocess, so the answer can tell a stale owner for any agent; a process with\nno startup record still continues no other session.\n"
-        },
-        {
-          "sha": "6a129f1943036281a5cffda6b1dd46549a9d5803",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:46:52-07:00",
-          "message": "feat(window): say where the terminal's keyboard is, and why a panel is hidden\n\nThe helper now reports, with every measured terminal grid, whether keyboard\nfocus is in that tab's text, elsewhere, or not something Accessibility can\nshow. Only positive evidence counts: the terminal frontmost, its focused\nwindow the tab's own, and focus on the text of its single split. A focus\nnotice from another window of the terminal resamples only this, never the\ntab lookup.\n\nA hidden layout now carries its reason, and the panel reports that reason\ninstead of one fixed sentence, so a hidden panel says which cause the host\nacted on. The host refuses a measured availability without keyboard focus.\n"
-        },
-        {
-          "sha": "04432512a3bd3b06e6f0dd6bcc82a066bb450e78",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:37:58-07:00",
-          "message": "feat(daemon): bind a pane's statusline rows to the conversation whose answer its process took\n\nA take is Claude Code's client receiving the bytes Claude prints, so it is what\nsays whose rows a pane shows; the newest request only says what Claude asked\nfor. The host now keeps each Claude process's last take: its conversation, its\npane, its height, and the ticket a later read of the pane's server must reach.\nThe early read moves from the window followers to the take, and is asked once\nfor each change of the rows' conversation, pane or height.\n"
-        },
-        {
-          "sha": "d7b07ae0566c6ef12f914b7f572b28684d5d9f57",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:32:58-07:00",
-          "message": "feat(daemon): number tmux reads so a caller knows when one made after it is heard\n\ntmux answers a control client's commands in the order they were sent, on one\nstream with its subscription notices. The observer numbers each read it sends,\nand every snapshot says the last read whose reply has arrived. An early read\nreturns the number of the first read sent from the asking, and PaneVisibility\nanswers whether the server has been heard since: a later reply of the same\nobservation, or any read of a later one.\n"
-        },
-        {
-          "sha": "b5b91c245b5651e63f342f8c192f5dd47dad9470",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:24:45-07:00",
-          "message": "refactor(daemon): parse Claude's reported conversation into a session id once\n\nThe host joins Claude Code's focus report to its statusline requests by\nconversation, so the report's conversation is parsed at the border into the\nsession id those requests carry. An instance between conversations (after\n/clear, before Claude Code names the next) is now a heard instance with no\nconversation, never the same value as one the host never heard.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "84deadb32cc71ccfb6464f9691c9a1ff66b698a2",
-      "timestamp": "2026-12-23T05:00:22.966Z",
+      "sha": "ec2dba7730a7604e5d797505260bea273ff5d073",
+      "timestamp": "2026-12-23T06:55:04.044Z",
       "commits": [
         {
-          "sha": "84deadb32cc71ccfb6464f9691c9a1ff66b698a2",
+          "sha": "ec2dba7730a7604e5d797505260bea273ff5d073",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:58:33-07:00",
-          "message": "docs(tmux): say why the early tmux read waits 50 ms (#1269)\n\n* docs(tmux): say why the early tmux read waits 50 ms\n\nMeasured in live classic and fullscreen Claude: by 50 ms Claude has\nprinted an answer's rows, so the read finds them instead of the\nsubscription's next once-a-second tick. The comment called the delay an\nunmeasured guess.\n\n* docs(tmux): state the early read's delay at the strength it was measured\n\n* docs(tmux): say what the early read's delay counts from\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-22T23:52:46-07:00",
+          "message": "feat(window): put the WebKit bar on one conversation's own rows, or none (#1270)\n\n* refactor(daemon): parse Claude's reported conversation into a session id once\n\nThe host joins Claude Code's focus report to its statusline requests by\nconversation, so the report's conversation is parsed at the border into the\nsession id those requests carry. An instance between conversations (after\n/clear, before Claude Code names the next) is now a heard instance with no\nconversation, never the same value as one the host never heard.\n\n* feat(daemon): number tmux reads so a caller knows when one made after it is heard\n\ntmux answers a control client's commands in the order they were sent, on one\nstream with its subscription notices. The observer numbers each read it sends,\nand every snapshot says the last read whose reply has arrived. An early read\nreturns the number of the first read sent from the asking, and PaneVisibility\nanswers whether the server has been heard since: a later reply of the same\nobservation, or any read of a later one.\n\n* feat(daemon): bind a pane's statusline rows to the conversation whose answer its process took\n\nA take is Claude Code's client receiving the bytes Claude prints, so it is what\nsays whose rows a pane shows; the newest request only says what Claude asked\nfor. The host now keeps each Claude process's last take: its conversation, its\npane, its height, and the ticket a later read of the pane's server must reach.\nThe early read moves from the window followers to the take, and is asked once\nfor each change of the rows' conversation, pane or height.\n\n* feat(window): say where the terminal's keyboard is, and why a panel is hidden\n\nThe helper now reports, with every measured terminal grid, whether keyboard\nfocus is in that tab's text, elsewhere, or not something Accessibility can\nshow. Only positive evidence counts: the terminal frontmost, its focused\nwindow the tab's own, and focus on the text of its single split. A focus\nnotice from another window of the terminal resamples only this, never the\ntab lookup.\n\nA hidden layout now carries its reason, and the panel reports that reason\ninstead of one fixed sentence, so a hidden panel says which cause the host\nacted on. The host refuses a measured availability without keyboard focus.\n\n* feat(window): put the WebKit bar on one conversation's own rows, or none\n\nOne computed answer now says which conversation may carry the WebKit bar\nand where its panel goes, or why none may, and every session's panel is\nconfigured from it. The selected session's panel gets its inset; every other\npanel is hidden with the reason, so it shows nothing and takes no click.\n\nClaude's own focus report decides which conversation is focused. Without\none, macOS must show the keyboard in the tmux pane's terminal, in exactly one\nconversation's rows, and an instance that has reported itself blurred or on\nanother conversation is never overruled.\n\nRows count as a conversation's own only when its process's last taken answer\nwas for it, the process still draws for it, and a read sent after that take\nfound exactly that answer's rows. After /clear the new conversation shows no\nbar until its own rows are read, and a late snapshot from before its take\nnever places it.\n\nThe record of which session each process shows now follows every reported\nprocess, so the answer can tell a stale owner for any agent; a process with\nno startup record still continues no other session.\n\n* test(render): the rows a pane reads back are the rows an answer printed\n\nA 1-row and a 3-row answer read back through tmux's search as their own\nrow count, which is what ownership compares with a take. A footer clipped\nat the bottom reads back as no rows, and marking a row with text changes no\nvisible cell or link.\n\n* fix(window): answer whose rows a pane shows by the pane, from one record of placements\n\nLaw review pass 1 on the bar selection.\n\n- The take record is keyed by the pane the rows print in, so a process that\n  returns to a pane takes its rows back, and the bound counts panes. Recency\n  is kept apart from the observable record in both the take record and\n  process continuity, so a steady tick wakes no reader.\n- A client that names no process still takes a pane's rows, to no process\n  the selection can select.\n- The selection owns every placement. Each panel follows the layout the\n  selection gives it through its own reaction, and one tmux read places\n  every follower on its server in one action, so the answer changes once.\n- A placement is inset, hidden or failed; an availability whose grid was\n  measured has its own state; a read ticket says whether it waits for a read\n  or for the next observation; the keyboard is parsed, not cast.\n- The answer says why in every case: unrecorded, unattributed and\n  other-process rows are their own reasons, and a failed answer names no\n  holder on other panels.\n- An empty expansion reply reaches the snapshot reader as a defect.\n- The Swift sampler finds the tab's window when it measures the grid and\n  reuses it for moves and focus changes, and uses the generated keyboard\n  enum.\n\n* fix(window): hear one tmux read in one action, and keep takes in the shared LRU\n\nLaw review pass 2 on the bar selection.\n\n- A read's geometry, the placements it moves and how far the server's reads\n  have been heard are published in one action, so a read that both moves the\n  keyboard and confirms a take changes the answer once.\n- The take record and process continuity use the shared observable LRU\n  instead of hand-built copies of it.\n- The Swift sampler keeps one record of the tab's Accessibility window, read\n  by the notice filter, the keyboard reading and grid measurement alike.\n- The take seam's comment says what it carries and where it leads.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
