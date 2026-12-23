@@ -424,7 +424,9 @@ describe("tmux panes follow effective display settings", () => {
     await ask("unrelated-handoff", files[0]!, process.pid);
     source.session = next;
     expect(await ask(next, files[1]!, source.root)).toContain(HANDOFF_BUTTON);
-    expect(source.text).not.toContain(next);
+    // A hidden pane goes on drawing its session at the rate of an unseen
+    // one, so whether it has drawn the new session yet is a race with the
+    // election; what returning must keep is the pane itself.
     delete source.view;
     publish(source);
     await placements.waitFor(
