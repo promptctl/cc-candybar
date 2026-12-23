@@ -79,6 +79,23 @@ test.each([55, 56, 57])("a point beside the shared diagonal of a %d px rectangle
   expect(contains(triangles, [width + 1e-9, 11])).toBe(false);
 });
 
+// A cut clips both faces across their shared diagonal. Each must cut it at
+// the same point, or a sliver along the diagonal belongs to no piece.
+test("every point on the diagonal of a cut sheet lies in one of its pieces", () => {
+  const missed: string[] = [];
+  for (let width = 20; width <= 120; width++)
+    for (const height of [18, 20, 22])
+      for (const cuts of [[0.5], [0.3, 0.7]]) {
+        const pieces = cut({ originPx: [0, 0], sizePx: [width, height], triangles: rectangle(0, 0, width, height) }, cuts);
+        for (let i = 1; i < 40; i++) {
+          const x = (i / 40) * width;
+          if (!pieces.some(p => contains(p.triangles, [x, (x * height) / width])))
+            missed.push(`${width}x${height} cut at ${cuts} at x=${x}`);
+        }
+      }
+  expect(missed).toEqual([]);
+});
+
 // A press exactly on the cut belongs to the piece that won it, and a resize
 // keeps it there. Rediscovering the piece from the sheet fraction would
 // round the press just outside it and drop the hand.
