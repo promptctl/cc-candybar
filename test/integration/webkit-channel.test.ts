@@ -266,6 +266,52 @@ const line = (value: object) => JSON.stringify(value) + "\n";
 );
 
 (process.platform === "darwin" ? test : test.skip)(
+  "a closing window whose helper still draws a panel is not clear until the helper ends",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      // The channel closes with s1's attachment open: the attachment ends,
+      // but its panel is on screen until the helper exits.
+      f.channel.end();
+      f.channel.panels([]);
+      expect(f.cleared()).toBe(0);
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      expect(f.cleared()).toBe(1);
+    } finally {
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "a helper that exited by itself attaches nothing, and its window is clear",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      expect(f.cleared()).toBe(1);
+      const sent = f.written.length;
+      f.channel.panels(["s2"]);
+      expect(f.written).toHaveLength(sent);
+      f.channel.panels([]);
+      expect(f.cleared()).toBe(2);
+    } finally {
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
   "a stop while the launched helper connects leaves its socket open until exit",
   async () => {
     const f = fixture();

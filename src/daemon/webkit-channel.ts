@@ -115,9 +115,13 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     panel.reset(session);
   };
   // [LAW:no-ambient-temporal-coupling] An attachment ends the moment it stops
-  // being live, not when the helper exits.
+  // being live, not when the helper exits. Its panel stays on screen until
+  // the helper says it closed or exits, so the window is not clear before.
   const endAll = (why: string) => {
-    for (const session of attachments.keys()) restart(session, why);
+    for (const [session, { id }] of attachments) {
+      detaching.add(id);
+      restart(session, why);
+    }
     attachments.clear();
   };
   const retries = new Map<string, () => void>();
@@ -192,7 +196,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   const watches = (client: Client) =>
     observing.some((known) => clientKey(known) === clientKey(client));
   function reconcile() {
-    if (!ready || closing) return;
+    // [LAW:single-enforcer] Only a live helper takes attachments, as only a
+    // live one's reports count.
+    if (!ready || finished || closing) return;
     const selected = new Set(desired);
     for (const [session, cancel] of retries) {
       if (!selected.has(session)) {

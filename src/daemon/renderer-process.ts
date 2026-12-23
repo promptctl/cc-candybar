@@ -382,12 +382,15 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   let watched: Parameters<WindowChannel["watchKeyboard"]>[0] = [];
   let observing: Parameters<WindowChannel["observe"]>[0] = [];
   let running: WindowChannel | "stopped" = "stopped";
+  // [LAW:single-enforcer] Only a channel knows when its window is clear: a
+  // stopped engine's helper can still be drawing as it closes.
+  let newest: WindowChannel | undefined;
   const { clock, panel } = own;
   const core = processLink(own, (of, signal, heard) => {
     const observed = (message: string) =>
       log("info", `renderer ${name}[${of}] ${message}`);
     const opened = { clock, launcher, entry, cwd, signal, heard, panel };
-    running = webkitChannel({ ...opened, observed });
+    running = newest = webkitChannel({ ...opened, observed });
     running.observe(observing);
     running.panels(placed);
     running.watchKeyboard(watched);
@@ -406,8 +409,8 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     },
     panels: (sessions) => {
       placed = sessions;
-      // A stopped engine has no window to clear.
-      if (running !== "stopped") running.panels(sessions);
+      // An engine that never ran has no window to clear.
+      if (newest) newest.panels(sessions);
       else if (sessions.length === 0) panel.cleared();
     },
     observe: (clients) => {
