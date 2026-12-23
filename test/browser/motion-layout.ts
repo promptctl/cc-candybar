@@ -1042,6 +1042,7 @@ async function connectionReplay(device: Device) {
     world.dispose();
     root.remove();
   }
+  const motionOf = (w: Mount) => JSON.stringify(frame(w.world).pieces);
   function refused(w: Mount, run: () => void, dependent: Edit | null, why: string) {
     const intact = frame(w.world);
     try {
@@ -1104,6 +1105,34 @@ async function connectionReplay(device: Device) {
     close(w);
   }
 
+  // A spring committed while the vane awaits its fit binds at that fit. An
+  // unrelated earlier Undo replays the wait and the binding, and Undo of the
+  // spring itself leaves the vane hanging free, though the fit recorded
+  // where the spring's ends bound.
+  function awaiting(nudged: boolean, tied: boolean) {
+    const w = mount();
+    const group = w.world.use();
+    w.draw([job("left", "L"), job("build", "Build")]);
+    const history = w.world.record({ seconds: 30 });
+    const nudge = nudged ? w.world.commit(api.strike("build", point(0.5, 0.5), impulse(0.0002, 0))) : null;
+    const spring = tied ? w.world.commit(api.replace(group, tie(0.8))) : null;
+    w.draw(strip);
+    w.clock.turn(40);
+    return { ...w, history, nudge, spring };
+  }
+  const waited = awaiting(true, true), still = awaiting(false, true), loose = awaiting(false, false);
+  check(motionOf(still) !== motionOf(loose), "The waiting spring never bound at the fit");
+  waited.history.undo(waited.nudge!);
+  for (const w of [waited, still, loose]) w.clock.turn(0);
+  check(motionOf(waited) === motionOf(still), "An unrelated Undo changed how the waiting spring bound");
+  waited.history.undo(waited.spring!);
+  waited.clock.turn(0);
+  check(motionOf(waited) === motionOf(loose), "Undoing the spring left the vane held");
+  for (const w of [waited, still, loose]) {
+    w.history.dispose();
+    close(w);
+  }
+
   // Undoing a released spring restores the load it carried all along, with
   // a later drive change intact. Redo releases it at its original instant.
   function hung(release: boolean) {
@@ -1120,7 +1149,6 @@ async function connectionReplay(device: Device) {
     w.clock.turn(80);
     return { ...w, history, cut, left };
   }
-  const motionOf = (w: Mount) => JSON.stringify(frame(w.world).pieces);
   const live = hung(true), kept = hung(false), released = hung(true);
   check(motionOf(live) !== motionOf(kept), "Releasing one spring changed nothing");
   live.history.undo(live.cut!);

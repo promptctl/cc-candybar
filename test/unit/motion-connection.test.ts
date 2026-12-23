@@ -4,7 +4,7 @@ import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/
 import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
 import { follow, free, grab, hold, solid, spring, targets, type Rule } from "../../packages/motion/src/rules";
-import { point } from "../../packages/motion/src/values";
+import { impulse, point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
@@ -233,7 +233,7 @@ test("re-choosing an equal spring, reversed and reordered, leaves a sleeping han
   // A kick after the re-choice meets the same spring as the control's.
   for (const w of [world, control]) {
     w.at(4010);
-    w.solver.push(4010, ["tag"], [0, 0.0002] as never);
+    w.solver.push(4010, ["tag"], impulse(0, 0.0002));
   }
   expect(world.sample(4200)).toEqual(control.sample(4200));
 });
