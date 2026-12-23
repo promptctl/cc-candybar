@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ead5f78de7da1d9d82c958fb69ef356bf4b6b51d",
-      "timestamp": "2026-12-23T07:05:32.598Z",
-      "commits": [
-        {
-          "sha": "ead5f78de7da1d9d82c958fb69ef356bf4b6b51d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T07:02:27Z",
-          "message": "chore(release): set `package.json` to 1.334.0\n\n## [1.334.0](https://github.com/promptctl/cc-candybar/compare/v1.333.3...v1.334.0) (2026-12-23)\n\n### Features\n\n* **window:** put the WebKit bar on one conversation's own rows, or none ([#1270](https://github.com/promptctl/cc-candybar/issues/1270)) ([ec2dba7](https://github.com/promptctl/cc-candybar/commit/ec2dba7730a7604e5d797505260bea273ff5d073))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "6e53f261539cf1ccc16165e5e0e59b1edcf765ff",
-      "timestamp": "2026-12-23T04:02:33.180Z",
+      "sha": "8bf293cda577c9388ed21e17c8b053c4c950ac62",
+      "timestamp": "2026-12-23T07:07:05.020Z",
       "commits": [
         {
-          "sha": "6e53f261539cf1ccc16165e5e0e59b1edcf765ff",
+          "sha": "8bf293cda577c9388ed21e17c8b053c4c950ac62",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T04:00:37Z",
-          "message": "Merge 79f12a0e969d27b33390cbe704b6448e218816c5 into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
+          "timestamp": "2026-12-23T07:04:10Z",
+          "message": "Merge 00277900c20bd47a15bd4c9cb97bd05bf5715331 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+        },
+        {
+          "sha": "00277900c20bd47a15bd4c9cb97bd05bf5715331",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:03:51-07:00",
+          "message": "fix(motion): retime a pin from the distance still to travel\n\nA speed change measured progress against an already rounded trip, in\nabsolute coordinates, and rediscovered the distance left by subtraction.\nThe rounding fed into the next leg, so a pin retimed twice at x = 0 still\ncarried 0.4 m/s at its 145 ms arrival while the same trip at x = 400\nstopped, and a rounded deadline changed the prescribed velocity.\n\nA trip now holds the displacement still to travel at departure and the\nrequested speed. Rapier receives exactly that velocity. Only the arrival\ninstant rounds, to the timeline, and a layout displacement adds to the\nremaining displacement and the goal in the same relative frame.\n"
+        },
+        {
+          "sha": "9a612312b6faeffacc063769836d029bb37eddc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:03:51-07:00",
+          "message": "fix(motion): resolve a press at a cut from the face and piece that won it\n\nA cut's pixel position and a cell boundary were two calculations of one\nedge. With 7.8 px cells a press that the ray gave to the right piece of a\ncontrol cut at 70% landed at 54.599999999999994 px and activated cell 6,\nwhile its grip held the right piece.\n\nA hit now carries the sheet face and the piece that won it. The RichJS\nadapter reads the row from that face and keeps the column on the piece's\nown side of the cut, measured in cells as the cut's fraction of the\ncolumns. The epsilon nudge in onFace is gone: which side owns an edge is\nthe face's to say. Proven through real Chrome picking at 10 px and 7.8 px\ncells, including the left piece's exposed edge.\n"
         },
         {
           "sha": "79f12a0e969d27b33390cbe704b6448e218816c5",
@@ -84,6 +83,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ead5f78de7da1d9d82c958fb69ef356bf4b6b51d",
+      "timestamp": "2026-12-23T07:05:32.598Z",
+      "commits": [
+        {
+          "sha": "ead5f78de7da1d9d82c958fb69ef356bf4b6b51d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T07:02:27Z",
+          "message": "chore(release): set `package.json` to 1.334.0\n\n## [1.334.0](https://github.com/promptctl/cc-candybar/compare/v1.333.3...v1.334.0) (2026-12-23)\n\n### Features\n\n* **window:** put the WebKit bar on one conversation's own rows, or none ([#1270](https://github.com/promptctl/cc-candybar/issues/1270)) ([ec2dba7](https://github.com/promptctl/cc-candybar/commit/ec2dba7730a7604e5d797505260bea273ff5d073))\n"
         }
       ]
     },
