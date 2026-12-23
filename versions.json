@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "bb8d163a37f7ac947b4cbcab320f52ce442fa921",
-      "timestamp": "2026-12-23T01:00:37.624Z",
+      "sha": "780874a4681a74a2311bb63d853bf5d9182cab69",
+      "timestamp": "2026-12-23T01:07:52.833Z",
       "commits": [
         {
-          "sha": "bb8d163a37f7ac947b4cbcab320f52ce442fa921",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:58:44-07:00",
-          "message": "feat(motion): keep gestures and live inputs in application Undo (#1261)\n\n* feat(motion): keep gestures and live inputs in application Undo\n\n* fix(motion): preserve picked fragments and complete interrupted gestures after adoption"
+          "sha": "780874a4681a74a2311bb63d853bf5d9182cab69",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T01:05:46Z",
+          "message": "chore(release): set `package.json` to 1.331.0\n\n## [1.331.0](https://github.com/promptctl/cc-candybar/compare/v1.330.1...v1.331.0) (2026-12-23)\n\n### Features\n\n* **motion:** keep gestures and live inputs in application Undo ([#1261](https://github.com/promptctl/cc-candybar/issues/1261)) ([bb8d163](https://github.com/promptctl/cc-candybar/commit/bb8d163a37f7ac947b4cbcab320f52ce442fa921))\n"
         }
       ]
     },
