@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1261",
+      "ref": "refs/pull/1261/merge",
+      "sha": "c929030d54ad6ed787fb2f955e3614a9423b6d36",
+      "timestamp": "2026-12-23T00:36:16.035Z",
+      "commits": [
+        {
+          "sha": "c929030d54ad6ed787fb2f955e3614a9423b6d36",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:32:03-07:00",
+          "message": "Merge d48ab962e610305b9303af2aea20982c7f93f149 into 6d7459d1dd1ef558d239de52b47e1144da996fc8\n"
+        },
+        {
+          "sha": "d48ab962e610305b9303af2aea20982c7f93f149",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:31:50-07:00",
+          "message": "feat(motion): keep gestures and live inputs in application Undo\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6d7459d1dd1ef558d239de52b47e1144da996fc8",
