@@ -1,3 +1,9 @@
+## [1.333.3](https://github.com/promptctl/cc-candybar/compare/v1.333.2...v1.333.3) (2026-12-23)
+
+### Bug Fixes
+
+* **tmux:** say why on every bar whose lane needs an unobservable tmux server ([#1268](https://github.com/promptctl/cc-candybar/issues/1268)) ([d13b735](https://github.com/promptctl/cc-candybar/commit/d13b735f669a7297d68612f4c4ad06e15f2906c4))
+
 ## [1.333.2](https://github.com/promptctl/cc-candybar/compare/v1.333.1...v1.333.2) (2026-12-23)
 
 ### Bug Fixes
