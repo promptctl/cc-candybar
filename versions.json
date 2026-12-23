@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1264",
+      "ref": "refs/pull/1264/merge",
+      "sha": "b49ffb2bd81ec5f9bdce6e4b803b26771a6aed6d",
+      "timestamp": "2026-12-23T01:39:03.100Z",
+      "commits": [
+        {
+          "sha": "b49ffb2bd81ec5f9bdce6e4b803b26771a6aed6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:37:12-07:00",
+          "message": "Merge c9dfb41582de1f0d298d0a9b298d012b967b53b2 into 03ef2c404d2b41a6a138a57dd135756f7c6127c5\n"
+        },
+        {
+          "sha": "c9dfb41582de1f0d298d0a9b298d012b967b53b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:36:49-07:00",
+          "message": "fix(daemon): keep WebKit session handoffs and shutdown clean\n\nDefer restored source demand until the session has a collector request, and stop forwarding declarations once cancellation begins. Retire WebKit over the control pipe so orderly stops are distinguishable from transport failures, including for older named helpers.\n\nRefs candybar-later-fixes-nwu9.de4\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1263",
       "ref": "refs/pull/1263/merge",
       "sha": "bb8c1cb1d54fddecf180b4046a63b1d5971a0d98",
