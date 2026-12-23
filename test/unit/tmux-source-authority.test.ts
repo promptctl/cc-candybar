@@ -124,7 +124,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   expect(a.session(replacement)).toBeNull();
 });
 
-test("only foreground descendants on the full source tty can own the pane", () => {
+test("only foreground descendants on the full source tty can own the pane", async () => {
   const row = (pid: number, parent: number, grp: number, tty = "pts/8") =>
     `${pid} ${parent} ${grp} 62 ${tty}`;
   const listing = [
@@ -136,17 +136,17 @@ test("only foreground descendants on the full source tty can own the pane", () =
     row(66, 1, 62),
   ].join("\n");
   const table = processesByTty(listing);
-  const found = foregroundMembers(process, table);
+  const found = await foregroundMembers(process, table);
   expect(found.ok && [...found.foreground]).toEqual([62, 63]);
-  expect(foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, table)).toEqual({
+  expect(await foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, table)).toEqual({
     ok: false,
     reason: "source pane root has no matching foreground tty",
   });
 });
 
-test("a listing that cannot be read answers with its cause", () => {
+test("a listing that cannot be read answers with its cause", async () => {
   expect(
-    foregroundMembers(process, processesByTty("51 1 51 not-a-row")),
+    await foregroundMembers(process, processesByTty("51 1 51 not-a-row")),
   ).toEqual({
     ok: false,
     reason: "invalid source tty process metadata",
@@ -156,7 +156,7 @@ test("a listing that cannot be read answers with its cause", () => {
     (_, i) => `${51 + i} 51 51 51 pts/8`,
   );
   expect(
-    foregroundMembers(process, processesByTty(crowded.join("\n"))),
+    await foregroundMembers(process, processesByTty(crowded.join("\n"))),
   ).toEqual({
     ok: false,
     reason: "too many processes on the source tty",

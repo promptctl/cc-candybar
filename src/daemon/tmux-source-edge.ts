@@ -18,22 +18,6 @@ import { sleep } from "../time.js";
 const MAX_TTY_PROCESSES = 128;
 const unknown = (reason: string): SourceProof => ({ kind: "unknown", reason });
 
-function rooted(
-  pid: number,
-  root: number,
-  members: ReadonlyMap<number, Member>,
-): boolean {
-  const seen = new Set<number>();
-  while (!seen.has(pid)) {
-    if (pid === root) return true;
-    seen.add(pid);
-    const member = members.get(pid);
-    if (!member) return false;
-    pid = member.parent;
-  }
-  return false;
-}
-
 interface Unread {
   readonly ok: false;
   readonly reason: string;
@@ -89,8 +73,9 @@ export function processesByTty(listing: string): Processes {
 }
 
 // The processes on a pane's tty, those of them in its foreground (in the
-// tty's foreground group, descended from the pane's root), and where any
-// process descends from as the same read saw it.
+// tty's foreground group, descended from the pane's root through the tty),
+// and where any process descends from: from the same listing on the ps path,
+// and read live after the tty's rows on the kernel's.
 export type Foreground =
   | {
       readonly ok: true;
@@ -99,19 +84,19 @@ export type Foreground =
       readonly parentOf: ParentOf;
     }
   | Unread;
-export function foregroundMembers(
+export async function foregroundMembers(
   pane: PaneProcess,
   listing: Processes,
-): Foreground {
+): Promise<Foreground> {
   if (!listing.ok) return listing;
   return foregroundOn(pane, listing.terminals.get(pane.tty), listing.parentOf);
 }
 
-function foregroundOn(
+async function foregroundOn(
   pane: PaneProcess,
   members: ReadonlyMap<number, Member> | undefined,
   parentOf: ParentOf,
-): Foreground {
+): Promise<Foreground> {
   if (members && members.size > MAX_TTY_PROCESSES)
     return { ok: false, reason: "too many processes on the source tty" };
   const root = members?.get(pane.pid);
@@ -120,18 +105,23 @@ function foregroundOn(
       ok: false,
       reason: "source pane root has no matching foreground tty",
     };
+  // A parent off the tty cannot join the pane's foreground: the walk from a
+  // member reads only the tty's rows, where a pid they lack has left it.
+  const onTty: ParentOf = async (pid) => {
+    const member = members.get(pid);
+    return member ? { kind: "parent", pid: member.parent } : { kind: "gone" };
+  };
+  const inGroup = [...members.values()].filter(
+    (p) => p.group === root.foreground && p.foreground === root.foreground,
+  );
+  const descent = await Promise.all(
+    inGroup.map((p) => firstAncestor(p.pid, (at) => at === pane.pid, onTty)),
+  );
   return {
     ok: true,
     onTty: new Set(members.keys()),
     foreground: new Set(
-      [...members.values()]
-        .filter(
-          (p) =>
-            p.group === root.foreground &&
-            p.foreground === root.foreground &&
-            rooted(p.pid, pane.pid, members),
-        )
-        .map((p) => p.pid),
+      inGroup.filter((_, i) => descent[i]!.kind === "found").map((p) => p.pid),
     ),
     parentOf,
   };

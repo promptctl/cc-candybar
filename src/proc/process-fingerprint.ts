@@ -147,33 +147,31 @@ export interface ProcessProbe {
   parentOf(pid: number): Promise<ParentRead>;
 }
 
-// [LAW:single-enforcer] A process has ended when the kernel has no process
-// by its pid. A read that failed any other way says nothing of whether it
-// runs: it may belong to another user, or its record may be refused.
-function ended(pid: number): boolean {
+// [LAW:single-enforcer] What the kernel says of a pid when signalled: a
+// process of ours runs there, another user's does (EPERM), or none does
+// (ESRCH). Whether a process is ours and whether it has ended are both read
+// here.
+function signalled(pid: number): "ours" | "foreign" | "gone" {
   try {
     process.kill(pid, 0);
-    return false;
+    return "ours";
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ESRCH";
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return "gone";
+    if (code === "EPERM") return "foreign";
+    throw error;
   }
 }
 
 // A parent read that failed names the process gone only once the kernel says
-// it has ended.
+// no process runs at its pid. Any other failure says nothing of whether it
+// runs.
 const settled = (pid: number, read: ParentRead): ParentRead =>
-  read.kind === "unavailable" && ended(pid) ? { kind: "gone" } : read;
+  read.kind === "unavailable" && signalled(pid) === "gone"
+    ? { kind: "gone" }
+    : read;
 
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ESRCH" || code === "EPERM") return false;
-    throw error;
-  }
-}
+const processAlive = (pid: number): boolean => signalled(pid) === "ours";
 
 // [LAW:one-source-of-truth] Existing leases contain C-locale UTC lstart.
 // The day is space-padded. A different spelling evicts a live older daemon.

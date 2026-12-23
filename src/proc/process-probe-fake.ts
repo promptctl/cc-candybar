@@ -11,9 +11,10 @@ import type {
 
 export interface FakeProbe extends ProcessProbe {
   // A process is there, started by `parent` (the machine's first process
-  // unless named). `startTime` null is one `ps` cannot read (a hardened
-  // `/proc`, a permission refusal): alive to a signal, unavailable to a read.
-  start(pid: number, startTime: string | null, parent?: number): void;
+  // unless named). `startTime` or `parent` null is one `ps` cannot read (a
+  // hardened `/proc`, a permission refusal): alive to a signal, unavailable
+  // to a read.
+  start(pid: number, startTime: string | null, parent?: number | null): void;
   // The process ended; its pid answers neither.
   end(pid: number): void;
 }
@@ -21,7 +22,7 @@ export interface FakeProbe extends ProcessProbe {
 export function fakeProbe(): FakeProbe {
   const table = new Map<
     number,
-    { readonly startTime: string | null; readonly parent: number }
+    { readonly startTime: string | null; readonly parent: number | null }
   >();
   return {
     start: (pid, startTime, parent = 1) =>
@@ -30,8 +31,9 @@ export function fakeProbe(): FakeProbe {
     alive: (pid) => table.has(pid),
     parentOf: async (pid): Promise<ParentRead> => {
       const row = table.get(pid);
-      return row === undefined
-        ? { kind: "gone" }
+      if (row === undefined) return { kind: "gone" };
+      return row.parent === null
+        ? { kind: "unavailable", detail: `fake probe: no parent for ${pid}` }
         : { kind: "parent", pid: row.parent };
     },
     startTime: async (pid): Promise<StartTimeRead> => {
