@@ -10,7 +10,7 @@ import { composeBar } from "../../src/render/frame";
 import {
   markStatusline,
   PRINTED_ROWS,
-  sampleOfRuns,
+  printedRowsOfRuns,
   printedRows,
   reserveStatusline,
 } from "../../src/render/printed-statusline";
@@ -306,14 +306,18 @@ test.each([1, 3])(
       .split("\n");
     const above = ["$ claude", "> fix the build"];
     const screen = [...above, ...lines];
-    expect(sampleOfRuns(runsOn(screen))).toBe(sample(screen));
-    expect(printedRows(sampleOfRuns(runsOn(screen)))).toEqual({
+    expect(printedRowsOfRuns(runsOn(screen))).toEqual(
+      printedRows(sample(screen)),
+    );
+    expect(printedRowsOfRuns(runsOn(screen))).toEqual({
       via: "poll",
       top: above.length,
       rows: count,
     });
     // A screen whose footer was clipped finds no rows, as tmux finds none.
-    expect(printedRows(sampleOfRuns(runsOn(screen.slice(0, -1))))).toBeNull();
+    const clipped = screen.slice(0, -1);
+    expect(printedRows(sample(clipped))).toBeNull();
+    expect(printedRowsOfRuns(runsOn(clipped))).toBeNull();
   },
 );
 

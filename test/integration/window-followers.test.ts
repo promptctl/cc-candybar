@@ -483,23 +483,32 @@ describe("a follower of Claude's own terminal", () => {
     served: number,
     runs: ReadonlyArray<{ row: number; count: number }>,
     from = client,
+    failure: string | null = null,
   ) =>
     ({
       ...attachment,
       kind: "panelPrinted",
-      printed: { ...from, runs, served },
+      printed: { ...from, runs, served, failure },
     }) as const;
   // Two poll rows at the screen's rows 27 and 28.
   const footer = [
     { row: 27, count: 2 },
     { row: 28, count: 4 },
   ];
+  // The ask a screen read was last sent to the helper with.
+  const lastAsk = (configure: jest.Mock): number => {
+    const asks = configure.mock.calls
+      .map(([, command]) => command)
+      .filter((command) => command.kind === "readRows");
+    if (!asks.length) throw new Error("no read asked");
+    return asks[asks.length - 1].seq;
+  };
 
   test("places its panel over the rows the screen shows marked, across the terminal's width", () => {
     const { windows, configure } = followers();
     // Nothing reads a terminal's screen before its session takes the window,
     // so a move from the juiced statusline finds no rows to animate from.
-    expect(windows.printed(session, screen)).toBeNull();
+    expect(windows.printed(screen)).toBeNull();
     windows.declare(atScreen);
     // The helper hears that it reads this client's rows itself.
     expect(configure).toHaveBeenCalledWith(session, {
@@ -519,7 +528,7 @@ describe("a follower of Claude's own terminal", () => {
       width: 90,
       height: 2,
     });
-    expect(windows.printed(session, screen)).toEqual({
+    expect(windows.printed(screen)).toEqual({
       via: "poll",
       top: 27,
       rows: 2,
@@ -531,39 +540,90 @@ describe("a follower of Claude's own terminal", () => {
     );
   });
 
+  test("marks above the grid are a failed measurement, not rows out of view", () => {
+    const { windows } = followers();
+    windows.declare(atScreen);
+    windows.geometry(session, content);
+    windows.geometry(session, measured(30));
+    windows.geometry(
+      session,
+      printed(0, [
+        { row: -1, count: 2 },
+        { row: 0, count: 4 },
+      ]),
+    );
+    expect(windows.issue(session)).toBe(
+      "Claude's statusline is outside the terminal viewport",
+    );
+  });
+
+  test("a read the helper could not make shows why, and the next read clears it", () => {
+    const { windows, configure } = followers();
+    windows.declare(atScreen);
+    windows.geometry(session, content);
+    windows.geometry(session, measured(30));
+    const heard = windows.readScreen(screen, "a take");
+    const seq = lastAsk(configure);
+    windows.geometry(
+      session,
+      printed(
+        seq,
+        [],
+        client,
+        "Accessibility could not read Terminal's screen text",
+      ),
+    );
+    // The failed read still answers the ask: nothing waits on it unseen.
+    expect(heard()).toBe(true);
+    expect(windows.issue(session)).toBe(
+      "Accessibility could not read Terminal's screen text",
+    );
+    windows.geometry(session, printed(seq, footer));
+    expect(windows.issue(session)).toBe("");
+    expect(configure).toHaveBeenLastCalledWith(session, {
+      ...inset,
+      row: 27,
+      width: 90,
+      height: 2,
+    });
+  });
+
   test("a read ticket is served by a read the helper began after it, whichever attachment made it", () => {
     const { windows, configure } = followers();
     windows.declare(atScreen);
-    const ticket = windows.readScreen(screen, "a take");
-    if (ticket.kind !== "terminal") throw new Error("a screen read");
-    expect(configure).toHaveBeenLastCalledWith(session, {
-      kind: "readRows",
-      seq: ticket.seq,
-    });
+    const heard = windows.readScreen(screen, "a take");
+    const seq = lastAsk(configure);
     // A read the helper began before the ask serves nothing.
-    windows.geometry(session, printed(ticket.seq - 1, footer));
-    expect(windows.servedSince(ticket.site, ticket.seq)).toBe(false);
+    windows.geometry(session, printed(seq - 1, footer));
+    expect(heard()).toBe(false);
     // The attachment is replaced: the new one hears the outstanding ask.
     configure.mockClear();
     windows.reset(session);
-    expect(configure).toHaveBeenCalledWith(session, {
-      kind: "readRows",
-      seq: ticket.seq,
-    });
-    windows.geometry(session, printed(ticket.seq, footer));
-    expect(windows.servedSince(ticket.site, ticket.seq)).toBe(true);
+    expect(configure).toHaveBeenCalledWith(session, { kind: "readRows", seq });
+    windows.geometry(session, printed(seq, footer));
+    expect(heard()).toBe(true);
   });
 
-  test("a report about another client changes nothing", () => {
-    const { windows } = followers();
+  test("an ask made before any follower reads the site is sent to the first that does", () => {
+    const { windows, configure } = followers();
+    const heard = windows.readScreen(screen, "a take");
+    expect(configure).not.toHaveBeenCalled();
     windows.declare(atScreen);
-    const ticket = windows.readScreen(screen, "a take");
-    if (ticket.kind !== "terminal") throw new Error("a screen read");
+    const seq = lastAsk(configure);
+    windows.geometry(session, printed(seq, footer));
+    expect(heard()).toBe(true);
+  });
+
+  test("a read of another terminal changes nothing at this one", () => {
+    const { windows, configure } = followers();
+    windows.declare(atScreen);
+    const heard = windows.readScreen(screen, "a take");
+    const seq = lastAsk(configure);
     windows.geometry(
       session,
-      printed(ticket.seq, footer, { pid: 30, tty: "/dev/ttys3" }),
+      printed(seq, footer, { pid: 30, tty: "/dev/ttys3" }),
     );
-    expect(windows.servedSince(ticket.site, ticket.seq)).toBe(false);
-    expect(windows.printed(session, screen)).toBeNull();
+    expect(heard()).toBe(false);
+    expect(windows.printed(screen)).toBeNull();
   });
 });

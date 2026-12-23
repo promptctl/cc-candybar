@@ -64,7 +64,7 @@ Every session's WebKit bar shows in one native window, and each visit opens a fr
 
 People run agents behind pty wrappers, which put the agent on a terminal of its own, so a pane's ownership proof follows the agent's ancestry to the pane's tty instead of looking for the agent there. A proof the agent can't meet leaves the pane routed to whichever session owned it before. That decides routing only: the WebKit bar covers a pane's rows only for the conversation whose answer was last taken there. The window helper finds the tab a client shows in by the outermost terminal device below the terminal app, because a wrapper's device is one no tab holds.
 
-Outside tmux the window helper reads the marks off the terminal's screen through Accessibility, so it can read only a terminal that tells Accessibility when its text changes; Ghostty, kitty and WezTerm don't, and are refused with a reason rather than polled. While Claude streams, a text change arrives for every repaint, so screen reads are gated to one per half second with a trailing read, and a read answers every ask the host made before it began.
+Outside tmux the window helper reads the marks off the terminal's screen through Accessibility, so it can read only a terminal that tells Accessibility when its text changes; Ghostty, kitty and WezTerm don't, and are refused with a reason rather than polled. While Claude streams, a text change arrives for every repaint, so screen reads are gated to one per interval with a trailing read, and a read answers every ask the host made before it began, including a read that failed, which reports why instead of leaving the ask waiting.
 
 ## Strips
 

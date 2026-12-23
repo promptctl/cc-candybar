@@ -61,7 +61,7 @@ final class WindowObserver: TerminalObservationSource {
     private var exitWatch: DispatchSourceProcess?
     private var drag: Any?
 
-    init(pid: pid_t, client: @escaping () throws -> AttachedClient, reading: RowReading = .tmux,
+    init(pid: pid_t, client: @escaping () throws -> AttachedClient, reading: RowReading,
          report: @escaping (TerminalObservation) -> Void) {
         self.pid = pid
         self.client = client
@@ -172,7 +172,7 @@ final class WindowObserver: TerminalObservationSource {
 private final class TerminalSampler {
     private let client: AttachedClient
     // The tab's device, which the terminal names its tab by.
-    private var tty: String { client.tabTTY }
+    private var tabTTY: String { client.tabTTY }
     private var terminal: LocalTerminal { client.terminal }
     private var previousDisplay: Display?
     // [LAW:one-source-of-truth] The Accessibility window at this tab's frame,
@@ -346,14 +346,23 @@ private final class TerminalSampler {
         return scrollBar != nil
     }
 
-    // Follows changes to the text a screen's rows are read from.
-    private func watchText(_ element: AXUIElement) {
-        guard rows != nil, let ax else { return }
-        if text.map({ CFEqual($0, element) }) == true { return }
+    // Follows changes to the text a screen's rows are read from. nil is a
+    // text area followed, or a client whose rows this helper does not read;
+    // otherwise why its changes cannot be followed.
+    // [LAW:no-silent-failure] A screen whose changes go unheard would leave
+    // the host's asks waiting on reads that never run, so a failed watch fails
+    // the measurement the bar sits on, with Accessibility's error.
+    private func watchText(_ element: AXUIElement) -> String? {
+        guard rows != nil, let ax else { return nil }
+        if text.map({ CFEqual($0, element) }) == true { return nil }
         unwatchText()
         let result = AXObserverAddNotification(ax, element, kAXValueChangedNotification as CFString,
                                                Unmanaged.passUnretained(self).toOpaque())
-        text = result == .success ? element : nil
+        guard result == .success else {
+            return "Accessibility would not report changes in \(terminal.name)'s screen text (AXError \(result.rawValue))"
+        }
+        text = element
+        return nil
     }
 
     private func unwatchText() {
@@ -362,24 +371,27 @@ private final class TerminalSampler {
     }
 
     // [LAW:one-source-of-truth] The marks are read against the grid the
-    // panel is placed on, from the text area that grid was measured in.
+    // panel is placed on, from the text area that grid was measured in. A tab
+    // not measured has no grid to read against; measuring one wants a read.
+    // [LAW:no-silent-failure] A read that fails is reported as itself, and
+    // still serves the asks it began after, so the host shows why rather than
+    // waiting. The grid it was read against stands.
     private func readScreen(_ served: Int, to printed: (WindowPrintedMarks) -> Void) {
-        guard case let .visible(_, _, .measured(grid), _) = last, let text else { return }
-        guard let visible = visibleText(text),
-              let runs = markRuns(text: visible.string, location: visible.location, grid: grid,
-                                  bounds: { boundsOf(text, $0) }) else {
-            let failed = TerminalObservation.unavailable("Accessibility could not read \(terminal.name)'s screen text")
-            if failed != last { last = failed; report(failed) }
-            return
+        guard case let .visible(_, _, .measured(grid), _) = last else { return }
+        let runs = text.flatMap { text in
+            visibleText(text).flatMap { visible in
+                markRuns(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
+            }
         }
-        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, runs: runs, served: served))
+        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, runs: runs ?? [], served: served,
+                                   failure: runs == nil ? "Accessibility could not read \(terminal.name)'s screen text" : nil))
     }
 
     // Runs the lookup the tab question decided on, if it decided on one.
     private func lookup(_ question: Question?) {
         guard let question else { return }
         let pid = question.process
-        let (terminal, tty, preferred, client) = (self.terminal, self.tty, self.preferred, self.client)
+        let (terminal, tty, preferred, client) = (self.terminal, self.tabTTY, self.preferred, self.client)
         let land = { [weak self] (result: Result<TerminalLocation, Error>) in
             guard let self, case let .landed(next) = self.tab.land(result, for: question, at: self.moment())
             else { return }
@@ -418,7 +430,7 @@ private final class TerminalSampler {
         switch try answer.get() {
         case let .window(located): session = located
         case let .hidden(reason): return .hidden(reason)
-        case .missing: throw LocationFailure("\(terminal.name) has no local window for \(tty)")
+        case .missing: throw LocationFailure("\(terminal.name) has no local window for \(tabTTY)")
         }
         guard session.selected else { return .hidden("Another terminal tab is selected") }
         guard !session.minimized, !app.isHidden, let frame = try screenFrame(session.window, pid: app.processIdentifier) else {
@@ -442,7 +454,7 @@ private final class TerminalSampler {
         }
         targetWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
         let keyboard = self.keyboard(app: app, window: targetWindow, splits: session.nativeSplits)
-        guard let ttyGrid = TTYGrid(tty: tty, display: display) else {
+        guard let ttyGrid = TTYGrid(tty: tabTTY, display: display) else {
             return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read the terminal tab's grid dimensions"),
                             keyboard: keyboard)
         }

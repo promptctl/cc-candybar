@@ -13,7 +13,7 @@ func writeObservation(_ observation: TerminalObservation) {
         case let .measured(cells):
             grid = ["kind": "measured", "cell": rect(cells.firstCell), "rows": cells.rows, "columns": cells.columns]
         case let .remeasuring(reason), let .unavailable(reason): grid = ["kind": "unavailable", "reason": reason]
-        case .history: grid = ["kind": "unavailable", "reason": scrolledBack]
+        case .history: grid = ["kind": "history", "reason": scrolledBack]
         }
         output = ["kind": "visible", "window": window, "frame": rect(frame), "grid": grid,
                   "keyboard": keyboard.rawValue]
@@ -56,15 +56,22 @@ if args.count == 4, args[1] == "panel" {
         exit(EXIT_FAILURE)
     }
 }
-guard args.count == 4, args[1] == "observe", let pid = pid_t(args[3]), pid > 1 else {
-    fputs("usage: cc-candybar-window observe <client-tty> <client-pid>\n", stderr)
+// [LAW:no-silent-failure] The trace names who reads the client's rows, as the
+// host does: a tmux client's are tmux's, Claude's own are read off its screen
+// and each read is written beside the observations.
+let readings: [String: RowReading] = [
+    "tmux": .tmux,
+    "screen": .screen(printed: { writeMessage(["kind": "printedMarks"].merging($0.webFields) { kind, _ in kind }) }),
+]
+guard args.count == 5, args[1] == "observe", let pid = pid_t(args[3]), pid > 1, let reading = readings[args[4]] else {
+    fputs("usage: cc-candybar-window observe <client-tty> <client-pid> <tmux|screen>\n", stderr)
     exit(EX_USAGE)
 }
 do {
     let client = try AttachedClient(pid: pid, tty: args[2])
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    let observer = WindowObserver(pid: pid, client: { client }, report: writeObservation)
+    let observer = WindowObserver(pid: pid, client: { client }, reading: reading, report: writeObservation)
     observer.start { exit(EXIT_SUCCESS) }
     withExtendedLifetime(observer) { app.run() }
 } catch {

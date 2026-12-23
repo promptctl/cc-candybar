@@ -122,7 +122,11 @@ func boundsOf(_ text: AXUIElement, _ range: CFRange) -> CGRect? {
 // run, owned by the observation loop that runs them. A read serves every ask
 // received before it began, which is what the host's ticket waits for.
 final class ScreenRows {
-    private var gate = ReadGate(interval: 0.5)
+    // [LAW:carrying-cost] A streaming answer changes the screen's text on
+    // every repaint; reads are bounded to one per interval, with a trailing
+    // read, so the cost follows the interval and not the repaint rate.
+    static let interval: TimeInterval = 0.5
+    private var gate = ReadGate(interval: ScreenRows.interval)
     private var asked = 0
     private var timer: Timer?
     private let read: (_ served: Int) -> Void

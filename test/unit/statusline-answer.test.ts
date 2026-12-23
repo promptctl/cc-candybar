@@ -51,7 +51,8 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
 import type { TmuxHint } from "../../src/tmux-hint";
-import type { PrintedAt } from "../../src/daemon/statusline-takes";
+import type { Taken } from "../../src/daemon/statusline-takes";
+import type { PrintSite } from "../../src/render/printed-statusline";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
@@ -196,7 +197,7 @@ interface Meets {
   // The request answered, where a case's is not the frame-encoded one.
   readonly request?: typeof REQ;
   // Hears the answer its client took: whose it was, and where it prints.
-  readonly took?: (took: PrintedAt) => void;
+  readonly took?: (took: Taken<PrintSite>) => void;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.

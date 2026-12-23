@@ -59,11 +59,10 @@ function host() {
   // replies through some read have been heard.
   let sent = 0;
   const through = observable.box(0);
-  const takes = new StatuslineTakes((site) => ({
-    kind: "pane",
-    socket: site.kind === "pane" ? site.pane.socket : "",
-    ticket: { kind: "read", generation: 1, read: ++sent },
-  }));
+  const takes = new StatuslineTakes(() => {
+    const read = ++sent;
+    return () => through.get() >= read;
+  });
   const continuity = new SessionContinuity(() => "started");
   const instances = new ClaudeInstances(log);
   const selection = new BarSelection(
@@ -72,10 +71,6 @@ function host() {
       instance: (pid) => instances.view(pid),
       taken: (site) => takes.taken(site),
       requested: (pid) => continuity.requested(pid),
-      heardSince: (heard) =>
-        heard.kind === "pane" &&
-        heard.ticket.kind === "read" &&
-        through.get() >= heard.ticket.read,
     }),
     log,
   );

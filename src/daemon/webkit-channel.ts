@@ -360,13 +360,24 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       const source = { generation, session, attachment };
       if ("direction" in command)
         return control({ ...source, kind: "panelHandoff", handoff: command });
-      control(
-        command.kind === "clients"
-          ? { ...source, kind: "panelClients", clients: command.clients }
-          : command.kind === "readRows"
-            ? { ...source, kind: "panelReadRows", seq: command.seq }
-            : { ...source, kind: "panelLayout", layout: command },
-      );
+      // [LAW:types-are-the-program] Every geometry command has its one
+      // control message; a new kind fails to compile until it has one.
+      switch (command.kind) {
+        case "clients":
+          return control({
+            ...source,
+            kind: "panelClients",
+            clients: command.clients,
+          });
+        case "readRows":
+          return control({
+            ...source,
+            kind: "panelReadRows",
+            seq: command.seq,
+          });
+        case "layout":
+          return control({ ...source, kind: "panelLayout", layout: command });
+      }
     },
     end: stop,
   };

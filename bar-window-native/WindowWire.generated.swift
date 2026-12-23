@@ -284,9 +284,10 @@ struct WindowPrintedMarks: Codable, Equatable {
     let tty: String
     let runs: [WindowMarkRun]
     let served: Int
-    enum CodingKeys: String, CodingKey { case pid, tty, runs, served }
+    let failure: String?
+    enum CodingKeys: String, CodingKey { case pid, tty, runs, served, failure }
     var webFields: [String: Any] {
-        ["pid": pid, "tty": tty, "runs": runs.map { $0.webFields }, "served": served]
+        ["pid": pid, "tty": tty, "runs": runs.map { $0.webFields }, "served": served, "failure": failure.map { $0 as Any } ?? NSNull()]
     }
 }
 extension WindowPrintedMarks {
@@ -296,6 +297,15 @@ extension WindowPrintedMarks {
         tty = try fields.decode(String.self, forKey: .tty)
         runs = try fields.decode([WindowMarkRun].self, forKey: .runs)
         served = try fields.windowInteger(forKey: .served)
+        failure = try fields.decode(String?.self, forKey: .failure)
+    }
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(pid, forKey: .pid)
+        try fields.encode(tty, forKey: .tty)
+        try fields.encode(runs, forKey: .runs)
+        try fields.encode(served, forKey: .served)
+        try fields.encode(failure, forKey: .failure)
     }
 }
 struct WindowPresented: Codable, Equatable {

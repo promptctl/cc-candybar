@@ -22,22 +22,26 @@ export type SiteHold =
 // a process that is gone. Absent where the host cannot read process terminals.
 export type TerminalOf = (pid: number) => string | null;
 
+// [LAW:carrying-cost] The host does not see every site close, so what it
+// holds of each site is kept for the sites printed at most recently.
+export const MAX_SITES = 256;
+
 // [LAW:one-source-of-truth] Whose rows a site shows is a fact about the site,
 // so takes and window demand key by this. A terminal is keyed by its device,
 // not by the process: a second Claude started where a first is suspended
 // prints on the same rows.
+export const terminalKey = (tty: string): string =>
+  JSON.stringify(["terminal", tty]);
 export const siteKey = (site: HeldSite): string =>
-  site.kind === "pane"
-    ? paneKey(site.pane)
-    : JSON.stringify(["terminal", site.tty]);
+  site.kind === "pane" ? paneKey(site.pane) : terminalKey(site.tty);
 
 // How a log line names a site: the pane, or the device.
 export const siteLabel = (site: HeldSite): string =>
   site.kind === "pane" ? `pane=${site.pane.pane}` : `tty=${site.tty}`;
 
 // [LAW:parse-dont-validate] A request's site, with the device a terminal site
-// prints on read from the kernel at the moment of asking. One read is the
-// authority, so a reused pid can never carry another process's device.
+// prints on read from the kernel at the moment of asking. The device is never
+// carried by pid alone, so a reused pid cannot lend another process's device.
 export function holdSite(
   site: PrintSite,
   terminalOf: TerminalOf | undefined,
@@ -47,7 +51,7 @@ export function holdSite(
     return {
       kind: "refused",
       reason:
-        "this host cannot read which terminal Claude Code writes to, so its statusline rows have no place without tmux",
+        "the daemon has no process reader that names the terminal Claude Code writes to, so its statusline rows have no place outside tmux",
     };
   let tty: string | null;
   try {

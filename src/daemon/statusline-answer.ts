@@ -9,7 +9,7 @@ import {
   prints,
   type PrintSite,
 } from "../render/printed-statusline.js";
-import type { PrintedAt } from "./statusline-takes.js";
+import type { Taken } from "./statusline-takes.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -253,7 +253,7 @@ export async function answerStatusline(
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
     // Hears the answer Claude Code's client took, and the site it prints at.
-    readonly took: (took: PrintedAt) => void;
+    readonly took: (took: Taken<PrintSite>) => void;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -535,8 +535,10 @@ export async function answerStatusline(
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
-      // [LAW:dataflow-not-control-flow] exception: only a site's reader reads
-      // these marks, so a frame drawn nowhere it can read goes out unmarked.
+      // [LAW:dataflow-not-control-flow] exception: marks say where Claude's
+      // rows are at the site they print at. A frame with no such site (a
+      // client that draws it, or one that is not Claude's statusline) has no
+      // rows to mark and goes out as drawn.
       const printed = prints(site) ? markStatusline(frame, "poll") : frame;
       rows = printed.rows.length;
       resp = RENDER_ANSWERS[request.encoding](printed);
@@ -567,12 +569,11 @@ export async function answerStatusline(
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
         );
-        // An answer Claude takes from its client sets its site's rows, and
-        // those rows are marked only at a site. The host hears of those rows
-        // alone, and of the process that took them, or that the client named
-        // none.
-        // [LAW:no-defensive-null-guards] A refused site is the type's own
-        // case, not a guard against a value that should be there.
+        // An answer Claude takes from its client sets its site's rows. The
+        // host hears of those rows alone, and of the process that took them,
+        // or that the client named none.
+        // [LAW:types-are-the-program] A take is recorded by its site; a
+        // refused site names none, so its answer sets no site's rows.
         // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
         // records no height. One that timed out still prints a one-row notice
         // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,

@@ -8,11 +8,9 @@
 
 import { compareStructural } from "mobx";
 
-import type { PrintSite } from "../render/printed-statusline.js";
 import { ObservableLru } from "../utils/observable-lru.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { ReadTicket } from "./pane-visibility.js";
-import { siteKey, siteLabel, type HeldSite } from "./print-sites.js";
+import { MAX_SITES, siteKey, siteLabel, type HeldSite } from "./print-sites.js";
 
 // Who printed a site's rows, and how many.
 export interface Printed {
@@ -23,39 +21,24 @@ export interface Printed {
   readonly rows: number;
 }
 
-// One answer a Claude Code client took, and the site it prints at, as the
-// request names it.
-export interface PrintedAt extends Printed {
-  readonly site: PrintSite;
+// One answer a Claude Code client took, and the site it prints at: as the
+// request names it, then as the host holds it.
+export interface Taken<Site> extends Printed {
+  readonly site: Site;
 }
 
-// The same, at the site the host holds.
-export interface Took extends Printed {
-  readonly site: HeldSite;
-}
-
-// [LAW:types-are-the-program] A read of a site made after some moment: one of
-// its tmux server's, or a screen read of its terminal that served an ask.
-// Each carries what answers it, so no ticket can be checked against another
-// site's reads.
-export type SiteTicket =
-  | {
-      readonly kind: "pane";
-      readonly socket: string;
-      readonly ticket: ReadTicket;
-    }
-  | { readonly kind: "terminal"; readonly site: string; readonly seq: number };
+// [LAW:types-are-the-program] Whether a read of a site made after some moment
+// has been heard. Each site's reader closes its ticket over its own reads, so
+// no ticket can be checked against another site's. It reads observable state,
+// so a view that asks wakes when the read lands.
+export type Heard = () => boolean;
 
 export interface Take {
   readonly printed: Printed;
   // [LAW:no-ambient-temporal-coupling] The rows a read of the site finds are
   // this take's only once a read made after it has been heard.
-  readonly heard: SiteTicket;
+  readonly heard: Heard;
 }
-
-// [LAW:carrying-cost] The host does not see every site close, so it keeps
-// the sites printed at most recently.
-const MAX_SITES = 256;
 
 const described = ({ pid, session, rows }: Printed): string =>
   `pid=${pid ?? "-"} sid=${JSON.stringify(session)} rows=${rows}`;
@@ -66,9 +49,9 @@ export class StatuslineTakes {
   private readonly takes = new ObservableLru<string, Take>(MAX_SITES);
 
   constructor(
-    // Asks the site's reader for a read soon, and answers the ticket a read
-    // made after now reaches.
-    private readonly readAfter: (site: HeldSite, why: string) => SiteTicket,
+    // Asks the site's reader for a read soon, and answers whether a read
+    // made after now has been heard.
+    private readonly readAfter: (site: HeldSite, why: string) => Heard,
   ) {}
 
   // The last take printed at `site`: whose rows the site shows.
@@ -79,15 +62,20 @@ export class StatuslineTakes {
   // [LAW:dataflow-not-control-flow] exception: the read is an effect, asked
   // once for each change in what a site's rows are, by process, conversation
   // or height. An unchanged take writes nothing, so a steady tick wakes no
-  // reader: its rows are where the take already proved them.
-  took({ site, ...printed }: Took): void {
+  // reader: its rows are where the take already proved them. Answers whether
+  // the take changed whose rows the site shows.
+  took({ site, ...printed }: Taken<HeldSite>): boolean {
     const key = siteKey(site);
     const was = this.takes.get(key);
-    if (compareStructural(was?.printed, printed)) return this.takes.touch(key);
+    if (compareStructural(was?.printed, printed)) {
+      this.takes.touch(key);
+      return false;
+    }
     const heard = this.readAfter(
       site,
       `${siteLabel(site)} ${described(printed)} was=${was ? described(was.printed) : "-"}`,
     );
     this.takes.set(key, { printed, heard });
+    return true;
   }
 }

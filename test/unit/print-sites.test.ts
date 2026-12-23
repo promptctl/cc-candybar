@@ -26,7 +26,7 @@ test.each([
   [
     "a host that cannot read process terminals",
     undefined,
-    /cannot read which terminal/,
+    /no process reader that names the terminal/,
   ],
   [
     "a process with no terminal",

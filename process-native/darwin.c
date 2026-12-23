@@ -77,10 +77,16 @@ static napi_value tty(napi_env env, napi_callback_info call) {
         return NULL;
     }
     dev_t device = data.kp_eproc.e_tdev;
-    char name[64];
-    if (device == NODEV || devname_r(device, S_IFCHR, name, sizeof name) == NULL) {
+    if (device == NODEV) {
         napi_get_null(env, &result);
         return result;
+    }
+    // [LAW:parse-dont-validate] A process with a terminal whose device has no
+    // name is a failed lookup, not a process without a terminal.
+    char name[64];
+    if (devname_r(device, S_IFCHR, name, sizeof name) == NULL) {
+        napi_throw_error(env, NULL, "The process's terminal device has no name in /dev");
+        return NULL;
     }
     char path[72];
     snprintf(path, sizeof path, "/dev/%s", name);

@@ -946,7 +946,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     terminal: (session) => frameFeeds.terminal(session),
     printed: (session) => {
       const req = frameFeeds.latest(session);
-      return req ? windowFollowers.printed(session, siteOfRequest(req)) : null;
+      return req ? windowFollowers.printed(siteOfRequest(req)) : null;
     },
     send(session, owner, command) {
       const link = renderers.get(owner)?.link;
@@ -976,8 +976,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   // [LAW:single-enforcer] Where a request's statusline rows print, held at
   // the device a terminal site writes to.
-  const siteOfRequest = (req: CheckedRenderRequest): SiteHold =>
-    holdSite(printSite(req), inputs.terminalOf);
+  // [LAW:one-source-of-truth] Held once per request, so every surface that
+  // reads one request agrees on its site, and a refresh of every window reads
+  // the kernel only for requests it has not seen.
+  const heldSites = new WeakMap<CheckedRenderRequest, SiteHold>();
+  const siteOfRequest = (req: CheckedRenderRequest): SiteHold => {
+    let held = heldSites.get(req);
+    if (held === undefined) {
+      held = holdSite(printSite(req), inputs.terminalOf);
+      heldSites.set(req, held);
+    }
+    return held;
+  };
   // [LAW:no-ambient-temporal-coupling] An attachment can measure before
   // placement. Only a real delivery may give it a terminal or show a panel.
   const measuring = new Map<SessionId, () => void>();
@@ -1125,26 +1135,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
   // [LAW:one-source-of-truth] Each site's reader answers for its reads: a
   // pane's tmux server, or the window helper reading a terminal's screen.
-  const statuslineTakes: StatuslineTakes = new StatuslineTakes((site, why) =>
-    site.kind === "pane"
-      ? {
-          kind: "pane",
-          socket: site.pane.socket,
-          ticket: paneVisibility.readEarly(site.pane.socket, why),
-        }
-      : windowFollowers.readScreen(site, why),
-  );
+  const statuslineTakes: StatuslineTakes = new StatuslineTakes((site, why) => {
+    if (site.kind === "terminal") return windowFollowers.readScreen(site, why);
+    const { socket } = site.pane;
+    const ticket = paneVisibility.readEarly(socket, why);
+    return () => paneVisibility.heardSince(socket, ticket);
+  });
   const continuity = new SessionContinuity(inputs.claudeProcessStart);
   const barSelection: BarSelection = new BarSelection(
     () => ({
       focused: claudeInstances.focused(),
       instance: (pid) => claudeInstances.view(pid),
-      taken: (pane) => statuslineTakes.taken(pane),
+      taken: (site) => statuslineTakes.taken(site),
       requested: (pid) => continuity.requested(pid),
-      heardSince: (heard) =>
-        heard.kind === "pane"
-          ? paneVisibility.heardSince(heard.socket, heard.ticket)
-          : windowFollowers.servedSince(heard.site, heard.seq),
     }),
     log,
   );
@@ -2186,11 +2189,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     rendererFor,
     statuslineTaken: (took) => {
       const site = holdSite(took.site, inputs.terminalOf);
-      // [LAW:nothing-unseen] A take whose site cannot be held binds no rows,
-      // and the log says why.
-      if (site.kind === "refused")
-        return log("info", `statusline take not held: ${site.reason}`);
-      statuslineTakes.took({ ...took, site });
+      // [LAW:types-are-the-program] A site the host cannot hold has no reader
+      // to bind rows to. Its refusal is the window lane's to show, where the
+      // same request's site is held for the surface, so the take adds nothing.
+      if (site.kind === "refused") return;
+      // [LAW:no-ambient-temporal-coupling] Which session a terminal's window
+      // belongs to is its last take's, so a take that moves it redeclares the
+      // windows now rather than at the session's next request.
+      if (statuslineTakes.took({ ...took, site })) declaredSurfaces.reported();
     },
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);

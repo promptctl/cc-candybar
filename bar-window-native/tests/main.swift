@@ -360,7 +360,7 @@ func checkObservation() {
         }
         expect(release.wait(timeout: .now() + 5) == .success, "Terminal observation held the main queue")
         throw LocationFailure("Old viewer")
-    }, report: { _ in
+    }, reading: .tmux, report: { _ in
         fatalError("A retired viewer received a terminal observation")
     })
     observer!.start { fatalError("The test process exited") }
@@ -378,7 +378,7 @@ func checkFailedAttachment() {
     var failure: TerminalObservation?
     observer = WindowObserver(pid: getpid(), client: {
         throw LocationFailure("No local terminal")
-    }, report: { failure = $0 })
+    }, reading: .tmux, report: { failure = $0 })
     observer!.start { observer = nil }
     runUntil { observer == nil }
     expect(observer == nil && failure == .unavailable("No local terminal"),

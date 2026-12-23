@@ -59,10 +59,14 @@ struct AttachedClient {
 }
 
 // The path name of a terminal device, or nil for a process with none.
-private func deviceName(_ device: dev_t) -> String? {
+// [LAW:parse-dont-validate] A device with no name in /dev is a failed lookup,
+// not a process without a terminal.
+private func deviceName(_ device: dev_t) throws -> String? {
     guard device != -1 else { return nil }
     var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-    guard devname_r(device, mode_t(S_IFCHR), &name, Int32(name.count)) != nil else { return nil }
+    guard devname_r(device, mode_t(S_IFCHR), &name, Int32(name.count)) != nil else {
+        throw LocationFailure("A process above the client has a terminal device with no name in /dev")
+    }
     return "/dev/" + String(cString: name)
 }
 
@@ -104,7 +108,7 @@ private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal,
                 }
             }
         }
-        if let device = deviceName(info.kp_eproc.e_tdev) { tab = device }
+        if let device = try deviceName(info.kp_eproc.e_tdev) { tab = device }
         current = info.kp_eproc.e_ppid
     }
     throw LocationFailure("No local terminal application owns the client on \(tty)")

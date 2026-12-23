@@ -158,33 +158,46 @@ export interface MarkRun {
   readonly count: number;
 }
 
-// [LAW:single-enforcer] The screen's answer in tmux's own form: each line's
-// first row, counted from 1, as tmux's C format numbers the first match, or 0
-// for none. printedRows then reads it as it reads a pane.
-export const sampleOfRuns = (runs: readonly MarkRun[]): string =>
-  LINES.map((marks) => {
-    const lengths = new Set(marks.map((mark) => mark.length));
-    const hits = runs.filter((run) => lengths.has(run.count));
-    return hits.length ? Math.min(...hits.map((run) => run.row)) + 1 : 0;
-  }).join(":");
-
 export interface PrintedRows {
   readonly via: "poll" | "juiced";
   readonly top: number;
   readonly rows: number;
 }
 
+// [LAW:single-enforcer] The rows between a statusline's first marked row and
+// its last, from each line's first row (from 0, or null for none) in the order
+// of LINES. Missing or conflicting ends leave the ANSI statusline in charge of
+// its own rows. A pane's sample and a screen's runs both come here.
+function rowsBetween([poll, pushed, last]: ReadonlyArray<
+  number | null
+>): PrintedRows | null {
+  const first = poll ?? pushed;
+  if (first == null || (poll != null && pushed != null)) return null;
+  if (last == null || first > last) return null;
+  const via = poll == null ? "juiced" : "poll";
+  return { via, top: first, rows: last - first + 1 };
+}
+
 // [LAW:parse-dont-validate] tmux's C format numbers rows from 1, or
-// returns zero for a miss. Missing or conflicting ends leave the ANSI
-// statusline in charge of its own rows.
+// returns zero for a miss.
 export function printedRows(sample: string): PrintedRows | null {
   const match = /^(\d+):(\d+):(\d+)$/.exec(sample);
   if (!match) return null;
-  const p = Number(match[1]),
-    j = Number(match[2]),
-    last = Number(match[3]);
-  if (Boolean(p) === Boolean(j)) return null;
-  const first = p || j;
-  if (!Number.isSafeInteger(last) || first > last) return null;
-  return { via: p ? "poll" : "juiced", top: first - 1, rows: last - first + 1 };
+  return rowsBetween(
+    match.slice(1).map((n) => (Number(n) === 0 ? null : Number(n) - 1)),
+  );
 }
+
+// The rows a terminal's screen shows marked: each line's first row is the
+// topmost run of its marks. A row outside the grid stays as measured, for
+// the placement to refuse.
+export const printedRowsOfRuns = (
+  runs: readonly MarkRun[],
+): PrintedRows | null =>
+  rowsBetween(
+    LINES.map((marks) => {
+      const lengths = new Set(marks.map((mark) => mark.length));
+      const rows = runs.filter((r) => lengths.has(r.count)).map((r) => r.row);
+      return rows.length ? Math.min(...rows) : null;
+    }),
+  );

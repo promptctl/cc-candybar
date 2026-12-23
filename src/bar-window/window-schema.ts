@@ -84,9 +84,15 @@ export const windowRecords = {
   ReadRows: { properties: { seq: integer } },
   MarkRun: { properties: { row: integer, count: integer } },
   // The joiner runs a screen client's terminal shows, and the last ask a read
-  // made after it arrived has served.
+  // made after it arrived has served. A read that failed names why in
+  // `failure`, and its runs are empty.
   PrintedMarks: {
-    properties: { ...viewer, runs: list(ref("MarkRun")), served: integer },
+    properties: {
+      ...viewer,
+      runs: list(ref("MarkRun")),
+      served: integer,
+      failure: { ...text, nullable: true },
+    },
   },
   Presented: { properties: { revision: integer } },
   Hover: {

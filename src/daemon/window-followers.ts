@@ -1,5 +1,8 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
-import { printedRows, sampleOfRuns } from "../render/printed-statusline.js";
+import {
+  printedRows,
+  printedRowsOfRuns,
+} from "../render/printed-statusline.js";
 import {
   clientKey,
   readAvailability,
@@ -13,6 +16,7 @@ import {
   placeScreen,
   type LayoutResult,
   type Placement,
+  type ScreenMarks,
 } from "../bar-window/layout.js";
 import { WindowIssues } from "../bar-window/issues.js";
 import { logIssueChanges } from "./issue-log.js";
@@ -38,12 +42,16 @@ import type { SessionId } from "./foundations/session-id.js";
 import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
 import type { BarSelection } from "./bar-selection.js";
 import {
+  MAX_SITES,
   siteKey,
   siteLabel,
+  terminalKey,
   type HeldSite,
   type SiteHold,
 } from "./print-sites.js";
-import type { SiteTicket } from "./statusline-takes.js";
+import type { Heard } from "./statusline-takes.js";
+import { ObservableLru } from "../utils/observable-lru.js";
+import type { STATUSLINE_READS } from "../bar-window/window-schema.js";
 
 // A pane that went with its server is a refusal like any other reason a
 // session has no pane, so the session's ⚠ names the real cause.
@@ -75,9 +83,6 @@ type Reading =
       readonly kind: "terminal";
       readonly pid: number;
       readonly tty: string;
-      // The rows its terminal's screen last showed marked, or null for none
-      // whole.
-      marks: PrintedRows | null;
     };
 
 const siteOf = (reading: Reading): HeldSite =>
@@ -86,8 +91,37 @@ const siteOf = (reading: Reading): HeldSite =>
     : { kind: "terminal", pid: reading.pid, tty: reading.tty };
 
 // [LAW:one-source-of-truth] Who reads a site's rows, told to the window
-// helper with each client it observes there.
-const READS = { pane: "tmux", terminal: "screen" } as const;
+// helper with each client it observes there, in the wire's own values.
+const READS: Readonly<
+  Record<Reading["kind"], (typeof STATUSLINE_READS)[number]>
+> = { pane: "tmux", terminal: "screen" };
+
+// [LAW:one-source-of-truth] What the host knows of one terminal site's
+// screen: the last ask to read it, the latest ask a read there has served,
+// and what that read found. Kept by site, so every follower and take at the
+// site reads one record, whichever attachment made the read.
+interface Screen {
+  readonly asked: number;
+  readonly served: number;
+  readonly marks: ScreenMarks;
+}
+const UNREAD: Screen = {
+  asked: 0,
+  served: 0,
+  marks: { kind: "read", rows: null },
+};
+
+// [LAW:parse-dont-validate] A helper's report of one screen read.
+const marksOf = ({
+  runs,
+  failure,
+}: {
+  readonly runs: ReadonlyArray<{ row: number; count: number }>;
+  readonly failure: string | null;
+}): ScreenMarks =>
+  failure === null
+    ? { kind: "read", rows: printedRowsOfRuns(runs) }
+    : { kind: "failed", reason: failure };
 
 interface Following {
   readonly reading: Reading;
@@ -99,6 +133,11 @@ interface Following {
   // Stops telling its panel the layout the selection gives it.
   stopShowing: () => void;
 }
+
+const rowsSaid = (rows: PrintedRows | null, none: string): string =>
+  rows ? `rows=${rows.rows} top=${rows.top} via=${rows.via}` : `none ${none}`;
+const paneSaid = (footer: string | undefined): string =>
+  rowsSaid(printedRows(footer ?? ""), `sample=${footer ?? "unread"}`);
 
 // A pane follower whose pane closed stands until its session takes it back.
 const closed = (follower: Following): boolean =>
@@ -135,13 +174,11 @@ export class WindowFollowers {
     SessionId,
     "measuring" | PanelPresence
   >();
-  // [LAW:no-ambient-temporal-coupling] The last ask to read each terminal
-  // site's screen, and the latest ask a read there has served. An ask is
-  // sent again to every new attachment, so one minted before a follower
-  // existed, or sent to an attachment since replaced, is still served.
+  // [LAW:no-ambient-temporal-coupling] An ask is sent again to every new
+  // attachment, so one minted before a follower existed, or sent to an
+  // attachment since replaced, is still served.
   private asks = 0;
-  private readonly asked = new Map<string, number>();
-  private readonly served = observable.map<string, number>();
+  private readonly screens = new ObservableLru<string, Screen>(MAX_SITES);
   private readonly stopLogging: () => void;
 
   constructor(
@@ -229,32 +266,61 @@ export class WindowFollowers {
   // the last ask made of its site, whenever it was made.
   private askAgain(session: SessionId, follower: Following): void {
     if (follower.reading.kind !== "terminal") return;
-    const seq = this.asked.get(siteKey(siteOf(follower.reading)));
-    if (seq !== undefined) this.configure(session, { kind: "readRows", seq });
+    const { asked } = this.screen(follower.reading.tty);
+    if (asked > 0) this.configure(session, { kind: "readRows", seq: asked });
+  }
+
+  private screen(tty: string): Screen {
+    return this.screens.get(terminalKey(tty)) ?? UNREAD;
+  }
+
+  // The followers reading the terminal `tty` off its screen.
+  private readersOf(tty: string): Array<[SessionId, Following]> {
+    return [...this.active].filter(
+      ([, { reading }]) => reading.kind === "terminal" && reading.tty === tty,
+    );
   }
 
   // Asks every follower reading `site` off its screen for a read made after
-  // now, and answers the ticket that read serves.
+  // now, and answers whether a read has served the ask.
   readScreen(
     site: Extract<HeldSite, { kind: "terminal" }>,
     why: string,
-  ): SiteTicket {
-    const key = siteKey(site);
+  ): Heard {
     const seq = ++this.asks;
-    this.asked.set(key, seq);
-    this.log("info", `window screen read seq=${seq} ${why}`);
-    for (const [session, follower] of this.active)
-      if (
-        follower.reading.kind === "terminal" &&
-        follower.reading.tty === site.tty
-      )
-        this.configure(session, { kind: "readRows", seq });
-    return { kind: "terminal", site: key, seq };
+    this.screens.set(siteKey(site), { ...this.screen(site.tty), asked: seq });
+    const readers = this.readersOf(site.tty);
+    this.log(
+      "info",
+      `window screen read seq=${seq} readers=${readers.length} ${why}`,
+    );
+    for (const [session] of readers)
+      this.configure(session, { kind: "readRows", seq });
+    return () => this.screen(site.tty).served >= seq;
   }
 
-  // Whether a read of the terminal site keyed `site` has served ask `seq`.
-  servedSince(site: string, seq: number): boolean {
-    return (this.served.get(site) ?? 0) >= seq;
+  // [LAW:one-source-of-truth] A read of a terminal's screen is a fact about
+  // the site its device names, whichever attachment made it, so it lands on
+  // that site and places every follower reading it.
+  private screenRead(
+    printed: Extract<PanelGeometry, { kind: "panelPrinted" }>["printed"],
+  ): void {
+    const { tty, served, runs } = printed;
+    const was = this.screen(tty);
+    const marks = marksOf(printed);
+    this.screens.set(terminalKey(tty), {
+      asked: was.asked,
+      served: Math.max(was.served, served),
+      marks,
+    });
+    const said =
+      marks.kind === "failed"
+        ? `failed ${marks.reason}`
+        : rowsSaid(marks.rows, `runs=${JSON.stringify(runs)}`);
+    for (const [session, follower] of this.readersOf(tty)) {
+      this.notePrinted(session, follower, said);
+      this.place(session, follower);
+    }
   }
 
   // [LAW:dataflow-not-control-flow] A panel is told each change in the layout
@@ -268,6 +334,7 @@ export class WindowFollowers {
   }
 
   geometry(session: SessionId, event: PanelGeometry): void {
+    if (event.kind === "panelPrinted") return this.screenRead(event.printed);
     const follower = this.active.get(session);
     if (event.kind === "contentHeight") {
       const hadContent = (this.height.get(session)?.rows ?? 0) > 0;
@@ -275,26 +342,6 @@ export class WindowFollowers {
       if (hadContent === event.rows > 0) return;
     }
     if (!follower || closed(follower)) return;
-    if (event.kind === "panelPrinted") {
-      const { reading } = follower;
-      const { pid, tty, runs, served } = event.printed;
-      // A report about another client than the one this follower reads is
-      // an older attachment's, and says nothing about this site.
-      if (
-        reading.kind !== "terminal" ||
-        reading.pid !== pid ||
-        reading.tty !== tty
-      )
-        return;
-      const key = siteKey(siteOf(reading));
-      runInAction(() =>
-        this.served.set(key, Math.max(this.served.get(key) ?? 0, served)),
-      );
-      const sample = sampleOfRuns(runs);
-      reading.marks = printedRows(sample);
-      this.notePrinted(session, follower, sample);
-      return this.place(session, follower);
-    }
     if (event.kind === "panelState") {
       this.present(session, event.state, event.reason || "the panel says so");
       follower.issues.setSurface(
@@ -350,34 +397,44 @@ export class WindowFollowers {
 
   // [LAW:one-source-of-truth] A follower places from what its own reading
   // knows: a pane from its tmux server's reads, a terminal from its screen.
+  // [LAW:one-source-of-truth] Rows count only while the panel has content:
+  // an empty panel takes none, whichever reader found them.
   private place(session: SessionId, follower: Following) {
     const { reading } = follower;
+    const hasContent = (this.height.get(session)?.rows ?? 0) > 0;
     if (reading.kind === "terminal")
-      return this.placeOnScreen(session, follower, reading);
-    this.placeInPane(session, follower, reading);
+      return this.placeOnScreen(session, follower, reading, hasContent);
+    this.placeInPane(session, follower, reading, hasContent);
   }
 
   private placeOnScreen(
     session: SessionId,
     follower: Following,
     reading: Extract<Reading, { kind: "terminal" }>,
+    hasContent: boolean,
   ) {
     const client = { pid: reading.pid, tty: reading.tty };
-    const seen = follower.observations.get(clientKey(client));
-    const hasContent = (this.height.get(session)?.rows ?? 0) > 0;
-    const printed = hasContent ? reading.marks : null;
+    // A client whose terminal has not reported yet is still locating it.
+    const seen: Availability = follower.observations.get(clientKey(client)) ?? {
+      ...client,
+      kind: "availability",
+      state: "locating",
+    };
+    const marks: ScreenMarks = hasContent
+      ? this.screen(reading.tty).marks
+      : { kind: "read", rows: null };
     this.publish(
       session,
       follower,
       {
         clients: [client],
         selected: client,
-        placement: placeScreen(seen, printed),
+        placement: placeScreen(seen, marks),
       },
-      printed,
+      marks.kind === "read" ? marks.rows : null,
       // [LAW:types-are-the-program] A terminal's grid is measured only for a
       // tab that holds one split, so a measured tab's keys are Claude's.
-      seen?.state === "measured",
+      seen.state === "measured",
     );
   }
 
@@ -385,6 +442,7 @@ export class WindowFollowers {
     session: SessionId,
     follower: Following,
     reading: Extract<Reading, { kind: "pane" }>,
+    hasContent: boolean,
   ) {
     const { pane } = reading;
     const seen = sighting(this.servers.view(pane.socket), pane);
@@ -414,7 +472,6 @@ export class WindowFollowers {
     if (view?.kind === "failed") return fail(view.reason);
     if (view?.kind !== "ok" || !place)
       return hide("Claude's tmux pane has not been read yet");
-    const hasContent = (this.height.get(session)?.rows ?? 0) > 0;
     const printed = hasContent ? printedRows(place.footer ?? "") : null;
     this.publish(
       session,
@@ -436,17 +493,14 @@ export class WindowFollowers {
     return view ? paneIn(view, pane)?.footer : undefined;
   }
 
-  // The rows a session's statusline shows marked at its site: a pane's as
-  // its tmux server last read them, whoever follows it, or a terminal's as
-  // the session's own screen follower last read them.
-  printed(session: SessionId, site: SiteHold): PrintedRows | null {
+  // The rows shown marked at a site, whoever follows it: a pane's as its tmux
+  // server last read them, a terminal's as its screen was last read.
+  printed(site: SiteHold): PrintedRows | null {
     if (site.kind === "refused") return null;
     if (site.kind === "pane")
       return printedRows(this.measured(site.pane) ?? "");
-    const reading = this.active.get(session)?.reading;
-    return reading?.kind === "terminal" && reading.tty === site.tty
-      ? reading.marks
-      : null;
+    const { marks } = this.screen(site.tty);
+    return marks.kind === "read" ? marks.rows : null;
   }
 
   // [LAW:single-enforcer] The host's one observer of a tmux server says when
@@ -461,25 +515,21 @@ export class WindowFollowers {
       for (const [session, follower] of this.active) {
         const { reading } = follower;
         if (reading.kind !== "pane" || reading.pane.socket !== socket) continue;
-        this.notePrinted(session, follower, this.measured(reading.pane));
+        this.notePrinted(
+          session,
+          follower,
+          paneSaid(this.measured(reading.pane)),
+        );
         this.place(session, follower);
       }
     });
   }
 
-  private notePrinted(
-    session: SessionId,
-    follower: Following,
-    footer: string | undefined,
-  ): void {
-    const printed = printedRows(footer ?? "");
+  // Logs what a follower's reader last found, when it changes.
+  private notePrinted(session: SessionId, follower: Following, said: string) {
     follower.logPrinted([
       "info",
-      `window sid=${JSON.stringify(session)} ${siteLabel(siteOf(follower.reading))} printed ${
-        printed
-          ? `rows=${printed.rows} top=${printed.top} via=${printed.via}`
-          : `none sample=${footer ?? "unread"}`
-      }`,
+      `window sid=${JSON.stringify(session)} ${siteLabel(siteOf(follower.reading))} printed ${said}`,
     ]);
   }
 
@@ -536,12 +586,7 @@ export class WindowFollowers {
         const reading: Reading =
           next.site.kind === "pane"
             ? { kind: "pane", pane: next.site.pane, source: "waiting" }
-            : {
-                kind: "terminal",
-                pid: next.site.pid,
-                tty: next.site.tty,
-                marks: null,
-              };
+            : { kind: "terminal", pid: next.site.pid, tty: next.site.tty };
         const follower: Following = {
           reading,
           observations: prior?.observations ?? new Map(),
@@ -559,7 +604,11 @@ export class WindowFollowers {
         if (!this.presence.has(session))
           this.present(session, "measuring", "the window follows the session");
         if (reading.kind === "pane")
-          this.notePrinted(session, follower, this.measured(reading.pane));
+          this.notePrinted(
+            session,
+            follower,
+            paneSaid(this.measured(reading.pane)),
+          );
         this.place(session, follower);
         this.askAgain(session, follower);
       }

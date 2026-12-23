@@ -24,7 +24,7 @@ import type { DaemonLogger } from "../utils/logger.js";
 import type { InstanceView } from "./claude-instances.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { HeldSite } from "./print-sites.js";
-import type { SiteTicket, Take } from "./statusline-takes.js";
+import type { Take } from "./statusline-takes.js";
 
 // What one WebKit session's follower found at its print site at its last
 // placement.
@@ -84,8 +84,6 @@ export interface SelectionInputs {
   readonly taken: (site: HeldSite) => Take | undefined;
   // The conversation a process last asked a statusline for.
   readonly requested: (pid: number) => SessionId | undefined;
-  // Whether a read the ticket names has been heard.
-  readonly heardSince: (ticket: SiteTicket) => boolean;
 }
 
 // What a panel whose own rows are fine says when no conversation has the bar.
@@ -132,9 +130,7 @@ function ownership(
   if (pid === null) return "rows-unattributed";
   if (inputs.requested(pid) !== session) return "ownership-stale";
   const marked = placed.printed;
-  return inputs.heardSince(take.heard) &&
-    marked?.via === "poll" &&
-    marked.rows === rows
+  return take.heard() && marked?.via === "poll" && marked.rows === rows
     ? { pid }
     : "rows-unconfirmed";
 }

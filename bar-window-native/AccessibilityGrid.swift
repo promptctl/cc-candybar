@@ -73,7 +73,7 @@ func accessibleWindow(app: AXUIElement, frame: CGRect) -> AXUIElement? {
 }
 
 func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, terminal: LocalTerminal, tty: TTYGrid,
-                 watchScroll: (AXUIElement) -> Bool, watchText: (AXUIElement) -> Void) -> GridMeasurement {
+                 watchScroll: (AXUIElement) -> Bool, watchText: (AXUIElement) -> String?) -> GridMeasurement {
     guard session.nativeSplits == 1 else {
         return .unavailable("Several native \(terminal.name) splits share this tab; the cell grid is ambiguous")
     }
@@ -120,11 +120,13 @@ func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, t
         // Terminal.app exposes an empty scroll range as a disabled bar at
         // zero. Its document fits the viewport, so no history can be visible.
         let emptyRange = attribute(bar, kAXEnabledAttribute) as? Bool == false && !viewport.scrollable
+        // [LAW:no-silent-failure] A tab scrolled back is the person looking
+        // at history: nothing to act on, so it hides the bar without a ⚠.
         if !emptyRange && position.doubleValue < 1 { return .history }
     } else if viewport.scrollable { return .unavailable("Cannot observe the terminal scroll position") }
     guard !viewport.showingHistory else { return .history }
     if let grid = viewport.measure(tty, terminal: terminal) {
-        watchText(viewport.text)
+        if let failure = watchText(viewport.text) { return .unavailable(failure) }
         return .measured(grid)
     }
     if terminal == .ghostty, let scale = tty.backingScale,

@@ -6,7 +6,7 @@ import { reaction } from "mobx";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { HeldSite } from "../../src/daemon/print-sites";
-import { StatuslineTakes, type Took } from "../../src/daemon/statusline-takes";
+import { StatuslineTakes, type Taken } from "../../src/daemon/statusline-takes";
 import type { TmuxHint } from "../../src/tmux-hint";
 
 const at = (pane: TmuxHint): HeldSite => ({ kind: "pane", pane });
@@ -16,46 +16,41 @@ const other = at({ ...hint, pane: "%8" });
 const a = sessionIdOf("a");
 const b = sessionIdOf("b");
 
+// Each take asks one read; `hear(n)` says the reads through the nth have
+// been heard.
 function rig() {
   let read = 0;
+  let through = 0;
   const asked: Array<[string, string]> = [];
   const takes = new StatuslineTakes((site, why) => {
     const socket = site.kind === "pane" ? site.pane.socket : site.tty;
     asked.push([socket, why]);
-    read += 1;
-    return {
-      kind: "pane",
-      socket,
-      ticket: { kind: "read", generation: 1, read },
-    };
+    const mine = ++read;
+    return () => through >= mine;
   });
-  return { takes, asked };
+  const hear = (n: number) => {
+    through = n;
+  };
+  return { takes, asked, hear };
 }
 
-const took = (over: Partial<Took> = {}): Took => ({
+const took = (over: Partial<Taken<HeldSite>> = {}): Taken<HeldSite> => ({
   pid: 101,
   session: a,
   site: pane,
   rows: 1,
   ...over,
 });
-const heardAt = (read: number) => ({
-  kind: "pane",
-  socket: "/tmp/tmux",
-  ticket: { kind: "read", generation: 1, read },
-});
 
 test("a take binds a pane's rows to its process and conversation, and each change in them asks one read", () => {
-  const { takes, asked } = rig();
+  const { takes, asked, hear } = rig();
   expect(takes.taken(pane)).toBeUndefined();
-  takes.took(took());
-  expect(takes.taken(pane)).toEqual({
-    printed: { pid: 101, session: a, rows: 1 },
-    heard: heardAt(1),
-  });
-  // The same rows, however many answers carry them, ask nothing more, and a
-  // pane hint that differs only in display capabilities is the same pane.
-  takes.took(took());
+  expect(takes.took(took())).toBe(true);
+  expect(takes.taken(pane)?.printed).toEqual({ pid: 101, session: a, rows: 1 });
+  // The same rows, however many answers carry them, ask nothing more and
+  // change nothing, and a pane hint that differs only in display
+  // capabilities is the same pane.
+  expect(takes.took(took())).toBe(false);
   takes.took(took({ site: at({ ...hint, truecolor: "truecolor" }) }));
   // A menu opens and the footer grows; /clear gives the rows another
   // conversation; the process moves to another pane.
@@ -71,7 +66,12 @@ test("a take binds a pane's rows to its process and conversation, and each chang
     ],
     ["/tmp/tmux", 'pane=%8 pid=101 sid="b" rows=14 was=-'],
   ]);
-  expect(takes.taken(other)?.heard).toEqual(heardAt(4));
+  // The pane's rows are the take's once the read it asked is heard.
+  const heard = takes.taken(other)?.heard;
+  hear(3);
+  expect(heard?.()).toBe(false);
+  hear(4);
+  expect(heard?.()).toBe(true);
 });
 
 test("a pane's rows are its last take's, so a process that comes back to it takes them back", () => {
@@ -125,7 +125,9 @@ test("a pane still printing keeps its take however many other panes print after 
   const { takes } = rig();
   takes.took(took());
   for (let n = 0; n < 300; n += 1) {
-    takes.took(took({ pid: 1000 + n, site: at({ ...hint, pane: `%${100 + n}` }) }));
+    takes.took(
+      took({ pid: 1000 + n, site: at({ ...hint, pane: `%${100 + n}` }) }),
+    );
     // The first pane's process draws on every tick, unchanged.
     takes.took(took());
   }

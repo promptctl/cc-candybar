@@ -144,35 +144,54 @@ export function readPanelView(
   return { clients, floats };
 }
 
+// What a terminal's screen last showed of Claude's statusline: the rows its
+// marks hold, or null for none whole, or why the read failed.
+export type ScreenMarks =
+  | { readonly kind: "read"; readonly rows: PrintedRows | null }
+  | { readonly kind: "failed"; readonly reason: string };
+
 // [LAW:types-are-the-program] Where a panel goes over a terminal tab that
 // holds only Claude: its marked rows, across the whole grid. The tab's own
 // observation says whether it shows, and the marks say where the rows are.
 export function placeScreen(
-  observation: Availability | undefined,
-  statusline: PrintedRows | null,
+  observation: Availability,
+  marks: ScreenMarks,
 ): Placement {
-  if (observation === undefined || observation.state === "locating")
-    return { kind: "hidden", reason: "Claude's terminal is being located" };
-  if (observation.state === "remeasuring")
-    return { kind: "hidden", reason: "Claude's terminal is being measured" };
-  if (observation.state === "hidden")
-    return { kind: "hidden", reason: observation.reason };
-  if (observation.state !== "measured")
-    return { kind: "failed", issue: observation.reason };
+  switch (observation.state) {
+    case "locating":
+      return { kind: "hidden", reason: "Claude's terminal is being located" };
+    case "remeasuring":
+      return { kind: "hidden", reason: "Claude's terminal is being measured" };
+    case "hidden":
+      return { kind: "hidden", reason: observation.reason };
+    case "unavailable":
+    case "visible":
+      return { kind: "failed", issue: observation.reason };
+    case "measured":
+      return placeMarks(observation, marks);
+  }
+}
+
+function placeMarks(
+  grid: Extract<Availability, { state: "measured" }>,
+  marks: ScreenMarks,
+): Placement {
+  if (marks.kind === "failed") return { kind: "failed", issue: marks.reason };
+  const statusline = marks.rows;
   if (!statusline)
     return {
       kind: "hidden",
       reason: "Claude's statusline is not on its terminal's screen",
     };
   // [LAW:no-silent-failure] The marks' rows and the grid are measured from
-  // the same glyph bounds, so rows outside it are a measurement that failed,
-  // not rows out of view.
-  if (statusline.top + statusline.rows > observation.rows)
+  // the same glyph bounds, so rows outside it, above or below, are a
+  // measurement that failed, not rows out of view.
+  if (statusline.top < 0 || statusline.top + statusline.rows > grid.rows)
     return {
       kind: "failed",
       issue: "Claude's statusline is outside the terminal viewport",
     };
-  const { pid, tty } = observation;
+  const { pid, tty } = grid;
   return {
     kind: "inset",
     layout: {
@@ -182,7 +201,7 @@ export function placeScreen(
       tty,
       column: 0,
       row: statusline.top,
-      width: observation.columns,
+      width: grid.columns,
       height: statusline.rows,
     },
   };
