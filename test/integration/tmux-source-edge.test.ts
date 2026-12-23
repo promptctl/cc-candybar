@@ -9,7 +9,7 @@ import {
   createTmuxSourceEdges,
   TmuxSourceAuthority,
 } from "../../src/daemon/tmux-source-authority";
-import { eventually, testDir } from "../helpers/test-end";
+import { testDir } from "../helpers/test-end";
 
 test("a reported process confirms only its own private pane, and a new session on the same process takes it on its next report", async () => {
   const root = testDir("candy-owner-");
@@ -94,6 +94,62 @@ test("a reported process confirms only its own private pane, and a new session o
     await handoff.promise;
     if (kernel) expect(launch).not.toHaveBeenCalled();
     expect(authority.session(a!.source)).toBe(next);
+  } finally {
+    authority.close();
+  }
+});
+
+test("an agent a pty wrapper shows from a terminal of its own confirms the pane the wrapper stands in", async () => {
+  const root = testDir("candy-wrapped-");
+  // The pane's process becomes script(1), which runs the agent on a new pty,
+  // as a pty wrapper in a pane's foreground does.
+  const agent = `printf "agent %s %s\\n" "$$" "$(tty)"; exec cat`;
+  const wrapper =
+    process.platform === "darwin"
+      ? ["/usr/bin/script", "-q", "/dev/null", "/bin/sh", "-c", agent]
+      : ["/usr/bin/script", "-q", "-c", `/bin/sh -c '${agent}'`, "/dev/null"];
+  const { child, closed } = privatePty([
+    "/bin/sh",
+    "-c",
+    `printf "pane %s %s\\n" "$$" "$(tty)"; exec "$@"`,
+    "pane",
+    ...wrapper,
+  ]);
+  const lines = createInterface({ input: child.stdout });
+  const facts = new Map<string, { pid: number; tty: string }>();
+  for await (const line of lines) {
+    const fact = /^(pane|agent) (\d+) (\/dev\/\S+)\r?$/.exec(String(line));
+    if (fact) facts.set(fact[1]!, { pid: Number(fact[2]), tty: fact[3]! });
+    if (facts.size === 2) break;
+  }
+  lines.close();
+  const pane = facts.get("pane"),
+    shown = facts.get("agent");
+  if (!pane || !shown)
+    throw Error(`the wrapper exited before both reported: ${await closed}`);
+  expect(shown.tty).not.toBe(pane.tty);
+  const source = {
+    socket: path.join(root, "wrapped"),
+    server: 300,
+    pane: "%0",
+    truecolor: null,
+  };
+  const sid = sessionIdOf("wrapped");
+  const authority = new TmuxSourceAuthority({
+    ...createTmuxSourceEdges(
+      processLauncher,
+      kernelFor(path.resolve("dist/index.mjs")),
+    ),
+    confirmed: () => {},
+    log: () => {},
+  });
+  try {
+    authority.observed(source.socket, {
+      serverPid: source.server,
+      panes: new Map([[source.pane, { process: pane }]]),
+    });
+    await authority.report(source, { sid, pid: shown.pid });
+    expect(authority.session(source)).toBe(sid);
   } finally {
     authority.close();
   }

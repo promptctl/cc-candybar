@@ -79,6 +79,17 @@ test("a session's panel asks for its rows before it shows, and no longer once it
   expect(windows.rows(b)).toBe(0);
   asks(2);
   expect(windows.rows(a)).toBe(2);
+  // Hidden, covered or returning (the host hears all three as hidden), the
+  // panel keeps its room; one that cannot present here gives it up.
+  const state = (state: "ready" | "hidden" | "unavailable") =>
+    windows.geometry(a, { ...source, kind: "panelState", state, reason: "" });
+  state("ready");
+  state("hidden");
+  expect(windows.rows(a)).toBe(2);
+  state("unavailable");
+  expect(windows.rows(a)).toBe(0);
+  state("ready");
+  expect(windows.rows(a)).toBe(2);
   // A new attachment has measured nothing.
   windows.reset(a);
   expect(windows.rows(a)).toBe(0);
@@ -243,7 +254,12 @@ test("a lost observer of the session's server shows while the host holds the los
   expect(log.mock.calls).toEqual([
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["warn", `window sid="a" ${lost}`],
+    ["info", `window sid="a" presence=hidden was=measuring`],
     ["info", `window sid="a" ready`],
+    [
+      "info",
+      `window sid="a" presence=unavailable was=hidden reason="Needs Accessibility"`,
+    ],
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
   stop();
@@ -271,6 +287,10 @@ test("the host's defect in reading the session's server stays off the bar, whose
   expect(windows.issue(a)).toBe("Needs Accessibility");
   expect(log.mock.calls).toEqual([
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
+    [
+      "info",
+      `window sid="a" presence=unavailable was=measuring reason="Needs Accessibility"`,
+    ],
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
 });

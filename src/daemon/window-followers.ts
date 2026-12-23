@@ -136,14 +136,16 @@ export class WindowFollowers {
     return this.presence.get(session) === "ready";
   }
 
-  // [LAW:one-source-of-truth] A first measurement can request room before
-  // placement. An idle panel's last height still lets a follower locate it,
-  // but cannot reserve blank rows in the current terminal reply.
+  // [LAW:one-source-of-truth] The rows a panel asks for are its content's,
+  // from its first measurement on, before any placement. They hold while it
+  // is hidden, covered or returning: released there, Claude's footer shrinks
+  // under a panel about to return, which then lands on rows that move. A
+  // panel that cannot present here needs no room.
   rows(session: SessionId): number {
     const state = this.presence.get(session);
-    return state === "measuring" || state === "ready"
-      ? (this.height.get(session)?.rows ?? 0)
-      : 0;
+    return state === undefined || state === "unavailable"
+      ? 0
+      : (this.height.get(session)?.rows ?? 0);
   }
 
   reset(session: SessionId): void {
@@ -173,6 +175,16 @@ export class WindowFollowers {
     }
     if (!follower || follower.source === "closed") return;
     if (event.kind === "panelState") {
+      // [LAW:nothing-unseen] What the native panel says of itself decides
+      // whether it shows and takes input, so each change is logged.
+      const was = this.presence.get(session);
+      if (was !== event.state)
+        this.log(
+          "info",
+          `window sid=${JSON.stringify(session)} presence=${event.state} was=${was ?? "none"}${
+            event.reason ? ` reason=${JSON.stringify(event.reason)}` : ""
+          }`,
+        );
       runInAction(() => this.presence.set(session, event.state));
       follower.issues.setSurface(
         event.state === "unavailable" ? event.reason : "",

@@ -235,11 +235,10 @@ export class TmuxSourceAuthority {
         } else {
           const was = held.owner;
           if (!was || was.sid !== proof.sid) {
-            held.owner = { sid: proof.sid, ...held.physical };
             if (was && was.sid !== proof.sid)
               for (const [key, claim] of held.claims)
                 if (claim.sid === was.sid) held.claims.delete(key);
-            this.deps.confirmed(held.source, proof.sid);
+            this.elect(held, { sid: proof.sid, ...held.physical });
           }
           held.reason = null;
         }
@@ -251,10 +250,22 @@ export class TmuxSourceAuthority {
   }
 
   private clearOwner(held: Held): void {
-    if (held.owner !== null) {
-      held.owner = null;
-      this.deps.confirmed(held.source, null);
-    }
+    if (held.owner !== null) this.elect(held, null);
+  }
+
+  // [LAW:single-enforcer] Every change of a pane's owner, which decides whose
+  // bar the pane and its window show.
+  // [LAW:nothing-unseen] Each one is logged, with the owner it replaced.
+  private elect(held: Held, owner: Held["owner"]): void {
+    const was = held.owner?.sid;
+    held.owner = owner;
+    this.deps.log(
+      "info",
+      `source ${describe(held.source)}: owner ${
+        owner ? `sid=${JSON.stringify(owner.sid)}` : "none"
+      } was=${was ? JSON.stringify(was) : "none"}`,
+    );
+    this.deps.confirmed(held.source, owner?.sid ?? null);
   }
 
   // [LAW:one-source-of-truth] Sessions whose agent ended claim no pane: their
