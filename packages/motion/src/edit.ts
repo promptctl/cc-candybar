@@ -86,7 +86,11 @@ export interface Recording {
 
 export class HistoryConflict extends MotionError {
   constructor(
-    readonly dependent: Edit,
+    /**
+     * The later application edit that needs the original target. Null when
+     * that input was a live rule change or a layout fit, which no edit owns.
+     */
+    readonly dependent: Edit | null,
     readonly target: string,
     cause: unknown,
   ) {

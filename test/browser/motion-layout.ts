@@ -1023,6 +1023,139 @@ async function connectionHistory(device: Device) {
   }
 }
 
+// [LAW:behavior-not-structure] Undo and Redo bind each connection where the
+// recorded input bound it, whichever input that was. Another admission or
+// piece, or a lost joint, is a conflict that leaves the world untouched.
+async function connectionReplay(device: Device) {
+  type Mount = ReturnType<typeof mount>;
+  const settings = { stiffness: 1, damping: 0.05, length: 0.03 };
+  const end = (key: string, u: number) => ({ key, at: point(u, 0.5) });
+  const tie = (u: number) => api.spring(end("left", 0.5), end("vane", u), settings);
+  const strip = [job("left", "L"), job("vane", "Vane"), job("build", "Build")];
+  function mount() {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    world.use(api.hold("left"), api.free("vane"));
+    return { root, world, clock, draw };
+  }
+  function close({ world, root }: Mount) {
+    world.dispose();
+    root.remove();
+  }
+  function refused(w: Mount, run: () => void, dependent: Edit | null, why: string) {
+    const intact = frame(w.world);
+    try {
+      run();
+    } catch (error) {
+      if (!(error instanceof api.HistoryConflict)) throw error;
+      check(error.dependent === dependent && error.target === "vane", why + " named " + error.target);
+      check(frame(w.world) === intact, why + " changed the displayed frame");
+      return;
+    }
+    throw Error(why + " was allowed");
+  }
+
+  // A cut committed before the vane's first fit decides the piece each later
+  // binding acts on: a spring installed after the fit, one waiting for it,
+  // and one across the cut that Undo would fold into a single rigid body.
+  const bindings: Array<[string, (w: Mount) => void]> = [
+    ["an installed spring", (w) => { w.draw(strip); w.world.use(tie(0.8)); }],
+    ["a waiting spring", (w) => { w.world.use(tie(0.8)); w.draw(strip); }],
+    ["a spring across the cut", (w) => { w.draw(strip); w.world.use(api.spring(end("vane", 0.25), end("vane", 0.75), settings)); }],
+  ];
+  for (const [name, bind] of bindings) {
+    const w = mount();
+    const material = w.world.use();
+    w.draw([job("left", "L"), job("build", "Build")]);
+    const history = w.world.record({ seconds: 30 });
+    const split = w.world.commit(api.replace(material, api.material("vane", { density: 1, cuts: [0.5] })));
+    bind(w);
+    w.clock.turn(20);
+    refused(w, () => history.undo(split), null, "Undoing the cut under " + name);
+    history.dispose();
+    close(w);
+  }
+
+  // A full replacement's material is what a later binding acts on, whether
+  // a committed replacement, a direct installation or a selector chose it.
+  // An unrelated earlier edit still undoes.
+  const choices: Array<[string, (w: Mount, group: ReturnType<World<string>["use"]>, on: { set(v: boolean): void }) => Edit | null]> = [
+    ["a committed replacement", (w, group) => w.world.commit(api.replace(group, tie(0.5)))],
+    ["a direct installation", (w) => { w.world.use(tie(0.5)); return null; }],
+    ["a later selection", (w, _, on) => { on.set(true); return null; }],
+  ];
+  for (const [name, choose] of choices) {
+    const w = mount();
+    const group = w.world.use();
+    const on = signal(false);
+    w.world.select(on, (chosen) => (chosen ? [tie(0.5)] : []));
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    const nudge = w.world.commit(api.strike("build", point(0.5, 0.5), impulse(0.0002, 0)));
+    const replaced = w.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
+    const dependent = choose(w, group, on);
+    w.clock.turn(20);
+    refused(w, () => history.undo(replaced), dependent, "Undoing the replacement under " + name);
+    history.undo(nudge);
+    w.clock.turn(0);
+    check(part(w.world, "build").velocity[0] === 0 && part(w.world, "vane").velocity[1] !== 0,
+      "An unrelated Undo failed after " + name);
+    history.dispose();
+    close(w);
+  }
+
+  // Undoing a released spring restores the load it carried all along, with
+  // a later drive change intact. Redo releases it at its original instant.
+  function hung(release: boolean) {
+    const w = mount();
+    const drive = w.world.use(api.hold("right"));
+    const left = w.world.use(tie(0.1));
+    w.world.use(api.spring(end("right", 0.5), end("vane", 0.9), settings));
+    w.draw([job("left", "L"), job("vane", "Vane"), job("right", "R")]);
+    const history = w.world.record({ seconds: 30 });
+    w.clock.turn(60);
+    const cut = release ? w.world.commit(api.replace(left)) : null;
+    w.clock.turn(20);
+    w.world.commit(api.replace(drive, api.free("right")));
+    w.clock.turn(80);
+    return { ...w, history, cut, left };
+  }
+  const motionOf = (w: Mount) => JSON.stringify(frame(w.world).pieces);
+  const live = hung(true), kept = hung(false), released = hung(true);
+  check(motionOf(live) !== motionOf(kept), "Releasing one spring changed nothing");
+  live.history.undo(live.cut!);
+  live.clock.turn(0);
+  kept.clock.turn(0);
+  check(motionOf(live) === motionOf(kept), "Undo did not restore the spring's load as if never released");
+  live.history.redo(live.cut!);
+  live.clock.turn(0);
+  released.clock.turn(0);
+  check(motionOf(live) === motionOf(released), "Redo did not release the spring at its original instant");
+
+  // A checkpoint under load restores each owner's spring once. A fork runs
+  // apart from the live world and calls no application action.
+  const saved = kept.world.checkpoint();
+  const control = hung(false);
+  kept.world.commit(api.replace(kept.left));
+  kept.clock.turn(50);
+  kept.world.restore(saved);
+  kept.clock.turn(0);
+  check(motionOf(kept) === motionOf(control), "Restore lost or doubled a spring");
+  const before = frame(kept.world);
+  const branch = saved.fork();
+  const ahead = branch.advance(0.1);
+  branch.dispose();
+  check(frame(kept.world) === before && ahead.pieces.length === before.pieces.length, "A fork disturbed the live world");
+  kept.clock.turn(100);
+  control.clock.turn(100);
+  check(motionOf(kept) === motionOf(control), "The restored springs diverged");
+  saved.dispose();
+  for (const w of [live, kept, released, control]) {
+    w.history.dispose();
+    close(w);
+  }
+}
+
 async function pieceHistory(device: Device) {
   const root = host();
   const { world, clock, draw } = row(device, root);
@@ -1454,6 +1587,7 @@ export async function layouts(device: Device) {
   await reclaimHistory(device);
   await connectionHistory(device);
   await pieceHistory(device);
+  await connectionReplay(device);
   undoPin(device);
   await bindingChanges(device);
   await reflow(device);

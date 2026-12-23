@@ -1,5 +1,5 @@
 import { MotionError, failure, type Stop, type Vec } from "./contract.js";
-import type { Dynamics } from "./dynamics.js";
+import type { Attachment, Attachments, Dynamics } from "./dynamics.js";
 import {
   HistoryConflict,
   edit,
@@ -21,7 +21,7 @@ import { save, type State } from "./fork.js";
 import { applyEdit } from "./operations.js";
 import { units } from "./time.js";
 import type { Sheet } from "./layout.js";
-import { targets } from "./rules.js";
+import { RuleConflict, targets, type Owner } from "./rules.js";
 import type { ControlPoint, Impulse } from "./values.js";
 
 type Solver<K> = Dynamics<K, Sheet>;
@@ -53,6 +53,46 @@ type Input<K> =
       impulse: Impulse;
       skipped: readonly K[];
     };
+// [LAW:one-source-of-truth] The connections an input bound, released or
+// moved, each with where its ends lay afterwards. The solver's own
+// resolution supplies them, the same one that binds the joints.
+type Joins<K> = ReadonlyArray<{
+  readonly owner: Owner;
+  readonly pair: string;
+  readonly ends: readonly [Attachment<K>, Attachment<K>] | undefined;
+}>;
+
+function sameEnd<K>(a: Attachment<K>, b: Attachment<K>) {
+  return (
+    a.key === b.key &&
+    a.on?.admission === b.on?.admission &&
+    a.on?.interval[0] === b.on?.interval[0] &&
+    a.on?.interval[1] === b.on?.interval[1]
+  );
+}
+
+function joined<K>(before: Attachments<K>, after: Attachments<K>): Joins<K> {
+  const changed: Array<Joins<K>[number]> = [];
+  const owners = new Set([...before.keys(), ...after.keys()]);
+  for (const owner of owners) {
+    const was = before.get(owner),
+      now = after.get(owner);
+    const pairs = new Set([...(was?.keys() ?? []), ...(now?.keys() ?? [])]);
+    for (const pair of pairs) {
+      const prior = was?.get(pair),
+        ends = now?.get(pair);
+      if (
+        !prior ||
+        !ends ||
+        !sameEnd(prior[0], ends[0]) ||
+        !sameEnd(prior[1], ends[1])
+      )
+        changed.push({ owner, pair, ends });
+    }
+  }
+  return changed;
+}
+
 interface Accepted<K> {
   readonly kind: "input";
   readonly now: number;
@@ -65,14 +105,26 @@ interface Accepted<K> {
     admission: symbol | undefined;
     hit?: { at: ControlPoint | number; interval: Vec };
   }>;
+  readonly joins: Joins<K>;
 }
 
 type Event<K> =
   | { kind: "sample"; now: number }
   | { kind: "pause"; now: number }
   | { kind: "resume"; now: number }
-  | { kind: "rules"; now: number; apply: ReturnType<typeof liveChange<K>> }
-  | { kind: "refit"; now: number; layout: Layout<K>; admission: symbol }
+  | {
+      kind: "rules";
+      now: number;
+      apply: ReturnType<typeof liveChange<K>>;
+      joins: Joins<K>;
+    }
+  | {
+      kind: "refit";
+      now: number;
+      layout: Layout<K>;
+      admission: symbol;
+      joins: Joins<K>;
+    }
   | Accepted<K>;
 
 interface Entry<K> {
@@ -142,6 +194,7 @@ export function history<K extends string>(
     input: Input<K>,
     id = identify(),
     samples = rules.current().samples,
+    joins: Joins<K> = [],
   ): Accepted<K> {
     const remembered = [];
     const live = host.live();
@@ -178,6 +231,7 @@ export function history<K extends string>(
       enabled: true,
       targets: remembered,
       samples,
+      joins,
     };
   }
 
@@ -193,6 +247,35 @@ export function history<K extends string>(
         }
       } catch (cause) {
         throw new HistoryConflict(event.id, key, cause);
+      }
+    }
+  }
+
+  // [LAW:one-source-of-truth] Replay must bind each connection where the
+  // recorded input bound it. Another admission, another piece, or a lost
+  // attachment would apply the same input to different matter.
+  function requireJoins(
+    physical: Solver<K>,
+    joins: Joins<K>,
+    dependent: Edit | null,
+  ) {
+    if (!joins.length) return;
+    const now = physical.attachments();
+    for (const { owner, pair, ends } of joins) {
+      const found = now.get(owner)?.get(pair);
+      for (const i of [0, 1] as const) {
+        const expected = ends?.[i],
+          actual = found?.[i];
+        if (expected && actual && sameEnd(expected, actual)) continue;
+        if (!expected && !actual) continue;
+        const key = (expected ?? actual)!.key;
+        throw new HistoryConflict(
+          dependent,
+          key,
+          new MotionError(
+            `The connection would act on other material of ${key}`,
+          ),
+        );
       }
     }
   }
@@ -295,10 +378,19 @@ export function history<K extends string>(
           else if (event.kind === "resume") physical.resume(event.now);
           else if (event.kind === "rules") {
             current = event.apply(current);
-            physical.configure(event.now, current.claims);
-          } else if (event.kind === "refit")
+            try {
+              physical.configure(event.now, current.claims);
+            } catch (cause) {
+              // A live rule change has no application edit to depend on.
+              if (cause instanceof RuleConflict)
+                throw new HistoryConflict(null, cause.key, cause);
+              throw cause;
+            }
+            requireJoins(physical, event.joins, null);
+          } else if (event.kind === "refit") {
             physical.fit(event.now, event.layout, event.admission);
-          else {
+            requireJoins(physical, event.joins, null);
+          } else {
             if (event.id === selected) {
               if (event.enabled === enabled)
                 throw new MotionError("Edit already in that state");
@@ -315,6 +407,7 @@ export function history<K extends string>(
                 recorded(samples, current.samples),
                 event.id,
               );
+              requireJoins(physical, event.joins, event.id);
             }
           }
           return event;
@@ -452,8 +545,10 @@ export function history<K extends string>(
           rules: rules.current(),
         };
         attempt(before, (physical, base, read) => {
+          const bound = physical.attachments();
           const next = apply(physical, base, now, input, read);
-          const event = log && accepted(now, input, id, next.samples);
+          const joins = joined(bound, physical.attachments());
+          const event = log && accepted(now, input, id, next.samples, joins);
           return {
             rules: next,
             accept() {
@@ -508,12 +603,13 @@ export function history<K extends string>(
     suspension(now: number, kind: "pause" | "resume") {
       if (log) append({ kind, now });
     },
-    configured(now: number, next: Roster<K>) {
+    configured(now: number, next: Roster<K>, bound: Attachments<K>) {
       if (log)
         append({
           kind: "rules",
           now,
           apply: liveChange(rules.current(), next),
+          joins: joined(bound, host.live().attachments()),
         });
     },
     sample(now: number) {
@@ -523,6 +619,7 @@ export function history<K extends string>(
       now: number,
       layout: Layout<K> | { kind: "retired" },
       admission: symbol,
+      bound: Attachments<K>,
     ) {
       if (layout.kind !== "refit") reset();
       else if (log)
@@ -531,6 +628,7 @@ export function history<K extends string>(
           now,
           admission,
           layout: { kind: "refit", members: layout.members },
+          joins: joined(bound, host.live().attachments()),
         });
     },
     delivered(
