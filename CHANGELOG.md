@@ -1,3 +1,9 @@
+## [1.338.0](https://github.com/promptctl/cc-candybar/compare/v1.337.2...v1.338.0) (2026-12-23)
+
+### Features
+
+* **site:** let visitors choose a playable project for Qwen ([#1276](https://github.com/promptctl/cc-candybar/issues/1276)) ([8982228](https://github.com/promptctl/cc-candybar/commit/89822285018c6ce49eb5d3b9028360f14725a9c1)), closes [#route](https://github.com/promptctl/cc-candybar/issues/route)
+
 ## [1.337.2](https://github.com/promptctl/cc-candybar/compare/v1.337.1...v1.337.2) (2026-12-23)
 
 ### Bug Fixes
