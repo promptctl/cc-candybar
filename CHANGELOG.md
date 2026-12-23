@@ -1,3 +1,9 @@
+## [1.335.0](https://github.com/promptctl/cc-candybar/compare/v1.334.0...v1.335.0) (2026-12-23)
+
+### Features
+
+* **window:** show every session's WebKit bar in one native panel ([#1271](https://github.com/promptctl/cc-candybar/issues/1271)) ([c22ea1c](https://github.com/promptctl/cc-candybar/commit/c22ea1c4fc0a9ca3bdfd8a4cdacba866416e6e57))
+
 ## [1.334.0](https://github.com/promptctl/cc-candybar/compare/v1.333.3...v1.334.0) (2026-12-23)
 
 ### Features
