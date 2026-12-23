@@ -4,15 +4,22 @@
     {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "81481116cc54a2ea73af54174363e1da08c386f6",
-      "timestamp": "2026-12-23T15:54:24.643Z",
+      "sha": "051dcfd63781e186b0ef9c84bed512f53eb7e891",
+      "timestamp": "2026-12-23T17:11:01.960Z",
       "commits": [
         {
-          "sha": "81481116cc54a2ea73af54174363e1da08c386f6",
+          "sha": "051dcfd63781e186b0ef9c84bed512f53eb7e891",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T15:52:38Z",
-          "message": "Merge db911da890a927aa98d0f0bca16b2568d143df28 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T17:08:56Z",
+          "message": "Merge 0f85ada9df7a89695ed06f5d8c06bae2d2553b92 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "0f85ada9df7a89695ed06f5d8c06bae2d2553b92",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T10:08:41-07:00",
+          "message": "fix(motion): hold a pressed point by material coordinates through a refit\n\nA grip kept its point as a fraction across its own piece. That is exact on\nthe piece's edges but not between them: a press on the end of a 40 px row,\ncut at 10%, came back as 40.00000000000001 after a height-only refit, just\noff the row, so the drag was dropped live and after reopening a checkpoint.\nA fraction of the whole sheet, the representation before, fails the same\nway at 28 px, and rounds a press on a cut off its piece.\n\nA held point now keeps how it was defined. Along each axis it lies on an\nedge of the piece's frame (a cut, or the sheet's own edge), recomputed by\nthe product the cut uses, or between them in sheet pixels at the size they\nwere measured, scaled by the size ratio, which is exactly 1 on an axis the\nrefit leaves alone. Coverage alone still decides whether the point remains,\nso a press whose material is gone is released.\n"
         },
         {
           "sha": "db911da890a927aa98d0f0bca16b2568d143df28",
