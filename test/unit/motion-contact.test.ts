@@ -337,6 +337,34 @@ test.each([
   expect(direct[0]!.velocity[1]).toBeGreaterThan(0);
 });
 
+test("a pin reclaimed after removal holds the pose it fell to, carried by the layout", () => {
+  const world = mounted({ a: box(0) }, elastic, hold("a"));
+  world.fit(0, { kind: "refit", members: new Map() });
+  const fallen = world.sample(100, "explicit").observation.pieces[0]!;
+  expect(fallen.status).toBe("retiring");
+  expect(fallen.velocity[1]).toBeGreaterThan(0);
+  world.fit(100, fit({ a: box(10) }));
+  const reclaimed = world.sample(100).observation.pieces[0]!;
+  expect(reclaimed.status).toBe("fitted");
+  // The fall stops and the layout's 10 px move starts at the default speed.
+  expect(reclaimed.velocity).toEqual([1, 0]);
+  expect(reclaimed.centre[1]).toBe(fallen.centre[1]);
+  const carried = world.sample(200, "explicit").observation.pieces[0]!;
+  expect(carried.centre[0]).toBeCloseTo(fallen.centre[0] + 0.01, 6);
+  expect(carried.centre[1]).toBeCloseTo(fallen.centre[1], 6);
+  expect(carried.velocity).toEqual([0, 0]);
+});
+
+test("a load falls silent on a held support", () => {
+  const surface = { friction: 0.5, restitution: 0 };
+  const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, surface, free("load"), hold("floor"));
+  for (let t = 100; t <= 3000; t += 100) world.sample(t);
+  expect(world.moving).toBe(false);
+  const rest = world.sample(3100).observation;
+  expect(rest.pieces[0]!.velocity).toEqual([0, 0]);
+  expect(rest.contacts).toEqual([]);
+});
+
 test("static material leaves with its placement", () => {
   const world = mounted({ a: box(0) }, elastic);
   world.fit(10, { kind: "refit", members: new Map() });

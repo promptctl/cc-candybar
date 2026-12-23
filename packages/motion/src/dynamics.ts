@@ -383,14 +383,11 @@ class Portion {
       dy = to.y - from.y;
     const arrives =
       now + Math.round((Math.hypot(dx, dy) / speed) * unitsPerSecond);
-    this.pin = {
-      goal: to,
-      travel: arrives > now ? { from, departs: now, arrives } : undefined,
-    };
     if (arrives === now) {
-      this.arrive(now);
+      this.rest(to);
       return;
     }
+    this.pin = { goal: to, travel: { from, departs: now, arrives } };
     const seconds = (arrives - now) / unitsPerSecond;
     this.body.setLinvel({ x: dx / seconds, y: dy / seconds }, true);
   }
@@ -401,12 +398,14 @@ class Portion {
   }
 
   arrive(now: number) {
-    const pin = this.pin;
-    if (!pin || (pin.travel && pin.travel.arrives !== now)) return;
-    // The prescribed trajectory ends here even if the float32 pose
-    // accumulated a small integration error along the way.
-    this.pin = { goal: pin.goal, travel: undefined };
-    this.body.setTranslation(pin.goal, false);
+    if (this.pin?.travel?.arrives === now) this.rest(this.pin.goal);
+  }
+
+  // The prescribed trajectory ends here even if the float32 pose
+  // accumulated a small integration error along the way.
+  private rest(goal: Vector) {
+    this.pin = { goal, travel: undefined };
+    this.body.setTranslation(goal, false);
     this.body.setLinvel({ x: 0, y: 0 }, false);
   }
 

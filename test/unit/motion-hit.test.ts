@@ -31,8 +31,10 @@ function weights([a, b, c]: Triangle, [x, y]: Vec): Vec {
 // [LAW:behavior-not-structure] The piece a press lands on, the cell it
 // activates and the material a grip holds are one answer about one point.
 // The raycast names the face; its float32 crossing can stray past an edge.
+// The left piece's own cut edge is exposed once the right piece moves away.
 test.each([
   [69.99999, 69.99999, 0, 6],
+  [70, 70, 0, 6],
   [70, 70 - 1e-6, 1, 7],
   [70.00001, 70.00001, 1, 7],
   [71, 71, 1, 7],
@@ -61,8 +63,9 @@ test("a crossing past any corner of any face stays on that face's own piece", ()
       for (const stray of [[-1e-7, -1e-7], [1 + 1e-7, -1e-7], [-1e-7, 1 + 1e-7], [0.5 + 1e-7, 0.5 + 1e-7]] as Vec[]) {
         const [x, y] = onFace(face, stray);
         expect(x).toBeGreaterThanOrEqual(left!);
-        expect(x).toBeLessThanOrEqual(right!);
-        expect(contains(triangles, [x, y])).toBe(true);
+        expect(x).toBeLessThan(right!);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThan(sheet.sizePx[1]);
       }
   }
 });

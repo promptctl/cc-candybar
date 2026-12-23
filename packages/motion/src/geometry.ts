@@ -77,6 +77,8 @@ export function contains(triangles: readonly Triangle[], point: Vec) {
 // [LAW:parse-dont-validate] A raycast chose this face and reports where it
 // crossed as weights along a→b and a→c. Hold the point on that face, so a
 // cut edge is the very number the cut produced, whatever the weights' noise.
+// Pieces are half-open like the cells they carry: a face's far edge belongs
+// to its neighbor, so the point stays just inside it.
 export function onFace(face: Triangle, [along, across]: Vec): Vec {
   const [a, b, c] = face;
   const s = Math.max(0, along),
@@ -85,7 +87,9 @@ export function onFace(face: Triangle, [along, across]: Vec): Vec {
   const axis = (i: 0 | 1) => {
     const value = a[i] + scale * (s * (b[i] - a[i]) + t * (c[i] - a[i]));
     const ends = face.map((p) => p[i]);
-    return Math.min(Math.max(value, Math.min(...ends)), Math.max(...ends));
+    const far = Math.max(...ends);
+    const inside = far - Math.abs(far) * Number.EPSILON;
+    return Math.min(Math.max(value, Math.min(...ends)), inside);
   };
   return [axis(0), axis(1)];
 }
