@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81",
-      "timestamp": "2026-12-23T15:32:44.066Z",
-      "commits": [
-        {
-          "sha": "3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T15:29:13Z",
-          "message": "chore(release): set `package.json` to 1.337.1\n\n## [1.337.1](https://github.com/promptctl/cc-candybar/compare/v1.337.0...v1.337.1) (2026-12-23)\n\n### Bug Fixes\n\n* **window:** end a panel's height whichever renderer's attachment ends ([#1274](https://github.com/promptctl/cc-candybar/issues/1274)) ([8b37a0c](https://github.com/promptctl/cc-candybar/commit/8b37a0cf0386653931bc37bc08f27e1be399794b))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "ef87ba8617b91b3174ef7aa77a6f3edb5f52f1a4",
-      "timestamp": "2026-12-23T07:20:17.312Z",
+      "sha": "060af7b4fa5215595911f62b55f5ca88bb7c6369",
+      "timestamp": "2026-12-23T15:48:37.171Z",
       "commits": [
         {
-          "sha": "ef87ba8617b91b3174ef7aa77a6f3edb5f52f1a4",
+          "sha": "060af7b4fa5215595911f62b55f5ca88bb7c6369",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T07:18:28Z",
-          "message": "Merge 1edf51eb158d3a5e9604c09193f5ff5d535fbdfb into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+          "timestamp": "2026-12-23T15:46:30Z",
+          "message": "Merge 75b473d64765da1b441193a7167dc1a147d771a8 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "75b473d64765da1b441193a7167dc1a147d771a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T08:46:04-07:00",
+          "message": "fix(motion): keep a held point on its piece and a rectangle solid through a resize\n\nVerification found two ways a resize dropped valid material.\n\nA grip saved its point as a fraction of the whole sheet. A press exactly on\na 70% cut of a 101 px sheet stored 0.6999999999999998, and a resize to\n100 px put it just left of the cut, outside the piece it held, so the hand\ndropped. The grip now keeps its point across its own piece: 0 and 1 are\nthe piece's edges, computed as the cut computes them, so a point on a cut\nstays on it at every width. A real shape change that removes the material\nstill drops the hand.\n\nThe two faces of a rectangle each measured their shared diagonal from their\nown start. At 56 x 22 px both roundings fell negative for a point at\n(0.3, 0.3), so the point was in neither face: a spring there was refused\nand a grip there dropped on a 55 to 56 px refit. Each edge is now measured\nfrom its lesser end, so two faces sharing it see one number with opposite\nsigns and cannot both exclude a point.\n"
         },
         {
           "sha": "1edf51eb158d3a5e9604c09193f5ff5d535fbdfb",
@@ -105,6 +97,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81",
+      "timestamp": "2026-12-23T15:32:44.066Z",
+      "commits": [
+        {
+          "sha": "3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T15:29:13Z",
+          "message": "chore(release): set `package.json` to 1.337.1\n\n## [1.337.1](https://github.com/promptctl/cc-candybar/compare/v1.337.0...v1.337.1) (2026-12-23)\n\n### Bug Fixes\n\n* **window:** end a panel's height whichever renderer's attachment ends ([#1274](https://github.com/promptctl/cc-candybar/issues/1274)) ([8b37a0c](https://github.com/promptctl/cc-candybar/commit/8b37a0cf0386653931bc37bc08f27e1be399794b))\n"
         }
       ]
     },
