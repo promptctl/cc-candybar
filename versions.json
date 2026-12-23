@@ -4,15 +4,22 @@
     {
       "version": "pr-1263",
       "ref": "refs/pull/1263/merge",
-      "sha": "57020746e55e8857c6f424d68d58a3a6d1edc9fd",
-      "timestamp": "2026-12-23T01:36:10.139Z",
+      "sha": "bb8c1cb1d54fddecf180b4046a63b1d5971a0d98",
+      "timestamp": "2026-12-23T01:38:55.828Z",
       "commits": [
         {
-          "sha": "57020746e55e8857c6f424d68d58a3a6d1edc9fd",
+          "sha": "bb8c1cb1d54fddecf180b4046a63b1d5971a0d98",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T01:34:23Z",
-          "message": "Merge 5ffbc2f9e4ec885b1b9d757b9c56dee7eb900147 into 03ef2c404d2b41a6a138a57dd135756f7c6127c5\n"
+          "timestamp": "2026-12-22T18:36:14-07:00",
+          "message": "Merge 79ee0702ff325d11f1a4e535f9dcc6241e89962b into 03ef2c404d2b41a6a138a57dd135756f7c6127c5\n"
+        },
+        {
+          "sha": "79ee0702ff325d11f1a4e535f9dcc6241e89962b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T18:36:03-07:00",
+          "message": "fix(motion): distinguish native fallback from graphics recovery\n"
         },
         {
           "sha": "5ffbc2f9e4ec885b1b9d757b9c56dee7eb900147",
