@@ -19,7 +19,7 @@ import {
   type Taking,
 } from "./claude-instances.js";
 import { NO_SOCKET_LINK, socketLink } from "./claude-socket-link.js";
-import type { Observation } from "../../plugin/hooks/observation.js";
+import type { HeardObservation } from "./claude-observation.js";
 import type { Host } from "../host";
 import type { RepositoryReads } from "./cache/git-service.js";
 import { DaemonLog } from "./log";
@@ -383,7 +383,7 @@ export interface ServedDaemon extends DaemonResources {
   readonly enroll: DeclaredSurfaces["enroll"];
   // A Claude Code instance's observation, sent by the connection `holder`.
   readonly observeClaude: (
-    observation: Observation,
+    observation: HeardObservation,
     order: RequestId,
     holder: ClaimHolder,
   ) => Taking;

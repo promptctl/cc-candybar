@@ -60,6 +60,11 @@ describe("an observation on the wire", () => {
       "said.focus",
     ],
     ["a saying of another kind", '{"pid":1,"copy":"c","seq":1,"said":{"kind":"gone"}}', "said.kind"],
+    [
+      "a conversation that is no session id",
+      '{"pid":1,"copy":"c","seq":1,"said":{"kind":"present","focus":"blurred","conversation":"a/b"}}',
+      "said.conversation",
+    ],
   ])("refuses %s, saying where", (_name, body, where) => {
     expect(parseObservation(body)).toEqual({
       ok: false,
