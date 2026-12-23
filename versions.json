@@ -2,52 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1265",
-      "ref": "refs/pull/1265/merge",
-      "sha": "aed83a62f74f785ecb0335bbd3abd81ce33e30e0",
-      "timestamp": "2026-12-23T03:19:21.124Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b1f59dd037559a796475e49e79050559ca1e01c6",
+      "timestamp": "2026-12-23T03:26:13.130Z",
       "commits": [
         {
-          "sha": "aed83a62f74f785ecb0335bbd3abd81ce33e30e0",
+          "sha": "b1f59dd037559a796475e49e79050559ca1e01c6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T03:17:12Z",
-          "message": "Merge 37e8ff8c55d97fdc47338726dd86b52ff255fb3d into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
-        },
-        {
-          "sha": "37e8ff8c55d97fdc47338726dd86b52ff255fb3d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:17:00-07:00",
-          "message": "test(tmux): a hidden pane's handoff test no longer races the election\n\nA hidden pane goes on drawing its session at the rate of an unseen one\n(the failing frame read '≤1 fps … handoff-next'), so asserting it had not\nyet drawn the new session only held while the owner change landed after\nthe render returned. It failed on main at 03ef2c404 and 780874a46 and on\nthis branch twice. The test keeps what returning must hold: the handoff\nwhile hidden, the new session drawn on return, and the same pane.\n"
-        },
-        {
-          "sha": "2c94f46a029dfd608d550f93eb9dd1c35ffcf3ff",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:08:58-07:00",
-          "message": "refactor(window): name what stops a pane's foreground walk, and why an owner was cleared\n\nLaw review pass 3 on #1265 found no major findings. Its minor notes: the\nforeground walk stops at the first pid off the pane's tty instead of\ncalling it ended, an owner cleared from a pane that runs nothing says so,\nand the edges' comment says where each reader takes parents from.\n"
-        },
-        {
-          "sha": "e4498bed02de346d3c9bcada7730891bac09fba3",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:02:38-07:00",
-          "message": "fix(window): read any user's process parent on macOS, and walk a pane's foreground with the one ancestry walk\n\nLaw review pass 2 on #1265. The darwin process reader read a process\nthrough proc_pidinfo, which the kernel refuses for another user's\nprocess, so a claim whose ancestry met a root-owned process read as\nunknowable and held the pane. It reads the kernel's process table through\nsysctl, as ps and the terminal read do, and names a pid with no process\nESRCH. Whether a pid is ours, another user's or gone is one\nclassification of kill(pid, 0). The pane's foreground is walked with the\nshared ancestry walk instead of a second one, and the launch check tells\na process that ended from one whose parents cannot be read.\n"
-        },
-        {
-          "sha": "995ad8cf177d6ad3a4b98182f6e18e614bcebe0e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:51:05-07:00",
-          "message": "fix(window): one typed ancestry walk for pane proofs, and owner and presence changes say why\n\nLaw review pass 1 on #1265. The pane proof and the launch check walk a\nprocess's parents through one walker over the probe's parent read, which\nnow tells a process that has ended from one whose record cannot be read.\nA claim nobody can place leaves the pane's owner untold instead of\nrefusing it silently, and a refused claim says why. The owner change\nnames the process that stood and the foreground process it stood\nthrough; every change of a panel's presence goes through one writer that\nlogs it. Rows held per presence are one table over the presence union.\nThe real-process edge test moves to the process tier.\n"
-        },
-        {
-          "sha": "5f056d22cf6951c47e5e902db5b36a9f862cd37e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:29:43-07:00",
-          "message": "fix(window): let an agent behind a pty wrapper take its pane from an exited one\n\nA pane's owner is held while the pane's root process lives, and the shell\noutlives every agent run in it. Antigravity CLI ran in a pane and owned it;\nafter it exited, Claude Code started in the same pane under a pty wrapper\n(hands' fritter), which puts the agent on a pty of its own. The ownership\nproof looked for the claimed process on the pane's tty, so it refused Claude\nCode, and the exited session kept the pane: its WebKit panel stayed over\nClaude Code's statusline, showed the Antigravity bar, took the clicks, and\nkept its dead session watched. Claude Code got no window follower, so its\nmenus never reserved statusline rows.\n\n- The proof follows a claimed process's ancestry to the first process on the\n  pane's tty, which must stand in the foreground. A wrapper in the foreground\n  shows its agent; a suspended or background job still stands nowhere.\n- A panel keeps its reserved rows while hidden, covered or returning, and\n  gives them up only when it cannot present. Releasing them there collapsed\n  Claude's footer under a panel about to return.\n- The daemon logs each change of a pane's owner and of a panel's presence.\n\nRefs brandon-window-apps-tz22.4n0.\n"
+          "timestamp": "2026-12-22T20:24:08-07:00",
+          "message": "fix(window): let an agent behind a pty wrapper take its pane from an exited one (#1265)\n\n* fix(window): let an agent behind a pty wrapper take its pane from an exited one\n\nA pane's owner is held while the pane's root process lives, and the shell\noutlives every agent run in it. Antigravity CLI ran in a pane and owned it;\nafter it exited, Claude Code started in the same pane under a pty wrapper\n(hands' fritter), which puts the agent on a pty of its own. The ownership\nproof looked for the claimed process on the pane's tty, so it refused Claude\nCode, and the exited session kept the pane: its WebKit panel stayed over\nClaude Code's statusline, showed the Antigravity bar, took the clicks, and\nkept its dead session watched. Claude Code got no window follower, so its\nmenus never reserved statusline rows.\n\n- The proof follows a claimed process's ancestry to the first process on the\n  pane's tty, which must stand in the foreground. A wrapper in the foreground\n  shows its agent; a suspended or background job still stands nowhere.\n- A panel keeps its reserved rows while hidden, covered or returning, and\n  gives them up only when it cannot present. Releasing them there collapsed\n  Claude's footer under a panel about to return.\n- The daemon logs each change of a pane's owner and of a panel's presence.\n\nRefs brandon-window-apps-tz22.4n0.\n\n* fix(window): one typed ancestry walk for pane proofs, and owner and presence changes say why\n\nLaw review pass 1 on #1265. The pane proof and the launch check walk a\nprocess's parents through one walker over the probe's parent read, which\nnow tells a process that has ended from one whose record cannot be read.\nA claim nobody can place leaves the pane's owner untold instead of\nrefusing it silently, and a refused claim says why. The owner change\nnames the process that stood and the foreground process it stood\nthrough; every change of a panel's presence goes through one writer that\nlogs it. Rows held per presence are one table over the presence union.\nThe real-process edge test moves to the process tier.\n\n* fix(window): read any user's process parent on macOS, and walk a pane's foreground with the one ancestry walk\n\nLaw review pass 2 on #1265. The darwin process reader read a process\nthrough proc_pidinfo, which the kernel refuses for another user's\nprocess, so a claim whose ancestry met a root-owned process read as\nunknowable and held the pane. It reads the kernel's process table through\nsysctl, as ps and the terminal read do, and names a pid with no process\nESRCH. Whether a pid is ours, another user's or gone is one\nclassification of kill(pid, 0). The pane's foreground is walked with the\nshared ancestry walk instead of a second one, and the launch check tells\na process that ended from one whose parents cannot be read.\n\n* refactor(window): name what stops a pane's foreground walk, and why an owner was cleared\n\nLaw review pass 3 on #1265 found no major findings. Its minor notes: the\nforeground walk stops at the first pid off the pane's tty instead of\ncalling it ended, an owner cleared from a pane that runs nothing says so,\nand the edges' comment says where each reader takes parents from.\n\n* test(tmux): a hidden pane's handoff test no longer races the election\n\nA hidden pane goes on drawing its session at the rate of an unseen one\n(the failing frame read '≤1 fps … handoff-next'), so asserting it had not\nyet drawn the new session only held while the owner change landed after\nthe render returned. It failed on main at 03ef2c404 and 780874a46 and on\nthis branch twice. The test keeps what returning must hold: the handoff\nwhile hidden, the new session drawn on return, and the same pane.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -112,21 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "d06a88d941c1babf3dd40f2c08e3812212d519ca",
-      "timestamp": "2026-12-23T02:07:11.433Z",
-      "commits": [
-        {
-          "sha": "d06a88d941c1babf3dd40f2c08e3812212d519ca",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T02:04:29Z",
-          "message": "chore(release): set `package.json` to 1.333.1\n\n## [1.333.1](https://github.com/promptctl/cc-candybar/compare/v1.333.0...v1.333.1) (2026-12-23)\n\n### Bug Fixes\n\n* **daemon:** keep WebKit session handoffs and shutdown clean ([#1264](https://github.com/promptctl/cc-candybar/issues/1264)) ([3f9ab29](https://github.com/promptctl/cc-candybar/commit/3f9ab29f956e38146f995407f77063c3fb733afb))\n"
         }
       ]
     },
