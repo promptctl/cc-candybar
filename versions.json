@@ -4,15 +4,22 @@
     {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "060af7b4fa5215595911f62b55f5ca88bb7c6369",
-      "timestamp": "2026-12-23T15:48:37.171Z",
+      "sha": "81481116cc54a2ea73af54174363e1da08c386f6",
+      "timestamp": "2026-12-23T15:54:24.643Z",
       "commits": [
         {
-          "sha": "060af7b4fa5215595911f62b55f5ca88bb7c6369",
+          "sha": "81481116cc54a2ea73af54174363e1da08c386f6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T15:46:30Z",
-          "message": "Merge 75b473d64765da1b441193a7167dc1a147d771a8 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T15:52:38Z",
+          "message": "Merge db911da890a927aa98d0f0bca16b2568d143df28 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "db911da890a927aa98d0f0bca16b2568d143df28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T08:52:25-07:00",
+          "message": "fix(motion): cut both faces of a shared diagonal at the same point\n\nThe two faces of a rectangle now agree on their shared diagonal, but a cut\nclipped each face from its own end of that edge. The crossings differed by\nan ulp, the two clipped diagonals no longer shared endpoints, and points\nalong them belonged to no piece: 845 of 2 million sampled points on sheets\ncut at 0.5, 0.7 and 0.3 and 0.7. The crossing is now found from the edge's\nleft end, so both faces cut it at the very same point.\n"
         },
         {
           "sha": "75b473d64765da1b441193a7167dc1a147d771a8",
