@@ -1,3 +1,9 @@
+## [1.336.0](https://github.com/promptctl/cc-candybar/compare/v1.335.0...v1.336.0) (2026-12-23)
+
+### Features
+
+* **window:** cover Claude's statusline with the WebKit bar outside tmux ([#1272](https://github.com/promptctl/cc-candybar/issues/1272)) ([20467fb](https://github.com/promptctl/cc-candybar/commit/20467fb122e05b7ebca9ab099a5cd830b3f6af2a))
+
 ## [1.335.0](https://github.com/promptctl/cc-candybar/compare/v1.334.0...v1.335.0) (2026-12-23)
 
 ### Features
