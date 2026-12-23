@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1276",
+      "ref": "refs/pull/1276/merge",
+      "sha": "0fbfb7825a44befdf8b024b8f0d48c75b47bd68c",
+      "timestamp": "2026-12-23T19:09:58.438Z",
+      "commits": [
+        {
+          "sha": "0fbfb7825a44befdf8b024b8f0d48c75b47bd68c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T12:07:47-07:00",
+          "message": "Merge cfe7534bc910c6c427464d6973c8fd49f1a36b5f into 33bde3662ec32e1bccd5cf78da1d9e309f5c37be\n"
+        },
+        {
+          "sha": "cfe7534bc910c6c427464d6973c8fd49f1a36b5f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T12:07:10-07:00",
+          "message": "feat(site): let visitors choose a playable project for Qwen\n\nThe Qwen demo offered one scenario. A visitor now picks a project before\nlaunch: Box Office (the original ticket outage), Hatchery (easy: name,\npaint and hatch a creature), Ghost Line (order a train's stops from clues,\nthen dispatch it) or Time Loop (hard: finish a two-door story with a\nreplay). The card shows each project's difficulty and goal.\n\nEvery project is a value of one definition in the service plugin:\nbrief, starter request, starter page and art, its own pages, and a\nreview of the parsed saved page that yields boot warnings, errors and\ngoal checks. The service takes the project, so the browser session,\nrestart, undo and the downloaded kit judge the page the same way. The\nkit learns its project from project.json.\n\nThe chosen brief reaches the terminal inbox, the tour, the preview hint\nand Qwen's context. Its starter request waits at the prompt to edit or\nsend.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "33bde3662ec32e1bccd5cf78da1d9e309f5c37be",
