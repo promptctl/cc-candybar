@@ -4,15 +4,22 @@
     {
       "version": "pr-1275",
       "ref": "refs/pull/1275/merge",
-      "sha": "bc265f2c87aa824658d99bddf71d6c6fe4789386",
-      "timestamp": "2026-12-23T18:15:58.149Z",
+      "sha": "ea43d4de8fe0da7f23e61f47fe3cef382f573a43",
+      "timestamp": "2026-12-23T18:22:38.794Z",
       "commits": [
         {
-          "sha": "bc265f2c87aa824658d99bddf71d6c6fe4789386",
+          "sha": "ea43d4de8fe0da7f23e61f47fe3cef382f573a43",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T18:14:00Z",
-          "message": "Merge 8dd8db4665aad3c79b5906a48887654a780c07ec into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T18:20:32Z",
+          "message": "Merge f9a3d971fa0773f8d9c2889791c47c14770ac5e0 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "f9a3d971fa0773f8d9c2889791c47c14770ac5e0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T11:20:20-07:00",
+          "message": "docs(site): state when a lost worker reaches the session, and match the docs to the terminal's advice\n"
         },
         {
           "sha": "8dd8db4665aad3c79b5906a48887654a780c07ec",
