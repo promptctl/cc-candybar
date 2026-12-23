@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "30f41d9dadf3475cb898e5588803c465e580898d",
-      "timestamp": "2026-12-23T00:43:53.045Z",
-      "commits": [
-        {
-          "sha": "30f41d9dadf3475cb898e5588803c465e580898d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:41:40-07:00",
-          "message": "fix(webkit): answer terminal polls directly on the renderer run loop (#1260)\n\nService the nonblocking socket on the existing JavaScriptCore thread. Preserve per-session ordering and bounded writes. Report thread CPU and queued gaps on missed polls without changing the 150 ms budget."
-        }
-      ]
-    },
-    {
       "version": "pr-1261",
       "ref": "refs/pull/1261/merge",
-      "sha": "61a210686a101ca72f3f4e5715a306b354807421",
-      "timestamp": "2026-12-23T00:38:56.311Z",
+      "sha": "a4eb1eb8a11b67f670e5c8309c1205847e023551",
+      "timestamp": "2026-12-23T00:46:00.707Z",
       "commits": [
         {
-          "sha": "61a210686a101ca72f3f4e5715a306b354807421",
+          "sha": "a4eb1eb8a11b67f670e5c8309c1205847e023551",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:35:15-07:00",
-          "message": "Merge 10e75d918a96dde513510090059c2bf704c0a43e into 6d7459d1dd1ef558d239de52b47e1144da996fc8\n"
+          "timestamp": "2026-12-23T00:43:58Z",
+          "message": "Merge 322ebdf4c24f3dcc05f059f7b49f5856948772bf into 30f41d9dadf3475cb898e5588803c465e580898d\n"
+        },
+        {
+          "sha": "322ebdf4c24f3dcc05f059f7b49f5856948772bf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:43:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-app-history-dve\n"
         },
         {
           "sha": "10e75d918a96dde513510090059c2bf704c0a43e",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T17:31:50-07:00",
           "message": "feat(motion): keep gestures and live inputs in application Undo\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "30f41d9dadf3475cb898e5588803c465e580898d",
+      "timestamp": "2026-12-23T00:43:53.045Z",
+      "commits": [
+        {
+          "sha": "30f41d9dadf3475cb898e5588803c465e580898d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:41:40-07:00",
+          "message": "fix(webkit): answer terminal polls directly on the renderer run loop (#1260)\n\nService the nonblocking socket on the existing JavaScriptCore thread. Preserve per-session ordering and bounded writes. Report thread CPU and queued gaps on missed polls without changing the 150 ms budget."
         }
       ]
     },

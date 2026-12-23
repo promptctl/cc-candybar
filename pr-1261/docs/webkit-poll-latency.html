@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=61a210686a10">
+  <link rel="stylesheet" href="../style.css?v=a4eb1eb8a11b">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a><a href="../shatter.html">Shatter study →</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#keeping-terminal-replies-independent-of-the-display">Keeping terminal replies independent of the display</a><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#suspension-between-socket-replies">Suspension between socket replies</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#keeping-terminal-replies-independent-of-the-display">Keeping terminal replies independent of the display</a><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#suspension-between-socket-replies">Suspension between socket replies</a><a href="#waiting-for-the-terminal-socket">Waiting for the terminal socket</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
@@ -399,6 +399,34 @@ unavailable viewer. The viewer events had no timestamps.</p>
 </tbody></table>
 </div><p>These are bridge round trips. The helpers do no panel painting or
 statusline drawing. The sample cannot attribute an individual long wait.</p>
+<h2 id="waiting-for-the-terminal-socket"><a href="#waiting-for-the-terminal-socket">Waiting for the terminal socket</a></h2><p>Five warmed sessions missed a poll in the same second on v1.327.1.
+The 119 ms draw ended about 400 ms before the next queue formed. Two
+context exchanges took 35 and 63 ms, including 19 and 54 ms outside the
+renderer turns. Another 17 ms elapsed between them. Those wall times alone
+cannot identify a blocked thread or tell how much CPU it used.</p>
+<p>The helper used to wait for separate dispatch workers to read each message
+and write each answer. Its JavaScriptCore run loop now handles both directly.
+In an isolated Mac helper, occupying the reply queue for 54 ms as one
+session changed left a second session queued for 57 ms. It missed its
+remaining 47 ms. With the same queue occupied and the new transport, the
+second session received changed text and a working action in 4.8 ms. The
+action changed only that session. This reproduces a way to lose the poll.
+The original worker schedule is unknown.</p>
+<p>With 28 warmed sessions changing once per second for 20 seconds, both
+helpers delivered all 560 first attempts. The p95 went from 8.7 to 6.6 ms
+in this sample. The renderer still runs one turn at a time. With a separate
+119 ms pause inside a draw, another session received its own clickable frame
+in 138 ms with the full 150 ms budget. A client with only 47 ms left missed.</p>
+<p>In <code>poll-misses.log</code>, compare <code>turnMs</code> with <code>threadCpuMs</code> on a WebKit turn.
+The latter counts CPU on the renderer thread during the answer. In the
+short-budget pause probe the pair was 126 and 3.45 ms. <code>hopMs</code> covers the
+rest of the exchange, including encoding, transport and decoding.
+<code>hostThreadCpuMs</code> covers all host thread activity during the round trip,
+including work for other sessions. It can overlap the renderer&#39;s work.
+<code>gapMs</code> and <code>gapHostThreadCpuMs</code> describe the interval after the preceding
+top-level turn landed when more work was already queued. A missing CPU
+measurement is unknown. A large wall-to-CPU difference alone cannot
+distinguish a blocking call from time waiting to run.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.
