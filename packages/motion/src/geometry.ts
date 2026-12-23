@@ -68,8 +68,15 @@ export function rectangle(
   ];
 }
 
-function side([x, y]: Vec, [u, v]: Vec, [px, py]: Vec) {
-  return (u - x) * (py - y) - (v - y) * (px - x);
+// [LAW:one-source-of-truth] An edge two faces share is one line, so it is
+// one number: the side is measured from the edge's lesser end and only its
+// sign follows the face's winding. Measured from each face's own start, the
+// two roundings can both fall negative and open a hole along the edge.
+function side(p: Vec, q: Vec, [px, py]: Vec) {
+  const forward = p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]);
+  const [[x, y], [u, v]] = forward ? [p, q] : [q, p];
+  const measured = (u - x) * (py - y) - (v - y) * (px - x);
+  return forward ? measured : -measured;
 }
 
 export function contains(triangles: readonly Triangle[], point: Vec) {

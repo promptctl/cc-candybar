@@ -307,8 +307,22 @@ class Portion {
     return this.shape.interval;
   }
 
-  anchor(uv: Vec, sizePx: Vec) {
-    const point = pointPx(uv, sizePx);
+  // [LAW:one-source-of-truth] A held point is kept across its own piece, so
+  // a point on a cut is that piece's edge at every width, computed as the cut
+  // computes it. A fraction of the whole sheet rounds it off the piece.
+  private edges(width: number) {
+    const [left, right] = this.shape.interval;
+    return [left * width, right * width] as const;
+  }
+
+  place([x, y]: Vec, [w, h]: Vec): Vec {
+    const [left, right] = this.edges(w);
+    return [(x - left) / (right - left), y / h];
+  }
+
+  anchor([s, t]: Vec, sizePx: Vec) {
+    const [left, right] = this.edges(sizePx[0]);
+    const point: Vec = [(1 - s) * left + s * right, t * sizePx[1]];
     if (!this.covers(point)) return undefined;
     return coordinates(point, sizePx, this.shape.interval);
   }
@@ -775,9 +789,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const target = this.grabbable(key, portion);
     if (!target) return;
     const { body, size } = target;
-    const uv: Vec = [at[0] / size[0], at[1] / size[1]];
     const local = coordinates(at, size, body.interval);
-    return body.grips.pick(uv, local, (now) => this.change(now), id);
+    return body.grips.pick(
+      body.place(at, size),
+      local,
+      (now) => this.change(now),
+      id,
+    );
   }
 
   grip(key: K, portion: number, id: symbol): Grip | undefined {
