@@ -4,15 +4,22 @@
     {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "8bf293cda577c9388ed21e17c8b053c4c950ac62",
-      "timestamp": "2026-12-23T07:07:05.020Z",
+      "sha": "ef87ba8617b91b3174ef7aa77a6f3edb5f52f1a4",
+      "timestamp": "2026-12-23T07:20:17.312Z",
       "commits": [
         {
-          "sha": "8bf293cda577c9388ed21e17c8b053c4c950ac62",
+          "sha": "ef87ba8617b91b3174ef7aa77a6f3edb5f52f1a4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T07:04:10Z",
-          "message": "Merge 00277900c20bd47a15bd4c9cb97bd05bf5715331 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+          "timestamp": "2026-12-23T07:18:28Z",
+          "message": "Merge 1edf51eb158d3a5e9604c09193f5ff5d535fbdfb into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+        },
+        {
+          "sha": "1edf51eb158d3a5e9604c09193f5ff5d535fbdfb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:18:17-07:00",
+          "message": "fix(motion): place a cut on a cell boundary by exact fraction, not by rounding\n\nReview pass 2 found the cell range still computed as floor(a × columns)\nand ceil(b × columns). Those round off the boundary for ordinary cuts:\n0.28 × 25 is 7.000000000000001, so the left piece's exposed edge reached\nthe right piece's cell 7, and 0.58 × 50 is 28.999999999999996, so the\nright piece's edge activated the left piece's cell 28.\n\nA cut lies on the boundary before column k exactly when k / columns is\nthe cut's own fraction. Otherwise it passes through a cell and each piece\nkeeps part of it. The RichJS binding is checked in Chrome at the exact\nedges the cut produces, for six fractions that round off a boundary. A\ncheckpoint between whole microseconds now carries a retimed pin too.\n"
         },
         {
           "sha": "00277900c20bd47a15bd4c9cb97bd05bf5715331",
