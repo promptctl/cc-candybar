@@ -29,8 +29,8 @@ function chart(
 }
 
 function report(error: unknown) {
-  document.querySelector("#error")!.textContent =
-    error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+  document.querySelector("#error")!.textContent = `Last error · ${message}`;
 }
 
 function experiment(
@@ -155,7 +155,7 @@ function experiment(
           predict(false);
         }
       } else if (view.state === "failed" || view.state === "stale") {
-        report(view.error);
+        activity.textContent = "Native controls";
       }
     });
     compare.onclick = () => predict(false);
