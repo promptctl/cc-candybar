@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1269",
-      "ref": "refs/pull/1269/merge",
-      "sha": "562a7ef275f66306a8eb276c1621d59b1ea6e766",
-      "timestamp": "2026-12-23T04:53:56.282Z",
-      "commits": [
-        {
-          "sha": "562a7ef275f66306a8eb276c1621d59b1ea6e766",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T04:52:14Z",
-          "message": "Merge 2bd0d252f2dbe950c2fade18fcf64f7d4c20a684 into f14455d6cf9eebe43967a90ae60562ff02a16b86\n"
-        },
-        {
-          "sha": "2bd0d252f2dbe950c2fade18fcf64f7d4c20a684",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:51:53-07:00",
-          "message": "docs(tmux): say what the early read's delay counts from\n"
-        },
-        {
-          "sha": "ccc727c193c2c9553686e466942f17dfd3b9550c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:47:02-07:00",
-          "message": "docs(tmux): state the early read's delay at the strength it was measured\n"
-        },
-        {
-          "sha": "ad512ce3225ddfe9b80562f5d49ec81e83d7c3f2",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:43:32-07:00",
-          "message": "docs(tmux): say why the early tmux read waits 50 ms\n\nMeasured in live classic and fullscreen Claude: by 50 ms Claude has\nprinted an answer's rows, so the read finds them instead of the\nsubscription's next once-a-second tick. The comment called the delay an\nunmeasured guess.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f14455d6cf9eebe43967a90ae60562ff02a16b86",
-      "timestamp": "2026-12-23T04:33:58.447Z",
+      "sha": "84deadb32cc71ccfb6464f9691c9a1ff66b698a2",
+      "timestamp": "2026-12-23T05:00:22.966Z",
       "commits": [
         {
-          "sha": "f14455d6cf9eebe43967a90ae60562ff02a16b86",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T04:30:24Z",
-          "message": "chore(release): set `package.json` to 1.333.3\n\n## [1.333.3](https://github.com/promptctl/cc-candybar/compare/v1.333.2...v1.333.3) (2026-12-23)\n\n### Bug Fixes\n\n* **tmux:** say why on every bar whose lane needs an unobservable tmux server ([#1268](https://github.com/promptctl/cc-candybar/issues/1268)) ([d13b735](https://github.com/promptctl/cc-candybar/commit/d13b735f669a7297d68612f4c4ad06e15f2906c4))\n"
+          "sha": "84deadb32cc71ccfb6464f9691c9a1ff66b698a2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T21:58:33-07:00",
+          "message": "docs(tmux): say why the early tmux read waits 50 ms (#1269)\n\n* docs(tmux): say why the early tmux read waits 50 ms\n\nMeasured in live classic and fullscreen Claude: by 50 ms Claude has\nprinted an answer's rows, so the read finds them instead of the\nsubscription's next once-a-second tick. The comment called the delay an\nunmeasured guess.\n\n* docs(tmux): state the early read's delay at the strength it was measured\n\n* docs(tmux): say what the early read's delay counts from\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
