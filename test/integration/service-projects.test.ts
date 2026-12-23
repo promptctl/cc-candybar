@@ -52,6 +52,9 @@ test("each project's checks judge the saved page, from its starter through parti
     // Unnamed radios are each their own group, so a reader could tick both.
     const unnamed = judge("time-loop", solved["time-loop"].replaceAll(' name="door"', ""));
     assert.deepEqual(failing(unnamed), ["Reader chooses between the left and right doors"]);
+    // HTML matches an input's type without regard to case.
+    const shouted = judge("time-loop", solved["time-loop"].replaceAll('type="radio"', 'type="RADIO"').replace('type="reset"', 'type="Reset"'));
+    assert.deepEqual(failing(shouted), []);
     const outside = judge("time-loop", solved["time-loop"].replace('    <button type="reset">Replay the loop</button>\\n  </form>', "  </form>\\n  <button type=\\"reset\\">Replay the loop</button>"));
     assert.deepEqual(failing(outside), ["Reader can replay the loop"]);
 
@@ -69,6 +72,7 @@ test("each project's checks judge the saved page, from its starter through parti
 
     // Only a project's own pages are routes. Box Office keeps its box office.
     assert.equal(judge("hatchery", solved.hatchery).get("/tickets").status, 404);
+    assert.match(judge("hatchery", solved.hatchery).control("logs"), /^startup.log\\nINFO  Project · Hatchery \\(hatchery\\)\\n/);
     assert.match(judge("hatchery", solved.hatchery).control("server"), /GET \\/\\nGET \\/poster.css\\nGET \\/health/);
     assert.equal(new Service(byId["box-office"], byId["box-office"].home, "").get("/tickets").status, 200);
 

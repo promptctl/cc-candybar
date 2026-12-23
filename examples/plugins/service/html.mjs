@@ -1,5 +1,10 @@
 // The kit builds this module with its parser so the exported server runs offline.
-import { parse } from "parse5";
+import parser from "parse5/lib/parser/index.js";
+import Tokenizer from "parse5/lib/tokenizer/index.js";
+
+// parse5 6 ships no types for its parser class.
+/** @type {new (options: object) => { parse(source: string): any, _processInputToken(token: { type: string }): void }} */
+const Parser = /** @type {any} */ (parser);
 export const posterStylesheet = "/poster.css";
 // The host every project's pages are served from, in the preview and the kit.
 export const origin = "https://afterglow.local";
@@ -25,25 +30,27 @@ export function linksPosterStylesheet(rel, href, from = "/") {
     pathname(route(address, from)) === posterStylesheet;
 }
 
+// The parser ignores every doctype after the first and merges a second
+// document's body into the first, leaving no trace in the tree. So count
+// doctype tokens as the parser receives them: text that only looks like a
+// doctype, in a script, a title, a comment or an attribute, is no token.
+// [LAW:locality-or-seam] exception: parse5 6 has no public token hook, so
+// this overrides its token entry point. package.json pins the version.
+class DocumentParser extends Parser {
+  doctypes = 0;
+  /** @override @param {{ type: string }} token */
+  _processInputToken(token) {
+    if (token.type === Tokenizer.DOCTYPE_TOKEN) this.doctypes++;
+    super._processInputToken(token);
+  }
+}
+
 // [LAW:one-source-of-truth] The edit check and the review read a document
 // as the sandboxed preview shows it, where scripts never run.
 /** @param {string} source @param {(error: { code: string }) => void} [onParseError] */
-const parseDocument = (source, onParseError) =>
-  parse(source, { scriptingEnabled: false, sourceCodeLocationInfo: true, onParseError });
-
-/** @returns {any[]} */
-const descendants = (node) => [node, ...(node.childNodes ?? []).flatMap(descendants)];
-
-// The parser drops a second document's doctype and merges its body into
-// the first. A doctype outside every node the tree kept is one it dropped.
-/** @param {string} source @param {any} document */
-function droppedDoctype(source, document) {
-  const kept = descendants(document).flatMap((node) => {
-    const location = node.sourceCodeLocation;
-    return location ? [node.tagName ? location.startTag : location] : [];
-  });
-  return [...source.matchAll(/<!doctype/gi)].some(({ index }) =>
-    !kept.some((range) => range.startOffset <= index && index < range.endOffset));
+function parseDocument(source, onParseError) {
+  const parser = new DocumentParser({ scriptingEnabled: false, sourceCodeLocationInfo: true, onParseError });
+  return { document: parser.parse(source), doctypes: parser.doctypes };
 }
 
 // [LAW:parse-dont-validate] Keep the accepted source verbatim so parsing an
@@ -51,8 +58,8 @@ function droppedDoctype(source, document) {
 /** @param {string} source */
 export function parsePage(source) {
   let unfinished = false;
-  const document = parseDocument(source, ({ code }) => { if (code.startsWith("eof-")) unfinished = true; });
-  if (droppedDoctype(source, document))
+  const { document, doctypes } = parseDocument(source, ({ code }) => { if (code.startsWith("eof-")) unfinished = true; });
+  if (doctypes > 1)
     throw new Error("Qwen returned more than one HTML document. The file is unchanged.");
   const html = document.childNodes.find((node) => node.tagName === "html");
   const head = html?.childNodes.find((node) => node.tagName === "head");
@@ -103,6 +110,6 @@ export function readPage(html) {
   /** @param {any} node @param {Element[]} ancestors */
   const shown = (node, ancestors) =>
     node.childNodes.map((child) => visit(child, ancestors)).join("").replace(/\s+/g, " ").trim();
-  visit(parseDocument(html), []);
+  visit(parseDocument(html).document, []);
   return { elements, styles: [...sheets, ...inline].join("\n") };
 }
