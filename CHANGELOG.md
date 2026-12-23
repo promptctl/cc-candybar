@@ -1,3 +1,13 @@
+## [1.330.0](https://github.com/promptctl/cc-candybar/compare/v1.329.0...v1.330.0) (2026-12-23)
+
+### Features
+
+* **motion:** commit input registrations and physical actions together ([#1258](https://github.com/promptctl/cc-candybar/issues/1258)) ([123c552](https://github.com/promptctl/cc-candybar/commit/123c5524c4f309e2638fbd32ee3410c5ebdad901))
+
+### Bug Fixes
+
+* **motion:** restore continuous physical time and give each world one route per stream ([#1259](https://github.com/promptctl/cc-candybar/issues/1259)) ([e1f0b62](https://github.com/promptctl/cc-candybar/commit/e1f0b62ba9f5babd33bdb8dfb859963173574ade))
+
 ## [1.329.0](https://github.com/promptctl/cc-candybar/compare/v1.328.0...v1.329.0) (2026-12-22)
 
 ### Features
