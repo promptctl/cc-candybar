@@ -1,3 +1,9 @@
+## [1.334.0](https://github.com/promptctl/cc-candybar/compare/v1.333.3...v1.334.0) (2026-12-23)
+
+### Features
+
+* **window:** put the WebKit bar on one conversation's own rows, or none ([#1270](https://github.com/promptctl/cc-candybar/issues/1270)) ([ec2dba7](https://github.com/promptctl/cc-candybar/commit/ec2dba7730a7604e5d797505260bea273ff5d073))
+
 ## [1.333.3](https://github.com/promptctl/cc-candybar/compare/v1.333.2...v1.333.3) (2026-12-23)
 
 ### Bug Fixes
