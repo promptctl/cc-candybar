@@ -31,7 +31,11 @@ import {
   renderBody,
 } from "../../helpers/daemon-e2e";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
-import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
+import {
+  prepareIsolatedDaemonEnv,
+  spawnDaemonWithEnv,
+  spawnIsolatedDaemon,
+} from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
@@ -95,7 +99,8 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         root: { h: ["mark"] },
       }),
     );
-    const daemon = await spawnIsolatedDaemon("ccb-direct-host", (env) => ({
+    const isolated = prepareIsolatedDaemonEnv("ccb-direct-host");
+    const daemon = await spawnDaemonWithEnv(isolated.env, (env) => ({
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
@@ -401,6 +406,12 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         ),
       ).toBe(true);
       expect(textOf(await draw(a))).toContain("modified clean");
+      expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
+      const log = fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8");
+      expect(log).toMatch(
+        /\[info\] renderer direct~webkit\[\d+\] exited in the daemon's close/,
+      );
+      expect(log).not.toContain("subscriptions name session");
     } catch (error) {
       throw new Error(
         String(error) +

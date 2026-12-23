@@ -74,6 +74,12 @@ def check_generation(listener, generation, page):
                 command(peer, "attachPanel", alpha)
                 assert event(peer) == dict(kind="panelState", **alpha, state="hidden", reason="Claude's tmux pane is not on screen")
                 assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
+                if generation == "replacement":
+                    # A clean control EOF retires the owner with a panel still attached.
+                    peer.stdin.close()
+                    assert peer.wait(timeout=10) == 0
+                    assert peer.stdout.read() == b""
+                    return
                 command(peer, "detachPanel", alpha)
                 assert event(peer) == dict(kind="panelDetached", **alpha)
                 conn.sendall(b'{ "kind": "terminal", "n": 100 }\n')

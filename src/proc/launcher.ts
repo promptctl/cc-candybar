@@ -288,6 +288,8 @@ export type Failed = Extract<LaunchResult, { ok: false }>;
 export interface ChannelOpts extends Omit<AsyncLaunchOpts, "stdinInput"> {
   readonly heard: {
     readonly stdout: (text: string) => void;
+    // The last stdout bytes have been heard, independently of child exit.
+    readonly stdoutClosed?: () => void;
     readonly stderr: (text: string) => void;
   };
 }
