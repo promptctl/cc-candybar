@@ -16,6 +16,7 @@ import {
   WindowFollowers,
 } from "../../src/daemon/window-followers";
 import type { PanelPresence } from "../../src/bar-window/panel-protocol";
+import { WindowDemands } from "../../src/daemon/window-demand";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 
@@ -53,7 +54,7 @@ function followers() {
     configure = jest.fn();
   const windows = new WindowFollowers(
     log,
-    true,
+    new WindowDemands(true),
     {
       geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,

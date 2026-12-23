@@ -1,9 +1,4 @@
-import { oneOf, read } from "../utils/wire-shape.js";
 import type { Message } from "./presentation.js";
-import { KEYBOARD_FOCUS } from "./window-schema.js";
-
-export type KeyboardFocus = (typeof KEYBOARD_FOCUS)[number];
-const keyboardFocus = oneOf(KEYBOARD_FOCUS);
 
 export interface Client {
   readonly tty: string;
@@ -25,24 +20,50 @@ export type Availability = Client & {
         readonly state: "measured";
         readonly columns: number;
         readonly rows: number;
-        readonly keyboard: KeyboardFocus;
       }
     | { readonly state: "visible"; readonly reason: string }
   );
 
-export function readAvailability(event: Message): Availability {
-  const { tty, pid, state, reason, columns, rows, keyboard } = event;
-  if (
-    typeof tty === "string" &&
+// [LAW:parse-dont-validate] A client the window helper names: a process
+// that owns a terminal device.
+function readClient(value: unknown): Client | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { tty, pid } = value as Message;
+  return typeof tty === "string" &&
     tty.startsWith("/dev/") &&
     typeof pid === "number" &&
     Number.isSafeInteger(pid) &&
     pid > 1
-  ) {
-    const client = { kind: "availability" as const, pid, tty };
+    ? { pid, tty }
+    : null;
+}
+
+// [LAW:types-are-the-program] Where the keyboard is, among the clients the
+// host asked about: in the tab of the named clients, or in none of them, for
+// the reason the helper gives. Not reading it yet is a reason like any other.
+export type KeyboardAt =
+  | { readonly kind: "at"; readonly clients: readonly Client[] }
+  | { readonly kind: "none"; readonly why: string };
+
+export function readKeyboardAt(event: Message): KeyboardAt {
+  const { clients, why } = event;
+  if (Array.isArray(clients) && typeof why === "string") {
+    const read = clients.map(readClient);
+    if (read.every((client): client is Client => client !== null))
+      return read.length > 0
+        ? { kind: "at", clients: read }
+        : { kind: "none", why: why || "The helper named no reason" };
+  }
+  throw new Error("Invalid keyboard report");
+}
+
+export function readAvailability(event: Message): Availability {
+  const { state, reason, columns, rows } = event;
+  const named = readClient(event);
+  if (named) {
+    const client = { kind: "availability" as const, ...named };
     if (state === "locating" || state === "remeasuring")
       return { ...client, state };
-    const focus = read(keyboardFocus, keyboard);
     if (
       state === "visible" &&
       typeof columns === "number" &&
@@ -50,16 +71,9 @@ export function readAvailability(event: Message): Availability {
       columns > 0 &&
       typeof rows === "number" &&
       Number.isSafeInteger(rows) &&
-      rows > 0 &&
-      focus.kind === "read"
+      rows > 0
     )
-      return {
-        ...client,
-        state: "measured",
-        columns,
-        rows,
-        keyboard: focus.value,
-      };
+      return { ...client, state: "measured", columns, rows };
     if (typeof reason === "string" && reason.length > 0) {
       if (state === "visible" && columns === undefined && rows === undefined)
         return { ...client, state, reason };

@@ -3,6 +3,7 @@
 // keyboard macOS shows second, and only over rows proven to be that
 // conversation's own.
 
+import type { KeyboardAt } from "../../src/bar-window/availability";
 import {
   decide,
   panelLayout,
@@ -14,7 +15,7 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
-import { siteKey } from "../../src/daemon/print-sites";
+import { siteKey, type HeldSite } from "../../src/daemon/print-sites";
 import type { Take } from "../../src/daemon/statusline-takes";
 import type { TmuxHint } from "../../src/tmux-hint";
 
@@ -50,8 +51,6 @@ function placed(pane: TmuxHint, over: Partial<Placed> = {}): Placed {
     site: { kind: "pane", pane },
     placement: { kind: "inset", layout: inset(client, 23) },
     printed: { via: "poll", top: 23, rows: 1 },
-    holdsKeys: true,
-    keyboard: "focused",
     ...over,
   };
 }
@@ -64,12 +63,16 @@ const take = (pid: number | null, session: SessionId, rows = 1): Take => ({
 interface World {
   focused?: SelectionInputs["focused"];
   placed?: Array<[SessionId, Placed]>;
-  // The answer last taken in each pane.
-  takes?: Array<[TmuxHint, Take]>;
+  // The answer last taken in each pane, or at each other site.
+  takes?: Array<[TmuxHint | HeldSite, Take]>;
   requested?: Array<[number, SessionId]>;
   // Whether a read of each site made after its take has been heard.
   readsHeard?: boolean;
   instances?: Array<[number, InstanceView]>;
+  // The clients macOS shows the keyboard in.
+  keyboard?: KeyboardAt;
+  // The pane each tmux client shows.
+  panes?: { client7: string; client8: string };
 }
 
 // s1 runs in pid 11 on %7, and s2 in pid 22 on %8, each with its own rows
@@ -81,8 +84,8 @@ function inputs(world: World = {}): SelectionInputs {
         [p7, take(11, s1)],
         [p8, take(22, s2)],
       ]
-    ).map(([pane, t]) => [
-      siteKey({ kind: "pane", pane }),
+    ).map(([at, t]) => [
+      siteKey("kind" in at ? at : { kind: "pane", pane: at }),
       world.readsHeard === false ? { ...t, heard: () => false } : t,
     ]),
   );
@@ -93,17 +96,31 @@ function inputs(world: World = {}): SelectionInputs {
     ],
   );
   const instances = new Map(world.instances ?? []);
+  const all = new Map(
+    world.placed ?? [
+      [s1, placed(p7)],
+      [s2, placed(p8)],
+    ],
+  );
+  const panes = world.panes ?? { client7: "%7", client8: "%8" };
   return {
     focused: world.focused ?? null,
     instance: (pid) => instances.get(pid) ?? { kind: "unheard" },
-    placed: new Map(
-      world.placed ?? [
-        [s1, placed(p7)],
-        [s2, placed(p8, { keyboard: "elsewhere" })],
-      ],
-    ),
+    placed: all,
     taken: (site) => takes.get(siteKey(site)),
     requested: (pid) => requested.get(pid),
+    keyboard: world.keyboard ?? { kind: "at", clients: [client7] },
+    sites: () => [...all.values()].map(({ site }) => site),
+    clientPanes: (socket) =>
+      socket === p7.socket
+        ? {
+            server: p7.server,
+            clients: [
+              { ...client7, pane: panes.client7 },
+              { ...client8, pane: panes.client8 },
+            ],
+          }
+        : null,
   };
 }
 
@@ -228,7 +245,7 @@ describe("Claude's focus report decides", () => {
 });
 
 describe("with no report from Claude, the keyboard macOS shows", () => {
-  test("selects the one conversation whose own rows have it", () => {
+  test("selects the conversation whose own rows are in the client it types into", () => {
     expect(decide(inputs())).toMatchObject({
       kind: "selected",
       session: s1,
@@ -239,23 +256,13 @@ describe("with no report from Claude, the keyboard macOS shows", () => {
 
   test.each<[string, World, string]>([
     [
-      "keyboard elsewhere in both",
-      {
-        placed: [
-          [s1, placed(p7, { keyboard: "elsewhere" })],
-          [s2, placed(p8, { keyboard: "elsewhere" })],
-        ],
-      },
+      "the keyboard in no watched client",
+      { keyboard: { kind: "none", why: "Keyboard focus is in Safari" } },
       "no-evidence",
     ],
     [
-      "a keyboard Accessibility cannot place",
-      { placed: [[s1, placed(p7, { keyboard: "unknown" })]] },
-      "no-evidence",
-    ],
-    [
-      "another pane of the window active",
-      { placed: [[s1, placed(p7, { holdsKeys: false })]] },
+      "another pane of the client active",
+      { panes: { client7: "%9", client8: "%8" } },
       "no-evidence",
     ],
     [
@@ -276,19 +283,43 @@ describe("with no report from Claude, the keyboard macOS shows", () => {
       },
       "no-evidence",
     ],
-    ["rows not yet confirmed", { readsHeard: false }, "no-evidence"],
+    ["rows not yet confirmed", { readsHeard: false }, "rows-unconfirmed"],
     [
-      "two terminals each showing the keyboard",
-      {
-        placed: [
-          [s1, placed(p7)],
-          [s2, placed(p8)],
-        ],
-      },
+      "a pane where no take has been heard",
+      { takes: [[p8, take(22, s2)]] },
+      "rows-unrecorded",
+    ],
+    [
+      "rows taken by a conversation that prints elsewhere",
+      { takes: [[p7, take(22, s2)]], requested: [[22, s2]] },
+      "rows-not-own",
+    ],
+    [
+      "a tab whose splits are two watched clients",
+      { keyboard: { kind: "at", clients: [client7, client8] } },
       "evidence-conflicts",
     ],
   ])("none for %s", (_what, world, why) => {
     expect(decide(inputs(world))).toEqual({ kind: "none", why });
+  });
+
+  test("selects a conversation printed in the terminal the keyboard types into", () => {
+    const terminal = { kind: "terminal", ...client8 } as const;
+    expect(
+      decide(
+        inputs({
+          keyboard: { kind: "at", clients: [client8] },
+          placed: [
+            [s1, placed(p7)],
+            [s2, { ...placed(p8), site: terminal }],
+          ],
+          takes: [
+            [p7, take(11, s1)],
+            [terminal, take(22, s2)],
+          ],
+        }),
+      ),
+    ).toMatchObject({ kind: "selected", session: s2, pid: 22, by: "macos" });
   });
 
   test("an instance that says it cannot tell its focus is no objection", () => {

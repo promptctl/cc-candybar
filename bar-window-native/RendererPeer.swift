@@ -55,6 +55,17 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     // [LAW:one-source-of-truth] One window shows every session's bar, one
     // session at a time, however many sessions the renderer serves.
     private let display = PanelDisplay(PanelWindow())
+    // [LAW:one-source-of-truth] Where the keyboard is, watched once for every
+    // session the host serves, by the one helper the host asks.
+    private lazy var keyboard = KeyboardWatch { [weak self] at in
+        guard let self else { return }
+        let report: WindowKeyboardAt
+        switch at {
+        case let .at(clients): report = WindowKeyboardAt(generation: self.generation, clients: clients, why: "")
+        case let .none(why): report = WindowKeyboardAt(generation: self.generation, clients: [], why: why)
+        }
+        self.control.send(.keyboardAt(report))
+    }
     private var terminal: TerminalRenderer?
     private var opening: (panel: RelatedPanel, token: UUID)?
     private var waiting = [(panel: RelatedPanel, token: UUID, message: WindowWire, drawn: () -> Void)]()
@@ -292,6 +303,10 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             case let .panelPointer(value):
                 guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }
                 self.deliver(command, onError: { self.lost(panel.source, $0) }, done)
+            case let .watchKeyboard(value):
+                guard value.generation == self.generation else { done(); return }
+                self.keyboard.watch(value.clients)
+                done()
             default: throw LocationFailure("Unexpected renderer control command")
             }
         }

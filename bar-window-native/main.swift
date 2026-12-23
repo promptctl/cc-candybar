@@ -7,7 +7,7 @@ func writeObservation(_ observation: TerminalObservation) {
     let output: [String: Any]
     switch observation {
     case .locating: output = ["kind": "hidden", "reason": "Locating terminal tab"]
-    case let .visible(window, frame, measurement, keyboard):
+    case let .visible(window, frame, measurement):
         let grid: [String: Any]
         switch measurement {
         case let .measured(cells):
@@ -15,8 +15,7 @@ func writeObservation(_ observation: TerminalObservation) {
         case let .remeasuring(reason), let .unavailable(reason): grid = ["kind": "unavailable", "reason": reason]
         case .history: grid = ["kind": "history", "reason": scrolledBack]
         }
-        output = ["kind": "visible", "window": window, "frame": rect(frame), "grid": grid,
-                  "keyboard": keyboard.rawValue]
+        output = ["kind": "visible", "window": window, "frame": rect(frame), "grid": grid]
     case let .hidden(reason): output = ["kind": "hidden", "reason": reason]
     case let .unavailable(reason): output = ["kind": "unavailable", "reason": reason]
     }

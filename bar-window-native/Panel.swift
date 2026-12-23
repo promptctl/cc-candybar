@@ -221,10 +221,10 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
         }
         switch viewers[inset.viewer]?.observation ?? .locating {
         case .locating: hide(.hidden("Locating terminal tab"))
-        case let .hidden(reason), let .visible(_, _, .remeasuring(reason), _): hide(.hidden(reason))
-        case .visible(_, _, .history, _): hide(.hidden(scrolledBack))
-        case let .unavailable(reason), let .visible(_, _, .unavailable(reason), _): hide(.unavailable(reason))
-        case let .visible(id, _, .measured(cells), _):
+        case let .hidden(reason), let .visible(_, _, .remeasuring(reason)): hide(.hidden(reason))
+        case .visible(_, _, .history): hide(.hidden(scrolledBack))
+        case let .unavailable(reason), let .visible(_, _, .unavailable(reason)): hide(.unavailable(reason))
+        case let .visible(id, _, .measured(cells)):
             guard let frame = cells.frame(column: inset.column, row: inset.row, width: inset.width, height: inset.height) else {
                 return hide(.hidden("Reserved pane is outside the terminal viewport"))
             }
@@ -272,20 +272,18 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
         var reason: String?
         var columns: Int?
         var rows: Int?
-        var keyboard: WindowAvailabilityKeyboard?
         switch value {
         case .locating: state = .locating
         case let .hidden(why): state = .hidden; reason = why
         case let .unavailable(why): state = .unavailable; reason = why
-        case let .visible(_, _, .measured(cells), focus):
+        case let .visible(_, _, .measured(cells)):
             state = .visible; columns = cells.columns; rows = cells.rows
-            keyboard = focus
-        case .visible(_, _, .remeasuring, _): state = .remeasuring
-        case .visible(_, _, .history, _): state = .hidden; reason = scrolledBack
-        case let .visible(_, _, .unavailable(why), _): state = .visible; reason = why
+        case .visible(_, _, .remeasuring): state = .remeasuring
+        case .visible(_, _, .history): state = .hidden; reason = scrolledBack
+        case let .visible(_, _, .unavailable(why)): state = .visible; reason = why
         }
         let message = WindowAvailability(pid: Int(viewer.pid), tty: viewer.tty, state: state,
-                                         reason: reason, columns: columns, rows: rows, keyboard: keyboard)
+                                         reason: reason, columns: columns, rows: rows)
         if watched.announced != message {
             watched.announced = message
             availability(message)

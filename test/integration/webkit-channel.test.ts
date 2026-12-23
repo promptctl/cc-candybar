@@ -14,6 +14,7 @@ import {
 } from "../../src/daemon/webkit-channel";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
 import type { PanelGeometry } from "../../src/bar-window/panel-protocol";
+import type { KeyboardAt } from "../../src/bar-window/availability";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wk-test-"));
@@ -25,7 +26,9 @@ function fixture() {
   const ended = Promise.withResolvers<LaunchResult>();
   const geometry: PanelGeometry[] = [];
   const activations: (() => boolean)[] = [];
+  const keyboard: KeyboardAt[] = [];
   const panel: PanelPorts = {
+    keyboard: (at) => keyboard.push(at),
     reset: () => {},
     geometry: (event) => geometry.push(event),
     input: (event, current) => {
@@ -60,6 +63,7 @@ function fixture() {
     ended,
     geometry,
     activations,
+    keyboard,
   };
 }
 
@@ -119,6 +123,52 @@ const line = (value: object) => JSON.stringify(value) + "\n";
       await f.channel.ended;
       fs.rmSync(f.root, { recursive: true, force: true });
     }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "the helper watches the clients asked before it was ready, and its report ends with it",
+  async () => {
+    const f = fixture();
+    const client = { pid: 20, tty: "/dev/ttys2" };
+    try {
+      f.channel.watchKeyboard([client]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      expect(f.written).toEqual([]);
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      expect(f.written.map((text) => JSON.parse(text))).toEqual([
+        { kind: "watchKeyboard", generation, clients: [client] },
+      ]);
+      opts.heard.stdout(
+        line({ kind: "keyboardAt", generation, clients: [client], why: "" }),
+      );
+      opts.heard.stdout(
+        line({
+          kind: "keyboardAt",
+          generation,
+          clients: [],
+          why: "Keyboard focus is in Safari",
+        }),
+      );
+      opts.heard.stdout(
+        line({ kind: "keyboardAt", generation, clients: [client], why: "" }),
+      );
+      expect(f.keyboard).toEqual([
+        { kind: "at", clients: [client] },
+        { kind: "none", why: "Keyboard focus is in Safari" },
+        { kind: "at", clients: [client] },
+      ]);
+    } finally {
+      f.channel.end();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+    expect(f.keyboard.at(-1)).toEqual({
+      kind: "none",
+      why: "The window helper watching the keyboard stopped",
+    });
   },
 );
 

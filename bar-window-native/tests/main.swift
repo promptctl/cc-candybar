@@ -174,6 +174,26 @@ expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, fo
        "Focus on something other than the terminal's text is no evidence")
 expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, focusedIsText: true) == .focused,
        "Focus on the one split's text in this tab's window is")
+// One read of the focused tab answers for every watched client: the clients of
+// that terminal the tab holds, and only those.
+do {
+    let left = WatchedClient(viewer: WindowViewer(pid: 20, tty: "/dev/ttys2"), terminalPID: 9, member: .tty("/dev/ttys2"))
+    let right = WatchedClient(viewer: WindowViewer(pid: 30, tty: "/dev/ttys3"), terminalPID: 9, member: .tty("/dev/ttys3"))
+    let other = WatchedClient(viewer: WindowViewer(pid: 40, tty: "/dev/ttys2"), terminalPID: 8, member: .tty("/dev/ttys2"))
+    let tab = FocusedTab(window: 1, members: [.tty("/dev/ttys2")])
+    expect(keyboardAt(.focused, terminal: "Terminal", pid: 9, tab: tab, watched: [left, right, other]) == .at([left.viewer]),
+           "The focused tab's client of the frontmost terminal has the keyboard, not a client of another terminal on the same device name")
+    expect(keyboardAt(.focused, terminal: "Terminal", pid: 9, tab: FocusedTab(window: 1, members: [.tty("/dev/ttys5")]),
+                      watched: [left, right]) == .none("Keyboard focus is in a Terminal tab no WebKit session prints in"),
+           "A tab no watched client is in holds no session's keyboard")
+    expect(keyboardAt(.elsewhere, terminal: "Terminal", pid: 9, tab: tab, watched: [left]) ==
+               .none("Keyboard focus is in another Terminal window"),
+           "Focus outside the tab's window puts the keyboard in no watched client")
+    let kitty = WatchedClient(viewer: WindowViewer(pid: 50, tty: "/dev/ttys6"), terminalPID: 7, member: .session(50))
+    expect(keyboardAt(.focused, terminal: "kitty", pid: 7, tab: FocusedTab(window: 1, members: [.session(50)]),
+                      watched: [kitty]) == .at([kitty.viewer]),
+           "kitty names the focused split by its session")
+}
 
 expect(SessionLockState.parse(session: onConsole) == .unlocked,
        "The public on-console flag identifies an unlocked session when the private lock flag is absent")

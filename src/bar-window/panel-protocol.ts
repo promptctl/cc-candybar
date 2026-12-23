@@ -25,6 +25,7 @@ export type PanelControl = Tagged<
   | "panelReadRows"
   | "panelPointer"
   | "panelHandoff"
+  | "watchKeyboard"
 >;
 export type PanelInput = Tagged<
   | "panelActivate"
@@ -58,6 +59,7 @@ export type PeerEvent =
       | "panelDetached"
       | "contentHeight"
       | "attachedHover"
+      | "keyboardAt"
     >;
 export type WindowEvent = Tagged<
   | "owned"

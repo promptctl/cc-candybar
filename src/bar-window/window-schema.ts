@@ -14,9 +14,6 @@ const list = <S>(elements: S) => ({ elements }) as const;
 const empty = { properties: {} } as const;
 const viewer = { pid: integer, tty: text } as const;
 const source = { generation: text, attachment: text, session: text } as const;
-// Where a terminal's keyboard focus is, as Accessibility shows it: in the
-// tab's text, elsewhere, or not shown.
-export const KEYBOARD_FOCUS = ["focused", "elsewhere", "unknown"] as const;
 // Where a client's statusline rows are read: by tmux, which knows its panes,
 // or by the window helper from the terminal's own screen.
 export const STATUSLINE_READS = ["tmux", "screen"] as const;
@@ -77,8 +74,18 @@ export const windowRecords = {
       reason: text,
       columns: integer,
       rows: integer,
-      keyboard: { enum: KEYBOARD_FOCUS },
     },
+  },
+  Viewer: { properties: viewer },
+  // [LAW:one-source-of-truth] Where the keyboard is is one fact about the
+  // machine, read once for every session: the host names the clients it may
+  // be in, and the one helper watching answers which of them it is in.
+  WatchKeyboard: {
+    properties: { generation: text, clients: list(ref("Viewer")) },
+  },
+  // The watched clients whose terminal tab has the keyboard, or none and why.
+  KeyboardAt: {
+    properties: { generation: text, clients: list(ref("Viewer")), why: text },
   },
   // Ask a screen client to read its rows; `seq` counts the asks.
   ReadRows: { properties: { seq: integer } },
@@ -188,4 +195,6 @@ export const windowMessages = {
   panelActivate: "PanelActivate",
   panelPointer: "PanelPointer",
   engineReady: "EngineReady",
+  watchKeyboard: "WatchKeyboard",
+  keyboardAt: "KeyboardAt",
 } as const;

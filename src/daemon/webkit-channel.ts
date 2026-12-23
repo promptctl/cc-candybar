@@ -13,6 +13,11 @@ import {
   type PanelInput,
   type PanelGeometry,
 } from "../bar-window/panel-protocol.js";
+import {
+  readKeyboardAt,
+  type Client,
+  type KeyboardAt,
+} from "../bar-window/availability.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import { spawnErrored } from "../proc/launch.js";
 import {
@@ -29,10 +34,14 @@ export interface PanelPorts {
   reset(session: string): void;
   geometry(event: PanelGeometry): void;
   input(event: PanelInput, current: () => boolean): void;
+  // Where the keyboard is among the clients this helper was asked to watch.
+  keyboard(at: KeyboardAt): void;
 }
 export interface WindowChannel extends Channel {
   configure(session: string, command: GeometryCommand | PanelHandoff): void;
   panels(sessions: readonly string[]): void;
+  // The clients the keyboard may be in; none asks the helper to stop watching.
+  watchKeyboard(clients: readonly Client[]): void;
 }
 // [LAW:types-are-the-program] A replacement panel can start at the same
 // height and sequence as its predecessor. Both belong to the attachment.
@@ -76,6 +85,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   let ready = false;
   let outgoing = "";
   let desired: readonly string[] = [];
+  let watching: readonly Client[] = [];
   const attachments = new Map<string, Attachment>();
   const live = (session: string) =>
     finished || closing ? undefined : attachments.get(session);
@@ -97,6 +107,12 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     cancelRetries();
     for (const session of attachments.keys()) panel.reset(session);
     attachments.clear();
+    // [LAW:no-silent-failure] A fact this helper reported ends with it.
+    if (watching.length > 0)
+      panel.keyboard({
+        kind: "none",
+        why: "The window helper watching the keyboard stopped",
+      });
     options.signal.removeEventListener("abort", abort);
     connection?.destroy();
     const remove = () => {
@@ -127,6 +143,12 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   }
   const control = (message: PanelAttachment | PanelControl) =>
     peer?.write(encodeWindow(message));
+  // [LAW:no-ambient-temporal-coupling] The list asked before the engine was
+  // ready is sent once it is.
+  const watchKeyboard = () => {
+    if (ready && !closing)
+      control({ kind: "watchKeyboard", generation, clients: [...watching] });
+  };
   function reconcile() {
     if (!ready || closing) return;
     const selected = new Set(desired);
@@ -171,6 +193,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "attachedPresented",
           "panelLost",
           "panelDetached",
+          "keyboardAt",
         ],
         "WebKit control event",
       );
@@ -183,6 +206,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (event.kind === "engineReady") {
         ready = true;
         reconcile();
+        if (watching.length > 0) watchKeyboard();
+      } else if (event.kind === "keyboardAt") {
+        panel.keyboard(readKeyboardAt(event));
       } else if (event.kind === "panelDetached") {
         options.observed(`panel sid=${JSON.stringify(event.session)} detached`);
       } else {
@@ -353,6 +379,10 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     panels(sessions) {
       desired = sessions;
       reconcile();
+    },
+    watchKeyboard(clients) {
+      watching = clients;
+      watchKeyboard();
     },
     configure(session, command) {
       const attachment = live(session)?.id;

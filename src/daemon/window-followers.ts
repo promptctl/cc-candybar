@@ -41,6 +41,7 @@ import {
 import type { SessionId } from "./foundations/session-id.js";
 import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
 import type { BarSelection } from "./bar-selection.js";
+import type { WindowDemand, WindowDemands } from "./window-demand.js";
 import {
   MAX_SITES,
   siteKey,
@@ -56,16 +57,6 @@ import type { STATUSLINE_READS } from "../bar-window/window-schema.js";
 // A pane that went with its server is a refusal like any other reason a
 // session has no pane, so the session's ⚠ names the real cause.
 export const WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
-
-export interface WindowDemand {
-  readonly target: SiteHold;
-}
-
-// [LAW:single-enforcer] The host uses the same resolution for the servers
-// to observe and the panels to place.
-type Resolved =
-  | { readonly kind: "follow"; readonly site: HeldSite }
-  | { readonly kind: "refuse"; readonly reason: string };
 
 // [LAW:types-are-the-program] What a follower reads its rows from, and what it
 // last learned there: a tmux pane, whose process the host sees come and go,
@@ -147,10 +138,6 @@ const HOLDS_ROWS: Readonly<Record<"measuring" | PanelPresence, boolean>> = {
 };
 
 export class WindowFollowers {
-  private readonly desired = observable.map<SessionId, Resolved>(
-    {},
-    { deep: false },
-  );
   private readonly inputIssues = observable.map<SessionId, string>();
   private readonly said = observable.map<SessionId, string>();
   private readonly active = new Map<SessionId, Following>();
@@ -173,7 +160,9 @@ export class WindowFollowers {
 
   constructor(
     private readonly log: DaemonLogger,
-    private readonly supported: boolean,
+    // [LAW:one-source-of-truth] Where each session prints, which this
+    // follows and the selection reads.
+    private readonly desired: WindowDemands,
     // The host's one observer of each tmux server: the panes it last read
     // there.
     private readonly servers: Pick<
@@ -193,7 +182,7 @@ export class WindowFollowers {
     this.stopLogging = logIssueChanges(
       log,
       "window",
-      () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s)])),
+      () => new Map(this.desired.sessions().map((s) => [s, this.issue(s)])),
       "ready",
     );
   }
@@ -351,7 +340,6 @@ export class WindowFollowers {
     follower: Following,
     next: LayoutResult,
     printed: PrintedRows | null,
-    holdsKeys: boolean,
   ) {
     follower.issues.setLayout(issueOf(next.placement));
     const watching = new Set(next.clients.map(clientKey));
@@ -361,8 +349,6 @@ export class WindowFollowers {
     follower.preferred =
       next.selected ??
       (preferred && watching.has(clientKey(preferred)) ? preferred : undefined);
-    const seen =
-      next.selected && follower.observations.get(clientKey(next.selected));
     // The panel watches its clients before a layout names one of them: the
     // selection's layout reaches it when the placement's action ends.
     if (!compareStructural(follower.clients, next.clients)) {
@@ -377,11 +363,6 @@ export class WindowFollowers {
       site: siteOf(follower.reading),
       placement: next.placement,
       printed,
-      holdsKeys,
-      // [LAW:types-are-the-program] A terminal not measured yet and one whose
-      // Accessibility cannot tell are one fact to the answer: nothing shows
-      // the keyboard here.
-      keyboard: seen?.state === "measured" ? seen.keyboard : "unknown",
     });
   }
 
@@ -421,9 +402,6 @@ export class WindowFollowers {
       follower,
       { clients: [client], selected: client, placement },
       hasContent && marks.kind === "read" ? marks.rows : null,
-      // [LAW:types-are-the-program] A terminal's grid is measured only for a
-      // tab that holds one split, so a measured tab's keys are Claude's.
-      seen.state === "measured",
     );
   }
 
@@ -439,7 +417,7 @@ export class WindowFollowers {
     // bar shows; either way the panel hears why. Neither reads any rows or an
     // active pane.
     const unplaced = (placement: Placement) =>
-      this.publish(session, follower, { clients: [], placement }, null, false);
+      this.publish(session, follower, { clients: [], placement }, null);
     const hide = (reason: string) => unplaced({ kind: "hidden", reason });
     const fail = (issue: string) => unplaced({ kind: "failed", issue });
     if (seen.kind === "replaced") return fail(WINDOW_SERVER_REPLACED);
@@ -473,7 +451,6 @@ export class WindowFollowers {
         follower.observations,
       ),
       printed,
-      place.active,
     );
   }
 
@@ -541,30 +518,18 @@ export class WindowFollowers {
     this.place(session, follower);
   }
 
-  private resolve(want: WindowDemand): Resolved {
-    if (want.target.kind === "refused")
-      return { kind: "refuse", reason: want.target.reason };
-    if (!this.supported)
-      return { kind: "refuse", reason: "The window surface requires macOS." };
-    return { kind: "follow", site: want.target };
-  }
-
   declare(desired: ReadonlyMap<SessionId, WindowDemand>) {
     // [LAW:single-enforcer] A poll can restate every demand. Only changed
     // targets need placement. Retire a pane's old owner before its successor.
     runInAction(() => {
-      for (const session of this.desired.keys())
-        if (!desired.has(session)) {
-          this.desired.delete(session);
+      for (const [session, next] of this.desired.declare(desired)) {
+        if (next === null) {
           // Refusal alone keeps the attachment and its measured height.
           this.height.delete(session);
           this.retire(session);
           this.inputIssues.delete(session);
+          continue;
         }
-      for (const [session, want] of desired) {
-        const next = this.resolve(want);
-        if (compareStructural(this.desired.get(session), next)) continue;
-        this.desired.set(session, next);
         if (next.kind === "refuse") {
           this.retire(session);
           continue;

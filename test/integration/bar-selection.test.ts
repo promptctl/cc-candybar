@@ -16,14 +16,18 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
+import type { KeyboardAt } from "../../src/bar-window/availability";
 import {
+  clientPanesOf,
   readServer,
+  type ClientPanes,
   type ServerGeometry,
   type ServerRead,
   type TmuxServerView,
 } from "../../src/daemon/pane-visibility";
 import { SessionContinuity } from "../../src/daemon/session-continuity";
 import { StatuslineTakes } from "../../src/daemon/statusline-takes";
+import { WindowDemands } from "../../src/daemon/window-demand";
 import { WindowFollowers } from "../../src/daemon/window-followers";
 import type { RequestId } from "../../src/renderer-interface/interface";
 import type { GeometryCommand } from "../../src/bar-window/panel-protocol";
@@ -65,12 +69,22 @@ function host() {
   });
   const continuity = new SessionContinuity(() => "started");
   const instances = new ClaudeInstances(log);
-  const selection = new BarSelection(
+  // Where macOS shows the keyboard: in the tab of the tmux client.
+  const keyboard = observable.box<KeyboardAt>(
+    { kind: "at", clients: [client] },
+    { deep: false },
+  );
+  const typing = observable.map<string, ClientPanes>({}, { deep: false });
+  const demands = new WindowDemands(true);
+  const selection: BarSelection = new BarSelection(
     () => ({
       focused: instances.focused(),
       instance: (pid) => instances.view(pid),
       taken: (site) => takes.taken(site),
       requested: (pid) => continuity.requested(pid),
+      keyboard: keyboard.get(),
+      sites: () => demands.sites(),
+      clientPanes: (socket) => typing.get(socket) ?? null,
     }),
     log,
   );
@@ -81,7 +95,7 @@ function host() {
   const layouts = new Map<SessionId, GeometryCommand>();
   const windows = new WindowFollowers(
     log,
-    true,
+    demands,
     {
       geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,
@@ -112,6 +126,10 @@ function host() {
     views.set(SOCKET, found.view);
     panels.set(SOCKET, found.panels);
     geometries.set(SOCKET, found.geometry.value);
+    const panes = clientPanesOf(found);
+    runInAction(() =>
+      panes ? typing.set(SOCKET, panes) : typing.delete(SOCKET),
+    );
     windows.tmuxMoved(SOCKET);
   };
   const follow = (placed: Array<[SessionId, typeof p7]>) =>
@@ -123,9 +141,8 @@ function host() {
         ]),
       ),
     );
-  // A session's panel measures its content and sees its terminal, with the
-  // keyboard where macOS says it is.
-  const measure = (session: SessionId, keyboard = "focused" as const) => {
+  // A session's panel measures its content and sees its terminal.
+  const measure = (session: SessionId) => {
     const attachment = { session, generation: "g", attachment: "a" };
     windows.geometry(session, {
       ...attachment,
@@ -140,7 +157,6 @@ function host() {
         state: "visible",
         columns: 90,
         rows: 30,
-        keyboard,
       },
     });
   };
@@ -181,8 +197,11 @@ function host() {
     const layout = layouts.get(session);
     return layout?.kind === "layout" ? layout.reason : undefined;
   };
+  // macOS shows the keyboard somewhere else, or back in the client.
+  const typesIn = (at: KeyboardAt) => runInAction(() => keyboard.set(at));
   return {
     selection,
+    typesIn,
     follow,
     measure,
     read,

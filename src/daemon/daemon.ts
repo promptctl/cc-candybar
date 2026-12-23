@@ -128,6 +128,8 @@ import {
 } from "./session-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
 import { BarSelection } from "./bar-selection.js";
+import { KeyboardFocus, watchedClients } from "./keyboard-focus.js";
+import { WindowDemands } from "./window-demand.js";
 import {
   behindText,
   reportLine,
@@ -1144,10 +1146,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     return () => paneVisibility.heardSince(socket, ticket);
   });
   const continuity = new SessionContinuity(inputs.claudeProcessStart);
+  const windowDemands = new WindowDemands(inputs.nativeWindowSupported);
+  const keyboardFocus = new KeyboardFocus(log, () =>
+    watchedClients(windowDemands.sites(), (socket) =>
+      paneVisibility.clientPanes(socket),
+    ),
+  );
   const barSelection: BarSelection = new BarSelection(
     () => ({
       focused: claudeInstances.focused(),
       instance: (pid) => claudeInstances.view(pid),
+      keyboard: keyboardFocus.current(),
+      sites: () => windowDemands.sites(),
+      clientPanes: (socket) => paneVisibility.clientPanes(socket),
       taken: (site) => statuslineTakes.taken(site),
       requested: (pid) => continuity.requested(pid),
     }),
@@ -1155,7 +1166,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
   const windowFollowers: WindowFollowers = new WindowFollowers(
     log,
-    inputs.nativeWindowSupported,
+    windowDemands,
     paneVisibility,
     (session, command) => {
       const link = renderers.get(panelOf(session))?.link;
@@ -1538,6 +1549,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }: ReturnType<typeof prepareRenderer>): RendererRuntime => {
     const clicks = new Map<string, Promise<void>>();
     const panel: PanelPorts = {
+      keyboard: (at) => keyboardFocus.heard(at),
       reset(id) {
         const session = sessionIdOf(id);
         if (panelOf(session) === name) {
@@ -1808,6 +1820,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         );
       },
     });
+    // [LAW:single-enforcer] The host's own build's WebKit helper watches the
+    // keyboard for every session: a named worktree's helper can be another
+    // build, which would not know the command.
+    if (
+      link.kind === "window" &&
+      name === engineInstance(inputs.rendererName, "webkit")
+    )
+      keyboardFocus.watchedBy(link.watchKeyboard);
     return { bundleName, engine, reported, entry, stores, link, renderer };
   };
 
@@ -2496,6 +2516,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ],
       ["window followers close", () => windowFollowers.close()],
       ["bar selection close", () => barSelection.close()],
+      ["keyboard focus close", () => keyboardFocus.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
       // launcher's lifeline goes.

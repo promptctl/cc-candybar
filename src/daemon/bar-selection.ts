@@ -11,7 +11,7 @@ import {
   runInAction,
 } from "mobx";
 
-import type { KeyboardFocus } from "../bar-window/availability.js";
+import type { KeyboardAt } from "../bar-window/availability.js";
 import {
   hiddenBecause,
   layoutOf,
@@ -23,7 +23,8 @@ import type { PrintedRows } from "../render/printed-statusline.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { InstanceView } from "./claude-instances.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { HeldSite } from "./print-sites.js";
+import type { ClientPanes } from "./pane-visibility.js";
+import { siteKey, type HeldSite } from "./print-sites.js";
 import type { Take } from "./statusline-takes.js";
 
 // What one WebKit session's follower found at its print site at its last
@@ -34,11 +35,6 @@ export interface Placed {
   readonly placement: Placement;
   // The statusline rows marked at the site, or null for none whole.
   readonly printed: PrintedRows | null;
-  // Whether the site holds its terminal's keys: the active tmux pane, or a
-  // terminal tab that holds Claude alone.
-  readonly holdsKeys: boolean;
-  // Where the terminal showing the site has its keyboard focus.
-  readonly keyboard: KeyboardFocus;
 }
 
 // [LAW:types-are-the-program] Why no conversation carries the bar.
@@ -79,6 +75,12 @@ export interface SelectionInputs {
     readonly conversation: SessionId | null;
   } | null;
   readonly instance: (pid: number) => InstanceView;
+  // Where macOS shows the keyboard, among the clients of the sites below.
+  readonly keyboard: KeyboardAt;
+  // The sites the WebKit sessions print at.
+  readonly sites: () => readonly HeldSite[];
+  // The pane each client of a tmux server types into.
+  readonly clientPanes: (socket: string) => ClientPanes | null;
   readonly placed: ReadonlyMap<SessionId, Placed>;
   // The answer last taken at a site: who printed its rows.
   readonly taken: (site: HeldSite) => Take | undefined;
@@ -98,7 +100,7 @@ const NONE_SAYS: Readonly<Record<NoneWhy, string>> = {
   "ownership-stale":
     "The conversation has changed since its statusline was printed",
   "rows-unconfirmed": "The statusline rows have not been read since printing",
-  "evidence-conflicts": "More than one terminal shows keyboard focus",
+  "evidence-conflicts": "The keyboard is in more than one conversation's rows",
   "no-evidence": "Keyboard focus is not in a Claude conversation",
 };
 
@@ -162,43 +164,70 @@ function byClaude(
     : { kind: "none", why: "rows-other-process" };
 }
 
-// With no report from Claude, macOS must show the keyboard in exactly one
-// conversation's own rows. An instance that has spoken for itself is never
+// [LAW:single-enforcer] The one site macOS shows the keyboard in: a terminal
+// site whose own client has it, or the pane a tmux client that has it types
+// into. Keyboard focus is one fact about the machine, so at most one site
+// holds it, and evidence naming two names none.
+function keyboardSite(inputs: SelectionInputs): HeldSite | NoneWhy {
+  const { keyboard } = inputs;
+  if (keyboard.kind === "none") return "no-evidence";
+  const has = (pid: number, tty: string) =>
+    keyboard.clients.some((client) => client.pid === pid && client.tty === tty);
+  const found = inputs.sites().filter((site) => {
+    if (site.kind === "terminal") return has(site.pid, site.tty);
+    const typing = inputs.clientPanes(site.pane.socket);
+    return (
+      typing !== null &&
+      typing.server === site.pane.server &&
+      typing.clients.some(
+        (client) =>
+          client.pane === site.pane.pane && has(client.pid, client.tty),
+      )
+    );
+  });
+  if (found.length > 1) return "evidence-conflicts";
+  return found[0] ?? "no-evidence";
+}
+
+// With no report from Claude, the conversation whose own rows are at the site
+// macOS shows the keyboard in. An instance that has spoken for itself is never
 // overruled: one blurred, or showing another conversation, is no candidate.
-function byMacos(inputs: SelectionInputs): Selection {
-  const found: Array<Extract<Selection, { kind: "selected" }>> = [];
-  for (const [session, placed] of inputs.placed) {
-    const { placement } = placed;
-    if (
-      placement.kind !== "inset" ||
-      !placed.holdsKeys ||
-      placed.keyboard !== "focused"
-    )
-      continue;
-    const owned = ownership(session, placed, inputs);
-    if (typeof owned === "string") continue;
-    const said = inputs.instance(owned.pid);
-    const silent =
-      said.kind === "unheard" ||
-      (said.kind === "present" &&
-        said.focus === "unknown" &&
-        said.conversation === session);
-    if (silent)
-      found.push({
+function byKeyboard(inputs: SelectionInputs): Selection {
+  const site = keyboardSite(inputs);
+  if (typeof site === "string") return { kind: "none", why: site };
+  const take = inputs.taken(site);
+  if (take === undefined) return { kind: "none", why: "rows-unrecorded" };
+  const session = take.printed.session;
+  const placed = inputs.placed.get(session);
+  if (placed === undefined) return { kind: "none", why: "no-webkit-window" };
+  if (siteKey(placed.site) !== siteKey(site))
+    return { kind: "none", why: "rows-not-own" };
+  const { placement } = placed;
+  if (placement.kind === "failed")
+    return { kind: "failed", session, issue: placement.issue };
+  if (placement.kind === "hidden") return { kind: "none", why: "rows-hidden" };
+  const owned = ownership(session, placed, inputs);
+  if (typeof owned === "string") return { kind: "none", why: owned };
+  const said = inputs.instance(owned.pid);
+  const silent =
+    said.kind === "unheard" ||
+    (said.kind === "present" &&
+      said.focus === "unknown" &&
+      said.conversation === session);
+  return silent
+    ? {
         kind: "selected",
         session,
         pid: owned.pid,
         layout: placement.layout,
         by: "macos",
-      });
-  }
-  if (found.length > 1) return { kind: "none", why: "evidence-conflicts" };
-  return found[0] ?? { kind: "none", why: "no-evidence" };
+      }
+    : { kind: "none", why: "no-evidence" };
 }
 
 // [LAW:effects-at-boundaries] The answer, from the facts alone.
 export const decide = (inputs: SelectionInputs): Selection =>
-  inputs.focused ? byClaude(inputs.focused, inputs) : byMacos(inputs);
+  inputs.focused ? byClaude(inputs.focused, inputs) : byKeyboard(inputs);
 
 // [LAW:one-source-of-truth] A session's panel: the selection's inset, or
 // hidden with the reason its own placement gives, or else why the bar is not

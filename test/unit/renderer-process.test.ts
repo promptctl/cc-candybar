@@ -752,7 +752,12 @@ describe("a renderer process's end", () => {
 test("a window engine not running takes a tmux view change and its panels without a word", () => {
   const { link, logs } = rig(async () => {}, {
     engine: "webkit",
-    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
+    panel: {
+      reset: () => {},
+      geometry: () => {},
+      input: () => {},
+      keyboard: () => {},
+    },
   });
   if (link.kind !== "window") throw new Error("a webkit link places windows");
   link.suspend();

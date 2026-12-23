@@ -1,20 +1,10 @@
 import AppKit
 import ApplicationServices
 
-// Ordered by how much of a sample each redoes: the window's position and
-// keyboard focus, or everything from the grid up.
+// Ordered by how much of a sample each redoes: the window's position, or
+// everything from the grid up.
 private enum Refresh: Int {
     case position, grid
-}
-
-// The notices that say keyboard focus moved within the terminal app.
-private let focusNotices: Set<String> = [kAXFocusedWindowChangedNotification, kAXFocusedUIElementChangedNotification,
-                                         kAXMainWindowChangedNotification]
-
-// An attribute's value as an Accessibility element, when it is one.
-private func element(_ value: CFTypeRef?) -> AXUIElement? {
-    guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-    return unsafeBitCast(value, to: AXUIElement.self)
 }
 
 private let onAXEvent: AXObserverCallback = { _, element, notification, context in
@@ -176,8 +166,8 @@ private final class TerminalSampler {
     private var terminal: LocalTerminal { client.terminal }
     private var previousDisplay: Display?
     // [LAW:one-source-of-truth] The Accessibility window at this tab's frame,
-    // found when the grid was last measured. A move or a focus change leaves
-    // it the same window, and only its notices can move the tab's grid.
+    // found when the grid was last measured. A move leaves it the same
+    // window, and only its notices can move the tab's grid.
     private var targetWindow: AXUIElement?
     private var scrollBar: AXUIElement?
     private let report: (TerminalObservation) -> Void
@@ -316,13 +306,10 @@ private final class TerminalSampler {
             } else if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID() {
                 notifiedWindow = unsafeBitCast(window, to: AXUIElement.self)
             } else { notifiedWindow = nil }
-            // [LAW:carrying-cost] Focus moving to another window of the
-            // terminal changes only where the keyboard is, so it measures no
-            // grid.
-            if let notifiedWindow, !CFEqual(targetWindow, notifiedWindow) {
-                if focusNotices.contains(notice) { invalidate(.position) }
-                return
-            }
+            // [LAW:carrying-cost] Another window of the terminal can move
+            // nothing of this tab: where the keyboard is is the keyboard
+            // watch's to read, once for every session.
+            if let notifiedWindow, !CFEqual(targetWindow, notifiedWindow) { return }
         }
         // The screen's text changed: its marks may have moved, its grid has not.
         if notice == kAXValueChangedNotification, let text, CFEqual(text, element) {
@@ -378,7 +365,7 @@ private final class TerminalSampler {
     // still serves the asks it began after, so the host shows why rather than
     // waiting. The grid it was read against stands.
     private func readScreen(_ served: Int, to printed: (WindowPrintedMarks) -> Void) {
-        guard case let .visible(_, _, .measured(grid), _) = last else { return }
+        guard case let .visible(_, _, .measured(grid)) = last else { return }
         let runs = text.flatMap { text in
             visibleText(text).flatMap { visible in
                 markRuns(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
@@ -440,9 +427,8 @@ private final class TerminalSampler {
         let display = Display.containing(frame, in: displays)
         let sameDisplay = previousDisplay == display
         previousDisplay = display
-        // [LAW:carrying-cost] A move or a focus change reads only the focus
-        // attributes, of the window found when the grid was measured.
-        if change != .grid, sameDisplay, case let .visible(id, old, grid, _) = last,
+        // [LAW:carrying-cost] A move carries the grid measured before it.
+        if change != .grid, sameDisplay, case let .visible(id, old, grid) = last,
            id == session.window, old.size == frame.size {
             let translated: GridMeasurement
             if case let .measured(measurement) = grid {
@@ -450,45 +436,25 @@ private final class TerminalSampler {
                     dx: frame.minX - old.minX, dy: frame.minY - old.minY),
                     columns: measurement.columns, rows: measurement.rows))
             } else { translated = grid }
-            return .visible(window: id, frame: frame, grid: translated,
-                            keyboard: self.keyboard(app: app, window: targetWindow, splits: session.nativeSplits))
+            return .visible(window: id, frame: frame, grid: translated)
         }
         targetWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
-        let keyboard = self.keyboard(app: app, window: targetWindow, splits: session.nativeSplits)
         guard let ttyGrid = TTYGrid(tty: tabTTY, display: display) else {
-            return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read the terminal tab's grid dimensions"),
-                            keyboard: keyboard)
+            return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read the terminal tab's grid dimensions"))
         }
         if let reported = session.reportedGrid {
             return .visible(window: session.window, frame: frame,
-                            grid: reported.measure(frame: frame, columns: ttyGrid.columns, rows: ttyGrid.rows),
-                            keyboard: keyboard)
+                            grid: reported.measure(frame: frame, columns: ttyGrid.columns, rows: ttyGrid.rows))
         }
         if let size = session.wezPaneSize {
             return .visible(window: session.window, frame: frame,
-                            grid: size.measure(in: frame, scale: ttyGrid.backingScale, columns: ttyGrid.columns, rows: ttyGrid.rows),
-                            keyboard: keyboard)
+                            grid: size.measure(in: frame, scale: ttyGrid.backingScale, columns: ttyGrid.columns, rows: ttyGrid.rows))
         }
         let grid = targetWindow.map {
             measureGrid(window: $0, frame: frame, session: session, terminal: terminal, tty: ttyGrid,
                         watchScroll: observeScroll, watchText: watchText)
         } ?? .unavailable("Accessibility could not identify this terminal's cell grid")
-        return .visible(window: session.window, frame: frame, grid: grid, keyboard: keyboard)
-    }
-
-    // Where the terminal's keyboard focus is, read from Accessibility: the
-    // focused window against the window at this tab's frame, and
-    // whether the focused element is text in it.
-    private func keyboard(app: NSRunningApplication, window: AXUIElement?, splits: Int) -> WindowAvailabilityKeyboard {
-        let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
-        let focusedWindow = axApp.flatMap { element(attribute($0, kAXFocusedWindowAttribute)) }
-        let focused = axApp.flatMap { element(attribute($0, kAXFocusedUIElementAttribute)) }
-        let isTarget = window.flatMap { target in focusedWindow.map { CFEqual(target, $0) } }
-        let isText = focused.map { node in
-            attribute(node, kAXRoleAttribute) as? String == kAXTextAreaRole &&
-                window.map { target in element(attribute(node, kAXWindowAttribute)).map { CFEqual(target, $0) } ?? false } ?? false
-        } ?? false
-        return keyboardFocus(frontmost: frontmost, splits: splits, focusedWindowIsTarget: isTarget, focusedIsText: isText)
+        return .visible(window: session.window, frame: frame, grid: grid)
     }
 
     private func refresh(_ change: Refresh) {
@@ -505,10 +471,10 @@ private final class TerminalSampler {
         // A single frame may be sampled across a resize. kitty supplies a
         // fresh native layout every half second; repeated disagreement cannot
         // keep a blank reservation indefinitely.
-        if case let .visible(id, frame, .remeasuring(reason), keyboard) = snapshot {
+        if case let .visible(id, frame, .remeasuring(reason)) = snapshot {
             let now = ProcessInfo.processInfo.systemUptime
             if let began = remeasurementStarted {
-                if now - began >= 2 { snapshot = .visible(window: id, frame: frame, grid: .unavailable(reason), keyboard: keyboard) }
+                if now - began >= 2 { snapshot = .visible(window: id, frame: frame, grid: .unavailable(reason)) }
             } else { remeasurementStarted = now }
         } else if case .locating = snapshot {
             // Discovery belongs to the same pending measurement.

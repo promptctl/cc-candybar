@@ -62,7 +62,7 @@ import type { RendererName } from "./foundations/renderer-name.js";
 export type RendererLink =
   | (LinkCore & { readonly kind: "windowless" })
   | (LinkCore & { readonly kind: "window" } & Windows);
-type Windows = Pick<WindowChannel, "configure" | "panels">;
+type Windows = Pick<WindowChannel, "configure" | "panels" | "watchKeyboard">;
 
 export interface LinkCore {
   readonly renderer: TimedRenderer;
@@ -376,6 +376,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   // [LAW:one-type-per-behavior] A window engine places its panels through
   // the generation running now; a stopped one places them as it starts again.
   let placed: readonly string[] = [];
+  let watched: Parameters<WindowChannel["watchKeyboard"]>[0] = [];
   let running: WindowChannel | "stopped" = "stopped";
   const { clock, panel } = own;
   const core = processLink(own, (of, signal, heard) => {
@@ -384,6 +385,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     const opened = { clock, launcher, entry, cwd, signal, heard, panel };
     running = webkitChannel({ ...opened, observed });
     running.panels(placed);
+    running.watchKeyboard(watched);
     return running;
   });
   return {
@@ -400,6 +402,10 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     panels: (sessions) => {
       placed = sessions;
       if (running !== "stopped") running.panels(sessions);
+    },
+    watchKeyboard: (clients) => {
+      watched = clients;
+      if (running !== "stopped") running.watchKeyboard(clients);
     },
   };
 }

@@ -61,15 +61,19 @@ enum GridMeasurement: Equatable {
     case unavailable(String)
 }
 
-// [LAW:effects-at-boundaries] The reading of the sampler's Accessibility facts:
-// whether keyboard focus is in this terminal tab's text, shown elsewhere, or
-// not something Accessibility can show here. Only `focused` is evidence that
-// the person is typing into this tab.
-// `focusedWindowIsTarget` is nil when Accessibility cannot name this tab's
-// window. Focus in this window's text counts only when the tab holds one native
-// split, since several splits share one window.
+enum KeyboardFocus: Equatable {
+    case focused, elsewhere, unknown
+}
+
+// [LAW:effects-at-boundaries] The reading of the keyboard watch's
+// Accessibility facts: whether keyboard focus is in the focused tab's text,
+// shown elsewhere, or not something Accessibility can show here. Only
+// `focused` is evidence that the person is typing into the tab.
+// `focusedWindowIsTarget` is nil when Accessibility cannot name the tab's
+// window. Focus in the window's text counts only for a tab of one split the
+// keyboard may be in, since several splits share one window.
 func keyboardFocus(frontmost: Bool, splits: Int, focusedWindowIsTarget: Bool?,
-                   focusedIsText: Bool) -> WindowAvailabilityKeyboard {
+                   focusedIsText: Bool) -> KeyboardFocus {
     guard frontmost else { return .elsewhere }
     guard let focusedWindowIsTarget else { return .unknown }
     guard focusedWindowIsTarget else { return .elsewhere }
@@ -79,14 +83,14 @@ func keyboardFocus(frontmost: Bool, splits: Int, focusedWindowIsTarget: Bool?,
 // Terminal visibility and the availability of a measured cell grid are separate observations.
 enum TerminalObservation: Equatable {
     case locating
-    case visible(window: UInt32, frame: CGRect, grid: GridMeasurement, keyboard: WindowAvailabilityKeyboard)
+    case visible(window: UInt32, frame: CGRect, grid: GridMeasurement)
     case hidden(String)
     case unavailable(String)
 
     // Whether the tab's cell grid is measured: what its screen's marks are
     // read against.
     var measured: Bool {
-        if case .visible(_, _, .measured, _) = self { return true }
+        if case .visible(_, _, .measured) = self { return true }
         return false
     }
 }

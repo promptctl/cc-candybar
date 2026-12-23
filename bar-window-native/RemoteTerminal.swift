@@ -133,25 +133,58 @@ private struct WezClient: Decodable {
     let workspace: String
 }
 
-func remoteSession(terminal: LocalTerminal, tty: String, clientPID: pid_t, pid: pid_t, preferred: CGWindowID?) throws -> TerminalLocation {
+// The terminal app at `pid`, verified to be `terminal`, and its control socket.
+private func remote(_ terminal: LocalTerminal, pid: pid_t) throws -> (NSRunningApplication, String) {
     guard let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier == terminal.rawValue else {
         throw LocationFailure("\(terminal.name) process changed")
     }
-    let path = try endpoint(pid: pid, terminal: terminal)
+    return (app, try endpoint(pid: pid, terminal: terminal))
+}
+
+// [LAW:one-source-of-truth] kitty's layout of one of its windows, from the one
+// reporter: the window `match` selects, or with none the active window.
+private func kittyLayout(_ app: NSRunningApplication, socket: String, match: [String]) throws -> KittyLayout? {
+    guard let image = Bundle.main.executableURL else { throw LocationFailure("Cannot locate the kitty geometry reporter") }
+    let reporter = image.deletingLastPathComponent().appendingPathComponent("terminal-adapters/kitty_geometry.py")
+    guard FileManager.default.isReadableFile(atPath: reporter.path) else {
+        throw LocationFailure("kitty geometry reporter is missing")
+    }
+    let data = try query(app, "kitten", ["@", "--use-password", "never", "--to", "unix:" + socket, "kitten"]
+                         + match + [reporter.path])
+    return data.isEmpty ? nil : try JSONDecoder().decode(KittyLayout.self, from: data)
+}
+
+private func wezList<T: Decodable>(_ app: NSRunningApplication, socket: String, _ type: T.Type, _ command: String) throws -> T {
+    try JSONDecoder().decode(type, from: query(app, "wezterm", ["--skip-config", "cli", "--no-auto-start", command, "--format", "json"],
+                                               env: ["WEZTERM_UNIX_SOCKET": socket]))
+}
+
+// The pane each of kitty and WezTerm says has the keyboard: both name the
+// focused split itself, so the tab's one member is that split.
+func remoteFocusedTab(terminal: LocalTerminal, pid: pid_t) throws -> FocusedTab? {
+    let (app, path) = try remote(terminal, pid: pid)
+    if terminal == .kitty {
+        guard let layout = try kittyLayout(app, socket: path, match: []), layout.window > 0 else { return nil }
+        return FocusedTab(window: layout.window, members: [.session(layout.rootPID)])
+    }
+    let clients = try wezList(app, socket: path, [WezClient].self, "list-clients").filter { $0.pid == pid }
+    guard clients.count == 1, let gui = clients.first else { throw LocationFailure("WezTerm did not identify its GUI client") }
+    guard let id = gui.focused_pane_id else { return nil }
+    let panes = try wezList(app, socket: path, [WezPane].self, "list")
+    guard let pane = panes.first(where: { $0.pane_id == id }), let tty = pane.tty_name else { return nil }
+    let windows = Dictionary(grouping: panes.filter { $0.workspace == gui.workspace }, by: \.window_id)
+    let native = try nativeWindow(pid: pid, title: pane.window_title, titles: windows.values.map { $0.first?.window_title },
+                                  terminal: terminal.name)
+    return FocusedTab(window: native.id, members: [.tty(tty)])
+}
+
+func remoteSession(terminal: LocalTerminal, tty: String, clientPID: pid_t, pid: pid_t, preferred: CGWindowID?) throws -> TerminalLocation {
+    let (app, path) = try remote(terminal, pid: pid)
     if terminal == .kitty {
         let sessionPID = getsid(clientPID)
-        guard sessionPID > 1, let image = Bundle.main.executableURL else {
-            throw LocationFailure("Cannot identify kitty's attaching tty session")
-        }
-        let reporter = image.deletingLastPathComponent().appendingPathComponent("terminal-adapters/kitty_geometry.py")
-        guard FileManager.default.isReadableFile(atPath: reporter.path) else {
-            throw LocationFailure("kitty geometry reporter is missing")
-        }
+        guard sessionPID > 1 else { throw LocationFailure("Cannot identify kitty's attaching tty session") }
         func layout() throws -> KittyLayout? {
-            let data = try query(app, "kitten", ["@", "--use-password", "never", "--to", "unix:" + path, "kitten",
-                                                 "--match", "pid:\(sessionPID)", reporter.path])
-            guard !data.isEmpty else { return nil }
-            let layout = try JSONDecoder().decode(KittyLayout.self, from: data)
+            guard let layout = try kittyLayout(app, socket: path, match: ["--match", "pid:\(sessionPID)"]) else { return nil }
             guard layout.rootPID == sessionPID, layout.window > 0 else { throw LocationFailure("kitty returned another tty session") }
             return layout
         }
@@ -169,10 +202,7 @@ func remoteSession(terminal: LocalTerminal, tty: String, clientPID: pid_t, pid: 
                                        reportedGrid: WindowGridSnapshot(frame: frame, measurement: measured)))
     }
 
-    let environment = ["WEZTERM_UNIX_SOCKET": path]
-    func list<T: Decodable>(_ type: T.Type, _ command: String) throws -> T {
-        try JSONDecoder().decode(type, from: query(app, "wezterm", ["--skip-config", "cli", "--no-auto-start", command, "--format", "json"], env: environment))
-    }
+    func list<T: Decodable>(_ type: T.Type, _ command: String) throws -> T { try wezList(app, socket: path, type, command) }
     let panes = try list([WezPane].self, "list")
     let matches = panes.filter { $0.tty_name == tty }
     guard let pane = matches.first else { return .missing }

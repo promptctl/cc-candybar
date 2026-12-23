@@ -12,10 +12,8 @@ import {
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
-import {
-  WINDOW_SERVER_REPLACED,
-  type WindowDemand,
-} from "./window-followers.js";
+import type { WindowDemand } from "./window-demand.js";
+import { WINDOW_SERVER_REPLACED } from "./window-followers.js";
 import type { HeldSite, SiteHold } from "./print-sites.js";
 import type { Subscriber } from "./frame-feed.js";
 import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";

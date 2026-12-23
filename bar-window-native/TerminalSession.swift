@@ -58,6 +58,47 @@ private func items(_ result: Descriptor) throws -> [Descriptor] {
     return (0..<result.numberOfItems).map { result.atIndex($0 + 1)! }
 }
 
+// [LAW:single-enforcer] Every scripting read of a terminal: one Apple event to
+// the observed process, its failure named for the terminal.
+private func scripting(_ name: String, pid: pid_t) -> (Descriptor) throws -> Descriptor {
+    func failure(_ status: Int, _ detail: String?) -> NSError {
+        let message = status == errAEEventNotPermitted ? "Automation permission denied for \(name)" :
+            "\(name) Automation: " + (detail ?? "error \(status)")
+        return NSError(domain: NSOSStatusErrorDomain, code: status, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+    return { target in
+        let event = Descriptor(eventClass: kAECoreSuite, eventID: kAEGetData,
+                               targetDescriptor: Descriptor(processIdentifier: pid),
+                               returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(target, forKeyword: keyDirectObject)
+        let reply: Descriptor
+        do { reply = try event.sendEvent(options: [.waitForReply, .neverInteract], timeout: 2) }
+        catch let error as NSError { throw failure(error.code, error.localizedDescription) }
+        if let error = reply.paramDescriptor(forKeyword: keyErrorNumber), error.int32Value != 0 {
+            throw failure(Int(error.int32Value), reply.paramDescriptor(forKeyword: keyErrorString)?.stringValue)
+        }
+        guard let value = reply.paramDescriptor(forKeyword: keyDirectObject) else {
+            throw LocationFailure("\(name) returned no value for a terminal property")
+        }
+        return value
+    }
+}
+
+// [LAW:types-are-the-program] How a terminal names what a tab shows: by the
+// terminal device of each split, or, for kitty, by each split's session.
+enum TabMember: Hashable {
+    case tty(String)
+    case session(pid_t)
+}
+
+// The tab the keyboard would type into in a terminal's frontmost window: that
+// window, and the splits the terminal can say the keyboard may be in. A
+// terminal that names the focused split itself names that split alone.
+struct FocusedTab: Equatable {
+    let window: CGWindowID
+    let members: [TabMember]
+}
+
 enum LocalTerminal: String {
     case iTerm = "com.googlecode.iterm2"
     case terminal = "com.apple.Terminal"
@@ -80,28 +121,47 @@ enum LocalTerminal: String {
     // [LAW:effects-at-boundaries] No NSAppleScript on the AppKit event thread:
     // synchronous Apple events run on the observer's lookup queue. A preferred
     // window is tried by its stable WindowServer id before enumerating others.
+    // How the keyboard's tab names a client: kitty by the client's session,
+    // every other terminal by the tab's device.
+    func member(of client: AttachedClient) -> TabMember {
+        self == .kitty ? .session(getsid(client.pid)) : .tty(client.tabTTY)
+    }
+
+    // [LAW:carrying-cost] One read of the frontmost window's selected tab
+    // answers for every client at once, where a lookup per client would ask
+    // the terminal once for each session. nil is a terminal with no window.
+    func focusedTab(pid: pid_t) throws -> FocusedTab? {
+        let get = scripting(name, pid: pid)
+        let front = { (type: StaticString) in object(type, "indx", Descriptor(int32: 1)) }
+        let ttys = { (list: Descriptor) in try items(list).compactMap { $0.stringValue }.map(TabMember.tty) }
+        func windowID(_ w: Descriptor) throws -> CGWindowID { CGWindowID(bitPattern: try get(property("ID  ", of: w)).int32Value) }
+        do {
+            switch self {
+            case .terminal:
+                let w = front("cwin")
+                guard let tty = try get(property("ttty", of: property("tcnt", of: w))).stringValue else { return nil }
+                return FocusedTab(window: try windowID(w), members: [.tty(tty)])
+            case .iTerm:
+                let w = front("cwin")
+                return FocusedTab(window: try windowID(w),
+                                  members: try ttys(get(property("Stty", of: every("Trms", of: property("Crtb", of: w))))))
+            case .ghostty:
+                let w = front("Gwnd")
+                let selected = try items(get(property("GTsl", of: every("Gtab", of: w)))).map(\.booleanValue)
+                guard let index = selected.firstIndex(of: true) else { return nil }
+                let tab = object("Gtab", "indx", Descriptor(int32: Int32(index + 1)), of: w)
+                let title = try get(property("pnam", of: w)).stringValue
+                let titles = try items(get(property("pnam", of: every("Gwnd")))).map(\.stringValue)
+                let native = try nativeWindow(pid: pid, title: title, titles: titles, terminal: name)
+                return FocusedTab(window: native.id, members: try ttys(get(property("Gtty", of: every("Gtrm", of: tab)))))
+            case .kitty, .wezTerm:
+                return try remoteFocusedTab(terminal: self, pid: pid)
+            }
+        } catch let e as NSError where e.domain == NSOSStatusErrorDomain && e.code == errAENoSuchObject { return nil }
+    }
+
     func session(tty: String, clientPID: pid_t, pid: pid_t, preferred: CGWindowID?) throws -> TerminalLocation {
-        func failure(_ status: Int, _ detail: String?) -> NSError {
-            let message = status == errAEEventNotPermitted ? "Automation permission denied for \(name)" :
-                "\(name) Automation: " + (detail ?? "error \(status)")
-            return NSError(domain: NSOSStatusErrorDomain, code: status, userInfo: [NSLocalizedDescriptionKey: message])
-        }
-        func get(_ target: Descriptor) throws -> Descriptor {
-            let event = Descriptor(eventClass: kAECoreSuite, eventID: kAEGetData,
-                                   targetDescriptor: Descriptor(processIdentifier: pid),
-                                   returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-            event.setParam(target, forKeyword: keyDirectObject)
-            let reply: Descriptor
-            do { reply = try event.sendEvent(options: [.waitForReply, .neverInteract], timeout: 2) }
-            catch let error as NSError { throw failure(error.code, error.localizedDescription) }
-            if let error = reply.paramDescriptor(forKeyword: keyErrorNumber), error.int32Value != 0 {
-                throw failure(Int(error.int32Value), reply.paramDescriptor(forKeyword: keyErrorString)?.stringValue)
-            }
-            guard let value = reply.paramDescriptor(forKeyword: keyDirectObject) else {
-                throw LocationFailure("\(name) returned no value for a terminal property")
-            }
-            return value
-        }
+        let get = scripting(name, pid: pid)
 
         func ghosttySession() throws -> TerminalLocation {
             let windows = try items(get(every("Gwnd")))
