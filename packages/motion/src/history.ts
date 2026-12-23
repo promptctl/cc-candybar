@@ -380,7 +380,8 @@ export function history<K extends string>(
 
   // A press creates no physical load. Start recording with the first
   // effective pull, and date all its later targets alongside other edits.
-  function gesture({ key, portion, at }: MaterialPoint<K>, grip: symbol) {
+  function gesture({ key, piece, at }: MaterialPoint<K>, grip: symbol) {
+    const portion = piece[0];
     const hand = () => host.live().grip(key, portion, grip);
     let moved = false;
     const id = identify();

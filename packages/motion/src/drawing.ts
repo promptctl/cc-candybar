@@ -17,6 +17,7 @@ import {
 import type { MaterialSample } from "./dynamics.js";
 import { onFace, type MaterialPoint } from "./geometry.js";
 import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
+import type { Vec } from "./contract.js";
 
 export type Image<K> = MaterialSample<K, Sheet>;
 
@@ -63,7 +64,8 @@ class Layer<K> {
   private readonly origin: InstancedBufferAttribute;
   private readonly along: InstancedBufferAttribute;
   private readonly across: InstancedBufferAttribute;
-  private readonly portions: number[] = [];
+  private readonly pieces: Vec[] = [];
+  private readonly sources: number[] = [];
   private readonly faces: Triangle[] = [];
   private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
   private readonly pose = new Matrix4();
@@ -127,7 +129,7 @@ class Layer<K> {
         .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, depth++);
       // [LAW:one-source-of-truth] Reflect the downward physical Y axis once
       // in the pose and its face basis. UVs follow the texture's own origin.
-      for (const [a, c, b] of cut.triangles) {
+      for (const [j, [a, c, b]] of cut.triangles.entries()) {
         this.face
           .set(
             b[0] - a[0],
@@ -153,7 +155,8 @@ class Layer<K> {
           this.origin.setXY(i, a[0] / width, a[1] / height);
           this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
           this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
-          this.portions[i] = cut.interval[0];
+          this.pieces[i] = cut.interval;
+          this.sources[i] = cut.faces[j]!;
           this.faces[i] = [a, b, c];
         }
         i++;
@@ -175,7 +178,8 @@ class Layer<K> {
   point(i: number, { x, y }: Vector2): MaterialPoint<K> {
     return {
       key: this.key,
-      portion: this.portions[i]!,
+      piece: this.pieces[i]!,
+      face: this.sources[i]!,
       at: onFace(this.faces[i]!, [x, y]),
     };
   }

@@ -14,10 +14,9 @@ afterAll(() => {
   jest.useRealTimers();
 });
 
-// A 100 px control of ten 10 px cells with a physical cut at 70%.
+// A 100 px control with a physical cut at 70%.
 const sheet: Bounds = { originPx: [0, 0], sizePx: [100, 24], triangles: rectangle(0, 0, 100, 24) };
 const cuts = [0.7];
-const cellPx = 10;
 
 // The weights along a→b and a→c at which a ray crosses a face's plane.
 function weights([a, b, c]: Triangle, [x, y]: Vec): Vec {
@@ -28,21 +27,22 @@ function weights([a, b, c]: Triangle, [x, y]: Vec): Vec {
   return [(px * cy - py * cx) / det, (bx * py - by * px) / det];
 }
 
-// [LAW:behavior-not-structure] The piece a press lands on, the cell it
-// activates and the material a grip holds are one answer about one point.
-// The raycast names the face; its float32 crossing can stray past an edge.
-// The left piece's own cut edge is exposed once the right piece moves away.
+// [LAW:behavior-not-structure] The piece a press lands on and the material
+// a grip holds are one answer about one point. The raycast names the face;
+// its float32 crossing can stray past an edge. The cell a press activates
+// is the layout adapter's, proven through real picking in the Chrome tier.
 test.each([
-  [69.99999, 69.99999, 0, 6],
-  [70, 70, 0, 6],
-  [70, 70 - 1e-6, 1, 7],
-  [70.00001, 70.00001, 1, 7],
-  [71, 71, 1, 7],
-])("a press at %d px of a control cut at 70%% names one piece and one cell", (pointer, crossing, piece, cell) => {
+  [69.99999, 69.99999, 0],
+  [70, 70, 0],
+  [70, 70 - 1e-6, 1],
+  [70.00001, 70.00001, 1],
+  [71, 71, 1],
+])("a press at %d px of a control cut at 70%% holds the piece its face names", (pointer, crossing, piece) => {
   const portion = cut(sheet, cuts)[piece]!;
   const face = portion.triangles.find(t => contains([t], [pointer, 12]))!;
   const at = onFace(face, weights(face, [crossing, 12]));
-  expect(Math.floor(at[0] / cellPx)).toBe(cell);
+  expect(at[0]).toBeGreaterThanOrEqual(portion.interval[0] * sheet.sizePx[0]);
+  expect(at[0]).toBeLessThanOrEqual(portion.interval[1] * sheet.sizePx[0]);
 
   const world = new Dynamics<string>();
   atTestEnd("the motion solver", () => world.dispose());
@@ -56,16 +56,16 @@ test.each([
   expect(pulled[1 - piece]!.velocity[1]).toBe(0);
 });
 
-test("a crossing past any corner of any face stays on that face's own piece", () => {
+test("a crossing past any corner of any face stays within that face", () => {
   for (const { interval, triangles } of cut(sheet, cuts)) {
     const [left, right] = interval.map(f => f * sheet.sizePx[0]);
     for (const face of triangles)
       for (const stray of [[-1e-7, -1e-7], [1 + 1e-7, -1e-7], [-1e-7, 1 + 1e-7], [0.5 + 1e-7, 0.5 + 1e-7]] as Vec[]) {
         const [x, y] = onFace(face, stray);
         expect(x).toBeGreaterThanOrEqual(left!);
-        expect(x).toBeLessThan(right!);
+        expect(x).toBeLessThanOrEqual(right!);
         expect(y).toBeGreaterThanOrEqual(0);
-        expect(y).toBeLessThan(sheet.sizePx[1]);
+        expect(y).toBeLessThanOrEqual(sheet.sizePx[1]);
       }
   }
 });

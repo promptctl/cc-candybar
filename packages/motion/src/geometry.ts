@@ -11,14 +11,21 @@ export function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec): Vec {
   ];
 }
 
-/**
- * A point on one piece of a control's material, in its sheet's CSS pixels.
- * The piece is named by the start of its interval.
- */
-export interface MaterialPoint<K> {
-  readonly key: K;
-  readonly portion: number;
+// [LAW:types-are-the-program] A hit names what won it, not only where it
+// landed. A point on an edge lies on two faces at once. The sheet face and
+// the piece that won say which side of that edge the press belongs to.
+/** Where a press landed on a sheet, in its CSS pixels. */
+export interface Touch {
   readonly at: Vec;
+  /** The index in the sheet's triangles of the face that won the hit. */
+  readonly face: number;
+  /** The piece that won the hit, as its interval of the sheet's width. */
+  readonly piece: Vec;
+}
+
+/** A point on one piece of a control's material. */
+export interface MaterialPoint<K> extends Touch {
+  readonly key: K;
 }
 
 export interface Bounds {
@@ -77,8 +84,7 @@ export function contains(triangles: readonly Triangle[], point: Vec) {
 // [LAW:parse-dont-validate] A raycast chose this face and reports where it
 // crossed as weights along a→b and a→c. Hold the point on that face, so a
 // cut edge is the very number the cut produced, whatever the weights' noise.
-// Pieces are half-open like the cells they carry: a face's far edge belongs
-// to its neighbor, so the point stays just inside it.
+// Which side of an edge owns the point is the face's to say, not the number's.
 export function onFace(face: Triangle, [along, across]: Vec): Vec {
   const [a, b, c] = face;
   const s = Math.max(0, along),
@@ -87,9 +93,7 @@ export function onFace(face: Triangle, [along, across]: Vec): Vec {
   const axis = (i: 0 | 1) => {
     const value = a[i] + scale * (s * (b[i] - a[i]) + t * (c[i] - a[i]));
     const ends = face.map((p) => p[i]);
-    const far = Math.max(...ends);
-    const inside = far - Math.abs(far) * Number.EPSILON;
-    return Math.min(Math.max(value, Math.min(...ends)), inside);
+    return Math.min(Math.max(value, Math.min(...ends)), Math.max(...ends));
   };
   return [axis(0), axis(1)];
 }
@@ -113,6 +117,8 @@ function clip(input: readonly Vec[], x: number, keepRight: boolean) {
 export interface Cut {
   readonly interval: Vec;
   readonly triangles: readonly Triangle[];
+  /** The index in the sheet's triangles each triangle was clipped from. */
+  readonly faces: readonly number[];
 }
 
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
@@ -121,23 +127,34 @@ export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
     !bounds.triangles.every((face) => side(...face) > 0)
   )
     throw new MotionError("Expected material with positive area");
-  if (!cuts.length) return [{ interval: [0, 1], triangles: bounds.triangles }];
+  if (!cuts.length)
+    return [
+      {
+        interval: [0, 1],
+        triangles: bounds.triangles,
+        faces: bounds.triangles.map((_, i) => i),
+      },
+    ];
   const width = bounds.sizePx[0];
   let left = 0;
   return [...cuts, 1].map((right) => {
     const triangles: Triangle[] = [];
-    for (const face of bounds.triangles) {
+    const faces: number[] = [];
+    for (const [index, face] of bounds.triangles.entries()) {
       const loop = clip(clip(face, left * width, true), right * width, false);
       for (let i = 2; i < loop.length; i++) {
         const a = loop[0]!,
           b = loop[i - 1]!,
           c = loop[i]!;
-        if (side(a, b, c) > 0) triangles.push([a, b, c]);
+        if (side(a, b, c) > 0) {
+          triangles.push([a, b, c]);
+          faces.push(index);
+        }
       }
     }
     if (!triangles.length)
       throw new MotionError("A cut left a portion with no material");
-    const part: Cut = { interval: [left, right], triangles };
+    const part: Cut = { interval: [left, right], triangles, faces };
     left = right;
     return part;
   });
