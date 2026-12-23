@@ -28,6 +28,39 @@ export interface MaterialPoint<K> extends Touch {
   readonly key: K;
 }
 
+// [LAW:types-are-the-program] Material coordinates name a point of a piece
+// apart from the sheet's current size. Along each axis it lies on an edge of
+// the piece's frame, a cut or the sheet's own edge, or between them. An edge
+// is the fraction it was made at, so a refit finds it by the very product
+// `cut` computes. A point between keeps its sheet pixels and the size they
+// were measured at: an axis the refit leaves alone scales by exactly 1, and
+// a boundary of the material that stays put keeps the point on it.
+type Axis =
+  | { readonly edge: number }
+  | { readonly px: number; readonly of: number };
+export type MaterialCoordinates = readonly [Axis, Axis];
+
+function axis(px: number, size: number, frame: Vec): Axis {
+  const edge = frame.find((fraction) => fraction * size === px);
+  return edge === undefined ? { px, of: size } : { edge };
+}
+
+/** Where a sheet point lies on the piece spanning `interval` of its width. */
+export function materialCoordinates(
+  [x, y]: Vec,
+  [w, h]: Vec,
+  interval: Vec,
+): MaterialCoordinates {
+  return [axis(x, w, interval), axis(y, h, [0, 1])];
+}
+
+/** The sheet point at the given material coordinates, at this size. */
+export function sheetPoint(point: MaterialCoordinates, sizePx: Vec): Vec {
+  const at = (a: Axis, size: number) =>
+    "edge" in a ? a.edge * size : a.px * (size / a.of);
+  return [at(point[0], sizePx[0]), at(point[1], sizePx[1])];
+}
+
 export interface Bounds {
   readonly originPx: Vec;
   readonly sizePx: Vec;

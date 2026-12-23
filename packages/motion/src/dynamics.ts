@@ -18,10 +18,13 @@ import {
   contains,
   coordinates,
   cut,
+  materialCoordinates,
   pixelsPerMetre,
   refit,
+  sheetPoint,
   type Bounds,
   type Cut,
+  type MaterialCoordinates,
   type MaterialFit,
   type Retired,
 } from "./geometry.js";
@@ -307,22 +310,15 @@ class Portion {
     return this.shape.interval;
   }
 
-  // [LAW:one-source-of-truth] A held point is kept across its own piece, so
-  // a point on a cut is that piece's edge at every width, computed as the cut
-  // computes it. A fraction of the whole sheet rounds it off the piece.
-  private edges(width: number) {
-    const [left, right] = this.shape.interval;
-    return [left * width, right * width] as const;
+  // [LAW:one-source-of-truth] A held point keeps the identity it had when
+  // pressed: on a cut it is that piece's edge at every size, and elsewhere
+  // the same point of the sheet. Its material alone decides if it remains.
+  place(at: Vec, size: Vec): MaterialCoordinates {
+    return materialCoordinates(at, size, this.shape.interval);
   }
 
-  place([x, y]: Vec, [w, h]: Vec): Vec {
-    const [left, right] = this.edges(w);
-    return [(x - left) / (right - left), y / h];
-  }
-
-  anchor([s, t]: Vec, sizePx: Vec) {
-    const [left, right] = this.edges(sizePx[0]);
-    const point: Vec = [(1 - s) * left + s * right, t * sizePx[1]];
+  anchor(at: MaterialCoordinates, sizePx: Vec) {
+    const point = sheetPoint(at, sizePx);
     if (!this.covers(point)) return undefined;
     return coordinates(point, sizePx, this.shape.interval);
   }
@@ -364,7 +360,7 @@ class Portion {
     if (this.dynamic) {
       body.setLinvel({ x: velocity[0], y: velocity[1] }, false);
       body.setAngvel(spin, false);
-      this.grips.refit((uv) => this.anchor(uv, bounds.sizePx));
+      this.grips.refit((at) => this.anchor(at, bounds.sizePx));
       body.wakeUp();
       this.solid?.wakeNeighbors();
     }
