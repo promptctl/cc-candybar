@@ -46,7 +46,7 @@ export type Inference = (input: InferenceRequest, stream?: (text: string) => voi
 // decision. An interrupted generation has no result at all.
 export type Outcome = { state: "returned"; result: string } | { state: "failed"; error: string };
 export type ToolStep = { id: string; action: Exclude<Action, "CHAT"> } & ({ state: "pending" } | Outcome);
-interface Session {
+export interface Session {
   readonly source: string;
   /** What the visitor's chosen project asks for. */
   brief: string;
@@ -219,16 +219,16 @@ const halts = {
   stalled: "Qwen repeated its last action and got the same result. Send a follow-up to continue.",
 };
 
-// [LAW:nothing-unseen] Separate inference requests share the action's ID.
-// Only the final answer ends the turn. Every completed inference costs tokens.
-function report(
-  session: Session,
-  id: string,
-  part: "plan" | "select" | "edit" | "review" | "answer",
+// [LAW:nothing-unseen] Every completed inference costs tokens and is
+// recorded once, under its key, with the tool it called and whether it is
+// the response that ends the turn.
+export function recordResponse(
+  session: Pick<Session, "record" | "now">,
+  key: string,
   result: Completion,
-  tool?: string,
+  call: { id: string; name: string } | undefined,
+  stop: "tool_use" | "end_turn" | undefined,
 ) {
-  const key = id + "-" + part;
   session.record({
     at: session.now(),
     kind: "response",
@@ -240,9 +240,27 @@ function report(
       cache_creation_input_tokens: 0,
       cache_read_input_tokens: 0,
     },
-    calls: tool ? [{ id, name: tool.split(" ")[0]! }] : [],
-    stop: tool ? "tool_use" : part === "answer" ? "end_turn" : undefined,
+    calls: call ? [call] : [],
+    stop,
   });
+}
+
+// Separate inference requests share the action's ID. Only the final answer
+// ends the turn.
+function report(
+  session: Session,
+  id: string,
+  part: "plan" | "select" | "edit" | "review" | "answer",
+  result: Completion,
+  tool?: string,
+) {
+  recordResponse(
+    session,
+    id + "-" + part,
+    result,
+    tool ? { id, name: tool.split(" ")[0]! } : undefined,
+    tool ? "tool_use" : part === "answer" ? "end_turn" : undefined,
+  );
 }
 
 // [LAW:one-source-of-truth] Drafts and the saved change splice into the

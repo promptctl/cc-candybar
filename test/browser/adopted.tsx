@@ -62,7 +62,7 @@ export async function adopted(guide: Guide) {
   const healthOf = (service: Service) => [`/health ${service.status}`, `${service.failures}/${service.probes} failed`];
   // The service on a document: its report, then another probe's.
   const probing = (html: string): [Step, Step] => {
-    const service = new Service(defaultProject, html, "");
+    const service = new Service(defaultProject, { "index.html": html, "poster.css": "" });
     return [
       () => (report(service), healthOf(service)),
       () => (service.probe(), report(service), healthOf(service)),
@@ -162,7 +162,7 @@ export async function adopted(guide: Guide) {
     const writing = (data: string): Step => () => (guide.setData("service", data), [`/health ${JSON.parse(data).status}`]);
     await adopts("The guide example", example.config, [writing(example.before), writing(example.before)], [writing(example.after), writing(example.after)]);
 
-    const healthy = new Service(defaultProject, repaired, "");
+    const healthy = new Service(defaultProject, { "index.html": repaired, "poster.css": "" });
     const alone = await adopts("The kit's own layout", strFromU8(fileOf(kit, "config.json5")), probing(saved), [
       () => (report(healthy), healthOf(healthy)),
       () => (healthy.probe(), report(healthy), healthOf(healthy)),

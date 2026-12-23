@@ -7,15 +7,19 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { Service, operate, pollMs } from "./app.mjs";
-import { pathname, posterStylesheet } from "./html.mjs";
+import { pathname } from "./html.mjs";
 import { savedProject } from "./projects.mjs";
 
 const file = (name) => new URL(name, import.meta.url);
 const read = (name) => readFileSync(file(name), "utf8");
 // [LAW:one-source-of-truth] project.json names the project this kit was
-// saved from, so a restart judges the page by that project's checks.
-const boot = () =>
-  new Service(savedProject(read("project.json")), read("index.html"), read("poster.css"));
+// saved from, so a restart judges the page by that project's checks and
+// serves the scripts that project names.
+function boot() {
+  const project = savedProject(read("project.json"));
+  const names = ["index.html", "poster.css", ...project.scripts];
+  return new Service(project, Object.fromEntries(names.map((name) => [name, read(name)])));
+}
 // [LAW:one-source-of-truth] One supervisor per extracted project owns
 // service.json. Starting a second one must not steal the first bar's clicks.
 const kit = createHash("sha256")
@@ -38,12 +42,14 @@ const server = createServer((req, res) => {
     res.writeHead(503).end();
     return;
   }
-  const mime = path === "/health" ? "application/json" : path === posterStylesheet ? "text/css" : "text/html";
+  // A page may run only the scripts its project names: nosniff refuses any
+  // other route, the model's page included, as a script.
   res
     .writeHead(result.status, {
-      "Content-Type": mime + "; charset=utf-8",
+      "Content-Type": result.type + "; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy":
-        "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
     })
     .end(result.body);
   if (path === "/health") publish();
@@ -59,7 +65,7 @@ async function listen(candidate) {
       server.listen(port, "127.0.0.1");
       await once(server, "listening");
     } catch (error) {
-      return new Service(candidate.app.project, candidate.app.html, candidate.app.styles, String(error));
+      return new Service(candidate.app.project, candidate.app.files, String(error));
     }
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No listening address");

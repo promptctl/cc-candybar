@@ -1,3 +1,4 @@
+import { compile, gameBlock, parseGame, player, styles as arcadeStyles } from "./arcade.mjs";
 import { pathname, route } from "./html.mjs";
 
 /**
@@ -12,11 +13,15 @@ import { pathname, route } from "./html.mjs";
 
 /**
  * A project a visitor builds with Qwen. Its starter files are the first
- * saved revision; its review judges every later one.
+ * saved revision; its review judges every later one. Its medium is what
+ * Qwen edits: the page's HTML, or a game the page is compiled from. Its
+ * scripts are saved files the server serves beside the page.
  * [LAW:one-type-per-behavior] Every project, the original Box Office
  * included, is a value of this shape. The service never branches on its id.
  * @typedef {{
  *   id: string,
+ *   medium: "page" | "game",
+ *   scripts: string[],
  *   title: string,
  *   level: "Easy" | "Medium" | "Hard",
  *   goal: string,
@@ -44,6 +49,8 @@ const typed = (/** @type {Element | undefined} */ element, /** @type {string} */
 /** @type {Project} */
 const boxOffice = {
   id: "box-office",
+  medium: "page",
+  scripts: [],
   title: "Box Office",
   level: "Medium",
   goal: "Find and fix why nobody can buy tickets for tonight’s concert.",
@@ -124,6 +131,8 @@ const shell = "#f4e9d8";
 /** @type {Project} */
 const hatchery = {
   id: "hatchery",
+  medium: "page",
+  scripts: [],
   title: "Hatchery",
   level: "Easy",
   goal: "Name a creature, paint its egg and hatch it.",
@@ -208,6 +217,8 @@ const last = stops.at(-1);
 /** @type {Project} */
 const ghostLine = {
   id: "ghost-line",
+  medium: "page",
+  scripts: [],
   title: "Ghost Line",
   level: "Medium",
   goal: "Put the four stops of a midnight train in the order the clues give, then dispatch it.",
@@ -284,6 +295,8 @@ details p { font-size: clamp(16px, 4vw, 28px); animation: depart 3s ease-in forw
 /** @type {Project} */
 const timeLoop = {
   id: "time-loop",
+  medium: "page",
+  scripts: [],
   title: "Time Loop",
   level: "Hard",
   goal: "Finish a story with two choices, an ending for each, and a way to play it again.",
@@ -367,9 +380,62 @@ button[type="reset"], input[type="reset"] { margin-top: .6em; padding: .6em 1.2e
   },
 };
 
+const starterGame = parseGame(`title Star Catch
+theme night
+hero rocket
+controls free
+pace 3
+lives 3
+blaster off
+goal score 10
+group 1 star drift point 4`);
+/** @type {Project} */
+const arcade = {
+  id: "arcade",
+  medium: "game",
+  scripts: [player],
+  title: "Arcade",
+  level: "Easy",
+  goal: "Describe a small game, play it, then change one thing at a time.",
+  brief: "The arcade’s only game has nothing to dodge.\nDescribe the game you want, play it, then ask for one change at a time.",
+  request: "Make a space game where my rocket shoots asteroids and collects stars. Win at 15 points.",
+  act: "Press Play",
+  hint: "Press Play in the preview. Arrows or WASD move, Space fires, P pauses and R restarts. Type /help in the terminal to see what a game can hold.",
+  home: compile(starterGame),
+  styles: arcadeStyles,
+  pages: {},
+  // [LAW:single-enforcer] The game's own rules decide whether it loads. The
+  // checks are the project's goal: something to fear and something to earn.
+  review(page) {
+    const text = page.data[gameBlock];
+    /** @type {import("./arcade.mjs").Game | undefined} */
+    let game;
+    /** @type {string[]} */
+    const errors = [];
+    if (text === undefined) errors.push("Missing the game's data block");
+    else {
+      try {
+        game = parseGame(text);
+      } catch (error) {
+        errors.push("Game data · " + (error instanceof Error ? error.message : String(error)));
+      }
+    }
+    const groups = game?.groups ?? [];
+    const blasts = !!game?.blaster && groups.some((group) => group.contact === "hurt");
+    return {
+      warnings: [],
+      errors,
+      checks: [
+        { name: "Something puts the player at risk", passed: groups.some((group) => group.contact === "hurt") },
+        { name: "Player can earn points", passed: blasts || groups.some((group) => group.contact === "point") },
+      ],
+    };
+  },
+};
+
 // [LAW:one-source-of-truth] The picker, the browser workspace and the
 // downloaded kit read the same definitions.
-export const projects = [boxOffice, hatchery, ghostLine, timeLoop];
+export const projects = [boxOffice, hatchery, ghostLine, timeLoop, arcade];
 // The project the picker opens on. The site's build writes its starter as
 // the service plugin's saved files.
 export const defaultProject = boxOffice;

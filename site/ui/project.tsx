@@ -8,6 +8,14 @@ import type { Page, View } from "./session";
 import { Target } from "./inspect";
 import { WindowBar } from "./homepage";
 import { Pointer } from "./tour";
+import { mountGames } from "./arcade/player";
+
+// The host's own clock drives a game in the preview: the sandboxed frame runs
+// no script, so its window schedules nothing.
+const hostFrames = {
+  request: (callback: (time: number) => void) => requestAnimationFrame(callback),
+  cancel: (handle: number) => cancelAnimationFrame(handle),
+};
 
 hljs.registerLanguage("xml", xml);
 hljs.registerLanguage("css", css);
@@ -103,6 +111,10 @@ function scrollToFragment(frame: Document, path: string) {
 function Preview({ project, home, page, styles, navigate, leave }: Browser & { page: Page | null }) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const currentPath = useRef(page?.path ?? "/");
+  // [LAW:no-ambient-temporal-coupling] Each loaded document gets its own
+  // player; loading the next one, or leaving, stops the last.
+  const stopGame = useRef(() => {});
+  useLayoutEffect(() => () => stopGame.current(), []);
   // [LAW:no-ambient-temporal-coupling] Fragment-only navigation can reuse
   // the document. A newly loaded document is scrolled again in onLoad.
   useLayoutEffect(() => {
@@ -118,6 +130,9 @@ function Preview({ project, home, page, styles, navigate, leave }: Browser & { p
       '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; base-uri &#39;none&#39;; form-action &#39;none&#39;">';
     const parsed = new DOMParser().parseFromString(policy + page.body, "text/html");
     for (const meta of parsed.querySelectorAll("meta[http-equiv=refresh i]")) meta.remove();
+    // No script runs in the frame, so a script there only reports its own
+    // blocking. A data block is text, and stays for the player to read.
+    for (const script of parsed.querySelectorAll('script:not([type="text/plain" i])')) script.remove();
     for (const link of parsed.querySelectorAll("link[rel][href]:not([disabled])")) {
       if (!linksPosterStylesheet(link.getAttribute("rel"), link.getAttribute("href"), page.path)) continue;
       const style = parsed.createElement("style");
@@ -139,6 +154,10 @@ function Preview({ project, home, page, styles, navigate, leave }: Browser & { p
           onLoad={(e) => {
             const frame = e.currentTarget.contentDocument!;
             scrollToFragment(frame, currentPath.current);
+            // [LAW:effects-at-boundaries] The trusted player runs here, in the
+            // host, and draws into the frame's document.
+            stopGame.current();
+            stopGame.current = mountGames(frame, hostFrames);
             // [LAW:effects-at-boundaries] Keys in the preview stay in its document.
             frame.addEventListener("keydown", (event) => {
               if (event.key === "Escape") leave();

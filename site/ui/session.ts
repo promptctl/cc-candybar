@@ -2,10 +2,11 @@ import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
 import { parsePage } from "../../examples/plugins/service/html.mjs";
-import { savedProject } from "../../examples/plugins/service/projects.mjs";
+import { savedProject, type Project } from "../../examples/plugins/service/projects.mjs";
 import { qwenContext, type Observation, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
 import { tools, turn, type ToolStep, type Inspection, type Outcome } from "../repair";
+import { change, guide, play } from "../game/tools";
 import type { openConsole } from "./console";
 import type { Engine, Progress } from "./engine";
 import type { Agent } from "./shell";
@@ -69,14 +70,26 @@ export interface View {
 // checks judge each launch and undo, as it does in the downloaded kit. A
 // restart keeps the running service's project.
 function launch(guide: Guide, files: Files, html = files["index.html"]!) {
-  const service = new Service(savedProject(files["project.json"]), html, files["poster.css"]!);
-  guide.installPlugin("service", {
-    ...files,
-    "index.html": html,
-    "service.json": JSON.stringify(service.snapshot()),
-  });
+  const saved = { ...files, "index.html": html };
+  const service = new Service(savedProject(files["project.json"]), saved);
+  guide.installPlugin("service", { ...saved, "service.json": JSON.stringify(service.snapshot()) });
   return service;
 }
+
+// [LAW:one-type-per-behavior] How Qwen works a request depends on what the
+// project's medium is: a page it investigates and edits, or a game it
+// changes in one call. Both answer to the same session.
+const agents = { page: turn, game: play } satisfies Record<Project["medium"], typeof turn>;
+// The commands that write the page wait while Qwen works, like a request.
+const writers = ["/edit ", "/game "];
+const help: Record<Project["medium"], string[]> = {
+  page: [
+    "Give Qwen a task. It can investigate, edit and check its work in one turn.",
+    "/edit <request>   Start with an edit to index.html",
+    "/source           Print the saved HTML",
+  ],
+  game: guide,
+};
 
 type Model = Pick<Engine, "infer" | "stop" | "load" | "ready">;
 
@@ -233,7 +246,7 @@ export function openSession(
   }
   // Manual commands never reach Qwen, so they run while it loads or works.
   function manualCommand(message: string) {
-    return message.startsWith("/") && !message.startsWith("/edit ");
+    return message.startsWith("/") && !writers.some((command) => message.startsWith(command));
   }
   // [LAW:single-enforcer] The session alone decides whether a message can
   // run now. A message that needs Qwen waits while Qwen is busy.
@@ -303,15 +316,22 @@ export function openSession(
         return tools.SOURCE.call + "\n" + inspect("SOURCE");
       case "/help":
         return [
-          "Give Qwen a task. It can investigate, edit and check its work in one turn.",
-          "/edit <request>   Start with an edit to index.html",
-          "/source           Print the saved HTML",
+          ...help[service.app.project.medium],
           "Select a Candybar reading for evidence and controls.",
           "↑ previous command · Ctrl+C interrupt",
         ].join("\n");
       default:
         return "Unknown command. Type /help.";
     }
+  }
+  // [LAW:single-enforcer] The visitor's settings change the game through the
+  // same change as Qwen's, so undo, the checks and the download follow.
+  function setGame(settings: string, write: Shell["write"]) {
+    if (service.app.project.medium !== "game") return write("This project has no game. Type /help.", "error");
+    const outcome = change({ get source() { return service.app.html; }, savePage }, settings.replaceAll(";", "\n"));
+    const output = outcome.state === "failed" ? outcome.error : outcome.result;
+    write(output, outcome.state === "failed" ? "error" : "note");
+    remember("/game " + settings + "\n" + output);
   }
   async function execute(message: string, write: Shell["write"]) {
     if (manualCommand(message)) {
@@ -320,13 +340,14 @@ export function openSession(
       remember(message + "\n" + output);
       return;
     }
+    if (message.startsWith("/game ")) return setGame(message.slice("/game ".length), write);
     if (message.length > 600) return write("Use at most 600 characters per message.", "error");
     if (!model) return write("Qwen is unavailable. You can still use Candybar and the site.", "error");
     active = new AbortController();
     working(model.ready ? "Thinking…" : "Loading…");
     try {
       const steps: string[] = [];
-      const notes = await turn(
+      const notes = await agents[service.app.project.medium](
         message,
         {
           get source() { return service.app.html; },
@@ -436,11 +457,7 @@ export function openSession(
       const actions = new Map<string, () => void>();
       for (const name of projectActions) {
         actions.set("plugins.service." + name, () => {
-          const result = operate(
-            service,
-            name,
-            () => new Service(service.app.project, service.app.html, service.app.styles),
-          );
+          const result = operate(service, name, () => new Service(service.app.project, service.app.files));
           service = result.service;
           if (result.refresh) navigate("/");
           else publish();
