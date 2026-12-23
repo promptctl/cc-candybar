@@ -4,15 +4,22 @@
     {
       "version": "pr-1275",
       "ref": "refs/pull/1275/merge",
-      "sha": "e4bae7622d4041e3e21bdba094a43262fe6e7c01",
-      "timestamp": "2026-12-23T17:20:15.855Z",
+      "sha": "c3479c8fd97503932326b408b68b735827142d6e",
+      "timestamp": "2026-12-23T17:45:14.116Z",
       "commits": [
         {
-          "sha": "e4bae7622d4041e3e21bdba094a43262fe6e7c01",
+          "sha": "c3479c8fd97503932326b408b68b735827142d6e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T10:18:09-07:00",
-          "message": "Merge 1d5e46b18e557bd3fd05679d87de0a78d9fbd56c into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-23T17:42:55Z",
+          "message": "Merge cb94e92ec6d5c7c7c58bd9435939fb88333906cc into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "cb94e92ec6d5c7c7c58bd9435939fb88333906cc",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T10:42:39-07:00",
+          "message": "fix(site): keep the Qwen prompt live while a turn runs\n"
         },
         {
           "sha": "1d5e46b18e557bd3fd05679d87de0a78d9fbd56c",
