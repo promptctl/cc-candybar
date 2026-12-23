@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1265",
+      "ref": "refs/pull/1265/merge",
+      "sha": "492876e82fab585d42f91bfedfbdcae555bbe982",
+      "timestamp": "2026-12-23T02:52:55.537Z",
+      "commits": [
+        {
+          "sha": "492876e82fab585d42f91bfedfbdcae555bbe982",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T02:51:17Z",
+          "message": "Merge 995ad8cf177d6ad3a4b98182f6e18e614bcebe0e into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
+        },
+        {
+          "sha": "995ad8cf177d6ad3a4b98182f6e18e614bcebe0e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:51:05-07:00",
+          "message": "fix(window): one typed ancestry walk for pane proofs, and owner and presence changes say why\n\nLaw review pass 1 on #1265. The pane proof and the launch check walk a\nprocess's parents through one walker over the probe's parent read, which\nnow tells a process that has ended from one whose record cannot be read.\nA claim nobody can place leaves the pane's owner untold instead of\nrefusing it silently, and a refused claim says why. The owner change\nnames the process that stood and the foreground process it stood\nthrough; every change of a panel's presence goes through one writer that\nlogs it. Rows held per presence are one table over the presence union.\nThe real-process edge test moves to the process tier.\n"
+        },
+        {
+          "sha": "5f056d22cf6951c47e5e902db5b36a9f862cd37e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:29:43-07:00",
+          "message": "fix(window): let an agent behind a pty wrapper take its pane from an exited one\n\nA pane's owner is held while the pane's root process lives, and the shell\noutlives every agent run in it. Antigravity CLI ran in a pane and owned it;\nafter it exited, Claude Code started in the same pane under a pty wrapper\n(hands' fritter), which puts the agent on a pty of its own. The ownership\nproof looked for the claimed process on the pane's tty, so it refused Claude\nCode, and the exited session kept the pane: its WebKit panel stayed over\nClaude Code's statusline, showed the Antigravity bar, took the clicks, and\nkept its dead session watched. Claude Code got no window follower, so its\nmenus never reserved statusline rows.\n\n- The proof follows a claimed process's ancestry to the first process on the\n  pane's tty, which must stand in the foreground. A wrapper in the foreground\n  shows its agent; a suspended or background job still stands nowhere.\n- A panel keeps its reserved rows while hidden, covered or returning, and\n  gives them up only when it cannot present. Releasing them there collapsed\n  Claude's footer under a panel about to return.\n- The daemon logs each change of a pane's owner and of a panel's presence.\n\nRefs brandon-window-apps-tz22.4n0.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
       "sha": "2347e2aaa5db0a262b06577a267b1ec3793c618a",
@@ -55,28 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1265",
-      "ref": "refs/pull/1265/merge",
-      "sha": "4f8348b404af1015224be35d2a02e987302c1e67",
-      "timestamp": "2026-12-23T02:32:41.298Z",
-      "commits": [
-        {
-          "sha": "4f8348b404af1015224be35d2a02e987302c1e67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:30:32-07:00",
-          "message": "Merge 5f056d22cf6951c47e5e902db5b36a9f862cd37e into d06a88d941c1babf3dd40f2c08e3812212d519ca\n"
-        },
-        {
-          "sha": "5f056d22cf6951c47e5e902db5b36a9f862cd37e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:29:43-07:00",
-          "message": "fix(window): let an agent behind a pty wrapper take its pane from an exited one\n\nA pane's owner is held while the pane's root process lives, and the shell\noutlives every agent run in it. Antigravity CLI ran in a pane and owned it;\nafter it exited, Claude Code started in the same pane under a pty wrapper\n(hands' fritter), which puts the agent on a pty of its own. The ownership\nproof looked for the claimed process on the pane's tty, so it refused Claude\nCode, and the exited session kept the pane: its WebKit panel stayed over\nClaude Code's statusline, showed the Antigravity bar, took the clicks, and\nkept its dead session watched. Claude Code got no window follower, so its\nmenus never reserved statusline rows.\n\n- The proof follows a claimed process's ancestry to the first process on the\n  pane's tty, which must stand in the foreground. A wrapper in the foreground\n  shows its agent; a suspended or background job still stands nowhere.\n- A panel keeps its reserved rows while hidden, covered or returning, and\n  gives them up only when it cannot present. Releasing them there collapsed\n  Claude's footer under a panel about to return.\n- The daemon logs each change of a pane's owner and of a panel's presence.\n\nRefs brandon-window-apps-tz22.4n0.\n"
         }
       ]
     },
