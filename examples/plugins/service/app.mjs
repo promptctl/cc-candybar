@@ -1,59 +1,59 @@
 import { parse, pathname, posterStylesheet as css, route } from "./html.mjs";
 export { route };
 
-// [LAW:one-source-of-truth] Both the in-tab host and Node serve these routes.
-// The browser supplies the same index.html that goes into the downloadable kit.
-const tickets = "/tickets";
 const home = "/";
 const health = "/health";
-export const routes = [home, css, tickets, health];
 
-const page = (title, message) =>
+/** @typedef {import("./projects.mjs").Project} Project @typedef {import("./projects.mjs").Page} Page */
+
+const page = (project, title, message) =>
   "<!doctype html><title>" +
   title +
   '</title><link rel="stylesheet" href="' +
   css +
-  '"><main><small>Afterglow</small><h1>' +
+  '"><main><small>' +
+  project +
+  "</small><h1>" +
   title +
   "</h1><p>" +
   message +
   '</p><a href="/">← Home</a></main>';
 
-// [LAW:parse-dont-validate] Read real anchors, including nested labels, from
-// the served document. Comments, examples and data-href are not destinations.
-function inspect(html) {
-  const links = [];
-  let heading = false;
-  function visit(node) {
+// [LAW:parse-dont-validate] Parse the served document once into the
+// elements a project's review reads. Script, style and template content is
+// never shown, so it is no element's text; style text is the page's styles.
+/** @param {string} html @returns {Page} */
+function read(html) {
+  /** @type {Page["elements"]} */
+  const elements = [];
+  let styles = "";
+  /** @returns {string} */
+  function visit(node, inside) {
     if (node.nodeName === "#text") return node.value;
-    if (!node.childNodes || ["script", "style", "template"].includes(node.tagName)) return "";
-    const label = node.childNodes.map(visit).join("").trim();
-    if (node.tagName === "h1" && label) heading = true;
-    if (node.tagName === "a") {
-      const attr = (name) => node.attrs.find((a) => a.name === name)?.value;
-      links.push({ label, id: attr("id"), href: attr("href") });
-    }
-    return label;
+    if (!node.childNodes) return "";
+    if (node.tagName === "style") styles += node.childNodes.map((child) => child.value ?? "").join("");
+    if (["script", "style", "template"].includes(node.tagName)) return "";
+    const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]));
+    const here = node.tagName ? [...inside, node.tagName, ...(attrs.id ? ["#" + attrs.id] : [])] : inside;
+    const element = node.tagName ? { tag: node.tagName, attrs, text: "", inside } : undefined;
+    if (element) elements.push(element);
+    const text = node.childNodes.map((child) => visit(child, here)).join("").replace(/\s+/g, " ").trim();
+    if (element) element.text = text;
+    return text;
   }
-  visit(parse(html, { scriptingEnabled: false }));
-  const ticket =
-    links.find((a) => a.id === "box-office") ??
-    links.find((a) => /tickets?/i.test(a.label)) ??
-    (links.length === 1 ? links[0] : undefined);
-  const href = ticket?.href && route(ticket.href);
-  const warnings = [];
-  const errors = [];
-  if (!heading) warnings.push("Missing event heading");
-  if (!html.trim()) errors.push("Empty homepage");
-  else if (!href) errors.push("Missing ticket link");
-  else if (pathname(href) !== tickets) warnings.push("Ticket link points to an unavailable page (" + href + ")");
-  return { heading, href, warnings, errors };
+  visit(parse(html, { scriptingEnabled: false }), []);
+  return { elements, styles };
 }
 
-/** @param {string} html @param {string} styles */
-export function start(html, styles, failure = "") {
-  const { errors, warnings, href, heading } = inspect(html);
+/** @param {Project} project @param {string} html @param {string} styles */
+export function start(project, html, styles, failure = "") {
+  const review = project.review(read(html));
+  const errors = html.trim() ? [...review.errors] : ["Empty homepage"];
+  const { warnings, checks } = review;
   if (failure) errors.push(failure);
+  // [LAW:one-source-of-truth] Both the in-tab host and Node serve these
+  // routes: the page, its stylesheet, the project's own pages and /health.
+  const routes = [home, css, ...Object.keys(project.pages), health];
   const logs = [
     ...warnings.map((line) => "WARN  " + line),
     ...errors.map((line) => "ERROR " + line),
@@ -63,8 +63,8 @@ export function start(html, styles, failure = "") {
     const path = pathname(location);
     if (path === home) return { status: 200, body: html };
     if (path === css) return { status: 200, body: styles };
-    if (path === tickets)
-      return { status: 200, body: page("Tickets", "Box office open · General admission") };
+    const own = Object.hasOwn(project.pages, path) ? project.pages[path] : undefined;
+    if (own) return { status: 200, body: page(project.title, own.title, own.message) };
     if (path === health) {
       const ok = warnings.length === 0 && errors.length === 0;
       return {
@@ -72,20 +72,16 @@ export function start(html, styles, failure = "") {
         body: JSON.stringify({ status: ok ? "ready" : "degraded", warnings, errors }),
       };
     }
-    return { status: 404, body: page("404", "That page doesn’t exist.") };
+    return { status: 404, body: page(project.title, "404", "That page doesn’t exist.") };
   }
-  return { html, styles, href, heading, logs, errors, warnings, get };
+  return { project, html, styles, routes, checks, logs, errors, warnings, get };
 }
 
 /** @param {ReturnType<typeof start>} app */
 export function tests(app) {
   return [
     { name: "Server can start", passed: !app.errors.length },
-    { name: "Homepage names the event", passed: app.heading },
-    {
-      name: "Ticket link opens the box office",
-      passed: !!app.href && pathname(app.href) === tickets && app.get(app.href).status === 200,
-    },
+    ...app.checks,
     { name: "GET /health returns 200", passed: app.get(health).status === 200 },
   ];
 }
@@ -95,9 +91,9 @@ export const pollMs = 2000;
 // [LAW:decomposition] Only an actual request advances the counters. A new
 // process owns its own log and probe history. Stopping leaves evidence intact.
 export class Service {
-  /** @param {string} html @param {string} styles */
-  constructor(html, styles, failure = "") {
-    this.app = start(html, styles, failure);
+  /** @param {Project} project @param {string} html @param {string} styles */
+  constructor(project, html, styles, failure = "") {
+    this.app = start(project, html, styles, failure);
     this.state = this.app.errors.length ? "failed" : "running";
     this.detail = "";
     this.results = tests(this.app);
@@ -132,7 +128,7 @@ export class Service {
   }
 
   endpoints() {
-    return routes.map((path) => "GET " + path).join("\n");
+    return this.app.routes.map((path) => "GET " + path).join("\n");
   }
 
   report() {

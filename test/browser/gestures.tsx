@@ -134,7 +134,7 @@ async function operate(guide: Guide, width: number) {
 
   try {
     shell.write("Qwen is editing index.html\n");
-    shell.begin();
+    shell.begin("");
     let display = await show();
     const stops = controls("stop");
     if (!display.window || !stops.length) throw fail("Expected the moving WebKit bar with ■ Stop");

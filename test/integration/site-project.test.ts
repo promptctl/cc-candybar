@@ -59,7 +59,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       shell.write("Doors open in an hour. Nobody can get tickets.", "heading");
       shell.write("Incident");
       const loaded=waitForFrame(display=>display===wide.display);
-      shell.begin();
+      shell.begin("");
       const initial=await loaded;
       assert.equal(initial+wide.display.lines.length,term.rows,"the opening bar rests at the bottom");
       assert.equal(buffer.baseY,0,"the opening does not create blank scrollback");
@@ -642,10 +642,12 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
     const { route, Service } = await import("./examples/plugins/service/app.mjs");
+    const { savedProject } = await import("./examples/plugins/service/projects.mjs");
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen, "qwen");
     const files=examples.plugins.service;
     const original=files["index.html"];
+    const boxOffice=savedProject(files["project.json"]);
     const repaired=original.replace('/book','./tickets?seat=4#pay');
     let proposed, view, run, actions;
     // While hold is set, an edit waits for Stop, as a worker generating one
@@ -718,7 +720,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
       assert.equal(await guide.activate(link.url),null);
       return link;
     };
-    const monitored = new Service(original,"");
+    const monitored = new Service(boxOffice,original,"");
     const priorResults=monitored.results;
     assert.match(monitored.control("results"),/FAIL  Ticket link/);
     assert.equal(priorResults,monitored.results);
@@ -887,10 +889,11 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.deepEqual(traced(reset),[],"a reset workspace carries no call");
     fresh.close();
 
-    const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');
+    const decoy=new Service(boxOffice,original.replace('<a ', '<a data-href="/tickets" '),'');
     assert.equal(decoy.get("/health").status,503);
-    assert.equal(decoy.get(decoy.app.href).status,404);
-    const nav=new Service(repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
+    assert.equal(decoy.get("/book").status,404);
+    assert.ok(decoy.results.some(test=>test.name==="Ticket link opens the box office"&&!test.passed));
+    const nav=new Service(boxOffice,repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
     assert.equal(nav.get("/health").status,200);
     assert.ok(nav.results.every(test=>test.passed));
 
@@ -917,5 +920,106 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.doesNotMatch(text(await draw()), /Grep/);
     guide.apply(examples.recipes.session, 0);
     assert.doesNotMatch(text(await until("Opus")), /Qwen|Grep/);
+  `);
+});
+
+test("a chosen project keeps its brief, checks and art through Qwen's edit, undo, restart and the downloaded kit", () => {
+  return probeGuide(`
+    import { tsImport } from "tsx/esm/api";
+    import { spawn } from "node:child_process";
+    import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+    import { once } from "node:events";
+    import { tmpdir } from "node:os";
+    import { join } from "node:path";
+    import { createInterface } from "node:readline";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { projects, starter } = await import("./examples/plugins/service/projects.mjs");
+    const { solved } = await import("./test/helpers/solved-projects.mjs");
+    const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    guide.apply(examples.recipes.qwen,"qwen");
+    // [LAW:one-source-of-truth] The kit as shipped is Box Office's starter.
+    const shipped=examples.plugins.service;
+    assert.deepEqual(starter(projects[0]),{
+      "index.html":shipped["index.html"],"poster.css":shipped["poster.css"],"project.json":shipped["project.json"],
+    });
+    const action=async(label)=>{
+      const frame=await until(label);
+      const link=frame.lines.flat().find(c=>c.link?.label.includes(label))?.link;
+      assert.ok(link,"Expected action "+label+" on "+text(frame));
+      assert.equal(await guide.activate(link.url),null);
+    };
+    for (const project of projects.filter(p=>p.id in solved)) {
+      const checks=project.review({elements:[],styles:""}).checks.map(check=>check.name);
+      const files={...shipped,...starter(project)};
+      const answers=[${changePlan},"EDIT","CHAT"];
+      const asked=[];
+      let view, agent;
+      const output=[];
+      const session=openSession(guide,files,next=>view=next,()=>({
+        ready:true, stop(){}, async load(){},
+        async infer(request) {
+          asked.push(request.user);
+          const content=request.grammar ? answers.shift() : request.document ? solved[project.id] : "Done.";
+          assert.ok(content,"unexpected inference");
+          return {type:"done",content,input:10,output:5};
+        },
+      }));
+      session.attach(given=>{
+        agent=given;
+        return {columns:96,begin(draft){output.push("❯ "+draft)},close(){},write(line){output.push(line)}};
+      });
+      assert.ok(output.includes("INBOX · "+project.title),output.join("\\n"));
+      assert.ok(output.includes("❯ "+project.request),"the project's request waits at the prompt");
+      assert.equal(view.source,project.home);
+      await until(/Tests · [0-9]+ pass · [1-9][0-9]* fail/);
+
+      await session.load(qwenModels[0]);
+      await agent.offer(project.request)();
+      assert.equal(view.source,solved[project.id],output.join("\\n"));
+      assert.ok(asked.some(user=>user.includes("Project brief: "+project.brief)),"Qwen works from the chosen brief");
+      const saved=output.find(line=>line.includes("Saved index.html"));
+      for (const name of checks) assert.ok(saved.includes("PASS  "+name),name+" in "+saved);
+      assert.doesNotMatch(saved,/FAIL/);
+      await until(/Tests · [0-9]+ pass · 0 fail/);
+
+      await action("Undo index.html");
+      assert.equal(view.source,project.home);
+      assert.match(output.at(-1),/^Restored index.html/);
+      assert.ok(checks.some(name=>output.at(-1).includes("FAIL  "+name)),output.at(-1));
+      await action("Server running");
+      await action("Restart");
+      assert.equal(output.at(-1),"INFO  Listening · /  /poster.css  /health");
+      await action("Tests ·");
+      await action("Run tests");
+      for (const name of checks) assert.match(output.at(-1),new RegExp("(PASS|FAIL)  "+name));
+
+      const kit=unzipSync(new Uint8Array(guide.download().bytes));
+      assert.equal(strFromU8(kit["plugins/service/project.json"]),starter(project)["project.json"]);
+      assert.equal(strFromU8(kit["plugins/service/poster.css"]),project.styles);
+      assert.equal(strFromU8(kit["plugins/service/index.html"]),view.source);
+      session.close();
+
+      // The unzipped kit judges its page by the same project's checks.
+      const cwd=mkdtempSync(join(tmpdir(),"ccb-project-"));
+      const prefix="plugins/service/";
+      for (const [path, bytes] of Object.entries(kit))
+        if (path.startsWith(prefix)) writeFileSync(join(cwd,path.slice(prefix.length)),bytes);
+      const child=spawn(process.execPath,["serve.mjs"],{cwd,stdio:["ignore","pipe","inherit"]});
+      try {
+        const report=[];
+        for await (const line of createInterface({input:child.stdout})) {
+          report.push(line);
+          if (report.filter(entry=>/^(PASS|FAIL)  /.test(entry)).length===checks.length+2) break;
+        }
+        for (const name of checks) assert.ok(report.some(line=>line.endsWith("  "+name)),name+" in "+report.join("\\n"));
+        assert.ok(!report.some(line=>/ticket/i.test(line)),report.join("\\n"));
+      } finally {
+        const closed=once(child,"close");
+        child.kill();
+        await closed;
+        rmSync(cwd,{recursive:true,force:true});
+      }
+    }
   `);
 });

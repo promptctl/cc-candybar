@@ -188,8 +188,10 @@ export function attachShell(
       return painted;
     },
     write,
-    begin() {
+    /** Shows the opening transcript with a first request drafted at the prompt. */
+    begin(draft: string) {
       opening = wrapOpening(queue);
+      prompt.propose(draft);
       paint();
     },
     draw(next: Screen | null, reflow = false) {

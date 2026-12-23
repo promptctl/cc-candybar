@@ -10,10 +10,10 @@ export const recipes = {
     moments: { "Read files": 7, "Run tests": 27, Commit: 52, Refactor: 64 },
   },
   qwen: {
-    label: "Qwen · Afterglow",
-    title: "Take the on-call shift",
-    question: "Doors open in an hour. Nobody can get tickets. Can you and a local coding agent get the site working?",
-    lesson: "Give Qwen a task and follow each tool call in Candybar. It can investigate, edit the homepage and check its work in one turn. The site and model run in this tab.",
+    label: "Qwen · Projects",
+    title: "Build with a local agent",
+    question: "Rescue a concert’s ticket sales, hatch a creature, route a ghost train or finish a time-loop story with a coding agent that runs in this tab.",
+    lesson: "Pick a project and a model. Give Qwen a task and follow each tool call in Candybar. It can investigate, edit the page and check its work in one turn. The site and model run in this tab.",
     moments: {},
   },
   claude: {

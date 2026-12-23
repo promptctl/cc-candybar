@@ -8,10 +8,14 @@ import { createServer } from "node:http";
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { Service, operate, pollMs } from "./app.mjs";
 import { pathname, posterStylesheet } from "./html.mjs";
+import { savedProject } from "./projects.mjs";
 
 const file = (name) => new URL(name, import.meta.url);
 const read = (name) => readFileSync(file(name), "utf8");
-const boot = () => new Service(read("index.html"), read("poster.css"));
+// [LAW:one-source-of-truth] project.json names the project this kit was
+// saved from, so a restart judges the page by that project's checks.
+const boot = () =>
+  new Service(savedProject(read("project.json")), read("index.html"), read("poster.css"));
 // [LAW:one-source-of-truth] One supervisor per extracted project owns
 // service.json. Starting a second one must not steal the first bar's clicks.
 const kit = createHash("sha256")
@@ -55,7 +59,7 @@ async function listen(candidate) {
       server.listen(port, "127.0.0.1");
       await once(server, "listening");
     } catch (error) {
-      return new Service(candidate.app.html, candidate.app.styles, String(error));
+      return new Service(candidate.app.project, candidate.app.html, candidate.app.styles, String(error));
     }
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("No listening address");

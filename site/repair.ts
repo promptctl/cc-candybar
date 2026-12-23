@@ -1,8 +1,6 @@
 import type { LoadStage } from "./load-stage";
 import type { Observation } from "./activity";
 
-export const incident = "Doors open in an hour.\nNobody can get tickets.";
-
 // [LAW:single-enforcer] Both the chooser and the terminal dispatch this
 // vocabulary. The model receives no project-specific diagnosis or solution.
 export const tools = {
@@ -50,6 +48,8 @@ export type Outcome = { state: "returned"; result: string } | { state: "failed";
 export type ToolStep = { id: string; action: Exclude<Action, "CHAT"> } & ({ state: "pending" } | Outcome);
 interface Session {
   readonly source: string;
+  /** What the visitor's chosen project asks for. */
+  brief: string;
   history: string;
   signal: AbortSignal;
   status: () => string;
@@ -292,7 +292,7 @@ async function change(
 
 // [LAW:effects-at-boundaries] Each action runs against the live workspace.
 // Its observation, including a failed check or rejected edit, informs the
-// next decision. The incident supplies no prescribed sequence or solution.
+// next decision. The brief supplies no prescribed sequence or solution.
 export async function turn(message: string, session: Session, infer: Inference) {
   const { record, now, signal } = session;
   const original = session.source;
@@ -327,7 +327,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
 
   function context() {
     return [
-      "Support ticket: " + incident,
+      "Project brief: " + session.brief,
       session.history && "Previous conversation (before this request):\n" + session.history,
       "Actions performed for this request:\n" + (journal.join("\n").slice(-6000) || "None yet."),
       currentFile(),
@@ -340,7 +340,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
   }
 
   // Once a revision has been checked, review the actual file against
-  // the request. Earlier failures and the original incident can contradict
+  // the request. Earlier failures and the project's brief can contradict
   // the current page. They remain in the terminal and conversation.
   function revision() {
     if (!lastSave) return context();

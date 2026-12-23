@@ -2,6 +2,9 @@ import { contrastRatio } from "@promptctl/rich-js";
 import { strFromU8, unzipSync } from "fflate";
 import JSON5 from "json5";
 import { Service } from "../../examples/plugins/service/app.mjs";
+import { projects } from "../../examples/plugins/service/projects.mjs";
+
+const boxOffice = projects[0]!;
 import type { Display, Guide } from "../../site/guide-api";
 import { responseMs } from "../../src/render/response";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
@@ -61,7 +64,7 @@ export async function adopted(guide: Guide) {
   const healthOf = (service: Service) => [`/health ${service.status}`, `${service.failures}/${service.probes} failed`];
   // The service on a document: its report, then another probe's.
   const probing = (html: string): [Step, Step] => {
-    const service = new Service(html, "");
+    const service = new Service(boxOffice, html, "");
     return [
       () => (report(service), healthOf(service)),
       () => (service.probe(), report(service), healthOf(service)),
@@ -161,7 +164,7 @@ export async function adopted(guide: Guide) {
     const writing = (data: string): Step => () => (guide.setData("service", data), [`/health ${JSON.parse(data).status}`]);
     await adopts("The guide example", example.config, [writing(example.before), writing(example.before)], [writing(example.after), writing(example.after)]);
 
-    const healthy = new Service(repaired, "");
+    const healthy = new Service(boxOffice, repaired, "");
     const alone = await adopts("The kit's own layout", strFromU8(fileOf(kit, "config.json5")), probing(saved), [
       () => (report(healthy), healthOf(healthy)),
       () => (healthy.probe(), report(healthy), healthOf(healthy)),

@@ -6,6 +6,8 @@ test("service navigation preserves locations while responses use the pathname", 
     import assert from "node:assert/strict";
     import { route, Service } from "./examples/plugins/service/app.mjs";
     import { parsePage } from "./examples/plugins/service/html.mjs";
+    import { projects } from "./examples/plugins/service/projects.mjs";
+    const [boxOffice] = projects;
 
     for (const href of ["poster.css", "./poster.css", "/poster.css", "poster.css?v=1"]) {
       const page = '<!doctype html><link rel=" STYLESHEET " href="' + href + '"><body>ok</body>';
@@ -24,10 +26,10 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.equal(route("../", location), "/");
 
     const service = new Service(
+      boxOffice,
       '<h1>Afterglow</h1><a id="box-office" href="./tickets?seat=4#pay">Tickets</a>',
       "",
     );
-    assert.equal(service.app.href, location);
     assert.ok(service.results.every(test => test.passed));
     assert.equal(service.get(location).status, 200);
     assert.match(service.get(location).body, /Box office open/);

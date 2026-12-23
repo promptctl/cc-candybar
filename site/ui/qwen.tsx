@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { projects, starter, type Project as Chosen } from "../../examples/plugins/service/projects.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { qwenModels, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
@@ -44,6 +45,10 @@ export function Qwen({
   const [folded, fold] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const [model, selectModel] = useState<QwenModel>(qwenModels[0]);
+  const [project, chooseProject] = useState<Chosen>(projects[0]!);
+  // [LAW:one-source-of-truth] The chosen project's starter files replace the
+  // saved page, stylesheet and project.json. The session reads only these.
+  const workspace = useMemo(() => ({ ...files, ...starter(project) }), [files, project]);
   const [launched, launch] = useState(false);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
@@ -55,13 +60,14 @@ export function Qwen({
     requirement: requirement ?? "",
     progress: view?.progress,
     loaded: view?.loaded,
+    project,
   });
   useLayoutEffect(() => {
     let disposed = false;
     void modelRequirement().then((result) => {
       if (!disposed) report(result);
     });
-    const app = openSession(guide, files, show, (progress, choice, lost) => new Engine(progress, choice, lost));
+    const app = openSession(guide, workspace, show, (progress, choice, lost) => new Engine(progress, choice, lost));
     session.current = app;
     import("./console")
       .then(({ openConsole }) => {
@@ -82,7 +88,7 @@ export function Qwen({
       session.current = null;
       shell.current = null;
     };
-  }, [guide, files, player, viewport]);
+  }, [guide, workspace, player, viewport]);
   useLayoutEffect(() => {
     shell.current?.draw(screen, light, columns);
   }, [screen, ready, font, light, columns]);
@@ -109,7 +115,7 @@ export function Qwen({
     selectModel(next);
     void session.current!.load(next);
   }
-  const title = launched && !requirement ? `${model.name} · Afterglow` : "Qwen · Afterglow";
+  const title = (launched && !requirement ? model.name : "Qwen") + " · " + project.title;
   const status = error
     ? "Terminal unavailable"
     : requirement || view?.progress || (view?.loaded ? "Qwen ready" : "Qwen idle");
@@ -151,13 +157,33 @@ export function Qwen({
     <dialog
       {...site.dialog}
       className="lab"
-      aria-label="Qwen and Afterglow"
+      aria-label={"Qwen and " + project.title}
       data-map={tour.map || undefined}
       data-ready={view?.loaded || undefined}
     >
       {!launched && !error && (
         <div className="launch">
           <div className="launch-copy">
+            <fieldset>
+              <legend>Choose a project</legend>
+              <div className="projects">
+                {projects.map((choice) => (
+                  <label key={choice.id}>
+                    <input
+                      type="radio"
+                      name="project"
+                      value={choice.id}
+                      checked={project === choice}
+                      onChange={() => chooseProject(choice)}
+                    />
+                    <span className="project-name">
+                      {choice.title} <small>{choice.level}</small>
+                    </span>
+                    <span className="project-goal">{choice.goal}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             {!requirement && (
               <fieldset>
                 <legend>Choose a Qwen 3.5 model</legend>
@@ -231,7 +257,7 @@ export function Qwen({
             </Target>
           </div>
           {site.home && view ? (
-            <Address page={view.page} navigate={navigate} />
+            <Address host={project.id} page={view.page} navigate={navigate} />
           ) : (
             <>
               {launched && playback}
@@ -245,8 +271,7 @@ export function Qwen({
         </div>
         {site.hint && (
           <aside className="site-hint" role="status">
-            Try the ticket link, then open Server in Candybar. Compare the request with the routes the app
-            serves.
+            {project.hint}
           </aside>
         )}
         {tour.panel}
@@ -290,7 +315,8 @@ export function Qwen({
               home={site.home}
               leave={site.leave}
               view={view}
-              styles={files["poster.css"]!}
+              project={project}
+              styles={workspace["poster.css"]}
               navigate={navigate}
             />
           )}

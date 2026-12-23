@@ -111,7 +111,7 @@ export async function fitted(
     if (!projection) return ready.reject(Error("Juiced paint expired"));
     ready.resolve({ visible: map.visible, project: map.cells.project, projection });
   });
-  shell.begin();
+  shell.begin("");
   shell.draw({ display, time: null, width }, false, width);
   const { visible, project, projection } = await ready.promise.finally(stop);
   const rows = terminal.querySelector(".xterm-rows")!;
