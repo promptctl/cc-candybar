@@ -558,3 +558,22 @@ describe("a spring's load reaches a wall within one tick", () => {
     expect(bottom(pieces, last)).toBeLessThan(floor + 0.5);
   });
 });
+
+// Fixed material follows its layout whatever pulls on it, so a change of
+// load stops there. A tag joined to a departing pin and to a fixed post
+// wakes; a tag that hangs only from that post sleeps on.
+test("a departing pin leaves asleep a body joined to it only through fixed material", () => {
+  type Bench = "hook" | "tag" | "post" | "tail";
+  const world = rig<Bench>();
+  const tie = (a: Bench, b: Bench) => spring<Bench>({ key: a, at: centre }, { key: b, at: centre }, hanging);
+  world.rules.use(hold("hook", { speed: 1 }), free("tag"), free("tail"), tie("hook", "tag"), tie("tag", "post"), tie("post", "tail"));
+  const layout = { tag: box(0, 30, 20, 20), post: box(100, 0, 20, 20), tail: box(100, 30, 20, 20) };
+  world.fit({ ...layout, hook: box(0, 0, 20, 20) });
+  world.settle(6000);
+  expect(world.solver.moving).toBe(false);
+  world.at(6000);
+  world.fit({ ...layout, hook: box(0, 100, 20, 20) });
+  const { pieces } = world.sample(6000 + 1000 / 120);
+  expect(pieces.find(p => p.key === "tag")!.velocity).not.toEqual([0, 0]);
+  expect(pieces.find(p => p.key === "tail")!.velocity).toEqual([0, 0]);
+});

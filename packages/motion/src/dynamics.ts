@@ -531,13 +531,15 @@ class Portion {
   }
 
   // [LAW:one-source-of-truth] A changed load on this body reaches every
-  // body joined to it, however far along the joints. Rapier wakes a joined
-  // island together, but only within the step, after contact prediction
-  // has looked, and prediction treats a body still asleep as still.
+  // body joined to it, however far along the joints, and stops at material
+  // on a prescribed path, which no pull moves. Rapier wakes a joined island
+  // together, but only within the step, after contact prediction has
+  // looked, and prediction treats a body still asleep as still.
   wakeJoined() {
     const joined = new Set<Portion>([this]);
     for (const portion of joined)
-      for (const link of portion.links) joined.add(link.other(portion));
+      if (portion === this || portion.dynamic)
+        for (const link of portion.links) joined.add(link.other(portion));
     for (const portion of joined) portion.wakeUp();
   }
 
