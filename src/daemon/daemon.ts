@@ -931,8 +931,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const physical = new Map<TmuxHint, number>();
   let sessionsUsingTerminalPanes = new Set<SessionId>();
   // [LAW:one-source-of-truth] The tmux server each of those sessions' lanes
-  // needs observed: the socket of the pane its placement names. Observable,
-  // so a session's display facts follow it.
+  // needs observed: the socket of the pane its placement names, written only
+  // by the reconcile that decides which servers the lanes need, which runs
+  // on every lane declaration, request and committed move. Observable, so a
+  // session's display facts follow it.
   const laneServers = observable.map<SessionId, string>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
@@ -1126,6 +1128,28 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
     () => clock.defer("tmux reconcile", () => reconcileTmux()),
+    { equals: compareStructural },
+  );
+  // [LAW:nothing-unseen] Which bars say a tmux server cannot be observed, and
+  // when each stops: the loss itself is logged once per server.
+  const stopLoggingTmuxIssues = reaction(
+    () =>
+      new Map(
+        [...laneServers].map(([sid, socket]) => [
+          sid,
+          paneVisibility.issue(socket),
+        ]),
+      ),
+    (next, prior) => {
+      for (const sid of new Set([...prior.keys(), ...next.keys()])) {
+        const reason = next.get(sid) ?? "";
+        if ((prior.get(sid) ?? "") !== reason)
+          log(
+            reason ? "warn" : "info",
+            `tmux sid=${JSON.stringify(sid)} ${reason || "clear"}`,
+          );
+      }
+    },
     { equals: compareStructural },
   );
 
@@ -2421,6 +2445,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         "tmux observations close",
         () => {
           stopObservingWindows();
+          stopLoggingTmuxIssues();
           paneVisibility.reconcile(new Set());
         },
       ],

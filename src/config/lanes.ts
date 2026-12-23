@@ -69,6 +69,10 @@ const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
 // Why a session outside tmux cannot have a display that lives in its pane, or
 // type a slash line into it.
 export const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ end }}`;
+// Why a display drawn from the session's tmux pane cannot be: outside tmux,
+// that; inside it, `reason`, a template the session's facts fill.
+const PANE_DISPLAY = (reason: string) =>
+  `${NEEDS_TMUX}{{ if ${IN_TMUX} }}${reason}{{ end }}`;
 
 // [LAW:single-enforcer] The variable saying why a slash click cannot type in
 // the session a draw is for, "" when it can (NEEDS_TMUX): the need is the
@@ -138,7 +142,7 @@ export const RENDERERS = {
     // session's pane, so a server the host cannot observe is a reason.
     unavailable: {
       kind: "template",
-      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.tmuxIssue }}{{ end }}`,
+      template: PANE_DISPLAY("{{ .displays.tmuxIssue }}"),
     },
   },
   // The window lies over the rows the agent's statusline printed, found by
@@ -154,7 +158,9 @@ export const RENDERERS = {
     // helper's own reason, once it has tried and cannot.
     unavailable: {
       kind: "template",
-      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ or .displays.tmuxIssue .displays.windowIssue }}{{ end }}`,
+      template: PANE_DISPLAY(
+        "{{ or .displays.tmuxIssue .displays.windowIssue }}",
+      ),
     },
   },
 } as const satisfies Readonly<

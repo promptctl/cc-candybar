@@ -810,11 +810,13 @@ export function drawRender(
             message: `Terminal animation fell behind. A scheduled draw was ${lagMs} ms late.`,
           }),
         ]),
-    ...(document.displays.windowIssue !== ""
-      ? [alone({ kind: "window", message: document.displays.windowIssue })]
-      : []),
+    // The server the window follows comes before the window, as the menu's
+    // one reason for the WebKit window puts it (src/config/lanes.ts).
     ...(document.displays.tmuxIssue !== ""
       ? [alone({ kind: "tmux", message: document.displays.tmuxIssue })]
+      : []),
+    ...(document.displays.windowIssue !== ""
+      ? [alone({ kind: "window", message: document.displays.windowIssue })]
       : []),
     ...daemon.fileEvents.map(alone),
     ...(daemon.launcher === null ? [] : [alone(daemon.launcher)]),
