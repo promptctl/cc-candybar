@@ -1,4 +1,6 @@
-import { autorun } from "mobx";
+import { autorun, computed, observable, runInAction } from "mobx";
+import type { Placed, Selection } from "../../src/daemon/bar-selection";
+import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
   readServer,
   type ServerGeometry,
@@ -12,6 +14,31 @@ import {
 import type { PanelPresence } from "../../src/bar-window/panel-protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
+
+// [LAW:behavior-not-structure] These tests are about where a follower places
+// its panel. The selection that gates it is its own suite's; this stand-in
+// gives the bar to the first session whose rows are on screen.
+function firstPlaced() {
+  const placed = observable.map<SessionId, Placed>({}, { deep: false });
+  const answer = computed((): Selection => {
+    for (const [session, { result }] of placed)
+      if (result.layout.placement === "inset")
+        return {
+          kind: "selected",
+          session,
+          pid: 1,
+          layout: { ...result.layout, placement: "inset" },
+          by: "claude",
+        };
+    return { kind: "none", why: "no-evidence" };
+  });
+  return {
+    place: (session: SessionId, at: Placed) =>
+      runInAction(() => placed.set(session, at)),
+    forget: (session: SessionId) => runInAction(() => placed.delete(session)),
+    current: () => answer.get(),
+  };
+}
 
 function followers() {
   const views = new Map<string, TmuxServerView>();
@@ -28,6 +55,7 @@ function followers() {
       panels: (socket) => panels.get(socket) ?? null,
     },
     configure,
+    firstPlaced(),
   );
   function observe(socket: string, server: number, ...rows: string[]) {
     const read = readServer(

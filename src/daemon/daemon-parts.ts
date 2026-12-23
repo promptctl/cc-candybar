@@ -34,7 +34,6 @@ import type { SocketLink } from "./claude-socket-link.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
-import type { TmuxHint } from "../tmux-hint.js";
 import type { Took } from "./statusline-takes.js";
 
 // The renderer a signed link's click goes to, or why none takes it.

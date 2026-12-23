@@ -32,13 +32,11 @@ const took = (over: Partial<Took> = {}): Took => ({
 
 test("a take binds its process's rows to its conversation, and each change in them asks one read", () => {
   const { takes, asked } = rig();
-  expect(takes.of(101)).toBeUndefined();
+  expect(takes.owner(pane)).toBeUndefined();
   takes.took(took());
-  expect(takes.of(101)).toEqual({
-    session: a,
-    pane,
-    rows: 1,
-    heard: { generation: 1, read: 1 },
+  expect(takes.owner(pane)).toEqual({
+    pid: 101,
+    take: { session: a, pane, rows: 1, heard: { generation: 1, read: 1 } },
   });
   // The same rows, however many answers carry them, ask nothing more.
   takes.took(took());
@@ -54,7 +52,21 @@ test("a take binds its process's rows to its conversation, and each change in th
     ["/tmp/tmux", 'pid=101 sid="b" pane=%7 rows=14 was=14'],
     ["/tmp/tmux", 'pid=101 sid="b" pane=%8 rows=14 was=14'],
   ]);
-  expect(takes.of(101)?.heard).toEqual({ generation: 1, read: 4 });
+  expect(takes.owner({ ...pane, pane: "%8" })?.take.heard).toEqual({
+    generation: 1,
+    read: 4,
+  });
+  expect(takes.owner(pane)).toBeUndefined();
+});
+
+test("a pane's rows are the newest take's there, so a process that exited leaves them to its successor", () => {
+  const { takes } = rig();
+  takes.took(took());
+  takes.took(took({ pid: 202, session: b }));
+  expect(takes.owner(pane)).toMatchObject({ pid: 202, take: { session: b } });
+  // The old process drawing again is a take of its own, and newest.
+  takes.took(took({ rows: 2 }));
+  expect(takes.owner(pane)).toMatchObject({ pid: 101, take: { session: a } });
 });
 
 test("two processes keep their own takes, and an unchanged take wakes no reader", () => {
@@ -63,12 +75,12 @@ test("two processes keep their own takes, and an unchanged take wakes no reader"
   takes.took(took({ pid: 202, session: b, pane: { ...pane, pane: "%8" } }));
   const seen: string[] = [];
   const stop = reaction(
-    () => takes.of(101)?.session,
+    () => takes.owner(pane)?.take.session,
     (session) => seen.push(String(session)),
   );
   const woke: number[] = [];
   const stopAll = reaction(
-    () => takes.of(101),
+    () => takes.owner(pane),
     () => woke.push(1),
   );
   takes.took(took());
@@ -76,7 +88,7 @@ test("two processes keep their own takes, and an unchanged take wakes no reader"
   expect(woke).toEqual([]);
   takes.took(took({ session: b }));
   expect(seen).toEqual(["b"]);
-  expect(takes.of(202)?.session).toBe(b);
+  expect(takes.owner({ ...pane, pane: "%8" })?.pid).toBe(202);
   stop();
   stopAll();
 });

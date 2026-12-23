@@ -125,6 +125,7 @@ import {
   type SessionStorage,
 } from "./session-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
+import { BarSelection } from "./bar-selection.js";
 import {
   behindText,
   reportLine,
@@ -1104,6 +1105,20 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     clock,
   );
+  const statuslineTakes = new StatuslineTakes((socket, why) =>
+    paneVisibility.readEarly(socket, why),
+  );
+  const continuity = new SessionContinuity(inputs.claudeProcessStart);
+  const barSelection = new BarSelection(
+    () => ({
+      focused: claudeInstances.focused(),
+      instance: (pid) => claudeInstances.view(pid),
+      owner: (pane) => statuslineTakes.owner(pane),
+      showing: (pid) => continuity.showing(pid),
+      heardSince: (socket, ticket) => paneVisibility.heardSince(socket, ticket),
+    }),
+    log,
+  );
   const windowFollowers = new WindowFollowers(
     log,
     inputs.nativeWindowSupported,
@@ -1116,9 +1131,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         link.configure(session, command);
       }
     },
-  );
-  const statuslineTakes = new StatuslineTakes((socket, why) =>
-    paneVisibility.readEarly(socket, why),
+    barSelection,
   );
   // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
   // ones window followers lay out on among them, are observed whatever
@@ -2090,7 +2103,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     bundle: bundle.path,
     sourceDigest: bundle.digest,
     sessionBook,
-    continuity: new SessionContinuity(inputs.claudeProcessStart),
+    continuity,
     claudeInstances,
     claudeSocketLink:
       paths.linkedSocket === null
@@ -2442,6 +2455,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         },
       ],
       ["window followers close", () => windowFollowers.close()],
+      ["bar selection close", () => barSelection.close()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
       // launcher's lifeline goes.

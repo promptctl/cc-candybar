@@ -4,18 +4,19 @@
 // the conversation a new id, and the new session starts from what was kept
 // for that one.
 
+import { observable, runInAction } from "mobx";
 import { evictedPast, putNewest } from "../utils/recency.js";
 import type { SessionId } from "./foundations/session-id.js";
 
 // [LAW:types-are-the-program][LAW:parse-dont-validate] Whether a render
-// request identified an agent process whose startup record can link
-// `/clear` session continuity: both pid and the agent's record directory
-// together, or absent. Host-only — never crosses the renderer wire.
+// request identified the agent process it draws for, and where that agent
+// keeps the startup records that link `/clear` session continuity, or null
+// for an agent that keeps none. Host-only — never crosses the renderer wire.
 export type ProcessRecordSource =
   | {
       readonly kind: "process";
       readonly pid: number;
-      readonly recordDir: string;
+      readonly recordDir: string | null;
     }
   | { readonly kind: "none" };
 
@@ -63,13 +64,21 @@ interface Shown {
 }
 
 export class SessionContinuity {
-  private readonly shown = new Map<number, Shown>();
+  // [LAW:no-ambient-temporal-coupling] Observable, so what a process shows
+  // re-runs every answer that depends on it, the moment a request says so.
+  private readonly shown = observable.map<number, Shown>({}, { deep: false });
 
   constructor(
     // When the Claude Code process `pid` started, by its record under
     // `recordDir`, or null for a process with no record.
     private readonly startOf: (recordDir: string, pid: number) => string | null,
   ) {}
+
+  // The session process `pid` last drew for, or undefined for one never
+  // reported.
+  showing(pid: number): SessionId | undefined {
+    return this.shown.get(pid)?.session;
+  }
 
   // [LAW:one-source-of-truth] A known session can still be the next /clear's
   // predecessor. Keep the process record current even on a resume.
@@ -86,12 +95,14 @@ export class SessionContinuity {
     const previous = this.shown.get(pid);
     // Steady state: no file read; keep an active process fresh in the LRU.
     if (previous?.session === session) {
-      putNewest(this.shown, pid, previous);
+      runInAction(() => putNewest(this.shown, pid, previous));
       return { kind: "known" };
     }
-    const start = this.startOf(recordDir, pid);
-    putNewest(this.shown, pid, { session, start });
-    evictedPast(this.shown, MAX_PROCESSES);
+    const start = recordDir === null ? null : this.startOf(recordDir, pid);
+    runInAction(() => {
+      putNewest(this.shown, pid, { session, start });
+      evictedPast(this.shown, MAX_PROCESSES);
+    });
     if (!isNewSession) return { kind: "known" };
     if (previous === undefined)
       return { kind: "fresh", why: "process-showed-none" };

@@ -429,9 +429,7 @@ export function checkRenderRequest(
   const recordDir =
     pid === undefined ? null : agent.processRecordDir(dataDir, clientHome());
   const processRecord: ProcessRecordSource =
-    pid === undefined || recordDir === null
-      ? { kind: "none" }
-      : { kind: "process", pid, recordDir };
+    pid === undefined ? { kind: "none" } : { kind: "process", pid, recordDir };
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {

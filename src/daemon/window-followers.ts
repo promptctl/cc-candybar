@@ -1,4 +1,4 @@
-import { compareStructural, observable, runInAction } from "mobx";
+import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { printedRows } from "../render/printed-statusline.js";
 import {
   clientKey,
@@ -16,8 +16,10 @@ import { logIssueChanges } from "./issue-log.js";
 import type {
   GeometryCommand,
   PanelGeometry,
+  PanelLayout,
   PanelPresence,
 } from "../bar-window/panel-protocol.js";
+import type { PrintedRows } from "../render/printed-statusline.js";
 import {
   paneIn,
   paneKey,
@@ -33,10 +35,17 @@ import {
 } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
+import {
+  panelLayout,
+  type BarSelection,
+  type Placed,
+} from "./bar-selection.js";
 
 // A pane that went with its server is a refusal like any other reason a
 // session has no pane, so the session's ⚠ names the real cause.
 export const WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
+
+const UNREAD = "Claude's tmux pane has not been read yet";
 
 export interface WindowDemand {
   readonly target: SessionPane;
@@ -57,7 +66,10 @@ interface Following {
   readonly issues: WindowIssues;
   readonly logPrinted: (entry: [LogLevel, string]) => void;
   preferred?: Client;
-  sent?: LayoutResult;
+  // Its last placement, and what its panel was last told.
+  placed: Placed;
+  clients?: readonly Client[];
+  layout?: PanelLayout;
   // A cached view can predate a split. Only the disappearance of a pane
   // we have actually seen closes it.
   source: "waiting" | "live" | "closed";
@@ -95,6 +107,7 @@ export class WindowFollowers {
     "measuring" | PanelPresence
   >();
   private readonly stopLogging: () => void;
+  private readonly stopShowing: () => void;
 
   constructor(
     private readonly log: DaemonLogger,
@@ -109,7 +122,19 @@ export class WindowFollowers {
       session: SessionId,
       command: GeometryCommand,
     ) => void,
+    // [LAW:single-enforcer] The one answer to which panel shows, and where.
+    private readonly selection: Pick<
+      BarSelection,
+      "place" | "forget" | "current"
+    >,
   ) {
+    this.stopShowing = reaction(
+      () => this.selection.current(),
+      () => {
+        for (const [session, follower] of this.active)
+          this.show(session, follower);
+      },
+    );
     this.stopLogging = logIssueChanges(
       log,
       "window",
@@ -163,7 +188,8 @@ export class WindowFollowers {
     // when the server hasn't moved since the previous attachment.
     follower.observations.clear();
     follower.preferred = undefined;
-    follower.sent = undefined;
+    follower.clients = undefined;
+    follower.layout = undefined;
     follower.issues.setSurface("");
     this.place(session, follower);
   }
@@ -190,9 +216,13 @@ export class WindowFollowers {
     this.place(session, follower);
   }
 
-  private publish(session: SessionId, follower: Following, next: LayoutResult) {
-    const before = follower.sent;
-    follower.sent = next;
+  private publish(
+    session: SessionId,
+    follower: Following,
+    next: LayoutResult,
+    printed: PrintedRows | null,
+    paneActive: boolean,
+  ) {
     follower.issues.setLayout(next.issue ?? "");
     const watching = new Set(next.clients.map(clientKey));
     for (const key of follower.observations.keys())
@@ -201,10 +231,36 @@ export class WindowFollowers {
     follower.preferred =
       next.selected ??
       (preferred && watching.has(clientKey(preferred)) ? preferred : undefined);
-    if (!compareStructural(before?.clients, next.clients))
+    const seen =
+      next.selected && follower.observations.get(clientKey(next.selected));
+    const placed: Placed = {
+      pane: follower.pane,
+      result: next,
+      printed,
+      paneActive,
+      keyboard: seen && "keyboard" in seen ? seen.keyboard : "unknown",
+    };
+    // The panel watches its clients before a layout names one of them.
+    if (!compareStructural(follower.clients, next.clients)) {
+      follower.clients = next.clients;
       this.configure(session, { kind: "clients", clients: next.clients });
-    if (!compareStructural(before?.layout, next.layout))
-      this.configure(session, next.layout);
+    }
+    follower.placed = placed;
+    this.selection.place(session, placed);
+    this.show(session, follower);
+  }
+
+  // [LAW:dataflow-not-control-flow] Every panel is told the layout the
+  // selection gives it, whichever of its placement or the answer moved.
+  private show(session: SessionId, follower: Following) {
+    const layout = panelLayout(
+      session,
+      follower.placed,
+      this.selection.current(),
+    );
+    if (compareStructural(follower.layout, layout)) return;
+    follower.layout = layout;
+    this.configure(session, layout);
   }
 
   private place(session: SessionId, follower: Following) {
@@ -212,17 +268,23 @@ export class WindowFollowers {
     const seen = sighting(this.servers.view(pane.socket), pane);
     // [LAW:types-are-the-program] An ordinary hidden state, or a failure the
     // bar shows; either way the panel hears why.
+    // Neither reads any rows or an active pane.
     const hide = (reason: string) =>
-      this.publish(session, follower, {
-        clients: [],
-        layout: hiddenBecause(reason),
-      });
+      this.publish(
+        session,
+        follower,
+        { clients: [], layout: hiddenBecause(reason) },
+        null,
+        false,
+      );
     const fail = (issue: string) =>
-      this.publish(session, follower, {
-        clients: [],
-        layout: hiddenBecause(issue),
-        issue,
-      });
+      this.publish(
+        session,
+        follower,
+        { clients: [], layout: hiddenBecause(issue), issue },
+        null,
+        false,
+      );
     if (seen.kind === "replaced") return fail(WINDOW_SERVER_REPLACED);
     if (follower.source === "closed") return fail("Claude's tmux pane closed");
     // Strips keep their geometry through observer loss. A native panel
@@ -240,19 +302,21 @@ export class WindowFollowers {
     const view = this.servers.panels(pane.socket);
     const place = this.servers.geometry(pane.socket)?.panes.get(pane.pane);
     if (view?.kind === "failed") return fail(view.reason);
-    if (view?.kind !== "ok" || !place)
-      return hide("Claude's tmux pane has not been read yet");
+    if (view?.kind !== "ok" || !place) return hide(UNREAD);
     const hasContent = (this.height.get(session)?.rows ?? 0) > 0;
+    const printed = hasContent ? printedRows(place.footer ?? "") : null;
     this.publish(
       session,
       follower,
       placePanel(
         view.value,
         place,
-        hasContent ? printedRows(place.footer ?? "") : null,
+        printed,
         follower.preferred,
         follower.observations,
       ),
+      printed,
+      place.active,
     );
   }
 
@@ -355,7 +419,16 @@ export class WindowFollowers {
             ),
           logPrinted: changeLogger(this.log),
           source: "waiting",
-          sent: prior?.sent,
+          // What placing it says before its pane is read, until it is.
+          placed: {
+            pane: next.pane,
+            result: { clients: [], layout: hiddenBecause(UNREAD) },
+            printed: null,
+            paneActive: false,
+            keyboard: "unknown",
+          },
+          clients: prior?.clients,
+          layout: prior?.layout,
         };
         this.active.set(session, follower);
         if (!this.presence.has(session))
@@ -391,12 +464,14 @@ export class WindowFollowers {
   private retire(session: SessionId) {
     this.present(session, undefined, "the window is retired");
     this.said.delete(session);
+    this.selection.forget(session);
     if (!this.active.delete(session)) return;
     this.configure(session, hiddenBecause("The window surface is retired"));
     this.configure(session, { kind: "clients", clients: [] });
   }
 
   close(): void {
+    this.stopShowing();
     this.stopLogging();
     this.declare(new Map());
   }

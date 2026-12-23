@@ -29,6 +29,11 @@ export interface Take {
   readonly heard: ReadTicket;
 }
 
+export interface Owner {
+  readonly pid: number;
+  readonly take: Take;
+}
+
 // [LAW:carrying-cost] The host does not see every process exit, so it keeps
 // the processes whose take changed most recently, as the instance registry
 // keeps the instances heard most recently.
@@ -43,8 +48,16 @@ export class StatuslineTakes {
     private readonly readAfter: (socket: string, why: string) => ReadTicket,
   ) {}
 
-  of(pid: number): Take | undefined {
-    return this.takes.get(pid);
+  // The process whose take is the newest to print in `pane`, and that take:
+  // whose rows the pane shows. A process that exited leaves its take behind,
+  // and the next process in the pane takes it over by taking an answer there.
+  owner(pane: TmuxHint): Owner | undefined {
+    const key = paneKey(pane);
+    let found: Owner | undefined;
+    // Insertion order is the order takes changed, so the last match is newest.
+    for (const [pid, take] of this.takes)
+      if (paneKey(take.pane) === key) found = { pid, take };
+    return found;
   }
 
   // [LAW:dataflow-not-control-flow] exception: the read is an effect, asked

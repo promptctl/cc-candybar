@@ -132,3 +132,21 @@ test("what the log says of a new session", () => {
     continuity: "process-id-reused",
   });
 });
+
+test("a process whose agent keeps no records is still known by the session it shows, and continues none", () => {
+  const { continuity, reads } = processes({});
+  const bare: ProcessRecordSource = {
+    kind: "process",
+    pid: 9,
+    recordDir: null,
+  };
+  expect(continuity.showing(9)).toBeUndefined();
+  expect(continuity.observe(A, bare, true)).toEqual(
+    fresh("process-showed-none"),
+  );
+  expect(continuity.observe(B, bare, true)).toEqual(
+    fresh("process-has-no-record"),
+  );
+  expect(continuity.showing(9)).toBe(B);
+  expect(reads).toEqual([]);
+});

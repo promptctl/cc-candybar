@@ -163,7 +163,7 @@ describe("a reported environment", () => {
     });
   });
 
-  test("non-Claude feeders do not produce a Claude Code process record source", () => {
+  test("a non-Claude feeder names its process but no Claude Code record directory", () => {
     const checked = check({ HOME: "home" }, {
       envKey: environmentKey({ HOME: "home" }),
       parentPid: 42,
@@ -178,7 +178,11 @@ describe("a reported environment", () => {
       },
     });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
-    expect(checked.processRecord).toEqual({ kind: "none" });
+    expect(checked.processRecord).toEqual({
+      kind: "process",
+      pid: 42,
+      recordDir: null,
+    });
   });
 
   // Both client runtimes report the environment, so this one reading is what
