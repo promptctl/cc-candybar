@@ -1,7 +1,7 @@
 import { projects } from "../../examples/plugins/service/projects.mjs";
 
-// A page for each new project that meets every one of its goals, written as
-// the small edit a visitor asks Qwen for.
+// A page for each project that meets every one of its goals, written as the
+// small edit a visitor asks Qwen for.
 const starter = (/** @type {string} */ id) => {
   const found = projects.find((project) => project.id === id);
   if (!found) throw new Error("No project " + id);
@@ -9,6 +9,7 @@ const starter = (/** @type {string} */ id) => {
 };
 
 export const solved = {
+  "box-office": starter("box-office").replace('href="/book"', 'href="/tickets"'),
   hatchery: starter("hatchery")
     .replace("--shell: #f4e9d8; --spots: #c9b79c;", "--shell: teal; --spots: gold;")
     .replace("<h1>Unnamed egg</h1>", "<h1>Pip</h1>")

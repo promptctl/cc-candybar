@@ -13,6 +13,7 @@ test("each project's checks judge the saved page, from its starter through parti
     const passing = (service) => service.results.filter((test) => test.passed).map((test) => test.name);
     const failing = (service) => service.results.filter((test) => !test.passed).map((test) => test.name);
 
+    assert.deepEqual(Object.keys(solved).sort(), projects.map((project) => project.id).sort(), "every project has a solved page");
     for (const id of Object.keys(solved)) {
       const project = byId[id];
       assert.ok(project.level && project.goal && project.brief && project.request, id + " explains itself");
@@ -33,17 +34,38 @@ test("each project's checks judge the saved page, from its starter through parti
 
     const firstStop = judge("ghost-line", byId["ghost-line"].home.replace("<li>Hollow Hill</li>\\n    <li>Fogmoor</li>\\n    <li>Wraith End</li>\\n    <li>Lantern Quay</li>", "<li>Lantern Quay</li>\\n    <li>Fogmoor</li>\\n    <li>Wraith End</li>\\n    <li>Hollow Hill</li>"));
     assert.deepEqual(failing(firstStop), ["Hollow Hill comes straight after Lantern Quay", "Last stop is Wraith End"]);
-    // A model that returns the document twice leaves two routes, and
-    // neither copy alone is the route the page shows.
-    const twice = judge("ghost-line", solved["ghost-line"] + solved["ghost-line"]);
-    assert.ok(failing(twice).includes("Route lists each of the four stops once"));
+    // Each clue holds only when every stop it names is on the route.
+    const noQuay = judge("ghost-line", solved["ghost-line"].replace("<li>Lantern Quay</li>", ""));
+    assert.deepEqual(failing(noQuay), ["Route lists each of the 4 stops once", "Train leaves from Lantern Quay", "Hollow Hill comes straight after Lantern Quay"]);
+    // The route is the first #route list, as the browser's getElementById finds it.
+    const second = judge("ghost-line", solved["ghost-line"].replace("</body>", '<ol id="route"><li>Fogmoor</li></ol></body>'));
+    assert.deepEqual(failing(second), []);
     const parked = judge("ghost-line", solved["ghost-line"].replace(/<details>[^]*<\\/details>/, ""));
     assert.deepEqual(failing(parked), ["Train can be dispatched"]);
 
     const echoed = judge("time-loop", solved["time-loop"].replace(/(<p id="ending-right">)[^<]*/, "$1Sunlight pours in. The loop breaks, and for the first time in years it is morning."));
     assert.deepEqual(failing(echoed), ["Right door has its own ending"]);
+    // A label that wraps its radio names it as well as one that points at it.
+    const wrapped = judge("time-loop", solved["time-loop"]
+      .replace('<input type="radio" name="door" id="left">\\n    <label for="left">Open the left door</label>', '<label><input type="radio" name="door" id="left"> Open the left door</label>'));
+    assert.deepEqual(failing(wrapped), []);
+    // Unnamed radios are each their own group, so a reader could tick both.
+    const unnamed = judge("time-loop", solved["time-loop"].replaceAll(' name="door"', ""));
+    assert.deepEqual(failing(unnamed), ["Reader chooses between the left and right doors"]);
     const outside = judge("time-loop", solved["time-loop"].replace('    <button type="reset">Replay the loop</button>\\n  </form>', "  </form>\\n  <button type=\\"reset\\">Replay the loop</button>"));
     assert.deepEqual(failing(outside), ["Reader can replay the loop"]);
+
+    // The shell's colour is the last one declared, a style attribute's
+    // over the stylesheet's, and a comment declares nothing.
+    const commented = judge("hatchery", solved.hatchery.replace("--spots: gold;", "--spots: gold; /* --shell: #f4e9d8; */"));
+    assert.deepEqual(failing(commented), []);
+    const restyled = judge("hatchery", byId.hatchery.home.replace('<body lang="en">', '<body lang="en" style="--shell: teal">'));
+    assert.ok(passing(restyled).includes("Shell has its own colour"));
+
+    // Box Office's link opens the box office only if the server serves it.
+    const booked = judge("box-office", solved["box-office"]);
+    assert.equal(booked.get("/tickets").status, 200);
+    assert.deepEqual(failing(judge("box-office", byId["box-office"].home)), ["Ticket link opens the box office", "GET /health returns 200"]);
 
     // Only a project's own pages are routes. Box Office keeps its box office.
     assert.equal(judge("hatchery", solved.hatchery).get("/tickets").status, 404);
@@ -51,5 +73,7 @@ test("each project's checks judge the saved page, from its starter through parti
     assert.equal(new Service(byId["box-office"], byId["box-office"].home, "").get("/tickets").status, 200);
 
     assert.throws(() => savedProject('{"project":"zoo"}'), /unknown project "zoo".*box-office, hatchery, ghost-line, time-loop/);
+    for (const broken of [undefined, "", "null", "{"])
+      assert.throws(() => savedProject(broken), /project.json must hold .*box-office, hatchery/, String(broken));
   `], { stdio: "pipe" });
 });

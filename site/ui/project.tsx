@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
-import { linksPosterStylesheet, route } from "../../examples/plugins/service/html.mjs";
+import { linksPosterStylesheet, origin, route } from "../../examples/plugins/service/html.mjs";
 import type { Project as Chosen } from "../../examples/plugins/service/projects.mjs";
 import type { Page, View } from "./session";
 import { Target } from "./inspect";
@@ -57,14 +57,15 @@ function Editor({ source, draft, previous }: Pick<View, "draft" | "source" | "pr
 }
 
 type Navigate = (path: string) => void;
-export function Address({ host, page, navigate }: { host: string; page: Page | null; navigate: Navigate }) {
+export function Address({ page, navigate }: { page: Page | null; navigate: Navigate }) {
   return (
     <div className="pane-heading">
       <button onClick={() => navigate("/")} aria-label="Homepage" disabled={!page}>
         ⌂
       </button>
       <b>
-        {host}.local{page?.path ?? "/"}
+        {new URL(origin).host}
+        {page?.path ?? "/"}
       </b>
       <span>{page ? page.status : "Offline"}</span>
       <button onClick={() => navigate(page?.path ?? "/")} aria-label="Reload page" disabled={!page}>
@@ -75,7 +76,7 @@ export function Address({ host, page, navigate }: { host: string; page: Page | n
 }
 
 interface Browser {
-  project: Pick<Chosen, "id" | "title">;
+  project: Pick<Chosen, "title">;
   home: boolean;
   navigate: Navigate;
   leave: () => void;
@@ -128,7 +129,7 @@ function Preview({ project, home, page, styles, navigate, leave }: Browser & { p
   }, [page, styles]);
   return (
     <Target area="preview" className="site-preview">
-      {!home && <Address host={project.id} page={page} navigate={navigate} />}
+      {!home && <Address page={page} navigate={navigate} />}
       {page ? (
         <iframe
           ref={iframe}

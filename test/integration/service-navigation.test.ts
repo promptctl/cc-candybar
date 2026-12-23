@@ -7,7 +7,7 @@ test("service navigation preserves locations while responses use the pathname", 
     import { route, Service } from "./examples/plugins/service/app.mjs";
     import { parsePage } from "./examples/plugins/service/html.mjs";
     import { projects } from "./examples/plugins/service/projects.mjs";
-    const [boxOffice] = projects;
+    const boxOffice = projects.find((project) => project.id === "box-office");
 
     for (const href of ["poster.css", "./poster.css", "/poster.css", "poster.css?v=1"]) {
       const page = '<!doctype html><link rel=" STYLESHEET " href="' + href + '"><body>ok</body>';
@@ -18,6 +18,13 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="//afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="/\t/afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="poster.css"><body>unfinished'), /complete HTML page/);
+    // A second document merges into the first body, so it is refused. The
+    // same text inside a comment, a script or an attribute is not a doctype.
+    const whole = '<!doctype html><link rel="stylesheet" href="poster.css"><body><h1>a</h1></body></html>\\n';
+    assert.throws(() => parsePage(whole + whole), /more than one HTML document/);
+    assert.throws(() => parsePage(whole.replace("</html>\\n", "") + "<!DOCTYPE html><p>b</p>"), /more than one HTML document/);
+    for (const quoted of ["<!-- <!doctype html> -->", "<script>'<!doctype html>'</script>", '<p title="<!doctype html>">x</p>'])
+      assert.equal(parsePage(whole.replace("<h1>", quoted + "<h1>")).source, whole.replace("<h1>", quoted + "<h1>"), quoted);
 
     const location = route("./tickets?seat=4#pay");
     assert.equal(location, "/tickets?seat=4#pay");

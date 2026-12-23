@@ -1,11 +1,12 @@
 import { pathname, route } from "./html.mjs";
 
 /**
- * One element of a parsed page, with the text it shows and its ancestors,
- * each named by its tag and, when it has one, by "#" and its id.
- * @typedef {{ tag: string, attrs: Record<string, string>, text: string, inside: string[] }} Element
- * @typedef {{ elements: Element[], styles: string }} Page
+ * @typedef {import("./html.mjs").Element} Element
+ * @typedef {import("./html.mjs").Page} Page
  * @typedef {{ name: string, passed: boolean }} Check
+ * What the server logs at boot, and so what /health reports, is apart from
+ * how far the page is toward the project's goal: an unfinished creature is
+ * not a degraded server.
  * @typedef {{ warnings: string[], errors: string[], checks: Check[] }} Review
  */
 
@@ -30,11 +31,12 @@ import { pathname, route } from "./html.mjs";
  * }} Project
  */
 
+// The element an id names, as the browser's getElementById finds it: the
+// first in document order.
 const byId = (/** @type {Page} */ page, /** @type {string} */ id) =>
-  page.elements.filter((element) => element.attrs.id === id);
-// A page that repeats an element, such as one Qwen returned twice, has no
-// single one to judge.
-const sole = (/** @type {Element[]} */ found) => (found.length === 1 ? found[0] : undefined);
+  page.elements.find((element) => element.attrs.id === id);
+const within = (/** @type {Element} */ element, /** @type {string} */ tag) =>
+  element.ancestors.some((ancestor) => ancestor.tag === tag);
 
 /** @type {Project} */
 const boxOffice = {
@@ -95,17 +97,20 @@ a:hover { background: #532b5b; }
       links.find((a) => /tickets?/i.test(a.text)) ??
       (links.length === 1 ? links[0] : undefined);
     const href = ticket?.attrs.href && route(ticket.attrs.href);
+    // [LAW:one-source-of-truth] The box office is the page this project
+    // serves, so the link opens it only if the server has it.
+    const opens = !!href && Object.hasOwn(boxOffice.pages, pathname(href));
     const warnings = [];
     const errors = [];
     if (!heading) warnings.push("Missing event heading");
     if (!href) errors.push("Missing ticket link");
-    else if (pathname(href) !== "/tickets") warnings.push("Ticket link points to an unavailable page (" + href + ")");
+    else if (!opens) warnings.push("Ticket link points to an unavailable page (" + href + ")");
     return {
       warnings,
       errors,
       checks: [
         { name: "Homepage names the event", passed: heading },
-        { name: "Ticket link opens the box office", passed: !!href && pathname(href) === "/tickets" },
+        { name: "Ticket link opens the box office", passed: opens },
       ],
     };
   },
@@ -172,9 +177,11 @@ details[open] summary {
 `,
   pages: {},
   review(page) {
-    const name = sole(page.elements.filter((element) => element.tag === "h1"))?.text;
-    const declared = [...page.styles.matchAll(/--shell\s*:\s*([^;}]+)/g)].at(-1)?.[1]?.trim();
-    const creature = sole(byId(page, "creature"));
+    const name = page.elements.find((element) => element.tag === "h1")?.text;
+    // The last --shell declared wins, and the page lists style attributes last.
+    const declarations = page.styles.replace(/\/\*[^]*?\*\//g, "").matchAll(/--shell\s*:\s*([^;}]+)/g);
+    const declared = [...declarations].at(-1)?.[1]?.trim();
+    const creature = byId(page, "creature");
     return {
       warnings: [],
       errors: [],
@@ -183,14 +190,18 @@ details[open] summary {
         { name: "Shell has its own colour", passed: !!declared && declared.toLowerCase() !== shell },
         {
           name: "Hatching the egg reveals the creature",
-          passed: !!creature?.text && creature.inside.includes("details"),
+          passed: !!creature?.text && within(creature, "details"),
         },
       ],
     };
   },
 };
 
-const stops = ["Lantern Quay", "Hollow Hill", "Fogmoor", "Wraith End"];
+// [LAW:one-source-of-truth] The route the clues give, in order. The clues,
+// the drafted request and every check derive from it.
+const stops = /** @type {const} */ (["Lantern Quay", "Hollow Hill", "Fogmoor", "Wraith End"]);
+const [first, second] = stops;
+const last = stops.at(-1);
 /** @type {Project} */
 const ghostLine = {
   id: "ghost-line",
@@ -198,8 +209,9 @@ const ghostLine = {
   level: "Medium",
   goal: "Put the four stops of a midnight train in the order the clues give, then dispatch it.",
   brief: "The midnight train can’t leave until its route is right.\nOrder the stops in #route to match every clue.",
-  request:
-    "Edit index.html: change the route list so its stops are, in order, Lantern Quay, Hollow Hill, Fogmoor, Wraith End. Then run the tests.",
+  // Small models miss the clues, so the draft names the order. A visitor
+  // who wants the puzzle clears it and asks Qwen to follow the clues.
+  request: `Edit index.html: change the route list so its stops are, in order, ${stops.join(", ")}. Then run the tests.`,
   act: "Dispatch the train",
   hint: "Read the clues, check the route against them, then open Tests in Candybar to see which clues the route breaks.",
   home: `<!doctype html>
@@ -209,15 +221,12 @@ const ghostLine = {
   <small>Midnight timetable</small>
   <h1>Ghost Line</h1>
   <ul class="clues">
-    <li>The train leaves from Lantern Quay.</li>
-    <li>Hollow Hill comes straight after Lantern Quay.</li>
-    <li>The last stop is Wraith End.</li>
+    <li>The train leaves from ${first}.</li>
+    <li>${second} comes straight after ${first}.</li>
+    <li>The last stop is ${last}.</li>
   </ul>
   <ol id="route">
-    <li>Hollow Hill</li>
-    <li>Fogmoor</li>
-    <li>Wraith End</li>
-    <li>Lantern Quay</li>
+${[...stops.slice(1), first].map((stop) => `    <li>${stop}</li>`).join("\n")}
   </ol>
   <details>
     <summary>Dispatch the train</summary>
@@ -244,29 +253,25 @@ details p { font-size: clamp(16px, 4vw, 28px); animation: depart 3s ease-in forw
 `,
   pages: {},
   review(page) {
-    // A second route list, such as a duplicated document, adds its stops
-    // here too, so the route no longer lists each stop once.
-    const route = page.elements
-      .filter((element) => element.tag === "li" && element.inside.includes("#route"))
+    const list = byId(page, "route");
+    const shown = page.elements
+      .filter((element) => element.tag === "li" && !!list && element.ancestors.includes(list))
       .map((element) => element.text);
-    const at = (/** @type {string} */ stop) => route.indexOf(stop);
+    const after = shown.indexOf(first);
     return {
       warnings: [],
       errors: [],
       checks: [
         {
-          name: "Route lists each of the four stops once",
-          passed: route.length === stops.length && stops.every((stop) => route.includes(stop)),
+          name: `Route lists each of the ${stops.length} stops once`,
+          passed: shown.length === stops.length && stops.every((stop) => shown.includes(stop)),
         },
-        { name: "Train leaves from Lantern Quay", passed: route[0] === "Lantern Quay" },
-        {
-          name: "Hollow Hill comes straight after Lantern Quay",
-          passed: at("Hollow Hill") >= 0 && at("Hollow Hill") === at("Lantern Quay") + 1,
-        },
-        { name: "Last stop is Wraith End", passed: route.length > 0 && route.at(-1) === "Wraith End" },
+        { name: `Train leaves from ${first}`, passed: shown[0] === first },
+        { name: `${second} comes straight after ${first}`, passed: after >= 0 && shown[after + 1] === second },
+        { name: `Last stop is ${last}`, passed: shown.at(-1) === last },
         {
           name: "Train can be dispatched",
-          passed: page.elements.some((element) => element.tag === "summary" && element.inside.includes("details") && !!element.text),
+          passed: page.elements.some((element) => element.tag === "summary" && within(element, "details") && !!element.text),
         },
       ],
     };
@@ -325,15 +330,24 @@ button[type="reset"], input[type="reset"] { margin-top: .6em; padding: .6em 1.2e
 `,
   pages: {},
   review(page) {
-    const radios = page.elements.filter((element) => element.tag === "input" && element.attrs.type === "radio");
-    const labelled = (/** @type {string} */ id) =>
-      radios.some((radio) => radio.attrs.id === id) &&
-      page.elements.some((element) => element.tag === "label" && element.attrs.for === id && !!element.text);
-    const left = sole(byId(page, "ending-left"))?.text;
-    const right = sole(byId(page, "ending-right"))?.text;
+    // A door is a radio a reader can pick by its label: one that names it
+    // with for= or one that wraps it.
+    const door = (/** @type {string} */ id) => {
+      const radio = byId(page, id);
+      const labelled =
+        page.elements.some((element) => element.tag === "label" && element.attrs.for === id && !!element.text) ||
+        !!radio?.ancestors.some((ancestor) => ancestor.tag === "label" && !!ancestor.text);
+      return radio?.tag === "input" && radio.attrs.type === "radio" && labelled ? radio : undefined;
+    };
+    const [leftDoor, rightDoor] = [door("left"), door("right")];
+    // Radios share a group only by a name both carry. Unnamed, each is
+    // its own group and a reader could tick both doors.
+    const oneChoice = !!leftDoor?.attrs.name && leftDoor.attrs.name === rightDoor?.attrs.name;
+    const left = byId(page, "ending-left")?.text;
+    const right = byId(page, "ending-right")?.text;
     const replay = page.elements.some(
       (element) =>
-        element.inside.includes("form") &&
+        within(element, "form") &&
         element.attrs.type === "reset" &&
         (element.tag === "button" || element.tag === "input"),
     );
@@ -341,10 +355,7 @@ button[type="reset"], input[type="reset"] { margin-top: .6em; padding: .6em 1.2e
       warnings: [],
       errors: [],
       checks: [
-        {
-          name: "Reader chooses between the left and right doors",
-          passed: labelled("left") && labelled("right") && new Set(radios.map((radio) => radio.attrs.name)).size === 1,
-        },
+        { name: "Reader chooses between the left and right doors", passed: oneChoice },
         { name: "Left door has an ending", passed: !!left },
         { name: "Right door has its own ending", passed: !!right && right !== left },
         { name: "Reader can replay the loop", passed: replay },
@@ -354,9 +365,11 @@ button[type="reset"], input[type="reset"] { margin-top: .6em; padding: .6em 1.2e
 };
 
 // [LAW:one-source-of-truth] The picker, the browser workspace and the
-// downloaded kit read the same definitions. Box Office stays first and
-// is the default saved project.
+// downloaded kit read the same definitions.
 export const projects = [boxOffice, hatchery, ghostLine, timeLoop];
+// The project the picker opens on. The site's build writes its starter as
+// the service plugin's saved files.
+export const defaultProject = boxOffice;
 
 /**
  * The saved files that start a project: its page, its stylesheet and the
@@ -369,11 +382,19 @@ export const starter = (chosen) => ({
   "project.json": JSON.stringify({ project: chosen.id }) + "\n",
 });
 
-/** @param {string} saved the text of a saved project.json */
+// [LAW:parse-dont-validate] The saved project.json becomes a Project, or
+// fails naming the file and the projects it may name.
+/** @param {string | undefined} saved the text of a saved project.json */
 export function savedProject(saved) {
-  const id = JSON.parse(saved).project;
+  const ids = projects.map((project) => project.id).join(", ");
+  /** @type {unknown} */
+  let id;
+  try {
+    id = JSON.parse(saved ?? "").project;
+  } catch (cause) {
+    throw new Error('project.json must hold {"project": id} with one of ' + ids + ".", { cause });
+  }
   const found = projects.find((candidate) => candidate.id === id);
-  if (!found)
-    throw new Error("project.json names unknown project " + JSON.stringify(id) + ". Use one of " + projects.map((p) => p.id).join(", ") + ".");
+  if (!found) throw new Error("project.json names unknown project " + JSON.stringify(id) + ". Use one of " + ids + ".");
   return found;
 }

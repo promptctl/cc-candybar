@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { projects, starter, type Project as Chosen } from "../../examples/plugins/service/projects.mjs";
+import { defaultProject, projects, starter, type Project as Chosen } from "../../examples/plugins/service/projects.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { qwenModels, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
@@ -45,7 +45,7 @@ export function Qwen({
   const [folded, fold] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const [model, selectModel] = useState<QwenModel>(qwenModels[0]);
-  const [project, chooseProject] = useState<Chosen>(projects[0]!);
+  const [project, chooseProject] = useState<Chosen>(defaultProject);
   // [LAW:one-source-of-truth] The chosen project's starter files replace the
   // saved page, stylesheet and project.json. The session reads only these.
   const workspace = useMemo(() => ({ ...files, ...starter(project) }), [files, project]);
@@ -257,7 +257,7 @@ export function Qwen({
             </Target>
           </div>
           {site.home && view ? (
-            <Address host={project.id} page={view.page} navigate={navigate} />
+            <Address page={view.page} navigate={navigate} />
           ) : (
             <>
               {launched && playback}

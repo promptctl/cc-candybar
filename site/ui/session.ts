@@ -65,10 +65,11 @@ export interface View {
 
 // [LAW:no-ambient-temporal-coupling] Publish startup before the first render,
 // even if the terminal bundle has not arrived yet.
-// [LAW:one-source-of-truth] The saved project.json names the project, so
-// every launch, restart and undo judges the page by that project's checks.
+// [LAW:one-source-of-truth] The saved project.json names the project whose
+// checks judge each launch and undo, as it does in the downloaded kit. A
+// restart keeps the running service's project.
 function launch(guide: Guide, files: Files, html = files["index.html"]!) {
-  const service = new Service(savedProject(files["project.json"]!), html, files["poster.css"]!);
+  const service = new Service(savedProject(files["project.json"]), html, files["poster.css"]!);
   guide.installPlugin("service", {
     ...files,
     "index.html": html,
@@ -462,8 +463,8 @@ export function openSession(
       unbind = guide.bindActions(actions);
       const { title, brief, request } = service.app.project;
       console.write("INBOX · " + title, "heading");
-      const ticket = "“" + brief + "”";
-      console.write(ticket.length <= console.columns ? ticket.replaceAll("\n", " ") : ticket);
+      const quoted = "“" + brief + "”";
+      console.write(quoted.length <= console.columns ? quoted.replaceAll("\n", " ") : quoted);
       console.write("Edit the request below or write your own. Type /help.", "note");
       console.begin(request);
     },

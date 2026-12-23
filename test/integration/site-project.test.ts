@@ -934,23 +934,21 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
     import { createInterface } from "node:readline";
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { projects, starter } = await import("./examples/plugins/service/projects.mjs");
+    const { Service } = await import("./examples/plugins/service/app.mjs");
     const { solved } = await import("./test/helpers/solved-projects.mjs");
     const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen,"qwen");
-    // [LAW:one-source-of-truth] The kit as shipped is Box Office's starter.
     const shipped=examples.plugins.service;
-    assert.deepEqual(starter(projects[0]),{
-      "index.html":shipped["index.html"],"poster.css":shipped["poster.css"],"project.json":shipped["project.json"],
-    });
     const action=async(label)=>{
       const frame=await until(label);
       const link=frame.lines.flat().find(c=>c.link?.label.includes(label))?.link;
       assert.ok(link,"Expected action "+label+" on "+text(frame));
       assert.equal(await guide.activate(link.url),null);
     };
-    for (const project of projects.filter(p=>p.id in solved)) {
-      const checks=project.review({elements:[],styles:""}).checks.map(check=>check.name);
+    assert.deepEqual(Object.keys(solved).sort(),projects.map(p=>p.id).sort(),"every project has a solved page");
+    for (const project of projects) {
+      const checks=new Service(project,project.home,project.styles).app.checks.map(check=>check.name);
       const files={...shipped,...starter(project)};
       const answers=[${changePlan},"EDIT","CHAT"];
       const asked=[];
@@ -989,7 +987,7 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       assert.ok(checks.some(name=>output.at(-1).includes("FAIL  "+name)),output.at(-1));
       await action("Server running");
       await action("Restart");
-      assert.equal(output.at(-1),"INFO  Listening · /  /poster.css  /health");
+      assert.equal(output.at(-1),new Service(project,project.home,project.styles).app.logs.join("\\n"));
       await action("Tests ·");
       await action("Run tests");
       for (const name of checks) assert.match(output.at(-1),new RegExp("(PASS|FAIL)  "+name));
@@ -1006,16 +1004,18 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       for (const [path, bytes] of Object.entries(kit))
         if (path.startsWith(prefix)) writeFileSync(join(cwd,path.slice(prefix.length)),bytes);
       const child=spawn(process.execPath,["serve.mjs"],{cwd,stdio:["ignore","pipe","inherit"]});
+      const closed=once(child,"close");
       try {
-        const report=[];
+        // The supervisor prints its whole report in one write once it is
+        // up. Stopping it then ends its output, and so this read.
+        const output=[];
         for await (const line of createInterface({input:child.stdout})) {
-          report.push(line);
-          if (report.filter(entry=>/^(PASS|FAIL)  /.test(entry)).length===checks.length+2) break;
+          output.push(line);
+          if (/^(PASS|FAIL)  /.test(line)) child.kill();
         }
-        for (const name of checks) assert.ok(report.some(line=>line.endsWith("  "+name)),name+" in "+report.join("\\n"));
-        assert.ok(!report.some(line=>/ticket/i.test(line)),report.join("\\n"));
+        const report=output.filter(line=>/^(PASS|FAIL)  /.test(line)).join("\\n");
+        assert.equal(report,new Service(project,view.source,project.styles).report(),output.join("\\n"));
       } finally {
-        const closed=once(child,"close");
         child.kill();
         await closed;
         rmSync(cwd,{recursive:true,force:true});

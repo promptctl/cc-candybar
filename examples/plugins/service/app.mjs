@@ -1,79 +1,55 @@
-import { parse, pathname, posterStylesheet as css, route } from "./html.mjs";
+import { pathname, posterStylesheet as css, readPage, route } from "./html.mjs";
 export { route };
 
 const home = "/";
 const health = "/health";
 
-/** @typedef {import("./projects.mjs").Project} Project @typedef {import("./projects.mjs").Page} Page */
+/** @typedef {import("./projects.mjs").Project} Project */
 
+/** @param {Project} project @param {string} title @param {string} message */
 const page = (project, title, message) =>
   "<!doctype html><title>" +
   title +
   '</title><link rel="stylesheet" href="' +
   css +
   '"><main><small>' +
-  project +
+  project.title +
   "</small><h1>" +
   title +
   "</h1><p>" +
   message +
   '</p><a href="/">← Home</a></main>';
 
-// [LAW:parse-dont-validate] Parse the served document once into the
-// elements a project's review reads. Script, style and template content is
-// never shown, so it is no element's text; style text is the page's styles.
-/** @param {string} html @returns {Page} */
-function read(html) {
-  /** @type {Page["elements"]} */
-  const elements = [];
-  let styles = "";
-  /** @returns {string} */
-  function visit(node, inside) {
-    if (node.nodeName === "#text") return node.value;
-    if (!node.childNodes) return "";
-    if (node.tagName === "style") styles += node.childNodes.map((child) => child.value ?? "").join("");
-    if (["script", "style", "template"].includes(node.tagName)) return "";
-    const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]));
-    const here = node.tagName ? [...inside, node.tagName, ...(attrs.id ? ["#" + attrs.id] : [])] : inside;
-    const element = node.tagName ? { tag: node.tagName, attrs, text: "", inside } : undefined;
-    if (element) elements.push(element);
-    const text = node.childNodes.map((child) => visit(child, here)).join("").replace(/\s+/g, " ").trim();
-    if (element) element.text = text;
-    return text;
-  }
-  visit(parse(html, { scriptingEnabled: false }), []);
-  return { elements, styles };
-}
-
 /** @param {Project} project @param {string} html @param {string} styles */
 export function start(project, html, styles, failure = "") {
-  const review = project.review(read(html));
-  const errors = html.trim() ? [...review.errors] : ["Empty homepage"];
+  const review = project.review(readPage(html));
+  // [LAW:dataflow-not-control-flow] An empty homepage is one more startup
+  // error beside the project's own.
+  const errors = [...(html.trim() ? [] : ["Empty homepage"]), ...review.errors, ...(failure ? [failure] : [])];
   const { warnings, checks } = review;
-  if (failure) errors.push(failure);
-  // [LAW:one-source-of-truth] Both the in-tab host and Node serve these
-  // routes: the page, its stylesheet, the project's own pages and /health.
-  const routes = [home, css, ...Object.keys(project.pages), health];
+  const ok = warnings.length === 0 && errors.length === 0;
+  // [LAW:one-source-of-truth] The one route table: get() serves from it and
+  // the Server control lists it, in the preview and in Node alike.
+  /** @type {Map<string, () => { status: number, body: string }>} */
+  const served = new Map([
+    [home, () => ({ status: 200, body: html })],
+    [css, () => ({ status: 200, body: styles })],
+    ...Object.entries(project.pages).map(([path, own]) =>
+      /** @type {const} */ ([path, () => ({ status: 200, body: page(project, own.title, own.message) })])),
+    [health, () => ({
+      status: ok ? 200 : 503,
+      body: JSON.stringify({ status: ok ? "ready" : "degraded", warnings, errors }),
+    })],
+  ]);
+  const routes = [...served.keys()];
   const logs = [
     ...warnings.map((line) => "WARN  " + line),
     ...errors.map((line) => "ERROR " + line),
     errors.length ? "INFO  Startup aborted" : "INFO  Listening · " + routes.join("  "),
   ];
-  function get(location) {
-    const path = pathname(location);
-    if (path === home) return { status: 200, body: html };
-    if (path === css) return { status: 200, body: styles };
-    const own = Object.hasOwn(project.pages, path) ? project.pages[path] : undefined;
-    if (own) return { status: 200, body: page(project.title, own.title, own.message) };
-    if (path === health) {
-      const ok = warnings.length === 0 && errors.length === 0;
-      return {
-        status: ok ? 200 : 503,
-        body: JSON.stringify({ status: ok ? "ready" : "degraded", warnings, errors }),
-      };
-    }
-    return { status: 404, body: page(project.title, "404", "That page doesn’t exist.") };
-  }
+  /** @param {string} location */
+  const get = (location) =>
+    (served.get(pathname(location)) ?? (() => ({ status: 404, body: page(project, "404", "That page doesn’t exist.") })))();
   return { project, html, styles, routes, checks, logs, errors, warnings, get };
 }
 
