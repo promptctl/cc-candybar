@@ -23,18 +23,20 @@ private func rendererSocket(_ path: String) throws -> FileHandle {
 private final class RelatedPanel {
     let source: WindowAttachPanel
     let placement: WindowPanel
+    private let display: PanelDisplay
     var web: WKWebView? { placement.web }
     var failed = false
     var ready = false
     var returning: UUID?
-    init(_ source: WindowAttachPanel, placement: WindowPanel) {
+    init(_ source: WindowAttachPanel, placement: WindowPanel, display: PanelDisplay) {
         self.source = source
         self.placement = placement
+        self.display = display
     }
     func leave() {
         ready = false
         returning = nil
-        placement.removeDocument()
+        display.remove(placement)
     }
     func close() {
         leave()
@@ -71,7 +73,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         // repeat of an older one.
         let placement = panel.placement
         guard let frame else {
-            display.directPanelTestHide(placement)
+            display.release(placement)
             placement.state(.hidden("Test terminal hidden"))
             return done(true)
         }
@@ -83,23 +85,11 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         })
     }
 
-    private func directPanelTestSession(_ placement: WindowPanel?) -> Any {
-        panels.values.first { $0.placement === placement }?.source.session ?? NSNull()
-    }
-    // The display as a person would meet it: which window, where, whose
-    // document fills it, and whether it takes a click.
+    // The display as a person would meet it, and which session holds it.
     var directPanelTestWindow: [String: Any] {
-        let panel = display.panel
-        let content = panels.values.first { $0.web != nil && $0.web === panel.contentView }
-        return [
-            "identity": display.directPanelTestIdentity,
-            "holder": directPanelTestSession(display.directPanelTestHolder),
-            "content": content?.source.session ?? NSNull(),
-            "frame": [panel.frame.minX, panel.frame.minY, panel.frame.width, panel.frame.height],
-            "contentSize": [panel.contentView?.frame.width ?? 0, panel.contentView?.frame.height ?? 0],
-            "visible": panel.isVisible,
-            "acceptsInput": !panel.ignoresMouseEvents,
-        ]
+        let holder = display.directPanelTestHolder
+        let session = panels.values.first { $0.placement === holder }?.source.session
+        return display.directPanelTestFacts.merging(["holder": session ?? NSNull()]) { $1 }
     }
     func directPanelTestHit(_ screen: NSPoint) -> [String: Any]? {
         guard let (web, point) = display.directPanelTestHit(screen),
@@ -152,8 +142,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     func webView(_ view: WKWebView, createWebViewWith config: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard view === web, let (panel, token) = opening, panel.returning == token,
-              panel.web == nil, action.request.url?.absoluteString == "about:blank", action.targetFrame == nil,
-              let child = panel.placement.install(config) else { return nil }
+              panel.web == nil, action.request.url?.absoluteString == "about:blank", action.targetFrame == nil else { return nil }
+        let child = display.install(config, for: panel.placement)
         child.navigationDelegate = self
         // WebKit has identified this child. Its fonts and the renderer's
         // answer can load independently of the next window.open.
@@ -171,7 +161,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             self?.deliver(.panelMetrics(WindowPanelMetrics(generation: source.generation, attachment: source.attachment, session: source.session, metrics: value)),
                           onError: { self?.lost(source, $0) }, fitted)
         })
-        return RelatedPanel(source, placement: placement)
+        return RelatedPanel(source, placement: placement, display: display)
     }
 
     private func presence(_ source: WindowAttachPanel, _ report: PanelPresence) {
@@ -192,10 +182,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             openNext()
         case .ready:
             guard let child = panel.web else { return }
-            deliver(message(.ready), onError: { self.lost(source, $0) }) {
-                guard panel.web === child else { return }
-                panel.placement.acceptsInput(child)
-            }
+            deliver(message(.ready), onError: { self.lost(source, $0) }) { self.display.acceptsInput(child) }
             panel.ready = true
         case .obscured, .hidden, .unavailable:
             panel.leave()

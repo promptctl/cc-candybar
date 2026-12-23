@@ -20,14 +20,14 @@ export type ProbeRequest = { id: string } & (
   | { operation: "hit"; x: number; y: number }
 );
 
-// The one display as the person meets it: which window, where, whose document
-// fills it and whether it takes a click. A test window is never on screen.
+// The one display as the person meets it: which window, which session holds
+// it, where it is, the size of the document filling it, if one does, and
+// whether it takes a click. A test window is never on screen.
 export interface ProbeWindow {
   identity: string;
   holder: string | null;
-  content: string | null;
-  frame: [number, number, number, number];
-  contentSize: [number, number];
+  frame: ProbeFrame;
+  document: { width: number; height: number } | null;
   visible: boolean;
   acceptsInput: boolean;
 }

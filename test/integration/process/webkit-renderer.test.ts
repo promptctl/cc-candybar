@@ -272,13 +272,11 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         expect(await panelWindow()).toMatchObject({
           identity,
           holder,
-          content: holder,
           visible: false,
-          // The holder's document fills the whole window.
-          ...(frame && {
-            frame: [frame.x, frame.y, frame.width, frame.height],
-            contentSize: [frame.width, frame.height],
-          }),
+          // The holder's document fills the whole window. Nobody's fills it
+          // while nobody holds it.
+          document: frame ? { width: frame.width, height: frame.height } : null,
+          ...(frame && { frame }),
         });
         expect(
           await owner(
@@ -359,7 +357,9 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
 
       // The switch to B comes with no terminal request between the visits.
       // B's bar is drawn once, at the top of B's rows, in the same window.
+      // The host's layout for B can arrive before its hide for A.
       await show(b, OTHER);
+      await hide(a);
       await display(b, OTHER);
       expect(await children()).toEqual([b]);
       expect(
@@ -458,6 +458,8 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       // A press from A's first visit, held past B's visit and A's return,
       // takes no effect when its answer finally comes. A press in A's second
       // visit, sent after the release, is the barrier it would have preceded.
+      // The host's hide for B can arrive before its layout for A.
+      await hide(b);
       await show(a, PANEL);
       await owner(a, "return panelWork.holdPress()");
       await probe(a, press(choose));
@@ -466,7 +468,9 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         "the first visit's press to be held",
       );
       await show(b, OTHER);
+      await hide(a);
       await display(b, OTHER);
+      await hide(b);
       await show(a, PANEL);
       await display(a, PANEL);
       await owner(a, "return panelWork.releasePress()");

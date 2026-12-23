@@ -67,10 +67,11 @@ private final class WatchedViewer {
     var announced: WindowAvailability?
 }
 
-final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-    private let display: PanelDisplay
+final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler, DisplayClaimant {
+    private let surface: BarSurface
     private let page: URL?
-    private(set) var web: WKWebView?
+    // [LAW:one-source-of-truth] The window says which document fills it.
+    var web: WKWebView? { surface.document(for: self) }
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
@@ -97,8 +98,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         guard lock >= 0 else { throw LocationFailure("Cannot own session window: \(String(cString: strerror(errno)))") }
         configuration.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: .zero, configuration: configuration)
-        self.web = web
-        display = PanelDisplay(standalone: web)
+        surface = PanelWindow(page: web)
         // [LAW:types-are-the-program] The standalone page draws every frame.
         // Only the latest return can still be waiting for its first picture.
         enum FirstFrame { case awaited(() -> Void), presented }
@@ -130,37 +130,18 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     // A placement can follow its terminal for its whole life without ever
-    // needing a document. A returning placement installs its own content in
-    // the renderer's one display, which it shares with every other session.
+    // needing a document. A returning placement's document fills the
+    // renderer's one display, which it shares with every other session.
     init(display: PanelDisplay, observeTerminal: @escaping ObserveTerminal,
          availability: @escaping (WindowAvailability) -> Void, presence: @escaping (PanelPresence) -> Void,
          metrics: @escaping PanelFit.Send) {
-        self.display = display
+        surface = display
         self.page = nil
         self.observeTerminal = observeTerminal
         self.availability = availability
         self.presence = presence
         super.init()
         fit = PanelFit(metrics)
-    }
-
-    func install(_ configuration: WKWebViewConfiguration) -> WKWebView? {
-        let child = display.install(configuration, for: self)
-        web = child
-        return child
-    }
-
-    func acceptsInput(_ child: WKWebView) { display.acceptsInput(child) }
-
-    func removeDocument() {
-        if let web { display.remove(web) }
-        web = nil
-    }
-
-    // Another session's ask took the display, and its document with it.
-    func displaced() {
-        web = nil
-        state(.hidden(PanelDisplay.heldElsewhere))
     }
 
     func realign() { align() }
@@ -174,7 +155,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     // The display outlives every placement, so a retiring one only lets go.
     func retire() {
         loaded = false
-        display.release(self)
+        surface.release(self)
         viewers.removeAll()
     }
 
@@ -210,7 +191,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     private func fail(_ reason: String) {
-        display.panel.orderOut(nil)
+        surface.release(self)
         presence(.unavailable(reason))
         exit(EXIT_FAILURE)
     }
@@ -224,7 +205,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func align() {
         func hide(_ report: PanelPresence) {
-            display.release(self)
+            surface.release(self)
             state(report)
         }
         guard loaded else { return }
@@ -247,8 +228,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             // so a half-point inset never leaves a strip of ANSI showing.
             let native = frame.flipped(within: primary.frame).integral
             // Placement may move while WebKit fits the first picture.
-            display.place(self, frame: native, terminal: id, area: native.flipped(within: primary.frame), cell: cell,
-                          fit: fit) { [weak self] in self?.align() }
+            surface.place(self, frame: native, terminal: id, area: native.flipped(within: primary.frame), cell: cell, fit: fit)
         }
     }
 

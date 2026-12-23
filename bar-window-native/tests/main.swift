@@ -56,19 +56,22 @@ for invalid in [
 // arrive in either order when the answer moves between them. Both orders leave
 // the newcomer holding the display and displace the old holder at most once.
 do {
-    final class Claimant {}
+    final class Claimant: DisplayClaimant {
+        func state(_ report: PanelPresence) {}
+        func realign() {}
+    }
     let a = Claimant(), b = Claimant()
-    var hiddenFirst = DisplayClaims<Claimant>()
+    var hiddenFirst = DisplayClaims()
     expect(hiddenFirst.claim(a) == nil && hiddenFirst.holder === a, "The first ask holds the display")
     expect(hiddenFirst.release(a) && hiddenFirst.holder == nil, "The holder's release empties the display")
     expect(hiddenFirst.claim(b) == nil && hiddenFirst.holder === b, "An ask after the release displaces nobody")
-    var insetFirst = DisplayClaims<Claimant>()
+    var insetFirst = DisplayClaims()
     _ = insetFirst.claim(a)
     expect(insetFirst.claim(b) === a && insetFirst.holder === b, "A new ask displaces the holder")
     expect(insetFirst.claim(a) == nil && insetFirst.holder === b, "A displaced session asking again cannot take it back")
     expect(!insetFirst.release(a) && insetFirst.holder === b, "The old holder's late release leaves the newcomer")
     expect(insetFirst.claim(b) == nil && insetFirst.holder === b, "The holder asking again displaces nobody")
-    var handBack = DisplayClaims<Claimant>()
+    var handBack = DisplayClaims()
     _ = handBack.claim(a)
     _ = handBack.claim(b)
     expect(handBack.release(b) && handBack.holder === a, "A release hands the display to the newest session still asking")
