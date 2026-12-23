@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "3f9ab29f956e38146f995407f77063c3fb733afb",
-      "timestamp": "2026-12-23T01:57:53.075Z",
+      "sha": "d06a88d941c1babf3dd40f2c08e3812212d519ca",
+      "timestamp": "2026-12-23T02:07:11.433Z",
       "commits": [
         {
-          "sha": "3f9ab29f956e38146f995407f77063c3fb733afb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T18:56:06-07:00",
-          "message": "fix(daemon): keep WebKit session handoffs and shutdown clean (#1264)\n\nKeep restored demand until the collector can serve it and stop publishing during teardown. Retire WebKit via control EOF and distinguish an orderly stop from socket loss even with an older named helper. Refs candybar-later-fixes-nwu9.de4."
+          "sha": "d06a88d941c1babf3dd40f2c08e3812212d519ca",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T02:04:29Z",
+          "message": "chore(release): set `package.json` to 1.333.1\n\n## [1.333.1](https://github.com/promptctl/cc-candybar/compare/v1.333.0...v1.333.1) (2026-12-23)\n\n### Bug Fixes\n\n* **daemon:** keep WebKit session handoffs and shutdown clean ([#1264](https://github.com/promptctl/cc-candybar/issues/1264)) ([3f9ab29](https://github.com/promptctl/cc-candybar/commit/3f9ab29f956e38146f995407f77063c3fb733afb))\n"
         }
       ]
     },
