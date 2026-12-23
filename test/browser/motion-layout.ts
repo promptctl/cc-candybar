@@ -1128,6 +1128,8 @@ async function connectionReplay(device: Device) {
       w.world.use(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness: k }));
       return () => (k.set(2), null);
     }],
+    ["a committed damping", committed(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, damping: 0.5 }))],
+    ["a committed length", committed(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, length: 0.06 }))],
     ["the same spring restated", committed(tie(0.8))],
     ["its ends reversed", committed(api.spring(end("vane", 0.8), end("left", 0.5), settings))],
     ["an unrelated rule beside it", committed(tie(0.8), api.grab("build"))],
@@ -1146,23 +1148,21 @@ async function connectionReplay(device: Device) {
     w.clock.turn(10);
     return { ...w, history, replaced, edit };
   }
-  const unchanged = retuned((w) => (w.world.use(tie(0.8)), () => null), false);
   for (const [name, change] of continuing) {
     const live = retuned(change, true), control = retuned(change, false);
+    const unchanged = retuned((w) => (w.world.use(tie(0.8)), () => null), false);
     live.history.undo(live.replaced!);
     for (const w of [live, control, unchanged]) w.clock.turn(0);
     check(motionOf(live) === motionOf(control), "Undoing the replacement under " + name + " lost what followed it");
     for (const w of [live, control, unchanged]) w.clock.turn(50);
     check(motionOf(live) === motionOf(control), "The run under " + name + " diverged after Undo");
-    if (name.endsWith("stiffness"))
-      check(motionOf(control) !== motionOf(unchanged), "The stiffness change under " + name + " changed nothing");
-    for (const w of [live, control]) {
+    if (/stiffness|damping|length/.test(name))
+      check(motionOf(control) !== motionOf(unchanged), "The change under " + name + " changed nothing");
+    for (const w of [live, control, unchanged]) {
       w.history.dispose();
       close(w);
     }
   }
-  unchanged.history.dispose();
-  close(unchanged);
 
   // A refused Undo leaves the run exactly as one that never asked.
   const moved = retuned(committed(tie(0.7)), true), asked = retuned(committed(tie(0.7)), true);
