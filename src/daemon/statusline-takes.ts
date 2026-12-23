@@ -1,18 +1,18 @@
-// [LAW:one-source-of-truth] The statusline answer last taken in each tmux pane:
-// the Claude Code process whose client took it, the conversation it was for,
-// how many rows it printed, and the first read of the pane's server made
-// after it. Whose rows a pane shows is the conversation of its last take. A
-// request is Claude Code asking; a take is its client receiving the bytes
-// Claude Code prints, so the newest request never says whose rows are there.
+// [LAW:one-source-of-truth] The statusline answer last taken at each print
+// site, a tmux pane or Claude's own terminal: the Claude Code process whose
+// client took it, the conversation it was for, how many rows it printed, and
+// the first read of the site made after it. Whose rows a site shows is the
+// conversation of its last take. A request is Claude Code asking; a take is
+// its client receiving the bytes Claude Code prints, so the newest request
+// never says whose rows are there.
 
 import { compareStructural } from "mobx";
 
-import { paneKey, type TmuxHint } from "../tmux-hint.js";
 import { ObservableLru } from "../utils/observable-lru.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { ReadTicket } from "./pane-visibility.js";
+import { MAX_SITES, siteKey, siteLabel, type HeldSite } from "./print-sites.js";
 
-// Who printed a pane's rows, and how many.
+// Who printed a site's rows, and how many.
 export interface Printed {
   // The process whose client took the answer, or null for a client that
   // named none: the rows changed hands, to no process the host can name.
@@ -21,53 +21,61 @@ export interface Printed {
   readonly rows: number;
 }
 
-// One answer a Claude Code client took, and the pane it prints in.
+// One answer a Claude Code client took, and the site the host holds it
+// prints at.
 export interface Took extends Printed {
-  readonly pane: TmuxHint;
+  readonly site: HeldSite;
 }
+
+// [LAW:types-are-the-program] Whether a read of a site made after some moment
+// has been heard. Each site's reader closes its ticket over its own reads, so
+// no ticket can be checked against another site's. It reads observable state,
+// so a view that asks wakes when the read lands.
+export type Heard = () => boolean;
 
 export interface Take {
   readonly printed: Printed;
-  // [LAW:no-ambient-temporal-coupling] The rows a read of the pane finds are
+  // [LAW:no-ambient-temporal-coupling] The rows a read of the site finds are
   // this take's only once a read made after it has been heard.
-  readonly heard: ReadTicket;
+  readonly heard: Heard;
 }
-
-// [LAW:carrying-cost] The host does not see every pane close, so it keeps
-// the panes printed in most recently.
-const MAX_PANES = 256;
 
 const described = ({ pid, session, rows }: Printed): string =>
   `pid=${pid ?? "-"} sid=${JSON.stringify(session)} rows=${rows}`;
 
 export class StatuslineTakes {
-  // [LAW:types-are-the-program] By the pane the rows print in, since whose
-  // rows a pane shows is a fact about the pane.
-  private readonly takes = new ObservableLru<string, Take>(MAX_PANES);
+  // [LAW:types-are-the-program] By the site the rows print at, since whose
+  // rows a site shows is a fact about the site.
+  private readonly takes = new ObservableLru<string, Take>(MAX_SITES);
 
   constructor(
-    // Asks the pane's server for a read soon, and answers the ticket a read
-    // made after now reaches.
-    private readonly readAfter: (socket: string, why: string) => ReadTicket,
+    // Asks the site's reader for a read soon, and answers whether a read
+    // made after now has been heard.
+    private readonly readAfter: (site: HeldSite, why: string) => Heard,
   ) {}
 
-  // The last take printed in `pane`: whose rows the pane shows.
-  taken(pane: TmuxHint): Take | undefined {
-    return this.takes.get(paneKey(pane));
+  // The last take printed at `site`: whose rows the site shows.
+  taken(site: HeldSite): Take | undefined {
+    return this.takes.get(siteKey(site));
   }
 
   // [LAW:dataflow-not-control-flow] exception: the read is an effect, asked
-  // once for each change in what a pane's rows are, by process, conversation
+  // once for each change in what a site's rows are, by process, conversation
   // or height. An unchanged take writes nothing, so a steady tick wakes no
-  // reader: its rows are where the take already proved them.
-  took({ pane, ...printed }: Took): void {
-    const key = paneKey(pane);
+  // reader: its rows are where the take already proved them. Answers whether
+  // the take changed whose rows the site shows: the conversation they are.
+  took({ site, ...printed }: Took): boolean {
+    const key = siteKey(site);
     const was = this.takes.get(key);
-    if (compareStructural(was?.printed, printed)) return this.takes.touch(key);
+    if (compareStructural(was?.printed, printed)) {
+      this.takes.touch(key);
+      return false;
+    }
     const heard = this.readAfter(
-      pane.socket,
-      `pane=${pane.pane} ${described(printed)} was=${was ? described(was.printed) : "-"}`,
+      site,
+      `${siteLabel(site)} ${described(printed)} was=${was ? described(was.printed) : "-"}`,
     );
     this.takes.set(key, { printed, heard });
+    return was?.printed.session !== printed.session;
   }
 }

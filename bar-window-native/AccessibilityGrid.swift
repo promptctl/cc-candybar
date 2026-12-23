@@ -72,7 +72,8 @@ func accessibleWindow(app: AXUIElement, frame: CGRect) -> AXUIElement? {
     return matches.count == 1 ? matches.first : nil
 }
 
-func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, terminal: LocalTerminal, tty: TTYGrid, watchScroll: (AXUIElement) -> Bool) -> GridMeasurement {
+func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, terminal: LocalTerminal, tty: TTYGrid,
+                 watchScroll: (AXUIElement) -> Bool, watchText: (AXUIElement) -> String?) -> GridMeasurement {
     guard session.nativeSplits == 1 else {
         return .unavailable("Several native \(terminal.name) splits share this tab; the cell grid is ambiguous")
     }
@@ -119,10 +120,16 @@ func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, t
         // Terminal.app exposes an empty scroll range as a disabled bar at
         // zero. Its document fits the viewport, so no history can be visible.
         let emptyRange = attribute(bar, kAXEnabledAttribute) as? Bool == false && !viewport.scrollable
-        if !emptyRange && position.doubleValue < 1 { return .unavailable("Terminal is showing scrollback") }
+        // [LAW:types-are-the-program] A tab scrolled back is the person looking
+        // at history, its own state and not a failure: nothing to act on, so
+        // it hides the bar without a ⚠.
+        if !emptyRange && position.doubleValue < 1 { return .history }
     } else if viewport.scrollable { return .unavailable("Cannot observe the terminal scroll position") }
-    guard !viewport.showingHistory else { return .unavailable("Terminal is showing scrollback") }
-    if let grid = viewport.measure(tty, terminal: terminal) { return .measured(grid) }
+    guard !viewport.showingHistory else { return .history }
+    if let grid = viewport.measure(tty, terminal: terminal) {
+        if let failure = watchText(viewport.text) { return .unavailable(failure) }
+        return .measured(grid)
+    }
     if terminal == .ghostty, let scale = tty.backingScale,
        let grid = estimatedGrid(in: viewport.viewport, pixels: tty.pixels, scale: scale,
                                       columns: tty.columns, rows: tty.rows) { return .measured(grid) }

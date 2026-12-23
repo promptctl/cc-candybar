@@ -10,6 +10,7 @@ import { composeBar } from "../../src/render/frame";
 import {
   markStatusline,
   PRINTED_ROWS,
+  printedRowsOfRuns,
   printedRows,
   reserveStatusline,
 } from "../../src/render/printed-statusline";
@@ -282,6 +283,41 @@ test.each([1, 3])(
       top: 0,
       rows: count,
     });
+  },
+);
+
+// The window helper's read of a terminal's screen: every run of joiners on
+// a visible row, by row from 0 and run length.
+const runsOn = (lines: readonly string[]) =>
+  lines.flatMap((line, row) =>
+    [...line.replace(ESCAPES, "").matchAll(/\u034f+/gu)].map(([run]) => ({
+      row,
+      count: run.length,
+    })),
+  );
+
+// [LAW:one-source-of-truth] A terminal's screen and a tmux pane are read for
+// the same marks, so both readers find the same rows in every answer.
+test.each([1, 3])(
+  "a %i-row answer reads back from a terminal's screen as tmux reads it",
+  (count) => {
+    const lines = composeBar(markStatusline(linked(count), "poll"))
+      .trimEnd()
+      .split("\n");
+    const above = ["$ claude", "> fix the build"];
+    const screen = [...above, ...lines];
+    expect(printedRowsOfRuns(runsOn(screen))).toEqual(
+      printedRows(sample(screen)),
+    );
+    expect(printedRowsOfRuns(runsOn(screen))).toEqual({
+      via: "poll",
+      top: above.length,
+      rows: count,
+    });
+    // A screen whose footer was clipped finds no rows, as tmux finds none.
+    const clipped = screen.slice(0, -1);
+    expect(printedRows(sample(clipped))).toBeNull();
+    expect(printedRowsOfRuns(runsOn(clipped))).toBeNull();
   },
 );
 

@@ -2,7 +2,7 @@ import AppKit
 
 // [LAW:effects-at-boundaries] No terminal observation can reach placement,
 // even if a real viewer is supplied in the control stream.
-let noTerminal: ObserveTerminal = { _, _, _ in
+let noTerminal: ObserveTerminal = { _, _, _, _ in
     throw LocationFailure("The test renderer has no terminal window")
 }
 

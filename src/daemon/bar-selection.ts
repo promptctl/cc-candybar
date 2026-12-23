@@ -20,23 +20,24 @@ import {
 } from "../bar-window/layout.js";
 import type { PanelLayout } from "../bar-window/panel-protocol.js";
 import type { PrintedRows } from "../render/printed-statusline.js";
-import type { TmuxHint } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { InstanceView } from "./claude-instances.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { ReadTicket } from "./pane-visibility.js";
+import type { HeldSite } from "./print-sites.js";
 import type { Take } from "./statusline-takes.js";
 
-// What one WebKit session's follower found in its pane at its last placement.
+// What one WebKit session's follower found at its print site at its last
+// placement.
 export interface Placed {
-  readonly pane: TmuxHint;
+  readonly site: HeldSite;
   // Where its panel would sit, or why it cannot, before the selection.
   readonly placement: Placement;
-  // The statusline rows marked in the pane, or null for none whole.
+  // The statusline rows marked at the site, or null for none whole.
   readonly printed: PrintedRows | null;
-  // Whether tmux gives this pane its window's keys.
-  readonly paneActive: boolean;
-  // Where the terminal showing the pane has its keyboard focus.
+  // Whether the site holds its terminal's keys: the active tmux pane, or a
+  // terminal tab that holds Claude alone.
+  readonly holdsKeys: boolean;
+  // Where the terminal showing the site has its keyboard focus.
   readonly keyboard: KeyboardFocus;
 }
 
@@ -61,7 +62,7 @@ export type Selection =
       readonly pid: number;
       readonly layout: InsetLayout;
       // Whose word put focus there: Claude's own report, or macOS showing
-      // the keyboard in the pane's terminal.
+      // the keyboard in the terminal showing the site.
       readonly by: "claude" | "macos";
     }
   | { readonly kind: "none"; readonly why: NoneWhy }
@@ -79,11 +80,10 @@ export interface SelectionInputs {
   } | null;
   readonly instance: (pid: number) => InstanceView;
   readonly placed: ReadonlyMap<SessionId, Placed>;
-  // The answer last taken in a pane: who printed its rows.
-  readonly taken: (pane: TmuxHint) => Take | undefined;
+  // The answer last taken at a site: who printed its rows.
+  readonly taken: (site: HeldSite) => Take | undefined;
   // The conversation a process last asked a statusline for.
   readonly requested: (pid: number) => SessionId | undefined;
-  readonly heardSince: (socket: string, ticket: ReadTicket) => boolean;
 }
 
 // What a panel whose own rows are fine says when no conversation has the bar.
@@ -91,12 +91,10 @@ const NONE_SAYS: Readonly<Record<NoneWhy, string>> = {
   "conversation-unknown": "Claude is between conversations",
   "no-webkit-window": "The focused conversation does not use WebKit",
   "rows-hidden": "The focused conversation's statusline is not on screen",
-  "rows-unrecorded": "No answer taken in the pane has been heard",
-  "rows-not-own": "The rows in the pane are another conversation's",
-  "rows-unattributed":
-    "The rows in the pane were printed by an unnamed process",
-  "rows-other-process":
-    "The rows in the pane were printed by another Claude process",
+  "rows-unrecorded": "No answer taken where the rows print has been heard",
+  "rows-not-own": "The rows shown are another conversation's",
+  "rows-unattributed": "The rows shown were printed by an unnamed process",
+  "rows-other-process": "The rows shown were printed by another Claude process",
   "ownership-stale":
     "The conversation has changed since its statusline was printed",
   "rows-unconfirmed": "The statusline rows have not been read since printing",
@@ -117,7 +115,7 @@ const elsewhere = (selection: Selection): string => {
   }
 };
 
-// [LAW:single-enforcer] Whose rows a pane shows: the conversation whose
+// [LAW:single-enforcer] Whose rows a site shows: the conversation whose
 // answer was last taken there, by a process that still asks for it, with a
 // read made after the take finding exactly that answer's rows.
 function ownership(
@@ -125,16 +123,14 @@ function ownership(
   placed: Placed,
   inputs: SelectionInputs,
 ): { readonly pid: number } | NoneWhy {
-  const take = inputs.taken(placed.pane);
+  const take = inputs.taken(placed.site);
   if (take === undefined) return "rows-unrecorded";
   const { pid, session: printedFor, rows } = take.printed;
   if (printedFor !== session) return "rows-not-own";
   if (pid === null) return "rows-unattributed";
   if (inputs.requested(pid) !== session) return "ownership-stale";
   const marked = placed.printed;
-  return inputs.heardSince(placed.pane.socket, take.heard) &&
-    marked?.via === "poll" &&
-    marked.rows === rows
+  return take.heard() && marked?.via === "poll" && marked.rows === rows
     ? { pid }
     : "rows-unconfirmed";
 }
@@ -175,7 +171,7 @@ function byMacos(inputs: SelectionInputs): Selection {
     const { placement } = placed;
     if (
       placement.kind !== "inset" ||
-      !placed.paneActive ||
+      !placed.holdsKeys ||
       placed.keyboard !== "focused"
     )
       continue;

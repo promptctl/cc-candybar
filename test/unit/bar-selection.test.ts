@@ -14,9 +14,9 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
-import type { ReadTicket } from "../../src/daemon/pane-visibility";
+import { siteKey } from "../../src/daemon/print-sites";
 import type { Take } from "../../src/daemon/statusline-takes";
-import { paneKey, type TmuxHint } from "../../src/tmux-hint";
+import type { TmuxHint } from "../../src/tmux-hint";
 
 const s1 = sessionIdOf("s1");
 const s2 = sessionIdOf("s2");
@@ -29,7 +29,8 @@ const p7: TmuxHint = {
 const p8: TmuxHint = { ...p7, pane: "%8" };
 const client7 = { pid: 70, tty: "/dev/ttys7" };
 const client8 = { pid: 80, tty: "/dev/ttys8" };
-const HEARD: ReadTicket = { kind: "read", generation: 1, read: 5 };
+// A take whose rows a later read of its site has confirmed.
+const HEARD = () => true;
 
 const inset = (client: typeof client7, row: number) =>
   ({
@@ -46,10 +47,10 @@ const inset = (client: typeof client7, row: number) =>
 function placed(pane: TmuxHint, over: Partial<Placed> = {}): Placed {
   const client = pane === p7 ? client7 : client8;
   return {
-    pane,
+    site: { kind: "pane", pane },
     placement: { kind: "inset", layout: inset(client, 23) },
     printed: { via: "poll", top: 23, rows: 1 },
-    paneActive: true,
+    holdsKeys: true,
     keyboard: "focused",
     ...over,
   };
@@ -66,7 +67,8 @@ interface World {
   // The answer last taken in each pane.
   takes?: Array<[TmuxHint, Take]>;
   requested?: Array<[number, SessionId]>;
-  heardThrough?: number;
+  // Whether a read of each site made after its take has been heard.
+  readsHeard?: boolean;
   instances?: Array<[number, InstanceView]>;
 }
 
@@ -79,7 +81,10 @@ function inputs(world: World = {}): SelectionInputs {
         [p7, take(11, s1)],
         [p8, take(22, s2)],
       ]
-    ).map(([pane, t]) => [paneKey(pane), t]),
+    ).map(([pane, t]) => [
+      siteKey({ kind: "pane", pane }),
+      world.readsHeard === false ? { ...t, heard: () => false } : t,
+    ]),
   );
   const requested = new Map(
     world.requested ?? [
@@ -88,7 +93,6 @@ function inputs(world: World = {}): SelectionInputs {
     ],
   );
   const instances = new Map(world.instances ?? []);
-  const through = world.heardThrough ?? 5;
   return {
     focused: world.focused ?? null,
     instance: (pid) => instances.get(pid) ?? { kind: "unheard" },
@@ -98,12 +102,8 @@ function inputs(world: World = {}): SelectionInputs {
         [s2, placed(p8, { keyboard: "elsewhere" })],
       ],
     ),
-    taken: (pane) => takes.get(paneKey(pane)),
+    taken: (site) => takes.get(siteKey(site)),
     requested: (pid) => requested.get(pid),
-    heardSince: (_socket, ticket) =>
-      ticket.kind === "read" &&
-      through >= ticket.read &&
-      ticket.generation === 1,
   };
 }
 
@@ -178,7 +178,7 @@ describe("Claude's focus report decides", () => {
     ],
     [
       "rows not read since the take",
-      { focused: { pid: 11, conversation: s1 }, heardThrough: 4 },
+      { focused: { pid: 11, conversation: s1 }, readsHeard: false },
       "rows-unconfirmed",
     ],
     [
@@ -255,7 +255,7 @@ describe("with no report from Claude, the keyboard macOS shows", () => {
     ],
     [
       "another pane of the window active",
-      { placed: [[s1, placed(p7, { paneActive: false })]] },
+      { placed: [[s1, placed(p7, { holdsKeys: false })]] },
       "no-evidence",
     ],
     [
@@ -276,7 +276,7 @@ describe("with no report from Claude, the keyboard macOS shows", () => {
       },
       "no-evidence",
     ],
-    ["rows not yet confirmed", { heardThrough: 4 }, "no-evidence"],
+    ["rows not yet confirmed", { readsHeard: false }, "no-evidence"],
     [
       "two terminals each showing the keyboard",
       {

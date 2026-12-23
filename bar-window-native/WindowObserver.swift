@@ -37,6 +37,14 @@ func screenFrame(_ id: CGWindowID, pid: pid_t, onscreenOnly: Bool = true) throws
     return frame
 }
 
+// [LAW:types-are-the-program] Who reads a client's statusline rows: tmux,
+// which the host asks itself, or this helper, off the terminal's screen,
+// reporting each read to `printed`.
+enum RowReading {
+    case tmux
+    case screen(printed: (WindowPrintedMarks) -> Void)
+}
+
 // [LAW:effects-at-boundaries] The main thread owns the viewer and AppKit
 // event sources. Only the observation loop ever touches its sampler.
 final class WindowObserver: TerminalObservationSource {
@@ -46,21 +54,27 @@ final class WindowObserver: TerminalObservationSource {
 
     private let pid: pid_t
     private let client: () throws -> AttachedClient
+    private let reading: RowReading
     private let report: (TerminalObservation) -> Void
     private let subscription = Subscription()
     private var listeners = [(NotificationCenter, NSObjectProtocol)]()
     private var exitWatch: DispatchSourceProcess?
     private var drag: Any?
 
-    init(pid: pid_t, client: @escaping () throws -> AttachedClient, report: @escaping (TerminalObservation) -> Void) {
+    init(pid: pid_t, client: @escaping () throws -> AttachedClient, reading: RowReading,
+         report: @escaping (TerminalObservation) -> Void) {
         self.pid = pid
         self.client = client
+        self.reading = reading
         self.report = report
     }
 
-    static func observe(pid: pid_t, tty: String, report: @escaping (TerminalObservation) -> Void) -> TerminalObservationSource {
-        WindowObserver(pid: pid, client: { try AttachedClient(pid: pid, tty: tty) }, report: report)
+    static func observe(pid: pid_t, tty: String, reading: RowReading,
+                        report: @escaping (TerminalObservation) -> Void) -> TerminalObservationSource {
+        WindowObserver(pid: pid, client: { try AttachedClient(pid: pid, tty: tty) }, reading: reading, report: report)
     }
+
+    func readRows(_ seq: Int) { send { $0.readRows(seq) } }
 
     private func listen(_ center: NotificationCenter, _ name: Notification.Name,
                         _ effect: @escaping (Notification) -> Void) {
@@ -84,7 +98,7 @@ final class WindowObserver: TerminalObservationSource {
             self.report(.unavailable(reason))
             onClientExit()
         }
-        watch.setEventHandler { finish("Attaching tmux client exited") }
+        watch.setEventHandler { finish("The client process exited") }
         watch.activate()
         exitWatch = watch
         let deliver: (TerminalObservation) -> Void = { [weak self] value in
@@ -93,10 +107,23 @@ final class WindowObserver: TerminalObservationSource {
                 self.report(value)
             }
         }
+        // A screen's marks reach the host the way its observations do: on main,
+        // and only while this viewer stands.
+        let reading: RowReading
+        switch self.reading {
+        case .tmux: reading = .tmux
+        case let .screen(printed):
+            reading = .screen(printed: { [weak self] marks in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.exitWatch != nil else { return }
+                    printed(marks)
+                }
+            })
+        }
         let displays = Display.screens()
         ObservationLoop.submit { [client, subscription] in
             do {
-                let sampler = TerminalSampler(client: try client(), displays: displays, report: deliver)
+                let sampler = try TerminalSampler(client: client(), reading: reading, displays: displays, report: deliver)
                 subscription.sampler = sampler
                 sampler.start()
             } catch {
@@ -144,7 +171,8 @@ final class WindowObserver: TerminalObservationSource {
 
 private final class TerminalSampler {
     private let client: AttachedClient
-    private var tty: String { client.tty }
+    // The tab's device, which the terminal names its tab by.
+    private var tabTTY: String { client.tabTTY }
     private var terminal: LocalTerminal { client.terminal }
     private var previousDisplay: Display?
     // [LAW:one-source-of-truth] The Accessibility window at this tab's frame,
@@ -166,12 +194,25 @@ private final class TerminalSampler {
     private var scheduled: Refresh?
     private var lockRetry: Timer?
     private var displays: [Display]
+    // Reads of the screen's marked rows, for a client whose rows this helper
+    // reads, and the text area they are read from while the tab is measured.
+    private var rows: ScreenRows?
+    private var text: AXUIElement?
 
-    init(client: AttachedClient, displays: [Display], report: @escaping (TerminalObservation) -> Void) {
+    init(client: AttachedClient, reading: RowReading, displays: [Display],
+         report: @escaping (TerminalObservation) -> Void) throws {
         self.client = client
         self.displays = displays
         self.report = report
+        // [LAW:no-silent-failure] A terminal whose screen cannot be read is
+        // refused before anything is watched, with the reason the bar shows.
+        if case let .screen(printed) = reading {
+            if case let .refused(reason) = client.terminal.screenRows { throw LocationFailure(reason) }
+            rows = ScreenRows { [weak self] served in self?.readScreen(served, to: printed) }
+        }
     }
+
+    func readRows(_ seq: Int) { rows?.ask(seq) }
 
     func applicationChanged(_ app: NSRunningApplication) {
         if app.bundleIdentifier == terminal.rawValue { tabMayHaveMoved() }
@@ -230,6 +271,7 @@ private final class TerminalSampler {
     private func detachAX() {
         if let ax { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(ax), .commonModes) }
         scrollBar = nil
+        text = nil
         targetWindow = nil
         ax = nil
         axApp = nil
@@ -282,6 +324,11 @@ private final class TerminalSampler {
                 return
             }
         }
+        // The screen's text changed: its marks may have moved, its grid has not.
+        if notice == kAXValueChangedNotification, let text, CFEqual(text, element) {
+            rows?.want()
+            return
+        }
         switch notice {
         case kAXWindowMovedNotification: invalidate(.position)
         case kAXValueChangedNotification, kAXWindowResizedNotification: invalidate(.grid)
@@ -299,11 +346,53 @@ private final class TerminalSampler {
         return scrollBar != nil
     }
 
+    // Follows changes to the text a screen's rows are read from. nil is a
+    // text area followed, or a client whose rows this helper does not read;
+    // otherwise why its changes cannot be followed.
+    // [LAW:no-silent-failure] A screen whose changes go unheard would leave
+    // the host's asks waiting on reads that never run, so a failed watch fails
+    // the measurement the bar sits on, with Accessibility's error.
+    private func watchText(_ element: AXUIElement) -> String? {
+        guard rows != nil else { return nil }
+        guard let ax else { return "Accessibility is not observing \(terminal.name), so its screen text cannot be followed" }
+        if text.map({ CFEqual($0, element) }) == true { return nil }
+        unwatchText()
+        let result = AXObserverAddNotification(ax, element, kAXValueChangedNotification as CFString,
+                                               Unmanaged.passUnretained(self).toOpaque())
+        guard result == .success else {
+            return "Accessibility would not report changes in \(terminal.name)'s screen text (AXError \(result.rawValue))"
+        }
+        text = element
+        return nil
+    }
+
+    private func unwatchText() {
+        if let ax, let text { AXObserverRemoveNotification(ax, text, kAXValueChangedNotification as CFString) }
+        text = nil
+    }
+
+    // [LAW:one-source-of-truth] The marks are read against the grid the
+    // panel is placed on, from the text area that grid was measured in. A tab
+    // not measured has no grid to read against; measuring one wants a read.
+    // [LAW:no-silent-failure] A read that fails is reported as itself, and
+    // still serves the asks it began after, so the host shows why rather than
+    // waiting. The grid it was read against stands.
+    private func readScreen(_ served: Int, to printed: (WindowPrintedMarks) -> Void) {
+        guard case let .visible(_, _, .measured(grid), _) = last else { return }
+        let runs = text.flatMap { text in
+            visibleText(text).flatMap { visible in
+                markRuns(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
+            }
+        }
+        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, runs: runs ?? [], served: served,
+                                   failure: runs == nil ? "Accessibility could not read \(terminal.name)'s screen text" : nil))
+    }
+
     // Runs the lookup the tab question decided on, if it decided on one.
     private func lookup(_ question: Question?) {
         guard let question else { return }
         let pid = question.process
-        let (terminal, tty, preferred, client) = (self.terminal, self.tty, self.preferred, self.client)
+        let (terminal, tty, preferred, client) = (self.terminal, self.tabTTY, self.preferred, self.client)
         let land = { [weak self] (result: Result<TerminalLocation, Error>) in
             guard let self, case let .landed(next) = self.tab.land(result, for: question, at: self.moment())
             else { return }
@@ -342,7 +431,7 @@ private final class TerminalSampler {
         switch try answer.get() {
         case let .window(located): session = located
         case let .hidden(reason): return .hidden(reason)
-        case .missing: throw LocationFailure("\(terminal.name) has no local window for \(tty)")
+        case .missing: throw LocationFailure("\(terminal.name) has no local window for \(tabTTY)")
         }
         guard session.selected else { return .hidden("Another terminal tab is selected") }
         guard !session.minimized, !app.isHidden, let frame = try screenFrame(session.window, pid: app.processIdentifier) else {
@@ -366,8 +455,8 @@ private final class TerminalSampler {
         }
         targetWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
         let keyboard = self.keyboard(app: app, window: targetWindow, splits: session.nativeSplits)
-        guard let ttyGrid = TTYGrid(tty: tty, display: display) else {
-            return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read attaching tty grid dimensions"),
+        guard let ttyGrid = TTYGrid(tty: tabTTY, display: display) else {
+            return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read the terminal tab's grid dimensions"),
                             keyboard: keyboard)
         }
         if let reported = session.reportedGrid {
@@ -381,7 +470,8 @@ private final class TerminalSampler {
                             keyboard: keyboard)
         }
         let grid = targetWindow.map {
-            measureGrid(window: $0, frame: frame, session: session, terminal: terminal, tty: ttyGrid, watchScroll: observeScroll)
+            measureGrid(window: $0, frame: frame, session: session, terminal: terminal, tty: ttyGrid,
+                        watchScroll: observeScroll, watchText: watchText)
         } ?? .unavailable("Accessibility could not identify this terminal's cell grid")
         return .visible(window: session.window, frame: frame, grid: grid, keyboard: keyboard)
     }
@@ -423,7 +513,15 @@ private final class TerminalSampler {
         } else if case .locating = snapshot {
             // Discovery belongs to the same pending measurement.
         } else { remeasurementStarted = nil }
+        let wasMeasured = last?.measured == true
         if snapshot != last { last = snapshot; report(snapshot) }
+        // [LAW:carrying-cost] A newly measured grid can move the marks' rows:
+        // a remeasure, or a tab that comes back measured however it was
+        // refreshed. A move of a measured tab carries its grid, and the rows
+        // with it. A tab no longer measured has no text to follow.
+        if snapshot.measured {
+            if change == .grid || !wasMeasured { rows?.want() }
+        } else { unwatchText() }
     }
 
     // [LAW:no-silent-failure] Keep an unknown lock snapshot unavailable, then retry until the system provides a classifiable state.

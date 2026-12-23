@@ -16,6 +16,7 @@ import {
   WINDOW_SERVER_REPLACED,
   type WindowDemand,
 } from "./window-followers.js";
+import type { HeldSite, SiteHold } from "./print-sites.js";
 import type { Subscriber } from "./frame-feed.js";
 import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";
 import { heldStrip, type Strip } from "./strips.js";
@@ -44,6 +45,12 @@ const paneChoice = (lanes: Lanes, session: SessionId | null): PaneChoice => {
 
 interface Dependencies {
   paneOf(sid: SessionId): SessionPane;
+  // Where a session's statusline rows print, which its window follows.
+  siteOf(sid: SessionId): SiteHold;
+  // The session whose answer a terminal site last took: whose rows it shows.
+  terminalOwner(
+    site: Extract<HeldSite, { kind: "terminal" }>,
+  ): SessionId | undefined;
   host: BarPaneHost;
   edge: BarPaneEdge;
   clock: Pick<Timekeeper, "detach" | "monotonic">;
@@ -246,25 +253,37 @@ export class DeclaredSurfaces {
       if (declared.lane === "window") sessions.add(sid as SessionId);
       if (declared.lane === "pane") panes.push(sid as SessionId);
     }
-    for (const sid of [...sessions, ...panes]) {
+    for (const sid of panes) {
       const reported = this.deps.paneOf(sid);
       if (reported.kind === "pane") servers.set(sid, reported.hint.socket);
     }
-    runInAction(() => this.needed.replace(servers));
+    const sites = new Map<SessionId, SiteHold>();
     for (const sid of sessions) {
-      const reported = this.deps.paneOf(sid);
-      const target: SessionPane =
-        reported.kind === "pane" &&
-        sighting(this.views.get(reported.hint.socket), reported.hint).kind ===
+      const site = this.deps.siteOf(sid);
+      sites.set(sid, site);
+      if (site.kind === "pane") servers.set(sid, site.pane.socket);
+    }
+    runInAction(() => this.needed.replace(servers));
+    for (const [sid, site] of sites) {
+      const target: SiteHold =
+        site.kind === "pane" &&
+        sighting(this.views.get(site.pane.socket), site.pane).kind ===
           "replaced"
           ? { kind: "refused", reason: WINDOW_SERVER_REPLACED }
-          : reported;
-      const owner =
-        target.kind === "pane" &&
-        this.sources.get(paneKey(target.hint))?.session;
+          : site;
+      const owner = this.ownerOf(target);
       if (!owner || owner === sid) windows.set(sid, { target });
     }
     this.deps.windows(windows);
+  }
+  // [LAW:single-enforcer] The one session a site's window demand belongs to:
+  // a pane's confirmed source, or the session a terminal's last take was for.
+  // Every other session at the site follows nothing there.
+  private ownerOf(target: SiteHold): SessionId | undefined {
+    if (target.kind === "pane")
+      return this.sources.get(paneKey(target.pane))?.session ?? undefined;
+    if (target.kind === "terminal") return this.deps.terminalOwner(target);
+    return undefined;
   }
   observed(socket: string, view: TmuxServerView | null): void {
     if (this.closed) return;

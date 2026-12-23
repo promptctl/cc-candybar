@@ -4,6 +4,7 @@ import {
   sessionIdOf,
   type SessionId,
 } from "../../src/daemon/foundations/session-id";
+import type { WindowDemand } from "../../src/daemon/window-followers";
 import { heldClock } from "../helpers/held-clock";
 
 const paneOn = (socket: string) => ({
@@ -22,11 +23,17 @@ test("the servers a session's surface needs follow its lane, its handoff and its
     noPane = sessionIdOf("no-pane");
   let presenting: SessionId[] = [handingOff];
   let movedTo: string | null = null;
+  const paneOf = (sid: SessionId) =>
+    sid === noPane
+      ? ({ kind: "refused", reason: "not in tmux" } as const)
+      : paneOn(sid === onPane && movedTo ? movedTo : `/tmp/${sid}`);
   const surfaces = new DeclaredSurfaces({
-    paneOf: (sid) =>
-      sid === noPane
-        ? { kind: "refused", reason: "not in tmux" }
-        : paneOn(sid === onPane && movedTo ? movedTo : `/tmp/${sid}`),
+    paneOf,
+    siteOf: (sid) => {
+      const pane = paneOf(sid);
+      return pane.kind === "pane" ? { kind: "pane", pane: pane.hint } : pane;
+    },
+    terminalOwner: () => undefined,
     host: { node: ["/test/node"], bundle: "/test/bundle", socket: "/test/d" },
     edge: {
       find: async () => null,
@@ -82,4 +89,53 @@ test("the servers a session's surface needs follow its lane, its handoff and its
   surfaces.reported();
   expect(seen).toEqual([["/tmp/elsewhere", `/tmp/${onWindow}`]]);
   stop();
+});
+
+// Claude's own terminal shows one conversation's rows: the one whose answer
+// it last took. Another conversation there follows nothing.
+test("a terminal's window demand is its last take's session alone, and no server is observed for it", () => {
+  const shown = sessionIdOf("shown"),
+    suspended = sessionIdOf("suspended"),
+    elsewhere = sessionIdOf("elsewhere");
+  const tab = (pid: number, tty = "/dev/ttys1") =>
+    ({ kind: "terminal", pid, tty }) as const;
+  const sites = new Map([
+    [shown, tab(1)],
+    [suspended, tab(2)],
+    [elsewhere, tab(3, "/dev/ttys2")],
+  ]);
+  const demands: Array<ReadonlyMap<SessionId, WindowDemand>> = [];
+  const surfaces = new DeclaredSurfaces({
+    paneOf: () => ({ kind: "refused", reason: "not in tmux" }),
+    siteOf: (sid) => sites.get(sid)!,
+    terminalOwner: (site) => (site.tty === "/dev/ttys1" ? shown : undefined),
+    host: { node: ["/test/node"], bundle: "/test/bundle", socket: "/test/d" },
+    edge: {
+      find: async () => null,
+      open: async () => {
+        throw Error("no pane opens");
+      },
+      retire: async () => {},
+    },
+    clock: heldClock(new Date(100)),
+    log: () => {},
+    windows: (desired) => demands.push(desired),
+    subscribe: () => () => {},
+    announce: () => {},
+    interest: () => () => {},
+    inPane: (_source, act) => act(),
+    geometry: () => null,
+  });
+  surfaces.declare({
+    [shown]: { lane: "window" },
+    [suspended]: { lane: "window" },
+    [elsewhere]: { lane: "window" },
+  });
+  expect(demands.at(-1)).toEqual(
+    new Map([
+      [shown, { target: tab(1) }],
+      [elsewhere, { target: tab(3, "/dev/ttys2") }],
+    ]),
+  );
+  expect(new Map(surfaces.servers())).toEqual(new Map());
 });

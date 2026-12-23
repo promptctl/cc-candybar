@@ -35,6 +35,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
 import type { Took } from "./statusline-takes.js";
+import type { SiteHold } from "./print-sites.js";
 
 // The renderer a signed link's click goes to, or why none takes it.
 export type ClickTarget =
@@ -118,7 +119,10 @@ export interface DaemonParts {
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
-  // Hears the answer a Claude Code client took, and the pane it prints in.
+  // [LAW:one-source-of-truth] Where a request's statusline rows print, held
+  // once for the request: the same hold its window lane places from.
+  readonly heldSite: (request: CheckedRenderRequest) => SiteHold;
+  // Hears the answer a Claude Code client took, and the site it prints at.
   // [LAW:one-way-deps] The answer path reaches the take record only through
   // this seam: it imports the take's type, never the record or what reads it.
   readonly statuslineTaken: (took: Took) => void;

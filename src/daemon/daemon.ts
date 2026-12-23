@@ -84,6 +84,8 @@ import {
 import { LaunchedSessions } from "./launched-sessions.js";
 import type { ProcessProbe } from "../proc/process-fingerprint.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
+import { printSite } from "../render/printed-statusline.js";
+import { holdSite, type SiteHold, type TerminalOf } from "./print-sites.js";
 import {
   span,
   type Launcher,
@@ -247,6 +249,8 @@ export interface DaemonAdapters {
     closing: AbortSignal,
   ) => RepositoryReads;
   readonly nativeWindowSupported: boolean;
+  // The terminal a process writes to, where the host can read it.
+  readonly terminalOf?: TerminalOf;
   readonly barPaneEdge: (launcher: Launcher, tmux: TmuxReads) => BarPaneEdge;
   readonly tmuxObserver: (
     launcher: Launcher,
@@ -942,8 +946,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     terminal: (session) => frameFeeds.terminal(session),
     printed: (session) => {
       const req = frameFeeds.latest(session);
-      const pane = req && paneHint(req.hints.tmux);
-      return pane ? windowFollowers.printed(pane) : null;
+      return req ? windowFollowers.printed(siteOfRequest(req)) : null;
     },
     send(session, owner, command) {
       const link = renderers.get(owner)?.link;
@@ -971,6 +974,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const held = collector.pendingPlacement(session);
     return held ? held.previous : frameFeeds.latest(session);
   }
+  // [LAW:single-enforcer] Where a request's statusline rows print, held at
+  // the device a terminal site writes to.
+  // [LAW:one-source-of-truth] Held once per request, so its answer's take and
+  // every surface that reads the request agree on its site, and a refresh of
+  // every window reads the kernel only for requests it has not seen. The
+  // request's type is the renderers' too, so the hold is kept beside it here
+  // rather than on it.
+  const heldSites = new WeakMap<CheckedRenderRequest, SiteHold>();
+  const siteOfRequest = (req: CheckedRenderRequest): SiteHold => {
+    let held = heldSites.get(req);
+    if (held === undefined) {
+      held = holdSite(printSite(req), inputs.terminalOf);
+      heldSites.set(req, held);
+    }
+    return held;
+  };
   // [LAW:no-ambient-temporal-coupling] An attachment can measure before
   // placement. Only a real delivery may give it a terminal or show a panel.
   const measuring = new Map<SessionId, () => void>();
@@ -987,6 +1006,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           }
         : tmuxPaneOf(latest.hints.tmux);
     },
+    siteOf: (session) => {
+      const latest = placementOf(session);
+      return latest === null
+        ? {
+            kind: "refused",
+            reason:
+              "the daemon holds no request of this session yet, so where its statusline prints is not known",
+          }
+        : siteOfRequest(latest);
+    },
+    terminalOwner: (site) => statuslineTakes.taken(site)?.printed.session,
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher, tmux),
     inPane: (source, act) => acts.inPaneTurn(source, act),
@@ -1105,21 +1135,25 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     clock,
   );
-  const statuslineTakes = new StatuslineTakes((socket, why) =>
-    paneVisibility.readEarly(socket, why),
-  );
+  // [LAW:one-source-of-truth] Each site's reader answers for its reads: a
+  // pane's tmux server, or the window helper reading a terminal's screen.
+  const statuslineTakes: StatuslineTakes = new StatuslineTakes((site, why) => {
+    if (site.kind === "terminal") return windowFollowers.readScreen(site, why);
+    const { socket } = site.pane;
+    const ticket = paneVisibility.readEarly(socket, why);
+    return () => paneVisibility.heardSince(socket, ticket);
+  });
   const continuity = new SessionContinuity(inputs.claudeProcessStart);
-  const barSelection = new BarSelection(
+  const barSelection: BarSelection = new BarSelection(
     () => ({
       focused: claudeInstances.focused(),
       instance: (pid) => claudeInstances.view(pid),
-      taken: (pane) => statuslineTakes.taken(pane),
+      taken: (site) => statuslineTakes.taken(site),
       requested: (pid) => continuity.requested(pid),
-      heardSince: (socket, ticket) => paneVisibility.heardSince(socket, ticket),
     }),
     log,
   );
-  const windowFollowers = new WindowFollowers(
+  const windowFollowers: WindowFollowers = new WindowFollowers(
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
@@ -2155,7 +2189,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    statuslineTaken: (took) => statuslineTakes.took(took),
+    heldSite: siteOfRequest,
+    statuslineTaken: (took) => {
+      // [LAW:no-ambient-temporal-coupling] Which session a terminal's window
+      // belongs to is its last take's, so a take that moves it redeclares the
+      // windows now rather than at the session's next request.
+      if (statuslineTakes.took(took)) declaredSurfaces.reported();
+    },
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);

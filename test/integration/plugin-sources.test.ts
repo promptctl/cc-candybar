@@ -933,7 +933,8 @@ function statusline(r: Rig, configFile: string) {
       TEST_ENVIRONMENT,
       ++id as RequestId,
       { kind: "known" },
-      { clientEndsAt: null, gone: () => false, took: () => {} },
+      { clientEndsAt: null, gone: () => false, site: { kind: "refused", reason: "this case reads no rows" },
+      took: () => {} },
       facts,
       keepsHost,
     );

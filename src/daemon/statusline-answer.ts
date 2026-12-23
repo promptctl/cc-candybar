@@ -3,8 +3,14 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
-import { claudePane, markStatusline } from "../render/printed-statusline.js";
+import {
+  markStatusline,
+  printSite,
+  prints,
+  type PrintSite,
+} from "../render/printed-statusline.js";
 import type { Took } from "./statusline-takes.js";
+import type { SiteHold } from "./print-sites.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -247,7 +253,9 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
-    // Hears the answer Claude Code's client took, which it prints in a pane.
+    // Where the waiting client's rows print, as the host holds the site.
+    readonly site: SiteHold;
+    // Hears the answer Claude Code's client took, and the site it prints at.
     readonly took: (took: Took) => void;
   },
   facts: RequestFacts,
@@ -515,21 +523,28 @@ export async function answerStatusline(
   ): StatuslineAnswer {
     const stated = { session, checkoutError, trouble: presented.trouble };
     const encodeFrom = clock.monotonic();
-    // The tmux pane Claude prints this answer's marked rows in. A client that
-    // draws the frame itself has none, and neither has one outside tmux.
-    // [LAW:single-enforcer] claudePane decides the pane. An answer prints in it only
-    // as ANSI, so the encoding is the one condition added here, and the marks and the
-    // early read both take the pane from this line.
-    const pane = request.encoding === "ansi" ? claudePane(request) : null;
+    // Where Claude prints this answer's marked rows: its tmux pane, or its own
+    // terminal. A client that draws the frame itself prints at no site.
+    // [LAW:single-enforcer] printSite decides the site. An answer prints there
+    // only as ANSI, so the encoding is the one condition added here, and the
+    // marks and the early read both take the site from this line.
+    const site: PrintSite =
+      request.encoding === "ansi"
+        ? printSite(request)
+        : { kind: "refused", reason: "the client draws the frame itself" };
+    // The rows are taken at a site only where they print marked.
+    const held: SiteHold = site.kind === "refused" ? site : recipient.site;
     let resp: Response;
     let rows: number;
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
-      // [LAW:dataflow-not-control-flow] exception: only a tmux pane reads these
-      // marks, so a frame drawn anywhere else goes out unmarked.
-      const printed = pane ? markStatusline(frame, "poll") : frame;
+      // [LAW:dataflow-not-control-flow] exception: marks say where Claude's
+      // rows are at the site they print at. A frame with no such site (a
+      // client that draws it, or one that is not Claude's statusline) has no
+      // rows to mark and goes out as drawn.
+      const printed = prints(site) ? markStatusline(frame, "poll") : frame;
       rows = printed.rows.length;
       resp = RENDER_ANSWERS[request.encoding](printed);
     } catch (e) {
@@ -559,21 +574,22 @@ export async function answerStatusline(
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
         );
-        // An answer Claude takes from its client sets the pane's rows, and those
-        // rows are marked only in a tmux pane. The host hears of those rows alone,
-        // and of the process that took them, or that the client named none.
-        // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
-        // the type's own case, not a guard against a value that should be there.
+        // An answer Claude takes from its client sets its site's rows. The
+        // host hears of those rows alone, and of the process that took them,
+        // or that the client named none.
+        // [LAW:types-are-the-program] A take is recorded at the site the host
+        // holds for this request, the one its window lane places from. A site
+        // it cannot hold is refused there, with the reason, and binds no rows.
         // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
         // records no height. One that timed out still prints a one-row notice
         // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,
         // so the height it last recorded goes stale until the subscription reports
-        // the pane, about a second later.
-        if (pane && delivery.kind === "taken")
+        // the site, about a second later.
+        if (held.kind !== "refused" && delivery.kind === "taken")
           recipient.took({
             pid: request.sighting.pid ?? null,
             session: request.sighting.sessionId,
-            pane,
+            site: held,
             rows,
           });
       },

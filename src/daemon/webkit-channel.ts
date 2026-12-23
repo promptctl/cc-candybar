@@ -161,6 +161,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "unavailable",
           "contentHeight",
           "panelAvailability",
+          "panelPrinted",
           "panelState",
           "panelActivate",
           "handoffEnded",
@@ -227,6 +228,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             panel.geometry(event);
             break;
           case "panelAvailability":
+          case "panelPrinted":
           case "panelState":
             if (event.kind === "panelState" && event.state === "ready")
               failures.delete(event.session);
@@ -358,11 +360,24 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       const source = { generation, session, attachment };
       if ("direction" in command)
         return control({ ...source, kind: "panelHandoff", handoff: command });
-      control(
-        command.kind === "clients"
-          ? { ...source, kind: "panelClients", clients: command.clients }
-          : { ...source, kind: "panelLayout", layout: command },
-      );
+      // [LAW:types-are-the-program] Every geometry command has its one
+      // control message; a new kind fails to compile until it has one.
+      switch (command.kind) {
+        case "clients":
+          return control({
+            ...source,
+            kind: "panelClients",
+            clients: command.clients,
+          });
+        case "readRows":
+          return control({
+            ...source,
+            kind: "panelReadRows",
+            seq: command.seq,
+          });
+        case "layout":
+          return control({ ...source, kind: "panelLayout", layout: command });
+      }
     },
     end: stop,
   };

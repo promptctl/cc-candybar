@@ -47,7 +47,7 @@ private struct Viewer: Hashable {
 
     init(pid: Int?, tty: String?) throws {
         guard let tty, tty.hasPrefix("/dev/"), let pid, let pid = Int32(exactly: pid), pid > 1 else {
-            throw LocationFailure("Invalid attaching tty or pid")
+            throw LocationFailure("Invalid client tty or pid")
         }
         self.tty = tty
         self.pid = pid
@@ -58,8 +58,11 @@ private struct Viewer: Hashable {
 // native benchmark supplies a real window with a known grid at this edge.
 protocol TerminalObservationSource: AnyObject {
     func start(onClientExit: @escaping () -> Void)
+    // Asks for a read of the screen's marked rows begun after this ask.
+    func readRows(_ seq: Int)
 }
-typealias ObserveTerminal = (pid_t, String, @escaping (TerminalObservation) -> Void) throws -> TerminalObservationSource
+typealias ObserveTerminal = (pid_t, String, RowReading, @escaping (TerminalObservation) -> Void) throws
+    -> TerminalObservationSource
 
 private final class WatchedViewer {
     var observer: TerminalObservationSource?
@@ -75,6 +78,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
+    private var printed: (WindowPrintedMarks) -> Void = { writeWindow(.printedMarks($0)) }
     private let presence: (PanelPresence) -> Void
     private var presented: () -> Void = {}
     private lazy var fit = PanelFit { [weak self] value, fitted in
@@ -133,12 +137,13 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
     // needing a document. A returning placement's document fills the
     // renderer's one display, which it shares with every other session.
     init(display: PanelDisplay, observeTerminal: @escaping ObserveTerminal,
-         availability: @escaping (WindowAvailability) -> Void, presence: @escaping (PanelPresence) -> Void,
-         metrics: @escaping PanelFit.Send) {
+         availability: @escaping (WindowAvailability) -> Void, printed: @escaping (WindowPrintedMarks) -> Void,
+         presence: @escaping (PanelPresence) -> Void, metrics: @escaping PanelFit.Send) {
         surface = display
         self.page = nil
         self.observeTerminal = observeTerminal
         self.availability = availability
+        self.printed = printed
         self.presence = presence
         super.init()
         fit = PanelFit(metrics)
@@ -217,6 +222,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
         switch viewers[inset.viewer]?.observation ?? .locating {
         case .locating: hide(.hidden("Locating terminal tab"))
         case let .hidden(reason), let .visible(_, _, .remeasuring(reason), _): hide(.hidden(reason))
+        case .visible(_, _, .history, _): hide(.hidden(scrolledBack))
         case let .unavailable(reason), let .visible(_, _, .unavailable(reason), _): hide(.unavailable(reason))
         case let .visible(id, _, .measured(cells), _):
             guard let frame = cells.frame(column: inset.column, row: inset.row, width: inset.width, height: inset.height) else {
@@ -232,14 +238,24 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
         }
     }
 
-    private func observe(_ requested: [Viewer]) {
-        let current = Set(requested)
+    private func observe(_ requested: [(viewer: Viewer, statusline: WindowClientStatusline)]) {
+        let current = Set(requested.map(\.viewer))
         viewers = viewers.filter { current.contains($0.key) }
-        for viewer in requested where viewers[viewer] == nil {
+        for (viewer, statusline) in requested where viewers[viewer] == nil {
             let watched = WatchedViewer()
             viewers[viewer] = watched
+            // [LAW:one-source-of-truth] The host says who reads each client's
+            // rows; the marks this helper reads go back to it.
+            let reading: RowReading
+            switch statusline {
+            case .tmux: reading = .tmux
+            case .screen: reading = .screen(printed: { [weak self, weak watched] marks in
+                    guard let self, let watched, self.viewers[viewer] === watched else { return }
+                    self.printed(marks)
+                })
+            }
             do {
-                let observer = try observeTerminal(viewer.pid, viewer.tty) { [weak self, weak watched] value in
+                let observer = try observeTerminal(viewer.pid, viewer.tty, reading) { [weak self, weak watched] value in
                     guard let self, let watched, self.viewers[viewer] === watched else { return }
                     self.update(viewer, watched, value)
                 }
@@ -265,6 +281,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
             state = .visible; columns = cells.columns; rows = cells.rows
             keyboard = focus
         case .visible(_, _, .remeasuring, _): state = .remeasuring
+        case .visible(_, _, .history, _): state = .hidden; reason = scrolledBack
         case let .visible(_, _, .unavailable(why), _): state = .visible; reason = why
         }
         let message = WindowAvailability(pid: Int(viewer.pid), tty: viewer.tty, state: state,
@@ -293,7 +310,9 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
     func receive(_ command: WindowWire) throws {
         switch command {
         case let .clients(value):
-            try observe(value.clients.map { try Viewer(pid: $0.pid, tty: $0.tty) })
+            try observe(value.clients.map { (try Viewer(pid: $0.pid, tty: $0.tty), $0.statusline) })
+        case let .readRows(value):
+            for watched in viewers.values { watched.observer?.readRows(value.seq) }
         case let .layout(value):
             placement = try Placement(value)
             align()
