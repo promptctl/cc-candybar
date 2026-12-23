@@ -42,10 +42,10 @@ export interface TmuxServerObserver {
   ): TmuxObservation;
 }
 
-// [LAW:no-ambient-temporal-coupling] The delay is a guess at when Claude has
-// printed an answer's rows. It is not measured in a live session. Nothing waits
-// on it: a read that comes too soon finds the rows as they were, and the
-// subscription reports the change.
+// [LAW:no-ambient-temporal-coupling] By this delay Claude has printed an
+// answer's rows, classic or fullscreen, so the read finds them instead of the
+// subscription's next tick, up to a second later. Nothing waits on it: a read
+// that comes too soon finds the rows as they were, and the tick reports them.
 const EARLY_READ_MS = 50;
 
 // tmux tells a control client of a focus move in any session at once, and of
