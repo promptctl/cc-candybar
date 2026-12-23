@@ -5,10 +5,10 @@
 // request is Claude Code asking; a take is its client receiving the bytes
 // Claude Code prints, so the newest request never says whose rows are there.
 
-import { compareStructural, observable, runInAction } from "mobx";
+import { compareStructural } from "mobx";
 
 import { paneKey, type TmuxHint } from "../tmux-hint.js";
-import { evictedPast } from "../utils/recency.js";
+import { ObservableLru } from "../utils/observable-lru.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { ReadTicket } from "./pane-visibility.js";
 
@@ -43,10 +43,7 @@ const described = ({ pid, session, rows }: Printed): string =>
 export class StatuslineTakes {
   // [LAW:types-are-the-program] By the pane the rows print in, since whose
   // rows a pane shows is a fact about the pane.
-  private readonly takes = observable.map<string, Take>({}, { deep: false });
-  // The panes, printed in longest ago first. Plain, since printing the same
-  // rows again changes no fact anyone reads.
-  private readonly recency = new Set<string>();
+  private readonly takes = new ObservableLru<string, Take>(MAX_PANES);
 
   constructor(
     // Asks the pane's server for a read soon, and answers the ticket a read
@@ -65,18 +62,12 @@ export class StatuslineTakes {
   // reader: its rows are where the take already proved them.
   took({ pane, ...printed }: Took): void {
     const key = paneKey(pane);
-    this.recency.delete(key);
-    this.recency.add(key);
     const was = this.takes.get(key);
-    if (compareStructural(was?.printed, printed)) return;
+    if (compareStructural(was?.printed, printed)) return this.takes.touch(key);
     const heard = this.readAfter(
       pane.socket,
       `pane=${pane.pane} ${described(printed)} was=${was ? described(was.printed) : "-"}`,
     );
-    runInAction(() => {
-      this.takes.set(key, { printed, heard });
-      for (const gone of evictedPast(this.recency, MAX_PANES))
-        this.takes.delete(gone);
-    });
+    this.takes.set(key, { printed, heard });
   }
 }

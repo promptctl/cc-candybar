@@ -1,4 +1,4 @@
-import { autorun, reaction } from "mobx";
+import { autorun, compareStructural, reaction } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type {
   ObservationLoss,
@@ -336,6 +336,32 @@ test("an observer belongs to each interested socket until it loses its last cons
   expect(a!.close).toHaveBeenCalledTimes(1);
   // Dropping a server nobody wants is not losing it.
   expect(visibility.issue("/a")).toBe("");
+});
+
+test("a read that moves a pane and reaches a ticket is heard as one change", () => {
+  const { visibility, registrations } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW), 0);
+  const ticket = visibility.readEarly("/a", "pane=%1 rows=3 was=1");
+  const seen: Array<{ width?: number; heard: boolean }> = [];
+  const stop = reaction(
+    () => ({
+      width: visibility.geometry("/a")?.panes.get("%1")?.width,
+      heard: visibility.heardSince("/a", ticket),
+    }),
+    (now) => seen.push(now),
+    { fireImmediately: true, equals: compareStructural },
+  );
+  // The read the ticket names both moves the pane and is heard: a reader of
+  // both never sees the new place with the read still unheard.
+  a!.events.snapshot(snapshot(7, row, pane(90), WINDOW), 3);
+  expect(seen).toEqual([
+    { width: 80, heard: false },
+    { width: 90, heard: true },
+  ]);
+  stop();
 });
 
 test("a follower is woken when its layout rows differ, not on every read", () => {

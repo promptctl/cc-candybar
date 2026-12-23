@@ -118,9 +118,9 @@ export interface DaemonParts {
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
-  // Hears that Claude's statusline in `pane` took an answer `rows` rows tall.
-  // [LAW:one-way-deps] The answer path reaches the window followers only through
-  // this seam, so it imports none of them.
+  // Hears the answer a Claude Code client took, and the pane it prints in.
+  // [LAW:one-way-deps] The answer path reaches the take record only through
+  // this seam: it imports the take's type, never the record or what reads it.
   readonly statuslineTaken: (took: Took) => void;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.

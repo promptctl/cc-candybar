@@ -4,8 +4,7 @@
 // the conversation a new id, and the new session starts from what was kept
 // for that one.
 
-import { observable, runInAction } from "mobx";
-import { evictedPast } from "../utils/recency.js";
+import { ObservableLru } from "../utils/observable-lru.js";
 import type { SessionId } from "./foundations/session-id.js";
 
 // [LAW:types-are-the-program][LAW:parse-dont-validate] Whether a render
@@ -67,11 +66,9 @@ interface Shown {
 
 export class SessionContinuity {
   // [LAW:no-ambient-temporal-coupling] Observable, so what a process shows
-  // re-runs every answer that depends on it, the moment a request says so.
-  private readonly shown = observable.map<number, Shown>({}, { deep: false });
-  // [LAW:carrying-cost] The processes, heard longest ago first. Plain, since
-  // a process drawing the same session again changes no fact anyone reads.
-  private readonly recency = new Set<number>();
+  // re-runs every answer that depends on it, the moment a request says so,
+  // and a process drawing the same session again wakes nothing.
+  private readonly shown = new ObservableLru<number, Shown>(MAX_PROCESSES);
 
   constructor(
     // When the Claude Code process `pid` started, by its record under
@@ -97,18 +94,15 @@ export class SessionContinuity {
         ? { kind: "fresh", why: "process-not-reported" }
         : { kind: "known" };
     const { pid } = source;
-    this.recency.delete(pid);
-    this.recency.add(pid);
     const previous = this.shown.get(pid);
-    // Steady state: no file read and no write.
-    if (previous?.session === session) return { kind: "known" };
+    // Steady state: no file read, and nothing a reader follows changes.
+    if (previous?.session === session) {
+      this.shown.touch(pid);
+      return { kind: "known" };
+    }
     const start =
       source.kind === "process" ? this.startOf(source.recordDir, pid) : null;
-    runInAction(() => {
-      this.shown.set(pid, { session, start });
-      for (const gone of evictedPast(this.recency, MAX_PROCESSES))
-        this.shown.delete(gone);
-    });
+    this.shown.set(pid, { session, start });
     if (!isNewSession) return { kind: "known" };
     if (previous === undefined)
       return { kind: "fresh", why: "process-showed-none" };

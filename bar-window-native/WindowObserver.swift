@@ -147,10 +147,10 @@ private final class TerminalSampler {
     private var tty: String { client.tty }
     private var terminal: LocalTerminal { client.terminal }
     private var previousDisplay: Display?
+    // [LAW:one-source-of-truth] The Accessibility window at this tab's frame,
+    // found when the grid was last measured. A move or a focus change leaves
+    // it the same window, and only its notices can move the tab's grid.
     private var targetWindow: AXUIElement?
-    // The Accessibility window at this tab's frame, found when the grid was
-    // last measured. A move or a focus change leaves it the same window.
-    private var frameWindow: AXUIElement?
     private var scrollBar: AXUIElement?
     private let report: (TerminalObservation) -> Void
     private var poll: Timer?
@@ -231,7 +231,6 @@ private final class TerminalSampler {
         if let ax { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(ax), .commonModes) }
         scrollBar = nil
         targetWindow = nil
-        frameWindow = nil
         ax = nil
         axApp = nil
         tab.detach()
@@ -363,10 +362,10 @@ private final class TerminalSampler {
                     columns: measurement.columns, rows: measurement.rows))
             } else { translated = grid }
             return .visible(window: id, frame: frame, grid: translated,
-                            keyboard: self.keyboard(app: app, window: frameWindow, splits: session.nativeSplits))
+                            keyboard: self.keyboard(app: app, window: targetWindow, splits: session.nativeSplits))
         }
-        frameWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
-        let keyboard = self.keyboard(app: app, window: frameWindow, splits: session.nativeSplits)
+        targetWindow = axApp.flatMap { accessibleWindow(app: $0, frame: frame) }
+        let keyboard = self.keyboard(app: app, window: targetWindow, splits: session.nativeSplits)
         guard let ttyGrid = TTYGrid(tty: tty, display: display) else {
             return .visible(window: session.window, frame: frame, grid: .unavailable("Cannot read attaching tty grid dimensions"),
                             keyboard: keyboard)
@@ -381,7 +380,6 @@ private final class TerminalSampler {
                             grid: size.measure(in: frame, scale: ttyGrid.backingScale, columns: ttyGrid.columns, rows: ttyGrid.rows),
                             keyboard: keyboard)
         }
-        targetWindow = frameWindow
         let grid = targetWindow.map {
             measureGrid(window: $0, frame: frame, session: session, terminal: terminal, tty: ttyGrid, watchScroll: observeScroll)
         } ?? .unavailable("Accessibility could not identify this terminal's cell grid")

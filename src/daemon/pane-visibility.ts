@@ -554,56 +554,57 @@ export class PaneVisibility {
           held.lostInRow = 0;
           // [LAW:no-ambient-temporal-coupling] One change of the rows the
           // geometry is read from publishes it before the view is heard, so a
-          // reader of both reads them from one read; it wakes what reads the
-          // geometry alone after.
+          // reader of both reads them from one read.
           const moved =
             held.layout !== read.layout ||
             held.view?.serverPid !== read.view.serverPid ||
             held.panels?.kind !== read.panels.kind;
           held.panels = read.panels;
-          if (moved) {
-            held.layout = read.layout;
-            const { geometry } = read;
-            // [LAW:no-silent-failure] A layout the host cannot read is its own
-            // defect, logged once a reason: where panes are tiled is unknown
-            // until a layout it can read, never the one before it.
-            const unreadable =
-              geometry.kind === "failed" ? geometry.reason : null;
-            if (unreadable !== null && unreadable !== held.unreadable)
+          // [LAW:no-ambient-temporal-coupling] One read publishes in one
+          // action: its geometry, the placements it moves and how far the
+          // server's reads have been heard, so an answer that reads them
+          // changes once, from the whole read.
+          runInAction(() => {
+            if (moved) {
+              held.layout = read.layout;
+              const { geometry } = read;
+              // [LAW:no-silent-failure] A layout the host cannot read is its
+              // own defect, logged once a reason: where panes are tiled is
+              // unknown until a layout it can read, never the one before it.
+              const unreadable =
+                geometry.kind === "failed" ? geometry.reason : null;
+              if (unreadable !== null && unreadable !== held.unreadable)
+                this.log(
+                  "warn",
+                  `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable}`,
+                );
+              held.unreadable = unreadable;
+              if (geometry.kind === "ok")
+                this.geometries.set(socket, geometry.value);
+              else this.geometries.delete(socket);
+            }
+            const { view } = read;
+            if (!sameView(held.view, view)) {
+              held.view = view;
               this.log(
-                "warn",
-                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable}`,
+                "info",
+                `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${
+                  [...view.panes]
+                    .filter(([, p]) => p.shown)
+                    .map(([id]) => id)
+                    .join(",") || "-"
+                }`,
               );
-            held.unreadable = unreadable;
-            runInAction(() =>
-              geometry.kind === "ok"
-                ? this.geometries.set(socket, geometry.value)
-                : this.geometries.delete(socket),
-            );
-          }
-          const { view } = read;
-          if (!sameView(held.view, view)) {
-            held.view = view;
-            this.log(
-              "info",
-              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${
-                [...view.panes]
-                  .filter(([, p]) => p.shown)
-                  .map(([id]) => id)
-                  .join(",") || "-"
-              }`,
-            );
-            this.heard.changed(socket, view);
-          }
-          if (moved) this.heard.moved(socket);
-          const heard = this.heardThrough.get(socket);
-          if (heard?.generation !== held.generation || heard.read !== through)
-            runInAction(() =>
+              this.heard.changed(socket, view);
+            }
+            if (moved) this.heard.moved(socket);
+            const heard = this.heardThrough.get(socket);
+            if (heard?.generation !== held.generation || heard.read !== through)
               this.heardThrough.set(socket, {
                 generation: held.generation,
                 read: through,
-              }),
-            );
+              });
+          });
         },
       });
       if (current()) held.client = client;
