@@ -52,6 +52,29 @@ export function sameSettings<K>(a: Spring<K>, b: Spring<K>) {
   );
 }
 
+/** The one definition of equal drives. */
+export function sameDrive(a: Drive | undefined, b: Drive | undefined) {
+  if (a?.kind === "hold" && b?.kind === "hold") return a.speed === b.speed;
+  return a?.kind === b?.kind;
+}
+
+/** The one definition of equal contact surfaces. */
+export function sameSurface(a: Surface | undefined, b: Surface | undefined) {
+  return a?.friction === b?.friction && a?.restitution === b?.restitution;
+}
+
+/** The one definition of equal material. */
+export function sameMaterial(
+  a: MaterialProperties | undefined,
+  b: MaterialProperties | undefined,
+) {
+  return (
+    a?.density === b?.density &&
+    a?.cuts.length === b?.cuts.length &&
+    (a?.cuts ?? []).every((cut, i) => cut === b?.cuts[i])
+  );
+}
+
 /** The installation or selector whose choice installed a rule. */
 export type Owner = object;
 
@@ -74,10 +97,10 @@ type Choice<K> =
 
 // [LAW:parse-dont-validate] A rule packages a checked definition. The
 // public caller can compose rules without forging unchecked cut geometry.
-// It names every placement it needs, so history can check each one.
 const definition = Symbol("rule");
 interface Definition<K> {
-  readonly keys: readonly [K, ...K[]];
+  /** The placement it claims, or the first end of a connection. */
+  readonly key: K;
   readonly evaluate: (read: ReadSetting) => Choice<K>;
 }
 export interface Rule<K> {
@@ -86,15 +109,8 @@ export interface Rule<K> {
 
 type ReadSetting = <T extends number>(input: Setting<T>, path: string) => T;
 
-function rule<K>(
-  keys: readonly [K, ...K[]],
-  evaluate: (read: ReadSetting) => Choice<K>,
-): Rule<K> {
-  return { [definition]: { keys, evaluate } };
-}
-
-export function targets<K>(rule: Rule<K>): readonly K[] {
-  return rule[definition].keys;
+function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice<K>): Rule<K> {
+  return { [definition]: { key, evaluate } };
 }
 
 /** The two declared points of a connection, in either order. */
@@ -118,7 +134,7 @@ export function spring<K extends string>(
   const ends: Spring<K>["ends"] =
     anchorId(first) <= anchorId(second) ? [first, second] : [second, first];
   const { stiffness, damping, length } = admit(springSettings, settings, name);
-  return rule([ends[0].key, ends[1].key], (read) => ({
+  return rule(ends[0].key, (read) => ({
     kind: "spring",
     spring: {
       ends,
@@ -152,12 +168,12 @@ export interface Setup<K> {
 }
 
 export function follow<K extends string>(key: K): Rule<K> {
-  return rule([key], () => ({ kind: "follow" }));
+  return rule(key, () => ({ kind: "follow" }));
 }
 
 /** Admit the body under gravity without a layout spring. */
 export function free<K extends string>(key: K): Rule<K> {
-  return rule([key], () => ({ kind: "free" }));
+  return rule(key, () => ({ kind: "free" }));
 }
 
 const defaultSpeed = speed.parse(1);
@@ -168,7 +184,7 @@ export function hold<K extends string>(
   settings: z.input<typeof pin> = {},
 ): Rule<K> {
   const { speed = defaultSpeed } = admit(pin, settings, key);
-  return rule([key], (read) => ({
+  return rule(key, (read) => ({
     kind: "hold",
     speed: read(speed, `${key}.speed`),
   }));
@@ -180,7 +196,7 @@ export function solid<K extends string>(
   settings: ContactProperties,
 ): Rule<K> {
   const { friction, restitution } = admit(surface, settings, `${key}.solid`);
-  return rule([key], (read) => ({
+  return rule(key, (read) => ({
     kind: "solid",
     settings: {
       friction: read(friction, `${key}.solid.friction`),
@@ -191,7 +207,7 @@ export function solid<K extends string>(
 
 /** Permit a pointer to pull the moving material at its hit point. */
 export function grab<K extends string>(key: K): Rule<K> {
-  return rule([key], () => ({ kind: "grab" }));
+  return rule(key, () => ({ kind: "grab" }));
 }
 
 /** Areal density in kg/m². Cuts are increasing fractions of the control's width. */
@@ -200,7 +216,7 @@ export function material<K extends string>(
   settings: z.input<typeof sheet>,
 ): Rule<K> {
   const properties = admit(sheet, settings, `${key}.material`);
-  return rule([key], () => ({ kind: "material", settings: properties }));
+  return rule(key, () => ({ kind: "material", settings: properties }));
 }
 
 /** One total impulse in N s, distributed by mass across the placement. */
@@ -210,7 +226,7 @@ export function kick<K extends string>(
 ): Rule<K> {
   if (typeof source?.[connect] !== "function")
     throw new MotionError(`Expected a motion event stream for ${key}.kick`);
-  return rule([key], () => ({ kind: "kick", source }));
+  return rule(key, () => ({ kind: "kick", source }));
 }
 
 export class RuleConflict extends MotionError {
@@ -228,6 +244,29 @@ export interface Claims<K> {
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
+}
+
+// [LAW:one-source-of-truth] The placements whose resolved claim differs:
+// a drive, a surface, a grab or material. These act on the material at the
+// placement. Connections are absent: a spring depends on material only
+// where its ends attach, which the solver reports alike for every route a
+// rule arrives by, and a change to its settings acts on the continuing
+// spring of the same owner and points.
+export function changedPlacements<K>(before: Claims<K>, after: Claims<K>) {
+  const keys = new Set<K>();
+  for (const claims of [before, after]) {
+    for (const key of claims.drives.keys()) keys.add(key);
+    for (const key of claims.solids.keys()) keys.add(key);
+    for (const key of claims.grabs) keys.add(key);
+    for (const key of claims.materials.keys()) keys.add(key);
+  }
+  return Array.from(keys).filter(
+    (key) =>
+      !sameDrive(before.drives.get(key), after.drives.get(key)) ||
+      !sameSurface(before.solids.get(key), after.solids.get(key)) ||
+      before.grabs.has(key) !== after.grabs.has(key) ||
+      !sameMaterial(before.materials.get(key), after.materials.get(key)),
+  );
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -253,10 +292,7 @@ export function resolve<K>(
   const kicks: Kicks<K> = new Map();
   for (const [owner, rules] of groups) {
     for (const rule of rules) {
-      const {
-        keys: [key],
-        evaluate,
-      } = rule[definition];
+      const { key, evaluate } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
         case "spring": {

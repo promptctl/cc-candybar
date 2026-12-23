@@ -3,7 +3,7 @@ import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, free, grab, hold, solid, spring, targets, type Rule } from "../../packages/motion/src/rules";
+import { follow, free, grab, hold, solid, spring, type Rule } from "../../packages/motion/src/rules";
 import { impulse, point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -85,10 +85,6 @@ function hung(...connections: Rule<Key>[]) {
   return { ...world, installed };
 }
 const vane = (world: ReturnType<typeof rig<Key>>, ms: number) => vaneOf(world.sample(ms).pieces);
-
-test("a connection names both of its ends", () => {
-  expect(targets(a)).toEqual(["left", "vane"]);
-});
 
 test("two connections bear a body until it falls silent", () => {
   const world = hung(a, b);
@@ -282,7 +278,6 @@ test("a caller's later change to its anchors cannot retarget an installed spring
   const mutable = spring<Hanger>({ key: "hook", at: centre }, lower, hanging);
   lower.key = "hook";
   lower.at = point(0.1, 0.1);
-  expect(targets(mutable)).toEqual(["hook", "tag"]);
   const world = hanger([mutable]), control = hanger([down]);
   for (const w of [world, control]) {
     w.at(4000);

@@ -1105,6 +1105,75 @@ async function connectionReplay(device: Device) {
     close(w);
   }
 
+  // A change to a continuing spring's settings acts on that spring, by
+  // whichever route it arrives, so it survives Undo of an earlier
+  // replacement of the material under it. Restating the spring, reversing
+  // its ends or changing an unrelated rule adds no dependency on that
+  // material either. Moving the spring to another point is a new attachment.
+  const stiff = { ...settings, stiffness: 2 };
+  type Change = (w: Mount) => () => Edit | null;
+  const committed = (...rules: Array<ReturnType<typeof tie>>): Change => (w) => {
+    const group = w.world.use(tie(0.8));
+    return () => w.world.commit(api.replace(group, ...rules));
+  };
+  const continuing: Array<[string, Change]> = [
+    ["a committed stiffness", committed(api.spring(end("left", 0.5), end("vane", 0.8), stiff))],
+    ["a selected stiffness", (w) => {
+      const k = signal(1);
+      w.world.select(k, (stiffness) => [api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness })]);
+      return () => (k.set(2), null);
+    }],
+    ["a live stiffness", (w) => {
+      const k = signal(1);
+      w.world.use(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness: k }));
+      return () => (k.set(2), null);
+    }],
+    ["the same spring restated", committed(tie(0.8))],
+    ["its ends reversed", committed(api.spring(end("vane", 0.8), end("left", 0.5), settings))],
+    ["an unrelated rule beside it", committed(tie(0.8), api.grab("build"))],
+  ];
+  function retuned(change: Change, replace: boolean) {
+    const w = mount();
+    const later = change(w);
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    w.clock.turn(20);
+    const replaced = replace
+      ? w.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }))
+      : null;
+    w.clock.turn(15);
+    const edit = later();
+    w.clock.turn(10);
+    return { ...w, history, replaced, edit };
+  }
+  const unchanged = retuned((w) => (w.world.use(tie(0.8)), () => null), false);
+  for (const [name, change] of continuing) {
+    const live = retuned(change, true), control = retuned(change, false);
+    live.history.undo(live.replaced!);
+    for (const w of [live, control, unchanged]) w.clock.turn(0);
+    check(motionOf(live) === motionOf(control), "Undoing the replacement under " + name + " lost what followed it");
+    for (const w of [live, control, unchanged]) w.clock.turn(50);
+    check(motionOf(live) === motionOf(control), "The run under " + name + " diverged after Undo");
+    if (name.endsWith("stiffness"))
+      check(motionOf(control) !== motionOf(unchanged), "The stiffness change under " + name + " changed nothing");
+    for (const w of [live, control]) {
+      w.history.dispose();
+      close(w);
+    }
+  }
+  unchanged.history.dispose();
+  close(unchanged);
+
+  // A refused Undo leaves the run exactly as one that never asked.
+  const moved = retuned(committed(tie(0.7)), true), asked = retuned(committed(tie(0.7)), true);
+  refused(asked, () => asked.history.undo(asked.replaced!), asked.edit, "Undoing the replacement under a moved point");
+  for (const w of [moved, asked]) w.clock.turn(50);
+  check(motionOf(asked) === motionOf(moved), "A refused Undo changed the run");
+  for (const w of [moved, asked]) {
+    w.history.dispose();
+    close(w);
+  }
+
   // A spring committed while the vane awaits its fit binds at that fit. An
   // unrelated earlier Undo replays the wait and the binding, and Undo of the
   // spring itself leaves the vane hanging free, though the fit recorded

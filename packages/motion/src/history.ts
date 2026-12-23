@@ -21,7 +21,7 @@ import { save, type State } from "./fork.js";
 import { applyEdit } from "./operations.js";
 import { units } from "./time.js";
 import type { Sheet } from "./layout.js";
-import { RuleConflict, targets, type Owner } from "./rules.js";
+import { RuleConflict, changedPlacements, type Owner } from "./rules.js";
 import type { ControlPoint, Impulse } from "./values.js";
 
 type Solver<K> = Dynamics<K, Sheet>;
@@ -188,13 +188,16 @@ export function history<K extends string>(
   }
 
   // [LAW:one-source-of-truth] A key locates a placement. Its admission
-  // distinguishes a reclaimed sheet from new matter at that placement.
+  // distinguishes a reclaimed sheet from new matter at that placement. An
+  // edit depends on the material of each placement whose claim it changed,
+  // and of each it strikes or grips, never of a rule it merely restates.
   function accepted(
     now: number,
     input: Input<K>,
     id = identify(),
     samples = rules.current().samples,
     joins: Joins<K> = [],
+    placements: readonly K[] = [],
   ): Accepted<K> {
     const remembered = [];
     const live = host.live();
@@ -215,13 +218,7 @@ export function history<K extends string>(
         remembered.push(
           remember(action.key, "point" in action ? action.point : undefined),
         );
-      for (const change of input.edit.changes) {
-        const previous = rules.current().installed.get(change.installation)!;
-        for (const rule of previous)
-          for (const key of targets(rule)) remembered.push(remember(key));
-        for (const rule of change.rules)
-          for (const key of targets(rule)) remembered.push(remember(key));
-      }
+      for (const key of placements) remembered.push(remember(key));
     }
     return {
       kind: "input",
@@ -548,7 +545,16 @@ export function history<K extends string>(
           const bound = physical.attachments();
           const next = apply(physical, base, now, input, read);
           const joins = joined(bound, physical.attachments());
-          const event = log && accepted(now, input, id, next.samples, joins);
+          const event =
+            log &&
+            accepted(
+              now,
+              input,
+              id,
+              next.samples,
+              joins,
+              changedPlacements(base.claims, next.claims),
+            );
           return {
             rules: next,
             accept() {

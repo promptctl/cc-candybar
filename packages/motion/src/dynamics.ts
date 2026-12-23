@@ -31,7 +31,9 @@ import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { redistribute } from "./matter.js";
 import {
   RuleConflict,
+  sameMaterial,
   sameSettings,
+  sameSurface,
   type Anchor,
   type Claims,
   type Connections,
@@ -953,14 +955,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         continue;
       // [LAW:one-source-of-truth] Material belongs to the admitted support
       // through refits and reclaim. A rule cannot silently recut it.
-      const { cuts, density } = entry.properties;
       const proposal = next.materials.get(key);
-      if (
-        proposal &&
-        (proposal.density !== density ||
-          proposal.cuts.length !== cuts.length ||
-          proposal.cuts.some((cut, i) => cut !== cuts[i]))
-      ) {
+      if (proposal && !sameMaterial(proposal, entry.properties)) {
         throw new RuleConflict(
           String(key),
           `Cannot redefine live material on ${key}`,
@@ -986,11 +982,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       const surface = next.solids.get(key),
         prior = this.claims.solids.get(key);
-      if (
-        entry.status === "fitted" &&
-        (surface?.friction !== prior?.friction ||
-          surface?.restitution !== prior?.restitution)
-      )
+      if (entry.status === "fitted" && !sameSurface(surface, prior))
         changed.push(() =>
           entry.portions.forEach((p) =>
             p.expose(this.solids, key, entry.sheet, surface),
