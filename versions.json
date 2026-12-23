@@ -4,15 +4,22 @@
     {
       "version": "pr-1268",
       "ref": "refs/pull/1268/merge",
-      "sha": "1ab999be6b713adfb94f6b3ec6a935728910a2bd",
-      "timestamp": "2026-12-23T04:08:09.868Z",
+      "sha": "0b9880323fb51dd52961d3918057216960ee2fa7",
+      "timestamp": "2026-12-23T04:16:36.451Z",
       "commits": [
         {
-          "sha": "1ab999be6b713adfb94f6b3ec6a935728910a2bd",
+          "sha": "0b9880323fb51dd52961d3918057216960ee2fa7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T04:05:52Z",
-          "message": "Merge 0f95b6ae074f464b963bb12fb505ff41eb2acde3 into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
+          "timestamp": "2026-12-23T04:14:29Z",
+          "message": "Merge 5c2ba7dcff43b6455eb0186eb1ab1b8286976c67 into e298c5c5c04b6bc015bac9f31991b6cf8f3382ea\n"
+        },
+        {
+          "sha": "5c2ba7dcff43b6455eb0186eb1ab1b8286976c67",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-22T21:14:19-07:00",
+          "message": "fix(tmux): observe every server a surface needs from the record the bar reads\n"
         },
         {
           "sha": "0f95b6ae074f464b963bb12fb505ff41eb2acde3",
