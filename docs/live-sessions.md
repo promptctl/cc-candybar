@@ -62,7 +62,7 @@ Planning, choosing an action, writing an edit and replying each use a separate m
 
 ## Use the terminal
 
-Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU runs out, the terminal says Qwen lost its GPU device. Send a message to reload Qwen, or choose a smaller model. Start with **0.8B** for the smallest download.
+Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU runs out, the terminal says Qwen lost its GPU device. Send a message to retry, or choose another model. A smaller model needs less GPU memory. Start with **0.8B** for the smallest download.
 
 | Input | Action |
 |---|---|

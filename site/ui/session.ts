@@ -406,7 +406,9 @@ export function openSession(
       if (choice !== next) {
         model?.stop();
         choice = next;
-        // The worker failed between requests, so the model it held is gone.
+        // [LAW:no-ambient-temporal-coupling] A turn waits only on inference,
+        // so a worker error during a turn fails the request in flight. This
+        // runs only when Qwen is idle and the model it held is gone.
         model = connect(working, next, (error) => failed(error, false));
         guide.setQwenModel(next);
       }
