@@ -427,14 +427,23 @@ class Portion {
       body.setBodyType(RigidBodyType.Dynamic, true);
       body.recomputeMassPropertiesFromColliders();
     }
-    body.resetForces(false);
-    body.resetTorques(false);
     // A layout support carries the weight even on the first step after
     // contact wakes it, before its drive has run again.
     body.setGravityScale(enabled ? 0 : 1, false);
     body.setLinearDamping(enabled ? damping : 0);
     body.setAngularDamping(enabled ? damping : 0);
     body.wakeUp();
+    this.load(drive);
+  }
+
+  // [LAW:locality-or-seam] Every joint on this body adds its bound here.
+  jointAcceleration() {
+    return this.grips.acceleration(this.radius);
+  }
+
+  /** A joint bears this body, so it may rest wherever its loads balance. */
+  private get held() {
+    return this.grips.held;
   }
 
   push([x, y]: Impulse, totalMass: number) {
@@ -475,13 +484,17 @@ class Portion {
     return this.dynamic && !this.body.isSleeping();
   }
 
-  drive() {
+  // [LAW:single-enforcer] The only writer of this body's applied force and
+  // torque. Each step rebuilds them from every contributor, so none can
+  // erase another's. A sleeping body keeps its last load for its wake.
+  load(drive: Drive | undefined) {
     if (!this.moving) return;
     const body = this.body;
-    const { x, y } = body.worldCom();
-    const k = body.mass() * frequency ** 2;
     body.resetForces(false);
     body.resetTorques(false);
+    if (drive?.kind !== "follow") return;
+    const { x, y } = body.worldCom();
+    const k = body.mass() * frequency ** 2;
     // Under load, Rapier sleeps at the constrained
     // equilibrium. Otherwise keep driving until we can seat exactly at goal.
     body.addForce(
@@ -489,7 +502,7 @@ class Portion {
         x: k * (this.goal.x - x),
         y: k * (this.goal.y - y),
       },
-      !this.grips.held && !this.solid,
+      !this.held && !this.solid,
     );
     body.addTorque(
       -body.principalInertia() * frequency ** 2 * body.rotation(),
@@ -498,7 +511,7 @@ class Portion {
   }
 
   settle() {
-    if (!this.moving || this.grips.held) return;
+    if (!this.moving || this.held) return;
     const body = this.body;
     const pos = body.worldCom(),
       vel = body.linvel();
@@ -872,9 +885,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     let remaining = interval / unitsPerSecond;
     let time = start / unitsPerSecond;
     while (remaining > tickPrecision) {
-      this.driven((body, drive) => {
-        if (drive.kind === "follow") body.drive();
-      });
+      this.driven((body, drive) => body.load(drive));
       const elapsed = this.solids.step(time, remaining);
       time += elapsed;
       remaining -= elapsed;
