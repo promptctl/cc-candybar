@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1271",
+      "ref": "refs/pull/1271/merge",
+      "sha": "fa0ceccd34b1d553f2c9bf23867abd7e061ccff5",
+      "timestamp": "2026-12-23T07:30:46.155Z",
+      "commits": [
+        {
+          "sha": "fa0ceccd34b1d553f2c9bf23867abd7e061ccff5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:28:58-07:00",
+          "message": "Merge 1de19cba41baaec79192834ecfe5d4d39a305650 into ead5f78de7da1d9d82c958fb69ef356bf4b6b51d\n"
+        },
+        {
+          "sha": "1de19cba41baaec79192834ecfe5d4d39a305650",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T00:28:00-07:00",
+          "message": "feat(window): show every session's WebKit bar in one native panel\n\nThe renderer kept one native panel per WebKit session, so switching\nconversations ordered one window out and another in. Every session's bar\nnow shows in one panel the renderer owns. Each visit opens a fresh\ndocument there, because native knows a page's messages by the document\nthat sent them and a reused one would hand a session's late click to the\nnext. The panel goes to the newest session still asking for it, so the\nhide for one session and the show for the next land right in either\norder, and a displaced session cannot take the panel back.\n\nThe page keeps a single shown document, so a visit that ends late closes\nor scrolls only its own.\n\nThe direct-panel probe now places a session at a frame and reports the\nshared window and hit-tests a screen point, and the packaged WebKit test\nswitches sessions in the one panel, holds a press across a switch, and\nreplaces a failed document. A headless Chrome test drives the page's\nbridge through A, B and A again.\n\nAlso gives the visible-window benchmark's fixture terminal the keyboard\nargument its focus state now requires, so it typechecks again.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
       "sha": "ef87ba8617b91b3174ef7aa77a6f3edb5f52f1a4",
