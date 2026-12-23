@@ -67,6 +67,7 @@ test.each(["compact", "JSON"])(
         state: "visible",
         columns: 80,
         rows: 24,
+        keyboard: "unknown",
       });
     const hidden = (client: typeof a) =>
       observations.set(clientKey(client), {
@@ -170,6 +171,7 @@ test.each(["compact", "JSON"])(
       state: "visible",
       columns: 79,
       rows: 24,
+      keyboard: "unknown",
     });
     const outside = locate(b, 7);
     expect(outside.layout.placement).toBe("hidden");

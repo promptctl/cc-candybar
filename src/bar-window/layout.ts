@@ -17,7 +17,13 @@ export interface LayoutResult {
   issue?: string;
 }
 
-export const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
+// [LAW:single-enforcer] The one way to hide a panel, which says why: the
+// panel reports it as its presence's cause.
+export const hiddenBecause = (reason: string): PanelLayout => ({
+  kind: "layout",
+  placement: "hidden",
+  reason,
+});
 
 interface ClientRow {
   readonly layout: ClientLayout;
@@ -154,7 +160,10 @@ export function placePanel(
   const tiles = view.floats.get(claude.window) ?? [];
   const sourceVisible = !claude.zoomed || claude.active;
   if (!statusline || statusline.top + statusline.rows > claude.height)
-    return { clients, layout: hidden };
+    return {
+      clients,
+      layout: hiddenBecause("Claude's statusline is not printed in its pane"),
+    };
   const left = claude.left,
     top = claude.top + statusline.top;
   // [LAW:single-enforcer] The same client that supplies the viewport
@@ -207,9 +216,13 @@ export function placePanel(
       clients,
       selected: client,
       layout: covered
-        ? hidden
+        ? hiddenBecause("A floating tmux pane covers Claude's statusline")
         : { kind: "layout", placement: "inset", ...client, ...box },
     };
   }
-  return { clients, layout: hidden, issue };
+  return {
+    clients,
+    layout: hiddenBecause(issue ?? "No terminal shows Claude's statusline"),
+    issue,
+  };
 }

@@ -6,7 +6,11 @@ import {
   type Availability,
   type Client,
 } from "../bar-window/availability.js";
-import { hidden, placePanel, type LayoutResult } from "../bar-window/layout.js";
+import {
+  hiddenBecause,
+  placePanel,
+  type LayoutResult,
+} from "../bar-window/layout.js";
 import { WindowIssues } from "../bar-window/issues.js";
 import { logIssueChanges } from "./issue-log.js";
 import type {
@@ -206,25 +210,38 @@ export class WindowFollowers {
   private place(session: SessionId, follower: Following) {
     const { pane } = follower;
     const seen = sighting(this.servers.view(pane.socket), pane);
-    const hide = (issue?: string) =>
-      this.publish(session, follower, { clients: [], layout: hidden, issue });
-    if (seen.kind === "replaced") return hide(WINDOW_SERVER_REPLACED);
-    if (follower.source === "closed") return hide("Claude's tmux pane closed");
+    // [LAW:types-are-the-program] An ordinary hidden state, or a failure the
+    // bar shows; either way the panel hears why.
+    const hide = (reason: string) =>
+      this.publish(session, follower, {
+        clients: [],
+        layout: hiddenBecause(reason),
+      });
+    const fail = (issue: string) =>
+      this.publish(session, follower, {
+        clients: [],
+        layout: hiddenBecause(issue),
+        issue,
+      });
+    if (seen.kind === "replaced") return fail(WINDOW_SERVER_REPLACED);
+    if (follower.source === "closed") return fail("Claude's tmux pane closed");
     // Strips keep their geometry through observer loss. A native panel
     // must never cover the screen using that stale placement.
-    if (seen.kind === "unobserved") return hide();
+    if (seen.kind === "unobserved")
+      return hide("The host is not hearing Claude's tmux server");
     if (!runsProcess(seen.view, pane)) {
       if (follower.source === "waiting" && !seen.view.panes.has(pane.pane))
-        return hide();
+        return hide("Claude's tmux pane has not appeared yet");
       follower.source = "closed";
       this.present(session, undefined, "Claude's tmux pane closed");
-      return hide("Claude's tmux pane closed");
+      return fail("Claude's tmux pane closed");
     }
     follower.source = "live";
     const view = this.servers.panels(pane.socket);
     const place = this.servers.geometry(pane.socket)?.panes.get(pane.pane);
+    if (view?.kind === "failed") return fail(view.reason);
     if (view?.kind !== "ok" || !place)
-      return hide(view?.kind === "failed" ? view.reason : undefined);
+      return hide("Claude's tmux pane has not been read yet");
     const hasContent = (this.height.get(session)?.rows ?? 0) > 0;
     this.publish(
       session,
@@ -375,7 +392,7 @@ export class WindowFollowers {
     this.present(session, undefined, "the window is retired");
     this.said.delete(session);
     if (!this.active.delete(session)) return;
-    this.configure(session, hidden);
+    this.configure(session, hiddenBecause("The window surface is retired"));
     this.configure(session, { kind: "clients", clients: [] });
   }
 

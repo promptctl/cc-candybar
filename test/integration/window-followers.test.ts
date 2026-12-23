@@ -5,7 +5,10 @@ import {
   type TmuxServerView,
   type ServerRead,
 } from "../../src/daemon/pane-visibility";
-import { WindowFollowers } from "../../src/daemon/window-followers";
+import {
+  WINDOW_SERVER_REPLACED,
+  WindowFollowers,
+} from "../../src/daemon/window-followers";
 import type { PanelPresence } from "../../src/bar-window/panel-protocol";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
@@ -194,14 +197,20 @@ test("a panel that cannot present says why as the window's issue, followed and l
   said("");
   expect(seen).toEqual(["", "Needs Accessibility", ""]);
   expect(log.mock.calls).toEqual([
-    ["info", 'window sid="a" presence=measuring was=none why="the window follows the session"'],
+    [
+      "info",
+      'window sid="a" presence=measuring was=none why="the window follows the session"',
+    ],
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     [
       "info",
       `window sid="a" presence=unavailable was=measuring why="Needs Accessibility"`,
     ],
     ["warn", `window sid="a" Needs Accessibility`],
-    ["info", `window sid="a" presence=hidden was=unavailable why="the panel says so"`],
+    [
+      "info",
+      `window sid="a" presence=hidden was=unavailable why="the panel says so"`,
+    ],
     ["info", `window sid="a" ready`],
   ]);
   stop();
@@ -243,7 +252,13 @@ const client = { pid: 20, tty: "/dev/ttys2" };
 const active = {
   kind: "panelAvailability",
   ...attachment,
-  availability: { ...client, state: "visible", columns: 90, rows: 30 },
+  availability: {
+    ...client,
+    state: "visible",
+    columns: 90,
+    rows: 30,
+    keyboard: "focused",
+  },
 } as const;
 const content = { ...attachment, kind: "contentHeight", rows: 2 } as const;
 const clientRows = [
@@ -271,7 +286,11 @@ const inset = {
   width: 7,
   height: 2,
 };
-const hidden = { kind: "layout", placement: "hidden" };
+const hidden = (reason: unknown) => ({
+  kind: "layout",
+  placement: "hidden",
+  reason,
+});
 
 test("one attachment keeps its measured client on a pane change, and a fresh attachment gets its own measurements", () => {
   const { windows, observe, configure } = followers();
@@ -310,9 +329,15 @@ test("one attachment keeps its measured client on a pane change, and a fresh att
       clients: expect.arrayContaining([client]),
     }),
   );
-  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  expect(configure).toHaveBeenLastCalledWith(
+    session,
+    hidden("Claude's statusline is not printed in its pane"),
+  );
   windows.geometry(session, content);
-  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  expect(configure).toHaveBeenLastCalledWith(
+    session,
+    hidden("No terminal shows Claude's statusline"),
+  );
   windows.geometry(session, active);
   expect(configure).toHaveBeenLastCalledWith(session, {
     ...inset,
@@ -331,16 +356,22 @@ test("a lost or unreadable snapshot hides placement and a fresh reading restores
   expect(configure).toHaveBeenLastCalledWith(session, inset);
   views.clear();
   windows.tmuxMoved(pane.socket);
-  expect(configure).toHaveBeenLastCalledWith(session, hidden);
-  observe(pane.socket, 7, ...panes, ...clientRows);
   expect(configure).toHaveBeenLastCalledWith(
     session,
-    expect.objectContaining({ kind: "clients" }),
+    hidden("The host is not hearing Claude's tmux server"),
   );
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  expect(configure.mock.calls.slice(-2)).toEqual([
+    [session, expect.objectContaining({ kind: "clients" })],
+    [session, hidden("No terminal shows Claude's statusline")],
+  ]);
   windows.geometry(session, active);
   expect(configure).toHaveBeenLastCalledWith(session, inset);
   observe(pane.socket, 7, ...panes, "K bad|42");
-  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  expect(configure).toHaveBeenLastCalledWith(
+    session,
+    hidden(expect.stringMatching(/incomplete client/)),
+  );
   windows.geometry(session, {
     ...attachment,
     kind: "panelState",
@@ -370,13 +401,19 @@ test("a new split can arrive after demand, but only its own session can reclaim 
   windows.heardFrom(sessionIdOf("other"), pane);
   windows.heardFrom(session, { ...pane, pane: "%8" });
   expect(windows.issue(session)).toMatch(/closed/);
-  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  expect(configure).toHaveBeenLastCalledWith(
+    session,
+    hidden("Claude's tmux pane closed"),
+  );
   windows.heardFrom(session, pane);
   windows.geometry(session, active);
   expect(configure).toHaveBeenLastCalledWith(session, inset);
   expect(windows.issue(session)).toBe("");
   observe(pane.socket, 8, ...panes, ...clientRows);
-  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  expect(configure).toHaveBeenLastCalledWith(
+    session,
+    hidden(WINDOW_SERVER_REPLACED),
+  );
   expect(windows.issue(session)).toMatch(/server was replaced/);
 });
 

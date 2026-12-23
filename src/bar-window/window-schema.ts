@@ -13,6 +13,9 @@ const list = <S>(elements: S) => ({ elements }) as const;
 const empty = { properties: {} } as const;
 const viewer = { pid: integer, tty: text } as const;
 const source = { generation: text, attachment: text, session: text } as const;
+// Where a terminal's keyboard focus is, as Accessibility shows it: in the
+// tab's text, elsewhere, or not shown.
+export const KEYBOARD_FOCUS = ["focused", "elsewhere", "unknown"] as const;
 export const windowRecords = {
   Client: { properties: viewer },
   Cell: { properties: { row: integer, run: integer } },
@@ -48,6 +51,7 @@ export const windowRecords = {
       row: integer,
       width: integer,
       height: integer,
+      reason: text,
     },
   },
   Owned: empty,
@@ -61,7 +65,12 @@ export const windowRecords = {
         enum: ["locating", "remeasuring", "hidden", "unavailable", "visible"],
       },
     },
-    optionalProperties: { reason: text, columns: integer, rows: integer },
+    optionalProperties: {
+      reason: text,
+      columns: integer,
+      rows: integer,
+      keyboard: { enum: KEYBOARD_FOCUS },
+    },
   },
   Presented: { properties: { revision: integer } },
   Hover: {

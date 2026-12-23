@@ -1,4 +1,8 @@
 import type { Message } from "./presentation.js";
+import { KEYBOARD_FOCUS } from "./window-schema.js";
+
+export type KeyboardFocus = (typeof KEYBOARD_FOCUS)[number];
+const KEYBOARD: ReadonlySet<unknown> = new Set(KEYBOARD_FOCUS);
 
 export interface Client {
   readonly tty: string;
@@ -16,12 +20,13 @@ export type Availability = Client & {
         readonly state: "visible";
         readonly columns: number;
         readonly rows: number;
+        readonly keyboard: KeyboardFocus;
       }
     | { readonly state: "visible"; readonly reason: string }
   );
 
 export function readAvailability(event: Message): Availability {
-  const { tty, pid, state, reason, columns, rows } = event;
+  const { tty, pid, state, reason, columns, rows, keyboard } = event;
   if (
     typeof tty === "string" &&
     tty.startsWith("/dev/") &&
@@ -39,9 +44,16 @@ export function readAvailability(event: Message): Availability {
       columns > 0 &&
       typeof rows === "number" &&
       Number.isSafeInteger(rows) &&
-      rows > 0
+      rows > 0 &&
+      KEYBOARD.has(keyboard)
     )
-      return { ...client, state, columns, rows };
+      return {
+        ...client,
+        state,
+        columns,
+        rows,
+        keyboard: keyboard as KeyboardFocus,
+      };
     if (typeof reason === "string" && reason.length > 0) {
       if (state === "visible" && columns === undefined && rows === undefined)
         return { ...client, state, reason };
