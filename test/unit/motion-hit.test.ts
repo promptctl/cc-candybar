@@ -120,3 +120,58 @@ test("a press on a cut keeps pulling its own piece through a resize", () => {
   expect(pulled[1]!.velocity[1]).toBeGreaterThan(0.05);
   expect(pulled[0]!.velocity[1]).toBeCloseTo(0, 6);
 });
+
+// Two rows of one control, the upper one `width` px of the lower's 50, cut
+// at 10%. A refit changes only their height, unless `upper` says otherwise.
+function rows(width: number, height: number, upper = width): Bounds {
+  return {
+    originPx: [0, 0],
+    sizePx: [50, 2 * height],
+    triangles: [...rectangle(0, 0, upper, height), ...rectangle(0, height, 50, height)],
+  };
+}
+
+// Press the right piece, pull it down, then refit a world and its reopened
+// checkpoint alike.
+function pulledThroughRefit(width: number, press: Vec, before: Bounds, after: Bounds) {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts: [0.1] })]]));
+  world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: before }]]) });
+  const grip = world.pick({ key: "job", portion: 0.1, at: press })!;
+  grip.move(0, [width / 1000, 0.03]);
+  const reopened = world.capture().open();
+  atTestEnd("the reopened solver", () => reopened.dispose());
+  for (const w of [world, reopened]) w.fit(1, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: after }]]) });
+  return {
+    valid: grip.valid,
+    reopened: reopened.heldGrips().size,
+    pull: [world, reopened].map(w => w.sample(25, "explicit").observation.pieces[1]!.velocity[1]),
+  };
+}
+
+// [LAW:behavior-not-structure] A press on the end of a row is a point of its
+// material, and a refit that leaves that end in place keeps the drag, live
+// and reopened. At 40 px a fraction across the piece rebuilt the point just
+// past the row; at 28 px a fraction of the sheet did. Taking the row's end
+// away releases the press instead.
+test.each([40, 28])("a press on the end of a %d px row keeps its drag through a height-only refit", (width) => {
+  const kept = pulledThroughRefit(width, [width, 10], rows(width, 20), rows(width, 21));
+  expect(kept.valid).toBe(true);
+  expect(kept.reopened).toBe(1);
+  for (const v of kept.pull) expect(v).toBeGreaterThan(0.05);
+
+  const lost = pulledThroughRefit(width, [width, 10], rows(width, 20), rows(width, 21, width - 1));
+  expect(lost.valid).toBe(false);
+  expect(lost.reopened).toBe(0);
+  for (const v of lost.pull) expect(v).toBeLessThan(kept.pull[0]! / 2);
+});
+
+// The sheet's own edge moves with its size, as a cut does: a press on the
+// bottom of a 29 px sheet stays on it at 30 px.
+test("a press on the bottom edge stays on the material through a height change", () => {
+  const sheetOf = (height: number): Bounds => ({ originPx: [0, 0], sizePx: [50, height], triangles: rectangle(0, 0, 50, height) });
+  const kept = pulledThroughRefit(25, [25, 29], sheetOf(29), sheetOf(30));
+  expect(kept.valid).toBe(true);
+  expect(kept.reopened).toBe(1);
+});
