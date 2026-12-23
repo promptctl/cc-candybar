@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Edit, Operation, Piece } from "../../packages/motion/src/index";
+import type { DisplayClock, Edit, Observation, Operation, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -716,20 +716,21 @@ function undoCollision(device: Device) {
   const updates = api.events<Impulse>();
   let deliveries = 0;
   const unsubscribe = updates.listen(() => deliveries++);
+  const build = job("job", "Build"), tests = job("tests", "Tests"), stop = job("stop", "Pause");
+  const compact = [build, tests, stop], expanded = [build, tests, job("review", "Review"), stop];
   function mount() {
     const root = host();
     const { world, clock, draw } = row(device, root);
     const release = caller.pinJob(world);
-    world.use(api.hold("stop", { speed: 0.2 }), api.kick("tests", updates),
-      api.solid("stop", { friction: 0, restitution: 0.3 }));
-    const build = job("job", "Build"), tests = job("tests", "Tests"), stop = job("stop", "Pause");
-    draw([build, tests, stop]);
-    draw([build, tests, job("review", "Review"), stop]);
-    return { root, world, clock, release };
+    const drive = world.use(api.hold("stop", { speed: 0.2 }));
+    world.use(api.kick("tests", updates), api.solid("stop", { friction: 0, restitution: 0.3 }));
+    draw(compact);
+    draw(expanded);
+    return { root, world, clock, draw, drive, release };
   }
 
   // [LAW:behavior-not-structure] The second fit never receives the launch.
-  // Both receive the same later push, perpendicular to the impact.
+  // Both receive the same returning stop and push perpendicular to the impact.
   const recorded = mount(), control = mount(), detail = host();
   const { world, clock, release } = recorded;
   const camera = world.view(detail, 1.5);
@@ -737,7 +738,9 @@ function undoCollision(device: Device) {
     clock.turn(ms);
     control.clock.turn(ms);
   }
-  const state = (view: View<string>) => JSON.stringify(frame(view).pieces);
+  function state({ members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds }: Observation<string>) {
+    return JSON.stringify({ members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds });
+  }
   advance(41);
   const history = world.record({ seconds: 30 });
   const at = point(0.5, 0.5), push = impulse(0.001, 0);
@@ -748,10 +751,10 @@ function undoCollision(device: Device) {
     if (!(error instanceof api.MotionError)) throw error;
   }
   advance(10);
-  check(state(world) === state(control.world), "The failed launch changed the next step");
+  check(state(frame(world)) === state(frame(control.world)), "The failed launch changed the next step");
   check(part(world, "stop").velocity[0] > 0, "Expected a moving stop at launch");
   const checkpoint = world.checkpoint();
-  const before = state(world);
+  const before = state(frame(world));
   const launch = world.commit(...release);
   advance(18);
   const struck = part(world, "tests");
@@ -761,24 +764,41 @@ function undoCollision(device: Device) {
       struck.velocity[0] > 0,
     "Build never transferred momentum to Tests",
   );
+  for (const { world, draw, drive } of [recorded, control]) {
+    draw(compact);
+    world.commit(api.replace(drive, api.hold("stop", { speed: 0.3 })));
+  }
   updates.emit(impulse(0, 0.0002));
   advance(0);
-  const launched = state(world), independent = state(control.world);
+  const launched = state(frame(world)), original = world.checkpoint();
   history.undo(launch);
   clock.turn(0);
-  const tests = part(world, "tests");
-  check(tests.velocity[0] < struck.velocity[0] && tests.velocity[1] > 0 && state(world) === independent,
-    "Undo must remove the impact and keep the independent push");
+  const undone = part(world, "tests");
+  check(undone.velocity[0] < struck.velocity[0] && undone.velocity[1] > 0 &&
+    part(world, "stop").velocity[0] < -0.29 && state(frame(world)) === state(frame(control.world)),
+    "Undo must remove the impact and keep the returning stop and independent push");
   check(frame(camera).pieces === frame(world).pieces, "The second camera kept the impact");
+  const fork = original.fork();
+  check(state(fork.advance(0)) === launched, "Undo changed the saved outcome");
+  advance(7);
+  const independent = state(frame(control.world));
+  check(state(frame(world)) === independent, "The unlaunched fits diverged on the next step");
+  fork.advance(0.007);
   history.redo(launch);
-  clock.turn(0);
-  check(state(world) === launched, "Redo changed the outcome of the two inputs");
+  clock.turn(50);
+  check(frame(world).contacts.some(({ a, b, normalImpulse }) =>
+    normalImpulse > 0 && [a.key, b.key].sort().join() === "stop,tests") &&
+    state(frame(world)) === state(fork.advance(0.05)),
+    "Redo did not reproduce the collision with the returning stop");
+  fork.dispose();
+  original.dispose();
+  recorded.draw(expanded);
   world.restore(checkpoint);
   clock.turn(0);
-  check(state(world) === before && frame(camera).pieces === frame(world).pieces,
+  check(state(frame(world)) === before && frame(camera).pieces === frame(world).pieces,
     "Restore missed the moving stop or left a stale camera");
   control.clock.turn(0);
-  check(deliveries === 1 && state(control.world) === independent,
+  check(deliveries === 1 && state(frame(control.world)) === independent,
     "Reconstruction repeated the shared input or changed the independent fit");
   const discard = checkpoint.dispose;
   discard();
