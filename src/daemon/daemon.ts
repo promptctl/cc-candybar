@@ -1598,15 +1598,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       observed: (event) => windowFollowers.observed(event),
       unobserved: (clients) => windowFollowers.unobserved(clients),
       cleared: () => displayBinding.cleared(name),
-      reset(id, attachment) {
+      // [LAW:dataflow-not-control-flow] The display binding keeps one live
+      // attachment per session, so whichever renderer reports one beginning or
+      // ending, what the session's panel measured and presented no longer
+      // stands: a switch ends, and moves the owner, before its panel detaches.
+      reset(id) {
         const session = sessionIdOf(id);
-        // [LAW:one-source-of-truth] A height ends with the attachment that
-        // measured it, on whichever renderer: ownership can move first.
-        windowFollowers.endMeasurement(session, attachment);
-        if (panelOf(session) === name) {
-          handoffs.lost(session);
-          windowFollowers.reset(session);
-        }
+        handoffs.lost(session, name);
+        windowFollowers.reset(session);
       },
       geometry(event) {
         const session = sessionIdOf(event.session);
@@ -1620,7 +1619,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           (event.state === "unavailable" ||
             (event.state !== "ready" && windowFollowers.visible(session)))
         )
-          handoffs.lost(session);
+          handoffs.lost(session, name);
         windowFollowers.geometry(session, event);
         if (event.kind === "panelState" && event.state === "ready")
           handoffs.arrive(session);

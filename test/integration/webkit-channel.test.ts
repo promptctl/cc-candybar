@@ -33,13 +33,12 @@ function fixture() {
   const observed: DisplayObservation[] = [];
   const unobserved: Parameters<PanelPorts["unobserved"]>[0][] = [];
   let cleared = 0;
-  const resets: Parameters<PanelPorts["reset"]>[] = [];
   const panel: PanelPorts = {
     keyboard: (at) => keyboard.push(at),
     observed: (event) => observed.push(event),
     unobserved: (clients) => unobserved.push(clients),
     cleared: () => cleared++,
-    reset: (...reset) => resets.push(reset),
+    reset: () => {},
     geometry: (event) => geometry.push(event),
     input: (event, current) => {
       if (event.kind === "panelActivate") activations.push(current);
@@ -76,7 +75,6 @@ function fixture() {
     keyboard,
     observed,
     unobserved,
-    resets,
     cleared: () => cleared,
   };
 }
@@ -129,13 +127,6 @@ const line = (value: object) => JSON.stringify(value) + "\n";
         { kind: "contentHeight", ...source, attachment: replacement, rows: 3 },
       ]);
       expect(f.activations.map((current) => current())).toEqual([false, true]);
-      // Each reset names the attachment that began or ended, so the host ends
-      // the height that attachment measured and no other.
-      expect(f.resets).toEqual([
-        ["s1", source.attachment],
-        ["s1", source.attachment],
-        ["s1", replacement],
-      ]);
     } finally {
       f.channel.end();
       f.ended.resolve({

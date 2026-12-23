@@ -73,11 +73,9 @@ export const shownOf = (display: Display) => display.lines.flat().flatMap((cell)
 // testing, pointer capture and the click that follows a press all happen
 // in the browser. Its fields are Input.dispatchMouseEvent's.
 export const mouse = (event: {
-  type: "mousePressed" | "mouseReleased" | "mouseMoved" | "mouseWheel";
+  type: "mousePressed" | "mouseReleased" | "mouseMoved";
   x: number;
   y: number;
-  deltaX?: number;
-  deltaY?: number;
   button?: "none" | "left" | "middle" | "right";
   buttons?: number;
   clickCount?: number;
@@ -91,6 +89,11 @@ export async function drag(from: Point, to: Point) {
   await mouse({ type: "mouseMoved", ...to, button: "left", buttons: 1 });
   await mouse({ type: "mouseReleased", ...to, button: "left", buttons: 0, clickCount: 1 });
 }
+
+// A wheel turned over a point, scrolling down by `deltaY` CSS pixels.
+// Chrome refuses a wheel event that lacks either delta.
+export const wheel = (at: Point, deltaY: number) =>
+  send("Input.dispatchMouseEvent", { type: "mouseWheel", ...at, deltaX: 0, deltaY });
 
 // A left click: the same press and release, with no travel between them.
 export const click = (at: Point) => drag(at, at);

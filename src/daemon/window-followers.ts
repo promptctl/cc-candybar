@@ -165,6 +165,9 @@ export class WindowFollowers {
   private readonly watched = observable.box<Watching | null>(null, {
     deep: false,
   });
+  // [LAW:one-source-of-truth] What the session's one attachment measured. It
+  // ends only as an attachment begins or ends: the channel never sends an
+  // attachment's height twice, so a live one's is never re-learned.
   private readonly height = observable.map<
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
@@ -267,20 +270,10 @@ export class WindowFollowers {
       : 0;
   }
 
-  // [LAW:one-source-of-truth] A height is the measurement of the attachment
-  // that reported it, so it ends when that attachment does, whichever renderer
-  // owns the session's panel by then: a focus switch ends a handoff before its
-  // owner's attachment detaches. An attachment that measured nothing (a fresh
-  // attach, or another renderer's) ends none, and one that survives a refusal
-  // keeps its height for the return.
-  endMeasurement(session: SessionId, attachment: string): void {
-    if (this.height.get(session)?.attachment !== attachment) return;
-    runInAction(() => this.height.delete(session));
-  }
-
   reset(session: SessionId): void {
     runInAction(() => {
       this.clickIssue(session, "");
+      this.height.delete(session);
       if (this.presence.has(session))
         this.present(session, "measuring", "a new attachment");
     });
@@ -595,10 +588,7 @@ export class WindowFollowers {
     // follows what changed.
     runInAction(() => {
       for (const [session, next] of this.desired.declare(desired))
-        if (next === null) {
-          this.height.delete(session);
-          this.inputIssues.delete(session);
-        }
+        if (next === null) this.inputIssues.delete(session);
     });
   }
 

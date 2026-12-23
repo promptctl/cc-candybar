@@ -142,8 +142,7 @@ test("a session's panel asks for its rows before it shows, and no longer once it
       rowsWhen,
     ),
   ).toEqual([2, 2, 2, 0, 2]);
-  // The attachment ends, and a new one has measured nothing.
-  windows.endMeasurement(a, source.attachment);
+  // A new attachment has measured nothing.
   windows.reset(a);
   expect(windows.rows(a)).toBe(0);
   asks(3);
@@ -157,57 +156,11 @@ test("a session's panel asks for its rows before it shows, and no longer once it
   expect(windows.rows(a)).toBe(3);
   windows.declare(new Map());
   expect(windows.rows(a)).toBe(0);
-  // Declared again, it starts from no measurement.
+  // Its demand gone, the display detaches its attachment. Declared again, it
+  // starts from no measurement.
+  windows.reset(a);
   windows.declare(new Map([[a, follow]]));
   expect(windows.rows(a)).toBe(0);
-  windows.declare(new Map());
-  windows.close();
-});
-
-test("a measured height ends with the attachment that measured it, so a conversation the display returns to reserves no closed menu's rows", () => {
-  const { windows, focus } = followers();
-  const a = sessionIdOf("a"),
-    b = sessionIdOf("b");
-  const follow = (pane: string) =>
-    ({
-      target: {
-        kind: "pane",
-        pane: { socket: "/tmp/tmux", pane, server: 7, truecolor: null },
-      },
-    }) as const;
-  const measured = (session: SessionId, attachment: string, rows: number) =>
-    windows.geometry(session, {
-      session,
-      generation: "gen",
-      attachment,
-      kind: "contentHeight",
-      rows,
-    });
-  windows.declare(
-    new Map([
-      [a, follow("%1")],
-      [b, follow("%2")],
-    ]),
-  );
-  // A's menu, taller than its footer, asks for twelve rows.
-  measured(a, "a-1", 12);
-  // An attachment that measured nothing, such as a fresh attach or another
-  // renderer's, ends no height.
-  windows.endMeasurement(a, "a-0");
-  expect(windows.rows(a)).toBe(12);
-  // Focus moves to B: A's next native answer reserves nothing.
-  focus(b);
-  measured(b, "b-1", 1);
-  expect([windows.rows(a), windows.rows(b)]).toEqual([0, 1]);
-  // The attachment that measured A's height detaches, whichever renderer owns
-  // A's panel by then: a focus switch ends a handoff before its owner detaches.
-  windows.endMeasurement(a, "a-1");
-  // Focus returns to A, whose menu closed meanwhile. Its new attachment has
-  // measured nothing, so the footer is not padded to the old menu.
-  focus(a);
-  expect(windows.rows(a)).toBe(0);
-  measured(a, "a-3", 1);
-  expect(windows.rows(a)).toBe(1);
   windows.declare(new Map());
   windows.close();
 });
@@ -380,8 +333,9 @@ const panes = [
   "L %8|$1|@1|15|0|72|24|0|0|1|",
   "R %8 18:0:19",
 ];
-const demand = (hint = pane) =>
-  new Map([[session, { target: { kind: "pane", pane: hint } } as const]]);
+const following = (hint = pane) =>
+  ({ target: { kind: "pane", pane: hint } }) as const;
+const demand = (hint = pane) => new Map([[session, following(hint)]]);
 const inset = {
   kind: "layout",
   placement: "inset",
@@ -401,22 +355,13 @@ test("a menu's expansion held across a focus switch changes nothing of the other
   const { windows, observe, configure, focus } = followers();
   const a = sessionIdOf("a"),
     b = sessionIdOf("b");
-  const at = (id: string) =>
-    ({ target: { kind: "pane", pane: { ...pane, pane: id } } }) as const;
-  const report = (to: SessionId, attachment: string) => ({
-    session: to,
-    generation: "g",
-    attachment,
-  });
-  const measured = (to: SessionId, attachment: string, rows: number) =>
+  const at = (id: string) => following({ ...pane, pane: id });
+  const report = (to: SessionId) => ({ ...attachment, session: to });
+  const measured = (to: SessionId, rows: number) =>
+    windows.geometry(to, { ...report(to), kind: "contentHeight", rows });
+  const ready = (to: SessionId) =>
     windows.geometry(to, {
-      ...report(to, attachment),
-      kind: "contentHeight",
-      rows,
-    });
-  const ready = (to: SessionId, attachment: string) =>
-    windows.geometry(to, {
-      ...report(to, attachment),
+      ...report(to),
       kind: "panelState",
       state: "ready",
       reason: "",
@@ -445,40 +390,41 @@ test("a menu's expansion held across a focus switch changes nothing of the other
   );
   printed("22:0:23", "18:0:19");
   windows.observed(active);
-  measured(a, "a-1", 2);
-  ready(a, "a-1");
+  measured(a, 2);
+  ready(a);
   expect(told(a)).toEqual(inset);
   // A's menu opens. Its twelve rows are measured, but the report is held,
   // so Claude still prints A's two rows; focus moves to B meanwhile.
   focus(b);
   expect(told(a)).toEqual(hidden("The display moved to another session"));
   expect(windows.rows(a)).toBe(0);
-  measured(b, "b-1", 2);
-  ready(b, "b-1");
+  measured(b, 2);
+  ready(b);
   const bShown = { ...inset, row: 16, column: 8, width: 72 };
   expect(told(b)).toEqual(bShown);
   expect(windows.rows(b)).toBe(2);
   // The held report lands from A's attachment before it detaches. B's rows,
   // place and room are B's own, and A, which has no display, reserves none.
   const calls = configure.mock.calls.length;
-  measured(a, "a-1", 12);
+  measured(a, 12);
   expect(configure.mock.calls.length).toBe(calls);
   expect([windows.rows(a), windows.rows(b)]).toEqual([0, 2]);
-  windows.endMeasurement(a, "a-1");
+  // A's attachment detaches, whichever renderer owns A's panel by then.
+  windows.reset(a);
   // Back on A, whose menu is still open: its new attachment measures twelve
   // rows, Claude has room for seven and prints them, and the bar covers
   // exactly those seven, scrolling the rest.
   focus(a);
   expect(told(b)).toEqual(hidden("The display moved to another session"));
   expect(windows.rows(a)).toBe(0);
-  measured(a, "a-2", 12);
-  ready(a, "a-2");
+  measured(a, 12);
+  ready(a);
   expect(windows.rows(a)).toBe(12);
   printed("17:0:23", "18:0:19");
   expect(told(a)).toEqual({ ...inset, row: 15, height: 7 });
   // The menu closes: the bar asks for two rows, and once Claude prints them
   // the bar covers those two again.
-  measured(a, "a-2", 2);
+  measured(a, 2);
   expect(windows.rows(a)).toBe(2);
   printed("22:0:23", "18:0:19");
   expect(told(a)).toEqual(inset);
@@ -520,9 +466,8 @@ test("the display keeps what it saw of its client across a pane change and a fre
   windows.declare(demand({ ...pane, pane: "%8" }));
   windows.tmuxMoved("/other");
   expect(configure).not.toHaveBeenCalled();
-  // The attachment ends and a fresh one has measured nothing of its content,
-  // and the display still sees the client it watched.
-  windows.endMeasurement(session, attachment.attachment);
+  // A fresh attachment has measured nothing of its content, and the display
+  // still sees the client it watched.
   windows.reset(session);
   expect(configure).toHaveBeenLastCalledWith(
     session,

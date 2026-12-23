@@ -35,9 +35,7 @@ import {
 import { backedOffMs } from "../utils/period.js";
 import type { Timekeeper } from "../time.js";
 export interface PanelPorts {
-  // `attachment` began or ended, and either way the session's presentation
-  // starts again: whatever that attachment measured no longer stands.
-  reset(session: string, attachment: string): void;
+  reset(session: string): void;
   geometry(event: PanelGeometry): void;
   // What the display sees of a client it watches now.
   observed(event: DisplayObservation): void;
@@ -126,7 +124,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     if (finished) return;
     finished = true;
     cancelRetries();
-    for (const [session, { id }] of attachments) panel.reset(session, id);
+    for (const session of attachments.keys()) panel.reset(session);
     attachments.clear();
     detaching.clear();
     panel.cleared();
@@ -196,15 +194,19 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (selected.has(session)) continue;
       attachments.delete(session);
       detaching.add(attachment);
-      panel.reset(session, attachment);
+      // [LAW:nothing-unseen] Each reset ends what the session's panel
+      // measured, so the log says when an attachment begins or ends.
+      options.observed(`panel sid=${JSON.stringify(session)} detach`);
+      panel.reset(session);
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
       if (attachments.has(session) || retries.has(session)) continue;
       const attachment = randomUUID();
       attachments.set(session, { id: attachment, sequence: 0 });
+      options.observed(`panel sid=${JSON.stringify(session)} attach`);
       control({ kind: "attachPanel", generation, session, attachment });
-      panel.reset(session, attachment);
+      panel.reset(session);
     }
   }
   const events = lineSplitter((line) => {
@@ -258,7 +260,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           case "panelLost": {
             const { session, attachment, reason } = event;
             attachments.delete(session);
-            panel.reset(session, attachment);
+            panel.reset(session);
             panel.geometry({
               ...event,
               kind: "panelState",

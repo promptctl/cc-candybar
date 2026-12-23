@@ -1,4 +1,4 @@
-import { centre, click, land, mouse, until } from "./runner";
+import { centre, click, land, until, wheel } from "./runner";
 
 // The panel's page, laid out by its own stylesheet. The body is the viewport;
 // the bar lays out every fitted row at the terminal's cell height, whatever
@@ -34,7 +34,7 @@ async function measure() {
   const before = content();
   // A person reaches the last row with the wheel and presses it: the browser
   // scrolls the body and hit-tests the press, as WebKit does in the panel.
-  await mouse({ type: "mouseWheel", x: innerWidth / 2, y: innerHeight / 2, deltaX: 0, deltaY: 1000 });
+  await wheel({ x: innerWidth / 2, y: innerHeight / 2 }, 1000);
   await until("the wheel to scroll the bar to its last row", () => body.scrollTop >= scrollRange);
   const after = content();
   const last = tall.at(-1)!;

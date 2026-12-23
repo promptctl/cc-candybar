@@ -242,10 +242,13 @@ export class PanelHandoffs {
     return current === href ? href : undefined;
   }
 
-  lost(session: SessionId) {
+  // [LAW:single-enforcer] Only the owner's panel carries a switch, so only
+  // its loss ends one: another renderer's panel for the session is one the
+  // display already left.
+  lost(session: SessionId, renderer: RendererName) {
     const current = this.active.get(session);
     if (
-      current &&
+      current?.owner === renderer &&
       current.direction !== "hold" &&
       (current.direction === "juiced" || current.revision !== undefined)
     )
