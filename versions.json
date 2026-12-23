@@ -4,15 +4,29 @@
     {
       "version": "pr-1261",
       "ref": "refs/pull/1261/merge",
-      "sha": "c929030d54ad6ed787fb2f955e3614a9423b6d36",
-      "timestamp": "2026-12-23T00:36:16.035Z",
+      "sha": "61a210686a101ca72f3f4e5715a306b354807421",
+      "timestamp": "2026-12-23T00:38:56.311Z",
       "commits": [
         {
-          "sha": "c929030d54ad6ed787fb2f955e3614a9423b6d36",
+          "sha": "61a210686a101ca72f3f4e5715a306b354807421",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:32:03-07:00",
-          "message": "Merge d48ab962e610305b9303af2aea20982c7f93f149 into 6d7459d1dd1ef558d239de52b47e1144da996fc8\n"
+          "timestamp": "2026-12-22T17:35:15-07:00",
+          "message": "Merge 10e75d918a96dde513510090059c2bf704c0a43e into 6d7459d1dd1ef558d239de52b47e1144da996fc8\n"
+        },
+        {
+          "sha": "10e75d918a96dde513510090059c2bf704c0a43e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:35:04-07:00",
+          "message": "fix(motion): preserve picked fragments and complete interrupted gestures after adoption\n"
+        },
+        {
+          "sha": "6f27685c25f239a2f2925d4d910be78af0d5ffd6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T17:32:21-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-app-history-dve\n"
         },
         {
           "sha": "d48ab962e610305b9303af2aea20982c7f93f149",
