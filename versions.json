@@ -4,15 +4,22 @@
     {
       "version": "pr-1284",
       "ref": "refs/pull/1284/merge",
-      "sha": "5d3d213888cce715200148f7b1e4574301a542b6",
-      "timestamp": "2026-12-24T17:32:34.698Z",
+      "sha": "711a0fb75b79ca432c68520aa2f248f74dd5f0e3",
+      "timestamp": "2026-12-24T17:53:47.617Z",
       "commits": [
         {
-          "sha": "5d3d213888cce715200148f7b1e4574301a542b6",
+          "sha": "711a0fb75b79ca432c68520aa2f248f74dd5f0e3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:31:03-07:00",
-          "message": "Merge 4765d8e834f8732312181c22bea2338bf681fdc9 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+          "timestamp": "2026-12-24T17:51:35Z",
+          "message": "Merge 939e659f31ad84355ced7667851ed78348110449 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+        },
+        {
+          "sha": "939e659f31ad84355ced7667851ed78348110449",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:51:24-07:00",
+          "message": "fix(ci): build and test the native client on the Rust that rust-toolchain.toml names\n\nThe jobs took whatever rustc was stable on the day they ran, so a Rust\nrelease with no commit here could stop every PR and release. The\ntoolchain is now declared once, read by both Rust jobs and by just.\n"
         },
         {
           "sha": "4765d8e834f8732312181c22bea2338bf681fdc9",
