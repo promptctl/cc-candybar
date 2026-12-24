@@ -1,3 +1,9 @@
+## [1.338.1](https://github.com/promptctl/cc-candybar/compare/v1.338.0...v1.338.1) (2026-12-24)
+
+### Bug Fixes
+
+* **motion:** own pin arrival, point identity and removal in Motion's own terms ([#1266](https://github.com/promptctl/cc-candybar/issues/1266)) ([0418c99](https://github.com/promptctl/cc-candybar/commit/0418c9930cf76c3aff00a1c897df8c0277252375))
+
 ## [1.338.0](https://github.com/promptctl/cc-candybar/compare/v1.337.2...v1.338.0) (2026-12-23)
 
 ### Features
