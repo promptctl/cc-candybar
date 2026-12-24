@@ -199,8 +199,8 @@ export function motion<K extends string>(
     if (session.state !== "active" || dynamics.suspended) return;
     // [LAW:effects-at-boundaries] The camera retains the identity of the
     // pull. Its spring may now be owned by a reconstructed solver.
-    const { key, piece, at } = point;
-    const id = dynamics.pick({ key, portion: piece[0], at })?.id;
+    const { key, piece, uv } = point;
+    const id = dynamics.pick({ key, portion: piece[0], uv })?.id;
     if (id === undefined) return;
     const grip = changes.gesture(point, id);
     return {

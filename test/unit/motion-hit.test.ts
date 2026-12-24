@@ -40,32 +40,31 @@ test.each([
 ])("a press at %d px of a control cut at 70%% holds the piece its face names", (pointer, crossing, piece) => {
   const portion = cut(sheet, cuts)[piece]!;
   const face = portion.triangles.find(t => contains([t], [pointer, 12]))!;
-  const at = onFace(face, weights(face, [crossing, 12]));
-  expect(at[0]).toBeGreaterThanOrEqual(portion.interval[0] * sheet.sizePx[0]);
-  expect(at[0]).toBeLessThanOrEqual(portion.interval[1] * sheet.sizePx[0]);
+  const uv = onFace(portion.uv[portion.triangles.indexOf(face)]!, weights(face, [crossing, 12]));
+  expect(uv[0]).toBeGreaterThanOrEqual(portion.interval[0]);
+  expect(uv[0]).toBeLessThanOrEqual(portion.interval[1]);
 
   const world = new Dynamics<string>();
   atTestEnd("the motion solver", () => world.dispose());
   world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts })]]));
   world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet }]]) });
-  const grip = world.pick({ key: "job", portion: portion.interval[0], at })!;
+  const grip = world.pick({ key: "job", portion: portion.interval[0], uv })!;
   expect(grip.valid).toBe(true);
-  grip.move(0, [at[0] / 1000, 0.05]);
+  grip.move(0, [uv[0] * sheet.sizePx[0] / 1000, 0.05]);
   const pulled = world.sample(25, "explicit").observation.pieces;
   expect(pulled[piece]!.velocity[1]).toBeGreaterThan(0);
   expect(pulled[1 - piece]!.velocity[1]).toBe(0);
 });
 
 test("a crossing past any corner of any face stays within that face", () => {
-  for (const { interval, triangles } of cut(sheet, cuts)) {
-    const [left, right] = interval.map(f => f * sheet.sizePx[0]);
-    for (const face of triangles)
+  for (const { interval: [left, right], uv } of cut(sheet, cuts)) {
+    for (const face of uv)
       for (const stray of [[-1e-7, -1e-7], [1 + 1e-7, -1e-7], [-1e-7, 1 + 1e-7], [0.5 + 1e-7, 0.5 + 1e-7]] as Vec[]) {
         const [x, y] = onFace(face, stray);
-        expect(x).toBeGreaterThanOrEqual(left!);
-        expect(x).toBeLessThanOrEqual(right!);
+        expect(x).toBeGreaterThanOrEqual(left);
+        expect(x).toBeLessThanOrEqual(right);
         expect(y).toBeGreaterThanOrEqual(0);
-        expect(y).toBeLessThanOrEqual(sheet.sizePx[1]);
+        expect(y).toBeLessThanOrEqual(1);
       }
   }
 });
@@ -105,15 +104,15 @@ test("a press on a cut keeps pulling its own piece through a resize", () => {
   const right = cut(before, cuts)[1]!;
   const crossing: Vec = [Math.fround(0.7 * 101), 15];
   const face = right.triangles.find(t => contains([t], [crossing[0] + 0.01, 15]))!;
-  const at = onFace(face, weights(face, crossing));
-  expect(at[0]).toBe(right.interval[0] * 101);
+  const uv = onFace(right.uv[right.triangles.indexOf(face)]!, weights(face, crossing));
+  expect(uv[0]).toBe(right.interval[0]);
 
   const world = new Dynamics<string>();
   atTestEnd("the motion solver", () => world.dispose());
   world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts })]]));
   world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: before }]]) });
-  const grip = world.pick({ key: "job", portion: 0.7, at })!;
-  grip.move(0, [at[0] / 1000, 0.025]);
+  const grip = world.pick({ key: "job", portion: 0.7, uv })!;
+  grip.move(0, [uv[0] * 101 / 1000, 0.025]);
   world.fit(1, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: sheetOf(100) }]]) });
   expect(grip.valid).toBe(true);
   const pulled = world.sample(25, "explicit").observation.pieces;
@@ -138,7 +137,7 @@ function pulledThroughRefit(width: number, press: Vec, before: Bounds, after: Bo
   atTestEnd("the motion solver", () => world.dispose());
   world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts: [split] })]]));
   world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: before }]]) });
-  const grip = world.pick({ key: "job", portion: split, at: press })!;
+  const grip = world.pick({ key: "job", portion: split, uv: [press[0] / before.sizePx[0], press[1] / before.sizePx[1]] })!;
   grip.move(0, [width / 1000, 0.03]);
   const reopened = world.capture().open();
   atTestEnd("the reopened solver", () => reopened.dispose());

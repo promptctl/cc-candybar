@@ -34,16 +34,16 @@ const drive = follow("job"), permission = grab("job");
 test("one grab claim leaves fixed material fixed and a short press at rest", () => {
   expect(() => resolve([[permission], [permission]])).toThrow(MotionError);
   const world = mounted(permission);
-  expect(world.pick({ key: "job", portion: 0, at: [40, 10] })).toBeUndefined();
+  expect(world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })).toBeUndefined();
   world.configure(0, resolve([[drive]]));
-  expect(world.pick({ key: "job", portion: 0, at: [40, 10] })).toBeUndefined();
+  expect(world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })).toBeUndefined();
   world.sample(25);
   expect(world.configure(25, resolve([[drive], [permission]]))).toBe(false);
-  const press = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
+  const press = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   expect(press.valid).toBe(true);
   expect(press.release(100)).toBe(false);
   expect(press.valid).toBe(false);
-  const pending = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
+  const pending = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   expect(world.configure(125, resolve([[drive]]))).toBe(false);
   expect(pending.move(150, [0.04, 0.05])).toBe(false);
   expect(world.moving).toBe(false);
@@ -51,12 +51,12 @@ test("one grab claim leaves fixed material fixed and a short press at rest", () 
 
 test("only changed pulls split a tick, even for a release before the first paint", () => {
   const world = mounted(drive, permission);
-  const grip = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
+  const grip = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   expect(() => grip.move(0, [0, NaN])).toThrow(MotionError);
   expect(world.moving).toBe(false);
   grip.move(0, [0.08, 0.01]);
   expect(grip.move(2, [0.08, 0.01])).toBe(false);
-  const click = world.pick({ key: "job", portion: 0, at: [60, 10] })!;
+  const click = world.pick({ key: "job", portion: 0, uv: [0.75, 0.5] })!;
   expect(click.release(3)).toBe(false);
   expect(world.sample(3).observation.simulatedSeconds).toBe(0);
   grip.release(4);
@@ -67,8 +67,8 @@ test("only changed pulls split a tick, even for a release before the first paint
 
 test("the hit side of a shared cut turns under an equal pull through a reflow, throw and catch", () => {
   const world = mounted(drive, permission, material("job", { density: 1, cuts: [0.5] }));
-  const edge = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
-  const centre = world.pick({ key: "job", portion: 0.5, at: [60, 10] })!;
+  const edge = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
+  const centre = world.pick({ key: "job", portion: 0.5, uv: [0.75, 0.5] })!;
   edge.move(0, [0.04, 0.05]);
   centre.move(0, [0.06, 0.05]);
   // Reflow between ticks. The old two forces must act all the way up to the input.
@@ -84,7 +84,7 @@ test("the hit side of a shared cut turns under an equal pull through a reflow, t
   const flying = world.sample(25).observation.pieces[0]!;
   expect(flying.centre[1]).toBeGreaterThan(left.centre[1]);
   expect(flying.velocity[0]).toBeGreaterThan(left.velocity[0]);
-  const caught = world.pick({ key: "job", portion: 0, at: [20, 10] })!;
+  const caught = world.pick({ key: "job", portion: 0, uv: [0.25, 0.5] })!;
   caught.move(25, [0.02, 0]);
   expect(world.sample(25).observation.pieces[0]).toEqual(flying);
   expect(world.sample(50).observation.pieces[0]!.velocity[1]).toBeLessThan(0);
@@ -93,8 +93,8 @@ test("the hit side of a shared cut turns under an equal pull through a reflow, t
 
 test("a loaded grip continues on its own cut after restoration and releases into free flight", () => {
   const world = mounted(free("job"), permission, material("job", { density: 1, cuts: [0.5] }));
-  const hand = world.pick({ key: "job", portion: 0.5, at: [70, 10] })!;
-  const press = world.pick({ key: "job", portion: 0.5, at: [60, 10] })!;
+  const hand = world.pick({ key: "job", portion: 0.5, uv: [0.875, 0.5] })!;
+  const press = world.pick({ key: "job", portion: 0.5, uv: [0.75, 0.5] })!;
   hand.move(0, [0.07, 0.05]);
   world.elapse(11);
   expect(world.heldGrips()).toEqual(new Set([hand.id]));
@@ -228,13 +228,13 @@ test("reclaim keeps the material, while the same key admitted at expiry gets a n
 
 test("a resize carries the normalized hit, response per unit mass and both momenta", () => {
   const world = mounted(drive, permission);
-  const grip = world.pick({ key: "job", portion: 0, at: [60, 10] })!;
+  const grip = world.pick({ key: "job", portion: 0, uv: [0.75, 0.5] })!;
   grip.move(0, [0.075, 0.01]);
   // Double the width around the same centre. The hit moves from 60 to 80 mm,
   // so a stationary pointer at 75 mm now pulls left by 5 mm.
   world.fit(0, fit(-40, 160));
   const reference = mounted(drive, permission);
-  reference.pick({ key: "job", portion: 0, at: [60, 10] })!.move(0, [0.055, 0.01]);
+  reference.pick({ key: "job", portion: 0, uv: [0.75, 0.5] })!.move(0, [0.055, 0.01]);
   const vx = world.sample(9).observation.pieces[0]!.velocity[0];
   expect(vx).toBeLessThan(0);
   expect(vx).toBeCloseTo(reference.sample(9).observation.pieces[0]!.velocity[0], 5);
@@ -251,7 +251,7 @@ test("a resize carries the normalized hit, response per unit mass and both momen
 
 test("a loaded hold sleeps off the layout goal and wakes only for a real change", () => {
   const world = mounted(drive, permission);
-  const grip = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
+  const grip = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   grip.move(0, [0.04, 0.1]);
   for (let t = 100; t < 1000; t += 100) world.sample(t);
   const resting = world.sample(1000).observation;
@@ -272,8 +272,8 @@ test("a loaded hold sleeps off the layout goal and wakes only for a real change"
 
 test("each camera releases its own pull and only an accepted rule change revokes the permission", () => {
   const world = mounted(drive, permission);
-  const left = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
-  const right = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
+  const left = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
+  const right = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   left.move(0, [0.01, 0.01]);
   right.move(0, [0.07, 0.01]);
   expect(left.release(0)).toBe(true);
@@ -294,12 +294,12 @@ test.each<[string, MaterialFit<string, Bounds> | Retired]>([
   ["retirement", { kind: "retired" }],
 ])("late events after %s cannot reach a reclaimed key", (_, lost) => {
   const world = mounted(drive, permission);
-  const old = world.pick({ key: "job", portion: 0, at: [60, 10] })!;
+  const old = world.pick({ key: "job", portion: 0, uv: [0.75, 0.5] })!;
   old.move(0, [0, 0.01]);
   world.fit(0, lost);
   expect(old.valid).toBe(false);
   world.fit(0, fit());
-  const fresh = world.pick({ key: "job", portion: 0, at: [60, 10] })!;
+  const fresh = world.pick({ key: "job", portion: 0, uv: [0.75, 0.5] })!;
   fresh.move(0, [0.09, 0.01]);
   expect(old.move(5, [0, 0])).toBe(false);
   expect(old.release(5)).toBe(false);
@@ -310,8 +310,8 @@ test("disposal invalidates both a pull and a press before freeing the solver", (
   const world = new Dynamics<string>();
   world.configure(0, resolve([[drive, permission]]));
   world.fit(0, fit());
-  const pull = world.pick({ key: "job", portion: 0, at: [60, 10] })!;
-  const press = world.pick({ key: "job", portion: 0, at: [40, 10] })!;
+  const pull = world.pick({ key: "job", portion: 0, uv: [0.75, 0.5] })!;
+  const press = world.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   pull.move(0, [0.08, 0.01]);
   world.dispose();
   expect(pull.release(10)).toBe(false);

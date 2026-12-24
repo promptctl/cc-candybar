@@ -18,7 +18,6 @@ import {
   contains,
   coordinates,
   cut,
-  materialCoordinates,
   pixelsPerMetre,
   pointPx,
   refit,
@@ -305,13 +304,13 @@ class Portion {
     return this.shape.interval;
   }
 
-  place(at: Vec, size: Vec) {
-    return materialCoordinates(at, size, this.shape);
+  local(uv: Vec, sizePx: Vec) {
+    return coordinates(pointPx(uv, sizePx), sizePx, this.shape.interval);
   }
 
   anchor(uv: Vec, sizePx: Vec) {
     if (!this.covers(uv)) return undefined;
-    return coordinates(pointPx(uv, sizePx), sizePx, this.shape.interval);
+    return this.local(uv, sizePx);
   }
 
   private motion() {
@@ -770,16 +769,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:parse-dont-validate] A material point already lies on its portion.
   // Asking the portion's coverage again would be a second, rounder answer.
   pick(
-    { key, portion, at }: { key: K; portion: number; at: Vec },
+    { key, portion, uv }: { key: K; portion: number; uv: Vec },
     id?: symbol,
   ): Grip | undefined {
     const target = this.grabbable(key, portion);
     if (!target) return;
     const { body, size } = target;
-    const local = coordinates(at, size, body.interval);
     return body.grips.pick(
-      body.place(at, size),
-      local,
+      uv,
+      body.local(uv, size),
       (now) => this.change(now),
       id,
     );
