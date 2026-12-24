@@ -84,9 +84,15 @@ export function sourceDigest(
 }
 
 // What cargo builds the native client from: the crate's manifest, its
-// lockfile and its source — a dependency bump in Cargo.lock is as much a
-// change to the binary as an edit under src/. `target/` is cargo's output.
-export const CRATE_SOURCE = ["Cargo.toml", "Cargo.lock", "src"] as const;
+// lockfile, its source and the toolchain it names — a dependency or compiler
+// bump is as much a change to the binary as an edit under src/. `target/` is
+// cargo's output.
+export const CRATE_SOURCE = [
+  "Cargo.toml",
+  "Cargo.lock",
+  "rust-toolchain.toml",
+  "src",
+] as const;
 
 // [LAW:one-source-of-truth] The native client's build stamp: `just
 // install-rust` bakes it in (scripts/crate-digest.ts) and the bench

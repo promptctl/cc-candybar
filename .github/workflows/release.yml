@@ -70,10 +70,12 @@ jobs:
         run: pnpm run check:protocol
 
       - name: Install the Rust toolchain rust-toolchain.toml names
+        working-directory: rust-client
         run: rustup toolchain install
 
       - name: Rust tests (spawn-boundary guard)
-        run: cargo test --manifest-path rust-client/Cargo.toml
+        working-directory: rust-client
+        run: cargo test
 
   # [LAW:verifiable-goals] The workflows' wiring (expressions, job outputs,
   # needs, the shell in each step) is checked here, not first by a run that
@@ -353,7 +355,7 @@ jobs:
   #
   # Publish ships what this job makes, so it restores no cache: any job on the
   # ref can write one, and check:workflows holds every job whose outputs reach
-  # a credential to that. Its compiler is the one rust-toolchain.toml names;
+  # a credential to that. Its compiler is the one rust-client/rust-toolchain.toml names;
   # its crates are Cargo.lock's, checked by cargo; the cargo-zigbuild that
   # drives the link is the version pinned below, built from its own lockfile;
   # and its Zig is the tarball whose digest is pinned here.
@@ -372,10 +374,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install the Rust toolchain rust-toolchain.toml names
+        working-directory: rust-client
         run: rustup toolchain install
 
       - name: Add the targets
-        run: jq -r '.[]' npm/platforms.json | xargs rustup target add
+        working-directory: rust-client
+        run: jq -r '.[]' ../npm/platforms.json | xargs rustup target add
 
       # ziglang.org asks CI to download from its community mirrors and come to
       # it last. A mirror is untrusted: whichever serves the tarball, it is

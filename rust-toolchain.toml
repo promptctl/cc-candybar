@@ -1,6 +1,0 @@
-# [LAW:no-ambient-temporal-coupling] The one Rust toolchain the native client
-# is built and tested with, in CI and by `just`. A new Rust release reaches the
-# build only through a change here, which runs the native-client job.
-[toolchain]
-channel = "1.101.0"
-profile = "minimal"
