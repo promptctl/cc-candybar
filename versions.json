@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
-      "timestamp": "2026-12-24T18:15:23.306Z",
-      "commits": [
-        {
-          "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T18:11:48Z",
-          "message": "chore(release): set `package.json` to 1.341.1\n\n## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)\n\n### Bug Fixes\n\n* **ci:** pin the native client's Rust and build it with cargo-zigbuild 0.25.1 ([#1284](https://github.com/promptctl/cc-candybar/issues/1284)) ([2ff838e](https://github.com/promptctl/cc-candybar/commit/2ff838efbd207849670cb3b712c538091d76fc5f)), closes [rust-cross/cargo-zigbuild#527](https://github.com/rust-cross/cargo-zigbuild/issues/527)\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1282",
       "ref": "refs/pull/1282/merge",
-      "sha": "c86d8cdc89f05d533cf4286226e5799fb75e145a",
-      "timestamp": "2026-12-24T18:03:18.869Z",
+      "sha": "dca0374da36fb9cc700581806c045b84ff12a296",
+      "timestamp": "2026-12-24T18:16:55.778Z",
       "commits": [
         {
-          "sha": "c86d8cdc89f05d533cf4286226e5799fb75e145a",
+          "sha": "dca0374da36fb9cc700581806c045b84ff12a296",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T18:01:02Z",
-          "message": "Merge d3c1ddec599dfc7652b8850ad49d3be00423ae82 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+          "timestamp": "2026-12-24T18:14:43Z",
+          "message": "Merge 55acad692eba050b5b231e3c249027e2b9b1d887 into 8ee7f8faaf68f4f1935558b7f70afa45233a6f04\n"
+        },
+        {
+          "sha": "55acad692eba050b5b231e3c249027e2b9b1d887",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T11:14:31-07:00",
+          "message": "fix(statusline): the window helper places only a mark with the blank after it\n\nThe helper reported every mark and blank on the screen and failed the\nwhole read when any one could not be placed, so an em space in prose\ncould stop the bar following. It now pairs a mark with the blank after\nit on each line of the screen's text, as tmux's search does, and places\nonly those. Terminal.app and iTerm2 both end each row of their\nAccessibility text with a newline and give boxes for these cells\n(probed on both). The marks and the blank are separate generated\nconstants, the daemon parses the report into a tagged read, and the\nlog names only the marks that counted.\n"
         },
         {
           "sha": "d3c1ddec599dfc7652b8850ad49d3be00423ae82",
@@ -42,6 +34,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T10:11:00-07:00",
           "message": "fix(statusline): mark printed rows with Unicode spaces Claude Code keeps\n\nClaude Code 2.1.358 escapes invisible format characters in statusline\ntext as literal `<U+XXXX>` text, so the runs of combining grapheme joiners\nthat marked a printed statusline's edge rows showed as `<U+034F><U+034F>`\nbeside the lead cap, and tmux's search and the screen read lost the rows.\n\nEach edge row now carries one mark per kind of edge: a Unicode space\n(U+2002 to U+2006) that 2.1.358 keeps as itself and tmux draws in one\ncolumn. It replaces the row's first space between two visible cells,\nbecause Claude trims spaces at either end of a line, so the row keeps\nits width, link and style. A row with no such space gains the mark and a\nbraille blank after its first visible cell. tmux's search and the window\nhelper's screen read match the same marks from one table, and the helper\nnow reports each mark it finds on its own row.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
+      "timestamp": "2026-12-24T18:15:23.306Z",
+      "commits": [
+        {
+          "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-24T18:11:48Z",
+          "message": "chore(release): set `package.json` to 1.341.1\n\n## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)\n\n### Bug Fixes\n\n* **ci:** pin the native client's Rust and build it with cargo-zigbuild 0.25.1 ([#1284](https://github.com/promptctl/cc-candybar/issues/1284)) ([2ff838e](https://github.com/promptctl/cc-candybar/commit/2ff838efbd207849670cb3b712c538091d76fc5f)), closes [rust-cross/cargo-zigbuild#527](https://github.com/rust-cross/cargo-zigbuild/issues/527)\n"
         }
       ]
     },
