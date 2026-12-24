@@ -74,13 +74,9 @@ const BOOT_LINE = {
 } satisfies Omit<Extract<HostLine, { kind: "boot" }>, "kind">;
 
 // A renderer child of this source, handed `lines` on its stdin, run to its end.
-// The worker's env is handed over whole: it carries the version stamp a source
-// run needs, which node's own default (the process's env, not the worker's)
-// lacks.
 function bootChild(...lines: readonly object[]) {
   const [bin, ...args] = sourceCommand("renderer");
   return spawnSync(bin, args, {
-    env: process.env,
     encoding: "utf8",
     timeout: 10_000,
     input: lines
