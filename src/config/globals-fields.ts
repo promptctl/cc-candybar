@@ -663,12 +663,12 @@ export const GLOBAL_FIELDS = {
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
   autoWrap: boolSetting(true, control("wrap", "config")),
-  // Spaces synthesized INSIDE each segment cell per side (intra-cell, within
-  // the bg fill — the legacy display.padding). Templates author content; this
-  // chrome is applied structurally at the cell-formation seam. Bounded above
-  // so a config value can never drive an unbounded `" ".repeat` in the daemon
-  // [LAW:no-silent-failure] — the file, the click and the session pick all
-  // honour PADDING_RANGE.
+  // Row marks synthesized INSIDE each segment cell per side (intra-cell,
+  // within the bg fill), so every printed row holds one. Templates author
+  // content; this chrome is applied structurally at the cell-formation seam.
+  // Bounded above so a config value can never drive an unbounded repeat in
+  // the daemon [LAW:no-silent-failure] — the file, the click and the session
+  // pick all honour PADDING_RANGE.
   padding: intSetting(
     { ...PADDING_RANGE, step: 1 },
     1,

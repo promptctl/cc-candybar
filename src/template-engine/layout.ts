@@ -22,6 +22,7 @@ import type { Template } from "@promptctl/go-template-js";
 import { evaluatePlain } from "./engine.js";
 import type { CellPlacement } from "../render/effect.js";
 import { resolvedStyle } from "../render/rich-theme.js";
+import { ROW_MARK } from "../render/row-marks.js";
 import { readPending, type PendingRead } from "../var-system/types.js";
 
 export type JustifyMode = "left" | "center" | "right";
@@ -40,8 +41,8 @@ export interface SegmentLayoutOptions {
   /** Overflow strategy when content exceeds a fixed width. Ignored when "auto". */
   truncate: TruncateMode;
   /**
-   * Spaces synthesized inside the collapsed cell on each side (the resolved
-   * globals.padding). [LAW:types-are-the-program] Required so every layout
+   * Cells of padding synthesized inside the collapsed cell on each side (the
+   * resolved globals.padding, at least 1). [LAW:types-are-the-program] Required so every layout
    * site states the value — the walk threads the one render-wide resolution;
    * there is no per-site re-default. Applied BEFORE width sizing, so padding
    * sits inside a fixed `width` (the legacy intra-cell semantics: the joiners
@@ -49,8 +50,7 @@ export interface SegmentLayoutOptions {
    */
   padding: number;
   /**
-   * Style for synthesized whitespace — RichText pads using plain spaces.
-   * The padding inherits the cell's wrapping style at render time, so the
+   * Style for synthesized padding and gaps. The padding inherits the cell's wrapping style at render time, so the
    * segment bg/fg is continuous across padded gaps without a second style
    * assignment here.
    */
@@ -266,16 +266,17 @@ export function applySegmentLayout(
   if (cells.length === 0) return [];
 
   // [LAW:one-source-of-truth] The DSL path's ONE intra-cell padding
-  // application, threading the resolved globals.padding.
-  // pad() shifts spans, so OSC-8 link regions survive; the spaces inherit
+  // application, threading the resolved globals.padding. Every padding cell
+  // is the row mark, so each row a cell lands on marks where Claude prints it.
+  // pad() shifts spans, so OSC-8 link regions survive; the padding inherits
   // the cell's wrapping style, so the segment bg is continuous.
-  const cell = collapseToCell(cells, baseStyle).pad(padding);
+  const cell = collapseToCell(cells, baseStyle).pad(padding, ROW_MARK);
   // The lead and trail are carried beside the content rather than joined here,
   // so the content alone is what any sizing — this call's or the row's fill —
   // resizes: a fixed width never truncates them away, and a fill's pad lands
   // between them. Each takes only its outer pad: the content's own pads
   // separate them from it.
-  const pad = new RichText(" ".repeat(padding));
+  const pad = new RichText(ROW_MARK.repeat(padding));
   const tail = {
     placement,
     ...(lead.length > 0 && {

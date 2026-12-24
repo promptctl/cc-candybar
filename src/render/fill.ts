@@ -42,6 +42,7 @@ import {
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
+import { ROW_MARK, blank } from "./row-marks.js";
 import { type CellPlacement, type RowItem } from "./effect.js";
 import type { PlacementEndcaps } from "../themes/policy.js";
 
@@ -85,8 +86,7 @@ function dividedToLine(
   const maxCaps = maxCapBudget(item.placement, options);
   if (fits(item, available - maxCaps, options)) return [item];
   const text = item.owner.expandTabs();
-  const taken =
-    text.plain.trim() === "" ? 0 : takenOnLine(before, item, options);
+  const taken = blank(text.plain) ? 0 : takenOnLine(before, item, options);
   const fold = (line: number) => {
     const indent = Math.min(taken, line);
     const divided = (
@@ -95,8 +95,13 @@ function dividedToLine(
     const pieces = divided.wrap({ maxWidth: line });
     return pieces.flatMap((wrapped, i) => {
       const piece = i === 0 && indent > 0 ? wrapped.slice(indent) : wrapped;
-      if (pieces.length > 1 && piece.plain.trim() === "") return [];
-      return [{ ...item, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
+      if (pieces.length > 1 && blank(piece.plain)) return [];
+      return [
+        {
+          ...item,
+          owner: piece.padLeft(i > 0 ? options.padding : 0, ROW_MARK),
+        },
+      ];
     });
   };
 

@@ -11,11 +11,14 @@ import { draws, seedFraction } from "../utils/seed.js";
 import { assemble, type Cue, type Solid } from "./choreography.js";
 import type { Glyph } from "./picture.js";
 import type { Section } from "./sections.js";
+import { ROW_MARK } from "./row-marks.js";
 
 // [LAW:single-enforcer] Joins are fitted paint owned by a section, but are
-// outside its label's typing order. Zero-column marks have no keystroke.
-const labelCell = ({ part, from, to }: Glyph) =>
-  part?.kind !== "join" && to > from;
+// outside its label's typing order. Zero-column marks have no keystroke. The
+// row mark pads a cell and is no letter of its label: it holds its place
+// through every motion, so each row Claude prints carries it in every frame.
+const labelCell = ({ part, from, to, text }: Glyph) =>
+  part?.kind !== "join" && to > from && text !== ROW_MARK;
 
 export function hasLabel({ glyphs }: Section): boolean {
   return glyphs.some(

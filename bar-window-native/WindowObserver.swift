@@ -369,7 +369,7 @@ private final class TerminalSampler {
         text = nil
     }
 
-    // [LAW:one-source-of-truth] The marks are read against the grid the
+    // [LAW:one-source-of-truth] The mark is read against the grid the
     // panel is placed on, from the text area that grid was measured in. A tab
     // not measured has no grid to read against; measuring one wants a read.
     // [LAW:no-silent-failure] A read that fails is reported as itself, and
@@ -377,13 +377,18 @@ private final class TerminalSampler {
     // waiting. The grid it was read against stands.
     private func readScreen(_ served: Int, to printed: (WindowPrintedMarks) -> Void) {
         guard case let .visible(_, _, .measured(grid)) = last else { return }
-        let runs = text.flatMap { text in
-            visibleText(text).flatMap { visible in
-                markRuns(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
+        let top = text.flatMap { text in
+            visibleText(text).map { visible in
+                markedTop(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
             }
         }
-        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, runs: runs ?? [], served: served,
-                                   failure: runs == nil ? "Accessibility could not read \(terminal.name)'s screen text" : nil))
+        let read: (top: Int?, failure: String?) = switch top {
+        case nil: (nil, "Accessibility could not read \(terminal.name)'s screen text")
+        case .unplaced?: (nil, "Accessibility would not place the statusline's mark on \(terminal.name)'s screen")
+        case .absent?: (nil, nil)
+        case let .row(row)?: (row, nil)
+        }
+        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, top: read.top, served: served, failure: read.failure))
     }
 
     // Runs the lookup the tab question decided on, if it decided on one.

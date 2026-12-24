@@ -1,6 +1,7 @@
 import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelFrame } from "../bar-window/panel-protocol.js";
 import { partOf, type FittedRun, type Part, type WithParts } from "./part.js";
+import { blank } from "./row-marks.js";
 
 // [LAW:locality-or-seam] Both hosts use the shared protocol's resolved
 // colours and attributes. In memory a run can also identify its placement.
@@ -154,7 +155,7 @@ export function pictureOfCells<R extends PaintedRun>(
       const { color, backgroundColor: paper } = runColors(run, palette);
       const ink = run.attrs?.includes("conceal")
         ? undefined
-        : text.trim()
+        : !blank(text)
           ? color
           : isUnderlined(run) && run.underlineColor
             ? run.underlineColor

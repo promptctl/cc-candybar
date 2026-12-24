@@ -145,7 +145,7 @@ const result = [
   "enum WindowConstants {",
   ...Object.entries(windowConstants).map(
     ([name, value]) =>
-      `    static let ${name}: Unicode.Scalar = "${[...value].map((c) => `\\u{${c.codePointAt(0)!.toString(16)}}`).join("")}"`,
+      `    static let ${name} = "${[...value].map((c) => `\\u{${c.codePointAt(0)!.toString(16)}}`).join("")}"`,
   ),
   "}",
   "enum WindowWire: Codable {",

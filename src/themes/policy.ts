@@ -654,8 +654,10 @@ export const BOOLEAN_MEMBERS = [BOOLEAN_TRUE, BOOLEAN_FALSE] as const;
 // Read by the loader's `padding` int spec (config-file values), by the bundled
 // default's stepper actions (`min`/`max`, which bound what a click may persist),
 // and by the session parse below. When those were three copies of `0`/`16`, a
-// widened range could land on the file and miss the clicks.
-export const PADDING_RANGE = { min: 0, max: 16 } as const;
+// widened range could land on the file and miss the clicks. At least one cell,
+// because the padding is the row mark that says where Claude prints the bar
+// (src/render/row-marks.ts): a cell with none would print unmarked.
+export const PADDING_RANGE = { min: 1, max: 16 } as const;
 
 // [LAW:parse-dont-validate] A SessionState string to a boolean, or null for
 // anything else. `??` in effectiveGlobal (never `||`) is what keeps a parsed

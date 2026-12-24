@@ -13,7 +13,6 @@
 
 import { compareStructural } from "mobx";
 import { inspect } from "node:util";
-import { markStatusline } from "../render/printed-statusline.js";
 import { PROTOCOL_VERSION, type Refusal } from "./foundations/protocol";
 import {
   failedWith,
@@ -268,13 +267,7 @@ function encodeFeed(
           cells,
           ...(lane === "statusline" &&
             frame.terminal && { juiced: { cells, fit: frame.terminal } }),
-          json: JSON.stringify(
-            encode[LANES[lane].encoding](
-              lane === "statusline" && frame.terminal
-                ? markStatusline(cells, "juiced")
-                : cells,
-            ),
-          ),
+          json: JSON.stringify(encode[LANES[lane].encoding](cells)),
           displayedEvents: frame.displayedEvents,
         };
         answers.set(lane, answer);

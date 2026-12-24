@@ -1253,7 +1253,8 @@ function brokenSegment(
           width: "auto",
           justify: "left",
           truncate: "right",
-          padding: 0,
+          // It stands in a segment's place, so it wears a segment's padding.
+          padding: ctx.padding,
           // It follows the bar, and fades in from the bar's ground: the
           // failure it reports may be the read of this placement's own
           // settings.

@@ -58,36 +58,26 @@ struct ReadGate {
     }
 }
 
-// [LAW:one-source-of-truth] The marks are runs of the joiner the host prints
-// after a row's first visible cell (src/render/printed-statusline.ts). Each
-// run is placed on the row its base glyph is drawn on, from that glyph's own
-// bounds, in the same Accessibility points the grid was measured in. Ranges
-// are UTF-16 offsets from `location`, as Accessibility counts text. nil is a
-// glyph whose bounds Accessibility would not give.
-func markRuns(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> [WindowMarkRun]? {
-    var runs = [WindowMarkRun]()
-    var offset = location
-    var base: CFRange?
-    var open: (first: CFRange, count: Int)?
-    func close() -> Bool {
-        guard let run = open else { return true }
-        open = nil
-        guard let box = bounds(base ?? run.first), box.height > 0 else { return false }
-        let row = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
-        runs.append(WindowMarkRun(row: row, count: run.count))
-        return true
-    }
-    for scalar in text.unicodeScalars {
-        let range = CFRange(location: offset, length: scalar.utf16.count)
-        offset += range.length
-        if scalar == WindowConstants.markJoiner {
-            open = open.map { ($0.first, $0.count + 1) } ?? (range, 1)
-            continue
-        }
-        guard close() else { return nil }
-        base = range
-    }
-    return close() ? runs : nil
+// What a screen's text shows of the row mark the host pads the bar's cells
+// with (src/render/row-marks.ts): the grid row of the topmost one, none, or
+// one Accessibility would not place.
+enum MarkedTop: Equatable {
+    case row(Int)
+    case absent
+    case unplaced
+}
+
+// [LAW:one-source-of-truth] The topmost row mark, as tmux's search finds it in
+// a pane: the first in the screen's text, which runs row by row, on the row
+// Accessibility draws it on, in the same Accessibility points the grid was
+// measured in. Ranges are UTF-16 offsets from `location`, as Accessibility
+// counts text.
+func markedTop(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> MarkedTop {
+    let mark = WindowConstants.rowMark.utf16
+    guard let at = text.utf16.firstIndex(of: mark.first!) else { return .absent }
+    let range = CFRange(location: location + text.utf16.distance(from: text.utf16.startIndex, to: at), length: mark.count)
+    guard let box = bounds(range), box.height > 0 else { return .unplaced }
+    return .row(Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down)))
 }
 
 // The visible text of a terminal's text area, and the offset it starts at.

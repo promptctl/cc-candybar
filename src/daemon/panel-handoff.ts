@@ -149,8 +149,7 @@ export class PanelHandoffs {
       const visible = this.ports.printed(session);
       if (
         !terminal?.fit.transitions ||
-        visible?.via !== "juiced" ||
-        visible.rows !== terminal.cells.rows.length
+        visible?.rows !== terminal.cells.rows.length
       )
         return;
       this.open(session, owner, "web").terminal = terminal;
@@ -184,8 +183,7 @@ export class PanelHandoffs {
       const visible = this.ports.printed(session);
       if (
         !this.ports.visible(session) ||
-        visible?.via !== "juiced" ||
-        visible.rows !== terminal.cells.rows.length
+        visible?.rows !== terminal.cells.rows.length
       )
         return;
       // At most one drawing may be crossing WebKit's control pipe.
