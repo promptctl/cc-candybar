@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1280",
-      "ref": "refs/pull/1280/merge",
-      "sha": "711c2a2164c1aca18c156d1dd5efb3fd9b2c20de",
-      "timestamp": "2026-12-24T11:04:52.025Z",
-      "commits": [
-        {
-          "sha": "711c2a2164c1aca18c156d1dd5efb3fd9b2c20de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T11:02:38Z",
-          "message": "Merge 304ae1b7da06eebdfa19ad4162d9daefeace6793 into ea2b8a4703586ce47de03eae31b96b644cb8aa5a\n"
-        },
-        {
-          "sha": "304ae1b7da06eebdfa19ad4162d9daefeace6793",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T04:02:28-07:00",
-          "message": "fix(motion): preserve loads through particle drives and clamp handoff\n\nConvert total force and impulse at the soft-body boundary. Detach outgoing clamps before a successor claims their particles. Resolve contacts in their local frames and verify the loaded continuation after restore.\n"
-        },
-        {
-          "sha": "4ea86765fe813830b233412347ac2af03a9f5a32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T03:53:14-07:00",
-          "message": "feat(motion): bend and release loaded controls with Rapier soft bodies\n\nUse the native finite element lattice, clamp its cross sections and project the current ink onto the solved triangles. Measure work from the accepted state and keep the same material through interruption and restore.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ea2b8a4703586ce47de03eae31b96b644cb8aa5a",
-      "timestamp": "2026-12-24T10:30:29.766Z",
+      "sha": "9783532993b9e3fd11de30367031362463b6445d",
+      "timestamp": "2026-12-24T11:12:06.911Z",
       "commits": [
         {
-          "sha": "ea2b8a4703586ce47de03eae31b96b644cb8aa5a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T10:27:39Z",
-          "message": "chore(release): set `package.json` to 1.340.0\n\n## [1.340.0](https://github.com/promptctl/cc-candybar/compare/v1.339.0...v1.340.0) (2026-12-24)\n\n### Features\n\n* **motion:** drive, constrain and release moving controls ([#1279](https://github.com/promptctl/cc-candybar/issues/1279)) ([3b18b93](https://github.com/promptctl/cc-candybar/commit/3b18b93723698819596c5939518669fb5d8a011a))\n"
+          "sha": "9783532993b9e3fd11de30367031362463b6445d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T04:09:38-07:00",
+          "message": "feat(motion): bend and release loaded controls with Rapier soft bodies (#1280)\n\n* feat(motion): bend and release loaded controls with Rapier soft bodies\n\nUse the native finite element lattice, clamp its cross sections and project the current ink onto the solved triangles. Measure work from the accepted state and keep the same material through interruption and restore.\n\n* fix(motion): preserve loads through particle drives and clamp handoff\n\nConvert total force and impulse at the soft-body boundary. Detach outgoing clamps before a successor claims their particles. Resolve contacts in their local frames and verify the loaded continuation after restore."
         }
       ]
     },
