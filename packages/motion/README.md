@@ -217,7 +217,7 @@ Pass an observable settings object. Keep the stop returned by `feed.connect(worl
 
 Use `observe(() => store.generation)` with `elements.bind` when a button changes meaning. Increment that counter on every semantic change. Switching Send to Inspect and back in one MobX action cancels a held press even if the user only sees Send. For RichJS, capture that counter alongside the label when building the commit. Read live state on activation.
 
-Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A fitted control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Initial density and cuts are set at admission. Each piece keeps its mass through resize. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
+Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A rigid control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Initial density and cuts are set at admission. Each piece keeps its mass through resize. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
 
 `world.batch(() => { feed.complete(); feed.complete(); })` dates both events at one instant in that world. Another world uses its own clock. The solver admits up to 100 ms after a stall. Call `const resume = world.suspend()` to pause explicitly, then `resume()` when the view returns. The last resume releases the pause. Kicks during a pause or without an available moving target are reported as skipped. They never replay. A frame reports cumulative `simulatedSeconds` and `omittedSeconds` for motion. Sleeping creates no simulation debt.
 
@@ -299,6 +299,47 @@ Save the three handles. After 0.2 seconds call `world.commit(replace(coupler))` 
 - `weld(a, b)` uses the points to select pieces and captures their relative pose when they attach. If either point loses its material, the weld releases. It takes the new pose when both points return. `pivot(a, b)` brings the two material points together and allows rotation. `cord(a, b, { length: 0.08 })` pulls only at the 80 mm limit.
 - `damper(a, b, { damping: 0.36 })` opposes relative motion along the line between the points. Rapier solves it as a spring with zero stiffness. A damper and spring can share both endpoints within one installation. Use positive damping in N·s/m and remove the rule to cut it.
 - `drive` applies a world-space force in newtons, shared by mass across a control’s pieces. Both components accept readings. `driveWork` sums signed force times displacement for these drives. `dampingLoss` estimates the energy dissipated by dampers and damped springs from relative speed at both ends of each solve interval. Both report joules since the previous sample. They exclude contact, layout and pin work.
+
+## Bend a loaded strip
+
+Lay out four buttons in a row. Use `bracket`, `gate`, `weight` and `reset` as their keys, with labels **Pin**, **Release gate**, **Run** and **Reset**. Allow room below the row. Call `suspendLoad(world)` before fitting it.
+
+```ts
+import { drive, grab, hold, material, point, signal, solid, weld, type Setup } from "@promptctl/motion";
+
+export function suspendLoad(w: Setup<string>) {
+  const modulus = signal(105000);
+  const load = signal(0.05);
+  const end = (key: string, u = 0.5) => ({ key, at: point(u, 0.5) });
+  w.use(
+    hold("bracket", { speed: 0.25 }),
+    material("gate", {
+      density: 1, cuts: [],
+      elastic: { depth: 0.005, modulus, drag: 18, maxStrain: 0.15 },
+    }),
+    grab("gate"), solid("gate", { friction: 0.3, restitution: 0 }),
+    weld(end("bracket"), end("gate", 0)),
+    weld(end("gate", 0.98), end("weight")),
+    material("weight", { density: 0.5, cuts: [] }),
+    drive("weight", { x: 0, y: load }),
+  );
+  return { load, modulus };
+}
+```
+
+Try `load.set(0)` while the gate is bent. The weight springs up and settles under gravity. Drag the gate or click its label in motion. Restore the load, then try `modulus.set(210000)` to stiffen the support. Connect either setting to a live reading.
+
+For a RichJS row, choose distinct backgrounds for the gate and its weight to separate the labels as they turn together.
+
+The first rectangular fit sets the unstressed shape and mass. A refit maps the current ink onto that material. The bracket follows layout and pulls the strip with it. The strip itself moves freely unless driven or attached. Use `drive` for an applied force, and put `hold` or `follow` on a rigid support. A weld clamps the nearest of nine cross sections to a rigid body at the current pose. Each section takes one clamp. Cutting a sheet into separate pieces and transferring mass require rigid material.
+
+Rapier solves a 2D grid of 32 triangular elements with corotational linear elasticity and zero Poisson ratio. Depth in metres converts Young’s modulus in pascals into in-plane stiffness. Drag is a particle damping rate in inverse seconds. `frame.deformations` reports peak absolute principal strain, elastic energy and total particle kinetic energy for each strip. This kinetic energy already includes translation and rotation. Past `maxStrain`, `withinLimit` becomes false. The material remains visible and moves, but the linear law is outside its stated range. Choose a stiffer material or reduce the load.
+
+`elasticWork` is the signed change in stored energy from changing the modulus. `dampingLoss` includes the estimated energy lost to particle drag. Both cover the interval since the last sample. Solver losses and work from a moving support are separate from these quantities.
+
+A `drive` supplies a total force in newtons across all particles. A whole-strip kick changes their common velocity by the requested impulse divided by total mass. An impulse at `point(u, v)` acts on the containing triangle, preserving both the impulse and its moment. Three.js picks the visible surface, including buttons with collision disabled. Rapier handles physical contact on the deforming boundary.
+
+For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration. Rapier 0.21 can resolve two deformable meshes against each other without exposing individual contact impulses in JavaScript. An empty contact list gives no pressure measurement for such a pair.
 
 ## Refit a strip and inspect it at a second scale
 

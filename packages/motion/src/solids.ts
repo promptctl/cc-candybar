@@ -9,10 +9,11 @@ import {
   Triangle,
   type Collider,
   type RigidBody,
+  type SoftBody,
   type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
-import { Contacts, type ContactSite } from "./contacts.js";
+import { ContactPose, Contacts, type ContactSite } from "./contacts.js";
 import type { Contact, Vec } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { Surface } from "./values.js";
@@ -247,6 +248,12 @@ function encounter<K>(
     right = -Infinity,
     bottom = -Infinity;
   for (const site of sites.values()) {
+    // A deforming surface has no single flight. Its native mesh and
+    // particle skin participate in Rapier's predictive contact solve.
+    if (site.soft) {
+      constrained.add(site.collider.handle);
+      continue;
+    }
     const f = flight(site, gravity, seconds);
     if (f.constrained) constrained.add(site.collider.handle);
     flights.push(f);
@@ -325,6 +332,7 @@ export class Solids<K> {
     bounds: Bounds,
     surface: MovingSurface,
     properties: Surface | SavedSolid,
+    soft?: SoftBody,
   ): Solid {
     const { solver, sites, retuned } = this;
     // [LAW:one-source-of-truth] Reattach the existing collider in place.
@@ -335,6 +343,11 @@ export class Solids<K> {
       collider = solver.getCollider(properties.handle);
       vertices = properties.vertices;
       if (properties.retuned) retuned.add(collider);
+    } else if (soft) {
+      collider = soft.meshCollider(0)!;
+      collider.setFriction(properties.friction);
+      collider.setRestitution(properties.restitution);
+      collider.setCollisionGroups(0xffffffff);
     } else {
       const shape = footprint(cut, bounds);
       vertices = shape.vertices;
@@ -349,19 +362,24 @@ export class Solids<K> {
       );
     }
     sites.set(collider.handle, {
+      start: new ContactPose(),
       key,
       interval: cut.interval,
       body,
       collider,
       surface,
+      soft,
       vertices,
     });
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
-    // Only contact surfaces collide, and each is a site.
-    const neighbor = (other: Collider) => sites.get(other.handle)!.surface;
-    const wakeNeighbors = () =>
-      solver.contactPairsWith(collider, (other) => neighbor(other).wake());
+    // [LAW:no-ambient-temporal-coupling] A disabled mesh stays on its
+    // soft body. Until the next step, the old pair still lists it.
+    const wakeNeighbor = (other: Collider) => {
+      if (other.collisionGroups() !== 0)
+        sites.get(other.handle)!.surface.wake();
+    };
+    const wakeNeighbors = () => solver.contactPairsWith(collider, wakeNeighbor);
     return {
       capture: () => ({
         handle: collider.handle,
@@ -379,7 +397,7 @@ export class Solids<K> {
           // in rebound alone supplies no work to a resting pair.
           if (reducedGrip) {
             surface.wake();
-            neighbor(other).wake();
+            wakeNeighbor(other);
           }
         });
       },
@@ -387,7 +405,8 @@ export class Solids<K> {
         wakeNeighbors();
         retuned.delete(collider);
         sites.delete(collider.handle);
-        solver.removeCollider(collider, false);
+        if (soft) collider.setCollisionGroups(0);
+        else solver.removeCollider(collider, false);
       },
     };
   }

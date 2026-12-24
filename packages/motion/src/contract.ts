@@ -148,6 +148,19 @@ export interface MemberState<K> {
   readonly status: "fitted" | "clipped";
 }
 
+/** State of a continuous elastic sheet in the current sample. */
+export interface Deformation<K> {
+  readonly key: K;
+  /** Largest absolute principal strain across the cells. */
+  readonly strain: number;
+  /** Beyond the declared range the linear material law loses accuracy. */
+  readonly withinLimit: boolean;
+  /** Elastic potential and total particle kinetic energy in joules.
+   * The latter includes translation, spin and internal motion. */
+  readonly energy: number;
+  readonly kineticEnergy: number;
+}
+
 export interface Observation<K> {
   /** Layout order includes first admissions that have never had geometry. */
   readonly members: ReadonlyArray<MemberState<K>>;
@@ -158,7 +171,10 @@ export interface Observation<K> {
   readonly exchanges: ReadonlyArray<Exchange<K>>;
   /** Signed work in joules by force drives since the previous sample. */
   readonly driveWork: number;
-  /** Estimated joules dissipated by axial damping over the same interval. */
+  readonly deformations: ReadonlyArray<Deformation<K>>;
+  /** Signed change in elastic energy from changing the modulus, in joules. */
+  readonly elasticWork: number;
+  /** Estimated joules dissipated by axial dampers and particle drag over the same interval. */
   readonly dampingLoss: number;
   readonly simulatedSeconds: number;
   readonly omittedSeconds: number;

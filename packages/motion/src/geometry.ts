@@ -85,13 +85,25 @@ function side(p: Vec, q: Vec, [px, py]: Vec) {
   return forward ? measured : -measured;
 }
 
-export function contains(triangles: readonly Triangle[], point: Vec) {
-  return triangles.some(
+function indexAt(triangles: readonly Triangle[], point: Vec) {
+  return triangles.findIndex(
     ([a, b, c]) =>
       side(a, b, point) >= 0 &&
       side(b, c, point) >= 0 &&
       side(c, a, point) >= 0,
   );
+}
+
+export function contains(triangles: readonly Triangle[], point: Vec) {
+  return indexAt(triangles, point) >= 0;
+}
+
+// [LAW:one-source-of-truth] A solid sheet and the grid carrying it
+// can divide the same material into different triangles.
+export function faceAt(triangles: readonly Triangle[], point: Vec) {
+  const i = indexAt(triangles, point);
+  if (i < 0) throw new MotionError("A material point missed the sheet");
+  return i;
 }
 
 // [LAW:parse-dont-validate] A raycast chose this face and reports where it

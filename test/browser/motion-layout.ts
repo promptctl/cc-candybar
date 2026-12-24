@@ -18,6 +18,7 @@ declare const caller: Pick<
   observable: typeof import("mobx").observable;
   runInAction: typeof import("mobx").runInAction;
   pinJob(world: World<string>): readonly [Operation<string>, Operation<string>];
+  suspendLoad(w: Setup<string>): { load: { set(n: number): void }; modulus: { set(n: number): void } };
   tow(w: Setup<string>): { motor: Installation<string>; coupler: Installation<string>; stop: Installation<string> };
   movingStop(w: Setup<"job" | "stop">): {
     speed: { set(value: number): void };
@@ -587,12 +588,52 @@ async function packedRow(device: Device) {
     settle(clock, name + " after activation");
     moveStop(name, world, clock, render);
     await transferSample(name, world, clock, root, render);
+    await bendGate(name, world, clock, root, render);
   }
   ui.dispose();
   strip.world.dispose();
   detail.remove();
   panel.remove();
   bar.remove();
+}
+
+// The lower part of the bent button lies outside the host's rectangle.
+// Real pointer input there must reach the painted ink, through both adapters.
+async function bendGate(name: string, world: World<string>, clock: ReturnType<typeof handClock>,
+  root: HTMLElement, render: (jobs: Job[]) => void) {
+  const { load, modulus } = caller.suspendLoad(world);
+  const actions: string[] = [];
+  render([job("bracket", "Pin"), job("gate", "Release gate", actions), job("weight", "Run"), job("reset", "Reset", actions)]);
+  await nextFrame();
+  await nextFrame();
+  clock.turn(0);
+  const gate = part(world, "gate");
+  const x = (gate.centre[0] + gate.size[0] / 4) * 1000;
+  const y = edges(gate).bottom * 1000 + 4;
+  const at = local(root, x, y);
+  check(!pixel(root, x, y)[3], name + " already filled the space below the gate");
+  const weight = () => part(world, "weight").centre[1];
+  const start = weight();
+  for (let i = 0; i < 6; i++) clock.turn(100);
+  const loaded = weight();
+  const stress = frame(world).deformations.find(d => d.key === "gate");
+  check(stress?.withinLimit && stress.energy > 0 && loaded > start + 0.01,
+    name + " did not load the strip " + JSON.stringify({ start, loaded, stress }));
+  check(pixel(root, x, y)[3], name + " left a hole on the gate");
+  await click(at);
+  check(actions.join() === "Release gate", name + " lost the bent action " + actions);
+  const hand = await hold(clock, at);
+  await hand.move(0, 12);
+  clock.turn(40);
+  await hand.release();
+  load.set(0);
+  clock.turn(35);
+  const reset = part(world, "reset").centre;
+  await click(local(root, reset[0] * 1000, reset[1] * 1000));
+  check(actions.join() === "Release gate,Reset", name + " lost the independent button during release");
+  modulus.set(210000);
+  for (let i = 0; i < 45 && clock.pending(); i++) clock.turn(100);
+  check(weight() < loaded - 0.005 && !clock.pending(), name + " did not recover and sleep");
 }
 
 // Exercise the README's actual handles in both layouts. All three trials
