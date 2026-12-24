@@ -1,6 +1,5 @@
-// The process tier alone, the half of the suite that needs a build. With
-// `pnpm test:unit` and `pnpm test:worker` it is all of `pnpm test`, and CI runs
-// the three around its build step.
+// The process tier alone: the tests whose subject is a real process. With
+// `pnpm test:unit` and `pnpm test:worker` it is all of `pnpm test`.
 
 import os from "node:os";
 import base, { TEST_MATCH, reportersFor } from "./jest.config.js";

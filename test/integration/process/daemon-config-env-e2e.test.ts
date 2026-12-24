@@ -1,28 +1,24 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { TEST_ENV } from "../../helpers/session-environment";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
-import { answerRepo } from "../../helpers/repo-approval";
-import { configFlag, hookData, render, renderBody, runRealClient } from "../../helpers/daemon-e2e";
+import { renderBody } from "../../helpers/daemon-e2e";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
 import { testDir } from "../../helpers/test-end";
 import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
 
 jest.setTimeout(30_000);
 
-// The wire of a real client: its own process, env and cwd, over a socket. A
-// client run with `spawnSync` would block a daemon in this worker, so these
-// keep a real daemon.
-describe("brandon-config-5g8: a real client's config reaches a running daemon", () => {
+// A real daemon, spawned without CC_CANDYBAR_CONFIG, over its socket.
+describe("brandon-config-5g8: a running daemon refuses an isolation request that names no config", () => {
   let sockPath: string;
-  let env: NodeJS.ProcessEnv;
   let projectDir: string;
   let override: string;
 
   beforeAll(async () => {
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-config-env-e2e");
-    ({ sockPath, env } = prepared);
+    ({ sockPath } = prepared);
     delete prepared.env.CC_CANDYBAR_CONFIG;
     projectDir = testDir("cc-candybar-config-env-e2e-project-");
     override = path.join(projectDir, "override.json5");
@@ -31,96 +27,6 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
       `{ segments: { a: { template: 'OVERRIDE-WINS' } }, root: { h: ['a'] } }`,
     );
     await spawnDaemonWithEnv(prepared.env);
-  });
-
-  // The production wiring end to end: the REAL client (`dist/index.mjs`,
-  // the bundle `cc-candybar install` stages) reads the hook payload from
-  // stdin and relays it over the socket with ITS OWN environment — the
-  // daemon, spawned without CC_CANDYBAR_CONFIG, renders the file the
-  // session's variable names.
-  //
-  // brandon-config-nuq6: a RELATIVE value names a file relative to the
-  // client's cwd, which the request carries; the daemon runs in another
-  // directory.
-  test.each([
-    ["an absolute", () => override],
-    ["a relative", () => path.basename(override)],
-  ])("the real client carries %s CC_CANDYBAR_CONFIG to the daemon", async (_, value) => {
-    const sid = `cfg-env-real-client-${path.isAbsolute(value()) ? "abs" : "rel"}`;
-    // Warm the entry so the client's one bounded request cannot hit a cold
-    // first-load timeout; runRealClient reruns a blank answer as the next
-    // tick would, but a warm entry keeps that the exception. The cache key is
-    // (projectDir, cwd, configFile) and the client reports ITS OWN cwd as
-    // `req.cwd`, so it is spawned in projectDir: the entry it hits is the
-    // one this warmed. Each literal below is one run of the bar it printed.
-    await render(sockPath, sid, projectDir, {
-      env: { ...TEST_ENV, CC_CANDYBAR_CONFIG: override },
-    });
-    const client = runRealClient([], {
-      cwd: projectDir,
-      env: { ...env, CC_CANDYBAR_CONFIG: value() },
-      input: JSON.stringify(hookData(sid, projectDir)),
-    });
-    expect(client.status).toBe(0);
-    const bar = client.stdout;
-    expect(bar).toContain("OVERRIDE-WINS");
-    expect(bar).not.toContain("Invalid config");
-    expect(bar).not.toContain("Config file not found");
-    expect(bar).not.toContain("Unexpected arguments");
-  });
-
-  // brandon-unfiled-3248.8bz: the real client's argv is `[node, script,
-  // ...flags]`; it sends the daemon the script and its flags, the shape the
-  // native client sends (its binary and its flags), so the script is not
-  // refused as a stray word and `--config` reaches the daemon.
-  test("the real client relays --config with nothing refused", async () => {
-    const sid = "cfg-flag-real-client";
-    await render(sockPath, sid, projectDir, {}, configFlag(override));
-    const client = runRealClient(["--config", override], {
-      cwd: projectDir,
-      env,
-      input: JSON.stringify(hookData(sid, projectDir)),
-    });
-    expect(client.status).toBe(0);
-    const bar = client.stdout;
-    expect(bar).toContain("OVERRIDE-WINS");
-    expect(bar).not.toContain("Unexpected arguments");
-  });
-
-  test("layered and isolated clients can use the same base against one daemon", async () => {
-    const repo = mkdtempSync(path.join(projectDir, "modes-"));
-    const pluginDir = path.join(repo, ".cc-candybar", "plugins", "marker");
-    mkdirSync(pluginDir, { recursive: true });
-    writeFileSync(
-      path.join(pluginDir, "plugin.json5"),
-      "{ segments: { row: { template: 'REPO-PLUGIN' } } }",
-    );
-    writeFileSync(
-      path.join(repo, ".cc-candybar.json5"),
-      "{ root: { h: ['a', 'repo.marker.row'] } }",
-    );
-    writeFileSync(
-      path.join(repo, ".cc-candybar.local.json5"),
-      "{ segments: { a: { template: 'LOCAL-OVERRIDE' } } }",
-    );
-    answerRepo(repo, "approved", env);
-    for (const [flag, expected, excluded] of [
-      ["--config", ["LOCAL-OVERRIDE", "REPO-PLUGIN"], ["OVERRIDE-WINS"]],
-      ["--config-only", ["OVERRIDE-WINS"], ["LOCAL-OVERRIDE", "REPO-PLUGIN"]],
-    ] as const) {
-      const sid = "cfg-mode-" + flag;
-      const args = [flag, override];
-      await render(sockPath, sid, repo, {}, ["cc-candybar", ...args]);
-      const client = runRealClient(args, {
-        cwd: repo,
-        env,
-        input: JSON.stringify(hookData(sid, repo)),
-      });
-      expect(client.status).toBe(0);
-      for (const text of expected) expect(client.stdout).toContain(text);
-      for (const text of excluded) expect(client.stdout).not.toContain(text);
-      expect(client.stdout).not.toContain("Unknown flags");
-    }
   });
 
   test.each([

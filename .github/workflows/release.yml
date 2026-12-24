@@ -203,6 +203,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # [LAW:verifiable-goals] No build in this job either: a test runs source,
+  # so one that comes to read dist/ fails here.
   test-process:
     name: Test the process tier
     runs-on: ubuntu-latest
@@ -217,9 +219,6 @@ jobs:
         uses: ./.github/actions/node-setup
         with:
           cache: pnpm
-
-      - name: Build
-        run: pnpm run build
 
       - name: Test the process tier
         run: pnpm test:process

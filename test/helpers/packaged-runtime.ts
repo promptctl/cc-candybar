@@ -1,5 +1,5 @@
 import { WINDOW_ASSETS } from "../../src/install/window-runtime";
-import { RUNTIME_MANIFEST, rendererAssetName, rendererDigest, rendererAssetOf } from "../../src/install/renderer-asset";
+import { RUNTIME_MANIFEST, rendererAssetName, rendererDigest } from "../../src/install/renderer-asset";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -22,10 +22,4 @@ export function packagedRuntime(root: string, version = "fixture"): void {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content);
   }
-}
-
-// A relocated CLI imports its content-addressed sibling just as it does in dist.
-export function relocateRenderer(cli: string, relocated: string): void {
-  const { bytes, digest } = rendererAssetOf(path.dirname(cli));
-  fs.writeFileSync(path.join(path.dirname(relocated), rendererAssetName(digest)), bytes);
 }

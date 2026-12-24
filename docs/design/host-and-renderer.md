@@ -348,13 +348,7 @@ The surfaces that stay are the ordinary statusline, including its manually launc
 - At 60 fps, over 89,134 frames in 26 minutes: 57.1 frames a second, 5% short, and no failures. Of the frames drawn, lateness from falling due to being drawn was p50 6.0 ms, p99 13.3 ms, p99.9 34.4 ms, with a standard deviation of 3.0 ms, and the draw's p99 was 12.4 ms. These readings understate any frame that fell due while the one before it was still drawing: lateness was then counted from when that frame's timer was set, not from when it fell due. A frame's lateness now counts from when it fell due.
 
 
-## Verify recovery with the release bundle
-
-Run `pnpm build` followed by `pnpm test:process --runInBand test/integration/process/renderer-restart-state.test.ts`. The fixture starts a private host, opens two sessions, arms a reset after changing a pick, and leaves an arrangement edit unsaved. It kills the verified renderer PID, observes a replacement under the same host, then exercises Undo, Back and leaving the editor. A renderer-loss warning can appear beside the restored controls.
-
-The second terminal submits a unique model label with each statusline hook. In the shared-renderer case the terminal records the replies returned while the only engine is down, including any explicit errors, and must receive fresh data after recovery. In the independent case the terminal uses the existing `CC_CANDYBAR_NAME` routing on the same host. The terminal renderer must retain its PID and answer a fresh request entirely inside the other renderer’s outage. CI holds the replacement before boot to prove this under variable machine load. CI records ordinary client deadline responses. A real SSH run measures natural restart time and requires every warmed reply to be fresh.
-
-To run the terminal commands across a real SSH connection on a machine with batch login to localhost and a trusted host key, set `CANDYBAR_RESTART_SSH=localhost` on the same test command. The default CI run uses a local shell with SSH metadata. Set `CANDYBAR_RESTART_TRACE` to a fresh output prefix to retain `.shared.json` and `.independent.json`. They include the host and renderer identities, private daemon log, before/after views, and every submitted hook's timing and answer. Both cases create their own sessions and sockets.
+## The WebKit engine
 
 ### Native window connection
 
@@ -376,7 +370,6 @@ The host signs frames with the execution identity. A terminal drawn by the WebKi
 
 On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine.
 
-To exercise the host and both engines off screen, run `pnpm build`, then `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`. The process and relay tests compile a private renderer with terminal discovery disabled. They leave the installed helper untouched.
 
 
 ### Color animation in a related WebKit panel

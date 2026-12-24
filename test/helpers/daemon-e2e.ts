@@ -12,7 +12,6 @@
 
 import { linkUrls } from "./frame";
 import { linksOf } from "../../src/click/read";
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
 
 import { composeBar, textOf, type Frame } from "../../src/render/frame";
@@ -48,7 +47,6 @@ import {
   type SessionRenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import { statusHook } from "../../scripts/lib/hook-data";
-import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
 import { eventually, untilTestEnds } from "./test-end";
 export { findUrl, urlsOfAnsi };
 export const observePane = (socket: string, session: string) =>
@@ -257,43 +255,6 @@ export async function renderUntil(
         : `a render of ${what}; last render was:\n${textOf(last)}`,
   );
   return last!;
-}
-
-// [LAW:no-ambient-temporal-coupling] The real client answers within its own
-// wall-clock budgets (a 50 ms connect, a 150 ms round trip), and a client
-// starved by a loaded machine spends them before it has run. What it prints
-// then is a blank or its busy line, with the answer left to Claude Code's next
-// tick; a test has no next tick, so this is it: run the client again until it
-// draws something. A client that never draws fails at the last run's output
-// rather than passing on a placeholder. A client that finds no daemon prints
-// neither, so a daemon that died still fails at once.
-export function runRealClient(
-  args: readonly string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv; input: string },
-  attempts = 5,
-): SpawnSyncReturns<string> {
-  let run!: SpawnSyncReturns<string>;
-  for (let i = 0; i < attempts; i++) {
-    run = spawnSync(
-      process.execPath,
-      [path.join(process.cwd(), "dist", "index.mjs"), ...args],
-      {
-        ...options,
-        encoding: "utf8",
-        timeout: 10_000,
-      },
-    );
-    const placeholder =
-      run.stdout.trim() === "" || run.stdout.includes(RENDER_TIMED_OUT);
-    if (run.status !== 0 || !placeholder) break;
-    // [LAW:no-silent-failure] A retry that absorbs a placeholder is named, so
-    // a client that needs several runs every time (a real latency regression)
-    // shows in the log instead of passing unseen.
-    console.warn(
-      `runRealClient: ${JSON.stringify(run.stdout.trim())} on run ${i + 1}/${attempts}`,
-    );
-  }
-  return run;
 }
 
 // The bar a daemon draws for a config no test wrote: the bundled default.
