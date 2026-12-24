@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1282",
-      "ref": "refs/pull/1282/merge",
-      "sha": "954ada9eeaaf24063c3d66e70c459ed90a4cdbb1",
-      "timestamp": "2026-12-24T20:50:28.405Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7e9737d7af8d292403b6bf9284c96c99e59b3a51",
+      "timestamp": "2026-12-24T20:54:28.253Z",
       "commits": [
         {
-          "sha": "954ada9eeaaf24063c3d66e70c459ed90a4cdbb1",
+          "sha": "7e9737d7af8d292403b6bf9284c96c99e59b3a51",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T20:47:59Z",
-          "message": "Merge 1506bdcbe0ef4403cafed41f50cf5b6a5a802bd7 into 8ee7f8faaf68f4f1935558b7f70afa45233a6f04\n"
-        },
-        {
-          "sha": "1506bdcbe0ef4403cafed41f50cf5b6a5a802bd7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T13:47:48-07:00",
-          "message": "test: delete the tests the braille-blank padding failed\n"
-        },
-        {
-          "sha": "4770fdab5af86adba363c2d7d24c4cb3ceed69c8",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T13:37:13-07:00",
-          "message": "fix(statusline): find printed rows by the braille-blank padding\n\nEvery cell is padded with U+2800, the blank braille cell Claude Code\nkeeps, passed to rich-js as the pad character. So every printed row\nholds the mark and prose never does, and the frame Claude gets is the\nframe the bar drew. Padding runs 1-16; 0 is refused, since a row with no\npad has no mark.\n\ntmux and the window helper find the topmost marked line; the row count\ncomes from the answer Claude took at that site, because Claude prints\nfewer rows than the bar draws when its footer is shorter. The mark\ntable, the edge marks and the polled/pushed distinction are gone.\n\nA pad is blank but not whitespace: blankness is asked of one predicate\nbeside the mark, and label motion leaves pads out of the cells it types\nand scrambles, so every frame keeps the mark.\n\nThe test files that pinned the old padding and marks are deleted.\n"
-        },
-        {
-          "sha": "e8e368eb571decd6d1c65a460855992bc4862e4f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T11:23:39-07:00",
-          "message": "fix(statusline): put a mark's blank on the next space, out of reach of a right-end cut\n\nClaude cuts an over-wide line's right end, and a mark counts only with\nits blank, so a blank on the row's last space could take the row with\nit. Both cells now sit at the row's left.\n"
-        },
-        {
-          "sha": "ae6000c75c8f54cefb809eae12e3d3c75e5fe341",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T11:14:31-07:00",
-          "message": "fix(statusline): the window helper places only a mark with the blank after it\n\nThe helper reported every mark and blank on the screen and failed the\nwhole read when any one could not be placed, so an em space in prose\ncould stop the bar following. It now pairs a mark with the blank after\nit on each line of the screen's text, as tmux's search does, and places\nonly those. Terminal.app and iTerm2 both end each row of their\nAccessibility text with a newline and give boxes for these cells\n(probed on both). The marks and the blank are separate generated\nconstants, the daemon parses the report into a tagged read, and the\nlog names only the marks that counted.\n"
-        },
-        {
-          "sha": "f6028a58ed649e1d2f1f67147a650cd9daf8ca72",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T11:00:51-07:00",
-          "message": "fix(statusline): a row mark counts only with the braille blank after it\n\nA lone typographic space is a mark that prose can also hold: a pasted\nem space above the footer moved the bar onto the transcript. A mark now\ncounts only with U+2800 after it on its row, which prose never holds,\nand the bar's own text prints any mark as a plain space. The mark and\nblank take two spaces after the row's first visible cell, so a row with\ntwo spaces keeps its width. The helper places a mark by the visible\ncell before it, and the daemon names each reported cell, failing the\nread on one outside the table.\n"
-        },
-        {
-          "sha": "246d18260862aabb11ba237b8bb89bf6edfb5c78",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:11:00-07:00",
-          "message": "fix(statusline): mark printed rows with Unicode spaces Claude Code keeps\n\nClaude Code 2.1.358 escapes invisible format characters in statusline\ntext as literal `<U+XXXX>` text, so the runs of combining grapheme joiners\nthat marked a printed statusline's edge rows showed as `<U+034F><U+034F>`\nbeside the lead cap, and tmux's search and the screen read lost the rows.\n\nEach edge row now carries one mark per kind of edge: a Unicode space\n(U+2002 to U+2006) that 2.1.358 keeps as itself and tmux draws in one\ncolumn. It replaces the row's first space between two visible cells,\nbecause Claude trims spaces at either end of a line, so the row keeps\nits width, link and style. A row with no such space gains the mark and a\nbraille blank after its first visible cell. tmux's search and the window\nhelper's screen read match the same marks from one table, and the helper\nnow reports each mark it finds on its own row.\n"
+          "timestamp": "2026-12-24T13:52:11-07:00",
+          "message": "fix(statusline): find printed rows by the braille-blank padding (#1282)\n\n* fix(statusline): mark printed rows with Unicode spaces Claude Code keeps\n\nClaude Code 2.1.358 escapes invisible format characters in statusline\ntext as literal `<U+XXXX>` text, so the runs of combining grapheme joiners\nthat marked a printed statusline's edge rows showed as `<U+034F><U+034F>`\nbeside the lead cap, and tmux's search and the screen read lost the rows.\n\nEach edge row now carries one mark per kind of edge: a Unicode space\n(U+2002 to U+2006) that 2.1.358 keeps as itself and tmux draws in one\ncolumn. It replaces the row's first space between two visible cells,\nbecause Claude trims spaces at either end of a line, so the row keeps\nits width, link and style. A row with no such space gains the mark and a\nbraille blank after its first visible cell. tmux's search and the window\nhelper's screen read match the same marks from one table, and the helper\nnow reports each mark it finds on its own row.\n\n* fix(statusline): a row mark counts only with the braille blank after it\n\nA lone typographic space is a mark that prose can also hold: a pasted\nem space above the footer moved the bar onto the transcript. A mark now\ncounts only with U+2800 after it on its row, which prose never holds,\nand the bar's own text prints any mark as a plain space. The mark and\nblank take two spaces after the row's first visible cell, so a row with\ntwo spaces keeps its width. The helper places a mark by the visible\ncell before it, and the daemon names each reported cell, failing the\nread on one outside the table.\n\n* fix(statusline): the window helper places only a mark with the blank after it\n\nThe helper reported every mark and blank on the screen and failed the\nwhole read when any one could not be placed, so an em space in prose\ncould stop the bar following. It now pairs a mark with the blank after\nit on each line of the screen's text, as tmux's search does, and places\nonly those. Terminal.app and iTerm2 both end each row of their\nAccessibility text with a newline and give boxes for these cells\n(probed on both). The marks and the blank are separate generated\nconstants, the daemon parses the report into a tagged read, and the\nlog names only the marks that counted.\n\n* fix(statusline): put a mark's blank on the next space, out of reach of a right-end cut\n\nClaude cuts an over-wide line's right end, and a mark counts only with\nits blank, so a blank on the row's last space could take the row with\nit. Both cells now sit at the row's left.\n\n* fix(statusline): find printed rows by the braille-blank padding\n\nEvery cell is padded with U+2800, the blank braille cell Claude Code\nkeeps, passed to rich-js as the pad character. So every printed row\nholds the mark and prose never does, and the frame Claude gets is the\nframe the bar drew. Padding runs 1-16; 0 is refused, since a row with no\npad has no mark.\n\ntmux and the window helper find the topmost marked line; the row count\ncomes from the answer Claude took at that site, because Claude prints\nfewer rows than the bar draws when its footer is shorter. The mark\ntable, the edge marks and the polled/pushed distinction are gone.\n\nA pad is blank but not whitespace: blankness is asked of one predicate\nbeside the mark, and label motion leaves pads out of the cells it types\nand scrambles, so every frame keeps the mark.\n\nThe test files that pinned the old padding and marks are deleted.\n\n* test: delete the tests the braille-blank padding failed\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -84,21 +42,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T10:27:11-07:00",
           "message": "test: delete the tests that run the built dist instead of source\n\nA test that reads dist/ tests whatever was last built, not the code under\nreview. In a fresh worktree there is no build, so those tests fail with\nENOENT; in a checkout with an old build they pass against stale code. Either\nway they say nothing about the change in front of them.\n\nDelete every test that spawned, copied, imported or read the repository's\nown dist/ (the built CLI, its runtime manifest and bar-window assets), and\nthe helpers and fixtures only they used. Tests that lay down a synthetic\ndist/ in a temporary directory stay: they never touch the build.\n\nNo test needs a build now, so the process-tier CI job drops its build step\nand a test that comes to read dist/ fails there.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
-      "timestamp": "2026-12-24T18:15:23.306Z",
-      "commits": [
-        {
-          "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T18:11:48Z",
-          "message": "chore(release): set `package.json` to 1.341.1\n\n## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)\n\n### Bug Fixes\n\n* **ci:** pin the native client's Rust and build it with cargo-zigbuild 0.25.1 ([#1284](https://github.com/promptctl/cc-candybar/issues/1284)) ([2ff838e](https://github.com/promptctl/cc-candybar/commit/2ff838efbd207849670cb3b712c538091d76fc5f)), closes [rust-cross/cargo-zigbuild#527](https://github.com/rust-cross/cargo-zigbuild/issues/527)\n"
         }
       ]
     },
