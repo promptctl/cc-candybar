@@ -4,15 +4,22 @@
     {
       "version": "pr-1279",
       "ref": "refs/pull/1279/merge",
-      "sha": "6e62f79d3d157b95fdf2c5679b93951c36dbd79b",
-      "timestamp": "2026-12-24T10:09:33.763Z",
+      "sha": "78c5e08bb360a1d72180cdd7a241a6441ae3563f",
+      "timestamp": "2026-12-24T10:16:46.571Z",
       "commits": [
         {
-          "sha": "6e62f79d3d157b95fdf2c5679b93951c36dbd79b",
+          "sha": "78c5e08bb360a1d72180cdd7a241a6441ae3563f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T03:08:00-07:00",
-          "message": "Merge af4601dba59955d6f5564dff5c99fab0aa2c78e0 into 21ea56044c5a1e1db60156d25733b95bd0033c51\n"
+          "timestamp": "2026-12-24T10:15:01Z",
+          "message": "Merge 26457504d2bfb0ae790ef19d270051dc9c555ab1 into 21ea56044c5a1e1db60156d25733b95bd0033c51\n"
+        },
+        {
+          "sha": "26457504d2bfb0ae790ef19d270051dc9c555ab1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T03:14:49-07:00",
+          "message": "fix(motion): keep slow drives moving and dampers independent\n\nUse actual drive work to keep a slow motor awake until its load balances. Give a damper its own declaration even when Rapier uses a zero-stiffness spring. Exercise both alongside independent welds on a cut sheet.\n"
         },
         {
           "sha": "af4601dba59955d6f5564dff5c99fab0aa2c78e0",
