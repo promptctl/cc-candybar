@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1281",
-      "ref": "refs/pull/1281/merge",
-      "sha": "8a6b4ff0aeb2e52bfd8b9ea5d3187c848c1a4179",
-      "timestamp": "2026-12-24T11:36:50.456Z",
-      "commits": [
-        {
-          "sha": "8a6b4ff0aeb2e52bfd8b9ea5d3187c848c1a4179",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T04:34:44-07:00",
-          "message": "Merge 2440fa3b8a970152cf08378522112a376bac2835 into c77ae36cdb8c4410c635454915f019f4ef3cb37e\n"
-        },
-        {
-          "sha": "2440fa3b8a970152cf08378522112a376bac2835",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T04:27:33-07:00",
-          "message": "docs(motion): trace Rapier gaps from TypeScript to the solver\n\nPoint agents to a release-aware investigation and upstream contribution process. Use dimforge/rapier#1115 to distinguish missing soft contacts from force event selection.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c77ae36cdb8c4410c635454915f019f4ef3cb37e",
-      "timestamp": "2026-12-24T11:18:08.338Z",
+      "sha": "c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804",
+      "timestamp": "2026-12-24T11:41:42.930Z",
       "commits": [
         {
-          "sha": "c77ae36cdb8c4410c635454915f019f4ef3cb37e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T11:15:23Z",
-          "message": "chore(release): set `package.json` to 1.341.0\n\n## [1.341.0](https://github.com/promptctl/cc-candybar/compare/v1.340.0...v1.341.0) (2026-12-24)\n\n### Features\n\n* **motion:** bend and release loaded controls with Rapier soft bodies ([#1280](https://github.com/promptctl/cc-candybar/issues/1280)) ([9783532](https://github.com/promptctl/cc-candybar/commit/9783532993b9e3fd11de30367031362463b6445d))\n"
+          "sha": "c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T04:39:37-07:00",
+          "message": "docs(motion): trace missing Rapier capabilities through the bindings (#1281)\n\ndocs(motion): trace Rapier gaps from TypeScript to the solver\n\nPoint agents to a release-aware investigation and upstream contribution process. Use dimforge/rapier#1115 to distinguish missing soft contacts from force event selection."
         }
       ]
     },
