@@ -815,6 +815,7 @@ const replyToRender = async (
             if (gone) trace.capture();
             return gone;
           },
+          site: parts.heldSite(checked.req),
           took: parts.statuslineTaken,
         },
         facts,

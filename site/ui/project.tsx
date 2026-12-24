@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
-import { linksPosterStylesheet, route } from "../../examples/plugins/service/html.mjs";
+import { linksPosterStylesheet, origin, route } from "../../examples/plugins/service/html.mjs";
+import type { Project as Chosen } from "../../examples/plugins/service/projects.mjs";
 import type { Page, View } from "./session";
 import { Target } from "./inspect";
 import { WindowBar } from "./homepage";
@@ -62,7 +63,10 @@ export function Address({ page, navigate }: { page: Page | null; navigate: Navig
       <button onClick={() => navigate("/")} aria-label="Homepage" disabled={!page}>
         ⌂
       </button>
-      <b>afterglow.local{page?.path ?? "/"}</b>
+      <b>
+        {new URL(origin).host}
+        {page?.path ?? "/"}
+      </b>
       <span>{page ? page.status : "Offline"}</span>
       <button onClick={() => navigate(page?.path ?? "/")} aria-label="Reload page" disabled={!page}>
         ↻
@@ -72,6 +76,7 @@ export function Address({ page, navigate }: { page: Page | null; navigate: Navig
 }
 
 interface Browser {
+  project: Pick<Chosen, "title">;
   home: boolean;
   navigate: Navigate;
   leave: () => void;
@@ -95,7 +100,7 @@ function scrollToFragment(frame: Document, path: string) {
   target?.scrollIntoView();
 }
 
-function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page | null }) {
+function Preview({ project, home, page, styles, navigate, leave }: Browser & { page: Page | null }) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const currentPath = useRef(page?.path ?? "/");
   // [LAW:no-ambient-temporal-coupling] Fragment-only navigation can reuse
@@ -128,7 +133,7 @@ function Preview({ home, page, styles, navigate, leave }: Browser & { page: Page
       {page ? (
         <iframe
           ref={iframe}
-          title="Afterglow website"
+          title={project.title + " website"}
           sandbox="allow-same-origin"
           srcDoc={document}
           onLoad={(e) => {
@@ -168,7 +173,7 @@ export function Project({ view, ...browser }: Browser & { view: View }) {
     <div className={browser.home ? "project-window" : "project-window floating"}>
       {!browser.home && (
         <WindowBar name="project" fold={fold} folded={folded}>
-          <div role="tablist" aria-label="Afterglow project">
+          <div role="tablist" aria-label={browser.project.title + " project"}>
             {tabs.map(({ id, label, pointer }) => (
               <Target area={id} key={id}>
                 <button

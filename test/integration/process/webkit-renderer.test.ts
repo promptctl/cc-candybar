@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
-import { TEST_ENV } from "../../helpers/session-environment";
+import { TEST_ENV, inPane } from "../../helpers/session-environment";
 import {
   stagePanel,
   stageBundle,
@@ -37,9 +37,14 @@ import {
   spawnIsolatedDaemon,
 } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
+import { claudeFocus } from "../../helpers/claude-focus";
+import {
+  engineInstance,
+  rendererNameOf,
+} from "../../../src/daemon/foundations/renderer-name";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels release hidden documents, allow WebAssembly without eval and route links to the right session",
+  "direct WebKit panels release hidden documents, allow WebAssembly without eval and route links to the session focus binds",
   async () => {
     const root = testDir("ccb-direct-panel-");
     const {
@@ -52,6 +57,8 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       children,
       acceptsInput,
       duringPaint,
+      window: panelWindow,
+      hit,
     } = stagePanel(
       root,
       fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
@@ -65,11 +72,13 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
           marker: { kind: "input", path: "model.display_name" },
           picked: { kind: "state", key: "picked", default: "untouched" },
           trap: { kind: "state", key: "trap", default: "clean" },
+          settled: { kind: "state", key: "settled", default: "unsettled" },
         },
         actions: {
           choose: { set: "picked", to: "plain", on: { "alt+left": "modify" } },
           modify: { do: ["markModified", "applyLook"] },
           markModified: { set: "picked", to: "modified" },
+          settle: { set: "settled", to: "settled" },
           applyLook: {
             settings: [
               { key: "shade", value: "muted" },
@@ -93,7 +102,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         segments: {
           mark: {
             template:
-              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }} {{ action "settle" "settle" }} {{ .settled }}',
           },
         },
         root: { h: ["mark"] },
@@ -104,6 +113,16 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
+    // Each session's Claude names a tmux pane, the site the display follows,
+    // and its focus report binds the display to it. No server runs there:
+    // the test shows and hides the panel itself.
+    const claude = claudeFocus(daemon.sockPath, process.pid);
+    const paneOf = (sid: string) => ({
+      socket: path.join(root, "tmux"),
+      pane: sid === "alpha-private-bar" ? "%1" : "%2",
+      server: 1,
+      truecolor: null,
+    });
     const request = (sid: string, label = sid): RenderAsk => {
       const body = renderBody(sid, root, {}, [
         "cc-candybar",
@@ -113,7 +132,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       return {
         ...body,
         client: { kind: "node", bundle, source: null },
-        env: { ...TEST_ENV, CC_CANDYBAR_NAME: "direct" },
+        env: { ...inPane(paneOf(sid)), CC_CANDYBAR_NAME: "direct" },
         hookData: {
           ...body.hookData,
           model: { id: "test", display_name: label },
@@ -124,6 +143,9 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       frameRequest(daemon.sockPath, request(sid, label));
     const a = "alpha-private-bar",
       b = "beta-private-bar";
+    // Two places on the screen, in AppKit coordinates, one row of cells tall.
+    const PANEL = { x: 40, y: 300, width: 640, height: 24 },
+      OTHER = { x: 120, y: 520, width: 480, height: 24 };
     // Compare the actual direct DOM to the published window frame used by
     // the legacy page, including styles and gesture roles. Close the
     // reference subscription before dispatching any pointer event.
@@ -179,32 +201,64 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
     // [LAW:no-ambient-temporal-coupling] The daemon accepts a height only
     // from the current attachment. Its receipt follows native's initial
     // hidden transition, which would otherwise cancel an early return.
-    const measured = (
-      session: string,
-      stage: "empty" | "initial" | "replacement",
-    ) => {
-      const panel = `panel sid="${session}"`;
-      const since = stage === "replacement" ? `${panel} lost:.*` : "";
-      const rows = stage === "empty" ? "0" : "[1-9]";
-      const receipt = new RegExp(`${since}${panel} content rows=${rows}`, "s");
-      return eventually(
-        () =>
-          receipt.test(
-            fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8"),
-          ),
-        `the ${stage} height from ${session}`,
+    const heights = (session: string, rows = "[1-9]") =>
+      (
+        fs
+          .readFileSync(endpointOf(daemon.sockPath).log, "utf8")
+          .match(
+            new RegExp(`panel sid="${session}" content rows=${rows}`, "g"),
+          ) ?? []
+      ).length;
+    // Claude's focus moves to `session`: the display lets the last session
+    // go and attaches this one, which measures its bar.
+    const focusOn = async (session: string) => {
+      const before = heights(session);
+      claude.focus(session);
+      await eventually(
+        () => heights(session) > before,
+        `the display bound to ${session} to measure its bar`,
       );
     };
     try {
       await draw(a);
-      await measured(a, "initial");
+      await draw(b);
+      // [LAW:decomposition] Every session renders on the named renderer, so
+      // its helper watches the keyboard: the host's own WebKit renderer runs
+      // for none of them.
+      await eventually(
+        () =>
+          fs
+            .readFileSync(endpointOf(daemon.sockPath).log, "utf8")
+            .includes(
+              `keyboard none why="The keyboard watch moved to renderer ${engineInstance(rendererNameOf("direct"), "webkit")}"`,
+            ),
+        "the named renderer's helper to watch the keyboard",
+      );
+      // A's bar first measures empty: the attachment stays subscribed until
+      // it has rows to show, and needs no document to measure them.
+      await owner(a, "panelWork.empty.add(marker); return true;");
+      claude.focus(a);
+      await eventually(() => heights(a, "0") > 0, `the empty height from ${a}`);
+      await owner(
+        a,
+        "panelWork.empty.delete(marker); panelWork.changed(marker); return true",
+      );
+      await eventually(() => heights(a) > 0, `the first height from ${a}`);
+      expect(await children()).toEqual([]);
+      // The first real height retires the opener's measurement subscription,
+      // though the session has never owned a document.
+      const hiddenReads = await owner(
+        a,
+        `const before = panelWork.views.get(marker);
+        panelWork.changed(marker);
+        panelWork.changed(marker);
+        return panelWork.views.get(marker) - before;`,
+      );
+      expect(hiddenReads).toBe(0);
       expect(await owner(a, "return panelWork.scriptPolicy()")).toBe(
         "WebAssembly only",
       );
-      await show(a);
-      await owner(b, "panelWork.empty.add(marker); return true;");
-      await draw(b);
-      await measured(b, "empty");
+      await show(a, PANEL);
       // [LAW:behavior-not-structure] Hold both AppKit and the child until
       // the visible and background sessions get fresh, actionable answers.
       const [visible] = await duringPaint(a, () =>
@@ -236,28 +290,34 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       await click(daemon.sockPath, visible!);
       expect(textOf(await draw(a))).toContain("plain clean");
       expect(textOf(await draw(b))).toContain("untouched clean");
+      // Only the bound session has a document.
       expect(await children()).toEqual([a]);
-      // The first usable measurement must be possible without a child.
-      await owner(
-        b,
-        "panelWork.empty.delete(marker); panelWork.changed(marker); return true",
-      );
-      await measured(b, "initial");
-      expect(await children()).toEqual([a]);
-      // The first real height must retire the opener's measurement
-      // subscription even though this session has never owned a document.
-      const hiddenReads = await owner(
-        b,
-        `const before = panelWork.views.get(marker);
-        panelWork.changed(marker);
-        panelWork.changed(marker);
-        return panelWork.views.get(marker) - before;`,
-      );
-      expect(hiddenReads).toBe(0);
-      await show(b);
-      expect(await children()).toEqual([a, b]);
+      // [LAW:one-source-of-truth] One window shows whichever session holds
+      // it. Every look finds the same window, filled by that session's one
+      // document, and never on the screen.
+      const { identity } = await panelWindow();
+      const display = async (
+        holder: string | null,
+        frame?: typeof PANEL,
+      ): Promise<void> => {
+        expect(await panelWindow()).toMatchObject({
+          identity,
+          holder,
+          visible: false,
+          // The holder's document fills the whole window. Nobody's fills it
+          // while nobody holds it.
+          document: frame ? { width: frame.width, height: frame.height } : null,
+          ...(frame && { frame }),
+        });
+        expect(
+          await owner(
+            a,
+            "return testOpened.filter((child) => !child.closed).length",
+          ),
+        ).toBe(holder ? 1 : 0);
+      };
+      await display(a, PANEL);
       const rest = await parity(a);
-      await parity(b);
       expect(
         await probe(
           a,
@@ -265,6 +325,8 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         ),
       ).toEqual({ font: true, layout: "pre" });
       const choose = "document.querySelector('[data-action=choose]')";
+      const press = (control: string) =>
+        `${control}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`;
       const move = `const el=${choose}, box=el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:box.x+1,clientY:box.y+1}));return true;`;
       expect(await probe(a, move)).toBe(true);
       await eventually(
@@ -293,7 +355,6 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       );
       expect(await parity(a)).toBeGreaterThan(rest);
       expect(await probe(a, "return window.markNode.isConnected")).toBe(true);
-      expect(await parity(b)).toBe(rest);
       // An ordered-out menu loses its document. Its replacement still
       // shows the scrolled rows and accepts the next press in sequence.
       const offset = await probe(
@@ -302,7 +363,9 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       );
       expect(offset).toBeGreaterThan(0);
       await hide(a);
-      await show(a);
+      await display(null);
+      await show(a, PANEL);
+      await display(a, PANEL);
       expect(await probe(a, "return document.body.scrollTop")).toBe(offset);
 
       // Reject a replay, a retired attachment, an old generation and an input
@@ -310,7 +373,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       // ordered barrier on the same control stream.
       await probe(
         a,
-        `const source=opener.testAttachments.get('${a}'), other=opener.testAttachments.get('${b}');
+        `const source=opener.testAttachments.get('${a}'), other={...source,session:'${b}',attachment:'sibling'};
         const target=JSON.stringify({kind:"action",effects:[{verb:"set-state",args:['${a}',"trap","BAD"]}]});
         const send=(scope,sequence)=>webkit.messageHandlers.renderer.postMessage({...scope,kind:"panelActivate",revision:1,sequence,target});
         send(source,1);send({...source,attachment:"retired"},2);send({...source,generation:"old"},2);send(other,2);
@@ -322,16 +385,64 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
-      await probe(
+
+      // The switch to B comes with no terminal request between the visits.
+      // B's bar is drawn once, at the top of B's rows, in the same window.
+      await focusOn(b);
+      await show(b, OTHER);
+      await display(b, OTHER);
+      expect(await children()).toEqual([b]);
+      expect(
+        await probe(
+          b,
+          `const bar = document.querySelector('main').getBoundingClientRect();
+          return {
+            bars: document.querySelectorAll('main').length,
+            sheets: document.querySelectorAll('link[rel=stylesheet]').length,
+            canvases: document.querySelectorAll('canvas').length,
+            viewport: [window.innerWidth, window.innerHeight],
+            inView: bar.top >= 0 && bar.bottom <= window.innerHeight,
+            own: document.body.textContent.includes('${b}'),
+            other: document.body.textContent.includes('${a}'),
+          };`,
+        ),
+      ).toEqual({
+        bars: 1,
+        sheets: 1,
+        canvases: 1,
+        viewport: [OTHER.width, OTHER.height],
+        inView: true,
+        own: true,
+        other: false,
+      });
+      expect(await parity(b)).toBe(rest);
+      // A press at the screen point over B's control lands in B's document,
+      // on that control, and acts on B alone.
+      const centre = (await probe(
         b,
-        `${choose}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+        `const box=${choose}.getBoundingClientRect(); return {x: box.x + box.width / 2, y: box.y + box.height / 2};`,
+      )) as { x: number; y: number };
+      const landed = await hit(
+        OTHER.x + centre.x,
+        OTHER.y + OTHER.height - centre.y,
       );
+      expect(landed.session).toBe(b);
+      expect(landed.x).toBeCloseTo(centre.x, 0);
+      expect(landed.y).toBeCloseTo(centre.y, 0);
+      expect(
+        await probe(
+          b,
+          `const el=document.elementFromPoint(${landed.x},${landed.y}).closest('[data-run]'); el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0})); return el.dataset.action;`,
+        ),
+      ).toBe("choose");
       await eventually(
         async () => textOf(await draw(b)).includes("plain clean"),
-        "the previous document's first press",
+        "the first press after the switch to reach B",
       );
+      expect(textOf(await draw(a))).toContain("modified clean");
       await hide(b);
-      expect(await children()).toEqual([a]);
+      await display(null);
+      expect(await children()).toEqual([]);
       const before = await owner(b, "return panelWork.views.get(marker)");
       expect(textOf(await draw(b, "returned"))).toContain("returned");
       expect(await owner(b, "return panelWork.views.get(marker)")).toEqual(
@@ -351,7 +462,7 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
         };
         return true;`,
       );
-      await show(b);
+      await show(b, OTHER);
       expect(await acceptsInput(b)).toBe(false);
       await owner(
         b,
@@ -368,43 +479,63 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
           .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
         return {accepted, draws:opener.panelWork.views.get(marker)-${before}};`,
       );
-      expect(revealed).toEqual({ accepted: true, draws: 1 });
+      // The reveal draws once, and the bar once more when the host hears its
+      // window shown: the window lane then follows the session.
+      expect(revealed).toEqual({ accepted: true, draws: 2 });
       await eventually(
         async () => textOf(await draw(b)).includes("modified clean"),
         "the control displayed immediately on reveal",
       );
 
-      const scope = (sid: string) =>
-        `return opener.testAttachments.get('${sid}').attachment`;
-      const previousA = await probe(a, scope(a)),
-        previousB = await probe(b, scope(b));
-      await probe(
-        b,
-        "window.originalBar=document.querySelector('main');return true",
+      // A press from A's first visit, held past B's visit and A's return,
+      // takes no effect when its answer finally comes. A press in A's second
+      // visit, sent after the release, is the barrier it would have preceded.
+      await hide(b);
+      await focusOn(a);
+      await show(a, PANEL);
+      await owner(a, "return panelWork.holdPress()");
+      await probe(a, press(choose));
+      await eventually(
+        async () => (await owner(a, "return panelWork.pressHeld()")) === true,
+        "the first visit's press to be held",
       );
+      await focusOn(b);
+      await show(b, OTHER);
+      await display(b, OTHER);
+      await hide(b);
+      await focusOn(a);
+      await show(a, PANEL);
+      await display(a, PANEL);
+      await owner(a, "return panelWork.releasePress()");
+      await probe(a, press("document.querySelector('[data-action=settle]')"));
+      await eventually(
+        async () => textOf(await draw(a)).includes(" settled"),
+        "the second visit's press to arrive",
+      );
+      expect(textOf(await draw(a))).toContain("modified clean");
+
+      // A lost document takes its attachment, never the window.
+      const scope = (sid: string) =>
+        owner(sid, "return testAttachments.get(marker)?.attachment ?? null");
+      const previousA = await scope(a);
+      const lost = heights(a);
       await failChild(a);
-      await measured(a, "replacement");
+      await eventually(
+        () => heights(a) > lost,
+        `the height of ${a}'s replacement attachment`,
+      );
       await eventually(
         async () => {
-          const current = await owner(
-            a,
-            "return testAttachments.get(marker)?.attachment ?? null",
-          );
+          const current = await scope(a);
           return typeof current === "string" && current !== previousA;
         },
         () => "a new attachment after child failure",
       );
-      await show(a);
+      await show(a, PANEL);
+      await display(a, PANEL);
       expect(await probe(a, "return document.body.textContent")).toContain(
         "modified clean",
       );
-      expect(await probe(b, scope(b))).toBe(previousB);
-      expect(
-        await probe(
-          b,
-          "return window.originalBar===document.querySelector('main')",
-        ),
-      ).toBe(true);
       expect(textOf(await draw(a))).toContain("modified clean");
       expect(await daemon.stop("SIGTERM")).toEqual({ code: 0, signal: null });
       const log = fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8");
@@ -447,12 +578,25 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
+    // Session one's Claude, whose focus binds the WebKit display to it, and
+    // the tmux pane it names, the site the display follows. No server runs
+    // there: the panel is attached for the session, not placed.
+    const claude = claudeFocus(daemon.sockPath, process.pid);
+    const pane = {
+      socket: path.join(root, "tmux"),
+      pane: "%1",
+      server: 1,
+      truecolor: null,
+    };
     const draw = async (sid: string, file: string, nonce: string) => {
       const body = renderBody(sid, root, {}, ["cc-candybar", "--config", file]);
       const frame = await frameRequest(daemon.sockPath, {
         ...body,
         client: { kind: "node", bundle, source: null },
-        env: { ...TEST_ENV, CC_CANDYBAR_NAME: "worktree" },
+        env: {
+          ...inPane(sid === "one" ? pane : undefined),
+          CC_CANDYBAR_NAME: "worktree",
+        },
         hookData: {
           ...body.hookData,
           model: { id: "test", display_name: nonce },
@@ -541,13 +685,20 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
       const replacement = await pid("worktree~webkit");
       expect(replacement).not.toBe(helper);
       const windowConfig = config("window", "webkit", "web");
+      claude.focus("one");
       const panel = (pattern: RegExp) =>
         eventually(
           () =>
             pattern.test(
               fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8"),
             ),
-          () => "the attached page reports " + pattern,
+          () =>
+            `the attached page reports ${pattern}\n` +
+            fs
+              .readFileSync(endpointOf(daemon.sockPath).log, "utf8")
+              .split("\n")
+              .slice(-45)
+              .join("\n"),
         );
       await observed(
         "one",
@@ -586,6 +737,134 @@ import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
             .slice(-45)
             .join("\n"),
       );
+    }
+  },
+  120000,
+);
+
+// [LAW:single-enforcer] One bar follows Claude's focus. Two sessions drawn by
+// two named renderers each have a window of their own, and the bar moves
+// between them only once the window it leaves is clear, through a restart of
+// the renderer that shows it.
+(process.platform === "darwin" ? test : test.skip)(
+  "one WebKit bar follows focus between two renderers' windows and back, through a restart",
+  async () => {
+    const root = testDir("ccb-wk-follow-");
+    const { bundle } = stageRenderer(root);
+    const config = path.join(root, "window.json");
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        globals: { renderer: "web", nativeEngine: "webkit" },
+        segments: { mark: { template: "{{ .session.id }}" } },
+        root: { h: ["mark"] },
+      }),
+    );
+    const daemon = await spawnIsolatedDaemon("ccb-wk-follow", (env) => ({
+      bin: process.execPath,
+      args: daemonArgs(path.resolve("dist/index.mjs"), env),
+    }));
+    const claude = claudeFocus(daemon.sockPath, process.pid);
+    // Each session is drawn by its own named renderer, in a tmux pane no
+    // server runs: the display attaches the session, and the test reads it.
+    const sessions = {
+      a: { name: "left", pane: "%1" },
+      b: { name: "right", pane: "%2" },
+    } as const;
+    const draw = (sid: keyof typeof sessions) => {
+      const { name, pane } = sessions[sid];
+      const body = renderBody(sid, root, {}, [
+        "cc-candybar",
+        "--config",
+        config,
+      ]);
+      return frameRequest(daemon.sockPath, {
+        ...body,
+        client: { kind: "node", bundle, source: null },
+        env: {
+          ...inPane({
+            socket: path.join(root, "tmux"),
+            pane,
+            server: 1,
+            truecolor: null,
+          }),
+          CC_CANDYBAR_NAME: name,
+        },
+      });
+    };
+    const log = () => fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8");
+    // Where in the log `line` is first written after `from`.
+    const at = (line: string, from: number) => {
+      const found = log().indexOf(line, from);
+      return found < 0 ? Infinity : found;
+    };
+    const attached = (sid: keyof typeof sessions) =>
+      `renderer ${sessions[sid].name}~webkit[`;
+    // Claude's focus moves to `sid`, and its renderer's window attaches it
+    // and measures its bar.
+    const follow = async (sid: keyof typeof sessions) => {
+      const from = log().length;
+      claude.focus(sid);
+      const measured = `panel sid="${sid}" content rows=`;
+      await eventually(
+        () => at(measured, from) < Infinity,
+        () =>
+          `the ${sessions[sid].name} window to show ${sid}\n${log().slice(from)}`,
+      );
+      return from;
+    };
+    const pid = async (name: string) => {
+      const response = await sendDaemonRequest(daemon.sockPath, {
+        v: PROTOCOL_VERSION,
+        kind: "stats",
+      });
+      if (!response.ok || !("stats" in response))
+        throw new Error(JSON.stringify(response));
+      const reported = response.stats.renderers.find(
+        (r) => r.name === name,
+      )?.process;
+      if (reported?.kind !== "process")
+        throw new Error("no process for " + name);
+      return reported.memory.pid;
+    };
+    // The bar moved from `left` to `right` only once `left` said its window
+    // was clear: the leaving session's detach, the clear, then the arrival.
+    const moved = (from: number, leaving: "a" | "b", arriving: "a" | "b") => {
+      const detached = at(`panel sid="${leaving}" detached`, from);
+      const cleared = at(
+        `window binding renderer=${sessions[leaving].name}~webkit cleared`,
+        from,
+      );
+      const arrived = at(`panel sid="${arriving}" content rows=`, from);
+      expect(detached).toBeLessThan(cleared);
+      expect(cleared).toBeLessThan(arrived);
+      expect(log().slice(from)).toContain(attached(arriving));
+    };
+    try {
+      await draw("a");
+      await draw("b");
+      await follow("a");
+      moved(await follow("b"), "a", "b");
+      // The renderer showing the bar restarts: its next helper shows the
+      // same session again.
+      const before = log().length;
+      const killed = await pid("right~webkit");
+      process.kill(killed, "SIGKILL");
+      await eventually(
+        async () => {
+          await draw("b").catch(() => undefined);
+          return at(`panel sid="b" content rows=`, before) < Infinity;
+        },
+        () => `the restarted right window to show b\n${log().slice(before)}`,
+      );
+      expect(await pid("right~webkit")).not.toBe(killed);
+      moved(await follow("a"), "b", "a");
+      // Only the focused session was ever attached at once.
+      expect(log()).not.toMatch(/The display already shows an attachment/);
+    } catch (error) {
+      throw new Error(String(error) + "\n" + log().slice(-4000), {
+        cause: error,
+      });
     }
   },
   120000,

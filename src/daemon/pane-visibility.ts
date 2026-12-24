@@ -89,6 +89,42 @@ export type TiledPane = PaneGeometry & {
   readonly footer?: string;
 };
 
+// The pane each client of a server would type into: the active pane of the
+// window the client shows. Control clients show nothing.
+export interface ClientPanes {
+  readonly server: number;
+  readonly clients: ReadonlyArray<{
+    readonly pid: number;
+    readonly tty: string;
+    readonly pane: string;
+  }>;
+}
+
+// [LAW:single-enforcer] The clients of the tmux server a pane is on, as its
+// last read found them: none when that read is of another server on the
+// socket, or there is no read, whose cause the server's own issue names.
+export const clientsOfServer = (
+  typing: ClientPanes | null,
+  pane: { readonly server: number },
+): ClientPanes["clients"] =>
+  typing?.server === pane.server ? typing.clients : [];
+
+export const clientPanesOf = (read: ServerRead): ClientPanes | null => {
+  if (read.panels.kind !== "ok" || read.geometry.kind !== "ok") return null;
+  const panes = [...read.geometry.value.panes];
+  return {
+    server: read.geometry.value.serverPid,
+    clients: read.panels.value.clients.flatMap(({ layout }) => {
+      const active = layout.control
+        ? undefined
+        : panes.find(([, p]) => p.window === layout.window && p.active);
+      return active
+        ? [{ pid: layout.pid, tty: layout.tty, pane: active[0] }]
+        : [];
+    }),
+  };
+};
+
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence,
 // and a read can never say its server is gone.
@@ -286,7 +322,40 @@ function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
 const RETRY: Every = { okMs: 0, failedMs: 5000 };
 const RETRY_MAX_MS = 60_000;
 
+// [LAW:types-are-the-program] Whether a bar says each kind of loss, total
+// over the kinds, so a new kind decides here before any bar shows it.
+// [LAW:single-enforcer] A bar shows what the person at it can act on; the
+// host's defect in reading the server is its log's alone.
+const BAR_SAYS: Readonly<Record<ObservationLoss["kind"], boolean>> = {
+  gone: true,
+  failed: true,
+  defect: false,
+};
+
+// [LAW:no-ambient-temporal-coupling] A point in a server's reads, taken when a
+// caller asks for one: the first read the observation then holding the server
+// sends after the asking, or, with no client there to read, any read of an
+// observation started after it. A read heard from a later observation was
+// made after the asking too.
+export type ReadTicket =
+  | {
+      readonly kind: "read";
+      readonly generation: number;
+      readonly read: number;
+    }
+  | { readonly kind: "next-observation"; readonly after: number };
+
+// How far a server's reads have been heard: the observation, and the last
+// read whose reply it has published.
+interface HeardThrough {
+  readonly generation: number;
+  readonly read: number;
+}
+
 interface Observation {
+  // Counts up across every observation the host starts, so a later one is
+  // always greater.
+  readonly generation: number;
   view: TmuxServerView | null;
   panels: Asked<PanelView> | null;
   // What window followers were last woken for on this server.
@@ -306,6 +375,15 @@ interface Observation {
 // generation. Closing removes its authority before any external cleanup.
 export class PaneVisibility {
   private readonly servers = new Map<string, Observation>();
+  private started = 0;
+  // [LAW:one-source-of-truth] How far each server's reads have been heard: the
+  // observation, and the last read whose reply it has published. Set only
+  // after the read's layout is published, so it never vouches for a placement
+  // that has not been read yet. Observable, so what waits on a read follows it.
+  private readonly heardThrough = observable.map<string, HeardThrough>(
+    {},
+    { deep: false },
+  );
   // [LAW:one-source-of-truth] Where each observed server last read its panes
   // tiled. A loss leaves it standing, since the server's layout is then
   // unknown, not gone; it goes with its observation, or when a read finds a
@@ -320,6 +398,13 @@ export class PaneVisibility {
   // Observable, so what derives from a loss follows it; each is replaced
   // whole, never changed in place.
   private readonly losses = observable.map<string, ObservationLoss>(
+    {},
+    { deep: false },
+  );
+  // [LAW:one-source-of-truth] The pane each client of a server types into, as
+  // its last read found them, while the server is heard. Observable, so the
+  // answer to where the keyboard is follows a pane switch.
+  private readonly typing = observable.map<string, ClientPanes>(
     {},
     { deep: false },
   );
@@ -338,8 +423,13 @@ export class PaneVisibility {
     private readonly clock: Pick<Timekeeper, "after" | "monotonic">,
   ) {}
 
-  loss(socket: string): ObservationLoss | undefined {
-    return this.losses.get(socket);
+  // Why the host cannot observe the server, as the bar of every session whose
+  // lane needs the observation says it; "" while it can.
+  issue(socket: string): string {
+    const lost = this.losses.get(socket);
+    return lost && BAR_SAYS[lost.kind]
+      ? `The host cannot observe this tmux server: ${lost.reason}`
+      : "";
   }
 
   // The panes of the server's last read, while it is heard.
@@ -354,6 +444,11 @@ export class PaneVisibility {
     return held?.view ? held.panels : null;
   }
 
+  // The pane each client of the server types into, while it is heard.
+  clientPanes(socket: string): ClientPanes | null {
+    return this.typing.get(socket) ?? null;
+  }
+
   // Where the server's last read tiled its panes, heard or not.
   geometry(socket: string): ServerGeometry | null {
     return this.geometries.get(socket) ?? null;
@@ -364,13 +459,33 @@ export class PaneVisibility {
   // [LAW:nothing-unseen] Each asking is logged here: what asked for it (`why`),
   // and whether a client was there to make it. The read the observer makes for
   // it is logged where its timer fires.
-  readEarly(socket: string, why: string): void {
-    const client = this.servers.get(socket)?.client;
-    client?.readEarly();
+  // Returns the ticket a later read must reach. With no client to read, only
+  // the server's next observation can.
+  readEarly(socket: string, why: string): ReadTicket {
+    const held = this.servers.get(socket);
+    // Every observation started from now on is numbered past `started`.
+    const ticket: ReadTicket = held?.client
+      ? {
+          kind: "read",
+          generation: held.generation,
+          read: held.client.readEarly(),
+        }
+      : { kind: "next-observation", after: this.started };
     this.log(
       "info",
-      `visibility socket=${JSON.stringify(socket)} early read ${client ? "asked" : "unheard"} ${why}`,
+      `visibility socket=${JSON.stringify(socket)} early read ${ticket.kind === "read" ? `asked read=${ticket.read}` : "unheard"} ${why}`,
     );
+    return ticket;
+  }
+
+  // Whether the server has been heard from a read made after `ticket`.
+  heardSince(socket: string, ticket: ReadTicket): boolean {
+    const heard = this.heardThrough.get(socket);
+    if (heard === undefined) return false;
+    return ticket.kind === "next-observation"
+      ? heard.generation > ticket.after
+      : heard.generation > ticket.generation ||
+          (heard.generation === ticket.generation && heard.read >= ticket.read);
   }
 
   shown(hint: TmuxHint | null): boolean {
@@ -391,6 +506,8 @@ export class PaneVisibility {
       runInAction(() => {
         this.losses.delete(socket);
         this.geometries.delete(socket);
+        this.heardThrough.delete(socket);
+        this.typing.delete(socket);
       });
       observation.retry?.cancel();
       observation.client?.close();
@@ -436,6 +553,7 @@ export class PaneVisibility {
   private start(socket: string): void {
     const prior = this.servers.get(socket);
     const held: Observation = {
+      generation: ++this.started,
       view: null,
       panels: null,
       // Always place panels again on recovery, even with identical rows.
@@ -461,7 +579,10 @@ export class PaneVisibility {
         "warn",
         `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} ${loss.kind}: ${loss.reason}`,
       );
-      runInAction(() => this.losses.set(socket, loss));
+      runInAction(() => {
+        this.losses.set(socket, loss);
+        this.typing.delete(socket);
+      });
       const client = held.client;
       held.client = null;
       client?.close();
@@ -477,7 +598,7 @@ export class PaneVisibility {
     try {
       const client = this.observer.observe(socket, SERVER_READ, {
         lost,
-        snapshot: (raw) => {
+        snapshot: (raw, through) => {
           if (!current()) return;
           const read = readServer(raw);
           if (read.kind !== "read") return lost(read);
@@ -485,48 +606,61 @@ export class PaneVisibility {
           held.lostInRow = 0;
           // [LAW:no-ambient-temporal-coupling] One change of the rows the
           // geometry is read from publishes it before the view is heard, so a
-          // reader of both reads them from one read; it wakes what reads the
-          // geometry alone after.
+          // reader of both reads them from one read.
           const moved =
             held.layout !== read.layout ||
             held.view?.serverPid !== read.view.serverPid ||
             held.panels?.kind !== read.panels.kind;
           held.panels = read.panels;
-          if (moved) {
-            held.layout = read.layout;
-            const { geometry } = read;
-            // [LAW:no-silent-failure] A layout the host cannot read is its own
-            // defect, logged once a reason: where panes are tiled is unknown
-            // until a layout it can read, never the one before it.
-            const unreadable =
-              geometry.kind === "failed" ? geometry.reason : null;
-            if (unreadable !== null && unreadable !== held.unreadable)
+          // [LAW:no-ambient-temporal-coupling] One read publishes in one
+          // action: its geometry, the placements it moves and how far the
+          // server's reads have been heard, so an answer that reads them
+          // changes once, from the whole read.
+          runInAction(() => {
+            if (moved) {
+              held.layout = read.layout;
+              const { geometry } = read;
+              // [LAW:no-silent-failure] A layout the host cannot read is its
+              // own defect, logged once a reason: where panes are tiled is
+              // unknown until a layout it can read, never the one before it.
+              const unreadable =
+                geometry.kind === "failed" ? geometry.reason : null;
+              if (unreadable !== null && unreadable !== held.unreadable)
+                this.log(
+                  "warn",
+                  `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable}`,
+                );
+              held.unreadable = unreadable;
+              if (geometry.kind === "ok")
+                this.geometries.set(socket, geometry.value);
+              else this.geometries.delete(socket);
+            }
+            const typing = clientPanesOf(read);
+            if (!typing) this.typing.delete(socket);
+            else if (!compareStructural(this.typing.get(socket), typing))
+              this.typing.set(socket, typing);
+            const { view } = read;
+            if (!sameView(held.view, view)) {
+              held.view = view;
               this.log(
-                "warn",
-                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable}`,
+                "info",
+                `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${
+                  [...view.panes]
+                    .filter(([, p]) => p.shown)
+                    .map(([id]) => id)
+                    .join(",") || "-"
+                }`,
               );
-            held.unreadable = unreadable;
-            runInAction(() =>
-              geometry.kind === "ok"
-                ? this.geometries.set(socket, geometry.value)
-                : this.geometries.delete(socket),
-            );
-          }
-          const { view } = read;
-          if (!sameView(held.view, view)) {
-            held.view = view;
-            this.log(
-              "info",
-              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${
-                [...view.panes]
-                  .filter(([, p]) => p.shown)
-                  .map(([id]) => id)
-                  .join(",") || "-"
-              }`,
-            );
-            this.heard.changed(socket, view);
-          }
-          if (moved) this.heard.moved(socket);
+              this.heard.changed(socket, view);
+            }
+            if (moved) this.heard.moved(socket);
+            const heard = this.heardThrough.get(socket);
+            if (heard?.generation !== held.generation || heard.read !== through)
+              this.heardThrough.set(socket, {
+                generation: held.generation,
+                read: through,
+              });
+          });
         },
       });
       if (current()) held.client = client;

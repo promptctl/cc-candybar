@@ -16,6 +16,7 @@ import {
   type WindowChannel,
   type PanelPorts,
 } from "./webkit-channel.js";
+import { WindowHelpers } from "./window-helpers.js";
 import { channel as diagnosticChannel } from "node:diagnostics_channel";
 import { backedOffMs } from "../utils/period.js";
 import { streamedToFile } from "./streamed-file.js";
@@ -62,7 +63,10 @@ import type { RendererName } from "./foundations/renderer-name.js";
 export type RendererLink =
   | (LinkCore & { readonly kind: "windowless" })
   | (LinkCore & { readonly kind: "window" } & Windows);
-type Windows = Pick<WindowChannel, "configure" | "panels">;
+type Windows = Pick<
+  WindowChannel,
+  "configure" | "panels" | "observe" | "watchKeyboard"
+>;
 
 export interface LinkCore {
   readonly renderer: TimedRenderer;
@@ -374,16 +378,23 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     return { kind: "windowless", ...processLink(own, open) };
   }
   // [LAW:one-type-per-behavior] A window engine places its panels through
-  // the generation running now; a stopped one places them as it starts again.
+  // every helper it has open, and a new generation places them as it starts.
   let placed: readonly string[] = [];
+  let watched: Parameters<WindowChannel["watchKeyboard"]>[0] = [];
+  let observing: Parameters<WindowChannel["observe"]>[0] = [];
   let running: WindowChannel | "stopped" = "stopped";
   const { clock, panel } = own;
+  const helpers = new WindowHelpers(() => panel.cleared(), clock);
   const core = processLink(own, (of, signal, heard) => {
     const observed = (message: string) =>
       log("info", `renderer ${name}[${of}] ${message}`);
-    const opened = { clock, launcher, entry, cwd, signal, heard, panel };
-    running = webkitChannel({ ...opened, observed });
+    const opened = { clock, launcher, entry, cwd, signal, heard };
+    running = helpers.add((cleared) =>
+      webkitChannel({ ...opened, panel: { ...panel, cleared }, observed }),
+    );
+    running.observe(observing);
     running.panels(placed);
+    running.watchKeyboard(watched);
     return running;
   });
   return {
@@ -399,7 +410,15 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     },
     panels: (sessions) => {
       placed = sessions;
-      if (running !== "stopped") running.panels(sessions);
+      helpers.panels(sessions);
+    },
+    observe: (clients) => {
+      observing = clients;
+      if (running !== "stopped") running.observe(clients);
+    },
+    watchKeyboard: (clients) => {
+      watched = clients;
+      if (running !== "stopped") running.watchKeyboard(clients);
     },
   };
 }

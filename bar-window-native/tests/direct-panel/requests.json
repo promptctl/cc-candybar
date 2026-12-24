@@ -1,9 +1,11 @@
 [
   {"id":"1","operation":"opener","marker":"alpha","script":"return marker"},
-  {"id":"2","operation":"show","marker":"alpha"},
+  {"id":"2","operation":"show","marker":"alpha","frame":{"x":40,"y":300,"width":640,"height":24}},
   {"id":"3","operation":"children"},
   {"id":"4","operation":"acceptsInput","marker":"alpha"},
   {"id":"5","operation":"blockPaint","marker":"alpha"},
   {"id":"6","operation":"hide","marker":"alpha"},
-  {"id":"7","operation":"failChild","marker":"beta"}
+  {"id":"7","operation":"failChild","marker":"beta"},
+  {"id":"8","operation":"window"},
+  {"id":"9","operation":"hit","x":52.5,"y":312}
 ]

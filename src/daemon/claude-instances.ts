@@ -7,12 +7,9 @@
 
 import { compareStructural, computed, observable, runInAction } from "mobx";
 
-import {
-  claims,
-  type Focus,
-  type Observation,
-  type Said,
-} from "../../plugin/hooks/observation.js";
+import { claims, type Focus } from "../../plugin/hooks/observation.js";
+import type { HeardObservation, HeardSaid } from "./claude-observation.js";
+import type { SessionId } from "./foundations/session-id.js";
 import type { Observed, Refusal } from "./foundations/protocol.js";
 import type { RequestId } from "../renderer-interface/interface.js";
 import { eventLine } from "../utils/logfmt.js";
@@ -46,7 +43,7 @@ interface Instance {
   // taken, which outlives its claim's close, so a renewal at this seq takes
   // the claim up again and nothing below it is taken.
   readonly seq: number;
-  readonly said: Said;
+  readonly said: HeardSaid;
   readonly retired: readonly string[];
   // When the host last heard this instance move into focus, or first heard
   // it: its order among the requests the daemon accepted. Renewals and
@@ -58,19 +55,23 @@ interface Instance {
   readonly claim: ClaimHolder | null;
 }
 
-// What the host can say of one instance: an instance never heard, ended, or
-// whose claim closed is unknown and shows no conversation.
-export interface InstanceView {
-  readonly focus: Focus;
-  readonly conversation: string | null;
-  readonly ended: boolean;
-}
+// [LAW:types-are-the-program] What the host can say of one instance. A present
+// instance whose conversation is null (between /clear's end and Claude Code
+// naming the next one) is heard, which is a different fact from never heard.
+export type InstanceView =
+  | { readonly kind: "unheard" }
+  | { readonly kind: "ended" }
+  | {
+      readonly kind: "present";
+      readonly focus: Focus;
+      readonly conversation: SessionId | null;
+    };
 
-const UNHEARD: InstanceView = {
-  focus: "unknown",
-  conversation: null,
-  ended: false,
-};
+const UNHEARD: InstanceView = { kind: "unheard" };
+
+// An instance's state in one word, for its log line: its focus while present.
+const stateOf = (view: InstanceView): string =>
+  view.kind === "present" ? view.focus : view.kind;
 
 // [LAW:one-source-of-truth] A focused instance's closed claim is the host's
 // only sign that the instance is gone, so it reads as never heard. What it
@@ -80,14 +81,10 @@ const viewOf = (instance: Instance | undefined): InstanceView =>
   instance === undefined
     ? UNHEARD
     : instance.said.kind === "ended"
-      ? { focus: "unknown", conversation: null, ended: true }
+      ? { kind: "ended" }
       : instance.said.focus === "focused" && instance.claim === null
         ? UNHEARD
-        : {
-            focus: instance.said.focus,
-            conversation: instance.said.conversation,
-            ended: false,
-          };
+        : instance.said;
 
 export class ClaudeInstances {
   private readonly instances = observable.map<number, Instance>(
@@ -105,7 +102,7 @@ export class ClaudeInstances {
   // stands, the one that moved into focus last. Null when none claims it.
   focused(): {
     readonly pid: number;
-    readonly conversation: string | null;
+    readonly conversation: SessionId | null;
   } | null {
     return this.claimant.get();
   }
@@ -117,7 +114,7 @@ export class ClaudeInstances {
       let best: {
         pid: number;
         gained: RequestId;
-        conversation: string | null;
+        conversation: SessionId | null;
       } | null = null;
       for (const [pid, instance] of this.instances) {
         if (instance.claim === null || instance.said.kind !== "present")
@@ -137,7 +134,7 @@ export class ClaudeInstances {
   // Takes one observation, sent by `holder`'s connection, which accepted it
   // as request `order`.
   take(
-    observation: Observation,
+    observation: HeardObservation,
     order: RequestId,
     holder: ClaimHolder,
   ): Taking {
@@ -197,10 +194,8 @@ export class ClaudeInstances {
     const after = viewOf(now);
     if (
       was !== undefined &&
-      before.focus === after.focus &&
-      before.conversation === after.conversation &&
-      before.ended === after.ended &&
-      was?.copy === now.copy
+      compareStructural(before, after) &&
+      was.copy === now.copy
     )
       return;
     this.log(
@@ -209,16 +204,12 @@ export class ClaudeInstances {
         ["pid", String(pid)],
         ["copy", now.copy],
         ["seq", String(now.seq)],
-        ...(after.ended
-          ? [["ended", "yes"] as const]
-          : ([
-              ["focus", after.focus],
-              ["conversation", after.conversation ?? "-"],
-            ] as const)),
+        ["focus", stateOf(after)],
         [
-          "was",
-          was === undefined ? "-" : before.ended ? "ended" : before.focus,
+          "conversation",
+          (after.kind === "present" && after.conversation) || "-",
         ],
+        ["was", was === undefined ? "-" : stateOf(before)],
       ]),
     );
   }

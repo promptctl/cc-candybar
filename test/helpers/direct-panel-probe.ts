@@ -1,13 +1,36 @@
+// A rectangle in AppKit screen coordinates, origin at the bottom left.
+export interface ProbeFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 // [LAW:types-are-the-program] A script always runs in the opener. A native
-// transition names a session, and the list of children spans the owner.
+// transition names a session, a session is shown at a frame, and the list of
+// children, the display and a screen point span the owner.
 export type ProbeRequest = { id: string } & (
   | { operation: "opener"; marker: string; script: string }
+  | { operation: "show"; marker: string; frame: ProbeFrame }
   | {
-      operation: "show" | "hide" | "acceptsInput" | "blockPaint" | "failChild";
+      operation: "hide" | "acceptsInput" | "blockPaint" | "failChild";
       marker: string;
     }
-  | { operation: "children" }
+  | { operation: "children" | "window" }
+  | { operation: "hit"; x: number; y: number }
 );
+
+// The one display as the person meets it: which window, which session holds
+// it, where it is, the size of the document filling it, if one does, and
+// whether it takes a click. A test window is never on screen.
+export interface ProbeWindow {
+  identity: string;
+  holder: string | null;
+  frame: ProbeFrame;
+  document: { width: number; height: number } | null;
+  visible: boolean;
+  acceptsInput: boolean;
+}
 
 export type ProbeReply =
   | { id: string; kind: "value"; value: unknown }
@@ -52,7 +75,8 @@ export function panelProbes(
   return {
     owner: (marker: string, script: string) =>
       send({ id: id(), operation: "opener", marker, script }),
-    show: (marker: string) => send({ id: id(), operation: "show", marker }),
+    show: (marker: string, frame: ProbeFrame) =>
+      send({ id: id(), operation: "show", marker, frame }),
     hide: (marker: string) => send({ id: id(), operation: "hide", marker }),
     acceptsInput: (marker: string) =>
       send({ id: id(), operation: "acceptsInput", marker }),
@@ -61,5 +85,15 @@ export function panelProbes(
     blockPaint: (marker: string) =>
       send({ id: id(), operation: "blockPaint", marker }),
     children: () => send({ id: id(), operation: "children" }),
+    window: async () =>
+      (await send({ id: id(), operation: "window" })) as ProbeWindow,
+    // The session whose document a press at this screen point lands in, and
+    // where in its viewport.
+    hit: async (x: number, y: number) =>
+      (await send({ id: id(), operation: "hit", x, y })) as {
+        session: string;
+        x: number;
+        y: number;
+      },
   };
 }

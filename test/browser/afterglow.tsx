@@ -1,3 +1,4 @@
+import { defaultProject, projects } from "../../examples/plugins/service/projects.mjs";
 import { aimAt, centre, click, drag, fail, key, named, pickOnBar, press, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
@@ -39,8 +40,17 @@ export async function afterglow() {
   const lab = document.querySelector<HTMLDialogElement>("dialog.lab")!;
   const launch = () => lab.querySelector<HTMLButtonElement>(".launch button:enabled");
   await until("the launch button", () => !!launch());
+  // [LAW:verifiable-goals] The picker opens on the default project, and the
+  // project the visitor picks is the one the session works on.
+  const picked = () => lab.querySelector<HTMLInputElement>('.launch input[name="project"]:checked')?.value;
+  if (picked() !== defaultProject.id) throw fail(`The picker opened on ${picked()}, not ${defaultProject.id}`);
+  const chosen = projects.find(project => project !== defaultProject)!;
+  await press(lab.querySelector(`.launch input[name="project"][value="${chosen.id}"]`)!.closest("label")!);
+  await until(`${chosen.title} to be picked`, () => picked() === chosen.id);
   await press(launch()!);
   await until("the launch screen to give way to the workspace", () => !lab.querySelector(".launch"));
+  const opening = () => lab.querySelector(".xterm .xterm-rows")?.textContent ?? "";
+  await until(`${chosen.title}'s brief in the terminal`, () => opening().includes("INBOX · " + chosen.title));
   const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".agent-shell > .grid-links button:enabled"));
   const isHealth = (control: Element) => control.textContent!.includes("/health");
   const health = () => controls().find(isHealth);
@@ -281,12 +291,8 @@ export async function afterglow() {
   accounted("After an Inspect pick");
   await operable("after an Inspect pick");
 
-  // The inspector's font size redraws the terminal and the bar. The visitor
-  // sets it at the inspector, with the terminal out of view, and looks back
-  // at the terminal once it has taken the new size. Out of view, xterm
-  // pauses its renderer and defers the resize, which is the path the xterm
-  // patch in patches/ repairs; the observer reads visibility the way xterm's
-  // own pause does.
+  // Change the font while xterm is paused. It can defer drawing until
+  // operable() scrolls back and checks the fit and the bar together.
   let screenInView = true;
   new IntersectionObserver(entries => (screenInView = entries.at(-1)!.isIntersecting))
     .observe(shell.querySelector(".xterm-screen")!);
@@ -298,7 +304,6 @@ export async function afterglow() {
     const before = getComputedStyle(host).fontSize;
     choose(size()!, value);
     await until(what, () => getComputedStyle(host).fontSize !== before);
-    await until(`the terminal to fill its pane at ${what}`, () => !unfitted());
     await operable("at " + what);
   }
   await press(document.querySelector("#inspect .close-inspect")!);

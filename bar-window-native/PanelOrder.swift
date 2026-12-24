@@ -141,36 +141,41 @@ final class PanelStacking {
     // drawing, including when the native window remains ordered in.
     private enum Return: Equatable { case unasked, drawing(UUID), drawn }
 
+    // [LAW:single-enforcer] Where the panel is stacked, and the placement that
+    // attached it, which alone hears how that goes. A hide drops both, so no
+    // report from an earlier attach can reach another session.
+    private struct Target {
+        let terminal: CGWindowID
+        let area: CGRect
+        let report: (PanelPresence) -> Void
+    }
+
     private let panel: NSPanel
-    private let fit: PanelFit
-    private let report: (PanelPresence) -> Void
     private let executable = NSRunningApplication.current.executableURL
     private let orders = PanelOrderReader()
     private var timer: Timer?
-    private var target: (terminal: CGWindowID, area: CGRect)?
+    private var target: Target?
     private var comeback = Return.unasked
 
-    init(_ panel: NSPanel, fit: PanelFit, report: @escaping (PanelPresence) -> Void) {
-        self.panel = panel
-        self.fit = fit
-        self.report = report
-    }
+    init(_ panel: NSPanel) { self.panel = panel }
     deinit { timer?.invalidate() }
 
-    // `area` is where the panel sits, in WindowServer coordinates.
-    func attach(to terminal: CGWindowID, area: CGRect, cell: CGSize, realign: @escaping () -> Void) {
+    // `area` is where the panel sits, in WindowServer coordinates. The fit is
+    // the holder's own: each session's page hears its cell size once.
+    func attach(to terminal: CGWindowID, area: CGRect, cell: CGSize, fit: PanelFit,
+                report: @escaping (PanelPresence) -> Void, realign: @escaping () -> Void) {
         // [LAW:no-ambient-temporal-coupling] Neither an earlier drawing
         // reply nor the ordering timer can show a grid still being fitted.
         guard fit.ready(cell, realign: realign) else {
             hide()
             return report(.hidden("Fitting terminal cells"))
         }
-        if let target, target == (terminal, area) { return }
+        if let target, target.terminal == terminal, target.area == area { return }
         // The old terminal may float above a window that covers the new one.
         // Keep its fitted drawing off screen until the new order is known.
         if let target, target.terminal != terminal, panel.isVisible { panel.orderOut(nil) }
         orders.invalidate()
-        target = (terminal, area)
+        target = Target(terminal: terminal, area: area, report: report)
         refresh()
         if timer == nil {
             // Raises do not always change the focused window or deliver AX events.
@@ -208,27 +213,29 @@ final class PanelStacking {
         } then: { [weak self] order in
             guard let self else { return }
             guard let order else { return self.refresh() }
-            self.apply(order, to: target.terminal)
+            self.apply(order, to: target)
         }
     }
 
-    private func apply(_ order: PanelOrder, to terminal: CGWindowID) {
+    private func apply(_ order: PanelOrder, to target: Target) {
+        let report = target.report
         switch order {
-        case .floating: show(.floating, placed: true) { $0.orderFrontRegardless() }
+        case .floating: show(.floating, placed: true, report: report) { $0.orderFrontRegardless() }
         case let .relative(alreadyPlaced):
-            show(.normal, placed: alreadyPlaced) { $0.order(.above, relativeTo: Int(terminal)) }
-        case .statuslineCovered: depart(.hidden("Claude's statusline is covered by another window"))
-        case .hidden: depart(.hidden("Terminal window is off screen"))
-        case .unavailable: depart(.unavailable("WindowServer could not read window order"))
+            show(.normal, placed: alreadyPlaced, report: report) { $0.order(.above, relativeTo: Int(target.terminal)) }
+        case .statuslineCovered: depart(.hidden("Claude's statusline is covered by another window"), report)
+        case .hidden: depart(.hidden("Terminal window is off screen"), report)
+        case .unavailable: depart(.unavailable("WindowServer could not read window order"), report)
         }
     }
 
-    private func depart(_ presence: PanelPresence) {
+    private func depart(_ presence: PanelPresence, _ report: (PanelPresence) -> Void) {
         leave()
         report(presence)
     }
 
-    private func show(_ level: NSWindow.Level, placed: Bool, order: (NSPanel) -> Void) {
+    private func show(_ level: NSWindow.Level, placed: Bool, report: (PanelPresence) -> Void,
+                      order: (NSPanel) -> Void) {
         let visible = panel.isVisible
         if !visible || panel.occlusionState.contains(.visible) {
             switch comeback {

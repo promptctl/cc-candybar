@@ -26,6 +26,9 @@ const kernel = kernelFor(path.resolve("dist/index.mjs"));
   const child = spawn(process.execPath, ["-e",""], {stdio:"ignore"});
   await new Promise<void>(resolve=>child.once("exit",()=>resolve()));
   expect(await probe.startTime(child.pid!)).toMatchObject({kind:"unavailable"});
+  expect(await probe.parentOf(child.pid!)).toEqual({kind:"gone"});
+  // The machine's first process belongs to root, and its parent still reads.
+  expect(await probe.parentOf(1)).toEqual({kind:"parent",pid:0});
   expect(launch).not.toHaveBeenCalled();
 });
 

@@ -20,10 +20,18 @@ function literal(text: string) {
   return text.replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " "));
 }
 
+// [LAW:one-source-of-truth] The agent alone knows whether Qwen is working,
+// whether loading a model or running a turn, and which messages need it.
+export interface Agent {
+  /** A run of the message, or none while it has to wait for Qwen. */
+  offer(message: string): (() => Promise<void>) | undefined;
+  /** Stops a load or a turn, and says whether there was one to stop. */
+  interrupt(): boolean;
+}
+
 export function attachShell(
   terminal: Terminal,
-  run: (command: string) => Promise<void>,
-  interrupt: () => void,
+  agent: Agent,
   measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
   present: (display: Screen["display"] | undefined, first: number) => void,
@@ -42,7 +50,6 @@ export function attachShell(
   }
   let opening: ReturnType<typeof wrapOpening> | undefined;
   let closed = false;
-  let busy = false;
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
@@ -153,25 +160,26 @@ export function attachShell(
   terminal.onData((data) => {
     terminal.scrollToBottom();
     if (data === "\x03") {
-      interrupt();
-      prompt.clear();
+      // Ctrl+C stops Qwen and keeps the next message being drafted. With
+      // nothing to stop, it clears the draft.
+      if (!agent.interrupt()) prompt.clear();
       write("^C", "note");
     } else if (data === "\x0c") {
       queue += "\x1b[H\x1b[2J";
       paint();
-    } else if (!busy) {
+    } else {
+      // The prompt stays live while Qwen works. A draft that has to wait
+      // stays as typed, with the reason it did not run.
       const command = prompt.input(data);
       if (command === undefined) return paint();
+      const message = command.trim();
+      const run = message ? agent.offer(message) : () => Promise.resolve();
+      if (!run) return write("Qwen is busy. Press Enter when it’s ready, or Ctrl+C to stop it.", "note");
+      prompt.accept(command);
       write("❯ " + command);
-      if (!command.trim()) return;
-      busy = true;
-      void run(command.trim())
-        .catch((error) => {
-          if (!closed) write(diagnosticMessage(error), "error");
-        })
-        .finally(() => {
-          busy = false;
-        });
+      void run().catch((error) => {
+        if (!closed) write(diagnosticMessage(error), "error");
+      });
     }
   });
 
@@ -180,8 +188,10 @@ export function attachShell(
       return painted;
     },
     write,
-    begin() {
+    /** Shows the opening transcript with a first request drafted at the prompt. */
+    begin(draft: string) {
       opening = wrapOpening(queue);
+      prompt.propose(draft);
       paint();
     },
     draw(next: Screen | null, reflow = false) {

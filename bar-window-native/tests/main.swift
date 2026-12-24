@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import WebKit
 
 func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
     if !condition() { fputs("\(explanation)\n", stderr); exit(1) }
@@ -25,7 +26,7 @@ do {
 // [LAW:effects-at-boundaries] Exercise the actual test observer with a
 // plausible viewer before it can reach terminal discovery or placement.
 do {
-    _ = try noTerminal(42, "/dev/ttys001") { _ in
+    _ = try noTerminal(42, "/dev/ttys001", .tmux) { _ in
         fatalError("A test renderer emitted a terminal observation")
     }
     fatalError("A test renderer acquired a terminal observer")
@@ -33,18 +34,65 @@ do {
 
 // The TypeScript consumer sends this same set of commands.
 let probes = try JSONDecoder().decode([Probe].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
-expect(probes.map { $0.id } == (1...7).map(String.init), "Probe identities survive the wire")
+expect(probes.map { $0.id } == (1...9).map(String.init), "Probe identities survive the wire")
 expect(probes.map { $0.request } == [
-    .opener("alpha", script: "return marker"), .show("alpha"), .children,
-    .acceptsInput("alpha"), .blockPaint("alpha"), .hide("alpha"), .failChild("beta")
+    .opener("alpha", script: "return marker"),
+    .show("alpha", frame: ProbeFrame(x: 40, y: 300, width: 640, height: 24)), .children,
+    .acceptsInput("alpha"), .blockPaint("alpha"), .hide("alpha"), .failChild("beta"),
+    .window, .hit(x: 52.5, y: 312)
 ], "The native probe decodes every client operation")
 for invalid in [
     #"{"id":"1","operation":"opener","marker":"alpha"}"#,
     #"{"id":"1","operation":"failChild","marker":"alpha","script":"ignored"}"#,
     #"{"id":"1","operation":"show"}"#,
+    #"{"id":"1","operation":"show","marker":"alpha"}"#,
+    #"{"id":"1","operation":"hide","marker":"alpha","frame":{"x":0,"y":0,"width":1,"height":1}}"#,
+    #"{"id":"1","operation":"hit","x":1}"#,
     #"{"id":"1","operation":"unknown"}"#
 ] {
     expect((try? JSONDecoder().decode(Probe.self, from: Data(invalid.utf8))) == nil, "Invalid probe accepted: " + invalid)
+}
+
+// [LAW:no-ambient-temporal-coupling] The display shows one attachment. Its
+// release takes the picture off the screen and the document out of the window
+// before the detach is answered, and a release by anyone else touches nothing.
+do {
+    final class Log { var lines: [String] = [] }
+    final class Session: DisplayClaimant {
+        let name: String, log: Log
+        init(_ name: String, _ log: Log) { self.name = name; self.log = log }
+        func state(_ report: PanelPresence) { log.lines.append(name + ": " + report.message.reason) }
+        func realign() { log.lines.append(name + " realigns") }
+    }
+    // A window that records what the display does to it, and holds no document.
+    final class Window: DisplayWindow {
+        let log: Log
+        init(_ log: Log) { self.log = log }
+        var document: WKWebView? { nil }
+        func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+                   fit: PanelFit) {
+            log.lines.append("placed " + ((claimant as? Session)?.name ?? "a stranger"))
+        }
+        func hide() { log.lines.append("hidden") }
+        func fill(_ configuration: WKWebViewConfiguration) -> WKWebView { preconditionFailure("This window opens no document") }
+        func acceptInput() { log.lines.append("takes clicks") }
+        func empty() { log.lines.append("emptied") }
+    }
+    let log = Log()
+    let display = PanelDisplay(Window(log))
+    let a = Session("A", log), b = Session("B", log)
+    let fit = PanelFit { _, _ in }
+    func ask(_ session: Session) {
+        display.place(session, frame: .zero, terminal: 1, area: .zero, cell: CGSize(width: 8, height: 16), fit: fit)
+    }
+    ask(a)
+    ask(a)
+    display.release(b)
+    display.release(a)
+    display.release(a)
+    ask(b)
+    expect(log.lines == ["placed A", "placed A", "hidden", "emptied", "placed B"],
+           "Only the holder's release empties the window, once, and the next attachment finds it empty: \(log.lines)")
 }
 
 // Exercise the benchmark's display gate without opening a window.
@@ -73,6 +121,41 @@ do {
     expect(!ready(other) && !ready(size), "Returning to a previously fitted size needs a fresh reply")
 }
 let onConsole: [String: Any] = [kCGSessionOnConsoleKey: true]
+// Only positive evidence puts the keyboard in this tab: the terminal frontmost,
+// its focused window this tab's, and focus on its one split's text.
+expect(keyboardFocus(frontmost: false, splits: 1, focusedWindowIsTarget: true, focusedIsText: true) == .elsewhere,
+       "Another app holding focus puts it elsewhere")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: false, focusedIsText: false) == .elsewhere,
+       "Another terminal window holding focus puts it elsewhere")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: nil, focusedIsText: false) == .unknown,
+       "A window Accessibility cannot name says nothing")
+expect(keyboardFocus(frontmost: true, splits: 2, focusedWindowIsTarget: true, focusedIsText: true) == .unknown,
+       "Several splits in the window leave whose text is focused unknown")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, focusedIsText: false) == .unknown,
+       "Focus on something other than the terminal's text is no evidence")
+expect(keyboardFocus(frontmost: true, splits: 1, focusedWindowIsTarget: true, focusedIsText: true) == .focused,
+       "Focus on the one split's text in this tab's window is")
+// One read of the focused tab answers for every watched client: the clients of
+// that terminal the tab holds, and only those.
+do {
+    let left = WatchedClient(viewer: WindowViewer(pid: 20, tty: "/dev/ttys2"), terminalPID: 9, member: .tty("/dev/ttys2"))
+    let right = WatchedClient(viewer: WindowViewer(pid: 30, tty: "/dev/ttys3"), terminalPID: 9, member: .tty("/dev/ttys3"))
+    let other = WatchedClient(viewer: WindowViewer(pid: 40, tty: "/dev/ttys2"), terminalPID: 8, member: .tty("/dev/ttys2"))
+    let tab = FocusedTab(window: 1, members: [.tty("/dev/ttys2")])
+    expect(keyboardAt(.focused, terminal: "Terminal", pid: 9, tab: tab, watched: [left, right, other]) == .at([left.viewer]),
+           "The focused tab's client of the frontmost terminal has the keyboard, not a client of another terminal on the same device name")
+    expect(keyboardAt(.focused, terminal: "Terminal", pid: 9, tab: FocusedTab(window: 1, members: [.tty("/dev/ttys5")]),
+                      watched: [left, right]) == .none("Keyboard focus is in a Terminal tab no WebKit session prints in"),
+           "A tab no watched client is in holds no session's keyboard")
+    expect(keyboardAt(.elsewhere, terminal: "Terminal", pid: 9, tab: tab, watched: [left]) ==
+               .none("Keyboard focus is in another Terminal window"),
+           "Focus outside the tab's window puts the keyboard in no watched client")
+    let kitty = WatchedClient(viewer: WindowViewer(pid: 50, tty: "/dev/ttys6"), terminalPID: 7, member: .session(50))
+    expect(keyboardAt(.focused, terminal: "kitty", pid: 7, tab: FocusedTab(window: 1, members: [.session(50)]),
+                      watched: [kitty]) == .at([kitty.viewer]),
+           "kitty names the focused split by its session")
+}
+
 expect(SessionLockState.parse(session: onConsole) == .unlocked,
        "The public on-console flag identifies an unlocked session when the private lock flag is absent")
 expect(SessionLockState.parse(session: [
@@ -258,7 +341,7 @@ func checkObservation() {
         }
         expect(release.wait(timeout: .now() + 5) == .success, "Terminal observation held the main queue")
         throw LocationFailure("Old viewer")
-    }, report: { _ in
+    }, reading: .tmux, report: { _ in
         fatalError("A retired viewer received a terminal observation")
     })
     observer!.start { fatalError("The test process exited") }
@@ -276,7 +359,7 @@ func checkFailedAttachment() {
     var failure: TerminalObservation?
     observer = WindowObserver(pid: getpid(), client: {
         throw LocationFailure("No local terminal")
-    }, report: { failure = $0 })
+    }, reading: .tmux, report: { failure = $0 })
     observer!.start { observer = nil }
     runUntil { observer == nil }
     expect(observer == nil && failure == .unavailable("No local terminal"),
@@ -308,7 +391,69 @@ func checkOrderRead() {
     expect(finished, "Order observation must resume for the new placement")
 }
 
+// A screen is read at most once per interval. A reason inside it is served by
+// one read at the interval's end, however many arrive.
+do {
+    var gate = ReadGate(interval: 0.5)
+    expect(gate.asked(at: 10) == .read, "The first reason reads at once")
+    expect(gate.asked(at: 10.25) == .wait(0.25), "A reason inside the interval waits for its end")
+    expect(gate.asked(at: 10.375) == .none, "A reason while a read is due adds none")
+    expect(gate.due(at: 10.5) == .read, "The due read runs")
+    expect(gate.asked(at: 10.875) == .wait(0.125), "The interval runs from the due read")
+    _ = gate.due(at: 11)
+    expect(gate.asked(at: 11.5) == .read, "A reason after the interval reads at once")
+}
+
+// A read serves every ask received before it began, so a ticket that arrives
+// while a read is due is served by it.
+func checkScreenAsks() {
+    var served = [Int]()
+    let rows = ScreenRows { served.append($0) }
+    rows.ask(1)
+    rows.ask(2)
+    rows.ask(3)
+    expect(served == [1], "An ask reads at once, and the asks behind it wait")
+    runUntil { served.count == 2 }
+    expect(served == [1, 3], "The trailing read serves the latest ask")
+}
+
+// The host's marks on a screen: each run of joiners, on the row its base glyph
+// is drawn on, with offsets counted in UTF-16 as Accessibility counts them.
+do {
+    let mark = String(WindowConstants.markJoiner)
+    let grid = CellGrid(firstCell: CGRect(x: 0, y: 100, width: 10, height: 20), columns: 80, rows: 30)
+    let lines = ["$ claude", "> fix 🛠️", "M" + String(repeating: mark, count: 2) + "odel", "C" + String(repeating: mark, count: 4) + "ost"]
+    let text = lines.joined(separator: "\n")
+    // The row a UTF-16 offset is on, from where each line starts.
+    var starts = [Int]()
+    var at = 40
+    for line in lines {
+        starts.append(at)
+        at += line.utf16.count + 1
+    }
+    let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
+    var asked = [Int]()
+    let runs = markRuns(text: text, location: 40, grid: grid) { range in
+        asked.append(range.location)
+        return CGRect(x: 0, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
+    }
+    expect(runs == [WindowMarkRun(row: 2, count: 2), WindowMarkRun(row: 3, count: 4)],
+           "Each run is found on its glyph's row")
+    expect(asked == [starts[2], starts[3]], "A run is placed by the glyph before it")
+    expect(markRuns(text: text, location: 40, grid: grid) { _ in nil } == nil,
+           "A glyph Accessibility will not place fails the read")
+    expect(markRuns(text: lines[0], location: 0, grid: grid) { _ in nil } == [],
+           "A screen with no marks has no runs")
+}
+
+expect(LocalTerminal.terminal.screenRows == .read && LocalTerminal.iTerm.screenRows == .read,
+       "Terminal.app and iTerm2 report their screen text changes")
+for terminal in [LocalTerminal.ghostty, .kitty, .wezTerm] {
+    expect(terminal.screenRows != .read, "\(terminal.name) is refused, and says why")
+}
+
 checkObservation()
 checkFailedAttachment()
 checkOrderRead()
+checkScreenAsks()
 print("Terminal and window order observation expectations passed")

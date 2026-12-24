@@ -10,7 +10,9 @@ import {
   type Taking,
 } from "../../src/daemon/claude-instances";
 import type { Observed } from "../../src/daemon/foundations/protocol";
-import type { Focus, Observation } from "../../plugin/hooks/observation";
+import type { Focus } from "../../plugin/hooks/observation";
+import type { HeardObservation } from "../../src/daemon/claude-observation";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { RequestId } from "../../src/renderer-interface/interface";
 
 const A = 101;
@@ -21,7 +23,7 @@ function rig() {
   const instances = new ClaudeInstances((_level, line) => lines.push(line));
   let order = 0;
   // A connection holding what it sent, and how the registry ended it.
-  const send = (observation: Observation) => {
+  const send = (observation: HeardObservation) => {
     const ended: Observed[] = [];
     const holder: ClaimHolder = { end: (observed) => ended.push(observed) };
     order += 1;
@@ -41,11 +43,15 @@ const seen = (
   focus: Focus,
   conversation: string | null = "c",
   copy = `copy-${pid}`,
-): Observation => ({
+): HeardObservation => ({
   pid,
   copy,
   seq,
-  said: { kind: "present", focus, conversation },
+  said: {
+    kind: "present",
+    focus,
+    conversation: conversation === null ? null : sessionIdOf(conversation),
+  },
 });
 
 const release = (taking: Taking): void => {
@@ -57,9 +63,7 @@ describe("the host's Claude Code instances", () => {
   it("knows nothing of an instance it never heard", () => {
     const { instances } = rig();
     expect(instances.view(A)).toEqual({
-      focus: "unknown",
-      conversation: null,
-      ended: false,
+      kind: "unheard",
     });
     expect(instances.focused()).toBeNull();
   });
@@ -101,7 +105,7 @@ describe("the host's Claude Code instances", () => {
       kind: "answered",
       observed: "again",
     });
-    expect(instances.view(A).conversation).toBe("new");
+    expect(instances.view(A)).toMatchObject({ conversation: "new" });
     expect(lines.length).toBe(before);
   });
 
@@ -119,13 +123,22 @@ describe("the host's Claude Code instances", () => {
     });
   });
 
+  it("tells an instance between conversations from one never heard", () => {
+    const { instances, send } = rig();
+    send(seen(A, 1, "blurred", null));
+    expect(instances.view(A)).toEqual({
+      kind: "present",
+      focus: "blurred",
+      conversation: null,
+    });
+    expect(instances.view(B)).toEqual({ kind: "unheard" });
+  });
+
   it("withdraws a focused instance whose claim closes", () => {
     const { instances, send } = rig();
     release(send(seen(A, 1, "focused")).taking);
     expect(instances.view(A)).toEqual({
-      focus: "unknown",
-      conversation: null,
-      ended: false,
+      kind: "unheard",
     });
     expect(instances.focused()).toBeNull();
   });
@@ -173,7 +186,7 @@ describe("the host's Claude Code instances", () => {
     const claim = send(seen(A, 1, "focused"));
     send(seen(A, 2, "blurred"));
     expect(claim.ended).toEqual(["superseded"]);
-    expect(instances.view(A).focus).toBe("blurred");
+    expect(instances.view(A)).toMatchObject({ focus: "blurred" });
     expect(instances.focused()).toBeNull();
   });
 
@@ -183,9 +196,7 @@ describe("the host's Claude Code instances", () => {
     send({ pid: A, copy: `copy-${A}`, seq: 2, said: { kind: "ended" } });
     expect(claim.ended).toEqual(["superseded"]);
     expect(instances.view(A)).toEqual({
-      focus: "unknown",
-      conversation: null,
-      ended: true,
+      kind: "ended",
     });
     expect(send(seen(A, 1, "focused", "a")).taking).toEqual({
       kind: "answered",

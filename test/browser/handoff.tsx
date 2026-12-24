@@ -125,7 +125,7 @@ export async function switchRenderers(guide: Guide) {
 
   try {
     shell.write("Arrival board\n" + "completed\n".repeat(30));
-    shell.begin();
+    shell.begin("");
     let current = await show();
     async function pick(label: string) {
       await choose(current.display, label);

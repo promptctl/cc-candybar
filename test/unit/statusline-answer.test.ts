@@ -51,6 +51,9 @@ import {
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
 import type { TmuxHint } from "../../src/tmux-hint";
+import type { Took } from "../../src/daemon/statusline-takes";
+import { printSite } from "../../src/render/printed-statusline";
+import { holdSite, type SiteHold } from "../../src/daemon/print-sites";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
@@ -194,8 +197,11 @@ function scripted(
 interface Meets {
   // The request answered, where a case's is not the frame-encoded one.
   readonly request?: typeof REQ;
-  // Hears the rows of an answer its client took, and the pane they print in.
-  readonly took?: (pane: TmuxHint, rows: number) => void;
+  // Hears the answer its client took: whose it was, and where it prints.
+  readonly took?: (took: Took) => void;
+  // Where the host holds the request's rows to print; by default as the
+  // daemon holds it, on a host whose processes write to /dev/ttys<pid>.
+  readonly site?: SiteHold;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.
@@ -270,6 +276,9 @@ async function answer(
     {
       clientEndsAt: meets.clientEndsAt ?? null,
       gone: meets.gone ?? (() => false),
+      site:
+        meets.site ??
+        holdSite(printSite(meets.request ?? REQ), (pid) => `/dev/ttys${pid}`),
       took: meets.took ?? (() => {}),
     },
     facts,
@@ -296,12 +305,43 @@ const TWO_ROWS = ["menu", "bar"].map((text) => ({
 }));
 
 // How the answer fared, and what the host hears of its rows.
+const CLAUDE_PID = 4242;
 test.each([
-  ["took", TAKEN, [[PANE, 2]]],
-  ["never took", hungUpBefore("the client left"), []],
+  [
+    "took",
+    CLAUDE_PID,
+    TAKEN,
+    [
+      [
+        {
+          pid: CLAUDE_PID,
+          session: REQ.sighting.sessionId,
+          site: { kind: "pane", pane: PANE },
+          rows: 2,
+        },
+      ],
+    ],
+  ],
+  ["never took", CLAUDE_PID, hungUpBefore("the client left"), []],
+  // The rows still change hands, to a process the host cannot name.
+  [
+    "took, from a process it cannot name,",
+    undefined,
+    TAKEN,
+    [
+      [
+        {
+          pid: null,
+          session: REQ.sighting.sessionId,
+          site: { kind: "pane", pane: PANE },
+          rows: 2,
+        },
+      ],
+    ],
+  ],
 ] as const)(
   "of an ANSI answer Claude's statusline in a tmux pane %s, the host hears the rows only once it is taken",
-  async (_what, delivery, told) => {
+  async (_what, pid, delivery, told) => {
     const took = jest.fn();
     const { renderer } = scripted(output([present(1)]));
     const made = await answer(KNOWN, renderer, [], [], undefined, {
@@ -309,6 +349,7 @@ test.each([
         ...REQ,
         encoding: "ansi",
         hints: { ...REQ.hints, tmux: PANE },
+        sighting: { ...REQ.sighting, pid },
       },
       publish: () => ({ ...FRAME, rows: TWO_ROWS }),
       took,
@@ -321,8 +362,66 @@ test.each([
   },
 );
 
+test("an ANSI answer Claude's statusline takes outside tmux prints its rows on Claude's own terminal", async () => {
+  const took = jest.fn();
+  const { renderer } = scripted(output([present(1)]));
+  const made = await answer(KNOWN, renderer, [], [], undefined, {
+    request: {
+      ...REQ,
+      encoding: "ansi",
+      hints: { ...REQ.hints, tmux: null },
+      sighting: { ...REQ.sighting, pid: CLAUDE_PID },
+    },
+    publish: () => ({ ...FRAME, rows: TWO_ROWS }),
+    took,
+  });
+  made.answered.settled(TAKEN);
+  expect(took.mock.calls).toEqual([
+    [
+      {
+        pid: CLAUDE_PID,
+        session: REQ.sighting.sessionId,
+        site: {
+          kind: "terminal",
+          pid: CLAUDE_PID,
+          tty: `/dev/ttys${CLAUDE_PID}`,
+        },
+        rows: 2,
+      },
+    ],
+  ]);
+});
+
+// The take and the window lane read one hold of the request's site, so a
+// site the host refused for the window is refused for the rows too.
+test("an answer whose site the host cannot hold binds no rows", async () => {
+  const took = jest.fn();
+  const { renderer } = scripted(output([present(1)]));
+  const made = await answer(KNOWN, renderer, [], [], undefined, {
+    request: {
+      ...REQ,
+      encoding: "ansi",
+      hints: { ...REQ.hints, tmux: null },
+      sighting: { ...REQ.sighting, pid: CLAUDE_PID },
+    },
+    site: { kind: "refused", reason: "no process reader" },
+    publish: () => ({ ...FRAME, rows: TWO_ROWS }),
+    took,
+  });
+  made.answered.settled(TAKEN);
+  expect(took).not.toHaveBeenCalled();
+});
+
 test.each([
-  ["outside tmux", { ...REQ, encoding: "ansi" as const }],
+  [
+    "outside tmux, from a client that names no process,",
+    {
+      ...REQ,
+      encoding: "ansi" as const,
+      hints: { ...REQ.hints, tmux: null },
+      sighting: { ...REQ.sighting, pid: undefined },
+    },
+  ],
   [
     "as a frame for a client that draws it itself",
     { ...REQ, hints: { ...REQ.hints, tmux: PANE } },
@@ -719,7 +818,10 @@ test("a context whose slot comes up after the document moved carries the newer d
   const pending = answer(KNOWN, gated, [], [], undefined, {
     world,
     beforeRequest: (host) => {
-      earlier = host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
+      earlier = host.answer("due", () => ({
+        kind: "event",
+        event: { kind: "due" },
+      }));
     },
   });
   // The request has arrived and its context is queued behind the held input.

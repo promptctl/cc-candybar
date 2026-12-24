@@ -2,6 +2,7 @@
 // by the page, native peer and follower. The WebKit helper compiles the Swift
 // representation generated from these definitions. Direction is explicit.
 import { ATTRIBUTE_NAMES } from "../render/attribute-names.js";
+import { MARK_JOINER } from "../render/mark-joiner.js";
 
 const text = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
@@ -13,8 +14,15 @@ const list = <S>(elements: S) => ({ elements }) as const;
 const empty = { properties: {} } as const;
 const viewer = { pid: integer, tty: text } as const;
 const source = { generation: text, attachment: text, session: text } as const;
+// Where a client's statusline rows are read: by tmux, which knows its panes,
+// or by the window helper from the terminal's own screen.
+export const STATUSLINE_READS = ["tmux", "screen"] as const;
+// [LAW:one-source-of-truth] Values the Swift helper is generated with.
+export const windowConstants = { markJoiner: MARK_JOINER } as const;
 export const windowRecords = {
-  Client: { properties: viewer },
+  Client: {
+    properties: { ...viewer, statusline: { enum: STATUSLINE_READS } },
+  },
   Cell: { properties: { row: integer, run: integer } },
   Run: {
     properties: {
@@ -39,7 +47,6 @@ export const windowRecords = {
   },
   Frame: { properties: { revision: integer, rows: list(ref("Row")) } },
   Metrics: { properties: { height: real, width: real } },
-  Clients: { properties: { clients: list(ref("Client")) } },
   Layout: {
     properties: { placement: { enum: ["hidden", "inset"] } },
     optionalProperties: {
@@ -48,6 +55,7 @@ export const windowRecords = {
       row: integer,
       width: integer,
       height: integer,
+      reason: text,
     },
   },
   Owned: empty,
@@ -61,7 +69,36 @@ export const windowRecords = {
         enum: ["locating", "remeasuring", "hidden", "unavailable", "visible"],
       },
     },
-    optionalProperties: { reason: text, columns: integer, rows: integer },
+    optionalProperties: {
+      reason: text,
+      columns: integer,
+      rows: integer,
+    },
+  },
+  Viewer: { properties: viewer },
+  // [LAW:one-source-of-truth] Where the keyboard is is one fact about the
+  // machine, read once for every session: the host names the clients it may
+  // be in, and the one helper watching answers which of them it is in.
+  WatchKeyboard: {
+    properties: { generation: text, clients: list(ref("Viewer")) },
+  },
+  // The watched clients whose terminal tab has the keyboard, or none and why.
+  KeyboardAt: {
+    properties: { generation: text, clients: list(ref("Viewer")), why: text },
+  },
+  // Ask a screen client to read its rows; `seq` counts the asks.
+  ReadRows: { properties: { seq: integer } },
+  MarkRun: { properties: { row: integer, count: integer } },
+  // The joiner runs a screen client's terminal shows, and the last ask a read
+  // made after it arrived has served. A read that failed names why in
+  // `failure`, and its runs are empty.
+  PrintedMarks: {
+    properties: {
+      ...viewer,
+      runs: list(ref("MarkRun")),
+      served: integer,
+      failure: { ...text, nullable: true },
+    },
   },
   Presented: { properties: { revision: integer } },
   Hover: {
@@ -84,11 +121,20 @@ export const windowRecords = {
   PanelLost: { properties: { ...source, reason: text } },
   DetachPanel: { properties: source },
   ContentHeight: { properties: { ...source, rows: integer } },
-  PanelClients: { properties: { ...source, clients: list(ref("Client")) } },
-  PanelLayout: { properties: { ...source, layout: ref("Layout") } },
-  PanelAvailability: {
-    properties: { ...source, availability: ref("Availability") },
+  // [LAW:one-source-of-truth] A helper's terminal observers belong to its
+  // display, not to an attachment: the clients it watches outlive a switch of
+  // the session it shows, and what they see is reported once, by client.
+  DisplayClients: {
+    properties: { generation: text, clients: list(ref("Client")) },
   },
+  DisplayReadRows: { properties: { generation: text, seq: integer } },
+  DisplayPrinted: {
+    properties: { generation: text, printed: ref("PrintedMarks") },
+  },
+  DisplayAvailability: {
+    properties: { generation: text, availability: ref("Availability") },
+  },
+  PanelLayout: { properties: { ...source, layout: ref("Layout") } },
   PanelState: {
     properties: {
       ...source,
@@ -121,7 +167,6 @@ export const windowRecords = {
 } as const;
 
 export const windowMessages = {
-  clients: "Clients",
   layout: "Layout",
   frame: "Frame",
   metrics: "Metrics",
@@ -130,6 +175,8 @@ export const windowMessages = {
   hidden: "Hidden",
   unavailable: "Unavailable",
   availability: "Availability",
+  readRows: "ReadRows",
+  printedMarks: "PrintedMarks",
   presented: "Presented",
   hover: "Hover",
   press: "Press",
@@ -141,14 +188,18 @@ export const windowMessages = {
   attachedHover: "AttachedHover",
   attachedPresented: "AttachedPresented",
   contentHeight: "ContentHeight",
-  panelClients: "PanelClients",
+  displayClients: "DisplayClients",
   panelLayout: "PanelLayout",
+  displayReadRows: "DisplayReadRows",
+  displayPrinted: "DisplayPrinted",
   panelHandoff: "PanelHandoff",
   handoffEnded: "HandoffEnded",
-  panelAvailability: "PanelAvailability",
+  displayAvailability: "DisplayAvailability",
   panelState: "PanelState",
   panelMetrics: "PanelMetrics",
   panelActivate: "PanelActivate",
   panelPointer: "PanelPointer",
   engineReady: "EngineReady",
+  watchKeyboard: "WatchKeyboard",
+  keyboardAt: "KeyboardAt",
 } as const;

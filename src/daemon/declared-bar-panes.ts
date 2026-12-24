@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createAtom } from "mobx";
+import { createAtom, observable, runInAction } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -12,10 +12,9 @@ import {
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
-import {
-  WINDOW_SERVER_REPLACED,
-  type WindowDemand,
-} from "./window-followers.js";
+import type { WindowDemand } from "./window-demand.js";
+import { WINDOW_SERVER_REPLACED } from "./window-followers.js";
+import type { HeldSite, SiteHold } from "./print-sites.js";
 import type { Subscriber } from "./frame-feed.js";
 import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";
 import { heldStrip, type Strip } from "./strips.js";
@@ -44,6 +43,12 @@ const paneChoice = (lanes: Lanes, session: SessionId | null): PaneChoice => {
 
 interface Dependencies {
   paneOf(sid: SessionId): SessionPane;
+  // Where a session's statusline rows print, which its window follows.
+  siteOf(sid: SessionId): SiteHold;
+  // The session whose answer a terminal site last took: whose rows it shows.
+  terminalOwner(
+    site: Extract<HeldSite, { kind: "terminal" }>,
+  ): SessionId | undefined;
   host: BarPaneHost;
   edge: BarPaneEdge;
   clock: Pick<Timekeeper, "detach" | "monotonic">;
@@ -116,7 +121,18 @@ export class DeclaredSurfaces {
   // [LAW:one-source-of-truth] Says when a client's assignment moves to
   // another session, so what is read off the assignments follows them.
   private readonly assignments = createAtom("bar pane assignments");
+  // [LAW:one-source-of-truth] The tmux server each session's surface needs
+  // observed: the server of the pane the session reported, for a session on
+  // the pane or window lane or whose window still presents through a handoff.
+  // The host observes every server named here, so what a bar says of one is
+  // what the host heard of it.
+  private readonly needed = observable.map<SessionId, string>();
   constructor(private readonly deps: Dependencies) {}
+
+  // Observed, so what reads it follows the sessions and their servers.
+  servers(): ReadonlyMap<SessionId, string> {
+    return this.needed;
+  }
 
   // The strips a session stands in: the drawing panes assigned the session.
   strips(session: SessionId): Strip[] {
@@ -228,23 +244,44 @@ export class DeclaredSurfaces {
   }
   reported(): void {
     const windows = new Map<SessionId, WindowDemand>();
+    const servers = new Map<SessionId, string>();
     const sessions = new Set(this.deps.presenting?.());
-    for (const [sid, declared] of Object.entries(this.lanes))
+    const panes: SessionId[] = [];
+    for (const [sid, declared] of Object.entries(this.lanes)) {
       if (declared.lane === "window") sessions.add(sid as SessionId);
-    for (const sid of sessions) {
+      if (declared.lane === "pane") panes.push(sid as SessionId);
+    }
+    for (const sid of panes) {
       const reported = this.deps.paneOf(sid);
-      const target: SessionPane =
-        reported.kind === "pane" &&
-        sighting(this.views.get(reported.hint.socket), reported.hint).kind ===
+      if (reported.kind === "pane") servers.set(sid, reported.hint.socket);
+    }
+    const sites = new Map<SessionId, SiteHold>();
+    for (const sid of sessions) {
+      const site = this.deps.siteOf(sid);
+      sites.set(sid, site);
+      if (site.kind === "pane") servers.set(sid, site.pane.socket);
+    }
+    runInAction(() => this.needed.replace(servers));
+    for (const [sid, site] of sites) {
+      const target: SiteHold =
+        site.kind === "pane" &&
+        sighting(this.views.get(site.pane.socket), site.pane).kind ===
           "replaced"
           ? { kind: "refused", reason: WINDOW_SERVER_REPLACED }
-          : reported;
-      const owner =
-        target.kind === "pane" &&
-        this.sources.get(paneKey(target.hint))?.session;
+          : site;
+      const owner = this.ownerOf(target);
       if (!owner || owner === sid) windows.set(sid, { target });
     }
     this.deps.windows(windows);
+  }
+  // [LAW:single-enforcer] The one session a site's window demand belongs to:
+  // a pane's confirmed source, or the session a terminal's last take was for.
+  // Every other session at the site follows nothing there.
+  private ownerOf(target: SiteHold): SessionId | undefined {
+    if (target.kind === "pane")
+      return this.sources.get(paneKey(target.pane))?.session ?? undefined;
+    if (target.kind === "terminal") return this.deps.terminalOwner(target);
+    return undefined;
   }
   observed(socket: string, view: TmuxServerView | null): void {
     if (this.closed) return;

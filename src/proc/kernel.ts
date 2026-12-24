@@ -37,6 +37,7 @@ interface DarwinReader {
   checkout(root: string): Promise<Checkout>;
   services(pid: number): Promise<Record<string, number>>;
   terminal(device: number, capacity: number): readonly TerminalProcess[];
+  tty(pid: number): string | null;
 }
 
 export interface Kernel {
@@ -51,6 +52,9 @@ export interface Kernel {
     tty: string,
     capacity: number,
   ) => readonly TerminalProcess[];
+  // The controlling terminal `pid` writes to, as a /dev path, or null for a
+  // process with none. Throws for a pid with no process.
+  readonly tty?: DarwinReader["tty"];
 }
 
 // Linux /proc/<pid>/stat names can contain spaces and closing parentheses.
@@ -183,6 +187,7 @@ export function kernelFor(bundle: string): Kernel | undefined {
     info: (pid) => load().info(pid),
     footprint: (pid) => load().footprint(pid),
     services: (pid) => load().services(pid),
+    tty: (pid) => load().tty(pid),
     checkout: (root) => load().checkout(root),
     terminal(tty, capacity) {
       const device = statSync(tty);

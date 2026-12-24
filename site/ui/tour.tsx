@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import type { Project } from "../../examples/plugins/service/projects.mjs";
 import { Icon } from "./icons";
 
 type Stage = 0 | 1 | 2 | 3;
@@ -35,17 +36,21 @@ interface Workspace {
   requirement: string;
   progress?: string;
   loaded?: boolean;
+  project: Pick<Project, "title" | "goal" | "act">;
 }
 
-function firstRequest({ requirement, progress, loaded }: Workspace) {
+// [LAW:one-source-of-truth] The chosen project names the first thing to
+// try. The guidance around it is the same for every project.
+function firstRequest({ requirement, progress, loaded, project }: Workspace) {
   if (requirement)
-    return "Try buying a ticket, then open Tests in Candybar to see what failed. The site and its checks work without Qwen.";
+    return project.act + ", then open Tests in Candybar to see what failed. The site and its checks work without Qwen.";
   if (progress)
-    return "Follow Qwen’s progress in Candybar. When it’s idle, send a request in the terminal or try buying a ticket again.";
+    return "Follow Qwen’s progress in Candybar. When it’s idle, send a request in the terminal or try the preview again.";
   return (
-    "Try buying a ticket. " +
+    project.act +
+    ". " +
     (loaded ? "" : "Your next message will reload Qwen. ") +
-    "Type a request in the terminal and press Enter. Try the link again."
+    "Edit the request in the terminal and press Enter. Then try the preview again."
   );
 }
 
@@ -128,7 +133,7 @@ export function useTour(workspace: Workspace) {
                 ? "Run a coding agent in your browser"
                 : stage === 2
                   ? "Your workspace"
-                  : "Get ticket sales working"}
+                  : workspace.project.title}
             </h3>
           </div>
           {stage === 1 && (
@@ -145,7 +150,8 @@ export function useTour(workspace: Workspace) {
           )}
           {stage === 3 && (
             <p>
-              {firstRequest(workspace)} Use <strong>⌖ Inspect</strong> to see how a reading works.
+              {workspace.project.goal} {firstRequest(workspace)} Use <strong>⌖ Inspect</strong> to see how a
+              reading works.
             </p>
           )}
         </div>

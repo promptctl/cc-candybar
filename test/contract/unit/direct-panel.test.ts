@@ -8,12 +8,14 @@ test("the page owner is addressable without a child and transitions carry only t
     return { id: request.id, kind: "value", value: true };
   });
   await client.owner("alpha", "return marker");
-  await client.show("alpha");
+  await client.show("alpha", { x: 40, y: 300, width: 640, height: 24 });
   await client.children();
   await client.acceptsInput("alpha");
   await client.blockPaint("alpha");
   await client.hide("alpha");
   await client.failChild("beta");
+  await client.window();
+  await client.hit(52.5, 312);
   expect(sent).toEqual(requests);
 });
 

@@ -47,9 +47,9 @@ export function processProbeContract(name: string, make: () => Subject): void {
       });
     });
 
-    test("an ended process has no parent, and says it is unavailable", async () => {
+    test("an ended process has no parent, and says it is gone", async () => {
       const { probe, gone } = make();
-      expect((await probe.parentOf(await gone())).kind).toBe("unavailable");
+      expect(await probe.parentOf(await gone())).toEqual({ kind: "gone" });
     });
   });
 }

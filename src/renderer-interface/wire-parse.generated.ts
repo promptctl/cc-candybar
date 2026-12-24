@@ -670,6 +670,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "timestampMs",
   "tmux",
   "tmuxEngine",
+  "tmuxIssue",
   "tmuxSpeed",
   "tmuxTransitions",
   "to",
@@ -1025,6 +1026,7 @@ const C127 = w.literal("saturated");
 const C128 = new Set([
   "macKeyboard",
   "windowIssue",
+  "tmuxIssue",
   "windowShown",
   "windowRows",
   "stripRows",
@@ -3140,6 +3142,7 @@ function read_DisplayFacts(v: unknown): DisplayFacts {
   return {
     ...w.optional(o, "macKeyboard", w.boolean),
     windowIssue: w.field(o, "windowIssue", w.string),
+    tmuxIssue: w.field(o, "tmuxIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
     ...w.optional(o, "windowRows", w.number),
     ...w.optional(o, "stripRows", read_StripRows),

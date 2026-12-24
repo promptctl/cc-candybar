@@ -14,8 +14,11 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     const term=new xterm.Terminal({allowProposedApi:true,cols:80,rows:18});
     term.loadAddon(new unicode.UnicodeGraphemesAddon());
     const pane={clientLeft:1,clientTop:1,scrollLeft:4,scrollTop:6,getBoundingClientRect:()=>({left:10,top:10})};
+    // The offscreen renderer still shows the original rows as the buffer resizes.
+    const drawnRows=term.rows;
     const grid={
-      getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:term.rows}),
+      getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:drawnRows}),
+      querySelector:()=>({getBoundingClientRect:()=>({height:1})}),
       closest:()=>pane
     };
     // Exercise the exported ANSI representation against real xterm cells.
@@ -26,7 +29,24 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     const wide=await drawn(80),narrow=await drawn(36);
     let cols=80, rows=18, painted, resize, opening;
     const commands=[];
-    const shell=attachShell(term,async text=>{commands.push(text)},()=>{},(_,initial)=>{
+    // A turn lasts until this settles. The agent, not the shell, knows
+    // whether one is running.
+    let turn, running, interrupts=0;
+    const agent={
+      offer(text){
+        if (running) return undefined;
+        return ()=>{
+          commands.push(text);
+          running=Promise.resolve(turn).finally(()=>{running=undefined});
+          return running;
+        };
+      },
+      interrupt(){
+        if (running) interrupts++;
+        return !!running;
+      }
+    };
+    const shell=attachShell(term,agent,(_,initial)=>{
       opening=initial;
       return {cols,rows};
     },
@@ -42,7 +62,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       shell.write("Doors open in an hour. Nobody can get tickets.", "heading");
       shell.write("Incident");
       const loaded=waitForFrame(display=>display===wide.display);
-      shell.begin();
+      shell.begin("");
       const initial=await loaded;
       assert.equal(initial+wide.display.lines.length,term.rows,"the opening bar rests at the bottom");
       assert.equal(buffer.baseY,0,"the opening does not create blank scrollback");
@@ -130,6 +150,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
       const windowMap=hitMap(term,grid,web,reserved,()=>true);
       assert.equal(windowMap.cells,undefined);
+    assert.equal(windowMap.style.top,reserved,"the bar stays on its reserved row before the renderer catches up");
       const refreshed={...web};
       const update=waitForFrame(display=>display===refreshed);
       shell.draw({width:cols,display:refreshed,time:null});
@@ -222,6 +243,51 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(footer-1),"next lin!e");
       assert.equal(buffer.cursorX,cursorBeforeSwitch);
       assert.ok((await draw()).window);
+
+      // The prompt stays live while a turn runs. Enter keeps the next
+      // message and says why it did not run; Ctrl+C stops the turn and
+      // keeps it; once the turn ends, Enter runs it.
+      // The prompt row and the transcript row above it.
+      const prompted=(text,above)=>waitForFrame((_,first)=>row(first-1)===text && (above===undefined || row(first-2)===above));
+      let release;
+      turn=new Promise(resolve=>release=resolve);
+      const running=prompted("❯ ","❯ first");
+      term.input("\\x15");term.input("first");term.input("\\r");
+      await running;
+      assert.equal(commands.at(-1),"first");
+      const drafted=prompted("❯ second");
+      term.input("second");
+      await drafted;
+      const kept=waitForFrame((_,first)=>row(first-1)==="❯ second" && all().includes("Qwen is busy"));
+      term.input("\\r");
+      await kept;
+      assert.equal(commands.at(-1),"first");
+      const stopped=prompted("❯ second","^C");
+      term.input("\\x03");
+      await stopped;
+      assert.equal(interrupts,1);
+      // An empty Enter is not a draft. It echoes, with no note about the turn.
+      const echoed=prompted("❯ ","❯ ");
+      term.input("\\x15");term.input("\\r");
+      await echoed;
+      release();
+      await running;
+      const retyped=prompted("❯ second");
+      term.input("second");
+      await retyped;
+      const ran=prompted("❯ ","❯ second");
+      term.input("\\r");
+      await ran;
+      assert.equal(commands.at(-1),"second");
+      await running;
+      // With nothing running, Ctrl+C clears the draft and stops nothing.
+      const typed=prompted("❯ third");
+      term.input("third");
+      await typed;
+      const cleared=prompted("❯ ","^C");
+      term.input("\\x03");
+      await cleared;
+      assert.equal(interrupts,1);
     } finally {
       shell.close();
     }
@@ -332,12 +398,13 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
         return requested;
       }
     };
-    let run,stop,view;
+    let run,stop,view,agent;
     const output=[];
-    const session=openSession(guide,examples.plugins.service,v=>view=v,(p,m)=>new Engine(p,m));
-    session.attach((execute,interrupt)=>{
-      run=execute;
-      stop=interrupt;
+    const session=openSession(guide,examples.plugins.service,v=>view=v,(p,m,lost)=>new Engine(p,m,lost));
+    session.attach(given=>{
+      agent=given;
+      run=message=>given.offer(message)();
+      stop=given.interrupt;
       return {columns:36,begin(){},close(){},write(text){output.push(text)}};
     });
     assert.match(output.join("\\n"),/hour\\.\\nNobody/);
@@ -399,8 +466,12 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(text(pushed),/███░░░░░ Loading 37%/);
     assert.match(pushed.ansi(),/Loading 37%/);
     pushed.commit();
+    assert.equal(agent.offer("Change the page"),undefined,"a message waits for the model to load");
+    assert.ok(agent.offer("/help"),"a manual command never waits for Qwen");
     await activate("Stop Qwen");
     await loading;
+    assert.ok(agent.offer("Change the page"));
+    assert.equal(agent.interrupt(),false,"nothing is left to stop");
     assert.ok(workers[0].stopped);
     await until("Interrupted");
     await activate("WebKit window");
@@ -452,7 +523,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
     await activate("Stop Qwen");
-    await assert.rejects(pending,/Interrupted/);
+    await pending;
+    assert.equal(output.at(-1),"Interrupted");
     assert.ok(old.stopped);
     assert.equal(view.draft,undefined);
     assert.equal(view.previous,undefined);
@@ -470,7 +542,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(workers[2].request.model,choice.id);
     old.done("<html>stale</html>");
     stop();
-    await assert.rejects(follow,/Interrupted/);
+    await follow;
+    assert.equal(output.at(-1),"Interrupted");
     assert.equal(view.source,first);
     const idle=text(await until("100 tokens"));
     assert.doesNotMatch(idle,/✓ Edit/);
@@ -495,7 +568,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // interruption and from readiness.
     const broken=run("Change the page");
     workers.at(-1).send({type:"error",message:"GPU device lost"});
-    await assert.rejects(broken,/GPU device lost/);
+    await broken;
+    assert.deepEqual(output.slice(-2),["GPU device lost","Send a message to retry, or choose another model."],"one way forward");
     assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
     assert.doesNotMatch(text(await draw()),/Interrupted|Ready/);
     assert.equal(view.loaded,false);
@@ -550,7 +624,18 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(final.request.user,/The ticket link is broken/);
     assert.equal(view.source,first);
     stop();
-    await assert.rejects(followup,/Interrupted/);
+    await followup;
+    assert.equal(output.at(-1),"Interrupted");
+    // A worker that fails between requests has no request to reject. The
+    // model it held is gone, and the terminal says so.
+    const loadedAgain=session.load(choice);
+    workers.at(-1).send({type:"ready"});
+    await loadedAgain;
+    assert.equal(view.loaded,true);
+    workers.at(-1).send({type:"error",message:"Qwen lost its GPU device."});
+    assert.ok(workers.at(-1).stopped);
+    assert.deepEqual(output.slice(-2),["Qwen lost its GPU device.","Send a message to retry, or choose another model."]);
+    assert.equal(view.loaded,false);
     session.close();
   `);
 });
@@ -561,10 +646,12 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
     const { route, Service } = await import("./examples/plugins/service/app.mjs");
+    const { savedProject } = await import("./examples/plugins/service/projects.mjs");
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen, "qwen");
     const files=examples.plugins.service;
     const original=files["index.html"];
+    const boxOffice=savedProject(files["project.json"]);
     const repaired=original.replace('/book','./tickets?seat=4#pay');
     let proposed, view, run, actions;
     // While hold is set, an edit waits for Stop, as a worker generating one
@@ -620,7 +707,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(strFromU8(brokenZip["plugins/service/index.html"]),original);
     session.navigate("/book");
     assert.equal(view.page.status,404);
-    session.attach(execute=>{
+    session.attach(agent=>{
+      const execute=message=>agent.offer(message)();
       run=(message,...tools)=>{
         const plan=tools.includes("EDIT") ? ${changePlan} : ${readPlan};
         actions=[plan,...tools,"CHAT"];
@@ -636,7 +724,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
       assert.equal(await guide.activate(link.url),null);
       return link;
     };
-    const monitored = new Service(original,"");
+    const monitored = new Service(boxOffice,original,"");
     const priorResults=monitored.results;
     assert.match(monitored.control("results"),/FAIL  Ticket link/);
     assert.equal(priorResults,monitored.results);
@@ -775,7 +863,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const stopped=run("Change the page","EDIT");
     await until("Editing");
     session.interrupt();
-    await assert.rejects(stopped,/Interrupted/);
+    await stopped;
+    assert.equal(output.at(-1),"Interrupted");
     hold=false;
     assert.deepEqual(traced(await until("Edit interrupted")),[],"an interrupted call returns no evidence");
     await called("TEST","tests");
@@ -804,10 +893,11 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.deepEqual(traced(reset),[],"a reset workspace carries no call");
     fresh.close();
 
-    const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');
+    const decoy=new Service(boxOffice,original.replace('<a ', '<a data-href="/tickets" '),'');
     assert.equal(decoy.get("/health").status,503);
-    assert.equal(decoy.get(decoy.app.href).status,404);
-    const nav=new Service(repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
+    assert.equal(decoy.get("/book").status,404);
+    assert.ok(decoy.results.some(test=>test.name==="Ticket link opens the box office"&&!test.passed));
+    const nav=new Service(boxOffice,repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
     assert.equal(nav.get("/health").status,200);
     assert.ok(nav.results.every(test=>test.passed));
 
@@ -834,5 +924,106 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.doesNotMatch(text(await draw()), /Grep/);
     guide.apply(examples.recipes.session, 0);
     assert.doesNotMatch(text(await until("Opus")), /Qwen|Grep/);
+  `);
+});
+
+test("a chosen project keeps its brief, checks and art through Qwen's edit, undo, restart and the downloaded kit", () => {
+  return probeGuide(`
+    import { tsImport } from "tsx/esm/api";
+    import { spawn } from "node:child_process";
+    import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+    import { once } from "node:events";
+    import { tmpdir } from "node:os";
+    import { join } from "node:path";
+    import { createInterface } from "node:readline";
+    const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { projects, starter } = await import("./examples/plugins/service/projects.mjs");
+    const { Service } = await import("./examples/plugins/service/app.mjs");
+    const { solved } = await import("./test/helpers/solved-projects.mjs");
+    const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
+    for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
+    guide.apply(examples.recipes.qwen,"qwen");
+    const shipped=examples.plugins.service;
+    const action=async(label)=>{
+      const frame=await until(label);
+      const link=frame.lines.flat().find(c=>c.link?.label.includes(label))?.link;
+      assert.ok(link,"Expected action "+label+" on "+text(frame));
+      assert.equal(await guide.activate(link.url),null);
+    };
+    assert.deepEqual(Object.keys(solved).sort(),projects.map(p=>p.id).sort(),"every project has a solved page");
+    for (const project of projects) {
+      const checks=new Service(project,project.home,project.styles).app.checks.map(check=>check.name);
+      const files={...shipped,...starter(project)};
+      const answers=[${changePlan},"EDIT","CHAT"];
+      const asked=[];
+      let view, agent;
+      const output=[];
+      const session=openSession(guide,files,next=>view=next,()=>({
+        ready:true, stop(){}, async load(){},
+        async infer(request) {
+          asked.push(request.user);
+          const content=request.grammar ? answers.shift() : request.document ? solved[project.id] : "Done.";
+          assert.ok(content,"unexpected inference");
+          return {type:"done",content,input:10,output:5};
+        },
+      }));
+      session.attach(given=>{
+        agent=given;
+        return {columns:96,begin(draft){output.push("❯ "+draft)},close(){},write(line){output.push(line)}};
+      });
+      assert.ok(output.includes("INBOX · "+project.title),output.join("\\n"));
+      assert.ok(output.includes("❯ "+project.request),"the project's request waits at the prompt");
+      assert.equal(view.source,project.home);
+      await until(/Tests · [0-9]+ pass · [1-9][0-9]* fail/);
+
+      await session.load(qwenModels[0]);
+      await agent.offer(project.request)();
+      assert.equal(view.source,solved[project.id],output.join("\\n"));
+      assert.ok(asked.some(user=>user.includes("Project brief: "+project.brief)),"Qwen works from the chosen brief");
+      const saved=output.find(line=>line.includes("Saved index.html"));
+      for (const name of checks) assert.ok(saved.includes("PASS  "+name),name+" in "+saved);
+      assert.doesNotMatch(saved,/FAIL/);
+      await until(/Tests · [0-9]+ pass · 0 fail/);
+
+      await action("Undo index.html");
+      assert.equal(view.source,project.home);
+      assert.match(output.at(-1),/^Restored index.html/);
+      assert.ok(checks.some(name=>output.at(-1).includes("FAIL  "+name)),output.at(-1));
+      await action("Server running");
+      await action("Restart");
+      assert.equal(output.at(-1),new Service(project,project.home,project.styles).app.logs.join("\\n"));
+      await action("Tests ·");
+      await action("Run tests");
+      for (const name of checks) assert.match(output.at(-1),new RegExp("(PASS|FAIL)  "+name));
+
+      const kit=unzipSync(new Uint8Array(guide.download().bytes));
+      assert.equal(strFromU8(kit["plugins/service/project.json"]),starter(project)["project.json"]);
+      assert.equal(strFromU8(kit["plugins/service/poster.css"]),project.styles);
+      assert.equal(strFromU8(kit["plugins/service/index.html"]),view.source);
+      session.close();
+
+      // The unzipped kit judges its page by the same project's checks.
+      const cwd=mkdtempSync(join(tmpdir(),"ccb-project-"));
+      const prefix="plugins/service/";
+      for (const [path, bytes] of Object.entries(kit))
+        if (path.startsWith(prefix)) writeFileSync(join(cwd,path.slice(prefix.length)),bytes);
+      const child=spawn(process.execPath,["serve.mjs"],{cwd,stdio:["ignore","pipe","inherit"]});
+      const closed=once(child,"close");
+      try {
+        // The supervisor prints its whole report in one write once it is
+        // up. Stopping it then ends its output, and so this read.
+        const output=[];
+        for await (const line of createInterface({input:child.stdout})) {
+          output.push(line);
+          if (/^(PASS|FAIL)  /.test(line)) child.kill();
+        }
+        const report=output.filter(line=>/^(PASS|FAIL)  /.test(line)).join("\\n");
+        assert.equal(report,new Service(project,view.source,project.styles).report(),output.join("\\n"));
+      } finally {
+        child.kill();
+        await closed;
+        rmSync(cwd,{recursive:true,force:true});
+      }
+    }
   `);
 });

@@ -21,13 +21,33 @@ private struct Inset {
     }
 }
 
-private struct Viewer: Hashable {
+// [LAW:parse-dont-validate] Where the host placed the panel: over one viewer's
+// cells, or hidden, for the reason the host gives.
+private enum Placement {
+    case inset(Inset)
+    case hidden(String)
+
+    init(_ layout: WindowLayout) throws {
+        if let inset = try Inset(layout) {
+            self = .inset(inset)
+        } else if let reason = layout.reason, !reason.isEmpty {
+            self = .hidden(reason)
+        } else { throw LocationFailure("A hidden placement names no reason") }
+    }
+
+    var viewer: Viewer? {
+        if case let .inset(inset) = self { return inset.viewer }
+        return nil
+    }
+}
+
+struct Viewer: Hashable {
     let pid: Int32
     let tty: String
 
     init(pid: Int?, tty: String?) throws {
         guard let tty, tty.hasPrefix("/dev/"), let pid, let pid = Int32(exactly: pid), pid > 1 else {
-            throw LocationFailure("Invalid attaching tty or pid")
+            throw LocationFailure("Invalid client tty or pid")
         }
         self.tty = tty
         self.pid = pid
@@ -38,36 +58,36 @@ private struct Viewer: Hashable {
 // native benchmark supplies a real window with a known grid at this edge.
 protocol TerminalObservationSource: AnyObject {
     func start(onClientExit: @escaping () -> Void)
+    // Asks for a read of the screen's marked rows begun after this ask.
+    func readRows(_ seq: Int)
 }
-typealias ObserveTerminal = (pid_t, String, @escaping (TerminalObservation) -> Void) throws -> TerminalObservationSource
+typealias ObserveTerminal = (pid_t, String, RowReading, @escaping (TerminalObservation) -> Void) throws
+    -> TerminalObservationSource
 
-private final class WatchedViewer {
-    var observer: TerminalObservationSource?
-    var observation: TerminalObservation = .locating
-    var announced: WindowAvailability?
-}
 
-final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-    private let panel: NSPanel
-    private lazy var stacking = PanelStacking(panel, fit: fit) { [weak self] in self?.state($0) }
+final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler, DisplayClaimant {
+    private let surface: BarSurface
     private let page: URL?
-    private(set) var web: WKWebView?
-    private let observeTerminal: ObserveTerminal
+    // [LAW:one-source-of-truth] The window says which document fills it.
+    var web: WKWebView? { surface.document(for: self) }
+    // [LAW:one-source-of-truth] What the display's observers see of each
+    // client, shared by every placement of one display.
+    private let observers: ClientObservers
     private var lock: Int32 = -1
-    private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
     private let presence: (PanelPresence) -> Void
     private var presented: () -> Void = {}
     private lazy var fit = PanelFit { [weak self] value, fitted in
         self?.deliver(.metrics(value), then: fitted)
     }
-    private var viewers = [Viewer: WatchedViewer]()
-    private var placement: Inset?
+    private var placement = Placement.hidden("The host has placed no statusline yet")
     private var loaded = false
     private var revision = 0
     private var lastState: (WindowPanelStateState, String)?
     init(page: URL, lockPath: String, configuration: WKWebViewConfiguration = WKWebViewConfiguration(),
          observeTerminal: @escaping ObserveTerminal = WindowObserver.observe) throws {
-        self.observeTerminal = observeTerminal
+        observers = ClientObservers(observeTerminal: observeTerminal,
+                                    availability: { writeWindow(.availability($0)) },
+                                    printed: { writeWindow(.printedMarks($0)) })
         self.page = page.standardizedFileURL
         guard FileManager.default.isReadableFile(atPath: page.path) else {
             throw LocationFailure("Missing bundled window page at \(page.path)")
@@ -78,9 +98,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         guard lock >= 0 else { throw LocationFailure("Cannot own session window: \(String(cString: strerror(errno)))") }
         configuration.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: .zero, configuration: configuration)
-        self.web = web
-        panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                         backing: .buffered, defer: false)
+        surface = PanelWindow(page: web)
         // [LAW:types-are-the-program] The standalone page draws every frame.
         // Only the latest return can still be waiting for its first picture.
         enum FirstFrame { case awaited(() -> Void), presented }
@@ -105,7 +123,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             }
         }
         super.init()
-        preparePanel()
+        observers.changed = { [weak self] viewer in self?.changed(viewer) }
         web.navigationDelegate = self
         configuration.userContentController.add(self, name: "panel")
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -113,46 +131,19 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     // A placement can follow its terminal for its whole life without ever
-    // needing a document. A returning placement installs its own content.
-    init(observeTerminal: @escaping ObserveTerminal,
-         availability: @escaping (WindowAvailability) -> Void, presence: @escaping (PanelPresence) -> Void,
-         metrics: @escaping PanelFit.Send) {
+    // needing a document. A returning placement's document fills the
+    // renderer's one display, which it shares with every other session.
+    init(display: PanelDisplay, observers: ClientObservers,
+         presence: @escaping (PanelPresence) -> Void, metrics: @escaping PanelFit.Send) {
+        surface = display
         self.page = nil
-        self.observeTerminal = observeTerminal
-        self.availability = availability
+        self.observers = observers
         self.presence = presence
-        panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 24), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         super.init()
         fit = PanelFit(metrics)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.ignoresMouseEvents = true
-        preparePanel()
     }
 
-    private func preparePanel() {
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.hasShadow = false
-        panel.animationBehavior = .none
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = web
-    }
-
-    func install(_ configuration: WKWebViewConfiguration) -> WKWebView {
-        let child = WKWebView(frame: NSRect(origin: .zero, size: panel.frame.size), configuration: configuration)
-        web = child
-        panel.contentView = child
-        return child
-    }
-
-    func acceptsInput(_ ready: Bool) { panel.ignoresMouseEvents = !ready }
-
-    func removeDocument() {
-        panel.ignoresMouseEvents = true
-        panel.contentView = nil
-        web = nil
-    }
+    func realign() { align() }
 
     func contentPresented() {
         guard !loaded else { return }
@@ -160,11 +151,16 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         align()
     }
 
+    // The display outlives every placement, so a retiring one only lets go.
     func retire() {
         loaded = false
-        stacking.hide()
-        viewers.removeAll()
-        panel.close()
+        surface.release(self)
+    }
+
+    // A client the display watches saw something new: only the one this
+    // placement covers moves it.
+    func changed(_ viewer: Viewer) {
+        if placement.viewer == viewer { align() }
     }
 
     deinit { if lock >= 0 { Darwin.close(lock) } }
@@ -199,12 +195,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     private func fail(_ reason: String) {
-        panel.orderOut(nil)
+        surface.release(self)
         presence(.unavailable(reason))
         exit(EXIT_FAILURE)
     }
 
-    private func state(_ report: PanelPresence) {
+    func state(_ report: PanelPresence) {
         let message = report.message
         if let lastState, lastState == message { return }
         lastState = message
@@ -213,14 +209,19 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func align() {
         func hide(_ report: PanelPresence) {
-            stacking.hide()
+            surface.release(self)
             state(report)
         }
         guard loaded else { return }
-        guard let inset = placement else { return hide(.hidden("Claude's tmux pane is not on screen")) }
-        switch viewers[inset.viewer]?.observation ?? .locating {
+        let inset: Inset
+        switch placement {
+        case let .hidden(reason): return hide(.hidden(reason))
+        case let .inset(placed): inset = placed
+        }
+        switch observers.observation(inset.viewer) {
         case .locating: hide(.hidden("Locating terminal tab"))
         case let .hidden(reason), let .visible(_, _, .remeasuring(reason)): hide(.hidden(reason))
+        case .visible(_, _, .history): hide(.hidden(scrolledBack))
         case let .unavailable(reason), let .visible(_, _, .unavailable(reason)): hide(.unavailable(reason))
         case let .visible(id, _, .measured(cells)):
             guard let frame = cells.frame(column: inset.column, row: inset.row, width: inset.width, height: inset.height) else {
@@ -231,54 +232,11 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             // NSPanel rounds its origin to whole points. Enclose the grid
             // so a half-point inset never leaves a strip of ANSI showing.
             let native = frame.flipped(within: primary.frame).integral
-            if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             // Placement may move while WebKit fits the first picture.
-            stacking.attach(to: id, area: native.flipped(within: primary.frame), cell: cell) { [weak self] in
-                self?.align()
-            }
+            surface.place(self, frame: native, terminal: id, area: native.flipped(within: primary.frame), cell: cell, fit: fit)
         }
     }
 
-    private func observe(_ requested: [Viewer]) {
-        let current = Set(requested)
-        viewers = viewers.filter { current.contains($0.key) }
-        for viewer in requested where viewers[viewer] == nil {
-            let watched = WatchedViewer()
-            viewers[viewer] = watched
-            do {
-                let observer = try observeTerminal(viewer.pid, viewer.tty) { [weak self, weak watched] value in
-                    guard let self, let watched, self.viewers[viewer] === watched else { return }
-                    self.update(viewer, watched, value)
-                }
-                watched.observer = observer
-                observer.start { [weak watched] in watched?.observer = nil }
-            } catch { update(viewer, watched, .unavailable(error.localizedDescription)) }
-        }
-        align()
-    }
-
-    private func update(_ viewer: Viewer, _ watched: WatchedViewer, _ value: TerminalObservation) {
-        watched.observation = value
-        let state: WindowAvailabilityState
-        var reason: String?
-        var columns: Int?
-        var rows: Int?
-        switch value {
-        case .locating: state = .locating
-        case let .hidden(why): state = .hidden; reason = why
-        case let .unavailable(why): state = .unavailable; reason = why
-        case let .visible(_, _, .measured(cells)): state = .visible; columns = cells.columns; rows = cells.rows
-        case .visible(_, _, .remeasuring): state = .remeasuring
-        case let .visible(_, _, .unavailable(why)): state = .visible; reason = why
-        }
-        let message = WindowAvailability(pid: Int(viewer.pid), tty: viewer.tty, state: state,
-                                         reason: reason, columns: columns, rows: rows)
-        if watched.announced != message {
-            watched.announced = message
-            availability(message)
-        }
-        if placement?.viewer == viewer { align() }
-    }
 
     private func deliver(_ message: WindowWire, then done: @escaping () -> Void = {}) {
         guard let web else { return fail("Standalone panel has no document") }
@@ -296,10 +254,10 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     func receive(_ command: WindowWire) throws {
         switch command {
-        case let .clients(value):
-            try observe(value.clients.map { try Viewer(pid: $0.pid, tty: $0.tty) })
+        case let .readRows(value):
+            observers.readRows(value.seq)
         case let .layout(value):
-            placement = try Inset(value)
+            placement = try Placement(value)
             align()
         case let .frame(frame):
             guard loaded, frame.revision > revision else { throw LocationFailure("Invalid presentation frame") }
