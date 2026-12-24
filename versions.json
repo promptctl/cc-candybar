@@ -4,15 +4,22 @@
     {
       "version": "pr-1283",
       "ref": "refs/pull/1283/merge",
-      "sha": "f8cf74f1c096272da69d9fb2cd01aac2f2da4fb2",
-      "timestamp": "2026-12-24T21:12:09.448Z",
+      "sha": "68a1a1c3d3c4092711a5c3e38b5e03e3e136eb9b",
+      "timestamp": "2026-12-24T21:19:14.217Z",
       "commits": [
         {
-          "sha": "f8cf74f1c096272da69d9fb2cd01aac2f2da4fb2",
+          "sha": "68a1a1c3d3c4092711a5c3e38b5e03e3e136eb9b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T21:10:01Z",
-          "message": "Merge 2370ced192a95b5c84449d1929bfd45c97bdcac3 into 7e9737d7af8d292403b6bf9284c96c99e59b3a51\n"
+          "timestamp": "2026-12-24T21:17:33Z",
+          "message": "Merge 27c22c618405e21df320015bcc08cfaac0315521 into 7e9737d7af8d292403b6bf9284c96c99e59b3a51\n"
+        },
+        {
+          "sha": "27c22c618405e21df320015bcc08cfaac0315521",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T14:17:20-07:00",
+          "message": "test: say which carrier gives each source child the version stamp\n\nAn entry run from source imports the stamp on its command line, and test\nsetup threads it through NODE_OPTIONS to every other child. The renderer\nboot test no longer hands its env over just to carry it.\n"
         },
         {
           "sha": "2370ced192a95b5c84449d1929bfd45c97bdcac3",
