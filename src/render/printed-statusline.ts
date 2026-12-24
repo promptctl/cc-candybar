@@ -4,7 +4,7 @@ import { roleOf } from "../daemon/foundations/sighting-roles.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
-import { MARK_JOINER } from "./mark-joiner.js";
+import { ROW_MARKS } from "./row-marks.js";
 
 // [LAW:types-are-the-program] Where a Claude statusline's rows print: in the
 // tmux pane Claude runs in, or straight onto the terminal Claude's own process
@@ -49,52 +49,69 @@ export function printSite({
 // Whether a site prints rows at all: a refused one does not.
 export const prints = (site: PrintSite): boolean => site.kind !== "refused";
 
-// [LAW:one-source-of-truth] Claude 2.1.332 removes leading zero-width text,
-// reassigns link IDs and can truncate the right edge. Combining grapheme
-// joiners on a printed cluster survive the encoder and tmux without taking
-// a column. Their count marks the row and stays stable for still frames.
-const joiner = MARK_JOINER;
-const poll = joiner.repeat(2),
-  pushed = joiner.repeat(3),
-  end = joiner.repeat(4);
-const onePoll = joiner.repeat(5),
-  onePush = joiner.repeat(6);
+// [LAW:one-source-of-truth] Each edge row carries one mark, which says
+// which edge it is: the first row of a polled answer or a pushed one, the last
+// row of either, or the one row of a single-row answer of either kind.
+const { poll, pushed, end, onePoll, onePush } = ROW_MARKS;
 
 // A blank braille cell is the one visible cell Claude keeps when it trims an
 // empty line, so it stands for a row that prints no text.
-const BLANK = "⠀";
+const BLANK = "\u2800";
 
-// [LAW:one-source-of-truth] Every edge row carries its marker the same way.
-// The marker follows the row's first visible cell, because Claude drops leading
-// zero-width text. A row whose text is all blank has its first cell written as
-// the braille blank, which keeps the row's width and its run styles. Without
-// that, a blank row at the footer's cut would carry no marker and tmux would
-// find no end for the rows.
-function marked(row: Row<string>, selector: string): Row<string> {
-  const runs = [...row.runs];
-  const at = runs.findIndex((run) => /\S/u.test(run.text));
-  if (at >= 0) {
-    const run = runs[at]!;
-    const offset = run.text.search(/\S/u);
-    const cut = offset + graphemes(run.text.slice(offset))[0]!.length;
-    runs[at] = {
+const visible = (cell: string) => /\S/u.test(cell);
+
+// [LAW:one-source-of-truth] Every edge row carries its mark the same way.
+// Claude trims spaces from both ends of a line, so the mark replaces the first
+// space that has a visible cell on either side of it, which keeps the row's
+// width, its link and its cell's style.
+function marked(row: Row<string>, mark: string): Row<string> {
+  const runs = headed(row.runs);
+  const cells = runs.flatMap((run, at) =>
+    graphemes(run.text).map((text) => ({ at, text })),
+  );
+  const first = cells.findIndex((cell) => visible(cell.text));
+  const last = cells.findLastIndex((cell) => visible(cell.text));
+  const slot = cells.findIndex(
+    (cell, i) => i > first && i < last && cell.text === " ",
+  );
+  // [LAW:dataflow-not-control-flow] exception: a row with no space between
+  // two visible cells has no blank to write the mark into, so the mark and a
+  // braille blank after it are cells of their own after the first visible one.
+  // It is the one place a row's width grows.
+  const written = cells.flatMap((cell, i) =>
+    i === slot
+      ? [{ ...cell, text: mark }]
+      : slot < 0 && i === first
+        ? [cell, { ...cell, text: mark + BLANK }]
+        : [cell],
+  );
+  return {
+    ...row,
+    runs: runs.map((run, at) => ({
       ...run,
-      text: run.text.slice(0, cut) + selector + run.text.slice(cut),
-    };
-    return { ...row, runs };
-  }
+      text: written
+        .filter((cell) => cell.at === at)
+        .map((cell) => cell.text)
+        .join(""),
+    })),
+  };
+}
+
+// A row's runs with a visible cell to mark beside. A blank row's first cell is
+// written as the braille blank, which keeps its width and its run styles;
+// without it a blank row at the footer's cut would carry no mark and tmux would
+// find no end for the rows.
+function headed(runs: Row<string>["runs"]): Row<string>["runs"] {
+  if (runs.some((run) => visible(run.text))) return runs;
   const first = runs.findIndex((run) => run.text.length > 0);
   // [LAW:dataflow-not-control-flow] exception: a row with no cell at all has no
-  // head to write into, so the blank is a cell of its own. It is the one place a
-  // row's width grows.
-  if (first < 0) return { ...row, runs: [{ text: BLANK + selector }, ...runs] };
+  // head to write into, so the blank is a cell of its own.
+  if (first < 0) return [{ text: BLANK }, ...runs];
   const run = runs[first]!;
   const head = graphemes(run.text)[0]!;
-  runs[first] = {
-    ...run,
-    text: BLANK + selector + run.text.slice(head.length),
-  };
-  return { ...row, runs };
+  return runs.map((r, at) =>
+    at === first ? { ...r, text: BLANK + run.text.slice(head.length) } : r,
+  );
 }
 
 // Claude trims empty lines. A blank braille cell survives trimming and
@@ -138,24 +155,22 @@ export function markStatusline(
 
 // [LAW:one-source-of-truth] The three lines a reading finds, in the order of a
 // sample's fields: the first row of a polled answer, the first of a pushed
-// one, and the last of either. tmux's search and the screen reader's runs both
-// apply this table, so a pane and a terminal tab answer alike.
+// one, and the last of either. tmux's search and the screen reader's marks
+// both apply this table, so a pane and a terminal tab answer alike.
 const LINES = [
   [poll, onePoll],
   [pushed, onePush],
   [end, onePoll, onePush],
 ] as const;
 
-const line = (marks: readonly string[]) =>
-  "#{C/r:[^" + joiner + "](" + marks.join("|") + ")([^" + joiner + "]|$)}";
+const line = (marks: readonly string[]) => "#{C/r:(" + marks.join("|") + ")}";
 export const PRINTED_ROWS =
   "#{?pane_in_mode,-," + LINES.map(line).join(":") + "}";
 
-// One run of joiners a terminal shows: its grid row from the top, from 0, and
-// how many joiners it holds.
-export interface MarkRun {
+// One mark a terminal shows: its grid row from the top, from 0, and the mark.
+export interface ScreenMark {
   readonly row: number;
-  readonly count: number;
+  readonly mark: string;
 }
 
 export interface PrintedRows {
@@ -189,15 +204,16 @@ export function printedRows(sample: string): PrintedRows | null {
 }
 
 // The rows a terminal's screen shows marked: each line's first row is the
-// topmost run of its marks. A row outside the grid stays as measured, for
-// the placement to refuse.
-export const printedRowsOfRuns = (
-  runs: readonly MarkRun[],
+// topmost of its marks. A row outside the grid stays as measured, for the
+// placement to refuse.
+export const printedRowsOfMarks = (
+  shown: readonly ScreenMark[],
 ): PrintedRows | null =>
   rowsBetween(
     LINES.map((marks) => {
-      const lengths = new Set(marks.map((mark) => mark.length));
-      const rows = runs.filter((r) => lengths.has(r.count)).map((r) => r.row);
+      const rows = shown
+        .filter(({ mark }) => (marks as readonly string[]).includes(mark))
+        .map(({ row }) => row);
       return rows.length ? Math.min(...rows) : null;
     }),
   );

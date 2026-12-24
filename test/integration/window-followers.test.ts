@@ -7,6 +7,7 @@ import {
   runInAction,
 } from "mobx";
 import { clientKey } from "../../src/bar-window/availability";
+import { ROW_MARKS } from "../../src/render/row-marks";
 import {
   panelLayout,
   type Placed,
@@ -615,19 +616,19 @@ describe("a follower of Claude's own terminal", () => {
     }) as const;
   const printed = (
     served: number,
-    runs: ReadonlyArray<{ row: number; count: number }>,
+    marks: ReadonlyArray<{ row: number; mark: string }>,
     from = client,
     failure: string | null = null,
   ) =>
     ({
       kind: "displayPrinted",
       generation: "g",
-      printed: { ...from, runs, served, failure },
+      printed: { ...from, marks, served, failure },
     }) as const;
   // Two poll rows at the screen's rows 27 and 28.
   const footer = [
-    { row: 27, count: 2 },
-    { row: 28, count: 4 },
+    { row: 27, mark: ROW_MARKS.poll },
+    { row: 28, mark: ROW_MARKS.end },
   ];
   // The ask a screen read was last sent to the helper with.
   const lastAsk = (configure: jest.Mock): number => {
@@ -687,8 +688,8 @@ describe("a follower of Claude's own terminal", () => {
     windows.observed(measured(30));
     windows.observed(
       printed(0, [
-        { row: -1, count: 2 },
-        { row: 0, count: 4 },
+        { row: -1, mark: ROW_MARKS.poll },
+        { row: 0, mark: ROW_MARKS.end },
       ]),
     );
     expect(windows.issue(session)).toBe(

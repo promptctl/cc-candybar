@@ -58,36 +58,24 @@ struct ReadGate {
     }
 }
 
-// [LAW:one-source-of-truth] The marks are runs of the joiner the host prints
-// after a row's first visible cell (src/render/printed-statusline.ts). Each
-// run is placed on the row its base glyph is drawn on, from that glyph's own
-// bounds, in the same Accessibility points the grid was measured in. Ranges
-// are UTF-16 offsets from `location`, as Accessibility counts text. nil is a
-// glyph whose bounds Accessibility would not give.
-func markRuns(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> [WindowMarkRun]? {
-    var runs = [WindowMarkRun]()
+// [LAW:one-source-of-truth] The marks are the row marks the host prints in
+// a statusline's edge rows (src/render/printed-statusline.ts). Each is a cell
+// of its own, placed on the row Accessibility draws it on, in the same
+// Accessibility points the grid was measured in. Ranges are UTF-16 offsets
+// from `location`, as Accessibility counts text. nil is a mark whose bounds
+// Accessibility would not give.
+func rowMarks(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> [WindowRowMark]? {
+    var marks = [WindowRowMark]()
     var offset = location
-    var base: CFRange?
-    var open: (first: CFRange, count: Int)?
-    func close() -> Bool {
-        guard let run = open else { return true }
-        open = nil
-        guard let box = bounds(base ?? run.first), box.height > 0 else { return false }
-        let row = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
-        runs.append(WindowMarkRun(row: row, count: run.count))
-        return true
-    }
     for scalar in text.unicodeScalars {
         let range = CFRange(location: offset, length: scalar.utf16.count)
         offset += range.length
-        if scalar == WindowConstants.markJoiner {
-            open = open.map { ($0.first, $0.count + 1) } ?? (range, 1)
-            continue
-        }
-        guard close() else { return nil }
-        base = range
+        guard WindowConstants.rowMarks.unicodeScalars.contains(scalar) else { continue }
+        guard let box = bounds(range), box.height > 0 else { return nil }
+        let row = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
+        marks.append(WindowRowMark(row: row, mark: String(scalar)))
     }
-    return close() ? runs : nil
+    return marks
 }
 
 // The visible text of a terminal's text area, and the offset it starts at.

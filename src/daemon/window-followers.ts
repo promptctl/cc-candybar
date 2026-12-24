@@ -1,7 +1,8 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import {
   printedRows,
-  printedRowsOfRuns,
+  printedRowsOfMarks,
+  type ScreenMark,
 } from "../render/printed-statusline.js";
 import {
   clientKey,
@@ -96,14 +97,14 @@ const UNREAD: Screen = { asked: 0, served: 0, marks: { kind: "unread" } };
 
 // [LAW:parse-dont-validate] A helper's report of one screen read.
 const marksOf = ({
-  runs,
+  marks,
   failure,
 }: {
-  readonly runs: ReadonlyArray<{ row: number; count: number }>;
+  readonly marks: readonly ScreenMark[];
   readonly failure: string | null;
 }): Exclude<ScreenMarks, { kind: "unread" }> =>
   failure === null
-    ? { kind: "read", rows: printedRowsOfRuns(runs) }
+    ? { kind: "read", rows: printedRowsOfMarks(marks) }
     : { kind: "failed", reason: failure };
 
 interface Following {
@@ -332,7 +333,7 @@ export class WindowFollowers {
   private screenRead(
     printed: Extract<DisplayObservation, { kind: "displayPrinted" }>["printed"],
   ): void {
-    const { tty, served, runs } = printed;
+    const { tty, served } = printed;
     const was = this.screen(tty);
     // [LAW:one-source-of-truth] A record's marks are those of the read that
     // served its latest ask. A report from a read begun before that one
@@ -343,7 +344,7 @@ export class WindowFollowers {
     const said =
       marks.kind === "failed"
         ? `failed ${marks.reason}`
-        : rowsSaid(marks.rows, `runs=${JSON.stringify(runs)}`);
+        : rowsSaid(marks.rows, `marks=${JSON.stringify(printed.marks)}`);
     const reader = this.readerOf(tty);
     if (reader === null) return;
     this.notePrinted(reader.session, reader.follower, said);

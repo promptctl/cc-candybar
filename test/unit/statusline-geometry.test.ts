@@ -10,10 +10,11 @@ import { composeBar } from "../../src/render/frame";
 import {
   markStatusline,
   PRINTED_ROWS,
-  printedRowsOfRuns,
+  printedRowsOfMarks,
   printedRows,
   reserveStatusline,
 } from "../../src/render/printed-statusline";
+import { ROW_MARKS } from "../../src/render/row-marks";
 import {
   paneSplitOf,
   splitStatuslineRows,
@@ -136,9 +137,11 @@ describe("statuslineBound", () => {
   });
 });
 
-// The printed lines that carry an edge's invisible marker.
+// The row marks, and the printed lines that carry one.
+const MARKS = Object.values(ROW_MARKS);
+const MARKED = new RegExp(`[${MARKS.join("")}]`, "u");
 const printedEdges = (lines: readonly string[]) =>
-  lines.flatMap((line, i) => (line.includes("\u034f") ? [i] : []));
+  lines.flatMap((line, i) => (MARKED.test(line) ? [i] : []));
 
 // native rows, rows asked for, rows Claude's footer holds: blank rows above,
 // and how many of the frame's own rows follow them.
@@ -286,14 +289,13 @@ test.each([1, 3])(
   },
 );
 
-// The window helper's read of a terminal's screen: every run of joiners on
-// a visible row, by row from 0 and run length.
-const runsOn = (lines: readonly string[]) =>
+// The window helper's read of a terminal's screen: every row mark on a
+// visible row, by row from 0.
+const marksOn = (lines: readonly string[]) =>
   lines.flatMap((line, row) =>
-    [...line.replace(ESCAPES, "").matchAll(/\u034f+/gu)].map(([run]) => ({
-      row,
-      count: run.length,
-    })),
+    [...line.replace(ESCAPES, "")]
+      .filter((cell) => MARKS.includes(cell as (typeof MARKS)[number]))
+      .map((mark) => ({ row, mark })),
   );
 
 // [LAW:one-source-of-truth] A terminal's screen and a tmux pane are read for
@@ -306,10 +308,10 @@ test.each([1, 3])(
       .split("\n");
     const above = ["$ claude", "> fix the build"];
     const screen = [...above, ...lines];
-    expect(printedRowsOfRuns(runsOn(screen))).toEqual(
+    expect(printedRowsOfMarks(marksOn(screen))).toEqual(
       printedRows(sample(screen)),
     );
-    expect(printedRowsOfRuns(runsOn(screen))).toEqual({
+    expect(printedRowsOfMarks(marksOn(screen))).toEqual({
       via: "poll",
       top: above.length,
       rows: count,
@@ -317,7 +319,7 @@ test.each([1, 3])(
     // A screen whose footer was clipped finds no rows, as tmux finds none.
     const clipped = screen.slice(0, -1);
     expect(printedRows(sample(clipped))).toBeNull();
-    expect(printedRowsOfRuns(runsOn(clipped))).toBeNull();
+    expect(printedRowsOfMarks(marksOn(clipped))).toBeNull();
   },
 );
 
@@ -328,12 +330,51 @@ test("a footer Claude clips at the bottom loses its end, and no rows are read", 
   expect(printedRows(sample(lines.slice(0, 2)))).toBeNull();
 });
 
-// Marks are zero-width joiners, so the native statusline keeps every cell's
-// width and every link it had.
+// A mark takes the place of a space between two visible cells, so the native
+// statusline keeps every cell's width and every link it had, and Claude, which
+// trims spaces at either end of a line, keeps the mark.
 test("marking a row with text changes no visible cell or link", () => {
   const frame = linked(3);
   expect(composeBar(frame)).toContain("https://example.org/2");
-  expect(
-    composeBar(markStatusline(frame, "poll")).replaceAll("\u034f", ""),
-  ).toBe(composeBar(frame));
+  const marked = composeBar(markStatusline(frame, "poll"));
+  expect(marked.replace(new RegExp(MARKED, "gu"), " ")).toBe(
+    composeBar(frame),
+  );
+  // Each edge row's mark stands where its first space was.
+  const plain = composeBar(frame).replace(ESCAPES, "").split("\n");
+  marked
+    .replace(ESCAPES, "")
+    .split("\n")
+    .forEach((line, i) =>
+      expect(line.search(MARKED)).toBe(
+        MARKED.test(line) ? plain[i]!.indexOf(" ") : -1,
+      ),
+    );
+});
+
+// [LAW:no-silent-failure] Claude escapes invisible format characters as
+// `<U+XXXX>` text, so a mark is never one: every mark is a Unicode space.
+test("every row mark is a one-column space", () => {
+  for (const mark of MARKS) expect(mark).toMatch(/^\p{Zs}$/u);
+  expect(new Set(MARKS).size).toBe(MARKS.length);
+});
+
+// A row with no space between visible cells gains a cell for its mark, with a
+// blank after it, so Claude's trim of the line's end leaves the mark standing.
+test.each([
+  ["abc", "a", "\u2800bc"],
+  ["a", "a", "\u2800"],
+  ["  a  ", "  a", "\u2800  "],
+])("a row of %j is marked inside its visible cells", (text, before, after) => {
+  const frame = {
+    depth: "none",
+    rows: [{ kind: "bar" as const, runs: [{ text }] }],
+    nextChange: Infinity,
+    motion: "still",
+    pending: [],
+  } as const;
+  const [row] = markStatusline(frame, "poll").rows;
+  expect(row!.runs.map((run) => run.text).join("")).toBe(
+    before + ROW_MARKS.onePoll + after,
+  );
 });

@@ -417,12 +417,12 @@ func checkScreenAsks() {
     expect(served == [1, 3], "The trailing read serves the latest ask")
 }
 
-// The host's marks on a screen: each run of joiners, on the row its base glyph
-// is drawn on, with offsets counted in UTF-16 as Accessibility counts them.
+// The host's marks on a screen: each row mark, on the row Accessibility draws
+// it on, with offsets counted in UTF-16 as Accessibility counts them.
 do {
-    let mark = String(WindowConstants.markJoiner)
+    let marks = WindowConstants.rowMarks.unicodeScalars.map { String($0) }
     let grid = CellGrid(firstCell: CGRect(x: 0, y: 100, width: 10, height: 20), columns: 80, rows: 30)
-    let lines = ["$ claude", "> fix 🛠️", "M" + String(repeating: mark, count: 2) + "odel", "C" + String(repeating: mark, count: 4) + "ost"]
+    let lines = ["$ claude", "> fix 🛠️ now", "M" + marks[0] + "odel", "C" + marks[2] + "ost"]
     let text = lines.joined(separator: "\n")
     // The row a UTF-16 offset is on, from where each line starts.
     var starts = [Int]()
@@ -433,17 +433,17 @@ do {
     }
     let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
     var asked = [Int]()
-    let runs = markRuns(text: text, location: 40, grid: grid) { range in
+    let found = rowMarks(text: text, location: 40, grid: grid) { range in
         asked.append(range.location)
-        return CGRect(x: 0, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
+        return CGRect(x: 10, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
     }
-    expect(runs == [WindowMarkRun(row: 2, count: 2), WindowMarkRun(row: 3, count: 4)],
-           "Each run is found on its glyph's row")
-    expect(asked == [starts[2], starts[3]], "A run is placed by the glyph before it")
-    expect(markRuns(text: text, location: 40, grid: grid) { _ in nil } == nil,
-           "A glyph Accessibility will not place fails the read")
-    expect(markRuns(text: lines[0], location: 0, grid: grid) { _ in nil } == [],
-           "A screen with no marks has no runs")
+    expect(found == [WindowRowMark(row: 2, mark: marks[0]), WindowRowMark(row: 3, mark: marks[2])],
+           "Each mark is found on its own row")
+    expect(asked == [starts[2] + 1, starts[3] + 1], "A mark is placed by its own cell")
+    expect(rowMarks(text: text, location: 40, grid: grid) { _ in nil } == nil,
+           "A mark Accessibility will not place fails the read")
+    expect(rowMarks(text: lines[1], location: 0, grid: grid) { _ in nil } == [],
+           "A screen with no marks has none, though its spaces are blank")
 }
 
 expect(LocalTerminal.terminal.screenRows == .read && LocalTerminal.iTerm.screenRows == .read,
