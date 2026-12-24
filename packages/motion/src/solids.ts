@@ -142,12 +142,13 @@ function sweep<K>(site: Site<K>, gravity: number, seconds: number) {
 
 // [LAW:no-ambient-temporal-coupling] Bound travel to the next possible
 // contact. Rapier alone resolves the load, including friction and spin.
-function interval<K>(
+function predictInterval<K>(
   sites: ReadonlyMap<number, Site<K>>,
   gravity: number,
   seconds: number,
 ) {
   let limit = seconds;
+  let woke = false;
   const bodies = Array.from(sites.values(), (site) =>
     sweep(site, gravity, seconds),
   );
@@ -171,15 +172,19 @@ function interval<K>(
       const pair = a.site.collider.contactCollider(b.site.collider, reach);
       if (!pair) continue;
       const { distance, normal1: n } = pair;
-      // Wake the receiver before the solve. Otherwise a sleeping
-      // neighbor can absorb the impulse like a fixed wall.
+      // A contact can wake a whole chain. Its sleeping estimates are now
+      // stale, even for pairs we already considered. Collect the other
+      // wakes in this pass, but never advance time on those estimates.
       if (distance <= resolution) {
         for (const {
           site: { body, surface },
-        } of [a, b])
-          if (body.isSleeping()) surface.wake();
+        } of [a, b]) {
+          if (!body.isDynamic() || !body.isSleeping()) continue;
+          surface.wake();
+          woke = true;
+        }
       }
-      if (distance < -resolution) continue;
+      if (woke || distance < -resolution) continue;
       if (distance <= 0) {
         // An impulse can launch a previously stationary neighbor into a
         // second collision. Resolve a closing impact before measuring the
@@ -211,7 +216,7 @@ function interval<K>(
       limit = Math.min(limit, (2 * gap) / (v + Math.sqrt(v * v + 4 * g * gap)));
     }
   }
-  return limit;
+  return woke ? undefined : limit;
 }
 
 export class Solids<K> {
@@ -307,7 +312,13 @@ export class Solids<K> {
     const { sites, solver } = this;
     if (sites.size > 1) {
       solver.propagateModifiedBodyPositionsToColliders();
-      seconds = interval(sites, solver.gravity.y, seconds);
+      // Each invalidated prediction leaves strictly fewer sleepers.
+      // Only a prediction for the actual awake set reaches Rapier.
+      let interval;
+      do {
+        interval = predictInterval(sites, solver.gravity.y, seconds);
+      } while (interval === undefined);
+      seconds = interval;
     }
     // [LAW:one-source-of-truth] Rapier 0.21 keeps combined coefficients on
     // existing manifolds after either setter. Reassert the same local pose

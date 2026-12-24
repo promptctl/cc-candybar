@@ -592,6 +592,37 @@ describe("a spring's load reaches a wall within one tick", () => {
     world.push(6000, ["tag"], impulse(0, 0.0004));
     strikes();
   });
+  // The plate is already touching the upper tag when it starts down.
+  // Contact discovery wakes the chain, even if it saw the tail's gap first.
+  test.each([false, true])("a moving plate wakes a chain in time to stop at the wall (reverse layout %s)", (reverse) => {
+    type Rig = Chain | "plate";
+    const world = new Dynamics<Rig>();
+    atTestEnd("the motion solver", () => world.dispose());
+    const tie = (a: Rig, b: Rig) => spring<Rig>({ key: a, at: centre }, { key: b, at: centre },
+      { stiffness: 2, damping: 0.05, length: 0.03 });
+    world.configure(0, resolve([[
+      solid("wall", surface), free("tag"), free("tail"), solid("tag", surface), solid("tail", surface),
+      tie("hook", "tag"), tie("tag", "tail"), solid("plate", surface), hold("plate", { speed: 1 }),
+    ]]));
+    const layout = (floor: number, plateY = 33) => {
+      const parts = {
+        hook: box(0, 0, 20, 20), tag: box(0, 60, 20, 20), tail: box(0, 90, 20, 20),
+        wall: box(-40, floor, 100, 1), plate: box(0, plateY, 20, 1),
+      };
+      return fit<Rig>(reverse ? Object.fromEntries(Object.entries(parts).reverse()) : parts);
+    };
+    world.fit(0, layout(400));
+    const rest = world.sample(6000, "explicit").observation;
+    expect(world.moving).toBe(false);
+    const floor = bottom(rest.pieces, "tail") + 0.05;
+    world.fit(6000, layout(floor));
+    world.fit(6000, layout(floor, 100));
+    const { contacts, pieces } = world.sample(6000 + tick, "explicit").observation;
+    expect(contacts.some(({ a, b, normalImpulse }) =>
+      normalImpulse > 0 && [a.key, b.key].includes("tail") && [a.key, b.key].includes("wall"))).toBe(true);
+    expect(bottom(pieces, "tail")).toBeLessThan(floor + 0.5);
+    expect(Math.abs(pieces.find(p => p.key === "tail")!.velocity[1])).toBeLessThan(0.05);
+  });
 });
 
 // Fixed material follows its layout whatever pulls on it, so a change of
