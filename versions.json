@@ -4,15 +4,22 @@
     {
       "version": "pr-1283",
       "ref": "refs/pull/1283/merge",
-      "sha": "c4781756d2a91e1cd4339878a20afe652ff2bf4d",
-      "timestamp": "2026-12-24T21:02:41.097Z",
+      "sha": "f8cf74f1c096272da69d9fb2cd01aac2f2da4fb2",
+      "timestamp": "2026-12-24T21:12:09.448Z",
       "commits": [
         {
-          "sha": "c4781756d2a91e1cd4339878a20afe652ff2bf4d",
+          "sha": "f8cf74f1c096272da69d9fb2cd01aac2f2da4fb2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T21:00:38Z",
-          "message": "Merge 56515d95ecbf8d828897880770e1305ca72952d0 into 7e9737d7af8d292403b6bf9284c96c99e59b3a51\n"
+          "timestamp": "2026-12-24T21:10:01Z",
+          "message": "Merge 2370ced192a95b5c84449d1929bfd45c97bdcac3 into 7e9737d7af8d292403b6bf9284c96c99e59b3a51\n"
+        },
+        {
+          "sha": "2370ced192a95b5c84449d1929bfd45c97bdcac3",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T14:09:49-07:00",
+          "message": "test: a source run carries its own version stamp and finds its own parse worker\n\nDelete daemon-recording and daemon-named-renderers, which main deleted\nand the rebase kept. A source run imports the version stamp itself, so no\nspawn threads NODE_OPTIONS by hand. The daemon finds its parse worker in\nthe source tree it runs, not beside its entry, so the boot gate links\nnothing. The DEP0205 suppression is marked as the exception it is.\n"
         },
         {
           "sha": "56515d95ecbf8d828897880770e1305ca72952d0",
