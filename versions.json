@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1284",
+      "ref": "refs/pull/1284/merge",
+      "sha": "5d3d213888cce715200148f7b1e4574301a542b6",
+      "timestamp": "2026-12-24T17:32:34.698Z",
+      "commits": [
+        {
+          "sha": "5d3d213888cce715200148f7b1e4574301a542b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:31:03-07:00",
+          "message": "Merge 4765d8e834f8732312181c22bea2338bf681fdc9 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+        },
+        {
+          "sha": "4765d8e834f8732312181c22bea2338bf681fdc9",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:30:44-07:00",
+          "message": "fix(ci): build the native client with cargo-zigbuild 0.25.1\n\nRust 1.101 passes -mfix-cortex-a53-843419 when linking\naarch64-unknown-linux-gnu, and Zig's cc rejects it. cargo-zigbuild\nfilters that flag from 0.25.0 on (rust-cross/cargo-zigbuild#527).\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1283",
       "ref": "refs/pull/1283/merge",
       "sha": "061581266ff2c92e937e24c99c198e32f6016281",
