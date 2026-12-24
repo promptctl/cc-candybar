@@ -58,27 +58,28 @@ struct ReadGate {
     }
 }
 
-// [LAW:one-source-of-truth] The cells of the row marks the host prints in a
-// statusline's edge rows (src/render/printed-statusline.ts), in text order:
-// each mark and each braille blank, on the row Accessibility draws it on, in
-// the same Accessibility points the grid was measured in. The host decides
-// which marks count. A mark is a space, so it is placed by the visible cell
-// the host writes it after; a blank is placed by its own box. Ranges are
-// UTF-16 offsets from `location`, as Accessibility counts text. nil is a cell
-// Accessibility would not place.
+// [LAW:one-source-of-truth] The row marks the host prints in a statusline's
+// edge rows (src/render/printed-statusline.ts), as tmux's search matches them:
+// on each line of the screen's text, the first mark with the braille blank
+// after it on that line, on the row Accessibility draws the mark on, in the
+// same Accessibility points the grid was measured in. Terminal.app and iTerm2
+// end each row of their text with a newline. A mark with no blank after it is
+// prose and is never placed. Ranges are UTF-16 offsets from `location`, as
+// Accessibility counts text. nil is a mark Accessibility would not place.
 func rowMarks(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> [WindowRowMark]? {
+    let isMark = { (scalar: Unicode.Scalar) in WindowConstants.rowMarks.unicodeScalars.contains(scalar) }
+    let isBlank = { (scalar: Unicode.Scalar) in WindowConstants.markBlank.unicodeScalars.contains(scalar) }
+    let width = { (scalars: Substring.UnicodeScalarView.SubSequence) in scalars.reduce(0) { $0 + $1.utf16.count } }
     var marks = [WindowRowMark]()
     var offset = location
-    var before: CFRange?
-    for character in text {
-        let range = CFRange(location: offset, length: character.utf16.count)
-        offset += range.length
-        defer { before = range }
-        guard let scalar = character.unicodeScalars.first, character.unicodeScalars.count == 1,
-              WindowConstants.markCells.unicodeScalars.contains(scalar) else { continue }
-        guard let box = bounds(scalar.properties.isWhitespace ? before ?? range : range), box.height > 0 else { return nil }
+    for line in text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false) {
+        defer { offset += width(line) + 1 }
+        guard let blank = line.lastIndex(where: isBlank),
+              let mark = line[..<blank].firstIndex(where: isMark) else { continue }
+        let range = CFRange(location: offset + width(line[..<mark]), length: line[mark].utf16.count)
+        guard let box = bounds(range), box.height > 0 else { return nil }
         let row = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
-        marks.append(WindowRowMark(row: row, mark: String(scalar)))
+        marks.append(WindowRowMark(row: row, mark: String(line[mark])))
     }
     return marks
 }

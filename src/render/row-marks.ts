@@ -3,8 +3,8 @@
 // with them (window-schema.ts), so it finds on a terminal's screen the marks
 // tmux's search finds in a pane.
 //
-// Each is a Unicode space, blank and one column wide, so it takes the place of
-// a space and the row measures as it did. Claude Code escapes invisible format
+// Each is a Unicode space, blank and one column wide, so it can take the place
+// of a space without widening the row. Claude Code escapes invisible format
 // characters (joiners, variation selectors, zero-width spaces) as `<U+XXXX>`
 // text, and keeps these spaces and the braille blank as themselves.
 export const ROW_MARKS = {

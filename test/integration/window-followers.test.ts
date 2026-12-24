@@ -628,9 +628,7 @@ describe("a follower of Claude's own terminal", () => {
   // Two poll rows at the screen's rows 27 and 28.
   const footer = [
     { row: 27, mark: ROW_MARKS.poll },
-    { row: 27, mark: BLANK },
     { row: 28, mark: ROW_MARKS.end },
-    { row: 28, mark: BLANK },
   ];
   // The ask a screen read was last sent to the helper with.
   const lastAsk = (configure: jest.Mock): number => {
@@ -691,9 +689,7 @@ describe("a follower of Claude's own terminal", () => {
     windows.observed(
       printed(0, [
         { row: -1, mark: ROW_MARKS.poll },
-        { row: -1, mark: BLANK },
         { row: 0, mark: ROW_MARKS.end },
-        { row: 0, mark: BLANK },
       ]),
     );
     expect(windows.issue(session)).toBe(
@@ -732,15 +728,15 @@ describe("a follower of Claude's own terminal", () => {
   });
 
   // [LAW:parse-dont-validate] The helper is generated with the mark table, so
-  // a cell outside it is a helper built from other sources, named as such.
-  test("a cell the helper reports that is no cell of a mark fails the read", () => {
+  // a mark outside it is a helper built from other sources, named as such.
+  test("a mark the helper reports that is not in the table fails the read", () => {
     const { windows } = followers();
     windows.declare(atScreen);
     windows.geometry(session, content);
     windows.observed(measured(30));
-    windows.observed(printed(0, [...footer, { row: 29, mark: "\u2007" }]));
+    windows.observed(printed(0, [...footer, { row: 29, mark: BLANK }]));
     expect(windows.issue(session)).toBe(
-      "the window helper reported U+2007 as a row mark",
+      "the window helper reported U+2800 as a row mark",
     );
   });
 

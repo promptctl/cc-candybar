@@ -18,10 +18,10 @@ const source = { generation: text, attachment: text, session: text } as const;
 // or by the window helper from the terminal's own screen.
 export const STATUSLINE_READS = ["tmux", "screen"] as const;
 // [LAW:one-source-of-truth] Values the Swift helper is generated with.
-// The cells of a row mark a screen shows: each mark, and the braille blank
-// that follows one on its row.
+// The row marks, and the braille blank that follows a mark on its row.
 export const windowConstants = {
-  markCells: [...Object.values(ROW_MARKS), BLANK].join(""),
+  rowMarks: Object.values(ROW_MARKS).join(""),
+  markBlank: BLANK,
 } as const;
 export const windowRecords = {
   Client: {

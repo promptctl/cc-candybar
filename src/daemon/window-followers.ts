@@ -110,14 +110,13 @@ const marksOf = ({
   readonly read: Exclude<ScreenMarks, { kind: "unread" }>;
   readonly said: string;
 } => {
-  const parsed = failure === null ? screenMarksOf(marks) : { failure };
-  if ("failure" in parsed)
-    return {
-      read: { kind: "failed", reason: parsed.failure },
-      said: `failed ${parsed.failure}`,
-    };
-  const rows = printedRowsOfMarks(parsed.marks);
-  const named = parsed.marks.map(({ name, row }) => `${name}@${row}`);
+  const read =
+    failure === null
+      ? screenMarksOf(marks)
+      : ({ kind: "failed", reason: failure } as const);
+  if (read.kind === "failed") return { read, said: `failed ${read.reason}` };
+  const rows = printedRowsOfMarks(read.marks);
+  const named = read.marks.map(({ name, row }) => `${name}@${row}`);
   return {
     read: { kind: "read", rows },
     said: rowsSaid(rows, `marks=${named.join(",")}`),

@@ -71,8 +71,8 @@ const visible = (cell: string) => /\S/u.test(cell);
 // [LAW:one-source-of-truth] Every edge row carries its mark the same way: the
 // mark on the first space after the row's first visible cell, and the braille
 // blank on the last space after it. Claude trims spaces from both ends of a
-// line, and a visible cell on either side keeps the mark; replacing spaces
-// keeps the row's width, its links and its cells' styles.
+// line, and a visible cell on either side keeps the mark; a row with two such
+// spaces keeps its width, its links and its cells' styles.
 function marked(row: Row<string>, mark: string): Row<string> {
   const runs = headed(row.runs);
   const cells = runs.flatMap((run, at) =>
@@ -180,32 +180,41 @@ const line = (names: readonly MarkName[]) =>
 export const PRINTED_ROWS =
   "#{?pane_in_mode,-," + LINES.map(line).join(":") + "}";
 
-// One cell of a mark a terminal shows, in the order of the screen's text: its
-// grid row from the top, from 0, and which mark it is, or the braille blank.
+// One mark a terminal shows with the braille blank after it on its row: its
+// grid row from the top, from 0, and which mark it is.
 export interface ScreenMark {
   readonly row: number;
-  readonly name: MarkName | "blank";
+  readonly name: MarkName;
 }
 
-const NAMES = new Map<string, ScreenMark["name"]>([
-  ...Object.entries(ROW_MARKS).map(
-    ([name, mark]) => [mark, name as MarkName] as const,
-  ),
-  [BLANK, "blank"],
-]);
+const NAMES = new Map<string, MarkName>(
+  Object.entries(ROW_MARKS).map(([name, mark]) => [mark, name as MarkName]),
+);
 
-// [LAW:parse-dont-validate] The cells a window helper reported, named, or why
-// one is not a cell of a mark: the helper is generated with this table, so a
-// cell outside it is a helper built from other sources.
+const codePoints = (text: string) =>
+  [...text]
+    .map(
+      (c) =>
+        "U+" + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0"),
+    )
+    .join(" ");
+
+// [LAW:parse-dont-validate] The marks a window helper reported, named, or why
+// one is not a mark: the helper is generated with this table, so a mark
+// outside it is a helper built from other sources.
 export function screenMarksOf(
   reported: ReadonlyArray<{ readonly row: number; readonly mark: string }>,
-): { readonly marks: readonly ScreenMark[] } | { readonly failure: string } {
+):
+  | { readonly kind: "read"; readonly marks: readonly ScreenMark[] }
+  | { readonly kind: "failed"; readonly reason: string } {
   const unknown = reported.find(({ mark }) => !NAMES.has(mark));
   return unknown
     ? {
-        failure: `the window helper reported ${[...unknown.mark].map((c) => "U+" + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")).join(" ")} as a row mark`,
+        kind: "failed",
+        reason: `the window helper reported ${codePoints(unknown.mark)} as a row mark`,
       }
     : {
+        kind: "read",
         marks: reported.map(({ row, mark }) => ({
           row,
           name: NAMES.get(mark)!,
@@ -243,25 +252,17 @@ export function printedRows(sample: string): PrintedRows | null {
   );
 }
 
-// The rows a terminal's screen shows marked, as tmux's search finds them: a
-// mark counts on a row the braille blank follows it on, and each line's first
-// row is the topmost of its marks. A row outside the grid stays as measured,
-// for the placement to refuse.
+// The rows a terminal's screen shows marked: each line's first row is the
+// topmost of its marks, as tmux's search finds it. A row outside the grid
+// stays as measured, for the placement to refuse.
 export const printedRowsOfMarks = (
   shown: readonly ScreenMark[],
-): PrintedRows | null => {
-  const marked = shown.flatMap(({ row, name }, i) =>
-    name !== "blank" &&
-    shown.slice(i + 1).some((cell) => cell.row === row && cell.name === "blank")
-      ? [{ row, name }]
-      : [],
-  );
-  return rowsBetween(
+): PrintedRows | null =>
+  rowsBetween(
     LINES.map((names) => {
-      const rows = marked
+      const rows = shown
         .filter(({ name }) => names.includes(name))
         .map(({ row }) => row);
       return rows.length ? Math.min(...rows) : null;
     }),
   );
-};

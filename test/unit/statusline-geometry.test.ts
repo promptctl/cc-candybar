@@ -292,19 +292,21 @@ test.each([1, 3])(
   },
 );
 
-// The window helper's read of a terminal's screen: every cell of a mark (each
-// mark and each braille blank) on a visible row, by row from 0, in text order,
-// named as the host names them.
-const CELLS = [...MARKS, BLANK].join("");
+// The window helper's read of a terminal's screen: on each visible row, the
+// first mark with the braille blank after it, by row from 0, named as the host
+// names them.
 const marksOn = (lines: readonly string[]) => {
   const read = screenMarksOf(
-    lines.flatMap((line, row) =>
-      [...line.replace(ESCAPES, "")]
-        .filter((cell) => CELLS.includes(cell))
-        .map((mark) => ({ row, mark })),
-    ),
+    lines.flatMap((line, row) => {
+      const cells = [...line.replace(ESCAPES, "")];
+      const blank = cells.lastIndexOf(BLANK);
+      const mark = cells
+        .slice(0, Math.max(blank, 0))
+        .find((cell) => (MARKS as readonly string[]).includes(cell));
+      return mark ? [{ row, mark }] : [];
+    }),
   );
-  if ("failure" in read) throw new Error(read.failure);
+  if (read.kind === "failed") throw new Error(read.reason);
   return read.marks;
 };
 

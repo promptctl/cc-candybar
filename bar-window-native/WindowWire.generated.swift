@@ -766,7 +766,8 @@ extension WindowEngineReady {
     }
 }
 enum WindowConstants {
-    static let markCells = "\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2800}"
+    static let rowMarks = "\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}"
+    static let markBlank = "\u{2800}"
 }
 enum WindowWire: Codable {
     case layout(WindowLayout)
