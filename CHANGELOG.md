@@ -1,3 +1,9 @@
+## [1.341.0](https://github.com/promptctl/cc-candybar/compare/v1.340.0...v1.341.0) (2026-12-24)
+
+### Features
+
+* **motion:** bend and release loaded controls with Rapier soft bodies ([#1280](https://github.com/promptctl/cc-candybar/issues/1280)) ([9783532](https://github.com/promptctl/cc-candybar/commit/9783532993b9e3fd11de30367031362463b6445d))
+
 ## [1.340.0](https://github.com/promptctl/cc-candybar/compare/v1.339.0...v1.340.0) (2026-12-24)
 
 ### Features
