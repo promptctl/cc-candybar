@@ -569,6 +569,25 @@ describe("a spring's load reaches a wall within one tick", () => {
     expect(later.contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
   });
 
+  test.each(["grip", "spring"])("a free throw reaches a target held by a %s in the first tick", (support) => {
+    const world = new Dynamics<string>();
+    atTestEnd("the motion solver", () => world.dispose());
+    const held = support === "grip" ? grab("target") :
+      spring({ key: "pin", at: centre }, { key: "target", at: centre }, { ...settings, length: 0.03 });
+    world.configure(0, resolve([[
+      free("a"), solid("a", surface), free("target"), solid("target", surface), held,
+    ]]));
+    world.fit(0, fit({ a: box(0, 0, 48), target: box(53, 0, 48), pin: box(53, -30, 48) }));
+    if (support === "grip")
+      world.pick({ key: "target", portion: 0, uv: centre })!.move(0, [0.077, 0.009]);
+    // A 1 m/s approach across 5 mm starts outside the predictive range.
+    world.push(0, ["a"], impulse(0.048 * 0.018, 0));
+    const { contacts, pieces } = world.sample(tick, "explicit").observation;
+    expect(contacts[0]!.time).toBeCloseTo(0.005, 5);
+    expect(contacts[0]!.separation).toBeCloseTo(0, 5);
+    expect(pieces.find(p => p.key === "target")!.velocity[0]).toBeGreaterThan(0);
+  });
+
   test("free flight keeps its impact time beside a suspended body", () => {
     const world = new Dynamics<string>();
     atTestEnd("the motion solver", () => world.dispose());

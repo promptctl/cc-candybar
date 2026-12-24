@@ -131,14 +131,10 @@ function support<K>(
   return n.x * origin.x + n.y * origin.y + extent;
 }
 
-// Rapier determines joint impulses during the solve. A gripped or linked
-// body's initial velocity cannot tell us how far it will travel. Leave it
-// in Rapier's predictive manifold even if both ends start at rest.
-//
-// For unconstrained motion we can date the encounter before solving it.
-// Splitting there preserves rebound timing. Reject speculative impulses on
-// these pairs: in particular a triangle's internal edge can otherwise push
-// a passing control across a gap.
+// Known flight can date an impact even if the other body hangs from a
+// spring. Keep every body in that sweep. Rapier also solves joint loads
+// that arise during a step, including motion from rest. Only those pairs
+// need predictive impulses across a gap during a dated interval.
 const prediction = 0.02; // Rapier's normal contact horizon, 1.6 mm for an 80 mm control.
 const resolution = 5e-7; // f32 travel resolution for a metre-scale world
 
@@ -146,6 +142,7 @@ function flight<K>(site: Site<K>, gravity: number, seconds: number) {
   const { body, surface } = site;
   const dynamic = body.isDynamic();
   const moving = dynamic && !body.isSleeping();
+  const constrained = dynamic && surface.held;
   const v = body.linvel();
   const force = moving ? body.userForce() : { x: 0, y: 0 };
   const ax = moving ? force.x / body.mass() : 0;
@@ -158,7 +155,21 @@ function flight<K>(site: Site<K>, gravity: number, seconds: number) {
   const radius = surface.radius + resolution;
   const rx = radius + seconds * (Math.abs(v.x) + seconds * Math.abs(ax));
   const ry = radius + seconds * (Math.abs(v.y) + seconds * Math.abs(ay));
-  return { site, dynamic, v, ax, ay, spin, extra, x, y, radius, rx, ry };
+  return {
+    site,
+    dynamic,
+    constrained,
+    v,
+    ax,
+    ay,
+    spin,
+    extra,
+    x,
+    y,
+    radius,
+    rx,
+    ry,
+  };
 }
 
 type Flight<K> = ReturnType<typeof flight<K>>;
@@ -236,11 +247,8 @@ function encounter<K>(
     right = -Infinity,
     bottom = -Infinity;
   for (const site of sites.values()) {
-    if (site.surface.held && site.body.isDynamic()) {
-      constrained.add(site.collider.handle);
-      continue;
-    }
     const f = flight(site, gravity, seconds);
+    if (f.constrained) constrained.add(site.collider.handle);
     flights.push(f);
     width += f.rx;
     height += f.ry;
@@ -264,7 +272,12 @@ function encounter<K>(
       const b = flights[j]!;
       if (b[axis] - b[radius] > a[axis] + a[radius]) break;
       if (!a.dynamic && !b.dynamic) continue;
-      limit = arrival(a, b, limit, touching);
+      limit = arrival(
+        a,
+        b,
+        limit,
+        a.constrained || b.constrained ? undefined : touching,
+      );
     }
   }
   // Hooks run inside Rapier's mutable borrow. They can only read the
