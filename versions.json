@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1280",
+      "ref": "refs/pull/1280/merge",
+      "sha": "55f4e44bddcd4273a0c73dfdd2de0aabce0f33c8",
+      "timestamp": "2026-12-24T10:55:47.836Z",
+      "commits": [
+        {
+          "sha": "55f4e44bddcd4273a0c73dfdd2de0aabce0f33c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T03:53:27-07:00",
+          "message": "Merge 4ea86765fe813830b233412347ac2af03a9f5a32 into ea2b8a4703586ce47de03eae31b96b644cb8aa5a\n"
+        },
+        {
+          "sha": "4ea86765fe813830b233412347ac2af03a9f5a32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T03:53:14-07:00",
+          "message": "feat(motion): bend and release loaded controls with Rapier soft bodies\n\nUse the native finite element lattice, clamp its cross sections and project the current ink onto the solved triangles. Measure work from the accepted state and keep the same material through interruption and restore.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ea2b8a4703586ce47de03eae31b96b644cb8aa5a",
