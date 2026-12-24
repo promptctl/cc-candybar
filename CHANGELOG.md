@@ -1,3 +1,9 @@
+## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)
+
+### Bug Fixes
+
+* **ci:** pin the native client's Rust and build it with cargo-zigbuild 0.25.1 ([#1284](https://github.com/promptctl/cc-candybar/issues/1284)) ([2ff838e](https://github.com/promptctl/cc-candybar/commit/2ff838efbd207849670cb3b712c538091d76fc5f)), closes [rust-cross/cargo-zigbuild#527](https://github.com/rust-cross/cargo-zigbuild/issues/527)
+
 ## [1.341.0](https://github.com/promptctl/cc-candybar/compare/v1.340.0...v1.341.0) (2026-12-24)
 
 ### Features
