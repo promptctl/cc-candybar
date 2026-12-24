@@ -1,9 +1,7 @@
 import fs from "node:fs";
 import net from "node:net";
-import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { SOURCE_SCRIPT } from "../../scripts/lib/daemon/process";
-import { REPO } from "../../scripts/lib/repo.cjs";
 import { atTestEnd, testChanges } from "./test-end";
 
 // [LAW:no-ambient-temporal-coupling] Hold the next named child before the
@@ -11,16 +9,8 @@ import { atTestEnd, testChanges } from "./test-end";
 // write or its watch delivery, even on a loaded runner.
 // The entry written at `entry` runs the source once the gate opens, under the
 // source loader: a daemon started from it, or a renderer of such a daemon,
-// which runs with the daemon's own node flags. A daemon run from source finds
-// its parse worker's module and the loader from its entry's directory, so the
-// entry's directory links both as the source's own does.
+// which runs with the daemon's own node flags.
 export async function rendererBootGate(entry: string, socket: string) {
-  const dir = path.dirname(entry);
-  for (const name of ["transcript-parse-worker.ts", "node_modules"])
-    fs.symlinkSync(
-      path.join(name === "node_modules" ? REPO : path.dirname(SOURCE_SCRIPT), name),
-      path.join(dir, name),
-    );
   fs.writeFileSync(
     entry,
     `import { once } from "node:events";

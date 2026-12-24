@@ -10,11 +10,9 @@ test("offline replay refuses a named pipe without waiting for a writer", () => {
     const file = path.join(dir, "recording.jsonl");
     execFileSync("mkfifo", [file], { timeout: 5_000 });
     const [bin, ...args] = sourceCommand("replay", file, "--frames");
-    // Only the package version stamp a source run needs: nothing else of
-    // the worker's environment.
     const result = spawnSync(bin, args, {
       encoding: "utf8",
-      env: { NODE_OPTIONS: process.env.NODE_OPTIONS },
+      env: {},
       timeout: 5_000,
     });
     expect(result.error).toBeUndefined();

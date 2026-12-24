@@ -3,6 +3,7 @@ import fs from "node:fs";
 import net from "node:net";
 import v8 from "node:v8";
 import process from "node:process";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { channel } from "node:diagnostics_channel";
@@ -230,9 +231,17 @@ async function boot(upgrading: boolean): Promise<void> {
       heapCapMb: heapCapMb(host.env),
     }),
     // And the transcript parse runs on a worker thread of its own, off the
-    // host's event loop.
+    // host's event loop. Run from source, the worker's module is found beside
+    // this one in the source tree, wherever the process's entry lies; a
+    // bundle carries the worker's code and reads no path.
     transcriptParser: workerParserPort({
-      script: parseWorkerScript(bundle.entry),
+      script: parseWorkerScript(
+        join(
+          dirname(fileURLToPath(import.meta.url)),
+          "..",
+          "transcript-parse-worker.ts",
+        ),
+      ),
       heapMb: parseWorkerHeapMb(host.env),
     }),
     bundle,

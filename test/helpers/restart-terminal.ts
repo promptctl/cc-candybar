@@ -35,8 +35,7 @@ export function restartTerminal(
   ];
   // Whitelist the remote environment explicitly. The SSH login supplies
   // its own SSH_CONNECTION. Source, private socket and fixture use the
-  // loopback machine's shared filesystem. NODE_OPTIONS carries the version
-  // stamp a run of the source needs, which a build bakes in.
+  // loopback machine's shared filesystem.
   const variables = Object.entries(isolated).filter(
     ([k]) =>
       [
@@ -45,7 +44,6 @@ export function restartTerminal(
         "CLAUDE_CONFIG_DIR",
         "CC_CANDYBAR_SOCKET",
         "CC_CANDYBAR_NAME",
-        "NODE_OPTIONS",
       ].includes(k) || k.startsWith("XDG_"),
   );
   const envArgs = variables.map(([k, v]) => `${k}=${v}`);

@@ -51,18 +51,28 @@ const TSX_LOADER = pathToFileURL(
   createRequire(path.join(REPO, "package.json")).resolve("tsx"),
 ).href;
 
-// [LAW:single-enforcer] The one way source is run: node itself with tsx's
-// loader imported, so the spawned pid IS the process (the daemon, a renderer,
-// a command) and a test's signal reaches the process whose shutdown it tests.
-// The `tsx` CLI is a wrapper that relays a signal to a worker of its own and
-// SIGKILLs that worker if it has not answered within ~60 ms, so a daemon the
-// scheduler is slow to run dies before its shutdown runs.
-// The loader registers its hooks through an API newer Node deprecates, and
-// says so on stderr: a warning about the loader, not the code it runs, and
-// one that would land in every stderr a test reads.
+// The package version stamp, which a build bakes in and source reads at load.
+const VERSION_STAMP = pathToFileURL(
+  path.join(REPO, "scripts", "lib", "version-stamp.cjs"),
+).href;
+
+// [LAW:single-enforcer] The one way a test runs cc-candybar's entry from
+// source: node itself with the version stamp and tsx's loader imported, so a
+// run loads whatever environment it is given, and the spawned pid IS the
+// process (the daemon, a renderer, a command) and a test's signal reaches the
+// process whose shutdown it tests. The `tsx` CLI is a wrapper that relays a
+// signal to a worker of its own and SIGKILLs that worker if it has not
+// answered within ~60 ms, so a daemon the scheduler is slow to run dies before
+// its shutdown runs.
+// [LAW:no-silent-failure] exception: the loader registers its hooks through
+// `module.register()`, which newer Node deprecates (DEP0205) on stderr, a line
+// that would land in every stderr a test reads. A tsx release that registers
+// through `module.registerHooks()` removes the need for this flag.
 export const SOURCE_NODE: readonly [string, ...string[]] = [
   process.execPath,
   "--disable-warning=DEP0205",
+  "--import",
+  VERSION_STAMP,
   "--import",
   TSX_LOADER,
 ];
