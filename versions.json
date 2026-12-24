@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9783532993b9e3fd11de30367031362463b6445d",
-      "timestamp": "2026-12-24T11:12:06.911Z",
+      "sha": "c77ae36cdb8c4410c635454915f019f4ef3cb37e",
+      "timestamp": "2026-12-24T11:18:08.338Z",
       "commits": [
         {
-          "sha": "9783532993b9e3fd11de30367031362463b6445d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T04:09:38-07:00",
-          "message": "feat(motion): bend and release loaded controls with Rapier soft bodies (#1280)\n\n* feat(motion): bend and release loaded controls with Rapier soft bodies\n\nUse the native finite element lattice, clamp its cross sections and project the current ink onto the solved triangles. Measure work from the accepted state and keep the same material through interruption and restore.\n\n* fix(motion): preserve loads through particle drives and clamp handoff\n\nConvert total force and impulse at the soft-body boundary. Detach outgoing clamps before a successor claims their particles. Resolve contacts in their local frames and verify the loaded continuation after restore."
+          "sha": "c77ae36cdb8c4410c635454915f019f4ef3cb37e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-24T11:15:23Z",
+          "message": "chore(release): set `package.json` to 1.341.0\n\n## [1.341.0](https://github.com/promptctl/cc-candybar/compare/v1.340.0...v1.341.0) (2026-12-24)\n\n### Features\n\n* **motion:** bend and release loaded controls with Rapier soft bodies ([#1280](https://github.com/promptctl/cc-candybar/issues/1280)) ([9783532](https://github.com/promptctl/cc-candybar/commit/9783532993b9e3fd11de30367031362463b6445d))\n"
         }
       ]
     },
