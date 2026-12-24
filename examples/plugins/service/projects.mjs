@@ -1,4 +1,4 @@
-import { compile, gameBlock, parseGame, player, styles as arcadeStyles } from "./arcade.mjs";
+import { compile, pageGame, parseGame, player, scoring, styles as arcadeStyles } from "./arcade.mjs";
 import { pathname, route } from "./html.mjs";
 
 /**
@@ -406,28 +406,21 @@ const arcade = {
   pages: {},
   // [LAW:single-enforcer] The game's own rules decide whether it loads. The
   // checks are the project's goal: something to fear and something to earn.
+  // A page whose game doesn't load has no game to check.
   review(page) {
-    const text = page.data[gameBlock];
-    /** @type {import("./arcade.mjs").Game | undefined} */
+    /** @type {import("./arcade.mjs").Game} */
     let game;
-    /** @type {string[]} */
-    const errors = [];
-    if (text === undefined) errors.push("Missing the game's data block");
-    else {
-      try {
-        game = parseGame(text);
-      } catch (error) {
-        errors.push("Game data · " + (error instanceof Error ? error.message : String(error)));
-      }
+    try {
+      game = pageGame(page.scripts);
+    } catch (error) {
+      return { warnings: [], errors: ["Game data · " + (error instanceof Error ? error.message : String(error))], checks: [] };
     }
-    const groups = game?.groups ?? [];
-    const blasts = !!game?.blaster && groups.some((group) => group.contact === "hurt");
     return {
       warnings: [],
-      errors,
+      errors: [],
       checks: [
-        { name: "Something puts the player at risk", passed: groups.some((group) => group.contact === "hurt") },
-        { name: "Player can earn points", passed: blasts || groups.some((group) => group.contact === "point") },
+        { name: "Something puts the player at risk", passed: game.groups.some((group) => group.contact === "hurt") },
+        { name: "Player can earn points", passed: game.groups.some((group) => scoring(game.blaster).includes(group.contact)) },
       ],
     };
   },

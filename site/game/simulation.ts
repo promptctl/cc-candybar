@@ -1,4 +1,5 @@
 import type { Contact, Game, Move } from "../../examples/plugins/service/arcade.mjs";
+import { seedByCodePoint } from "../../src/utils/seed";
 
 // [LAW:effects-at-boundaries] A round is a value and step is a pure function
 // of it and one tick's input. The player owns time, input and drawing, so a
@@ -46,7 +47,6 @@ export interface Input {
   y: number;
   fire: boolean;
 }
-export const idle: Input = { x: 0, y: 0, fire: false };
 
 export interface Round {
   readonly game: Game;
@@ -87,12 +87,13 @@ class Dice {
   }
 }
 
-/** A seed from the game's own lines, so one game always deals the same round. */
-export function seedOf(text: string) {
-  let hash = 2166136261;
-  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
-  return hash >>> 0;
-}
+// FNV-1a's 32-bit offset basis.
+const offsetBasis = 0x811c9dc5;
+/**
+ * A seed from a game's canonical lines, so one game always deals the same
+ * round however its page was written.
+ */
+export const seedOf = (lines: string) => seedByCodePoint(offsetBasis, lines);
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -214,7 +215,8 @@ export function step(round: Round, input: Input): Round {
     if (target >= 0) {
       happenings.push({ kind: "blast", x: actors[target]!.x, y: actors[target]!.y });
       score++;
-      actors = actors.with(target, spawn(game, dice, hero, actors[target]!.group, true));
+      const replaced = spawn(game, dice, hero, actors[target]!.group, true);
+      actors = actors.map((actor, i) => (i === target ? replaced : actor));
     } else if (inside) shots.push(shot);
   }
 

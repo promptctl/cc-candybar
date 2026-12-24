@@ -1,6 +1,6 @@
 import type { Game, Group } from "../../examples/plugins/service/arcade.mjs";
 import {
-  begin, board, idle, seconds, seedOf, step, tickRate,
+  begin, board, seconds, seedOf, step, tickRate,
   type Input, type Point, type Round,
 } from "../../site/game/simulation";
 
@@ -12,6 +12,7 @@ const game = (settings: Setting): Game => ({
 });
 const group = (sprite: Group["sprite"], move: Group["move"], contact: Group["contact"], count: number): Group =>
   ({ sprite, move, contact, count });
+const idle: Input = { x: 0, y: 0, fire: false };
 const towards = (from: Point, to: Point): Input => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;

@@ -1,4 +1,4 @@
-import { compile, edit, gameBlock, parseGame } from "../../examples/plugins/service/arcade.mjs";
+import { compile, edit, pageGame } from "../../examples/plugins/service/arcade.mjs";
 import { readPage } from "../../examples/plugins/service/html.mjs";
 import { projects } from "../../examples/plugins/service/projects.mjs";
 
@@ -14,7 +14,7 @@ const home = (/** @type {string} */ id) => {
 // a new game.
 export const arcadeChange =
   "clear\ntitle Rock Rally\ntheme space\nhero rocket\nblaster on\ngoal score 15\ngroup 1 asteroid fall hurt 4\ngroup 2 star drift point 3";
-const arcadeStarter = parseGame(readPage(home("arcade")).data[gameBlock] ?? "");
+const arcadeStarter = pageGame(readPage(home("arcade")).scripts);
 
 export const solved = {
   "box-office": home("box-office").replace('href="/book"', 'href="/tickets"'),

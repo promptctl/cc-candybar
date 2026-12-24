@@ -1,18 +1,12 @@
-import {
-  compile, contacts, controls, describe, edit, gameBlock, moves, parseGame, sprites, themes,
-  type Game,
-} from "../../examples/plugins/service/arcade.mjs";
+import { compile, describe, edit, pageGame, sprites, type Game } from "../../examples/plugins/service/arcade.mjs";
 import { readPage } from "../../examples/plugins/service/html.mjs";
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import { recordResponse, type Inference, type Outcome, type Session } from "../repair";
-import { editRequest } from "./intent";
+import { endTurn, recordResponse, type Inference, type Outcome, type Session } from "../repair";
+import { answerSettings } from "./grammar";
+import { editRequest, syntax } from "./intent";
 
 /** The game a saved page carries. */
-export function savedGame(html: string): Game {
-  const text = readPage(html).data[gameBlock];
-  if (text === undefined) throw new Error("index.html carries no game data block.");
-  return parseGame(text);
-}
+export const savedGame = (html: string): Game => pageGame(readPage(html).scripts);
 
 // The settings a change removed and added, in the game's canonical order.
 function changes(before: Game, after: Game) {
@@ -27,8 +21,7 @@ function changes(before: Game, after: Game) {
 // [LAW:single-enforcer] Qwen's lines and the visitor's /game lines change the
 // saved game here, as one change: all of them apply to a playable game and
 // the page is saved, or nothing is.
-export function change(session: Pick<Session, "source" | "savePage">, lines: string): Outcome {
-  const game = savedGame(session.source);
+export function change(session: Pick<Session, "savePage">, game: Game, lines: string): Outcome {
   let next: Game;
   try {
     next = edit(game, lines);
@@ -46,27 +39,20 @@ export function change(session: Pick<Session, "source" | "savePage">, lines: str
 // its cost depends on the request and not on how long the session has run.
 export async function play(message: string, session: Session, infer: Inference) {
   const { record, now, signal } = session;
-  const plan = editRequest(message, savedGame(session.source));
-  // A request the game cannot take is answered without asking Qwen, so no
-  // model turn runs.
-  if ("refusal" in plan) {
-    session.output(plan.refusal, "HALT");
-    return "You › " + message + "\n" + plan.refusal;
-  }
-  const { scope, inference } = plan;
   record({ at: now(), kind: "prompt" });
+  const game = savedGame(session.source);
   signal.throwIfAborted();
-  session.output((scope.fresh ? "New game · " : "Change · ") + scope.parts.join(", "), "PLAN");
   const id = session.id + "-1";
   session.output("Edit game", { id, state: "pending", action: "EDIT" });
-  const result = await infer(inference);
+  const result = await infer(editRequest(message, game));
   signal.throwIfAborted();
-  // The lines are Qwen's whole answer, so this response ends the turn.
-  recordResponse(session, id + "-edit", result, { id, name: "Edit" }, "end_turn");
+  // Qwen's answer is its call to Edit, whose result is the turn's last step.
+  recordResponse(session, id + "-edit", result, { kind: "call", id, name: "Edit" });
   const outcome: Outcome = result.truncated
     ? { state: "failed", error: "Qwen ran out of space. Ask for fewer changes at once. The game is unchanged." }
-    : change(session, result.content);
+    : change(session, game, answerSettings(result.content));
   record({ at: now(), kind: "result", ids: [id], failed: outcome.state === "failed" });
+  endTurn(session, id + "-end");
   const text = ["Qwen wrote", result.content, outcome.state === "failed" ? "ERROR " + outcome.error : outcome.result].join("\n");
   session.output(text, { id, action: "EDIT", ...outcome });
   return "You › " + message + "\n" + text;
@@ -77,12 +63,7 @@ export const guide = [
   "Describe a game or one change to it. Qwen answers with game settings, and the game changes only if all of them apply.",
   "/game <settings>  Apply settings yourself, separated by ;",
   "/source           Print the saved page and its settings",
-  "Settings  title · theme · hero · controls · pace 1-5 · lives 1-5 · blaster on|off · goal score N | survive N",
-  "          group N SPRITE MOVE CONTACT COUNT · group N FIELD · remove group N",
-  "Themes    " + Object.keys(themes).join(" "),
-  "Controls  " + controls.join(" "),
-  "Moves     " + moves.join(" "),
-  "Contacts  " + contacts.join(" "),
+  ...syntax,
   "Sprites   " + Object.entries(sprites).map(([name, glyph]) => glyph + " " + name).join("  "),
   "Play      arrows or WASD move · Space fires · P pauses · R restarts",
 ];

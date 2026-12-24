@@ -1,4 +1,4 @@
-import { gameBlock, parseGame, sprites, type Game } from "../../../examples/plugins/service/arcade.mjs";
+import { describe, gameBlock, gameScript, parseGame, player, sprites, type Game } from "../../../examples/plugins/service/arcade.mjs";
 import {
   begin, board, seconds, seedOf, step, tickRate,
   type Happening, type Input, type Point, type Round,
@@ -9,6 +9,11 @@ export interface Frames {
   request(callback: (time: number) => void): number;
   cancel(handle: number): void;
 }
+/** The animation frames of the window this module runs in. */
+export const animationFrames: Frames = {
+  request: (callback) => requestAnimationFrame(callback),
+  cancel: (handle) => cancelAnimationFrame(handle),
+};
 
 // [LAW:effects-at-boundaries] The player owns time, input and drawing; the
 // simulation owns the rules. It draws with elements, never a canvas: a
@@ -45,11 +50,19 @@ function element<K extends keyof HTMLElementTagNameMap>(document: Document, tag:
   return made;
 }
 
-/** Plays the page's game, if it carries one. Returns what stops it. */
+/**
+ * Plays the page's game. A page made to load one, which carries none, says
+ * so where it would show. Returns what stops the game.
+ */
 export function mountGames(document: Document, frames: Frames): () => void {
-  const block = document.querySelector<HTMLScriptElement>(`script[type="text/plain" i]#${gameBlock}`);
-  const stops = (block ? [block] : []).map((found) => mount(found.parentElement!, found.textContent ?? "", frames));
-  return () => stops.forEach((stop) => stop());
+  const block = gameScript([...document.querySelectorAll("script")].map((script) =>
+    ({ id: script.id, type: script.getAttribute("type"), text: script.textContent ?? "", script })));
+  if (block) return mount(block.script.parentElement!, block.text, frames);
+  // [LAW:no-silent-failure] The page waits on a game that isn't there.
+  for (const waiting of document.querySelectorAll(".arcade-loading"))
+    waiting.replaceWith(element(document, "p", "arcade-error",
+      "This page has no game for " + player + " to play: no text/plain script with id " + JSON.stringify(gameBlock) + "."));
+  return () => {};
 }
 
 function mount(root: HTMLElement, text: string, frames: Frames): () => void {
@@ -63,7 +76,7 @@ function mount(root: HTMLElement, text: string, frames: Frames): () => void {
     root.prepend(element(document, "p", "arcade-error", "This game can't load. " + (error instanceof Error ? error.message : String(error))));
     return () => {};
   }
-  const seed = seedOf(text);
+  const seed = seedOf(describe(game));
   const hud = element(document, "div", "arcade-hud");
   const title = element(document, "b", "", game.title);
   const tally = element(document, "span", "arcade-score");

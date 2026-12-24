@@ -952,6 +952,9 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       assert.equal(await guide.activate(link.url),null);
     };
     assert.deepEqual(Object.keys(solved).sort(),projects.map(p=>p.id).sort(),"every project has a solved page");
+    const recorded=[];
+    const record=guide.record.bind(guide);
+    guide.record=events=>{recorded.push(...events);return record(events);};
     for (const project of projects) {
       const checks=new Service(project,{...shipped,...starter(project)}).app.checks.map(check=>check.name);
       const files={...shipped,...starter(project)};
@@ -982,8 +985,20 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       await until(/Tests · [0-9]+ pass · [1-9][0-9]* fail/);
 
       await session.load(qwenModels[0]);
+      recorded.length=0;
       await agent.offer(project.request)();
       assert.equal(view.source,solved[project.id],output.join("\\n"));
+      // The turn reads as Claude Code writes one: it opens with the prompt, a
+      // response calls a tool exactly when it stops for the tool's result,
+      // every call gets its result, and a response that calls none ends it.
+      const responses=recorded.filter(event=>event.kind==="response");
+      assert.equal(recorded[0].kind,"prompt");
+      assert.deepEqual([responses.at(-1).stop,responses.at(-1).calls],["end_turn",[]],project.id);
+      for (const response of responses) assert.equal(response.calls.length>0,response.stop==="tool_use",project.id);
+      for (const call of responses.flatMap(response=>response.calls))
+        assert.ok(recorded.some(event=>event.kind==="result"&&event.ids.includes(call.id)),call.id);
+      if (project.medium==="game")
+        assert.deepEqual(recorded.map(event=>event.kind+(event.stop?" "+event.stop:"")),["prompt","response tool_use","result","response end_turn"]);
       const context={page:"Project brief: "+project.brief,game:"Request: "+project.request}[project.medium];
       assert.ok(asked.some(user=>user.includes(context)),"Qwen works from the chosen project: "+asked.join("\\n---\\n"));
       assert.deepEqual(answers,[],"Qwen was asked every question it answers");
@@ -1004,6 +1019,17 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       await action("Tests ·");
       await action("Run tests");
       for (const name of checks) assert.match(output.at(-1),new RegExp("(PASS|FAIL)  "+name));
+
+      // A visitor's own settings change the game through the same change as
+      // Qwen's, held to every message's limit. A page has no such command.
+      const reply=async(message)=>{await agent.offer(message)();return output.at(-1);};
+      if (project.medium==="game") {
+        assert.match(await reply("/game pace 5; lives 1"),/^- pace 3\\n- lives 3\\n\\+ pace 5\\n\\+ lives 1\\nSaved index.html/);
+        const changed=view.source;
+        assert.equal(await reply("/game pace 9"),'Pace must be a whole number from 1 to 5, not "9". The game is unchanged.');
+        assert.equal(await reply("/game "+"pace 4; ".repeat(80)),"Use at most 600 characters per message.");
+        assert.equal(view.source,changed);
+      } else assert.equal(await reply("/game pace 5"),"Unknown command. Type /help.");
 
       const kit=unzipSync(new Uint8Array(guide.download().bytes));
       assert.equal(strFromU8(kit["plugins/service/project.json"]),starter(project)["project.json"]);

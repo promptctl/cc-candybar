@@ -77,14 +77,17 @@ test("each project's checks judge the saved page, from its starter through parti
     assert.equal(new Service(byId["box-office"], { "index.html": byId["box-office"].home, "poster.css": "" }).get("/tickets").status, 200);
 
     // The Arcade's page carries its game. A game that does not load is a
-    // startup error naming what is wrong, and the player is the Arcade's
-    // route alone.
+    // startup error naming what is wrong, with no game to check, and the
+    // player is the Arcade's route alone.
     const arcade = byId.arcade;
     const broken = judge("arcade", arcade.home.replace("pace 3", "pace 9"));
     assert.equal(broken.state, "failed");
     assert.match(broken.control("logs"), /ERROR Game data · Pace must be a whole number from 1 to 5, not "9"\./);
+    assert.deepEqual(broken.results.map((test) => test.name), ["Server can start", "GET /health returns 200"]);
     const missing = judge("arcade", arcade.home.replace('type="text/plain"', 'type="text/x-game"'));
-    assert.match(missing.control("logs"), /ERROR Missing the game's data block/);
+    assert.match(missing.control("logs"), /ERROR Game data · The page carries no game: no text.plain script with id "game"\./);
+    // A data block's type reads as a browser reads it, trimmed and in any case.
+    assert.equal(judge("arcade", arcade.home.replace('type="text/plain"', 'type=" Text/Plain "')).state, "running");
     const player = new Service(arcade, { ...starter(arcade), "arcade.js": "/* player */" }).get("/arcade.js");
     assert.deepEqual(player, { status: 200, type: "text/javascript", body: "/* player */" });
     assert.equal(judge("hatchery", solved.hatchery).get("/arcade.js").status, 404);
