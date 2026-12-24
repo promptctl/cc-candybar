@@ -2,7 +2,7 @@ import { observable, runInAction } from "mobx";
 import {
   three,
   type Device,
-  type Edit,
+  MotionError,
   type Reading,
   type Recording,
 } from "@promptctl/motion";
@@ -65,7 +65,8 @@ function experiment(
     const input = controls(speed);
     const host = mountHost(kind, stage, device, input.setup, activate);
     const { world } = host;
-    let launch: Edit | undefined;
+    let launched = false;
+    let savedPulses = 0;
     let label: Label = "Launch";
     let tight = false;
     let pulses = 0;
@@ -75,7 +76,7 @@ function experiment(
 
     function status() {
       const action =
-        label === "Redo" ? "Launch undone" : launch ? "Launched" : "Ready";
+        label === "Redo" ? "Launch undone" : launched ? "Launched" : "Ready";
       message.value = `${action} · ${pulses} pulse${pulses === 1 ? "" : "s"} · Gate ${tight ? "closed" : "open"}`;
     }
 
@@ -113,22 +114,24 @@ function experiment(
           tight = !tight;
           host.show(label, tight);
         } else {
-          if (launch && history) {
+          if (history && label !== "Launch") {
             if (label === "Undo") {
-              history.undo(launch);
+              history.undo();
               label = "Redo";
             } else {
-              history.redo(launch);
+              history.redo();
               label = "Undo";
             }
+            [pulses, savedPulses] = [savedPulses, pulses];
           } else {
             // Date the prediction and the real launch at the same instant.
             world.batch(() => {
               predict(true);
-              launch = world.commit(input.launch(frame));
+              world.commit(input.launch(frame));
             });
-            if (history && launch) {
-              history.retain(launch);
+            launched = true;
+            if (history) {
+              savedPulses = pulses;
               label = "Undo";
             }
           }
@@ -139,7 +142,13 @@ function experiment(
         }
         status();
       } catch (error) {
-        report(error);
+        if (
+          error instanceof MotionError &&
+          key === "launch" &&
+          label !== "Launch"
+        ) {
+          message.value = `${label} unavailable · ${error.message}. Restore the layout and speed or start a new run.`;
+        } else report(error);
       }
     }
 
@@ -151,7 +160,7 @@ function experiment(
         if (activity.textContent !== state) activity.textContent = state;
         if (initial) {
           initial = false;
-          if (record.checked) history = world.record({ seconds: 30 });
+          if (record.checked) history = world.record({ limit: 1 });
           predict(false);
         }
       } else if (view.state === "failed" || view.state === "stale") {

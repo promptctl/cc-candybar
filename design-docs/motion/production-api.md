@@ -101,17 +101,9 @@ Use [`transfer`](../../packages/motion/README.md#change-the-load-on-a-moving-con
 
 ## Undo a collision
 
-Build is pinned beside Tests. Release Build with a push. It hits Tests. Later, the operator moves the stop and the host wraps the row. Undoing the release keeps the new layout.
+Release Build with a push and let it collide with Tests. In the [installed example](../../packages/motion/README.md#undo-a-collision), `history.undo()` restores the world just before the last commit, including momentum, time and subscriptions. `history.redo()` restores the state that Undo left. Use an explicit checkpoint for an arbitrary saved instant.
 
-The [installed example](../../packages/motion/README.md#undo-a-collision) exercises a collision beside a moving stop. It supports atomic changes to drives and subscriptions, replay of later pushes and refits, and exact restore against matching geometry. The broader examples below also describe the intended API for continued development, including independent forks.
-
-| Caller intent | Call | Result |
-| --- | --- | --- |
-| Try again from the same instant | `world.restore(before)` | Once the app restores the matching layout, recover the old stop and remaining travel time. |
-| Undo the release now | `history.undo(launch)` | Keep the move and refit. Build stays pinned. Tests never receives the impact. |
-| Put the release back | `history.redo(launch)` | Reinstate the launch at its original time and recompute through the present. |
-
-### One edit, one receipt
+### One atomic edit
 
 ```ts
 type RowKey = "build" | "tests" | "stop"
@@ -121,7 +113,7 @@ function releaseRow(world: World<RowKey>, speed: Reading<number>) {
   world.use(solid("build", surface), solid("tests", surface), solid("stop", surface),
     follow("tests"), hold("stop", { speed }))
   const drive = world.use(hold("build"))
-  const history = world.record({ seconds: 30 })
+  const history = world.record({ limit: 8 })
 
   function launch() {
     return world.commit(
@@ -150,48 +142,15 @@ function failedLaunch(world: World<RowKey>, drive: Installation<RowKey>) {
 }
 ```
 
-The call throws `MotionError`. Even after a partial solver mutation, Build stays pinned and the next step matches an untouched world. No receipt, success notification or partial paint escapes. Only Motion operations participate.
+The call throws `MotionError`. Even after a partial solver mutation, Build stays pinned and the next step matches an untouched world. No success notification or partial paint escapes. Only Motion operations participate.
 
 Resolve new readings and event routes before publishing the drive that uses them. An observer can apply another edit against that complete result. A retired input cannot affect the next edit. The application can update its own Undo stack and perform external actions after a successful return.
 
-### Use the application's Undo stack
+### Rewind a simulation
 
-```ts
-function connectRows(strip: World<RowKey>, panel: World<RowKey>,
-                     store: { speed: number; launched: boolean }) {
-  const speed = observe(() => store.speed)
-  const row = releaseRow(strip, speed)
-  panel.use(hold("stop", { speed }))
+Only successful commits create boundaries. Pulses, drags, animation and refits never create entries. Rewinding discards their later physical effects. Make the host layout and live readings match the saved state before rewinding. Application effects remain with their owner.
 
-  return function launchFromStrip() {
-    const previous = store.launched
-    const launch = row.launch()
-    const dispose = row.history.retain(launch)
-    runInAction(() => { store.launched = true })
-    return {
-      dispose,
-      undo() {
-        row.history.undo(launch)
-        runInAction(() => { store.launched = previous })
-      },
-      redo() {
-        row.history.redo(launch)
-        runInAction(() => { store.launched = true })
-      },
-    }
-  }
-}
-```
-
-The app keeps the returned entry on its Undo or Redo stack. `retain` keeps the launch and the inputs needed to reconstruct it available beyond the 30-second window. Move the cursor only on success. Call `dispose()` when the entry leaves both stacks. Keeping an old entry can extend the recording back to that edit.
-
-`launched` changes a MobX label. The RichJS strip and React panel share a live speed. Undo changes the strip and all its cameras. The panel keeps its independent physical history. Updating both worlds takes two edits. Application writes stay outside those commits.
-
-Undo omits one edit. Redo reinstates it at its original time. Both keep later edits, even those made after Undo. Replay accepted inputs once, in order through the present. Solve collisions afresh. Never reread MobX, rebroadcast a stream or repeat a host action during replay.
-
-**A later input can depend on the release.** Suppose a second strike needs Build to be free. Omitting the launch leaves Build pinned. Undo throws `HistoryConflict` with the second edit in `dependent` and `"build"` in `target`. The current world and history remain intact. The same rule applies when a fragment no longer exists, even if a new body reused its key.
-
-Each accepted input has an edit identity in this recording. A direct push, one stream delivery to this world or a whole drag can be the dependent edit even if the caller never received a receipt. The app can leave the launch alone or, when `dependent` is an edit, explicitly call `history.undo(error.dependent)` before retrying. A live rule change or a layout fit owns no edit, so its `dependent` is `null`. That choice affects only this world.
+Call `row.history.undo()` or `row.history.redo()` after checking `canUndo` or `canRedo`. Update application labels after success. A failed operation leaves the cursor and running world intact. A new commit after Undo replaces the abandoned future. Each independently fitted layout has its own recording.
 
 ### Keep an instant or compare two futures
 
@@ -211,19 +170,19 @@ function compare(world: World<RowKey>) {
 }
 ```
 
-Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. Use saved readings or ordinary values. A fork owns no application history, so its commits return no Undo receipt. The returned observations survive disposal.
+Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. Use saved readings or ordinary values. A fork owns no application history. The returned observations survive disposal.
 
 For exact recovery, keep `const before = world.checkpoint()` and call `world.restore(before)` after the experiment. Restore starts a fresh history at the saved instant. Map the host clock to that instant once. Keep deadlines and the last processed position in the world's own integer time, with 25,000 units per 120 Hz tick. Saving halfway through a 120 ms display gap still allows only 100 ms of catch-up. A fork accounts for that outstanding interval before advancing the full duration requested by its caller. Reuse the checkpoint for another run, then release it with `before.dispose()`. Fork to preserve the original timeline.
 
-Treat a successful restore as opening a saved document. The app restores its matching label state and clears the old Undo and Redo entries for that world. Even retained receipts belong to the old timeline. A refused restore preserves both stacks. Also remove their entries when closing a recording or unmounting its world.
+Treat a successful restore as opening a saved document. The app restores its matching label state and clears the old Undo and Redo entries for that world. A refused restore preserves both stacks. Also remove their entries when closing a recording or unmounting its world.
 
 - **Live state.** Restore requires the original world, matching geometry, live installations and external input values. A mismatch throws `MotionError` without changing the world. A fork can still explore an old layout. Invalidate obsolete presses and camera samples on restore, Undo and Redo. Publish once against current actions. Host revisions and action generations never rewind.
-- **Retention.** Recording is off by default. Receipts identify edits without retaining them. A recording keeps a rolling window on the world's clock. Expired, foreign and discarded receipts throw `MotionError`. Dispose the recording to release it. Explicit checkpoints work independently, even with recording off.
-- **System authors.** Preserve physical identity, accepted relationships, pending work, fractional time and randomness across solver replacement. P05d must compare the next steps after restore with uninterrupted motion, and the outcome of selective Undo with a run that never received the omitted edit.
+- **Retention.** Recording is optional. Bound the number of states with `limit` and serialized Rapier bytes with `maxBytes` (default 8 MiB). Layouts and rules also occupy memory. A commit evicts oldest entries as needed. Dispose the recording when finished. Explicit checkpoints have independent lifetimes.
+- **System authors.** Preserve physical identity, accepted relationships, pending work, fractional time and randomness across solver replacement. Compare continuation from a restored state with uninterrupted motion.
 
 ### Continuing a physical system after restore
 
-Use the grip in [grip.ts](../../packages/motion/src/grip.ts) as a worked example. Each owner contributes to the same [Dynamics snapshot](../../packages/motion/src/dynamics.ts). A new editable relationship goes through [applyEdit](../../packages/motion/src/operations.ts) so live execution, [replay](../../packages/motion/src/history.ts) and [forks](../../packages/motion/src/fork.ts) all validate the target and apply the same operation. Use the world's [physical time](../../packages/motion/src/time.ts) for deadlines. Restoring on a different host clock changes that mapping once.
+Use the grip in [grip.ts](../../packages/motion/src/grip.ts) as a worked example. Each owner contributes to the same [Dynamics snapshot](../../packages/motion/src/dynamics.ts). A new editable relationship goes through [applyEdit](../../packages/motion/src/operations.ts) so live execution and [forks](../../packages/motion/src/fork.ts) all validate the target and apply the same operation. Use the world's [physical time](../../packages/motion/src/time.ts) for deadlines. Restoring on a different host clock changes that mapping once.
 
 1. **Capture what determines the next step.** A pull saves its identity, anchors and joint handle. Rapier saves the joint itself. A moving pin keeps its goal and remaining travel. Contacts keep observations awaiting paint. Retain clock fractions, accepted choices and any evolving random state with their owners.
 2. **Reconnect in the new solver.** Resolve native handles there. Derive geometry and scratch data from the saved material. A key and its original admission identify a sheet, and a cut interval identifies a piece within it. Replay preserves the admission of new material and checks each operation against its original targets.
@@ -449,26 +408,20 @@ type Presentation =
   | { state: "current"; frame: Frame; activity: "running" | "idle" }
   | { state: "stale"; previous: Frame | null; error: MotionError }
   | { state: "failed"; error: MotionError }
-// [LAW:types-are-the-program] Cleaning up a binding, editing it and replaying
-// a committed edit require different capabilities.
-declare const installation: unique symbol, operation: unique symbol, receipt: unique symbol
+declare const installation: unique symbol, operation: unique symbol
 type Installation<K> = Stop & { readonly [installation]: (key: K) => void }
 type Operation<K> = { readonly [operation]: K }
-type Edit = { readonly [receipt]: true }
 declare function replace<K>(group: Installation<K>, ...rules: Rule<NoInfer<K>>[]): Operation<K>
 declare function strike<K extends string>(key: K, at: ControlPoint, push: Impulse): Operation<K>
 interface Editor<K> {
-  commit(first: Operation<K>, ...rest: Operation<K>[]): Edit
+  commit(first: Operation<K>, ...rest: Operation<K>[]): void
 }
 interface Recording {
-  retain(edit: Edit): Stop
-  undo(edit: Edit): void
-  redo(edit: Edit): void
+  readonly canUndo: boolean
+  readonly canRedo: boolean
+  undo(): void
+  redo(): void
   dispose(): void
-}
-declare class HistoryConflict extends MotionError {
-  readonly dependent: Edit | null
-  readonly target: string
 }
 interface Checkpoint<K> {
   fork(): Fork<K>
@@ -482,7 +435,7 @@ interface Fork<K> {
   dispose(): void
 }
 interface World<K> extends Editor<K> {
-  record(options: { seconds: number; onGesture?: (edit: Edit, key: K) => void }): Recording
+  record(options: { limit: number; maxBytes?: number }): Recording
   checkpoint(): Checkpoint<K>
   restore(saved: Checkpoint<K>): void
   impulse(key: K, at: ControlPoint, push: Impulse): void
@@ -561,17 +514,15 @@ declare function expose<K = never>(subject: { key: K; face: Face } | Population,
 
 function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, flow: Air) {
   const pin = world.use(hold("badge"))
-  // @ts-expect-error An installation has a lifetime but is not an edit to retain.
-  world.record({ seconds: 10 }).retain(pin)
   // @ts-expect-error This placement does not belong to this fit.
   world.commit(replace(pin, free("other")))
   // @ts-expect-error A cleanup callback does not identify a rule installation.
   world.commit(replace(() => {}, free("badge")))
   // @ts-expect-error Coordinates cannot supply a physical impulse.
   world.commit(strike("badge", point(0.5, 0.5), point(0.1, 0.2)))
-  // @ts-expect-error A proposed operation has no committed history.
-  world.record({ seconds: 10 }).undo(replace(pin, free("badge")))
-  // @ts-expect-error A receipt is not a saved state.
+  // @ts-expect-error Undo always addresses the latest boundary.
+  world.record({ limit: 8 }).undo(replace(pin, free("badge")))
+  // @ts-expect-error Restoring requires an explicit checkpoint.
   world.restore(world.commit(replace(pin, free("badge"))))
   // @ts-expect-error Missing placement in this host
   world.use(grab("meter"))

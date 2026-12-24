@@ -306,12 +306,15 @@ function sheet<K extends string>(
     generation,
     // [LAW:one-source-of-truth] Each piece keeps the cells on its own side
     // of its cuts, whatever the pixels at the cut say.
-    actionAt({ at: [x], face, piece: [a, b] }) {
+    actionAt({ uv: [u], face, piece: [a, b] }) {
       const cells = carried[face];
       if (!cells) return null;
       const first = Math.max(cells.from, Math.floor(inCells(a, columns)));
       const last = Math.min(cells.to, Math.ceil(inCells(b, columns))) - 1;
-      const column = Math.min(Math.max(Math.floor(x / cw), first), last);
+      const column = Math.min(
+        Math.max(Math.floor(inCells(u, columns)), first),
+        last,
+      );
       return actions.get(cells.row)?.get(left + column) ?? null;
     },
   };

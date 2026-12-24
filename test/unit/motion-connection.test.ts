@@ -268,15 +268,13 @@ test("an owner's stiffness change under load acts from that instant and keeps th
   expect(l!.centre).not.toEqual(r!.centre);
 });
 
-test("a spring with both ends on one rigid piece is kept but exerts no net load", () => {
+test("a spring with both ends on one rigid piece exerts no net load", () => {
   const internal = spring<Key>({ key: "vane", at: point(0.1, 0.5) }, { key: "vane", at: point(0.9, 0.5) }, settings);
   const world = rig<Key>(), control = rig<Key>();
   for (const w of [world, control]) w.rules.use(...base);
   world.rules.use(internal);
   for (const w of [world, control]) w.fit(sheets);
   expect(world.sample(200)).toEqual(control.sample(200));
-  const [installed] = [...world.solver.attachments().values()].map(owned => [...owned.values()]);
-  expect(installed!.map(ends => ends.map(end => end.on?.interval))).toEqual([[[0, 1], [0, 1]]]);
 });
 
 test("a caller's later change to its anchors cannot retarget an installed spring", () => {
@@ -305,7 +303,7 @@ test("a refused spring keeps the pointer's grip and the next step", () => {
     const mode = signal("grab");
     world.rules.select(mode, m => (m === "grab" ? [grab("job")] : [missing]));
     world.fit({ job: box(0, 0, 48), sheet: halfSheet });
-    const hand = world.solver.pick({ key: "job", portion: 0, at: [24, 9] })!;
+    const hand = world.solver.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
     hand.move(0, [0.03, 0.02]);
     world.at(4);
     if (propose) mode.set("spring");
@@ -344,8 +342,6 @@ test("a refit that removes material under a point suspends that connection until
   }
   const world = hanging(true), control = hanging(false), gone = hanging(false);
   expect(world.faults).toEqual([]);
-  const ends = () => [...world.solver.attachments().values()].map(owned => [...owned.values()][0]!.map(end => end.on?.interval));
-  expect(ends()).toEqual([[[0, 1], [0, 1]], [[0, 1], undefined]]);
   // Only the left spring holds the half vane now, so it swings down on the right.
   const swinging = vane(world, 3100);
   expect(swinging).toEqual(vane(control, 3100));
@@ -354,7 +350,6 @@ test("a refit that removes material under a point suspends that connection until
 
   for (const w of [world, control, gone]) w.fit(sheets);
   control.rules.use(at80);
-  expect(ends()).toEqual([[[0, 1], [0, 1]], [[0, 1], [0, 1]]]);
   // One joint returns: the suspended spring acts exactly as a fresh one.
   expect(world.sample(3600)).toEqual(control.sample(3600));
   expect(vane(world, 3600)).not.toEqual(vane(gone, 3600));
@@ -431,7 +426,7 @@ test("a spring to a resting pin strikes a wall exactly as a grip does", () => {
     return solver;
   }
   const gripped = world([grab("job")], { job, wall });
-  const hand = gripped.pick({ key: "job", portion: 0, at: [24, 9] })!;
+  const hand = gripped.pick({ key: "job", portion: 0, uv: [0.5, 0.5] })!;
   hand.move(0, [0.05, 0.009]);
 
   const mass = gripped.sample(0).observation.pieces[0]!.mass;

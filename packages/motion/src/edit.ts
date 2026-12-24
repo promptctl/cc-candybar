@@ -1,4 +1,4 @@
-import { MotionError, type Observation, type Stop } from "./contract.js";
+import { MotionError, type Observation } from "./contract.js";
 import type { Installation, Replacement, Rule } from "./rules.js";
 import {
   admit,
@@ -22,20 +22,10 @@ interface Supply<K> {
 }
 
 // [LAW:types-are-the-program] Only the constructors below produce operations.
-// A receipt identifies an accepted edit without holding on to its world.
 const operation = Symbol("physical operation");
-const receipt = Symbol("accepted edit");
 export interface Operation<K> {
   readonly [operation]: Replacement<K> | Strike<K> | Supply<K>;
 }
-export interface Edit {
-  readonly [receipt]: true;
-}
-
-export function identify(): Edit {
-  return { [receipt]: true };
-}
-
 export function replace<K>(
   installation: Installation<K>,
   ...rules: Array<Rule<NoInfer<K>>>
@@ -68,8 +58,6 @@ export function edit<K>(operations: ReadonlyArray<Operation<K>>) {
     const value = item?.[operation];
     if (!value) throw new MotionError("Expected a motion operation");
     if ("installation" in value) changes.push(value);
-    // The same reusable command can supply new matter many times. Replay
-    // uses the admission of this occurrence, never a freshly generated one.
     else if ("flow" in value)
       actions.push({ ...value, admission: Symbol("transfer") });
     else actions.push(value);
@@ -78,24 +66,11 @@ export function edit<K>(operations: ReadonlyArray<Operation<K>>) {
 }
 
 export interface Recording {
-  undo(edit: Edit): void;
-  redo(edit: Edit): void;
-  retain(edit: Edit): Stop;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  undo(): void;
+  redo(): void;
   dispose(): void;
-}
-
-export class HistoryConflict extends MotionError {
-  constructor(
-    /**
-     * The later application edit that needs the original target. Null when
-     * that input was a live rule change or a layout fit, which no edit owns.
-     */
-    readonly dependent: Edit | null,
-    readonly target: string,
-    cause: unknown,
-  ) {
-    super(`Cannot replay the input for ${target}`, { cause });
-  }
 }
 
 export interface Fork<K> {
@@ -124,10 +99,12 @@ export function checkpointHandle<K>(
 }
 
 export interface Editor<K> {
-  commit(first: Operation<K>, ...rest: Array<Operation<K>>): Edit;
+  commit(first: Operation<K>, ...rest: Array<Operation<K>>): void;
   record(options: {
-    seconds: number;
-    onGesture?: (edit: Edit, key: K) => void;
+    /** Maximum number of commit boundaries across both directions. */
+    limit: number;
+    /** Total serialized Rapier bytes retained. Defaults to 8 MiB. */
+    maxBytes?: number;
   }): Recording;
   checkpoint(): Checkpoint<K>;
   restore(checkpoint: Checkpoint<K>): void;

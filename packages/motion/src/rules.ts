@@ -52,12 +52,6 @@ export function sameSettings<K>(a: Spring<K>, b: Spring<K>) {
   );
 }
 
-/** The one definition of equal drives. */
-export function sameDrive(a: Drive | undefined, b: Drive | undefined) {
-  if (a?.kind === "hold" && b?.kind === "hold") return a.speed === b.speed;
-  return a?.kind === b?.kind;
-}
-
 /** The one definition of equal contact surfaces. */
 export function sameSurface(a: Surface | undefined, b: Surface | undefined) {
   return a?.friction === b?.friction && a?.restitution === b?.restitution;
@@ -244,29 +238,6 @@ export interface Claims<K> {
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
-}
-
-// [LAW:one-source-of-truth] The placements whose resolved claim differs:
-// a drive, a surface, a grab or material. These act on the material at the
-// placement. Connections are absent: a spring depends on material only
-// where its ends attach, which the solver reports alike for every route a
-// rule arrives by, and a change to its settings acts on the continuing
-// spring of the same owner and points.
-export function changedPlacements<K>(before: Claims<K>, after: Claims<K>) {
-  const keys = new Set<K>();
-  for (const claims of [before, after]) {
-    for (const key of claims.drives.keys()) keys.add(key);
-    for (const key of claims.solids.keys()) keys.add(key);
-    for (const key of claims.grabs) keys.add(key);
-    for (const key of claims.materials.keys()) keys.add(key);
-  }
-  return Array.from(keys).filter(
-    (key) =>
-      !sameDrive(before.drives.get(key), after.drives.get(key)) ||
-      !sameSurface(before.solids.get(key), after.solids.get(key)) ||
-      before.grabs.has(key) !== after.grabs.has(key) ||
-      !sameMaterial(before.materials.get(key), after.materials.get(key)),
-  );
 }
 
 // A read-only projection and the emitting handle share one stream.

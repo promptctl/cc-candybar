@@ -20,7 +20,6 @@ import {
   contains,
   coordinates,
   cut,
-  materialCoordinates,
   pixelsPerMetre,
   pointPx,
   refit,
@@ -322,8 +321,8 @@ class Portion {
     return this.shape.interval;
   }
 
-  place(at: Vec, size: Vec) {
-    return materialCoordinates(at, size, this.shape);
+  local(uv: Vec, sizePx: Vec) {
+    return coordinates(pointPx(uv, sizePx), sizePx, this.shape.interval);
   }
 
   anchor(uv: Vec, sizePx: Vec) {
@@ -504,10 +503,6 @@ class Portion {
     return this.body.velocityAtPoint(point);
   }
 
-  local(uv: Vec, sizePx: Vec) {
-    return coordinates(pointPx(uv, sizePx), sizePx, this.shape.interval);
-  }
-
   join(other: Portion, data: JointData) {
     return this.solver.createImpulseJoint(data, this.body, other.body, false);
   }
@@ -660,7 +655,6 @@ type Ends<K> = readonly [End<K>, End<K>];
 type Reach<K> =
   | {
       readonly kind: "attached";
-      readonly admission: symbol;
       readonly end: End<K>;
     }
   | { readonly kind: "awaiting" | "missing" };
@@ -671,20 +665,6 @@ interface Planned<K> {
   readonly spring: Spring<K>;
   readonly reach: readonly [Reach<K>, Reach<K>];
 }
-
-/** One end of an installed connection, and the piece it acts on. */
-export interface Attachment<K> {
-  readonly key: K;
-  readonly at: ControlPoint;
-  /** Absent while the end awaits material or its point misses it. */
-  readonly on:
-    | { readonly admission: symbol; readonly interval: Vec }
-    | undefined;
-}
-export type Attachments<K> = ReadonlyMap<
-  Owner,
-  ReadonlyMap<string, readonly [Attachment<K>, Attachment<K>]>
->;
 
 interface SavedLink<K> {
   readonly owner: Owner;
@@ -825,6 +805,7 @@ type Entry<S extends Bounds, P = Portion> =
     });
 
 export interface Snapshot<K, S extends Bounds = Bounds> {
+  readonly byteLength: number;
   readonly open: (now?: number) => Dynamics<K, S>;
 }
 
@@ -902,6 +883,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       pauses,
     } = this;
     return Object.freeze({
+      byteLength: saved.bytes.byteLength,
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
@@ -1026,11 +1008,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const portion = entry.portions.findLast((p) => p.covers(at));
     if (!portion) return { kind: "missing" };
     const local = portion.local(at, entry.sheet.sizePx);
-    // A full transfer keeps the mechanical joint but changes its material.
-    // The admission belongs to this resolution, never to the reusable link.
     return {
       kind: "attached",
-      admission: entry.admission,
       end: { key, portion, local },
     };
   }
@@ -1087,32 +1066,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.links = next;
   }
 
-  /** Where each installed connection's ends lie, from the same resolution
-   * that binds its joint. */
-  attachments(): Attachments<K> {
-    const all = new Map<
-      Owner,
-      Map<string, readonly [Attachment<K>, Attachment<K>]>
-    >();
-    for (const { owner, pair, spring, reach } of this.plan(
-      this.claims.connections,
-    )) {
-      const [a, b] = reach.map((end, i): Attachment<K> => {
-        const { key, at } = spring.ends[i]!;
-        const on =
-          end.kind === "attached"
-            ? {
-                admission: end.admission,
-                interval: [...end.end.portion.interval] as Vec,
-              }
-            : undefined;
-        return { key, at, on };
-      });
-      all.set(owner, (all.get(owner) ?? new Map()).set(pair, [a!, b!]));
-    }
-    return all;
-  }
-
   private relink({ owner, pair, handle, spring, ends }: SavedLink<K>) {
     const [a, b] = ends.map(({ key, portion, local }) => {
       const entry = this.entries.get(key);
@@ -1141,16 +1094,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:parse-dont-validate] A material point already lies on its portion.
   // Asking the portion's coverage again would be a second, rounder answer.
   pick(
-    { key, portion, at }: { key: K; portion: number; at: Vec },
+    { key, portion, uv }: { key: K; portion: number; uv: Vec },
     id?: symbol,
   ): Grip | undefined {
     const target = this.grabbable(key, portion);
     if (!target) return;
     const { body, size } = target;
-    const local = coordinates(at, size, body.interval);
     return body.grips.pick(
-      body.place(at, size),
-      local,
+      uv,
+      body.local(uv, size),
       (now) => this.change(now),
       id,
     );
@@ -1348,24 +1300,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // same material through clipping, retirement, reclaim and solver rebuild.
   identity(key: K, now?: number): symbol | undefined {
     const entry = this.entries.get(key);
-    // A delivery may retire an unrelated body on its way to the first
-    // moving recipient. Both sides of replay observe the same instant.
+    // A coasting control remains reclaimable until its physical deadline.
     if (entry?.status === "retiring") {
       const instant = this.date.at(now ?? this.hostMs);
       if (entry.expires <= instant) return;
     }
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
-  }
-
-  // A replacement can change a different set of placements on replay.
-  // Remember their lifetimes without retaining the solver or its sheets.
-  admissions(now: number): ReadonlyMap<K, symbol> {
-    const result = new Map<K, symbol>();
-    for (const key of this.entries.keys()) {
-      const admission = this.identity(key, now);
-      if (admission) result.set(key, admission);
-    }
-    return result;
   }
 
   // [LAW:one-source-of-truth] The saved material sets the geometry. The
@@ -1581,13 +1521,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const body = support.portions.findLast((p) => p.covers(uv));
     if (!body) throw new MotionError("The impulse missed the fitted material");
     return { body, point: pointPx(uv, support.sheet.sizePx) };
-  }
-
-  intervalAt(key: K, at: ControlPoint | number) {
-    if (typeof at !== "number") return this.hit(key, at).body.interval;
-    const part = this.grabbable(key, at);
-    if (!part) throw new MotionError("Missing grabbable piece");
-    return part.body.interval;
   }
 
   kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {

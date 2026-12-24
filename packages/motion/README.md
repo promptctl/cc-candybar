@@ -6,11 +6,11 @@ From the Candybar checkout, run `pnpm --dir packages/motion pack --pack-destinat
 
 ## Rehearse a release
 
-[Open the live example](https://promptctl.github.io/cc-candybar/main/release.html). Press **Launch**, pulse or drag **Checks**, move **Gate**, then press **Undo** where Launch was. Only the launch is removed. **Redo** puts it back at its original instant. The RichJS strip and React panel share the gate speed through MobX. Each keeps its own layout, inputs and history.
+[Open the live example](https://promptctl.github.io/cc-candybar/main/release.html). Press **Launch**, pulse or drag **Checks**, then press **Undo** to rewind the whole simulation to launch. **Redo** restores the state you left. Return Gate, speed and layout to their saved values before rewinding. The RichJS strip and React panel share the gate speed through MobX. Each keeps its own layout, inputs and history.
 
 **Compare now** forks the same checkpoint twice, launches in one copy and waits in the other. Each line shows the horizontal distance of Checks from its starting position over 250 ms. The numbers are the peaks. The copies are discarded before you interact again. Launch takes a fresh forecast just before impact. Later inputs can change the outcome.
 
-Recording retains the launch and subsequent inputs so you can keep using Undo. **New run** releases that history for one layout. Changing **Record for Undo** restarts both.
+Each layout remembers one launch. **New run** releases that history for one layout. Changing **Record for Undo** restarts both.
 
 The installed archive includes the source. In a browser project with the archive and RichJS installed, run the following and open `/release.html` on the local server.
 
@@ -137,10 +137,10 @@ Read `frame.exchanges` once per sample. Each reshape or transfer reports the por
 
 ## Undo a collision
 
-Give Build the key `job` and its neighbor the key `tests`. Start with Tests on a layout spring. Call `controls` once with a function that adds an entry to your application's Undo stack.
+Give Build the key `job` and its neighbor the key `tests`. Start with Tests on a layout spring. Call `controls` once when the layout is ready.
 
 ```ts
-import { free, grab, hold, impulse, point, replace, solid, strike, type Edit, type World } from "@promptctl/motion";
+import { free, grab, hold, impulse, point, replace, solid, strike, type World } from "@promptctl/motion";
 
 export function pinJob(world: World<string>) {
   const surface = { friction: 0, restitution: 0.3 };
@@ -152,34 +152,12 @@ export function pinJob(world: World<string>) {
   ] as const;
 }
 
-export interface UndoEntry {
-  label: string;
-  undo(): void;
-  redo(): void;
-  dispose(): void;
-}
-
-export function controls(world: World<string>, push: (entry: UndoEntry) => void) {
+export function controls(world: World<string>) {
   const release = pinJob(world);
   world.use(grab("tests"));
-  const history = world.record({
-    seconds: 30,
-    onGesture(edit, key) { save(edit, `Drag ${key}`); },
-  });
-  function save(edit: Edit, label: string) {
-    push({
-      label,
-      undo: () => history.undo(edit),
-      redo: () => history.redo(edit),
-      dispose: history.retain(edit),
-    });
-  }
-  const before = world.checkpoint();
-  save(world.commit(...release), "Launch Build");
-  return {
-    rewind: () => world.restore(before),
-    dispose() { before.dispose(); history.dispose(); },
-  };
+  const history = world.record({ limit: 8 });
+  world.commit(...release);
+  return history;
 }
 
 export function compare(world: World<string>) {
@@ -197,19 +175,11 @@ export function compare(world: World<string>) {
 }
 ```
 
-Undo **Launch Build** after impact. Tests loses the momentum it received from Build. Drag Tests while keeping the launch on your Redo stack. The optional `onGesture` callback receives one `Edit` and the control key after release. Redo **Launch Build** to put the launch back at its original time and see how it affects the drag. Redo keeps edits made after Undo.
+After the impact, call `history.undo()`. Build returns to its pin and Tests loses the transferred momentum. `history.redo()` returns both bodies to the instant you pressed Undo. The next successful commit discards the redo branch. Direct inputs, drags and animation steps produce no history entries. Rewinding drops their effects since the saved boundary. Keep application state in sync after a successful return.
 
-Withdrawing a loaded grip also completes its gesture. The recording window for a drag starts when it ends. The app owns the history cursor and labels. Move the cursor and update app state only after `undo()` or `redo()` succeeds. Here `history.retain(edit)` keeps each entry available beyond the 30-second window. Call the entry's `dispose()` when it leaves both stacks.
+`commit` resolves the final rules, then applies strikes and transfers in order. A refused operation leaves the world and history intact. `batch` only gives commands a common time. Live readings and streams are connected atomically. A changed reading must match its saved value before reconnection.
 
-`commit` resolves the final rules, then applies strikes and transfers in the order you give them. A refused operation leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
-
-To hand off a drive, keep two handles from `world.use`. One can start empty. Use `world.commit(replace(owner), replace(receiver, free("job"), kick("job", arrivals)), hit, hit)`. Both copies of the strike take effect. New readings and streams become active together with the new drive. Undo changes where the next arrival goes. Earlier arrivals retain their accepted targets. A reading that has changed while disconnected must match its saved value before reconnection.
-
-The transaction covers Motion state. Keep reading callbacks free of application actions. After `commit` returns its receipt, update your app's Undo stack and trigger any external effects. Presentation observers can initiate a new edit. A refused edit leaves the existing route, pending frame and active drag in place, even without a recording.
-
-Recording is off by default. Use one recording per live world. Refits, drags, suspension, live readings, selector choices and adding or removing rule groups all preserve history. Motion replays accepted inputs in order and recomputes collisions through the present. Replay never repeats app actions or sends events to other worlds.
-
-A new layout selection, layout retirement or successful checkpoint restore clears even retained edits. Discard this world's entries on those changes and when closing the recording. Using an expired or cleared edit throws `MotionError`. In the example, `rewind()` restores the instant before launch and `dispose()` releases the checkpoint and recording.
+Recording is optional. One recording per world keeps at most `limit` states across both directions, discarding the oldest past states first, then the most distant future states if needed. `maxBytes` limits serialized Rapier state to 8 MiB by default. Saved layouts and rules also occupy memory. If the new snapshot cannot fit, Motion throws `MotionError`. `canUndo` and `canRedo` indicate available entries. The same checks as checkpoint restore still apply. A successful explicit restore, new selection or layout retirement clears the stacks. Call `history.dispose()` to stop recording.
 
 Call `compare(world)` mid-flight to see where Tests would land with and without a push. Each fork owns a solver and uses the layout, readings and grab targets saved at that instant. It has no subscriptions, camera or animation loop. Use the original installation handles with `replace`. For new settings, supply numbers or readings saved in the checkpoint. An unknown reading or a failed operation leaves the fork unchanged.
 
@@ -218,8 +188,6 @@ Call `compare(world)` mid-flight to see where Tests would land with and without 
 You can use `const saved = world.checkpoint()` with recording off. Restore it more than once with `world.restore(saved)`, then call `saved.dispose()` to release it. Motion maps clock readings to the nearest third of a microsecond. Each 120 Hz tick spans exactly 25,000 of those units. A checkpoint keeps the time since the last physical update. Saving between two frames leaves the same 100 ms catch-up limit on that interval. Time spent in storage contributes nothing.
 
 Restore the application's matching geometry and live values first. Keep the original installation handles. A new owner using the same rule is a different installation. Motion restores the physical state while using the host's current ink, order and actions. A mismatch or a checkpoint from another world throws `MotionError` and leaves the live session usable. You can restore a pull while the same pointer still holds its spring. A later press at the same spot is a different grip.
-
-A control that coasts out and returns within its reclaim window keeps its material. If removing an earlier edit would instead create fresh material under that key, replay refuses a later strike aimed at the original piece. The conflict leaves the current layout and action usable.
 
 ## Connect live inputs
 
@@ -294,13 +262,11 @@ export function hangTag(w: Setup<"hook" | "tag">) {
 }
 ```
 
-Each `use` or `select` owns the springs it chooses, so each can be added, removed and undone alone. Within one owner a spring's two points identify it, in either order. Choosing an equal spring again changes nothing, and one group cannot name the same two points twice. Separate owners may join the same two points, and each of their springs acts. A change to a spring's stiffness, damping or length changes only that owner's spring, from that instant. Stiffness and damping accept live readings like other settings. A moving pin carries its end. Any change of load, whether a moved fixed control, a pin starting a trip, a new or retuned spring, a refit or an impulse, wakes every body it reaches along the springs, however long the chain, before the next step. Fixed and pinned material passes no pull on to another branch.
+Each `use` or `select` owns the springs it chooses, so each can be added and removed independently. Within one owner a spring's two points identify it, in either order. Choosing an equal spring again changes nothing, and one group cannot name the same two points twice. Separate owners may join the same two points, and each of their springs acts. A change to a spring's stiffness, damping or length changes only that owner's spring, from that instant. Stiffness and damping accept live readings like other settings. A moving pin carries its end. Any change of load, whether a moved fixed control, a pin starting a trip, a new or retuned spring, a refit or an impulse, wakes every body it reaches along the springs, however long the chain, before the next step. Fixed and pinned material passes no pull on to another branch.
 
 While either control awaits its first fit or coasts after removal, the connection is suspended. A refit that leaves no material under an installed point suspends that connection alone. It acts again once both points are back on material. A new spring whose point misses measured material refuses the change, and the world keeps its previous rules and grips. A full material replacement keeps the connection on the new material.
 
-**Selective Undo and Redo.** Motion compares what each later input did originally with what it would do during replay. A spring that continues through that input in both histories can be retuned, restated or reversed. If either history would install it, move an end or lose its support, the endpoints must agree on the material lifetime and piece. For example, moving an end back to its old point on replacement material is still a new attachment, even if skipping the replacement would leave a spring at that point already. Removing a spring requires no new attachment.
-
-The same check protects a placement whose drive, contact surface, grip permission or material rule changes in either history. Unchanged rules create no dependency. A conflict leaves the run intact and throws `HistoryConflict` with the target key and dependent edit. For a live rule change or layout fit, `dependent` is `null`.
+A checkpoint captures installed connections and their current loads. Undo and Redo restore the complete world, including the spring settings and the material beneath both endpoints. A live setting must match the saved reading before restore.
 
 ## Refit a strip and inspect it at a second scale
 

@@ -34,13 +34,11 @@ export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
 export {
-  HistoryConflict,
   replace,
   strike,
   transfer,
   type Checkpoint,
   type Fork,
-  type Edit,
   type Operation,
   type Recording,
 } from "./edit.js";

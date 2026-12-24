@@ -157,7 +157,7 @@ class Layer<K> {
           this.across.setXY(i, across[0] - from[0], across[1] - from[1]);
           this.pieces[i] = cut.interval;
           this.sources[i] = cut.faces[j]!;
-          this.faces[i] = [a, b, c];
+          this.faces[i] = [from, along, across];
         }
         i++;
       }
@@ -174,13 +174,14 @@ class Layer<K> {
     return depth;
   }
 
-  // The cell and the physical anchor both read this one point.
+  // [LAW:one-source-of-truth] Interpolate on the winning material face.
+  // Both the action and the grip keep that point across display sizes.
   point(i: number, { x, y }: Vector2): MaterialPoint<K> {
     return {
       key: this.key,
       piece: this.pieces[i]!,
       face: this.sources[i]!,
-      at: onFace(this.faces[i]!, [x, y]),
+      uv: onFace(this.faces[i]!, [x, y]),
     };
   }
 

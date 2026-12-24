@@ -14,9 +14,9 @@ export function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec): Vec {
 // [LAW:types-are-the-program] A hit names what won it, not only where it
 // landed. A point on an edge lies on two faces at once. The sheet face and
 // the piece that won say which side of that edge the press belongs to.
-/** Where a press landed on a sheet, in its CSS pixels. */
+/** The winning piece and point in the sheet's material coordinates. */
 export interface Touch {
-  readonly at: Vec;
+  readonly uv: Vec;
   /** The index in the sheet's triangles of the face that won the hit. */
   readonly face: number;
   /** The piece that won the hit, as its interval of the sheet's width. */
@@ -30,17 +30,6 @@ export interface MaterialPoint<K> extends Touch {
 
 export function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
   return [u * w, v * h];
-}
-
-// [LAW:one-source-of-truth] A hit exactly on a projected edge inherits its
-// original coordinate. Dividing the pixel back by the size can move it.
-export function materialCoordinates(at: Vec, size: Vec, shape: Cut): Vec {
-  const axis = (i: 0 | 1) => {
-    for (const face of shape.uv)
-      for (const p of face) if (p[i] * size[i] === at[i]) return p[i];
-    return at[i] / size[i];
-  };
-  return [axis(0), axis(1)];
 }
 
 export interface Bounds {

@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Edit, Observation, Operation, Piece } from "../../packages/motion/src/index";
+import type { DisplayClock, Observation, Operation, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -683,176 +683,84 @@ async function failedGripEdit(device: Device) {
   check(await pull(true) === control, "The failed replacement changed the next frame, pull or release");
 }
 
-async function undoDrag(device: Device) {
-  const root = host();
-  const { world, clock, draw } = row(device, root);
-  const actions: string[] = [];
-  const editing = api.signal(true);
-  world.select(editing, enabled => enabled ? [api.grab("build")] : []);
-  draw([job("build", "Build", actions), job("tests", "Tests", actions)]);
-  const gestures: { edit: Edit; key: string }[] = [];
-  const history = world.record({
-    seconds: 30,
-    onGesture(edit, key) {
-      if (!editing.get()) world.use(api.grab("build"));
-      gestures.push({ edit, key });
-    },
-  });
-
-  const build = () => part(world, "build");
-  const mass = () => part(world, "tests").mass;
-  const start = build(), initial = mass();
-  const hand = await hold(clock, local(root, 25, 12));
-  await hand.move(0, 12);
-  const supply = world.commit(api.transfer("tests", { add: { from: "stock", mass: 0.001 } }));
-  await hand.move(0, 24);
-  await hand.move(0, 36);
-  const lifted = build();
-  check(!gestures.length, "A pull reached the app's Undo stack before release");
-  await hand.release();
-  const [drag] = gestures;
-  check(drag?.key === "build", "Releasing Build did not identify its drag");
-
-  // [LAW:behavior-not-structure] Undo must invalidate a press even
-  // when the same control stays under the pointer.
-  const stale = await hold(clock, local(root, 75, 12));
-  const coast = build(), supplied = mass();
-  check(lifted.centre[1] > start.centre[1] && coast.centre[1] > lifted.centre[1] && supplied > initial,
-    "Expected Build in flight beside the heavier Tests");
-  history.undo(drag.edit);
-  clock.turn(0);
-  await stale.release();
-  check(!actions.length, "The drag or the obsolete press activated a control");
-  check(JSON.stringify(build()) === JSON.stringify(start) && mass() === supplied,
-    "Undo left part of the drag or removed the intervening supply");
-  history.redo(drag.edit);
-  clock.turn(0);
-  check(JSON.stringify(build()) === JSON.stringify(coast) && mass() === supplied,
-    "Redo changed the throw or repeated the supply");
-  history.undo(supply);
-  clock.turn(0);
-  check(JSON.stringify(build()) === JSON.stringify(coast) && mass() === initial,
-    "Undoing the supply interrupted the recorded drag");
-  await click(local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
-  check(gestures.length === 1 && actions.join() === "Build", "Expected one drag and one fresh click");
-  const second = await hold(clock, local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
-  await second.move(10, 0);
-  editing.set(false);
-  await second.release();
-  check(gestures[1]?.key === "build" && gestures.at(-1) === gestures[1],
-    "Withdrawing a loaded grip did not hand off a single edit under the new rules");
-  history.undo(gestures[1].edit);
-  clock.turn(0);
-  check(!editing.get(), "Undoing an interrupted drag rewound its selector");
-  history.dispose();
-  world.dispose();
-  root.remove();
-}
-
-function undoCollision(device: Device) {
-  const updates = api.events<Impulse>();
-  let deliveries = 0;
-  const unsubscribe = updates.listen(() => deliveries++);
-  const build = job("job", "Build"), tests = job("tests", "Tests"), stop = job("stop", "Pause");
-  const compact = [build, tests, stop], expanded = [build, tests, job("review", "Review"), stop];
-  function mount() {
+async function resizeBeforePull(device: Device) {
+  async function pull(resize: boolean) {
     const root = host();
     const { world, clock, draw } = row(device, root);
-    const release = caller.pinJob(world);
-    const drive = world.use(api.hold("stop", { speed: 0.2 }));
-    world.use(api.kick("tests", updates), api.solid("stop", { friction: 0, restitution: 0.3 }));
-    draw(compact);
-    draw(expanded);
-    return { root, world, clock, draw, drive, release };
-  }
-
-  // [LAW:behavior-not-structure] The second fit never receives the launch.
-  // Both receive the same returning stop and push perpendicular to the impact.
-  const recorded = mount(), control = mount(), detail = host();
-  const { world, clock, release } = recorded;
-  const camera = world.view(detail, 1.5);
-  function advance(ms: number) {
-    clock.turn(ms);
-    control.clock.turn(ms);
-  }
-  function state({ members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds }: Observation<string>) {
-    return JSON.stringify({ members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds });
-  }
-  advance(41);
-  const history = world.record({ seconds: 30 });
-  const at = point(0.5, 0.5), push = impulse(0.001, 0);
-  try {
-    world.commit(...release, api.strike("stop", at, push));
-    throw Error("The pinned stop accepted a strike");
-  } catch (error) {
-    if (!(error instanceof api.MotionError)) throw error;
-  }
-  advance(10);
-  check(state(frame(world)) === state(frame(control.world)), "The failed launch changed the next step");
-  check(part(world, "stop").velocity[0] > 0, "Expected a moving stop at launch");
-  const checkpoint = world.checkpoint();
-  const before = state(frame(world));
-  const launch = world.commit(...release);
-  advance(18);
-  const struck = part(world, "tests");
-  check(
-    frame(world).contacts.some(({ a, b, normalImpulse }) =>
-      normalImpulse > 0 && [a.key, b.key].sort().join() === "job,tests") &&
-      struck.velocity[0] > 0,
-    "Build never transferred momentum to Tests",
-  );
-  for (const { world, draw, drive } of [recorded, control]) {
-    draw(compact);
-    world.commit(api.replace(drive, api.hold("stop", { speed: 0.3 })));
-  }
-  updates.emit(impulse(0, 0.0002));
-  advance(0);
-  const launched = state(frame(world)), original = world.checkpoint();
-  history.undo(launch);
-  clock.turn(0);
-  const undone = part(world, "tests");
-  check(undone.velocity[0] < struck.velocity[0] && undone.velocity[1] > 0 &&
-    part(world, "stop").velocity[0] < -0.29 && state(frame(world)) === state(frame(control.world)),
-    "Undo must remove the impact and keep the returning stop and independent push");
-  check(frame(camera).pieces === frame(world).pieces, "The second camera kept the impact");
-  const fork = original.fork();
-  check(state(fork.advance(0)) === launched, "Undo changed the saved outcome");
-  advance(7);
-  const independent = state(frame(control.world));
-  check(state(frame(world)) === independent, "The unlaunched fits diverged on the next step");
-  fork.advance(0.007);
-  history.redo(launch);
-  clock.turn(50);
-  check(frame(world).contacts.some(({ a, b, normalImpulse }) =>
-    normalImpulse > 0 && [a.key, b.key].sort().join() === "stop,tests") &&
-    state(frame(world)) === state(fork.advance(0.05)),
-    "Redo did not reproduce the collision with the returning stop");
-  fork.dispose();
-  original.dispose();
-  recorded.draw(expanded);
-  world.restore(checkpoint);
-  clock.turn(0);
-  check(state(frame(world)) === before && frame(camera).pieces === frame(world).pieces,
-    "Restore missed the moving stop or left a stale camera");
-  control.clock.turn(0);
-  check(deliveries === 1 && state(frame(control.world)) === independent,
-    "Reconstruction repeated the shared input or changed the independent fit");
-  const discard = checkpoint.dispose;
-  discard();
-  try {
-    world.restore(checkpoint);
-    throw Error("Restored a discarded checkpoint");
-  } catch (error) {
-    if (!(error instanceof api.MotionError) || !error.message.includes("disposed")) throw error;
-  }
-  history.dispose();
-  unsubscribe();
-  camera.dispose();
-  detail.remove();
-  for (const { root, world } of [recorded, control]) {
+    world.use(api.grab("build"));
+    const width = (cells: number) => draw([job("build", "X".repeat(cells))]);
+    // Both bodies keep the original mass and centre during the refit.
+    // Compare pressing the same material point on either side of it.
+    width(4);
+    if (!resize) width(8);
+    await mouse({ type: "mousePressed", ...local(root, resize ? 30 : 40, 12), button: "left", buttons: 1 });
+    if (resize) width(8);
+    const target = local(root, 40, 36);
+    await mouse({ type: "mouseMoved", ...target, button: "left", buttons: 1 });
+    clock.turn(12);
+    const piece = part(world, "build");
+    await mouse({ type: "mouseReleased", ...target, button: "left", buttons: 0 });
     world.dispose();
     root.remove();
+    return piece;
   }
+  const direct = await pull(false), refitted = await pull(true);
+  check(direct.spin > 0 && Math.abs(refitted.spin - direct.spin) < 1e-5,
+    "A press at three quarters width moved across the centre before the first pull " +
+      JSON.stringify([direct.spin, refitted.spin]));
+}
+
+function recordedCollision(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const release = caller.pinJob(world);
+  const fit = (label: string) => draw([job("job", label), job("tests", "Tests")]);
+  fit("Build");
+  function refused(run: () => void) {
+    const before = frame(world);
+    try {
+      run();
+      throw Error("Accepted an unavailable rollback");
+    } catch (error) {
+      if (!(error instanceof api.MotionError)) throw error;
+      check(frame(world) === before, "A refused change replaced the frame");
+    }
+  }
+  const tiny = world.record({ limit: 2, maxBytes: 1 });
+  refused(() => world.commit(...release));
+  check(!tiny.canUndo, "An oversized commit consumed an entry");
+  tiny.dispose();
+  const history = world.record({ limit: 2 });
+  world.commit(...release);
+  clock.turn(24);
+  const struck = part(world, "tests");
+  check(struck.velocity[0] > 0, "Tests never received the collision");
+  history.undo();
+  clock.turn(0);
+  check(part(world, "tests").velocity[0] === 0 && !history.canUndo && history.canRedo,
+    "Undo kept the impact");
+  const hit = api.strike("job", point(0.5, 0.5), impulse(0.0001, 0));
+  refused(() => world.commit(hit));
+  fit("Builder");
+  refused(() => history.redo());
+  check(history.canRedo, "Failed edit or mismatched layout consumed redo");
+  fit("Build");
+  history.redo();
+  clock.turn(0);
+  check(part(world, "tests").velocity[0] === struck.velocity[0], "Redo lost the impact");
+  world.commit(hit);
+  world.commit(hit);
+  history.undo();
+  history.undo();
+  clock.turn(0);
+  refused(() => history.undo());
+  world.commit(hit);
+  check(!history.canRedo && history.canUndo, "A new commit retained the abandoned future");
+  history.dispose();
+  clock.turn(0);
+  refused(() => history.undo());
+  world.dispose();
+  root.remove();
 }
 
 async function checkpointCollision(device: Device) {
@@ -934,86 +842,7 @@ async function checkpointCollision(device: Device) {
   root.remove();
 }
 
-function undoPin(device: Device) {
-  const one = api.events<Impulse>(), both = api.events<Impulse>();
-  function mount() {
-    const root = host();
-    const { world, clock, draw } = row(device, root);
-    const drive = world.use(api.free("job"));
-    world.use(api.kick("job", one), api.kick("job", both), api.kick("tests", both));
-    draw([job("job", "Build"), job("tests", "Tests")]);
-    return { root, world, clock, drive };
-  }
-  const { root, world, clock, drive } = mount(), free = mount();
-  const history = world.record({ seconds: 1 });
-  const pin = world.commit(api.replace(drive, api.hold("job")));
-  one.emit(impulse(0.001, 0));
-  both.emit(impulse(0, 0.001));
-  clock.turn(0);
-  free.clock.turn(0);
-  check(part(world, "job").velocity.every(v => v === 0), "The pin allowed a push");
-  history.undo(pin);
-  clock.turn(0);
-  check(part(world, "job").velocity.every(v => v > 0) &&
-    JSON.stringify(frame(world).pieces) === JSON.stringify(frame(free.world).pieces),
-    "Undo lost a fully or partially skipped push");
-  history.redo(pin);
-  clock.turn(0);
-  check(part(world, "job").velocity.every(v => v === 0), "Reinstating the pin left a push");
-  history.dispose();
-  world.dispose();
-  free.world.dispose();
-  root.remove();
-  free.root.remove();
-}
-
-async function reclaimHistory(device: Device) {
-  const root = host();
-  const { world, clock, draw } = row(device, root);
-  const actions: string[] = [];
-  const build = job("build", "Build");
-  const drive = world.use();
-  const nudge = (key: string) => api.strike(key, point(0.5, 0.5), impulse(0.0002, 0));
-  draw([build, job("job", "Start", actions)]);
-  const history = world.record({ seconds: 30 });
-  const first = world.commit(nudge("build"));
-  const release = world.commit(api.replace(drive, follow("job")));
-  draw([build]);
-  check(part(world, "job").status === "retiring", "Released job did not coast");
-  clock.turn(40);
-  draw([build, job("job", "Retry", actions), job("tests", "Tests")]);
-  const later = world.commit(api.replace(drive, api.free("job")), nudge("job"), nudge("tests"));
-  history.undo(first);
-  clock.turn(0);
-  const intact = frame(world);
-  const retry = part(world, "job");
-  check(part(world, "build").velocity[0] === 0 && retry.velocity[0] > 0 && part(world, "tests").velocity[0] > 0,
-    "Replay lost the reclaimed job or the newly added Tests");
-  // [LAW:behavior-not-structure] A static job leaves with its placement.
-  // Omitting the edit that gave it a drive would send the later strike to
-  // a new body with the same key.
-  try {
-    history.undo(release);
-    throw Error("Undo redirected a strike to a different job");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === later && error.target === "job", "Conflict named the wrong input");
-  }
-  check(frame(world) === intact, "A refused Undo changed the displayed frame");
-  clock.turn(0);
-  check(JSON.stringify(frame(world).pieces) === JSON.stringify(intact.pieces),
-    "A refused Undo changed the solver behind the displayed frame");
-  await click(local(root, retry.centre[0] * 1000, retry.centre[1] * 1000));
-  check(actions.join() === "Retry", "A refused Undo lost the current action");
-  history.dispose();
-  world.dispose();
-  root.remove();
-}
-
-// [LAW:behavior-not-structure] Each connection is its own edit. Undoing one
-// leaves the world a run that never received it would reach, and a replay
-// refuses a connection whose material changed at either end.
-async function connectionHistory(device: Device) {
+function connectionHistory(device: Device) {
   const settings = { stiffness: 1, damping: 0.05, length: 0.03 };
   const left = api.spring({ key: "left", at: point(0.5, 0.5) }, { key: "vane", at: point(0.1, 0.5) }, settings);
   const right = api.spring({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.9, 0.5) }, settings);
@@ -1027,464 +856,36 @@ async function connectionHistory(device: Device) {
     return { root, world, clock, draw, groups };
   }
   const both = mount(), alone = mount();
-  const history = both.world.record({ seconds: 30 });
-  const first = both.world.commit(api.replace(both.groups[0], left));
-  both.world.commit(api.replace(both.groups[1], right));
-  alone.world.commit(api.replace(alone.groups[1], right));
-  both.clock.turn(80);
-  alone.clock.turn(80);
+  for (const w of [both, alone]) w.world.commit(api.replace(w.groups[1], right));
+  const history = both.world.record({ limit: 2 });
+  both.world.commit(api.replace(both.groups[0], left));
+  for (const w of [both, alone]) w.clock.turn(80);
+  const pieces = (world: World<string>) => JSON.stringify(frame(world).pieces);
+  const loaded = pieces(both.world);
   check(part(both.world, "vane").spin !== part(alone.world, "vane").spin, "The two connections acted alike");
-  history.undo(first);
+  history.undo();
+  both.clock.turn(80);
+  check(pieces(both.world) === pieces(alone.world), "Undoing the last connection disturbed the other");
+  history.redo();
   both.clock.turn(0);
-  check(JSON.stringify(frame(both.world).pieces) === JSON.stringify(frame(alone.world).pieces),
-    "Undoing one connection disturbed the other");
+  check(pieces(both.world) === loaded, "Redo lost the two springs' load");
+  const saved = both.world.checkpoint(), branch = saved.fork();
+  const ahead = branch.advance(0.1);
+  branch.dispose();
+  check(pieces(both.world) === loaded, "A fork moved the live springs");
+  both.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
+  both.world.commit(api.replace(both.groups[0]));
+  both.clock.turn(50);
+  check(pieces(both.world) !== loaded, "Cutting the spring changed nothing");
+  both.world.restore(saved);
+  both.clock.turn(100);
+  check(pieces(both.world) === JSON.stringify(ahead.pieces), "Restored spring loads diverged from the fork");
+  saved.dispose();
   history.dispose();
-
-  const replay = both.world.record({ seconds: 30 });
-  const replaced = both.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
-  const tied = both.world.commit(api.replace(both.groups[0], left));
-  both.clock.turn(20);
-  const intact = frame(both.world);
-  try {
-    replay.undo(replaced);
-    throw Error("Undo reconnected a spring to different material");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === tied && error.target === "vane", "Conflict named the wrong connection or end");
-  }
-  check(frame(both.world) === intact, "A refused Undo changed the displayed frame");
-  replay.dispose();
   for (const { world, root } of [both, alone]) {
     world.dispose();
     root.remove();
   }
-}
-
-// [LAW:behavior-not-structure] Undo and Redo bind each connection where the
-// recorded input bound it, whichever input that was. Another admission or
-// piece, or a lost joint, is a conflict that leaves the world untouched.
-async function connectionReplay(device: Device) {
-  type Mount = ReturnType<typeof mount>;
-  const settings = { stiffness: 1, damping: 0.05, length: 0.03 };
-  const end = (key: string, u: number) => ({ key, at: point(u, 0.5) });
-  const tie = (u: number) => api.spring(end("left", 0.5), end("vane", u), settings);
-  const strip = [job("left", "L"), job("vane", "Vane"), job("build", "Build")];
-  function mount() {
-    const root = host();
-    const { world, clock, draw } = row(device, root);
-    const drive = world.use(api.hold("left"), api.free("vane"));
-    return { root, world, clock, draw, drive };
-  }
-  function close({ world, root }: Mount) {
-    world.dispose();
-    root.remove();
-  }
-  const motionOf = (w: Mount) => JSON.stringify(frame(w.world).pieces);
-  function refused(w: Mount, run: () => void, dependent: Edit | null, why: string) {
-    const intact = frame(w.world);
-    try {
-      run();
-    } catch (error) {
-      if (!(error instanceof api.HistoryConflict)) throw error;
-      check(error.dependent === dependent && error.target === "vane", why + " named " + error.target);
-      check(frame(w.world) === intact, why + " changed the displayed frame");
-      return;
-    }
-    throw Error(why + " was allowed");
-  }
-
-  // A cut committed before the vane's first fit decides the piece each later
-  // binding acts on: a spring installed after the fit, one waiting for it,
-  // and one across the cut that Undo would fold into a single rigid body.
-  const bindings: Array<[string, (w: Mount) => void]> = [
-    ["an installed spring", (w) => { w.draw(strip); w.world.use(tie(0.8)); }],
-    ["a waiting spring", (w) => { w.world.use(tie(0.8)); w.draw(strip); }],
-    ["a spring across the cut", (w) => { w.draw(strip); w.world.use(api.spring(end("vane", 0.25), end("vane", 0.75), settings)); }],
-  ];
-  for (const [name, bind] of bindings) {
-    const w = mount();
-    const material = w.world.use();
-    w.draw([job("left", "L"), job("build", "Build")]);
-    const history = w.world.record({ seconds: 30 });
-    const split = w.world.commit(api.replace(material, api.material("vane", { density: 1, cuts: [0.5] })));
-    bind(w);
-    w.clock.turn(20);
-    refused(w, () => history.undo(split), null, "Undoing the cut under " + name);
-    history.dispose();
-    close(w);
-  }
-
-  // A full replacement's material is what a later binding acts on, whether
-  // a committed replacement, a direct installation or a selector chose it.
-  // An unrelated earlier edit still undoes.
-  const choices: Array<[string, (w: Mount, group: ReturnType<World<string>["use"]>, on: { set(v: boolean): void }) => Edit | null]> = [
-    ["a committed replacement", (w, group) => w.world.commit(api.replace(group, tie(0.5)))],
-    ["a direct installation", (w) => { w.world.use(tie(0.5)); return null; }],
-    ["a later selection", (w, _, on) => { on.set(true); return null; }],
-  ];
-  for (const [name, choose] of choices) {
-    const w = mount();
-    const group = w.world.use();
-    const on = signal(false);
-    w.world.select(on, (chosen) => (chosen ? [tie(0.5)] : []));
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    const nudge = w.world.commit(api.strike("build", point(0.5, 0.5), impulse(0.0002, 0)));
-    const replaced = w.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
-    const dependent = choose(w, group, on);
-    w.clock.turn(20);
-    refused(w, () => history.undo(replaced), dependent, "Undoing the replacement under " + name);
-    history.undo(nudge);
-    w.clock.turn(0);
-    check(part(w.world, "build").velocity[0] === 0 && part(w.world, "vane").velocity[1] !== 0,
-      "An unrelated Undo failed after " + name);
-    history.dispose();
-    close(w);
-  }
-
-  // A change to a continuing spring's settings acts on that spring, by
-  // whichever route it arrives, so it survives Undo of an earlier
-  // replacement of the material under it. Restating the spring, reversing
-  // its ends or changing an unrelated rule adds no dependency on that
-  // material either. Moving the spring to another point is a new attachment.
-  const stiff = { ...settings, stiffness: 2 };
-  type Change = (w: Mount) => () => Edit | null;
-  const committed = (...rules: Array<ReturnType<typeof tie>>): Change => (w) => {
-    const group = w.world.use(tie(0.8));
-    return () => w.world.commit(api.replace(group, ...rules));
-  };
-  const continuing: Array<[string, Change]> = [
-    ["a committed stiffness", committed(api.spring(end("left", 0.5), end("vane", 0.8), stiff))],
-    ["a selected stiffness", (w) => {
-      const k = signal(1);
-      w.world.select(k, (stiffness) => [api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness })]);
-      return () => (k.set(2), null);
-    }],
-    ["a live stiffness", (w) => {
-      const k = signal(1);
-      w.world.use(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness: k }));
-      return () => (k.set(2), null);
-    }],
-    ["a committed damping", committed(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, damping: 0.5 }))],
-    ["a committed length", committed(api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, length: 0.06 }))],
-    ["the same spring restated", committed(tie(0.8))],
-    ["its ends reversed", committed(api.spring(end("vane", 0.8), end("left", 0.5), settings))],
-    ["an unrelated rule beside it", committed(tie(0.8), api.grab("build"))],
-  ];
-  function retuned(change: Change, replace: boolean) {
-    const w = mount();
-    const later = change(w);
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    w.clock.turn(20);
-    const replaced = replace
-      ? w.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }))
-      : null;
-    w.clock.turn(15);
-    const edit = later();
-    w.clock.turn(10);
-    return { ...w, history, replaced, edit };
-  }
-  for (const [name, change] of continuing) {
-    const live = retuned(change, true), control = retuned(change, false);
-    const unchanged = retuned((w) => (w.world.use(tie(0.8)), () => null), false);
-    live.history.undo(live.replaced!);
-    for (const w of [live, control, unchanged]) w.clock.turn(0);
-    check(motionOf(live) === motionOf(control), "Undoing the replacement under " + name + " lost what followed it");
-    for (const w of [live, control, unchanged]) w.clock.turn(50);
-    check(motionOf(live) === motionOf(control), "The run under " + name + " diverged after Undo");
-    if (/stiffness|damping|length/.test(name))
-      check(motionOf(control) !== motionOf(unchanged), "The change under " + name + " changed nothing");
-    for (const w of [live, control, unchanged]) {
-      w.history.dispose();
-      close(w);
-    }
-  }
-
-  // A refused Undo leaves the run exactly as one that never asked.
-  const moved = retuned(committed(tie(0.7)), true), asked = retuned(committed(tie(0.7)), true);
-  refused(asked, () => asked.history.undo(asked.replaced!), asked.edit, "Undoing the replacement under a moved point");
-  for (const w of [moved, asked]) w.clock.turn(50);
-  check(motionOf(asked) === motionOf(moved), "A refused Undo changed the run");
-  for (const w of [moved, asked]) {
-    w.history.dispose();
-    close(w);
-  }
-
-  // Each step is an input 15 ms after the last, into an empty installation;
-  // a step that returns null without acting keeps the same timeline.
-  type Group = ReturnType<World<string>["use"]>;
-  type Step = (w: Mount, group: Group) => Edit | null;
-  function script(...steps: Step[]) {
-    const w = mount();
-    const group = w.world.use();
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    const edits = steps.map((step) => {
-      w.clock.turn(15);
-      return step(w, group);
-    });
-    w.clock.turn(10);
-    return { ...w, history, edits };
-  }
-  const swap = () => api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } });
-  const hang = (stiffness: number | ReturnType<typeof signal<number>>) =>
-    api.spring(end("left", 0.5), end("vane", 0.8), { ...settings, stiffness });
-  const idle: Step = () => null;
-  const swapped: Step = (w) => w.world.commit(swap());
-  const swappedAndHung: Step = (w, group) => w.world.commit(swap(), api.replace(group, hang(1)));
-  const hangs: Step = (w, group) => w.world.commit(api.replace(group, hang(1)));
-  const rehung = (stiffness: number): Step => (w, group) => w.world.commit(api.replace(group, hang(stiffness)));
-  const closeAll = (...worlds: Array<ReturnType<typeof script>>) => {
-    for (const w of worlds) {
-      w.history.dispose();
-      close(w);
-    }
-  };
-
-  // A restatement can become a material change in the other history.
-  for (const [name, claims] of [
-    ["drive", [api.hold("vane")]],
-    ["grab", [api.free("vane"), api.grab("vane")]],
-    ["surface", [api.free("vane"), api.solid("vane", { friction: 0, restitution: 0 })]],
-  ] as const) {
-    const w = mount();
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    const apply = () => api.replace(w.drive, api.hold("left"), ...claims);
-    const a = w.world.commit(swap(), apply());
-    const b = w.world.commit(apply());
-    w.clock.turn(10);
-    refused(w, () => history.undo(a), b, "Replaying a " + name + " change on different material");
-    history.undo(b);
-    history.undo(a);
-    history.redo(a);
-    history.redo(b);
-    history.dispose();
-    close(w);
-  }
-  for (const route of ["use", "select"]) {
-    const w = mount();
-    const on = signal(false);
-    w.world.select(on, enabled => enabled ? [api.grab("vane")] : []);
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    const replaced = w.world.commit(swap());
-    if (route === "use") w.world.use(api.grab("vane"));
-    else on.set(true);
-    w.clock.turn(10);
-    refused(w, () => history.undo(replaced), null, "Replaying a grab through " + route + " on different material");
-    history.dispose();
-    close(w);
-  }
-  {
-    const w = mount();
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    const release = w.world.commit(api.replace(w.drive, api.hold("left")));
-    w.world.use(api.hold("vane"));
-    w.clock.turn(10);
-    refused(w, () => history.undo(release), null, "Restoring a drive under another live owner");
-    history.dispose();
-    close(w);
-  }
-
-  // B really attached at 0.8, but replay would find that spring already
-  // there and mistake B for mere tuning.
-  for (const [name, rules] of [["moved", [tie(0.7)]], ["removed", []]] as const) {
-    const away: Step = (w, group) => w.world.commit(swap(), api.replace(group, ...rules));
-    const back = script(hangs, away, rehung(2));
-    refused(back, () => back.history.undo(back.edits[1]!), back.edits[2]!,
-      "Undoing the edit that " + name + " the spring before B reattached it");
-    closeAll(back);
-
-    const w = mount();
-    const group = w.world.use(...rules);
-    w.draw(strip);
-    const history = w.world.record({ seconds: 30 });
-    const a = w.world.commit(swap(), api.replace(group, hang(1)));
-    history.undo(a);
-    w.clock.turn(15);
-    const b = w.world.commit(api.replace(group, hang(2)));
-    w.clock.turn(10);
-    refused(w, () => history.redo(a), b, "Redoing an installation over a later attachment");
-    history.dispose();
-    close(w);
-  }
-
-  // A spring one edit installed along with new material exists only because
-  // of that edit. A later input that restates or retunes it bound nothing new
-  // when accepted, but replayed without that edit it would bind the spring to
-  // the earlier material. Undo refuses, naming that input and the vane, and
-  // the run and every later input, Undo and Redo go on as if never asked.
-  for (const stiffness of [1, 2]) {
-    const why = "Undoing the material and spring under a spring " + (stiffness === 1 ? "restated" : "retuned");
-    const asked = script(swappedAndHung, rehung(stiffness)), control = script(swappedAndHung, rehung(stiffness));
-    refused(asked, () => asked.history.undo(asked.edits[0]!), asked.edits[1]!, why);
-    const same = (step: string) => check(motionOf(asked) === motionOf(control), why + ": " + step + " diverged");
-    for (const w of [asked, control]) w.clock.turn(50);
-    same("the run");
-    const nudges = [asked, control].map((w) => w.world.commit(api.strike("build", point(0.5, 0.5), impulse(0.0002, 0))));
-    for (const w of [asked, control]) w.clock.turn(10);
-    same("a later input");
-    [asked, control].forEach((w, i) => w.history.undo(nudges[i]!));
-    for (const w of [asked, control]) w.clock.turn(0);
-    same("a later Undo");
-    [asked, control].forEach((w, i) => w.history.redo(nudges[i]!));
-    for (const w of [asked, control]) w.clock.turn(10);
-    same("a later Redo");
-    closeAll(asked, control);
-  }
-
-  // Installed in an edit of its own, the spring can be undone first: the
-  // retune then installs it, on the same material, as if it had come alone.
-  // Undoing the material under it is refused alike.
-  const split = script(swapped, hangs, rehung(2)), alone = script(swapped, idle, rehung(2));
-  split.history.undo(split.edits[1]!);
-  for (const w of [split, alone]) w.clock.turn(0);
-  check(motionOf(split) === motionOf(alone), "Undoing the spring did not leave the retune to install it");
-  refused(split, () => split.history.undo(split.edits[0]!), split.edits[2]!, "Undoing the material under a retune");
-  closeAll(split, alone);
-
-  // With nothing after it to bind the spring, Undo removes the spring with
-  // its material, as if neither had come. A reading that tunes the spring
-  // installs nothing of its own.
-  const k = signal(1), unread = signal(1);
-  const tuned = script((w, group) => w.world.commit(swap(), api.replace(group, hang(k))), () => (k.set(2), null));
-  const never = script(idle, () => (unread.set(2), null));
-  tuned.history.undo(tuned.edits[0]!);
-  for (const w of [tuned, never]) w.clock.turn(0);
-  check(motionOf(tuned) === motionOf(never), "Undoing the spring's only installation left a spring");
-  closeAll(tuned, never);
-
-  // A spring committed while the vane awaits its fit binds at that fit. An
-  // unrelated earlier Undo replays the wait and the binding, and Undo of the
-  // spring itself leaves the vane hanging free, though the fit recorded
-  // where the spring's ends bound.
-  function awaiting(nudged: boolean, tied: boolean) {
-    const w = mount();
-    const group = w.world.use();
-    w.draw([job("left", "L"), job("build", "Build")]);
-    const history = w.world.record({ seconds: 30 });
-    const nudge = nudged ? w.world.commit(api.strike("build", point(0.5, 0.5), impulse(0.0002, 0))) : null;
-    const spring = tied ? w.world.commit(api.replace(group, tie(0.8))) : null;
-    w.draw(strip);
-    w.clock.turn(40);
-    return { ...w, history, nudge, spring };
-  }
-  const waited = awaiting(true, true), still = awaiting(false, true), loose = awaiting(false, false);
-  check(motionOf(still) !== motionOf(loose), "The waiting spring never bound at the fit");
-  waited.history.undo(waited.nudge!);
-  for (const w of [waited, still, loose]) w.clock.turn(0);
-  check(motionOf(waited) === motionOf(still), "An unrelated Undo changed how the waiting spring bound");
-  waited.history.undo(waited.spring!);
-  waited.clock.turn(0);
-  check(motionOf(waited) === motionOf(loose), "Undoing the spring left the vane held");
-  for (const w of [waited, still, loose]) {
-    w.history.dispose();
-    close(w);
-  }
-
-  // Undoing a released spring restores the load it carried all along, with
-  // a later drive change intact. Redo releases it at its original instant.
-  function hung(release: boolean) {
-    const w = mount();
-    const drive = w.world.use(api.hold("right"));
-    const left = w.world.use(tie(0.1));
-    w.world.use(api.spring(end("right", 0.5), end("vane", 0.9), settings));
-    w.draw([job("left", "L"), job("vane", "Vane"), job("right", "R")]);
-    const history = w.world.record({ seconds: 30 });
-    w.clock.turn(60);
-    const cut = release ? w.world.commit(api.replace(left)) : null;
-    w.clock.turn(20);
-    w.world.commit(api.replace(drive, api.free("right")));
-    w.clock.turn(80);
-    return { ...w, history, cut, left };
-  }
-  const live = hung(true), kept = hung(false), released = hung(true);
-  check(motionOf(live) !== motionOf(kept), "Releasing one spring changed nothing");
-  live.history.undo(live.cut!);
-  live.clock.turn(0);
-  kept.clock.turn(0);
-  check(motionOf(live) === motionOf(kept), "Undo did not restore the spring's load as if never released");
-  live.history.redo(live.cut!);
-  live.clock.turn(0);
-  released.clock.turn(0);
-  check(motionOf(live) === motionOf(released), "Redo did not release the spring at its original instant");
-
-  // A checkpoint under load restores each owner's spring once. A fork runs
-  // apart from the live world and calls no application action.
-  const saved = kept.world.checkpoint();
-  const control = hung(false);
-  kept.world.commit(api.replace(kept.left));
-  kept.clock.turn(50);
-  kept.world.restore(saved);
-  kept.clock.turn(0);
-  check(motionOf(kept) === motionOf(control), "Restore lost or doubled a spring");
-  const before = frame(kept.world);
-  const branch = saved.fork();
-  const ahead = branch.advance(0.1);
-  branch.dispose();
-  check(frame(kept.world) === before && ahead.pieces.length === before.pieces.length, "A fork disturbed the live world");
-  kept.clock.turn(100);
-  control.clock.turn(100);
-  check(motionOf(kept) === motionOf(control), "The restored springs diverged");
-  saved.dispose();
-  for (const w of [live, kept, released, control]) {
-    w.history.dispose();
-    close(w);
-  }
-}
-
-async function pieceHistory(device: Device) {
-  const root = host();
-  const { world, clock, draw } = row(device, root);
-  const push = api.events<Impulse>();
-  const material = world.use();
-  world.use(follow("job"), api.grab("job"), api.kick("job", push), api.kick("tests", push));
-  const tests = job("tests", "Tests");
-  draw([tests]);
-  const gestures: Edit[] = [];
-  const history = world.record({ seconds: 3, onGesture: edit => gestures.push(edit) });
-  const split = world.commit(api.replace(material, api.material("job", { density: 1, cuts: [0.5] })));
-  draw([tests, job("job", "Build")]);
-  const hand = await hold(clock, local(root, 62, 12));
-  await hand.move(0, 12);
-  await hand.release();
-  const [drag] = gestures;
-  check(drag, "Expected a drag on the left piece");
-  try {
-    history.undo(split);
-    throw Error("A drag on the left piece was redirected to the whole sheet");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === drag && error.target === "job", "Lost the dependent drag");
-  }
-  history.undo(drag);
-  const hit = world.commit(api.strike("job", point(0.75, 0.5), impulse(0.001, 0)));
-  clock.turn(0);
-  const struck = frame(world);
-  try {
-    history.undo(split);
-    throw Error("Strike on the right piece was redirected to the whole sheet");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === hit && frame(world) === struck, "Lost the original strike");
-  }
-
-  // Job expires before a paint. Tests receives the push both with and
-  // without the earlier strike on Job.
-  draw([tests]);
-  clock.elapse(190);
-  push.emit(impulse(0, 0.001));
-  clock.turn(0);
-  const speed = part(world, "tests").velocity[1];
-  history.undo(hit);
-  clock.turn(0);
-  check(speed > 0 && part(world, "tests").velocity[1] === speed, "Expiry blocked an unrelated edit");
-  history.dispose();
-  world.dispose();
-  root.remove();
 }
 
 async function bindingChanges(device: Device) {
@@ -1930,15 +1331,11 @@ export async function layouts(device: Device) {
   await rowEdge(device);
   await grips(device);
   await failedGripEdit(device);
-  await undoDrag(device);
+  await resizeBeforePull(device);
   await packedRow(device);
-  undoCollision(device);
+  recordedCollision(device);
   await checkpointCollision(device);
-  await reclaimHistory(device);
-  await connectionHistory(device);
-  await pieceHistory(device);
-  await connectionReplay(device);
-  undoPin(device);
+  connectionHistory(device);
   await bindingChanges(device);
   await reflow(device);
 }

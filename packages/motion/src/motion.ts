@@ -88,7 +88,8 @@ export function motion<K extends string>(
 
   function accept(fit: Fit<K>) {
     try {
-      update((now) => changes.fit(now, fit));
+      update((now) => dynamics.fit(now, fit));
+      if (fit.kind !== "refit") changes.reset();
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
       // rejection before installation leaves the previous supports intact.
@@ -135,11 +136,7 @@ export function motion<K extends string>(
     const id = ++sample;
     let completed: Sample<K>;
     try {
-      const { materials, observation } = update((now) => {
-        const result = dynamics.sample(now);
-        changes.sample(now);
-        return result;
-      });
+      const { materials, observation } = update((now) => dynamics.sample(now));
       completed = {
         fit,
         materials,
@@ -195,33 +192,21 @@ export function motion<K extends string>(
     if (session.state !== "active" || dynamics.suspended) return;
     // [LAW:effects-at-boundaries] The camera retains the identity of the
     // pull. Its spring may now be owned by a reconstructed solver.
-    const { key, piece, at } = point;
-    const id = dynamics.pick({ key, portion: piece[0], at })?.id;
+    const { key, piece, uv } = point;
+    const id = dynamics.pick({ key, portion: piece[0], uv })?.id;
     if (id === undefined) return;
-    const grip = changes.gesture(point, id);
+    const hand = () => dynamics.grip(key, piece[0], id);
     return {
       get valid() {
-        return session.state !== "disposed" && grip.valid;
+        return session.state !== "disposed" && !!hand();
       },
       move(target) {
-        if (update((now) => grip.move(now, target))) wake();
+        if (update((now) => hand()?.move(now, target))) wake();
       },
       release(reason) {
         if (session.state === "disposed") return;
-        const released = update((now) => grip.release(now));
+        const released = update((now) => hand()?.release(now));
         if (released && reason === "input") wake();
-        if (typeof released === "function") {
-          try {
-            released();
-          } catch (cause) {
-            device.report({
-              kind: "fault",
-              root,
-              revision: revision(),
-              error: failure("Cannot report gesture", cause),
-            });
-          }
-        }
       },
     };
   };
@@ -277,13 +262,11 @@ export function motion<K extends string>(
   }
 
   const behaviors = groups<K>({
-    apply(next): boolean {
+    apply(next) {
       open();
-      return update((now) => changes.configure(now, next));
+      return update((now) => dynamics.configure(now, next.claims));
     },
     published(changed) {
-      // Withdrawing a grip can complete an application edit. Its
-      // observer must see the new rules and the new input routes.
       for (const view of views) view.recheckGrip();
       if (changed) wake();
     },
@@ -304,11 +287,7 @@ export function motion<K extends string>(
       try {
         const missed = suspended
           ? keys
-          : update((now) => {
-              const skipped = dynamics.push(now, keys, impulse);
-              changes.delivered(now, keys, impulse, skipped);
-              return skipped;
-            });
+          : update((now) => dynamics.push(now, keys, impulse));
         return () => {
           if (missed.length < keys.length) wake();
           for (const key of missed)
@@ -410,19 +389,13 @@ export function motion<K extends string>(
     },
     suspend() {
       open();
-      update((now) => {
-        dynamics.pause(now);
-        changes.suspension(now, "pause");
-      });
+      update((now) => dynamics.pause(now));
       loop.cancel();
       for (const view of views) view.cancelPress();
       let held = true;
       return () => {
         if (!held || session.state === "disposed") return;
-        update((now) => {
-          dynamics.resume(now);
-          changes.suspension(now, "resume");
-        });
+        update((now) => dynamics.resume(now));
         held = false;
         wake();
       };
@@ -432,10 +405,7 @@ export function motion<K extends string>(
       if (dynamics.suspended)
         throw new MotionError("Motion world is suspended");
       requireStrike(point, impulse);
-      update((now) => {
-        dynamics.kick(now, key, point, impulse);
-        changes.direct(now, key, point, impulse);
-      });
+      update((now) => dynamics.kick(now, key, point, impulse));
       wake();
     },
     retry,
