@@ -1072,8 +1072,8 @@ async function connectionReplay(device: Device) {
   function mount() {
     const root = host();
     const { world, clock, draw } = row(device, root);
-    world.use(api.hold("left"), api.free("vane"));
-    return { root, world, clock, draw };
+    const drive = world.use(api.hold("left"), api.free("vane"));
+    return { root, world, clock, draw, drive };
   }
   function close({ world, root }: Mount) {
     world.dispose();
@@ -1241,6 +1241,76 @@ async function connectionReplay(device: Device) {
       close(w);
     }
   };
+
+  // A restatement can become a material change in the other history.
+  for (const [name, claims] of [
+    ["drive", [api.hold("vane")]],
+    ["grab", [api.free("vane"), api.grab("vane")]],
+    ["surface", [api.free("vane"), api.solid("vane", { friction: 0, restitution: 0 })]],
+  ] as const) {
+    const w = mount();
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    const apply = () => api.replace(w.drive, api.hold("left"), ...claims);
+    const a = w.world.commit(swap(), apply());
+    const b = w.world.commit(apply());
+    w.clock.turn(10);
+    refused(w, () => history.undo(a), b, "Replaying a " + name + " change on different material");
+    history.undo(b);
+    history.undo(a);
+    history.redo(a);
+    history.redo(b);
+    history.dispose();
+    close(w);
+  }
+  for (const route of ["use", "select"]) {
+    const w = mount();
+    const on = signal(false);
+    w.world.select(on, enabled => enabled ? [api.grab("vane")] : []);
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    const replaced = w.world.commit(swap());
+    if (route === "use") w.world.use(api.grab("vane"));
+    else on.set(true);
+    w.clock.turn(10);
+    refused(w, () => history.undo(replaced), null, "Replaying a grab through " + route + " on different material");
+    history.dispose();
+    close(w);
+  }
+  {
+    const w = mount();
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    const release = w.world.commit(api.replace(w.drive, api.hold("left")));
+    w.world.use(api.hold("vane"));
+    w.clock.turn(10);
+    refused(w, () => history.undo(release), null, "Restoring a drive under another live owner");
+    history.dispose();
+    close(w);
+  }
+
+  // B really attached at 0.8, but replay would find that spring already
+  // there and mistake B for mere tuning.
+  for (const [name, rules] of [["moved", [tie(0.7)]], ["removed", []]] as const) {
+    const away: Step = (w, group) => w.world.commit(swap(), api.replace(group, ...rules));
+    const back = script(hangs, away, rehung(2));
+    refused(back, () => back.history.undo(back.edits[1]!), back.edits[2]!,
+      "Undoing the edit that " + name + " the spring before B reattached it");
+    closeAll(back);
+
+    const w = mount();
+    const group = w.world.use(...rules);
+    w.draw(strip);
+    const history = w.world.record({ seconds: 30 });
+    const a = w.world.commit(swap(), api.replace(group, hang(1)));
+    history.undo(a);
+    w.clock.turn(15);
+    const b = w.world.commit(api.replace(group, hang(2)));
+    w.clock.turn(10);
+    refused(w, () => history.redo(a), b, "Redoing an installation over a later attachment");
+    history.dispose();
+    close(w);
+  }
 
   // A spring one edit installed along with new material exists only because
   // of that edit. A later input that restates or retunes it bound nothing new

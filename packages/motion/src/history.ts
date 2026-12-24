@@ -53,14 +53,13 @@ type Input<K> =
       impulse: Impulse;
       skipped: readonly K[];
     };
-// [LAW:one-source-of-truth] The connections bound, released or moved
-// between two readings of the solver, each with where its ends lay in the
-// second. The solver's own resolution supplies both, the same one that
-// binds the joints.
-type Joins<K> = ReadonlyArray<{
+
+type Ends<K> = readonly [Attachment<K>, Attachment<K>];
+type Bindings<K> = ReadonlyArray<{
   readonly owner: Owner;
   readonly pair: string;
-  readonly ends: readonly [Attachment<K>, Attachment<K>] | undefined;
+  readonly ends: Ends<K>;
+  readonly continuing: boolean;
 }>;
 
 function sameEnd<K>(a: Attachment<K>, b: Attachment<K>) {
@@ -72,26 +71,50 @@ function sameEnd<K>(a: Attachment<K>, b: Attachment<K>) {
   );
 }
 
-function joined<K>(before: Attachments<K>, after: Attachments<K>): Joins<K> {
-  const changed: Array<Joins<K>[number]> = [];
-  const owners = new Set([...before.keys(), ...after.keys()]);
-  for (const owner of owners) {
-    const was = before.get(owner),
-      now = after.get(owner);
-    const pairs = new Set([...(was?.keys() ?? []), ...(now?.keys() ?? [])]);
-    for (const pair of pairs) {
-      const prior = was?.get(pair),
-        ends = now?.get(pair);
-      if (
-        !prior ||
-        !ends ||
-        !sameEnd(prior[0], ends[0]) ||
-        !sameEnd(prior[1], ends[1])
-      )
-        changed.push({ owner, pair, ends });
-    }
-  }
-  return changed;
+// [LAW:single-enforcer] The owner and unordered point pair identify a
+// spring. Only the solver knows if both points stayed on the same pieces.
+function continues<K>(
+  before: Attachments<K>,
+  owner: Owner,
+  pair: string,
+  ends: Ends<K>,
+) {
+  const prior = before.get(owner)?.get(pair);
+  return !!prior && sameEnd(prior[0], ends[0]) && sameEnd(prior[1], ends[1]);
+}
+
+function bindings<K>(
+  before: Attachments<K>,
+  after: Attachments<K>,
+): Bindings<K> {
+  const result: Array<Bindings<K>[number]> = [];
+  for (const [owner, owned] of after)
+    for (const [pair, ends] of owned)
+      result.push({
+        owner,
+        pair,
+        ends,
+        continuing: continues(before, owner, pair, ends),
+      });
+  return result;
+}
+
+interface Placements<K> {
+  readonly changed: readonly K[];
+  readonly admissions: ReadonlyMap<K, symbol>;
+}
+
+function placements<K>(
+  physical: Solver<K>,
+  now: number,
+  base: Roster<K>,
+  next: Roster<K>,
+): Placements<K> | undefined {
+  if (base === next) return;
+  return {
+    changed: changedPlacements(base.claims, next.claims),
+    admissions: physical.admissions(now),
+  };
 }
 
 interface Accepted<K> {
@@ -106,33 +129,34 @@ interface Accepted<K> {
     admission: symbol | undefined;
     hit?: { at: ControlPoint | number; interval: Vec };
   }>;
-  readonly bound: Attachments<K>;
+  readonly bound: Bindings<K>;
+  readonly placements?: Placements<K>;
 }
 
 // [LAW:one-source-of-truth] Each event that can bind a connection keeps
-// where every installed connection lay just after it was first accepted:
-// the evidence a replay of it is held to. A successful replay keeps it.
-type Event<K> =
-  | { kind: "sample"; now: number }
-  | { kind: "pause"; now: number }
-  | { kind: "resume"; now: number }
+// what it did when first accepted, even across successive Undo and Redo.
+type Change<K> =
   | {
       kind: "rules";
       now: number;
       apply: ReturnType<typeof liveChange<K>>;
-      bound: Attachments<K>;
+      bound: Bindings<K>;
+      placements: Placements<K> | undefined;
     }
   | {
       kind: "refit";
       now: number;
       layout: Layout<K>;
       admission: symbol;
-      bound: Attachments<K>;
+      bound: Bindings<K>;
     }
   | Accepted<K>;
 
-// A pull or a push changes no rule and no material, so it binds nothing.
-const unbound: Attachments<never> = new Map();
+type Event<K> =
+  | { kind: "sample"; now: number }
+  | { kind: "pause"; now: number }
+  | { kind: "resume"; now: number }
+  | Change<K>;
 
 interface Entry<K> {
   readonly before: State<K>;
@@ -195,16 +219,15 @@ export function history<K extends string>(
   }
 
   // [LAW:one-source-of-truth] A key locates a placement. Its admission
-  // distinguishes a reclaimed sheet from new matter at that placement. An
-  // edit depends on the material of each placement whose claim it changed,
-  // and of each it strikes or grips, never of a rule it merely restates.
+  // distinguishes a reclaimed sheet from new matter at that placement. A
+  // strike, transfer or grip depends on its target before the edit runs.
   function accepted(
     now: number,
     input: Input<K>,
     id = identify(),
     samples = rules.current().samples,
-    bound: Attachments<K> = unbound,
-    placements: readonly K[] = [],
+    bound: Bindings<K> = [],
+    placements?: Placements<K>,
   ): Accepted<K> {
     const remembered = [];
     const live = host.live();
@@ -225,7 +248,6 @@ export function history<K extends string>(
         remembered.push(
           remember(action.key, "point" in action ? action.point : undefined),
         );
-      for (const key of placements) remembered.push(remember(key));
     }
     return {
       kind: "input",
@@ -236,6 +258,7 @@ export function history<K extends string>(
       targets: remembered,
       samples,
       bound,
+      placements,
     };
   }
 
@@ -255,29 +278,20 @@ export function history<K extends string>(
     }
   }
 
-  // [LAW:one-source-of-truth] What a replayed input does to a connection is
-  // read from the replay itself, not from what it did when first accepted: an
-  // input that changed nothing then can bind a spring once an earlier edit is
-  // gone. A connection that continues across it on the same ends is its to
-  // retune or restate, whatever material that now is. One it newly binds,
-  // moves or loses must lie where the input first left it. Another admission,
-  // another piece or a lost attachment would apply it to different matter.
-  // Removing a spring binds nothing, and nor does one the original run never
-  // had at that point.
-  function replayBinding(
+  // [LAW:one-source-of-truth] Only a spring continuing in BOTH histories
+  // can be tuned without binding it. Either history may be the one where
+  // this input moved or installed it. An absent spring binds nothing.
+  function requireBindings(
     physical: Solver<K>,
-    evidence: Attachments<K>,
+    before: Attachments<K>,
+    evidence: Bindings<K>,
     dependent: Edit | null,
-    replay: () => void,
   ) {
-    const before = physical.attachments();
-    replay();
-    for (const { owner, pair, ends } of joined(
-      before,
-      physical.attachments(),
-    )) {
-      const original = evidence.get(owner)?.get(pair);
-      if (!ends || !original) continue;
+    const after = physical.attachments();
+    for (const { owner, pair, ends: original, continuing } of evidence) {
+      const ends = after.get(owner)?.get(pair);
+      if (!ends || (continuing && continues(before, owner, pair, ends)))
+        continue;
       for (const i of [0, 1] as const) {
         if (sameEnd(original[i], ends[i])) continue;
         const { key } = ends[i];
@@ -373,6 +387,59 @@ export function history<K extends string>(
     }
   }
 
+  // [LAW:single-enforcer] Commits, live choices and fits all run against
+  // the draft. Compare their effects before publishing any of them.
+  function replayChange(
+    physical: Solver<K>,
+    base: Roster<K>,
+    event: Change<K>,
+  ) {
+    const { now, bound } = event;
+    const before = bound.length ? physical.attachments() : undefined;
+    const dependent = event.kind === "input" ? event.id : null;
+    let next = base;
+    if (event.kind === "input") {
+      requireTargets(physical, event);
+      next = apply(
+        physical,
+        base,
+        now,
+        event.input,
+        recorded(event.samples, base.samples),
+        event.id,
+      );
+    } else if (event.kind === "rules") {
+      try {
+        next = event.apply(base);
+        physical.configure(now, next.claims);
+      } catch (cause) {
+        if (cause instanceof RuleConflict)
+          throw new HistoryConflict(null, cause.key, cause);
+        throw cause;
+      }
+    } else physical.fit(now, event.layout, event.admission);
+
+    if (before) requireBindings(physical, before, bound, dependent);
+    // A rule can be restated in one history and change a placement in
+    // the other. Only keys affected in either history depend on material.
+    if (event.kind !== "refit" && event.placements) {
+      const keys = new Set([
+        ...event.placements.changed,
+        ...changedPlacements(base.claims, next.claims),
+      ]);
+      for (const key of keys)
+        if (
+          physical.identity(key, now) !== event.placements.admissions.get(key)
+        )
+          throw new HistoryConflict(
+            dependent,
+            key,
+            new MotionError("Material lifetime changed"),
+          );
+    }
+    return next;
+  }
+
   function replay(entries: Array<Entry<K>>, selected: Edit, enabled: boolean) {
     const index = locate(entries, selected);
     const branch = entries.slice(index);
@@ -388,44 +455,14 @@ export function history<K extends string>(
           if (event.kind === "sample") physical.sample(event.now);
           else if (event.kind === "pause") physical.pause(event.now);
           else if (event.kind === "resume") physical.resume(event.now);
-          else if (event.kind === "rules") {
-            const { now, apply } = event;
-            // A live rule change has no application edit to depend on.
-            replayBinding(physical, event.bound, null, () => {
-              current = apply(current);
-              try {
-                physical.configure(now, current.claims);
-              } catch (cause) {
-                if (cause instanceof RuleConflict)
-                  throw new HistoryConflict(null, cause.key, cause);
-                throw cause;
-              }
-            });
-          } else if (event.kind === "refit") {
-            const { now, layout, admission } = event;
-            replayBinding(physical, event.bound, null, () =>
-              physical.fit(now, layout, admission),
-            );
-          } else {
-            if (event.id === selected) {
+          else {
+            if (event.kind === "input" && event.id === selected) {
               if (event.enabled === enabled)
                 throw new MotionError("Edit already in that state");
               event = { ...event, enabled };
             }
-            if (event.enabled) {
-              requireTargets(physical, event);
-              const { now, input, samples, id } = event;
-              replayBinding(physical, event.bound, id, () => {
-                current = apply(
-                  physical,
-                  current,
-                  now,
-                  input,
-                  recorded(samples, current.samples),
-                  id,
-                );
-              });
-            }
+            if (event.kind !== "input" || event.enabled)
+              current = replayChange(physical, current, event);
           }
           return event;
         });
@@ -570,8 +607,8 @@ export function history<K extends string>(
               input,
               id,
               next.samples,
-              physical.attachments(),
-              changedPlacements(base.claims, next.claims),
+              bindings(host.live().attachments(), physical.attachments()),
+              placements(physical, now, base, next),
             );
           return {
             rules: next,
@@ -627,31 +664,39 @@ export function history<K extends string>(
     suspension(now: number, kind: "pause" | "resume") {
       if (log) append({ kind, now });
     },
-    configured(now: number, next: Roster<K>) {
-      if (log)
+    configure(now: number, next: Roster<K>) {
+      const physical = host.live();
+      const before = log?.entries.length && physical.attachments();
+      const changed = physical.configure(now, next.claims);
+      if (before)
         append({
           kind: "rules",
           now,
           apply: liveChange(rules.current(), next),
-          bound: host.live().attachments(),
+          bound: bindings(before, physical.attachments()),
+          placements: placements(physical, now, rules.current(), next),
         });
+      return changed;
     },
     sample(now: number) {
       if (log) append({ kind: "sample", now });
     },
-    fit(
-      now: number,
-      layout: Layout<K> | { kind: "retired" },
-      admission: symbol,
-    ) {
+    fit(now: number, layout: Layout<K> | { kind: "retired" }) {
+      const physical = host.live();
+      const admission = Symbol("material admission");
+      const before =
+        log?.entries.length &&
+        layout.kind === "refit" &&
+        physical.attachments();
+      physical.fit(now, layout, admission);
       if (layout.kind !== "refit") reset();
-      else if (log)
+      else if (before)
         append({
           kind: "refit",
           now,
           admission,
           layout: { kind: "refit", members: layout.members },
-          bound: host.live().attachments(),
+          bound: bindings(before, physical.attachments()),
         });
     },
     delivered(

@@ -88,11 +88,7 @@ export function motion<K extends string>(
 
   function accept(fit: Fit<K>) {
     try {
-      update((now) => {
-        const admission = Symbol("material admission");
-        dynamics.fit(now, fit, admission);
-        changes.fit(now, fit, admission);
-      });
+      update((now) => changes.fit(now, fit));
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
       // rejection before installation leaves the previous supports intact.
@@ -281,13 +277,9 @@ export function motion<K extends string>(
   }
 
   const behaviors = groups<K>({
-    apply(next) {
+    apply(next): boolean {
       open();
-      return update((now) => {
-        const result = dynamics.configure(now, next.claims);
-        changes.configured(now, next);
-        return result;
-      });
+      return update((now) => changes.configure(now, next));
     },
     published(changed) {
       // Withdrawing a grip can complete an application edit. Its

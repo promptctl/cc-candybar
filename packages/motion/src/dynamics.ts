@@ -649,7 +649,6 @@ interface Tie {
 
 interface End<K> {
   readonly key: K;
-  readonly admission: symbol;
   readonly portion: Portion;
   readonly local: Vec;
 }
@@ -659,7 +658,11 @@ type Ends<K> = readonly [End<K>, End<K>];
 // Unmeasured, coasting and expired material awaits. Measured material with
 // nothing under the point misses it. Only an attached end can bear a joint.
 type Reach<K> =
-  | { readonly kind: "attached"; readonly end: End<K> }
+  | {
+      readonly kind: "attached";
+      readonly admission: symbol;
+      readonly end: End<K>;
+    }
   | { readonly kind: "awaiting" | "missing" };
 
 interface Planned<K> {
@@ -690,7 +693,6 @@ interface SavedLink<K> {
   readonly spring: Spring<K>;
   readonly ends: ReadonlyArray<{
     key: K;
-    admission: symbol;
     portion: number;
     local: Vec;
   }>;
@@ -793,9 +795,8 @@ class Link<K> implements Tie {
       pair,
       handle: this.joint.handle,
       spring: this.spring,
-      ends: this.ends.map(({ key, admission, portion, local }) => ({
+      ends: this.ends.map(({ key, portion, local }) => ({
         key,
-        admission,
         portion: portion.interval[0],
         local,
       })),
@@ -1025,8 +1026,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const portion = entry.portions.findLast((p) => p.covers(at));
     if (!portion) return { kind: "missing" };
     const local = portion.local(at, entry.sheet.sizePx);
-    const { admission } = entry;
-    return { kind: "attached", end: { key, admission, portion, local } };
+    // A full transfer keeps the mechanical joint but changes its material.
+    // The admission belongs to this resolution, never to the reusable link.
+    return {
+      kind: "attached",
+      admission: entry.admission,
+      end: { key, portion, local },
+    };
   }
 
   private plan(connections: Connections<K>): Array<Planned<K>> {
@@ -1096,7 +1102,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         const on =
           end.kind === "attached"
             ? {
-                admission: end.end.admission,
+                admission: end.admission,
                 interval: [...end.end.portion.interval] as Vec,
               }
             : undefined;
@@ -1108,14 +1114,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private relink({ owner, pair, handle, spring, ends }: SavedLink<K>) {
-    const [a, b] = ends.map(({ key, admission, portion, local }) => {
+    const [a, b] = ends.map(({ key, portion, local }) => {
       const entry = this.entries.get(key);
       const found =
         entry?.status === "fitted" || entry?.status === "clipped"
           ? entry.portions.find((p) => p.interval[0] === portion)
           : undefined;
       if (!found) throw new MotionError(`A saved connection lost ${key}`);
-      return { key, admission, portion: found, local };
+      return { key, portion: found, local };
     });
     const joint = this.solver.getImpulseJoint(handle);
     const link = new Link(this.solver, spring, [a!, b!], joint);
@@ -1349,6 +1355,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.expires <= instant) return;
     }
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
+  }
+
+  // A replacement can change a different set of placements on replay.
+  // Remember their lifetimes without retaining the solver or its sheets.
+  admissions(now: number): ReadonlyMap<K, symbol> {
+    const result = new Map<K, symbol>();
+    for (const key of this.entries.keys()) {
+      const admission = this.identity(key, now);
+      if (admission) result.set(key, admission);
+    }
+    return result;
   }
 
   // [LAW:one-source-of-truth] The saved material sets the geometry. The
