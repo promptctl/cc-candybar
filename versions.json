@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "2ff838efbd207849670cb3b712c538091d76fc5f",
-      "timestamp": "2026-12-24T18:07:44.961Z",
+      "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
+      "timestamp": "2026-12-24T18:15:23.306Z",
       "commits": [
         {
-          "sha": "2ff838efbd207849670cb3b712c538091d76fc5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T11:05:31-07:00",
-          "message": "fix(ci): pin the native client's Rust and build it with cargo-zigbuild 0.25.1 (#1284)\n\n* fix(ci): build the native client with cargo-zigbuild 0.25.1\n\nRust 1.101 passes -mfix-cortex-a53-843419 when linking\naarch64-unknown-linux-gnu, and Zig's cc rejects it. cargo-zigbuild\nfilters that flag from 0.25.0 on (rust-cross/cargo-zigbuild#527).\n\n* fix(ci): build and test the native client on the Rust that rust-toolchain.toml names\n\nThe jobs took whatever rustc was stable on the day they ran, so a Rust\nrelease with no commit here could stop every PR and release. The\ntoolchain is now declared once, read by both Rust jobs and by just.\n\n* fix(ci): stamp the native client with the toolchain it is built on\n\nrust-toolchain.toml moves into rust-client/ and joins the crate's build\ndigest, so a compiler bump changes the stamp as a dependency bump does.\nBoth Rust jobs run in rust-client/ so rustup reads it there. The trust\ncheck drops the toolchain action no workflow uses.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "8ee7f8faaf68f4f1935558b7f70afa45233a6f04",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-24T18:11:48Z",
+          "message": "chore(release): set `package.json` to 1.341.1\n\n## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)\n\n### Bug Fixes\n\n* **ci:** pin the native client's Rust and build it with cargo-zigbuild 0.25.1 ([#1284](https://github.com/promptctl/cc-candybar/issues/1284)) ([2ff838e](https://github.com/promptctl/cc-candybar/commit/2ff838efbd207849670cb3b712c538091d76fc5f)), closes [rust-cross/cargo-zigbuild#527](https://github.com/rust-cross/cargo-zigbuild/issues/527)\n"
         }
       ]
     },
