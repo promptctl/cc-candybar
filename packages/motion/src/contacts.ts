@@ -2,18 +2,59 @@ import {
   EventQueue,
   type Collider,
   type RigidBody,
+  type SoftBody,
   type PhysicsHooks,
   type TempContactManifold,
   type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
-import type { Contact, ContactEndpoint } from "./contract.js";
+import { MotionError, type Contact, type ContactEndpoint } from "./contract.js";
+
+/** Mean normal pressure and signed shear stress (Pa) on one physical
+ * patch of the supplied area (m²) during a single solve. */
+export function contactStress<K>(
+  points: ReadonlyArray<Contact<K>>,
+  area: number,
+) {
+  // [LAW:parse-dont-validate] A witness locates an impulse. Neither the
+  // number of witnesses nor the projected control defines patch area.
+  if (!(Number.isFinite(area) && area > 0))
+    throw new MotionError(
+      "Contact needs a positive patch area in square metres",
+    );
+  const first = points[0];
+  if (!first) return;
+  let normal = 0,
+    tangent = 0;
+  for (const p of points) {
+    if (
+      p.time !== first.time ||
+      p.duration !== first.duration ||
+      p.a.key !== first.a.key ||
+      p.b.key !== first.b.key ||
+      p.normal[0] !== first.normal[0] ||
+      p.normal[1] !== first.normal[1]
+    )
+      throw new MotionError(
+        "Expected one contact patch in a single solve interval",
+      );
+    if (p.separation > 0) continue;
+    normal += p.normalImpulse;
+    tangent += p.tangentImpulse;
+  }
+  if (!normal) return;
+  return {
+    pressure: normal / first.duration / area,
+    shear: tangent / first.duration / area,
+  };
+}
 
 export interface ContactSite<K> extends Pick<
   ContactEndpoint<K>,
   "key" | "interval"
 > {
   readonly collider: Collider;
+  readonly soft?: SoftBody;
   readonly body: RigidBody;
 }
 
@@ -26,7 +67,22 @@ class ContactPose {
   private angle = 0;
   private spin = 0;
 
-  capture(collider: Collider, body: RigidBody) {
+  private particles?: {
+    position: Float32Array;
+    velocity: Float32Array;
+    edges: Uint32Array;
+  };
+  active = false;
+  capture(collider: Collider, body: RigidBody, soft?: SoftBody) {
+    this.active =
+      (body.isKinematic() && body.isMoving()) ||
+      (body.isDynamic() && !body.isSleeping());
+    if (soft)
+      this.particles = {
+        position: soft.particlePositions(),
+        velocity: soft.particleVelocities(),
+        edges: soft.boundary(),
+      };
     collider.translation(this.origin);
     this.angle = collider.rotation();
     body.worldCom(this.centre);
@@ -35,7 +91,8 @@ class ContactPose {
   }
 
   witness<K>(
-    { key, interval, body }: ContactSite<K>,
+    { key, interval, body, soft }: ContactSite<K>,
+    edge: number,
     local: Vector,
     jx: number,
     jy: number,
@@ -46,10 +103,35 @@ class ContactPose {
     const y = this.origin.y + s * local.x + c * local.y;
     // J·v at the mean point velocity includes rotational work. A pin
     // keeps its prescribed velocity until after this solve.
-    const v = body.linvel();
-    const spin = (this.spin + body.angvel()) / 2;
-    const vx = (this.velocity.x + v.x) / 2 - spin * (y - this.centre.y);
-    const vy = (this.velocity.y + v.y) / 2 + spin * (x - this.centre.x);
+    let vx: number, vy: number;
+    if (soft && this.particles) {
+      // The manifold names the boundary edge. Interpolate the two
+      // particle velocities there, including deformation relative to the root.
+      const { position: p, velocity: v, edges } = this.particles;
+      const a = edges[2 * edge]!,
+        b = edges[2 * edge + 1]!;
+      const dx = p[2 * b]! - p[2 * a]!,
+        dy = p[2 * b + 1]! - p[2 * a + 1]!;
+      const length = dx * dx + dy * dy;
+      const u = length
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              ((x - p[2 * a]!) * dx + (y - p[2 * a + 1]!) * dy) / length,
+            ),
+          )
+        : 0;
+      const A = soft.particleVelocity(a),
+        B = soft.particleVelocity(b);
+      vx = ((1 - u) * (v[2 * a]! + A.x) + u * (v[2 * b]! + B.x)) / 2;
+      vy = ((1 - u) * (v[2 * a + 1]! + A.y) + u * (v[2 * b + 1]! + B.y)) / 2;
+    } else {
+      const v = body.linvel();
+      const spin = (this.spin + body.angvel()) / 2;
+      vx = (this.velocity.x + v.x) / 2 - spin * (y - this.centre.y);
+      vy = (this.velocity.y + v.y) / 2 + spin * (x - this.centre.x);
+    }
     const endpoint: ContactEndpoint<K> = {
       key,
       interval: [...interval],
@@ -59,8 +141,8 @@ class ContactPose {
   }
 }
 
-// [LAW:no-ambient-temporal-coupling] Only a force event from this step
-// authorizes reading a manifold. Sleeping pairs can retain old impulses.
+// [LAW:no-ambient-temporal-coupling] Sleeping pairs can retain old
+// impulses. Only sample the manifolds of a live solve.
 export class Contacts<K> {
   private readonly events = new EventQueue(true);
   private readonly starts = new WeakMap<Collider, ContactPose>();
@@ -86,18 +168,16 @@ export class Contacts<K> {
     hooks: PhysicsHooks,
   ) {
     if (!sites.size) return this.solver.step();
-    for (const { collider, body } of sites.values()) {
+    for (const { collider, body, soft } of sites.values()) {
       let start = this.starts.get(collider);
       if (!start) {
         start = new ContactPose();
         this.starts.set(collider, start);
       }
-      start.capture(collider, body);
+      start.capture(collider, body, soft);
     }
     this.solver.step(this.events, hooks);
-    this.events.drainContactForceEvents((event) => {
-      const first = sites.get(event.collider1())!;
-      const second = sites.get(event.collider2())!;
+    const read = (first: ContactSite<K>, second: ContactSite<K>) => {
       this.solver.contactPair(
         first.collider,
         second.collider,
@@ -107,7 +187,26 @@ export class Contacts<K> {
           this.record(a, b, manifold, time, duration);
         },
       );
+    };
+    this.events.drainContactForceEvents((event) => {
+      const a = sites.get(event.collider1()),
+        b = sites.get(event.collider2());
+      if (a && b && !a.soft && !b.soft) read(a, b);
     });
+    // Rapier 0.21 publishes soft impulses on the manifold without
+    // emitting a force event. Visit each such pair once while active.
+    for (const a of sites.values()) {
+      if (!a.soft) continue;
+      this.solver.contactPairsWith(a.collider, (other) => {
+        const b = sites.get(other.handle);
+        if (!b || (b.soft && other.handle <= a.collider.handle)) return;
+        if (
+          this.starts.get(a.collider)!.active ||
+          this.starts.get(other)!.active
+        )
+          read(a, b);
+      });
+    }
   }
 
   private record(
@@ -118,6 +217,10 @@ export class Contacts<K> {
     duration: number,
   ) {
     const { x: nx, y: ny } = manifold.normal();
+    // The manifold measures between mesh centre lines. A deformable
+    // surface first bears load at the outer edge of its collision skin.
+    const skinA = a.soft ? a.collider.contactSkin() : 0,
+      skinB = b.soft ? b.collider.contactSkin() : 0;
     const startA = this.starts.get(a.collider)!;
     const startB = this.starts.get(b.collider)!;
     for (let i = 0, n = manifold.numContacts(); i < n; i++) {
@@ -126,13 +229,28 @@ export class Contacts<K> {
       const tangentImpulse = manifold.contactTangentImpulse(i);
       const jx = nx * normalImpulse - ny * tangentImpulse;
       const jy = ny * normalImpulse + nx * tangentImpulse;
-      const p = startA.witness(a, manifold.localContactPoint1(i)!, -jx, -jy);
-      const q = startB.witness(b, manifold.localContactPoint2(i)!, jx, jy);
+      const p = startA.witness(
+        a,
+        a.soft ? manifold.subshape1() : 0,
+        manifold.localContactPoint1(i)!,
+        -jx,
+        -jy,
+      );
+      const q = startB.witness(
+        b,
+        b.soft ? manifold.subshape2() : 0,
+        manifold.localContactPoint2(i)!,
+        jx,
+        jy,
+      );
       this.pending.push({
         a: p.endpoint,
         b: q.endpoint,
-        point: [(p.x + q.x) / 2, (p.y + q.y) / 2],
-        separation: manifold.contactDist(i),
+        point: [
+          (p.x + q.x + nx * (skinA - skinB)) / 2,
+          (p.y + q.y + ny * (skinA - skinB)) / 2,
+        ],
+        separation: manifold.contactDist(i) - skinA - skinB,
         time,
         duration,
         normal: [nx, ny],

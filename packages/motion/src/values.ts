@@ -165,14 +165,39 @@ const cuts = z
       ),
   )
   .brand<"OrderedCuts">();
-export const sheet = z.readonly(
+// [LAW:parse-dont-validate] An elastic member has a continuous rest
+// lattice. Its modulus can be retuned with the material under load.
+const elastic = z.readonly(
   z.strictObject({
-    density: positive.brand<"KgPerSquareMetre">(),
-    cuts,
+    depth: magnitude.brand<"Metres">(),
+    maxStrain: magnitude.check(z.lt(1)),
+    modulus: setting(magnitude.brand<"Pascals">()),
+    drag: solverNumber.check(z.gte(0)).brand<"PerSecond">(),
   }),
 );
-export type MaterialProperties = z.output<typeof sheet>;
-export const defaultMaterial = sheet.parse({ density: 1, cuts: [] });
+export type Elasticity = Omit<z.output<typeof elastic>, "modulus"> & {
+  readonly modulus: Extract<z.output<typeof elastic>["modulus"], number>;
+};
+const base = {
+  density: positive.brand<"KgPerSquareMetre">(),
+  cuts,
+};
+export const sheet = z.readonly(
+  z
+    .strictObject({ ...base, elastic: z.optional(elastic) })
+    .check(
+      z.refine(
+        (s) => !s.elastic || !s.cuts.length,
+        "An elastic strip needs continuous material",
+      ),
+    ),
+);
+export type MaterialProperties = Omit<z.output<typeof sheet>, "elastic"> & {
+  readonly elastic?: Elasticity;
+};
+export const defaultMaterial: MaterialProperties = z
+  .readonly(z.strictObject(base))
+  .parse({ density: 1, cuts: [] });
 
 const endpoint = z.string().check(z.trim(), z.minLength(1));
 const supply = z.strictObject({

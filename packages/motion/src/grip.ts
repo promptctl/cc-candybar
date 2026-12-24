@@ -39,7 +39,7 @@ export class Grips {
 
   constructor(
     private readonly solver: World,
-    private readonly body: RigidBody,
+    private readonly bodyAt: (uv: Vec) => RigidBody,
     private readonly origin: RigidBody,
     /** Requests the first step for the held body. */
     private readonly wake: () => void,
@@ -73,8 +73,9 @@ export class Grips {
     return false;
   }
 
-  private spring([x, y]: Vec, target: Vector) {
-    const mass = this.body.mass();
+  private spring({ uv, local: [x, y] }: Anchor, target: Vector) {
+    const body = this.bodyAt(uv);
+    const mass = body.mass();
     // [LAW:one-source-of-truth] The fixed origin makes the second anchor
     // a world point. Rapier solves both the linear and angular response.
     return this.solver.createImpulseJoint(
@@ -85,7 +86,7 @@ export class Grips {
         { x, y },
         target,
       ),
-      this.body,
+      body,
       this.origin,
       false,
     );
@@ -129,7 +130,7 @@ export class Grips {
         if (was?.x === target.x && was.y === target.y) return false;
         change(now);
         if (point.joint) point.joint.setAnchor2(target);
-        else point.joint = this.spring(point.local, target);
+        else point.joint = this.spring(point, target);
         this.wake();
         return true;
       },
@@ -166,7 +167,7 @@ export class Grips {
       if (point.joint) {
         const target = point.joint.anchor2();
         this.solver.removeImpulseJoint(point.joint, false);
-        point.joint = this.spring(local, target);
+        point.joint = this.spring(point, target);
       }
     }
   }

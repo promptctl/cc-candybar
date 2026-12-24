@@ -6,6 +6,7 @@ export {
   type Camera,
   type View,
   type Clock,
+  type Deformation,
   type Contact,
   type ContactEndpoint,
   type Exchange,
@@ -23,6 +24,7 @@ import { three as createDevice } from "./device.js";
 import type { Device, Report, World } from "./browser.js";
 
 export type { Device, Report, World };
+export { contactStress } from "./contacts.js";
 // [LAW:decomposition] Keep the concrete renderer out of the emitted public
 // declarations. Consumers do not need Three.js declarations to use motion.
 export const three: (report: (event: Report) => void) => Promise<Device> =

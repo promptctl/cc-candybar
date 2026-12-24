@@ -5,7 +5,7 @@ import type { Joint } from "./rules.js";
 // Anchor offsets are in the rigid body's own frame, which need not have
 // its origin at the centre of mass.
 interface End {
-  readonly portion: { readonly body: RigidBody };
+  readonly body: RigidBody;
   readonly local: Vec;
 }
 
@@ -41,8 +41,8 @@ export function constraint(joint: Joint, a: End, b: End) {
       // The two points select pieces, even on a cut sheet. A rigid link
       // holds the entire relative pose, so any common frame will do.
       // Use the second origin expressed in the first body's frame.
-      const first = a.portion.body,
-        second = b.portion.body;
+      const first = a.body,
+        second = b.body;
       const p = first.translation(),
         q = second.translation();
       const dx = q.x - p.x,
@@ -60,7 +60,7 @@ export function constraint(joint: Joint, a: End, b: End) {
   }
 }
 
-function pointMotion({ portion: { body }, local: [x, y] }: End) {
+function pointMotion({ body, local: [x, y] }: End) {
   const origin = body.translation();
   const angle = body.rotation(),
     c = Math.cos(angle),

@@ -10,6 +10,7 @@ import {
 import {
   MotionError,
   type Contact,
+  type Deformation,
   type Exchange,
   type MemberState,
   type Piece,
@@ -26,7 +27,10 @@ import {
   type Cut,
   type MaterialFit,
   type Retired,
+  type Triangle,
 } from "./geometry.js";
+import { Elastic, checkDrive, type SavedElastic } from "./elastic.js";
+import { section } from "./lattice.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { constraint, dampingPower } from "./joints.js";
 import { redistribute } from "./matter.js";
@@ -78,6 +82,11 @@ export interface Fragment<K> {
   readonly cut: Cut;
   readonly pivotPx: Vec;
   readonly pose: Piece<K>;
+  readonly surface?: {
+    readonly worldPx: readonly Triangle[];
+    readonly original: readonly Triangle[];
+    readonly deformation: Deformation<K>;
+  };
 }
 export interface MaterialSample<K, S extends Bounds> {
   readonly key: K;
@@ -125,7 +134,8 @@ function prescribed({ remaining, speed }: Travel): Vector {
   };
 }
 
-interface SavedPortion {
+type SavedPortion = SavedRigid | SavedElastic;
+interface SavedRigid {
   readonly handle: number;
   readonly shape: Cut;
   readonly mass: number;
@@ -138,7 +148,8 @@ type Redistribution =
   | { shape: Cut; prior: Bounds; drive: Drive | undefined }
   | { flow: Transfer; share: number; mass: number };
 
-class Portion {
+type Portion = Rigid | Elastic;
+class Rigid {
   readonly body: RigidBody;
   private shape: Cut;
   mass: number;
@@ -155,7 +166,7 @@ class Portion {
     origin: RigidBody,
     bounds: Bounds,
     initial:
-      | SavedPortion
+      | SavedRigid
       | {
           shape: Cut;
           offset: Vec | undefined;
@@ -172,7 +183,7 @@ class Portion {
           );
     this.grips = new Grips(
       solver,
-      this.body,
+      () => this.body,
       origin,
       () => this.wake(),
       "handle" in initial ? initial.grips : undefined,
@@ -330,6 +341,10 @@ class Portion {
 
   local(uv: Vec, sizePx: Vec) {
     return coordinates(pointPx(uv, sizePx), sizePx, this.shape.interval);
+  }
+
+  frame(uv: Vec, sizePx: Vec) {
+    return { body: this.body, local: this.local(uv, sizePx) };
   }
 
   anchor(uv: Vec, sizePx: Vec) {
@@ -510,7 +525,8 @@ class Portion {
     return contains(this.shape.uv, uv);
   }
 
-  impulse([px, py]: Vec, [jx, jy]: Impulse) {
+  impulse(uv: Vec, [jx, jy]: Impulse, sizePx: Vec) {
+    const [px, py] = pointPx(uv, sizePx);
     const dx = (px - this.pivot[0]) / pixelsPerMetre,
       dy = (py - this.pivot[1]) / pixelsPerMetre;
     const { body } = this;
@@ -628,7 +644,7 @@ function totalMass(portions: readonly Portion[]) {
 }
 
 /** A connection as one of its bodies sees it. */
-interface Tie {
+export interface Tie {
   /** The body at the connection's other end. */
   other(portion: Portion): Portion;
   /** A changed attachment changes the load on every body it joins. */
@@ -639,6 +655,7 @@ interface Tie {
 interface End<K> {
   readonly key: K;
   readonly portion: Portion;
+  readonly body: RigidBody;
   readonly local: Vec;
 }
 type Ends<K> = readonly [End<K>, End<K>];
@@ -663,13 +680,40 @@ interface Planned<K> {
 interface SavedLink<K> {
   readonly owner: Owner;
   readonly pair: string;
-  readonly handle: number;
+  readonly handle: number | undefined;
   readonly connection: Connection<K>;
   readonly ends: ReadonlyArray<{
     key: K;
     portion: number;
     local: Vec;
   }>;
+}
+
+interface Clamp {
+  strip: Elastic;
+  particles: number[];
+  support: RigidBody;
+}
+
+// [LAW:one-source-of-truth] A weld holds material, including the whole
+// selected cross section. Holding only its average frame would permit
+// internal stretch at the support and spurious elastic work.
+function clamping<K>(
+  connection: Connection<K>,
+  ends: Ends<K>,
+): Clamp | undefined {
+  if (connection.joint.kind !== "weld") return;
+  const i = ends[0].portion instanceof Elastic ? 0 : 1;
+  const strip = ends[i].portion;
+  if (!(strip instanceof Elastic)) return;
+  const support = ends[1 - i]!.portion;
+  if (support instanceof Elastic)
+    throw new MotionError("An elastic weld needs a rigid support");
+  return {
+    strip,
+    particles: section(connection.ends[i].at[0]),
+    support: support.body,
+  };
 }
 
 // [LAW:types-are-the-program] A connection's joint exists exactly while its
@@ -680,7 +724,7 @@ class Link<K> implements Tie {
     private readonly solver: Solver,
     readonly connection: Connection<K>,
     readonly ends: Ends<K>,
-    private readonly joint: ImpulseJoint,
+    private readonly joint: ImpulseJoint | Clamp,
   ) {
     for (const { portion } of ends) portion.links.add(this);
   }
@@ -693,13 +737,17 @@ class Link<K> implements Tie {
 
   static join<K>(solver: Solver, connection: Connection<K>, ends: Ends<K>) {
     const [a, b] = ends;
-    const data = constraint(connection.joint, a, b);
-    const link = new Link(
-      solver,
-      connection,
-      ends,
-      solver.createImpulseJoint(data, a.portion.body, b.portion.body, false),
-    );
+    const clamp = clamping(connection, ends);
+    let joint: ImpulseJoint | Clamp;
+    if (clamp) {
+      for (const id of clamp.particles)
+        clamp.strip.soft.attachParticle(id, clamp.support);
+      joint = clamp;
+    } else {
+      const data = constraint(connection.joint, a, b);
+      joint = solver.createImpulseJoint(data, a.body, b.body, false);
+    }
+    const link = new Link(solver, connection, ends, joint);
     link.wake();
     return link;
   }
@@ -716,10 +764,11 @@ class Link<K> implements Tie {
     return (
       this.attached &&
       sameSettings(this.connection.joint, connection.joint) &&
-      ends.every(({ portion, local }, i) => {
+      ends.every(({ portion, body, local }, i) => {
         const mine = this.ends[i]!;
         return (
           mine.portion === portion &&
+          mine.body.handle === body.handle &&
           mine.local[0] === local[0] &&
           mine.local[1] === local[1]
         );
@@ -736,7 +785,10 @@ class Link<K> implements Tie {
   detach() {
     if (!this.ends[0].portion.links.delete(this)) return;
     this.ends[1].portion.links.delete(this);
-    this.solver.removeImpulseJoint(this.joint, false);
+    if ("particles" in this.joint) {
+      for (const id of this.joint.particles)
+        this.joint.strip.soft.detachParticle(id);
+    } else this.solver.removeImpulseJoint(this.joint, false);
     this.wake();
   }
 
@@ -744,7 +796,7 @@ class Link<K> implements Tie {
     return {
       owner,
       pair,
-      handle: this.joint.handle,
+      handle: "particles" in this.joint ? undefined : this.joint.handle,
       connection: this.connection,
       ends: this.ends.map(({ key, portion, local }) => ({
         key,
@@ -759,7 +811,7 @@ class Link<K> implements Tie {
 // Only measured material can coast. Only the coasting state has a deadline.
 interface Material<S extends Bounds, P = Portion> {
   readonly admission: symbol;
-  readonly properties: MaterialProperties;
+  properties: MaterialProperties;
   readonly sheet: S;
   readonly portions: P[];
 }
@@ -786,6 +838,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
+  private elasticWork: number;
+  private readonly elastic = new Set<Elastic>();
   private driveWork: number;
   private dampingLoss: number;
   private date = new PhysicalTime();
@@ -812,6 +866,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     origin: number;
     pending: ReadonlyArray<Contact<K>>;
     exchanges: ReadonlyArray<Exchange<K>>;
+    elasticWork: number;
     driveWork: number;
     dampingLoss: number;
   }) {
@@ -820,6 +875,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       : new Solver({ x: 0, y: gravity });
     this.solids = new Solids<K>(this.solver, saved?.pending);
     this.exchanges = saved?.exchanges.slice() ?? [];
+    this.elasticWork = saved?.elasticWork ?? 0;
     this.driveWork = saved?.driveWork ?? 0;
     this.dampingLoss = saved?.dampingLoss ?? 0;
     this.origin = saved
@@ -846,6 +902,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       origin: this.origin.handle,
       pending: this.solids.contacts.capture(),
       exchanges: this.exchanges.slice(),
+      elasticWork: this.elasticWork,
       driveWork: this.driveWork,
       dampingLoss: this.dampingLoss,
     };
@@ -931,6 +988,20 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           `Cannot redefine live material on ${key}`,
         );
       }
+      const part = entry.portions[0];
+      if (part instanceof Elastic) {
+        checkDrive(next.drives.get(key));
+        if (
+          proposal?.elastic &&
+          proposal.elastic.modulus !== entry.properties.elastic?.modulus
+        ) {
+          const tune = part.retune(proposal.elastic);
+          changed.push(() => {
+            this.elasticWork += tune();
+            entry.properties = proposal;
+          });
+        }
+      }
       if (entry.status === "retiring") continue;
       const drive = next.drives.get(key),
         old = this.claims.drives.get(key);
@@ -951,7 +1022,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         // [LAW:one-source-of-truth] A still pin reads the speed from its
         // claim at the next refit. Only travel in progress needs retiming.
         changed.push(() =>
-          entry.portions.forEach((p) => p.movePin(drive.speed, this.simulated)),
+          entry.portions.forEach((p) => {
+            if (p instanceof Rigid) p.movePin(drive.speed, this.simulated);
+          }),
         );
       }
       const surface = next.solids.get(key),
@@ -1000,10 +1073,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // A later piece has greater depth when two faces share a cut edge.
     const portion = entry.portions.findLast((p) => p.covers(at));
     if (!portion) return { kind: "missing" };
-    const local = portion.local(at, entry.sheet.sizePx);
+    const frame = portion.frame(at, entry.sheet.sizePx);
     return {
       kind: "attached",
-      end: { key, portion, local },
+      end: { key, portion, ...frame },
     };
   }
 
@@ -1022,11 +1095,22 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // ends on one rigid piece exert only internal force, so need no joint.
   private joints(plan: ReadonlyArray<Planned<K>>) {
     const joints: Array<Planned<K> & { ends: Ends<K> }> = [];
+    const clamped = new Map<Elastic, Set<number>>();
     for (const entry of plan) {
       const [a, b] = entry.reach;
       if (a.kind !== "attached" || b.kind !== "attached") continue;
-      if (a.end.portion !== b.end.portion)
-        joints.push({ ...entry, ends: [a.end, b.end] });
+      if (a.end.body.handle === b.end.body.handle) continue;
+      const ends = [a.end, b.end] as const;
+      const clamp = clamping(entry.connection, ends);
+      if (clamp) {
+        const used = clamped.get(clamp.strip) ?? new Set<number>();
+        const id = clamp.particles[0]!;
+        if (used.has(id))
+          throw new MotionError("A cross section can only be welded once");
+        used.add(id);
+        clamped.set(clamp.strip, used);
+      }
+      joints.push({ ...entry, ends });
     }
     return joints;
   }
@@ -1046,6 +1130,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private connect(joints = this.joints(this.plan(this.claims.connections))) {
     const next = new Map<Owner, Map<string, Link<K>>>();
+    const joining: Array<() => void> = [];
     for (const { owner, pair, connection, ends } of joints) {
       const prior = this.links.get(owner)?.get(pair);
       const link = prior?.reusable(connection, ends)
@@ -1056,20 +1141,24 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     for (const [owner, owned] of this.links)
       for (const [pair, link] of owned)
         if (next.get(owner)?.get(pair) !== link) link.detach();
+    for (const join of joining) join();
     this.links = next;
   }
 
   private relink({ owner, pair, handle, connection, ends }: SavedLink<K>) {
-    const [a, b] = ends.map(({ key, portion, local }) => {
+    const [a, b] = ends.map(({ key, portion, local }, i) => {
       const entry = this.entries.get(key);
-      const found =
-        entry?.status === "fitted" || entry?.status === "clipped"
-          ? entry.portions.find((p) => p.interval[0] === portion)
-          : undefined;
+      if (entry?.status !== "fitted" && entry?.status !== "clipped")
+        throw new MotionError(`A saved connection lost ${key}`);
+      const found = entry.portions.find((p) => p.interval[0] === portion);
       if (!found) throw new MotionError(`A saved connection lost ${key}`);
-      return { key, portion: found, local };
+      const { body } = found.frame(connection.ends[i]!.at, entry.sheet.sizePx);
+      return { key, portion: found, local, body };
     });
-    const joint = this.solver.getImpulseJoint(handle);
+    const joint =
+      handle === undefined
+        ? clamping(connection, [a!, b!])!
+        : this.solver.getImpulseJoint(handle);
     const link = new Link(this.solver, connection, [a!, b!], joint);
     this.links.set(owner, (this.links.get(owner) ?? new Map()).set(pair, link));
   }
@@ -1095,7 +1184,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const { body, size } = target;
     return body.grips.pick(
       uv,
-      body.local(uv, size),
+      body.frame(uv, size).local,
       (now) => this.change(now),
       id,
     );
@@ -1185,7 +1274,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         next = Math.min(next, entry.expires);
         continue;
       }
-      for (const p of entry.portions) p.retire();
+      for (const p of entry.portions) {
+        if (p instanceof Elastic) this.elastic.delete(p);
+        p.retire();
+      }
       this.entries.delete(key);
     }
     return next;
@@ -1210,19 +1302,22 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       let next = end;
       this.driven((portions, drive) => {
         if (drive.kind === "hold")
-          for (const body of portions) next = Math.min(next, body.arrival);
+          for (const body of portions)
+            if (body instanceof Rigid) next = Math.min(next, body.arrival);
       });
       this.integrate(this.simulated, next - this.simulated);
       this.simulated = next;
       this.driven((portions, drive) => {
         if (drive.kind === "hold")
-          for (const body of portions) body.arrive(next);
+          for (const body of portions)
+            if (body instanceof Rigid) body.arrive(next);
       });
     }
   }
 
   private dampingPower() {
     let watts = 0;
+    for (const part of this.elastic) watts += part.power;
     for (const owned of this.links.values()) {
       for (const link of owned.values()) {
         watts += dampingPower(link.connection.joint, ...link.ends);
@@ -1238,7 +1333,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     while (remaining > tickPrecision) {
       const work: Array<() => number> = [];
       this.driven((portions, drive) => {
-        if (drive.kind === "follow") for (const body of portions) body.follow();
+        if (drive.kind === "follow")
+          for (const body of portions) if (body instanceof Rigid) body.follow();
         if (drive.kind === "drive") {
           const mass = totalMass(portions);
           for (const body of portions) work.push(body.drive(drive, mass));
@@ -1255,7 +1351,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       time += elapsed;
       remaining -= elapsed;
       this.driven((portions, drive) => {
-        if (drive.kind === "follow") for (const body of portions) body.settle();
+        if (drive.kind === "follow")
+          for (const body of portions) if (body instanceof Rigid) body.settle();
       });
     }
   }
@@ -1278,6 +1375,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     for (const entry of this.entries.values())
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
+    this.elastic.clear();
     this.entries.clear();
     this.links.clear();
     this.remainder = 0;
@@ -1306,12 +1404,22 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         solid: this.claims.solids.get(key),
       }));
     for (const part of initial) {
-      const portion = new Portion(
-        this.solver,
-        this.origin,
-        material.sheet,
-        part,
-      );
+      let portion: Portion;
+      if (
+        "soft" in part ||
+        (!("handle" in part) && material.properties.elastic)
+      ) {
+        portion = new Elastic(
+          this.solver,
+          this.origin,
+          material.sheet,
+          material.properties.elastic!,
+          part,
+        );
+        this.elastic.add(portion);
+      } else {
+        portion = new Rigid(this.solver, this.origin, material.sheet, part);
+      }
       material.portions.push(portion);
       portion.expose(this.solids, key, material.sheet, part.solid);
     }
@@ -1438,7 +1546,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         const drive = this.claims.drives.get(key);
         for (const [i, p] of portions.entries()) {
           if (prior.status === "retiring") p.driveWith(drive);
-          if (shapes)
+          if (p instanceof Elastic) {
+            if (shapes) p.refit(shapes[i]!);
+          } else if (shapes)
             this.exchange(key, p, sheet, {
               shape: shapes[i]!,
               prior: prior.sheet,
@@ -1476,7 +1586,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
-  private exchange(key: K, p: Portion, sheet: S, change: Redistribution) {
+  private exchange(key: K, p: Rigid, sheet: S, change: Redistribution) {
     const balance = p.redistribute(sheet, change, this.simulated);
     this.exchanges.push({
       key,
@@ -1491,6 +1601,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (entry?.status !== "fitted" && entry?.status !== "clipped")
       throw new MotionError(`No attached material named ${key}`);
     const { portions, sheet } = entry;
+    if (!portions.every((p) => p instanceof Rigid))
+      throw new MotionError("Mass transfer requires rigid material");
     const total = totalMass(portions);
     const removed = flow.remove?.mass ?? 0;
     if (removed !== "all" && removed >= total)
@@ -1541,19 +1653,20 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // A later piece has greater depth when two faces share a cut edge.
     const body = support.portions.findLast((p) => p.covers(uv));
     if (!body) throw new MotionError("The impulse missed the fitted material");
-    return { body, point: pointPx(uv, support.sheet.sizePx) };
+    return { body, size: support.sheet.sizePx };
   }
 
   kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {
-    const { body, point } = this.hit(key, uv);
+    const { body, size } = this.hit(key, uv);
     if (!body.dynamic)
       throw new MotionError("An impulse requires moving material");
     this.change(now);
-    body.impulse(point, impulse);
+    body.impulse(uv, impulse, size);
   }
 
   sample(now: number, mode: Advance = "display") {
     this.elapse(now, mode);
+    const deformations: Array<Deformation<K>> = [];
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K, S>> = [];
     const members: Array<MemberState<K>> = [];
@@ -1565,14 +1678,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       if (status !== "retiring") members.push({ key, status });
       const fragments = entry.portions.map((p) => p.sample(key, status));
-      for (const fragment of fragments) pieces.push(fragment.pose);
+      for (const fragment of fragments) {
+        pieces.push(fragment.pose);
+        if (fragment.surface) deformations.push(fragment.surface.deformation);
+      }
       const coverage = entry.status === "retiring" ? entry.from : entry.status;
       if (coverage === "fitted")
         materials.push({ key, sheet: entry.sheet, fragments });
     }
-    const { exchanges, driveWork, dampingLoss } = this;
+    const { exchanges, driveWork, dampingLoss, elasticWork } = this;
     this.exchanges = [];
-    this.driveWork = this.dampingLoss = 0;
+    this.elasticWork = this.driveWork = this.dampingLoss = 0;
     return {
       materials,
       observation: {
@@ -1580,6 +1696,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         pieces,
         contacts: this.solids.contacts.take(),
         exchanges,
+        deformations,
+        elasticWork,
         driveWork,
         dampingLoss,
         simulatedSeconds: this.simulated / unitsPerSecond,

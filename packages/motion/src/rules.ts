@@ -90,6 +90,9 @@ export function sameMaterial(
 ) {
   return (
     a?.density === b?.density &&
+    a?.elastic?.depth === b?.elastic?.depth &&
+    a?.elastic?.drag === b?.elastic?.drag &&
+    a?.elastic?.maxStrain === b?.elastic?.maxStrain &&
     a?.cuts.length === b?.cuts.length &&
     (a?.cuts ?? []).every((cut, i) => cut === b?.cuts[i])
   );
@@ -318,8 +321,20 @@ export function material<K extends string>(
   key: K,
   settings: z.input<typeof sheet>,
 ): Rule<K> {
-  const properties = admit(sheet, settings, `${key}.material`);
-  return rule(key, () => ({ kind: "material", settings: properties }));
+  const name = `${key}.material`;
+  const { elastic, ...properties } = admit(sheet, settings, name);
+  if (!elastic)
+    return rule(key, () => ({ kind: "material", settings: properties }));
+  return rule(key, (read) => ({
+    kind: "material",
+    settings: {
+      ...properties,
+      elastic: {
+        ...elastic,
+        modulus: read(elastic.modulus, name + ".elastic.modulus"),
+      },
+    },
+  }));
 }
 
 /** One total impulse in N s, distributed by mass across the placement. */
