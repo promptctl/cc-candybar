@@ -45,6 +45,31 @@ function work(contacts: readonly Contact<string>[], key: string) {
     .reduce((sum, end) => sum + end.work, 0);
 }
 
+// [LAW:verifiable-goals] Count dated solves and measure transferred momentum,
+// independent of machine speed. A dense burst used to keep taking tiny
+// steps without ever finishing the first frame in a useful time.
+test("a packed burst advances the whole tick without losing momentum or its rollback point", () => {
+  const count = 128, side = 5;
+  const keys = Array.from({ length: count }, (_, i) => "chip" + i);
+  const sheets = Object.fromEntries(keys.map((key, i) =>
+    [key, box((i % 16) * side, Math.floor(i / 16) * side, side, side)]));
+  const world = mounted(sheets, { friction: 0, restitution: 0 }, ...keys.map(k => free(k)));
+  const push = makeImpulse(0.005 ** 2 * 4, 0);
+  for (let i = 0; i < count; i += 2) world.push(0, [keys[i]!], push);
+  const saved = world.capture();
+  const step = (scene: Dynamics<string>) => scene.sample(1000 / 120, "explicit").observation;
+  const impact = step(world);
+  expect(impact.simulatedSeconds).toBeCloseTo(1 / 120, 10);
+  expect(impact.contacts.length).toBeGreaterThan(0);
+  expect(new Set(impact.contacts.map(c => c.time)).size).toBeLessThanOrEqual(5);
+  expect(impact.pieces.reduce((sum, p) => sum + p.mass * p.velocity[0], 0)).toBeCloseTo(count / 2 * push[0], 7);
+  const other = saved.open();
+  atTestEnd("the restored burst", () => other.dispose());
+  const next = step(other);
+  expect(next.pieces).toEqual(impact.pieces);
+  expect(next.contacts).toEqual(impact.contacts);
+});
+
 test("a split sheet glides across a subpixel gap without transferring momentum", () => {
   const a = { ...box(0), triangles: [...rectangle(0, 0, 20, 18), ...rectangle(28, 0, 20, 18)] };
   const b = box(0, 18.0003, 98);
