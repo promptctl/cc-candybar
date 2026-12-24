@@ -112,7 +112,6 @@ class Layer<K> {
 
   update({ sheet, fragments }: Image<K>, depth: number) {
     this.inscribe(sheet.ink);
-    const [width, height] = sheet.sizePx;
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
     const remap = fragments.some(
       ({ cut }, index) => cut !== this.mapped[index],
@@ -152,9 +151,10 @@ class Layer<K> {
           .premultiply(this.pose);
         this.mesh.setMatrixAt(i, this.face);
         if (remap) {
-          this.origin.setXY(i, a[0] / width, a[1] / height);
-          this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
-          this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
+          const [from, across, along] = cut.uv[j]!;
+          this.origin.setXY(i, from[0], from[1]);
+          this.along.setXY(i, along[0] - from[0], along[1] - from[1]);
+          this.across.setXY(i, across[0] - from[0], across[1] - from[1]);
           this.pieces[i] = cut.interval;
           this.sources[i] = cut.faces[j]!;
           this.faces[i] = [a, b, c];

@@ -133,12 +133,12 @@ function rows(width: number, height: number, upper = width): Bounds {
 
 // Press the right piece, pull it down, then refit a world and its reopened
 // checkpoint alike.
-function pulledThroughRefit(width: number, press: Vec, before: Bounds, after: Bounds) {
+function pulledThroughRefit(width: number, press: Vec, before: Bounds, after: Bounds, split = 0.1) {
   const world = new Dynamics<string>();
   atTestEnd("the motion solver", () => world.dispose());
-  world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts: [0.1] })]]));
+  world.configure(0, resolve([[follow("job"), grab("job"), material("job", { density: 1, cuts: [split] })]]));
   world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: before }]]) });
-  const grip = world.pick({ key: "job", portion: 0.1, at: press })!;
+  const grip = world.pick({ key: "job", portion: split, at: press })!;
   grip.move(0, [width / 1000, 0.03]);
   const reopened = world.capture().open();
   atTestEnd("the reopened solver", () => reopened.dispose());
@@ -165,6 +165,22 @@ test.each([40, 28])("a press on the end of a %d px row keeps its drag through a 
   expect(lost.valid).toBe(false);
   expect(lost.reopened).toBe(0);
   for (const v of lost.pull) expect(v).toBeLessThan(kept.pull[0]! / 2);
+});
+
+// [LAW:behavior-not-structure] The shorter row's end survives a change in
+// scale. Shrinking the row by one cell at the same scale takes it away.
+test.each([[3, 4, 14, 9], [7, 12, 8, 9]])("a grip at column %d of %d follows a scale change from %d to %d px", (edge, columns, from, to) => {
+  const layout = (cell: number, upper = edge): Bounds => ({
+    originPx: [0, 0],
+    sizePx: [columns * cell, 40],
+    triangles: [...rectangle(0, 0, upper * cell, 20), ...rectangle(0, 20, columns * cell, 20)],
+  });
+  const press: Vec = [edge * from, 10];
+  const pull = (after: Bounds) => pulledThroughRefit(press[0], press, layout(from), after, 0.5);
+  const kept = pull(layout(to)), lost = pull(layout(to, edge - 1));
+  expect([kept.valid, kept.reopened]).toEqual([true, 1]);
+  expect([lost.valid, lost.reopened]).toEqual([false, 0]);
+  for (const v of kept.pull) expect(v).toBeGreaterThan(lost.pull[0]!);
 });
 
 // The sheet's own edge moves with its size, as a cut does: a press on the

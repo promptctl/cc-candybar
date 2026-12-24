@@ -329,6 +329,43 @@ async function membership(device: Device) {
   root.remove();
 }
 
+// [LAW:behavior-not-structure] Keep a real press on the shorter row's end
+// across changes in cell size. Only taking the cell away ends capture.
+async function rowEdge(device: Device) {
+  const root = host(128, 64), clock = handClock(0);
+  const commits = signal<RichCommit<"job">>({ state: "pending" });
+  const world = motion(rich(root, commits, clock.clock), device, w =>
+    w.use(follow("job"), api.grab("job"), api.material("job", { density: 1, cuts: [0.5] })));
+  let revision = 0, captured = false;
+  root.addEventListener("gotpointercapture", () => { captured = true; });
+  root.addEventListener("lostpointercapture", () => { captured = false; });
+  function draw(width: number, upper = "XXX") {
+    const content = new RichText(upper + "\nYYYY", { end: "", style: "#ffffff on #1546c6" });
+    commits.set({
+      state: "ready", revision: ++revision, selection: "edge",
+      fit: FlexStrip.fit([{ key: "job", content }], { maxWidth: 20, colorSystem: ColorDepth.TRUECOLOR }),
+      geometry: { originPx: [0, 0], cellPx: [width, 20] },
+      action: () => ({ generation: 1, activate() {} }),
+    });
+    clock.turn(0);
+  }
+  draw(14);
+  const pull = await hold(clock, local(root, 42, 10));
+  await pull.move(0, 20);
+  check(captured, "The upper row missed the press on its edge");
+  for (const width of [9, 7.8]) {
+    draw(width);
+    await pull.move(0, 32);
+    check(captured, "Rescaling the same row to " + width + " px cells released the drag");
+  }
+  draw(7.8, "XX");
+  await pull.move(0, 40);
+  check(!captured, "Removing the held cell kept the drag");
+  await pull.release();
+  world.dispose();
+  root.remove();
+}
+
 async function grips(device: Device) {
   const root = host(600, 24),
     detail = host(600, 168),
@@ -1820,6 +1857,7 @@ export async function layouts(device: Device) {
   hiddenDeadline(device);
   await joined(device);
   await membership(device);
+  await rowEdge(device);
   await grips(device);
   await failedGripEdit(device);
   await undoDrag(device);

@@ -6,7 +6,6 @@ import {
   type World,
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Vec } from "./contract.js";
-import type { MaterialCoordinates } from "./geometry.js";
 import type { Tether } from "./tether.js";
 
 export interface Grip {
@@ -18,7 +17,7 @@ export interface Grip {
 
 interface Anchor {
   /** The held point of the piece's material. */
-  readonly at: MaterialCoordinates;
+  readonly uv: Vec;
   local: Vec;
 }
 
@@ -48,9 +47,9 @@ export class Grips {
     saved?: readonly SavedGrip[],
   ) {
     if (saved)
-      for (const { id, at, local, handle } of saved)
+      for (const { id, uv, local, handle } of saved)
         this.points.set(id, {
-          at,
+          uv,
           local,
           joint: solver.getImpulseJoint(handle),
         });
@@ -61,8 +60,8 @@ export class Grips {
   capture(): SavedGrip[] | undefined {
     if (!this.points.size) return;
     const saved: SavedGrip[] = [];
-    for (const [id, { joint, at, local }] of this.points)
-      if (joint) saved.push({ id, at, local, handle: joint.handle });
+    for (const [id, { joint, uv, local }] of this.points)
+      if (joint) saved.push({ id, uv, local, handle: joint.handle });
     return saved;
   }
 
@@ -110,12 +109,12 @@ export class Grips {
   }
 
   pick(
-    at: MaterialCoordinates,
+    uv: Vec,
     local: Vec,
     change: (now: number) => void,
     id = Symbol("grip"),
   ): Grip {
-    const point: Point = { at, local };
+    const point: Point = { uv, local };
     this.points.set(id, point);
     return this.handle(id, point, change);
   }
@@ -172,9 +171,9 @@ export class Grips {
     for (const [id, point] of this.points) this.remove(id, point);
   }
 
-  refit(anchor: (at: MaterialCoordinates) => Vec | undefined) {
+  refit(anchor: (uv: Vec) => Vec | undefined) {
     for (const [id, point] of this.points) {
-      const local = anchor(point.at);
+      const local = anchor(point.uv);
       if (!local) {
         this.remove(id, point);
         continue;
