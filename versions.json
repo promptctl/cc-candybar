@@ -4,32 +4,32 @@
     {
       "version": "pr-1282",
       "ref": "refs/pull/1282/merge",
-      "sha": "dca0374da36fb9cc700581806c045b84ff12a296",
-      "timestamp": "2026-12-24T18:16:55.778Z",
+      "sha": "f2f45d0c7f55c30c6a85702c42a417389ae2c7ac",
+      "timestamp": "2026-12-24T18:19:39.573Z",
       "commits": [
         {
-          "sha": "dca0374da36fb9cc700581806c045b84ff12a296",
+          "sha": "f2f45d0c7f55c30c6a85702c42a417389ae2c7ac",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T18:14:43Z",
-          "message": "Merge 55acad692eba050b5b231e3c249027e2b9b1d887 into 8ee7f8faaf68f4f1935558b7f70afa45233a6f04\n"
+          "timestamp": "2026-12-24T18:15:38Z",
+          "message": "Merge ae6000c75c8f54cefb809eae12e3d3c75e5fe341 into 8ee7f8faaf68f4f1935558b7f70afa45233a6f04\n"
         },
         {
-          "sha": "55acad692eba050b5b231e3c249027e2b9b1d887",
+          "sha": "ae6000c75c8f54cefb809eae12e3d3c75e5fe341",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T11:14:31-07:00",
           "message": "fix(statusline): the window helper places only a mark with the blank after it\n\nThe helper reported every mark and blank on the screen and failed the\nwhole read when any one could not be placed, so an em space in prose\ncould stop the bar following. It now pairs a mark with the blank after\nit on each line of the screen's text, as tmux's search does, and places\nonly those. Terminal.app and iTerm2 both end each row of their\nAccessibility text with a newline and give boxes for these cells\n(probed on both). The marks and the blank are separate generated\nconstants, the daemon parses the report into a tagged read, and the\nlog names only the marks that counted.\n"
         },
         {
-          "sha": "d3c1ddec599dfc7652b8850ad49d3be00423ae82",
+          "sha": "f6028a58ed649e1d2f1f67147a650cd9daf8ca72",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T11:00:51-07:00",
           "message": "fix(statusline): a row mark counts only with the braille blank after it\n\nA lone typographic space is a mark that prose can also hold: a pasted\nem space above the footer moved the bar onto the transcript. A mark now\ncounts only with U+2800 after it on its row, which prose never holds,\nand the bar's own text prints any mark as a plain space. The mark and\nblank take two spaces after the row's first visible cell, so a row with\ntwo spaces keeps its width. The helper places a mark by the visible\ncell before it, and the daemon names each reported cell, failing the\nread on one outside the table.\n"
         },
         {
-          "sha": "09c6dad9370117fb174c6de03831cc2f11ef6c08",
+          "sha": "246d18260862aabb11ba237b8bb89bf6edfb5c78",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T10:11:00-07:00",
