@@ -4,15 +4,22 @@
     {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "552f25ac3cd9ea7dd2a4feeb45b5e51591616c12",
-      "timestamp": "2026-12-24T08:32:49.985Z",
+      "sha": "79c7eb7a5df16f3b3cf67bc3c6da703c7f57f13b",
+      "timestamp": "2026-12-24T08:42:03.094Z",
       "commits": [
         {
-          "sha": "552f25ac3cd9ea7dd2a4feeb45b5e51591616c12",
+          "sha": "79c7eb7a5df16f3b3cf67bc3c6da703c7f57f13b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T08:30:23Z",
-          "message": "Merge f1ed94ca42bb38a0146e3f089cda094d0b6db70e into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+          "timestamp": "2026-12-24T08:39:52Z",
+          "message": "Merge 0375be976e764c414fe7b61a77cfdb46b335ea34 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+        },
+        {
+          "sha": "0375be976e764c414fe7b61a77cfdb46b335ea34",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T01:39:51-07:00",
+          "message": "Merge branch 'main' into motion-physical-foundations"
         },
         {
           "sha": "f1ed94ca42bb38a0146e3f089cda094d0b6db70e",
