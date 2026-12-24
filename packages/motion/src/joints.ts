@@ -25,6 +25,8 @@ export function constraint(joint: Joint, a: End, b: End) {
         from,
         to,
       );
+    case "damper":
+      return JointData.spring(0, 0, joint.damping, from, to);
     case "cord":
       return JointData.rope(joint.length, from, to);
     case "pivot":
@@ -36,8 +38,9 @@ export function constraint(joint: Joint, a: End, b: End) {
         joint.axis === "x" ? { x: 1, y: 0 } : { x: 0, y: 1 },
       );
     case "weld": {
-      // Capture the second origin in the first body's frame. Joining
-      // separated pieces must not pull their centres together.
+      // The two points select pieces, even on a cut sheet. A rigid link
+      // holds the entire relative pose, so any common frame will do.
+      // Use the second origin expressed in the first body's frame.
       const first = a.portion.body,
         second = b.portion.body;
       const p = first.translation(),
@@ -69,7 +72,7 @@ function pointMotion({ portion: { body }, local: [x, y] }: End) {
 // [LAW:one-source-of-truth] Rapier applies the load. Estimate dissipated
 // power from the actual relative speed along the joint, including spin.
 export function dampingPower(joint: Joint, a: End, b: End) {
-  if (joint.kind !== "spring" || !joint.damping) return 0;
+  if (!("damping" in joint) || !joint.damping) return 0;
   const from = pointMotion(a),
     to = pointMotion(b);
   const dx = to.point.x - from.point.x,

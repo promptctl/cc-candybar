@@ -296,8 +296,8 @@ Save the three handles. After 0.2 seconds call `world.commit(replace(coupler))` 
 `initial` adds an offset in metres only when material is first admitted. Here it leaves 60 mm for the sample to travel. Release the stop with `world.commit(replace(stop, free("receiver")))` and catch it at its current pose with `world.commit(replace(stop, hold("receiver")))`. The rail remains in place. Hold the motor too when the transfer ends.
 
 - `rail(guide, carriage, { axis: "x" })` aligns the pieces and permits sliding along the guide’s local x axis. Use `"y"` for the other axis. The order matters.
-- `weld(a, b)` holds the selected pieces at their current relative pose. `pivot(a, b)` brings the two material points together and allows rotation. `cord(a, b, { length: 0.08 })` pulls only at the 80 mm limit.
-- `damper(a, b, { damping: 0.36 })` opposes relative motion along the line between the points. It uses a spring with zero stiffness. Use positive damping in N·s/m and remove the rule to cut it.
+- `weld(a, b)` uses the points to select pieces and captures their relative pose when they attach. If either point loses its material, the weld releases. It takes the new pose when both points return. `pivot(a, b)` brings the two material points together and allows rotation. `cord(a, b, { length: 0.08 })` pulls only at the 80 mm limit.
+- `damper(a, b, { damping: 0.36 })` opposes relative motion along the line between the points. Rapier solves it as a spring with zero stiffness. A damper and spring can share both endpoints within one installation. Use positive damping in N·s/m and remove the rule to cut it.
 - `drive` applies a world-space force in newtons, shared by mass across a control’s pieces. Both components accept readings. `driveWork` sums signed force times displacement for these drives. `dampingLoss` estimates the energy dissipated by dampers and damped springs from relative speed at both ends of each solve interval. Both report joules since the previous sample. They exclude contact, layout and pin work.
 
 ## Refit a strip and inspect it at a second scale

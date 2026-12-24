@@ -540,6 +540,9 @@ class Portion {
     return this.dynamic && !this.body.isSleeping();
   }
 
+  // [LAW:single-enforcer] One drive owns the body's applied load. Clear
+  // it on replacement as well as before rebuilding it for a step. The
+  // solver owns joint and pointer loads independently.
   private clearLoad() {
     this.body.resetForces(false);
     this.body.resetTorques(false);
@@ -556,7 +559,11 @@ class Portion {
     const start = body.worldCom();
     return () => {
       const end = body.worldCom();
-      return force.x * (end.x - start.x) + force.y * (end.y - start.y);
+      const work = force.x * (end.x - start.x) + force.y * (end.y - start.y);
+      // A small drive can be doing work below Rapier's sleep speed. A
+      // blocked drive still applies force, but does no work and can rest.
+      if (work !== 0) body.wakeUp();
+      return work;
     };
   }
 

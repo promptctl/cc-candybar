@@ -38,8 +38,8 @@ export interface Anchor<K> {
   readonly at: ControlPoint;
 }
 
-// [LAW:types-are-the-program] The solver receives one physical law for
-// each pair of material points. A pure damper is a zero-stiffness spring.
+// [LAW:types-are-the-program] The declared relationship identifies the
+// load. A spring and a damper can act on the very same material points.
 export type Joint =
   | {
       readonly kind: "spring";
@@ -47,6 +47,7 @@ export type Joint =
       readonly damping: number;
       readonly length: number;
     }
+  | { readonly kind: "damper"; readonly damping: number }
   | { readonly kind: "rail"; readonly axis: "x" | "y" }
   | { readonly kind: "cord"; readonly length: number }
   | { readonly kind: "pivot" | "weld" };
@@ -65,6 +66,8 @@ export function sameSettings(a: Joint, b: Joint) {
         a.damping === b.damping &&
         a.length === b.length
       );
+    case "damper":
+      return b.kind === a.kind && a.damping === b.damping;
     case "rail":
       return b.kind === a.kind && a.axis === b.axis;
     case "cord":
@@ -140,8 +143,8 @@ function connectPoints<K extends string>(
   name: string,
   settings: (read: ReadSetting) => Joint,
 ): Rule<K> {
-  // A descriptor can be edited later. Keep the checked point and its key
-  // together. Only a rail distinguishes the guide from its carriage.
+  // [LAW:one-source-of-truth] Copy the checked point and key together so a
+  // later descriptor edit cannot retarget a rule. A rail keeps its guide first.
   const copy = ({ key, at }: Anchor<K>) => {
     requirePoint(at, name);
     return Object.freeze({ key, at });
@@ -182,9 +185,7 @@ export function damper<K extends string>(
   const name = `${a.key}.damper.${b.key}`;
   const { damping } = admit(resistance, settings, name);
   return connectPoints(a, b, name, (read) => ({
-    kind: "spring",
-    stiffness: 0,
-    length: 0,
+    kind: "damper",
     damping: read(damping, `${name}.damping`),
   }));
 }
