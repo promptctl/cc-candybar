@@ -291,12 +291,8 @@ export async function afterglow() {
   accounted("After an Inspect pick");
   await operable("after an Inspect pick");
 
-  // The inspector's font size redraws the terminal and the bar. The visitor
-  // sets it at the inspector, with the terminal out of view, and looks back
-  // at the terminal once it has taken the new size. Out of view, xterm
-  // pauses its renderer and defers the resize, which is the path the xterm
-  // patch in patches/ repairs; the observer reads visibility the way xterm's
-  // own pause does.
+  // Change the font while xterm is paused. It can defer drawing until
+  // operable() scrolls back and checks the fit and the bar together.
   let screenInView = true;
   new IntersectionObserver(entries => (screenInView = entries.at(-1)!.isIntersecting))
     .observe(shell.querySelector(".xterm-screen")!);
@@ -308,7 +304,6 @@ export async function afterglow() {
     const before = getComputedStyle(host).fontSize;
     choose(size()!, value);
     await until(what, () => getComputedStyle(host).fontSize !== before);
-    await until(`the terminal to fill its pane at ${what}`, () => !unfitted());
     await operable("at " + what);
   }
   await press(document.querySelector("#inspect .close-inspect")!);
