@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2ff838efbd207849670cb3b712c538091d76fc5f",
+      "timestamp": "2026-12-24T18:07:44.961Z",
+      "commits": [
+        {
+          "sha": "2ff838efbd207849670cb3b712c538091d76fc5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T11:05:31-07:00",
+          "message": "fix(ci): pin the native client's Rust and build it with cargo-zigbuild 0.25.1 (#1284)\n\n* fix(ci): build the native client with cargo-zigbuild 0.25.1\n\nRust 1.101 passes -mfix-cortex-a53-843419 when linking\naarch64-unknown-linux-gnu, and Zig's cc rejects it. cargo-zigbuild\nfilters that flag from 0.25.0 on (rust-cross/cargo-zigbuild#527).\n\n* fix(ci): build and test the native client on the Rust that rust-toolchain.toml names\n\nThe jobs took whatever rustc was stable on the day they ran, so a Rust\nrelease with no commit here could stop every PR and release. The\ntoolchain is now declared once, read by both Rust jobs and by just.\n\n* fix(ci): stamp the native client with the toolchain it is built on\n\nrust-toolchain.toml moves into rust-client/ and joins the crate's build\ndigest, so a compiler bump changes the stamp as a dependency bump does.\nBoth Rust jobs run in rust-client/ so rustup reads it there. The trust\ncheck drops the toolchain action no workflow uses.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1282",
       "ref": "refs/pull/1282/merge",
       "sha": "c86d8cdc89f05d533cf4286226e5799fb75e145a",
@@ -31,42 +46,6 @@
       ]
     },
     {
-      "version": "pr-1284",
-      "ref": "refs/pull/1284/merge",
-      "sha": "3f3e33d486037e9bbe9c007411a6cafaf2190214",
-      "timestamp": "2026-12-24T18:00:22.867Z",
-      "commits": [
-        {
-          "sha": "3f3e33d486037e9bbe9c007411a6cafaf2190214",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T17:57:56Z",
-          "message": "Merge bd9eeddf0622200035f01a28e25e5e2addf8e02b into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
-        },
-        {
-          "sha": "bd9eeddf0622200035f01a28e25e5e2addf8e02b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:57:44-07:00",
-          "message": "fix(ci): stamp the native client with the toolchain it is built on\n\nrust-toolchain.toml moves into rust-client/ and joins the crate's build\ndigest, so a compiler bump changes the stamp as a dependency bump does.\nBoth Rust jobs run in rust-client/ so rustup reads it there. The trust\ncheck drops the toolchain action no workflow uses.\n"
-        },
-        {
-          "sha": "939e659f31ad84355ced7667851ed78348110449",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:51:24-07:00",
-          "message": "fix(ci): build and test the native client on the Rust that rust-toolchain.toml names\n\nThe jobs took whatever rustc was stable on the day they ran, so a Rust\nrelease with no commit here could stop every PR and release. The\ntoolchain is now declared once, read by both Rust jobs and by just.\n"
-        },
-        {
-          "sha": "4765d8e834f8732312181c22bea2338bf681fdc9",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:30:44-07:00",
-          "message": "fix(ci): build the native client with cargo-zigbuild 0.25.1\n\nRust 1.101 passes -mfix-cortex-a53-843419 when linking\naarch64-unknown-linux-gnu, and Zig's cc rejects it. cargo-zigbuild\nfilters that flag from 0.25.0 on (rust-cross/cargo-zigbuild#527).\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1283",
       "ref": "refs/pull/1283/merge",
       "sha": "061581266ff2c92e937e24c99c198e32f6016281",
@@ -85,21 +64,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T10:27:11-07:00",
           "message": "test: delete the tests that run the built dist instead of source\n\nA test that reads dist/ tests whatever was last built, not the code under\nreview. In a fresh worktree there is no build, so those tests fail with\nENOENT; in a checkout with an old build they pass against stale code. Either\nway they say nothing about the change in front of them.\n\nDelete every test that spawned, copied, imported or read the repository's\nown dist/ (the built CLI, its runtime manifest and bar-window assets), and\nthe helpers and fixtures only they used. Tests that lay down a synthetic\ndist/ in a temporary directory stay: they never touch the build.\n\nNo test needs a build now, so the process-tier CI job drops its build step\nand a test that comes to read dist/ fails there.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804",
-      "timestamp": "2026-12-24T11:41:42.930Z",
-      "commits": [
-        {
-          "sha": "c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T04:39:37-07:00",
-          "message": "docs(motion): trace missing Rapier capabilities through the bindings (#1281)\n\ndocs(motion): trace Rapier gaps from TypeScript to the solver\n\nPoint agents to a release-aware investigation and upstream contribution process. Use dimforge/rapier#1115 to distinguish missing soft contacts from force event selection."
         }
       ]
     },
