@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1283",
+      "ref": "refs/pull/1283/merge",
+      "sha": "b6aba21e8300f06d10d43f9d202fd08ad4e3f0ec",
+      "timestamp": "2026-12-24T18:28:09.703Z",
+      "commits": [
+        {
+          "sha": "b6aba21e8300f06d10d43f9d202fd08ad4e3f0ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T18:26:05Z",
+          "message": "Merge 798f809a31ceb95284b0bf8bbeedb9814323fdbb into 8ee7f8faaf68f4f1935558b7f70afa45233a6f04\n"
+        },
+        {
+          "sha": "798f809a31ceb95284b0bf8bbeedb9814323fdbb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T11:23:37-07:00",
+          "message": "test: run the process suites that only started from dist from source instead\n\nThe suites that used the build only as the entry of a process (the daemon,\na renderer, a command) run that process from source again: the daemon\nthrough the default source entry, a command through `sourceCommand`, a\nrenderer's entry through the source node and script. Suites whose subject\nis the built bundle itself (installed commands, the upgrade handover, the\nhost-bundle record of a built bundle, the packaged WebKit page, the\nrelocated bundle's replay) stay deleted.\n\nThe side-by-side launch proof and the Muse feed pane stay out: a daemon run\nfrom source names its own module file, not its entry, as the bar pane's\nentry, so its bar pane exits as it starts.\n"
+        },
+        {
+          "sha": "73e7d104fb5f390549d315d9568249bec7c9f935",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:27:11-07:00",
+          "message": "test: delete the tests that run the built dist instead of source\n\nA test that reads dist/ tests whatever was last built, not the code under\nreview. In a fresh worktree there is no build, so those tests fail with\nENOENT; in a checkout with an old build they pass against stale code. Either\nway they say nothing about the change in front of them.\n\nDelete every test that spawned, copied, imported or read the repository's\nown dist/ (the built CLI, its runtime manifest and bar-window assets), and\nthe helpers and fixtures only they used. Tests that lay down a synthetic\ndist/ in a temporary directory stay: they never touch the build.\n\nNo test needs a build now, so the process-tier CI job drops its build step\nand a test that comes to read dist/ fails there.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1282",
       "ref": "refs/pull/1282/merge",
       "sha": "9263f61cac6c31e263604aa2c61c24c9024b11e0",
@@ -56,28 +85,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-24T18:11:48Z",
           "message": "chore(release): set `package.json` to 1.341.1\n\n## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)\n\n### Bug Fixes\n\n* **ci:** pin the native client's Rust and build it with cargo-zigbuild 0.25.1 ([#1284](https://github.com/promptctl/cc-candybar/issues/1284)) ([2ff838e](https://github.com/promptctl/cc-candybar/commit/2ff838efbd207849670cb3b712c538091d76fc5f)), closes [rust-cross/cargo-zigbuild#527](https://github.com/rust-cross/cargo-zigbuild/issues/527)\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1283",
-      "ref": "refs/pull/1283/merge",
-      "sha": "061581266ff2c92e937e24c99c198e32f6016281",
-      "timestamp": "2026-12-24T17:30:22.071Z",
-      "commits": [
-        {
-          "sha": "061581266ff2c92e937e24c99c198e32f6016281",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:28:26-07:00",
-          "message": "Merge 73e7d104fb5f390549d315d9568249bec7c9f935 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
-        },
-        {
-          "sha": "73e7d104fb5f390549d315d9568249bec7c9f935",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:27:11-07:00",
-          "message": "test: delete the tests that run the built dist instead of source\n\nA test that reads dist/ tests whatever was last built, not the code under\nreview. In a fresh worktree there is no build, so those tests fail with\nENOENT; in a checkout with an old build they pass against stale code. Either\nway they say nothing about the change in front of them.\n\nDelete every test that spawned, copied, imported or read the repository's\nown dist/ (the built CLI, its runtime manifest and bar-window assets), and\nthe helpers and fixtures only they used. Tests that lay down a synthetic\ndist/ in a temporary directory stay: they never touch the build.\n\nNo test needs a build now, so the process-tier CI job drops its build step\nand a test that comes to read dist/ fails there.\n"
         }
       ]
     },
