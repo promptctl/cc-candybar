@@ -101,9 +101,9 @@ For deterministic row parity, run the following on both revisions.
 pnpm exec tsx scripts/bench/effect-reference.ts --menu --loops all --mode retained --frames 120 --verify
 ```
 
-The 120 steady samples at identical logical instants gave the same SHA-256 for styled rows, including glyphs and links, on 1.277.2 and the final patch. All ten configurations matched, including the seven-effect stack (`b4132542446aa001d2ad990cd52d56dc73cf16a2aca371d22ea69992acedbb21`). The WebKit fixture separately compares live glyphs and pixels, checks clicks, resize and hide/resume, and records a session for replay.
+The 120 steady samples at identical logical instants gave the same SHA-256 for styled rows, including glyphs and links, on 1.277.2 and the final patch. All ten configurations matched, including the seven-effect stack (`b4132542446aa001d2ad990cd52d56dc73cf16a2aca371d22ea69992acedbb21`).
 
-The built-host recovery fixture also passed through an existing noninteractive localhost SSH login. The independent Node renderer answered all 12 warmed requests with fresh labels, including five entirely within the other renderer's outage. The shared route interrupted seven of eleven warmed requests during replacement, then recovered. Both retained the pending confirmation and unsaved edit.
+The renderer recovery fixture also passed through an existing noninteractive localhost SSH login. The independent Node renderer answered all 12 warmed requests with fresh labels, including five entirely within the other renderer's outage. The shared route interrupted seven of eleven warmed requests during replacement, then recovered. Both retained the pending confirmation and unsaved edit. Reproduce with `CANDYBAR_RESTART_SSH=localhost pnpm test:process --runInBand --testPathPatterns=renderer-restart-state` where that login is available.
 
 ## Evidence limits
 

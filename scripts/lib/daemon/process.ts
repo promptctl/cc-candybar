@@ -51,21 +51,34 @@ const TSX_LOADER = pathToFileURL(
   createRequire(path.join(REPO, "package.json")).resolve("tsx"),
 ).href;
 
-// [LAW:single-enforcer] The one way the daemon's source is run: node itself
-// with tsx's loader imported, so the spawned pid IS the daemon and a test's
-// signal reaches the process whose shutdown it tests. The `tsx` CLI is a
-// wrapper that relays a signal to a worker of its own and SIGKILLs that worker
-// if it has not answered within ~60 ms, so a daemon the scheduler is slow to
-// run dies before its shutdown runs.
+// [LAW:single-enforcer] The one way source is run: node itself with tsx's
+// loader imported, so the spawned pid IS the process (the daemon, a renderer,
+// a command) and a test's signal reaches the process whose shutdown it tests.
+// The `tsx` CLI is a wrapper that relays a signal to a worker of its own and
+// SIGKILLs that worker if it has not answered within ~60 ms, so a daemon the
+// scheduler is slow to run dies before its shutdown runs.
+// The loader registers its hooks through an API newer Node deprecates, and
+// says so on stderr: a warning about the loader, not the code it runs, and
+// one that would land in every stderr a test reads.
+export const SOURCE_NODE: readonly [string, ...string[]] = [
+  process.execPath,
+  "--disable-warning=DEP0205",
+  "--import",
+  TSX_LOADER,
+];
+// The entry every source run starts from.
+export const SOURCE_SCRIPT = path.join(REPO, "src", "index.ts");
+// `cc-candybar <args>` from source: the whole argv, interpreter first.
+export const sourceCommand = (
+  ...args: readonly string[]
+): [string, ...string[]] => [...SOURCE_NODE, SOURCE_SCRIPT, ...args];
+
 const sourceDaemon =
-  (
-    argv: DaemonArgs,
-    script = path.join(REPO, "src", "index.ts"),
-  ): DaemonEntry =>
-  (env) => ({
-    bin: process.execPath,
-    args: ["--import", TSX_LOADER, ...argv(script, env)],
-  });
+  (argv: DaemonArgs, script = SOURCE_SCRIPT): DaemonEntry =>
+  (env) => {
+    const [bin, ...loader] = SOURCE_NODE;
+    return { bin, args: [...loader, ...argv(script, env)] };
+  };
 
 // [LAW:one-source-of-truth] After the loader come the arguments the client's
 // own spawn ships, heap cap included.

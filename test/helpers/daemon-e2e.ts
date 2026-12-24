@@ -1,9 +1,8 @@
 // [LAW:one-source-of-truth] The scaffolding every real-daemon end-to-end test
 // needs: drive a render over the socket, find an affordance in the rendered
-// bytes by WHAT IT DOES, dispatch it through the real click wire, and stop the
-// daemon. Each e2e file used to carry its own copy, which meant the documented
-// transient-retry contract below was restated once per file and could drift
-// from the daemon's actual timeout behaviour in any one of them.
+// bytes by WHAT IT DOES, dispatch it through the real click wire, run the real
+// client against a daemon, and stop the daemon. The real client's retry of a
+// placeholder answer is stated once, where it runs.
 //
 // [LAW:behavior-not-structure] `urlWriting` deliberately searches for the
 // affordance by the effect it carries rather than by position, glyph, or
@@ -12,6 +11,7 @@
 
 import { linkUrls } from "./frame";
 import { linksOf } from "../../src/click/read";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
 
 import { composeBar, textOf, type Frame } from "../../src/render/frame";
@@ -47,6 +47,8 @@ import {
   type SessionRenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import { statusHook } from "../../scripts/lib/hook-data";
+import { sourceCommand } from "../../scripts/lib/daemon/process";
+import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
 import { eventually, untilTestEnds } from "./test-end";
 export { findUrl, urlsOfAnsi };
 export const observePane = (socket: string, session: string) =>
@@ -255,6 +257,40 @@ export async function renderUntil(
         : `a render of ${what}; last render was:\n${textOf(last)}`,
   );
   return last!;
+}
+
+// [LAW:no-ambient-temporal-coupling] The real client answers within its own
+// wall-clock budgets (a 50 ms connect, a 150 ms round trip), and a client
+// starved by a loaded machine spends them before it has run. What it prints
+// then is a blank or its busy line, with the answer left to Claude Code's next
+// tick; a test has no next tick, so this is it: run the client again until it
+// draws something. A client that never draws fails at the last run's output
+// rather than passing on a placeholder. A client that finds no daemon prints
+// neither, so a daemon that died still fails at once.
+export function runRealClient(
+  args: readonly string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv; input: string },
+  attempts = 5,
+): SpawnSyncReturns<string> {
+  let run!: SpawnSyncReturns<string>;
+  for (let i = 0; i < attempts; i++) {
+    const [bin, ...argv] = sourceCommand(...args);
+    run = spawnSync(bin, argv, {
+      ...options,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+    const placeholder =
+      run.stdout.trim() === "" || run.stdout.includes(RENDER_TIMED_OUT);
+    if (run.status !== 0 || !placeholder) break;
+    // [LAW:no-silent-failure] A retry that absorbs a placeholder is named, so
+    // a client that needs several runs every time (a real latency regression)
+    // shows in the log instead of passing unseen.
+    console.warn(
+      `runRealClient: ${JSON.stringify(run.stdout.trim())} on run ${i + 1}/${attempts}`,
+    );
+  }
+  return run;
 }
 
 // The bar a daemon draws for a config no test wrote: the bundled default.

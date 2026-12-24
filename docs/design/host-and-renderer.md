@@ -1,6 +1,5 @@
 # Proposal 3: the host and its renderers
 
-
 **Status:** draft for review · **Replaces:** the process shape of Proposal 1 ([gather-and-renderer.md](gather-and-renderer.md)); §15 lists what of it stands · **Answers to:** [goals.md](goals.md) · **Ticket:** `candybar-gather-renderer-76bb.215`
 
 ## 1. Summary
@@ -53,7 +52,6 @@ From general knowledge of each system; the details are not checked against curre
 | Audio plugin hosts | The DAW owns devices, buffers and the clock. | A plugin's render callback, called with a buffer and a time. | The callee is handed time; it never reads a clock. |
 
 ## 5. Architecture
-
 
 ```
  Claude Code client ─┐ ┌───────────────────── host ─────────────────────┐
@@ -347,6 +345,13 @@ The surfaces that stay are the ordinary statusline, including its manually launc
 - At 30 fps, each minute drew 29.2 to 29.4 frames a second, 2 to 3% short, with a mean draw of 9 ms and no failures.
 - At 60 fps, over 89,134 frames in 26 minutes: 57.1 frames a second, 5% short, and no failures. Of the frames drawn, lateness from falling due to being drawn was p50 6.0 ms, p99 13.3 ms, p99.9 34.4 ms, with a standard deviation of 3.0 ms, and the draw's p99 was 12.4 ms. These readings understate any frame that fell due while the one before it was still drawing: lateness was then counted from when that frame's timer was set, not from when it fell due. A frame's lateness now counts from when it fell due.
 
+## Verify renderer recovery
+
+Run `pnpm test:process --runInBand test/integration/process/renderer-restart-state.test.ts`. The fixture starts a private host, opens two sessions, arms a reset after changing a pick, and leaves an arrangement edit unsaved. It kills the verified renderer PID, observes a replacement under the same host, then exercises Undo, Back and leaving the editor. A renderer-loss warning can appear beside the restored controls.
+
+The second terminal submits a unique model label with each statusline hook. In the shared-renderer case the terminal records the replies returned while the only engine is down, including any explicit errors, and must receive fresh data after recovery. In the independent case the terminal uses the existing `CC_CANDYBAR_NAME` routing on the same host. The terminal renderer must retain its PID and answer a fresh request entirely inside the other renderer’s outage. CI holds the replacement before boot to prove this under variable machine load. CI records ordinary client deadline responses. A real SSH run measures natural restart time and requires every warmed reply to be fresh.
+
+To run the terminal commands across a real SSH connection on a machine with batch login to localhost and a trusted host key, set `CANDYBAR_RESTART_SSH=localhost` on the same test command. The default CI run uses a local shell with SSH metadata. Set `CANDYBAR_RESTART_TRACE` to a fresh output prefix to retain `.shared.json` and `.independent.json`. They include the host and renderer identities, private daemon log, before/after views, and every submitted hook's timing and answer. Both cases create their own sessions and sockets.
 
 ## The WebKit engine
 
@@ -369,8 +374,6 @@ A session selects its bundle with `CC_CANDYBAR_NAME`. The selected config sets w
 The host signs frames with the execution identity. A terminal drawn by the WebKit engine of bundle `main` carries `main~webkit` in its links. Stats, logs and the recording command use that same spelling. Config changes and GUI restarts retain the host's session state. A lost GUI connection returns a renderer-unavailable diagnostic to its bound terminals until a replacement answers. The Node terminals have their own mailbox.
 
 On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine.
-
-
 
 ### Color animation in a related WebKit panel
 

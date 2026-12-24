@@ -1,10 +1,14 @@
+import { PROCESS_MAIN } from "../../helpers/process-main";
+import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.js";
 // [LAW:verifiable-goals] On a REAL daemon: the renderer runs in a process of
 // its own, a renderer that dies is started again, and the bar the next one
 // draws says the restart happened and what it cost.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { textOf } from "../../../src/render/frame";
 import { effectsOf, linksOf } from "../../../src/click/read";
 import {
@@ -13,7 +17,20 @@ import {
   VERB_RUN,
   VERB_SET_STATE,
 } from "../../../src/click/wire";
+import {
+  type HostLine,
+  type RendererLine,
+} from "../../../src/renderer-interface/wire";
+import type { Event } from "../../../src/renderer-interface/interface";
+import { byteCountOf } from "../../../src/daemon/foundations/memory-limit";
 import { DEFAULT_RENDERER_NAME } from "../../../src/daemon/foundations/renderer-name";
+import {
+  processRenderer,
+  type RendererLink,
+} from "../../../src/daemon/renderer-process";
+import { RendererDown } from "../../../src/daemon/foundations/verb-error";
+import { systemLauncher } from "../../../src/proc/system-launcher";
+import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { DISCLOSURE_CLOSED } from "../../../src/config/disclosure";
 import { DISCLOSURE_GLYPH_CLOSE } from "../../../src/config/glyph-library";
@@ -30,11 +47,273 @@ import {
 } from "../../helpers/daemon-e2e";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { heldGrandchild } from "../../helpers/held-grandchild";
-import { SOURCE_ENTRY } from "../../../scripts/lib/daemon/process";
+import {
+  SOURCE_ENTRY,
+  SOURCE_NODE,
+  SOURCE_SCRIPT,
+  sourceCommand,
+} from "../../../scripts/lib/daemon/process";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { eventually, testDir } from "../../helpers/test-end";
+import type { Instant, Tick } from "../../../src/utils/instant";
+import { fieldsOf } from "../../../src/utils/logfmt";
 
 jest.setTimeout(30_000);
+
+const BOOT_LINE = {
+  boot: {
+    locations: {
+      home: "/home",
+      configHome: "/home/.config",
+      dataHome: "/home/.local/share",
+      dataDirs: [],
+    },
+    region: SAMPLE_REGION,
+    memoryLimitBytes: byteCountOf(1),
+  },
+} satisfies Omit<Extract<HostLine, { kind: "boot" }>, "kind">;
+
+// A renderer child of this source, handed `lines` on its stdin, run to its end.
+// The worker's env is handed over whole: it carries the version stamp a source
+// run needs, which node's own default (the process's env, not the worker's)
+// lacks.
+function bootChild(...lines: readonly object[]) {
+  const [bin, ...args] = sourceCommand("renderer");
+  return spawnSync(bin, args, {
+    env: process.env,
+    encoding: "utf8",
+    timeout: 10_000,
+    input: lines
+      .map((line) => `${JSON.stringify({ kind: "boot", ...line })}\n`)
+      .join(""),
+  });
+}
+
+describe("the renderer wire handshake", () => {
+  // The boot line a daemon built before the wire was parsed sends.
+  test("the child refuses a boot line it cannot read, naming what, before reading another", () => {
+    const child = bootChild(
+      { wireVersion: 29, boot: { digest: "old-build" } },
+      BOOT_LINE,
+    );
+    expect(child.status).toBe(1);
+    expect(JSON.parse(child.stdout)).toMatchObject({
+      kind: "refused",
+      failure: { message: "wireVersion: no such field" },
+    });
+  });
+
+  test("the child starts from a boot it can read", () => {
+    const child = bootChild(BOOT_LINE);
+    expect(child.status).toBe(0);
+    expect(
+      child.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
+    ).toContainEqual(expect.objectContaining({ kind: "started" }));
+  });
+
+  test("the renderer boots without discovering the process's home or temp directory", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-renderer-boot-"));
+    try {
+      const probe = path.join(dir, "refuse-host.cjs");
+      fs.writeFileSync(
+        probe,
+        `const os = require("node:os");
+for (const name of ["homedir", "tmpdir"]) {
+  os[name] = () => { throw new Error("renderer bootstrap read os." + name); };
+}
+require("node:module").syncBuiltinESMExports();`,
+      );
+      // [LAW:behavior-not-structure] The real CLI entry can start from its
+      // boot message alone while process-level location reads are refused.
+      // The refusal is imported after the loader, which places its own cache
+      // under the temp directory as it starts: the refusal is of the entry's
+      // reads, not the loader's.
+      const child = spawnSync(
+        process.execPath,
+        [
+          ...SOURCE_NODE.slice(1),
+          "--import",
+          pathToFileURL(probe).href,
+          SOURCE_SCRIPT,
+          "renderer",
+        ],
+        {
+          env: process.env,
+          encoding: "utf8",
+          timeout: 10_000,
+          input: `${JSON.stringify({ kind: "boot", ...BOOT_LINE })}\n`,
+        },
+      );
+      expect(child.stderr).toBe("");
+      expect(child.status).toBe(0);
+      expect(JSON.parse(child.stdout)).toMatchObject({ kind: "started" });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a boot with no resolved locations refuses before readiness, naming where", () => {
+    const child = bootChild({
+      ...BOOT_LINE,
+      boot: { ...BOOT_LINE.boot, locations: undefined },
+    });
+    expect(child.status).toBe(1);
+    expect(JSON.parse(child.stdout)).toMatchObject({
+      kind: "refused",
+      failure: {
+        kind: "threw",
+        message: "boot.locations: missing",
+      },
+    });
+  });
+});
+
+test("a renderer answers command and draw events on the same numbered stream", () => {
+  const events: readonly Event[] = [
+    { kind: "start", viewers: {}, sessions: [], configs: [] },
+    { kind: "stats" },
+    { kind: "due" },
+    { kind: "debug", what: "config" },
+    { kind: "close-journal" },
+    { kind: "close-views" },
+  ];
+  const lines: HostLine[] = events.map((event, index) => ({
+    kind: "input",
+    n: index + 1,
+    input: { kind: "event", released: [], handed: [], at: 0 as Instant, tick: 0 as Tick, event },
+  }));
+  const child = bootChild(BOOT_LINE, ...lines);
+  expect(child.status).toBe(0);
+  const output = child.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as RendererLine);
+  expect(output.map((line) => line.kind)).toEqual([
+    "started",
+    ...events.map(() => "output"),
+  ]);
+  const answers = output.flatMap((line) =>
+    line.kind === "output" ? [line] : [],
+  );
+  expect(answers.map(({ n, output }) => [n, output.kind])).toEqual(
+    events.map((_, index) => [index + 1, "answered"]),
+  );
+  expect(
+    answers.map(({ output }) =>
+      output.kind === "answered" ? output.reply : undefined,
+    ),
+  ).toEqual([
+    undefined,
+    {
+      kind: "stats",
+      stats: expect.objectContaining({
+        framesDrawn: 0,
+        rendererTurns: { parked: 0, presents: 0, deferrals: 0 },
+      }),
+    },
+    undefined,
+    { kind: "debug", snapshot: { what: "config", config: null } },
+    { kind: "close-journal" },
+    { kind: "close-views" },
+  ]);
+});
+
+test("the supervisor names the unanswered input when its worker is killed", async () => {
+  const cancel = new AbortController();
+  const launcher = systemLauncher(
+    { ...PROCESS_MAIN, inherited: process.env, signal: cancel.signal },
+    systemTimekeeper,
+  );
+  const ready = Promise.withResolvers<void>();
+  const sent = Promise.withResolvers<number>();
+  const logged: string[] = [];
+  const session = sessionIdOf("interrupted-session");
+  const readings = { at: 0 as Instant, tick: 0 as Tick };
+  const link: RendererLink = processRenderer({
+    launcher: {
+      launchChannel: (options) => {
+        const channel = launcher.launchChannel(options);
+        return {
+          ...channel,
+          write: (text) => {
+            channel.write(text);
+            const line = JSON.parse(text) as HostLine;
+            if (
+              line.kind === "input" &&
+              line.input.kind === "event" &&
+              line.input.event.kind === "retire" &&
+              line.input.event.session === session
+            )
+              sent.resolve(line.n);
+          },
+        };
+      },
+    },
+    clock: systemTimekeeper,
+    engine: "node",
+    name: DEFAULT_RENDERER_NAME,
+    entry: SOURCE_SCRIPT,
+    cwd: process.cwd(),
+    heapCapMb: 256,
+    node: SOURCE_NODE,
+    boot: () => BOOT_LINE.boot,
+    log: (_level, line) => void logged.push(line),
+    wrote: (diagnostics) =>
+      void logged.push(...diagnostics.map(({ line }) => line)),
+    ended: (event) => ready.reject(new Error(event.text)),
+    start: async () => {
+      const answer = await link.renderer.answer({
+        kind: "event",
+        released: [],
+        handed: [],
+        ...readings,
+        event: { kind: "start", sessions: [], viewers: {}, configs: [] },
+      });
+      if (answer.kind !== "answered") throw new Error(answer.failure.detail);
+      ready.resolve();
+    },
+  });
+  try {
+    link.arm();
+    await ready.promise;
+    const child = link.process();
+    if (child.kind !== "spawned")
+      throw new Error(`renderer ${child.kind} after its START`);
+    const pid = child.process.pid;
+    process.kill(pid, "SIGSTOP");
+    const unanswered = expect(
+      link.renderer.answer({
+        kind: "event",
+        released: [],
+        handed: [],
+        ...readings,
+        event: { kind: "retire", session },
+      }),
+    ).rejects.toThrow(RendererDown);
+    const n = await sent.promise;
+    process.kill(pid, "SIGKILL");
+    await unanswered;
+    const interrupted = logged.filter((line) =>
+      line.startsWith("renderer input interrupted "),
+    );
+    expect(interrupted).toHaveLength(1);
+    expect(Object.fromEntries(fieldsOf(interrupted[0]!))).toEqual({
+      renderer: DEFAULT_RENDERER_NAME,
+      generation: "1",
+      wire: String(n),
+      input: "retire",
+      sid: session,
+      error: "killed by SIGKILL",
+    });
+  } finally {
+    await link.close();
+    cancel.abort();
+    await launcher.settled();
+  }
+});
 
 // Every renderer start the daemon logged, by pid, in order.
 function rendererStarts(handle: IsolatedDaemonHandle): number[] {
