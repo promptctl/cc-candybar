@@ -125,7 +125,7 @@
         },
         "padding": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 16
         },
         "menuTimeout": {
@@ -2258,7 +2258,7 @@
               },
               "padding": {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": 1,
                 "maximum": 16
               },
               "menuTimeout": {

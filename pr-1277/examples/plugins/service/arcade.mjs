@@ -74,8 +74,8 @@ const titlePattern = new RegExp(
   "^[A-Za-z0-9][" + titleCharacters + "]{" + (limits.title[0] - 1) + "," + (limits.title[1] - 1) + "}$",
 );
 
-/** @type {Game} */
-const blank = {
+/** The game every saved game and every new game starts from. @type {Game} */
+export const blank = {
   title: "Untitled",
   theme: "night",
   hero: "cat",
@@ -137,83 +137,98 @@ function groupFields(words, line) {
   return fields;
 }
 
-// [LAW:parse-dont-validate] Each line becomes the game it leaves, or fails
-// naming the line. Groups are numbered from 1 in board order, so a group one
-// past the last is a new group and needs every field.
-/** @param {Game} game @param {string} line @returns {Game} */
-function apply(game, line) {
+/**
+ * A change in progress: the game its lines have made so far, and the groups
+ * it removes, by number.
+ * @typedef {{ game: Game, removed: ReadonlySet<number> }} Draft
+ */
+
+// [LAW:parse-dont-validate] Each line becomes the draft it leaves, or fails
+// naming the line. Every group number in a change names a group of the game
+// the change began from, so a removal renumbers nothing until the change is
+// whole. A group one past the last is a new group and needs every field.
+/** @param {Draft} draft @param {string} line @returns {Draft} */
+function apply({ game, removed }, line) {
   const [keyword, ...rest] = line.trim().split(/ +/);
+  /** @param {Partial<Game>} settings */
+  const set = (settings) => ({ game: { ...game, ...settings }, removed });
   switch (keyword) {
     case "clear":
       done(rest, line);
-      return blank;
+      return { game: blank, removed: new Set() };
     case "title": {
       const title = line.trim().slice("title".length).trim();
       if (!titlePattern.test(title))
         throw new Error("A title is 1 to " + limits.title[1] + " letters, digits, spaces or ' ! ? -, not " + JSON.stringify(title) + ".");
-      return { ...game, title };
+      return set({ title });
     }
     case "theme":
       done(rest.slice(1), line);
-      return { ...game, theme: oneOf(themeNames, rest[0], "A theme") };
+      return set({ theme: oneOf(themeNames, rest[0], "A theme") });
     case "hero":
       done(rest.slice(1), line);
-      return { ...game, hero: oneOf(spriteNames, rest[0], "The hero") };
+      return set({ hero: oneOf(spriteNames, rest[0], "The hero") });
     case "controls":
       done(rest.slice(1), line);
-      return { ...game, controls: oneOf(controls, rest[0], "Controls") };
+      return set({ controls: oneOf(controls, rest[0], "Controls") });
     case "pace":
       done(rest.slice(1), line);
-      return { ...game, pace: number(rest[0], limits.pace, "Pace") };
+      return set({ pace: number(rest[0], limits.pace, "Pace") });
     case "lives":
       done(rest.slice(1), line);
-      return { ...game, lives: number(rest[0], limits.lives, "Lives") };
+      return set({ lives: number(rest[0], limits.lives, "Lives") });
     case "blaster":
       done(rest.slice(1), line);
-      return { ...game, blaster: oneOf(["on", "off"], rest[0], "The blaster") === "on" };
+      return set({ blaster: oneOf(["on", "off"], rest[0], "The blaster") === "on" });
     case "goal": {
       done(rest.slice(2), line);
       const kind = oneOf(["score", "survive"], rest[0], "A goal");
-      return {
-        ...game,
+      return set({
         goal: kind === "score"
           ? { kind, points: number(rest[1], limits.score, "A score goal") }
           : { kind, seconds: number(rest[1], limits.survive, "A survival goal") },
-      };
+      });
     }
     case "group": {
       const index = number(rest[0], limits.groups, "A group number") - 1;
       const fields = groupFields(rest.slice(1), line);
+      if (removed.has(index)) throw new Error("Group " + (index + 1) + " is removed in this change.");
       const existing = game.groups[index];
-      if (existing) return { ...game, groups: game.groups.with(index, { ...existing, ...fields }) };
+      if (existing) return set({ groups: game.groups.map((group, i) => (i === index ? { ...existing, ...fields } : group)) });
       if (index !== game.groups.length)
         throw new Error("There is no group " + (index + 1) + ". The next new group is group " + (game.groups.length + 1) + ".");
       const { sprite, move, contact, count } = fields;
       if (!sprite || !move || !contact || !count)
         throw new Error("New group " + (index + 1) + " needs a sprite, a movement, a contact and a count.");
-      return { ...game, groups: [...game.groups, { sprite, move, contact, count }] };
+      return set({ groups: [...game.groups, { sprite, move, contact, count }] });
     }
     case "remove": {
       done(rest.slice(2), line);
       oneOf(["group"], rest[0], "Remove");
       const index = number(rest[1], limits.groups, "A group number") - 1;
-      if (!game.groups[index]) throw new Error("There is no group " + (index + 1) + " to remove.");
-      return { ...game, groups: game.groups.toSpliced(index, 1) };
+      if (!game.groups[index] || removed.has(index)) throw new Error("There is no group " + (index + 1) + " to remove.");
+      return { game, removed: new Set([...removed, index]) };
     }
     default:
       throw new Error(JSON.stringify(line.trim()) + " is not a game setting.");
   }
 }
 
+/**
+ * The contacts that earn a point: touching a point, and, with the blaster
+ * on, shooting what hurts.
+ * @param {boolean} blaster @returns {readonly Contact[]}
+ */
+export const scoring = (blaster) => (blaster ? ["point", "hurt"] : ["point"]);
+
 // [LAW:single-enforcer] What makes a game playable, checked once for every
 // saved game and every edit, after the whole edit has applied.
 /** @param {Game} game @returns {string[]} */
 export function problems(game) {
-  const blastable = game.blaster && game.groups.some((group) => group.contact === "hurt");
-  const pointed = game.groups.some((group) => group.contact === "point");
+  const scores = game.groups.some((group) => scoring(game.blaster).includes(group.contact));
   return [
     ...(game.groups.length ? [] : ["The board is empty. Add a group."]),
-    ...(game.goal.kind === "score" && !pointed && !blastable
+    ...(game.goal.kind === "score" && !scores
       ? ["Nothing gives points, so the score goal can't be reached. Add a group whose contact is point, or turn the blaster on with something that hurts."]
       : []),
   ];
@@ -227,7 +242,10 @@ export function problems(game) {
 export function edit(game, text) {
   const lines = text.split("\n").filter((line) => line.trim());
   if (!lines.length) throw new Error("No game settings to apply.");
-  const next = lines.reduce(apply, game);
+  /** @type {Draft} */
+  const start = { game, removed: new Set() };
+  const draft = lines.reduce(apply, start);
+  const next = { ...draft.game, groups: draft.game.groups.filter((_, i) => !draft.removed.has(i)) };
   const found = problems(next);
   if (found.length) throw new Error(found.join(" "));
   return next;
@@ -239,6 +257,8 @@ export const parseGame = (text) => edit(blank, text);
 /** @param {Group} group @param {number} index */
 export const groupLine = (group, index) =>
   ["group", index + 1, group.sprite, group.move, group.contact, group.count].join(" ");
+/** @param {Goal} goal */
+export const goalLine = (goal) => "goal " + (goal.kind === "score" ? "score " + goal.points : "survive " + goal.seconds);
 
 /**
  * The game's lines in canonical order. Reading them back gives the same game.
@@ -253,7 +273,7 @@ export function describe(game) {
     "pace " + game.pace,
     "lives " + game.lives,
     "blaster " + (game.blaster ? "on" : "off"),
-    "goal " + (game.goal.kind === "score" ? "score " + game.goal.points : "survive " + game.goal.seconds),
+    goalLine(game.goal),
     ...game.groups.map(groupLine),
   ].join("\n");
 }
@@ -262,6 +282,22 @@ export function describe(game) {
 // so an unzipped index.html also plays opened straight from disk.
 export const player = "arcade.js";
 export const gameBlock = "game";
+
+/** @typedef {{ id: string, type: string | null, text: string }} Script */
+// [LAW:one-source-of-truth] Which script carries the game, for the service,
+// the editor, the preview and the player alike. A text/plain script is a data
+// block no browser runs; a browser compares its type trimmed and in any case,
+// and the first block with the game's id wins.
+/** @param {string | null} type */
+export const isDataBlock = (type) => type?.trim().toLowerCase() === "text/plain";
+/** @template {Script} T @param {readonly T[]} scripts @returns {T | undefined} */
+export const gameScript = (scripts) => scripts.find((script) => script.id === gameBlock && isDataBlock(script.type));
+/** The game a page's scripts carry, or why they carry none. @param {readonly Script[]} scripts */
+export function pageGame(scripts) {
+  const block = gameScript(scripts);
+  if (!block) throw new Error("The page carries no game: no text/plain script with id " + JSON.stringify(gameBlock) + ".");
+  return parseGame(block.text);
+}
 
 // [LAW:one-source-of-truth] The saved page is compiled from the game and
 // carries its lines as an inert data block, so the editor, Undo, the checks

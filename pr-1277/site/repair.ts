@@ -219,16 +219,15 @@ const halts = {
   stalled: "Qwen repeated its last action and got the same result. Send a follow-up to continue.",
 };
 
+// [LAW:types-are-the-program] What a response does to the turn, as Claude
+// Code's transcript says it: a call leaves the turn open for the tool's
+// result, an answer ends it, and a step between them does neither.
+export type Effect = { kind: "call"; id: string; name: string } | { kind: "answer" } | { kind: "step" };
+const stops = { call: "tool_use", answer: "end_turn", step: undefined } as const;
+
 // [LAW:nothing-unseen] Every completed inference costs tokens and is
-// recorded once, under its key, with the tool it called and whether it is
-// the response that ends the turn.
-export function recordResponse(
-  session: Pick<Session, "record" | "now">,
-  key: string,
-  result: Completion,
-  call: { id: string; name: string } | undefined,
-  stop: "tool_use" | "end_turn" | undefined,
-) {
+// recorded once, under its key, with what it does to the turn.
+export function recordResponse(session: Pick<Session, "record" | "now">, key: string, result: Completion, effect: Effect) {
   session.record({
     at: session.now(),
     kind: "response",
@@ -240,9 +239,16 @@ export function recordResponse(
       cache_creation_input_tokens: 0,
       cache_read_input_tokens: 0,
     },
-    calls: call ? [call] : [],
-    stop,
+    calls: effect.kind === "call" ? [{ id: effect.id, name: effect.name }] : [],
+    stop: stops[effect.kind],
   });
+}
+
+// A turn whose last step is a tool's result ends with a response that costs
+// nothing and states no usage: a transcript ends a turn only with a final
+// response, and this one asked Qwen for no more.
+export function endTurn(session: Pick<Session, "record" | "now">, key: string) {
+  session.record({ at: session.now(), kind: "response", message: "msg-" + key, request: "req-" + key, calls: [], stop: "end_turn" });
 }
 
 // Separate inference requests share the action's ID. Only the final answer
@@ -258,8 +264,7 @@ function report(
     session,
     id + "-" + part,
     result,
-    tool ? { id, name: tool.split(" ")[0]! } : undefined,
-    tool ? "tool_use" : part === "answer" ? "end_turn" : undefined,
+    tool ? { kind: "call", id, name: tool.split(" ")[0]! } : { kind: part === "answer" ? "answer" : "step" },
   );
 }
 
