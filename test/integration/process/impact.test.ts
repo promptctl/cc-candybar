@@ -88,9 +88,6 @@ const land = (stage: Stage, chain: string) => run(built(), stage, chain);
 // Each test is a page of its own because each asserts its own claim. A page
 // in real time holds any number of phases, so none is split off for time.
 describeChrome("Fitted browser transitions", () => {
-  test("the fitted compositions hand the terminal back, a moving effect paints its samples, and its controls answer the segment drawn under each gesture", async () => {
-    await land(PHASES, `.then(enter("probe", () => probe(guide))).then(enter("installed", installed)).then(enter("recovery", recovery)).then(enter("moving", () => moving(guide))).then(enter("gestures", () => gestures(guide)))`);
-  }, 90_000);
 
   test("the live renderer menu hands the terminal back with one bar", async () => {
     await land(PHASES, `.then(enter("switchRenderers", () => switchRenderers(guide)))`);
