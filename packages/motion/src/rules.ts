@@ -1,9 +1,14 @@
 import type * as z from "zod/mini";
-import { MotionError, type Reading, type Stop } from "./contract.js";
+import { MotionError, type Reading, type Stop, type Vec } from "./contract.js";
 import { connect, type Stream } from "./events.js";
 import {
   admit,
+  force,
   pin,
+  placement,
+  resistance,
+  rope,
+  track,
   requirePoint,
   sheet,
   speed,
@@ -20,10 +25,11 @@ import {
 
 export type { ContactProperties } from "./values.js";
 
-// [LAW:types-are-the-program] A prescribed motion, an unrestrained body
-// and a layout spring are different owners of the same degree of freedom.
+// [LAW:types-are-the-program] One rule owns the body's drive. Independently
+// installed constraints can still bear the body in any of these modes.
 export type Drive =
   | { readonly kind: "follow" | "free" }
+  | { readonly kind: "drive"; readonly x: number; readonly y: number }
   | { readonly kind: "hold"; readonly speed: Speed };
 
 /** A point on a control's material, in fractions of its sheet. */
@@ -32,24 +38,41 @@ export interface Anchor<K> {
   readonly at: ControlPoint;
 }
 
-// [LAW:types-are-the-program] A connection relates two points of material.
-// Within the group that declares it, those two points identify it, in
-// either order: an equal choice made again is the same connection, and its
-// settings are values. The ends are held in one canonical order.
-export interface Spring<K> {
+// [LAW:types-are-the-program] The solver receives one physical law for
+// each pair of material points. A pure damper is a zero-stiffness spring.
+export type Joint =
+  | {
+      readonly kind: "spring";
+      readonly stiffness: number;
+      readonly damping: number;
+      readonly length: number;
+    }
+  | { readonly kind: "rail"; readonly axis: "x" | "y" }
+  | { readonly kind: "cord"; readonly length: number }
+  | { readonly kind: "pivot" | "weld" };
+
+export interface Connection<K> {
   readonly ends: readonly [Anchor<K>, Anchor<K>];
-  readonly stiffness: number;
-  readonly damping: number;
-  readonly length: number;
+  readonly joint: Joint;
 }
 
-/** The one definition of equal spring settings. */
-export function sameSettings<K>(a: Spring<K>, b: Spring<K>) {
-  return (
-    a.stiffness === b.stiffness &&
-    a.damping === b.damping &&
-    a.length === b.length
-  );
+export function sameSettings(a: Joint, b: Joint) {
+  switch (a.kind) {
+    case "spring":
+      return (
+        b.kind === a.kind &&
+        a.stiffness === b.stiffness &&
+        a.damping === b.damping &&
+        a.length === b.length
+      );
+    case "rail":
+      return b.kind === a.kind && a.axis === b.axis;
+    case "cord":
+      return b.kind === a.kind && a.length === b.length;
+    case "pivot":
+    case "weld":
+      return a.kind === b.kind;
+  }
 }
 
 /** The one definition of equal contact surfaces. */
@@ -74,8 +97,11 @@ export type Owner = object;
 
 // [LAW:types-are-the-program] Each owner has authority over its own
 // contributions. Independent owners may join the same two points, and each
-// such spring acts. Within an owner, the unordered pair names one spring.
-export type Connections<K> = ReadonlyMap<Owner, ReadonlyMap<string, Spring<K>>>;
+// such connection acts. Within an owner, the joint kind and pair identify it.
+export type Connections<K> = ReadonlyMap<
+  Owner,
+  ReadonlyMap<string, Connection<K>>
+>;
 
 function anchorId({ key, at: [u, v] }: Anchor<unknown>) {
   return JSON.stringify([key, u, v]);
@@ -87,7 +113,8 @@ type Choice<K> =
   | Drive
   | { kind: "grab" }
   | { kind: "kick"; source: Stream<Impulse> }
-  | { kind: "spring"; spring: Spring<K> };
+  | { kind: "initial"; offset: Vec }
+  | { kind: "connection"; connection: Connection<K> };
 
 // [LAW:parse-dont-validate] A rule packages a checked definition. The
 // public caller can compose rules without forging unchecked cut geometry.
@@ -107,9 +134,27 @@ function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice<K>): Rule<K> {
   return { [definition]: { key, evaluate } };
 }
 
-/** The two declared points of a connection, in either order. */
-export function pairOf<K>({ ends: [a, b] }: Spring<K>) {
-  return `${anchorId(a)}${anchorId(b)}`;
+function connectPoints<K extends string>(
+  a: Anchor<K>,
+  b: Anchor<K>,
+  name: string,
+  settings: (read: ReadSetting) => Joint,
+): Rule<K> {
+  // A descriptor can be edited later. Keep the checked point and its key
+  // together. Only a rail distinguishes the guide from its carriage.
+  const copy = ({ key, at }: Anchor<K>) => {
+    requirePoint(at, name);
+    return Object.freeze({ key, at });
+  };
+  const first = copy(a),
+    second = copy(b);
+  const reversed = anchorId(first) > anchorId(second);
+  return rule(first.key, (read) => {
+    const joint = settings(read);
+    const ends: Connection<K>["ends"] =
+      reversed && joint.kind !== "rail" ? [second, first] : [first, second];
+    return { kind: "connection", connection: { ends, joint } };
+  });
 }
 
 /** Join two points of material with a spring. Ends are `point(u, v)`. */
@@ -119,24 +164,65 @@ export function spring<K extends string>(
   settings: z.input<typeof springSettings>,
 ): Rule<K> {
   const name = `${a.key}.spring.${b.key}`;
-  // [LAW:one-source-of-truth] Copy each checked key and its point together.
-  // The caller's descriptors can change later without retargeting the rule.
-  const [first, second] = [a, b].map(({ key, at }) => {
-    requirePoint(at, name);
-    return Object.freeze({ key, at });
-  }) as [Anchor<K>, Anchor<K>];
-  const ends: Spring<K>["ends"] =
-    anchorId(first) <= anchorId(second) ? [first, second] : [second, first];
   const { stiffness, damping, length } = admit(springSettings, settings, name);
-  return rule(ends[0].key, (read) => ({
+  return connectPoints(a, b, name, (read) => ({
     kind: "spring",
-    spring: {
-      ends,
-      stiffness: read(stiffness, `${name}.stiffness`),
-      damping: read(damping, `${name}.damping`),
-      length,
-    },
+    stiffness: read(stiffness, `${name}.stiffness`),
+    damping: read(damping, `${name}.damping`),
+    length,
   }));
+}
+
+/** Oppose relative speed along the line between the anchors, in N s/m. */
+export function damper<K extends string>(
+  a: Anchor<K>,
+  b: Anchor<K>,
+  settings: z.input<typeof resistance>,
+): Rule<K> {
+  const name = `${a.key}.damper.${b.key}`;
+  const { damping } = admit(resistance, settings, name);
+  return connectPoints(a, b, name, (read) => ({
+    kind: "spring",
+    stiffness: 0,
+    length: 0,
+    damping: read(damping, `${name}.damping`),
+  }));
+}
+
+/** Limit separation to length in metres. Slack carries no load. */
+export function cord<K extends string>(
+  a: Anchor<K>,
+  b: Anchor<K>,
+  settings: z.input<typeof rope>,
+): Rule<K> {
+  const name = `${a.key}.cord.${b.key}`;
+  const { length } = admit(rope, settings, name);
+  return connectPoints(a, b, name, () => ({ kind: "cord", length }));
+}
+
+/** The anchors meet. Relative rotation is free. */
+export function pivot<K extends string>(a: Anchor<K>, b: Anchor<K>): Rule<K> {
+  return connectPoints(a, b, `${a.key}.pivot.${b.key}`, () => ({
+    kind: "pivot",
+  }));
+}
+
+/** Keep the selected pieces at their current relative pose. */
+export function weld<K extends string>(a: Anchor<K>, b: Anchor<K>): Rule<K> {
+  return connectPoints(a, b, `${a.key}.weld.${b.key}`, () => ({
+    kind: "weld",
+  }));
+}
+
+/** Slide along the guide's local axis through the first anchor. */
+export function rail<K extends string>(
+  guide: Anchor<K>,
+  carriage: Anchor<K>,
+  settings: z.input<typeof track>,
+): Rule<K> {
+  const name = `${guide.key}.rail.${carriage.key}`;
+  const { axis } = admit(track, settings, name);
+  return connectPoints(guide, carriage, name, () => ({ kind: "rail", axis }));
 }
 
 // [LAW:types-are-the-program] Only a caller-owned installation can be
@@ -171,6 +257,28 @@ export function free<K extends string>(key: K): Rule<K> {
 }
 
 const defaultSpeed = speed.parse(1);
+
+/** Offset in world metres at first fit. Subsequent changes affect future admissions only. */
+export function initial<K extends string>(
+  key: K,
+  settings: z.input<typeof placement>,
+): Rule<K> {
+  const { offset } = admit(placement, settings, `${key}.initial`);
+  return rule(key, () => ({ kind: "initial", offset }));
+}
+
+/** Apply a total force in world newtons, shared by mass across the pieces. */
+export function drive<K extends string>(
+  key: K,
+  settings: z.input<typeof force>,
+): Rule<K> {
+  const { x, y } = admit(force, settings, `${key}.drive`);
+  return rule(key, (read) => ({
+    kind: "drive",
+    x: read(x, `${key}.drive.x`),
+    y: read(y, `${key}.drive.y`),
+  }));
+}
 
 /** Pin at the current pose. Carry the pin with layout changes at speed in m/s. */
 export function hold<K extends string>(
@@ -233,6 +341,7 @@ export class RuleConflict extends MotionError {
 }
 
 export interface Claims<K> {
+  readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
   readonly solids: ReadonlyMap<K, Surface>;
   readonly grabs: ReadonlySet<K>;
@@ -255,27 +364,36 @@ export function resolve<K>(
   groups: Iterable<readonly [Owner, ReadonlyArray<Rule<K>>]>,
   read: ReadSetting,
 ): Claims<K> & { kicks: Kicks<K> } {
+  const offsets = new Map<K, Vec>();
   const drives = new Map<K, Drive>();
   const solids = new Map<K, Surface>();
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
-  const connections = new Map<Owner, Map<string, Spring<K>>>();
+  const connections = new Map<Owner, Map<string, Connection<K>>>();
   const kicks: Kicks<K> = new Map();
   for (const [owner, rules] of groups) {
     for (const rule of rules) {
       const { key, evaluate } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
-        case "spring": {
-          const pair = pairOf(choice.spring);
-          const [a, b] = choice.spring.ends;
+        case "initial":
+          if (offsets.has(key))
+            throw new RuleConflict(
+              String(key),
+              `Duplicate initial placement on ${key}`,
+            );
+          offsets.set(key, choice.offset);
+          break;
+        case "connection": {
+          const [a, b] = choice.connection.ends;
+          const pair = `${choice.connection.joint.kind}:${anchorId(a)}${anchorId(b)}`;
           const owned = connections.get(owner) ?? new Map();
           if (owned.has(pair))
             throw new RuleConflict(
               String(key),
               `Duplicate connection between ${a.key} and ${b.key}`,
             );
-          connections.set(owner, owned.set(pair, choice.spring));
+          connections.set(owner, owned.set(pair, choice.connection));
           break;
         }
         case "kick": {
@@ -292,6 +410,7 @@ export function resolve<K>(
           break;
         case "follow":
         case "free":
+        case "drive":
         case "hold": {
           const prior = drives.get(key);
           if (prior)
@@ -317,5 +436,5 @@ export function resolve<K>(
       }
     }
   }
-  return { drives, solids, grabs, materials, connections, kicks };
+  return { offsets, drives, solids, grabs, materials, connections, kicks };
 }

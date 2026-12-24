@@ -156,6 +156,10 @@ export interface Observation<K> {
   readonly contacts: ReadonlyArray<Contact<K>>;
   /** Reshapes and material transfers since the previous sample, in order. */
   readonly exchanges: ReadonlyArray<Exchange<K>>;
+  /** Signed work in joules by force drives since the previous sample. */
+  readonly driveWork: number;
+  /** Estimated joules dissipated by axial damping over the same interval. */
+  readonly dampingLoss: number;
   readonly simulatedSeconds: number;
   readonly omittedSeconds: number;
 }

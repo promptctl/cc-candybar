@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Observation, Operation, Piece } from "../../packages/motion/src/index";
+import type { DisplayClock, Installation, Observation, Operation, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -18,6 +18,7 @@ declare const caller: Pick<
   observable: typeof import("mobx").observable;
   runInAction: typeof import("mobx").runInAction;
   pinJob(world: World<string>): readonly [Operation<string>, Operation<string>];
+  tow(w: Setup<string>): { motor: Installation<string>; coupler: Installation<string>; stop: Installation<string> };
   movingStop(w: Setup<"job" | "stop">): {
     speed: { set(value: number): void };
     started: { emit(value: Impulse): void };
@@ -585,12 +586,90 @@ async function packedRow(device: Device) {
     check(actions.join() === a.label, name + " lost the reordered action " + actions);
     settle(clock, name + " after activation");
     moveStop(name, world, clock, render);
+    await transferSample(name, world, clock, root, render);
   }
   ui.dispose();
   strip.world.dispose();
   detail.remove();
   panel.remove();
   bar.remove();
+}
+
+// Exercise the README's actual handles in both layouts. All three trials
+// start with the same loaded tow. Only the named connection changes.
+async function transferSample(name: string, world: World<string>, clock: ReturnType<typeof handClock>,
+  root: HTMLElement, render: (jobs: Job[]) => void) {
+  const actions: string[] = [];
+  const { motor, coupler, stop } = caller.tow(world);
+  render([job("guide", "Track"), job("motor", "Drive"), job("sample", "Cargo", actions), job("receiver", "Catch")]);
+  // Let the browser deliver the new buttons' initial ResizeObserver fit
+  // before the hand clock paints the action that will receive the click.
+  await nextFrame();
+  await nextFrame();
+  clock.turn(0);
+  const position = () => part(world, "sample").centre;
+  const atSample = () => local(root, position()[0] * 1000, position()[1] * 1000);
+  clock.turn(100);
+  clock.turn(100);
+  const speed = part(world, "sample").velocity[0];
+  const destination = part(world, "receiver").centre[0];
+  check(speed > 0.04 && frame(world).driveWork > 0, name + " did not tow the sample");
+  await click(atSample());
+  clock.turn(0);
+  check(actions.join() === "Cargo", name + " could not activate the moving sample");
+  const saved = world.checkpoint();
+  const cut = api.replace(coupler), reverse = api.replace(motor, api.drive("motor", { x: -0.004, y: 0 }));
+  const release = api.replace(stop, api.free("receiver"));
+  function trial(...edits: Operation<string>[]) {
+    const branch = saved.fork();
+    try {
+      branch.commit(reverse, ...edits);
+      const sample = branch.advance(0.2).pieces.find(p => p.key === "sample")!;
+      const end = branch.advance(0.9);
+      const receiver = end.pieces.find(p => p.key === "receiver")!;
+      return { sample, receiver, struck: end.contacts.some(c => c.normalImpulse > 0) };
+    } finally {
+      branch.dispose();
+    }
+  }
+  const intact = trial(), loose = trial(cut), movable = trial(cut, release);
+  check(intact.sample.velocity[0] < 0, name + " lost the rigid attachment on reversal");
+  check(Math.abs(loose.sample.velocity[0] - speed) < 1e-5, name + " changed coasting momentum");
+  check(loose.struck && loose.receiver.centre[0] === destination, name + " missed the pinned stop");
+  check(movable.struck && movable.receiver.centre[0] > destination + 0.001, name + " failed to push the released stop");
+
+  const history = world.record({ limit: 1 });
+  world.commit(cut);
+  history.undo();
+  clock.turn(100);
+  check(part(world, "sample").velocity[0] > speed, name + " undo left the sample loose");
+  history.redo();
+  clock.turn(0);
+  check(part(world, "sample").velocity[0] === speed, name + " redo kicked the sample");
+  history.dispose();
+  world.commit(reverse);
+  clock.turn(100);
+  clock.turn(100);
+  check(JSON.stringify(part(world, "sample")) === JSON.stringify(loose.sample), name + " diverged from the cut fork");
+  world.restore(saved);
+  saved.dispose();
+  world.commit(reverse);
+  clock.turn(100);
+  clock.turn(100);
+  check(JSON.stringify(part(world, "sample")) === JSON.stringify(intact.sample), name + " failed to restore the tow");
+
+  // The rail still acts through the exchange of supports and a real grab.
+  world.commit(cut, api.replace(motor, api.hold("motor")));
+  clock.turn(0);
+  const [x, y] = position();
+  const hand = await hold(clock, atSample());
+  await hand.move(18, 20);
+  clock.turn(80);
+  check(position()[0] > x + 0.005 && Math.abs(position()[1] - y) < 0.001, name + " lost its rail during the pull");
+  await hand.release();
+  check(actions.join() === "Cargo", name + " replayed an action " + actions);
+  for (let i = 0; i < 40 && clock.pending(); i++) clock.turn(100);
+  check(!clock.pending(), name + " kept running after contact");
 }
 
 function moveStop(name: string, world: World<string>, clock: ReturnType<typeof handClock>, render: (jobs: Job[]) => void) {

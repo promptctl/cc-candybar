@@ -207,7 +207,10 @@ function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
         material("badge", { density: 755, cuts: [] }),
         solid("badge", { friction: 0.4, restitution: 0.1 }), grab("badge"),
         hold("hook"), lamp("hook", light), kick("context", bumps))
-      w.select(linked, on => on ? [cord("hook", "badge")] : [])
+      w.select(linked, on => on ? [cord(
+        { key: "hook", at: point(0.5, 0.5) },
+        { key: "badge", at: point(0.5, 0.1) }, { length: 0.08 }
+      )] : [])
     }, switches)
   }
   const html = elements<PanelKey>(hosts.panel, hosts.selection)
@@ -459,8 +462,14 @@ declare function material<K>(key: K, sheet: { density: number; cuts: readonly nu
 declare function solid<K>(key: K, surface: { friction: Setting; restitution: Setting }): Rule<K>
 declare function hold<K>(key: K, pin?: { speed?: Setting }): Rule<K>
 declare function lamp<K>(key: K, intensity: Reading<number>): Rule<K>
-declare function cord<K>(a: K, b: K): Rule<K>
 type Anchor<K> = { key: K; at: ControlPoint }
+declare function initial<K>(key: K, pose: { offset: Vec }): Rule<K>
+declare function drive<K>(key: K, force: { x: Setting; y: Setting }): Rule<K>
+declare function rail<K>(guide: Anchor<K>, carriage: Anchor<K>, settings: { axis: "x" | "y" }): Rule<K>
+declare function pivot<K>(a: Anchor<K>, b: Anchor<K>): Rule<K>
+declare function weld<K>(a: Anchor<K>, b: Anchor<K>): Rule<K>
+declare function cord<K>(a: Anchor<K>, b: Anchor<K>, settings: { length: number }): Rule<K>
+declare function damper<K>(a: Anchor<K>, b: Anchor<K>, settings: { damping: Setting }): Rule<K>
 declare function spring<K>(a: Anchor<K>, b: Anchor<K>,
   settings: { stiffness: Setting; damping?: Setting; length?: number }): Rule<K>
 declare function kick<K>(key: K, impulses: Stream<Impulse>): Rule<K>
