@@ -1,0 +1,8 @@
+# [LAW:one-source-of-truth] The one Rust toolchain the native client is built
+# and tested with, in CI and by `just`; rustup reads it in this directory.
+# [LAW:no-ambient-temporal-coupling] A new Rust release reaches the build only
+# through a change here, which runs the native-client job and moves the
+# crate's build stamp.
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"

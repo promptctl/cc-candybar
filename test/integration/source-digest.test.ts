@@ -125,6 +125,7 @@ describe("crateDigest", () => {
   const CRATE = {
     "Cargo.toml": "[package]\n",
     "Cargo.lock": "lock v1\n",
+    "rust-toolchain.toml": '[toolchain]\nchannel = "1.101.0"\n',
     "src/main.rs": "fn main() {}\n",
     "README.md": "readme\n",
     "target/release/cc-candybar": "binary\n",
@@ -134,6 +135,16 @@ describe("crateDigest", () => {
     const root = scratch(CRATE);
     const before = crateDigest(root);
     fs.writeFileSync(path.join(root, "Cargo.lock"), "lock v2\n");
+    expect(crateDigest(root)).not.toBe(before);
+  });
+
+  test("the toolchain the crate names is part of its source", () => {
+    const root = scratch(CRATE);
+    const before = crateDigest(root);
+    fs.writeFileSync(
+      path.join(root, "rust-toolchain.toml"),
+      '[toolchain]\nchannel = "1.102.0"\n',
+    );
     expect(crateDigest(root)).not.toBe(before);
   });
 

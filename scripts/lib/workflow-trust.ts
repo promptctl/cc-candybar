@@ -306,7 +306,6 @@ const LEAVES_THE_CACHE_ALONE: ReadonlySet<string> = new Set([
   "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
   "actions/cache/save@v4",
   "actions/attest-build-provenance@v4",
-  "dtolnay/rust-toolchain@stable",
   "brandon-fryslie/gh-pages-multiplexer@v1",
   "promptctl/copirate-code-review-agent@v1",
 ]);
