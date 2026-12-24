@@ -34,7 +34,7 @@ test("the servers a session's surface needs follow its lane, its handoff and its
       return pane.kind === "pane" ? { kind: "pane", pane: pane.hint } : pane;
     },
     terminalOwner: () => undefined,
-    host: { node: ["/test/node"], bundle: "/test/bundle", socket: "/test/d" },
+    host: { node: ["/test/node"], entry: "/test/bundle", socket: "/test/d" },
     edge: {
       find: async () => null,
       open: async () => {
@@ -109,7 +109,7 @@ test("a terminal's window demand is its last take's session alone, and no server
     paneOf: () => ({ kind: "refused", reason: "not in tmux" }),
     siteOf: (sid) => sites.get(sid)!,
     terminalOwner: (site) => (site.tty === "/dev/ttys1" ? shown : undefined),
-    host: { node: ["/test/node"], bundle: "/test/bundle", socket: "/test/d" },
+    host: { node: ["/test/node"], entry: "/test/bundle", socket: "/test/d" },
     edge: {
       find: async () => null,
       open: async () => {

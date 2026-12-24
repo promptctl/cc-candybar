@@ -88,6 +88,7 @@ export function bundleAt(
     digest,
     path: file,
     node: [process.execPath],
+    entry: file,
     targets: [file],
   };
 }

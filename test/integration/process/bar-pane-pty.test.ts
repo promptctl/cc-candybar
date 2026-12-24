@@ -148,7 +148,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
     const edge = productionBarPaneEdge(fixtureLauncher({ inherited: env }), noTmuxReads);
     const opened = await edge.open(
       source,
-      { node: SOURCE_NODE, bundle: SOURCE_SCRIPT, socket: pathName },
+      { node: SOURCE_NODE, entry: SOURCE_SCRIPT, socket: pathName },
       instance,
     );
     expect(opened.drawing).toBe(drawing);

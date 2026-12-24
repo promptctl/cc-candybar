@@ -15,6 +15,10 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
+// Each case starts a real daemon, its renderers and about ten CLI runs, every
+// one a cold start from source: CI takes past the suite's 30 s.
+jest.setTimeout(60_000);
+
 const exec = promisify(execFile);
 const VARIABLE = "CCB_CAPTURE_TEST_INPUT";
 const ENV_VALUE = "prefix-TEST-ONLY-OUTPUT";

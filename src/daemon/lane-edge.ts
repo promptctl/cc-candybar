@@ -60,7 +60,7 @@ export function productionBarPaneEdge(
       // The pane is told the server it is split on, which is the source's.
       const argv = [
         ...host.node,
-        host.bundle,
+        host.entry,
         "bar-pane",
         ...barPaneArgv(source, instance),
       ];

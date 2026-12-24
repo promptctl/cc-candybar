@@ -104,6 +104,7 @@ function runningBundle(host: Host): RunningBundle {
     digest: bakedDigest(),
     path,
     node: [process.execPath, ...process.execArgv],
+    entry: processEntry(),
     // Watch the resolved entry point, not the bin shim — a build updates
     // dist/index.mjs but the bin/cc-candybar shim never changes — and argv[1]
     // beside it (global installs, symlinks). One target per path: run as
@@ -112,9 +113,9 @@ function runningBundle(host: Host): RunningBundle {
   };
 }
 
-// The entry this process runs, which its renderer's process runs too: the
-// bundle, or the source a test's loader compiles, where the module's own file
-// is no entry. [LAW:no-silent-failure] A daemon is always run from one.
+// The entry this process runs, which its children run too: the bundle, or the
+// source a test's loader compiles, where the module's own file is no entry.
+// [LAW:no-silent-failure] A daemon is always run from one.
 function processEntry(): string {
   const entry = process.argv[1];
   if (entry === undefined) throw new Error("the daemon was run with no entry");
@@ -213,12 +214,12 @@ async function boot(upgrading: boolean): Promise<void> {
 
   // Prepare before binding. The socket winner loads prior state in onListening.
   let release: (() => void) | undefined;
+  const bundle = runningBundle(world.host);
   const daemon = createDaemon({
     storesClosed: () => release?.(),
     turnTrace: channel("cc-candybar.renderer.turn"),
     region: systemRegion(),
     rendererName: DEFAULT_RENDERER_NAME,
-    rendererEntry: processEntry(),
     ...productionAdapters(paths, daemonLog, world.clock, world.kernel),
     // [LAW:one-type-per-behavior] The renderer runs in a process of its own,
     // launched through the process's launcher: the daemon's close aborts its
@@ -231,10 +232,10 @@ async function boot(upgrading: boolean): Promise<void> {
     // And the transcript parse runs on a worker thread of its own, off the
     // host's event loop.
     transcriptParser: workerParserPort({
-      script: parseWorkerScript(processEntry()),
+      script: parseWorkerScript(bundle.entry),
       heapMb: parseWorkerHeapMb(host.env),
     }),
-    bundle: runningBundle(world.host),
+    bundle,
     probe: world.probe,
     host,
     paths,

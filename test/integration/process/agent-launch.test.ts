@@ -2,8 +2,11 @@
 // has the terminal as if started alone (what is typed reaches it, and it
 // reads the pane's size), its bar pane opens before it reports anything, and
 // the moment it exits the bar pane closes and the launch exits with its
-// status. A program that is not there, one that cannot run, and a directory
-// that is not there each say why at once, with a shell's status.
+// status. Agents launched side by side, each in a window the ▶ button's own
+// opener opens, each live their own life: one exiting closes its own bar
+// pane and no other. A program that is not there, one that cannot run,
+// and a directory that is not there each say why at once, with a shell's
+// status.
 
 import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -198,6 +201,13 @@ async function proofSession(
       const panes = await panesOf("-t", window!);
       return panes.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))[0]!;
     },
+    // [LAW:no-ambient-temporal-coupling] The daemon writes its line on its
+    // own turn, so a test waits for it.
+    logged: (line: RegExp) =>
+      eventually(
+        async () => logLines(daemonEnv.env).some((l) => line.test(l)),
+        `the daemon to log ${line}`,
+      ),
   };
 }
 
@@ -261,6 +271,29 @@ async function interrupted(paneId: string, bar: string): Promise<void> {
       `the bar pane ${bar} beside ${paneId} to close; the server holds ${panes.join(" ")}`,
   );
 }
+
+test("agents launched side by side each have the terminal and a bar pane of their own, and each exit closes only its own", async () => {
+  const proof = await proofSession();
+  // No statusline report is ever sent: the stub agents have none.
+  const claude = await proof.launch("claude-code");
+  const claudeBar = await barBeside(claude);
+  await proof.logged(/session launched sid=\S+ agent=claude-code/);
+  await answers(claude, "hello");
+
+  const agy = await proof.launch("antigravity");
+  const agyBar = await barBeside(agy);
+  await proof.logged(/session launched sid=\S+ agent=antigravity/);
+  expect(await windowOf(claude)).toEqual([claude, claudeBar].sort());
+
+  await interrupted(claude, claudeBar);
+  await proof.logged(/launch ended agent=claude-code/);
+  // The other agent runs on, its own bar pane still beside it.
+  await answers(agy, "still-here");
+  expect(await windowOf(agy)).toEqual([agy, agyBar].sort());
+
+  await interrupted(agy, agyBar);
+  await proof.logged(/launch ended agent=antigravity/);
+}, 120_000);
 
 test("a session whose environment is far past what one tmux command carries launches its agent with every variable of it", async () => {
   const record = path.join(testDir("ccb-launch-env-"), "env.json");

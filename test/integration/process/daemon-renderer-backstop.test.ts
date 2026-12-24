@@ -99,6 +99,7 @@ test("a renderer past its memory limit is ended alone and started again, and eve
       digest: null,
       path: SOURCE_SCRIPT,
       node: SOURCE_NODE,
+      entry: SOURCE_SCRIPT,
       targets: [SOURCE_SCRIPT],
     },
     renderer: processPort({ launcher, cwd: root, heapCapMb: 256 }),

@@ -1,8 +1,8 @@
 import type { TmuxHint } from "../tmux-hint.js";
 
 export interface BarPaneHost {
-  readonly bundle: string;
   readonly node: readonly string[];
+  readonly entry: string;
   readonly socket: string;
 }
 

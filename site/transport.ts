@@ -196,6 +196,7 @@ function preview(configDir = CLAUDE_DIR) {
       digest: null,
       path: "/app/dist/index.mjs",
       node: [],
+      entry: "/app/dist/index.mjs",
       targets: [],
     },
     rendererName: DEFAULT_RENDERER_NAME,
