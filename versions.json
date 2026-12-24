@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "3b18b93723698819596c5939518669fb5d8a011a",
-      "timestamp": "2026-12-24T10:22:08.770Z",
+      "sha": "ea2b8a4703586ce47de03eae31b96b644cb8aa5a",
+      "timestamp": "2026-12-24T10:30:29.766Z",
       "commits": [
         {
-          "sha": "3b18b93723698819596c5939518669fb5d8a011a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T03:19:54-07:00",
-          "message": "feat(motion): drive, constrain and release moving controls (#1279)\n\n* feat(motion): drive, constrain and release moving controls\n\nKeep motion on the body when a controller or a joint leaves. Exercise the same loaded cut from the installed package in both layouts, with rollback and two continuations from one checkpoint.\n\n* fix(motion): keep slow drives moving and dampers independent\n\nUse actual drive work to keep a slow motor awake until its load balances. Give a damper its own declaration even when Rapier uses a zero-stiffness spring. Exercise both alongside independent welds on a cut sheet."
+          "sha": "ea2b8a4703586ce47de03eae31b96b644cb8aa5a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-24T10:27:39Z",
+          "message": "chore(release): set `package.json` to 1.340.0\n\n## [1.340.0](https://github.com/promptctl/cc-candybar/compare/v1.339.0...v1.340.0) (2026-12-24)\n\n### Features\n\n* **motion:** drive, constrain and release moving controls ([#1279](https://github.com/promptctl/cc-candybar/issues/1279)) ([3b18b93](https://github.com/promptctl/cc-candybar/commit/3b18b93723698819596c5939518669fb5d8a011a))\n"
         }
       ]
     },
