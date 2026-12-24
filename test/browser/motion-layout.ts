@@ -888,6 +888,54 @@ function connectionHistory(device: Device) {
   }
 }
 
+function rollbackSettings(device: Device) {
+  for (const route of ["commit", "select", "reading"]) {
+    const root = host(), { world, clock, draw } = row(device, root);
+    world.use(api.hold("hook"), api.free("tag"));
+    const stiffness = signal(1);
+    const hang = (k: number | typeof stiffness) =>
+      api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "tag", at: point(0.5, 0.5) },
+        { stiffness: k, damping: 0.05, length: 0.03 });
+    const owner = route === "commit" ? world.use(hang(1)) : undefined;
+    if (route === "select") world.select(stiffness, k => [hang(k)]);
+    if (route === "reading") world.use(hang(stiffness));
+    draw([job("hook", "Hook"), job("tag", "Tag")]);
+    const original = part(world, "tag");
+    const history = world.record({ limit: 2 });
+    world.commit(api.transfer("tag", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.002 } }));
+    clock.turn(50);
+    if (owner) world.commit(api.replace(owner, hang(2)));
+    else stiffness.set(2);
+    clock.turn(25);
+    const loaded = frame(world);
+    if (owner) {
+      history.undo();
+    } else {
+      // An application reading is external to a physical commit.
+      try {
+        history.undo();
+        throw Error(route + " silently restored an obsolete stiffness");
+      } catch (error) {
+        if (!(error instanceof api.MotionError)) throw error;
+      }
+      check(frame(world) === loaded && history.canUndo && !history.canRedo,
+        route + " refused rewind changed the world or consumed the entry");
+      stiffness.set(1);
+    }
+    history.undo();
+    clock.turn(0);
+    check(part(world, "tag").mass === original.mass, route + " lost the original material");
+    history.redo();
+    if (owner) history.redo();
+    clock.turn(0);
+    check(JSON.stringify(frame(world).pieces) === JSON.stringify(loaded.pieces),
+      route + " failed to restore the replacement's motion");
+    history.dispose();
+    world.dispose();
+    root.remove();
+  }
+}
+
 async function bindingChanges(device: Device) {
   const root = host();
   root.className = "release";
@@ -1336,6 +1384,7 @@ export async function layouts(device: Device) {
   recordedCollision(device);
   await checkpointCollision(device);
   connectionHistory(device);
+  rollbackSettings(device);
   await bindingChanges(device);
   await reflow(device);
 }
