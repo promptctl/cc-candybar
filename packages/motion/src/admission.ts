@@ -78,6 +78,7 @@ export function bind<K>(
           ink,
           originPx,
           sizePx,
+          extent,
           triangles,
           source,
           generation,
@@ -85,7 +86,7 @@ export function bind<K>(
         } = member.sheet;
         members.set(key, {
           status: "fitted",
-          sheet: { ink, originPx, sizePx, triangles },
+          sheet: { ink, originPx, sizePx, extent, triangles },
         });
         const previous = prior?.source === source ? prior : undefined;
         if (generation === null) {

@@ -208,7 +208,8 @@ function sheet<K extends string>(
   const left = Math.min(...patches.map((p) => p.start)),
     top = Math.min(...patches.map((p) => p.row));
   const columns = Math.max(...patches.map((p) => p.end)) - left;
-  const height = (Math.max(...patches.map((p) => p.row)) + 1 - top) * ch;
+  const lines = Math.max(...patches.map((p) => p.row)) + 1 - top;
+  const height = lines * ch;
   const width = columns * cw;
   const ink = doc.createElement("canvas");
   // Keep diagonal edges and rotated strokes sharp without changing mass.
@@ -229,12 +230,7 @@ function sheet<K extends string>(
     carried.push(cells);
   }
   for (const { row, start, end } of spans)
-    for (const triangle of rectangle(
-      (start - left) * cw,
-      (row - top) * ch,
-      (end - start) * cw,
-      ch,
-    ))
+    for (const triangle of rectangle(start - left, row - top, end - start, 1))
       face(triangle, { row, from: start - left, to: end - left });
   const actions = new Map<number, Map<number, Region>>();
   let generation: number | null = null;
@@ -252,11 +248,14 @@ function sheet<K extends string>(
         front,
       );
       ctx.fillRect(x, y, w, ch);
-      const a: Vec = [x, y],
-        b: Vec = [x + w, y],
-        c: Vec = [x + w, y + ch / 2],
-        d: Vec = [x + w, y + ch],
-        e: Vec = [x, y + ch];
+      const u = start - left,
+        v = row - top,
+        tip = end - left;
+      const a: Vec = [u, v],
+        b: Vec = [tip, v],
+        c: Vec = [tip, v + 0.5],
+        d: Vec = [tip, v + 1],
+        e: Vec = [u, v + 1];
       if (part === "tip") face([a, c, e], null);
       else
         for (const triangle of [
@@ -267,7 +266,8 @@ function sheet<K extends string>(
       continue;
     }
     if (part === "divider")
-      for (const triangle of rectangle(x, y, w, ch)) face(triangle, null);
+      for (const triangle of rectangle(start - left, row - top, end - start, 1))
+        face(triangle, null);
     ctx.save();
     ctx.translate(x, y);
     ctx.beginPath();
@@ -299,6 +299,7 @@ function sheet<K extends string>(
   return {
     originPx: [originPx[0] + left * cw, originPx[1] + top * ch],
     sizePx: [width, height],
+    extent: [columns, lines],
     ink,
     triangles,
     source: key,

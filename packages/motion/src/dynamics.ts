@@ -20,11 +20,10 @@ import {
   cut,
   materialCoordinates,
   pixelsPerMetre,
+  pointPx,
   refit,
-  sheetPoint,
   type Bounds,
   type Cut,
-  type MaterialCoordinates,
   type MaterialFit,
   type Retired,
 } from "./geometry.js";
@@ -68,10 +67,6 @@ export interface MaterialSample<K, S extends Bounds> {
   readonly key: K;
   readonly sheet: S;
   readonly fragments: Array<Fragment<K>>;
-}
-
-function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
-  return [u * w, v * h];
 }
 
 // [LAW:one-source-of-truth] A pin owns its trajectory on the physical
@@ -310,17 +305,13 @@ class Portion {
     return this.shape.interval;
   }
 
-  // [LAW:one-source-of-truth] A held point keeps the identity it had when
-  // pressed: on a cut it is that piece's edge at every size, and elsewhere
-  // the same point of the sheet. Its material alone decides if it remains.
-  place(at: Vec, size: Vec): MaterialCoordinates {
-    return materialCoordinates(at, size, this.shape.interval);
+  place(at: Vec, size: Vec) {
+    return materialCoordinates(at, size, this.shape);
   }
 
-  anchor(at: MaterialCoordinates, sizePx: Vec) {
-    const point = sheetPoint(at, sizePx);
-    if (!this.covers(point)) return undefined;
-    return coordinates(point, sizePx, this.shape.interval);
+  anchor(uv: Vec, sizePx: Vec) {
+    if (!this.covers(uv)) return undefined;
+    return coordinates(pointPx(uv, sizePx), sizePx, this.shape.interval);
   }
 
   private motion() {
@@ -477,8 +468,8 @@ class Portion {
     this.body.applyImpulse({ x: x * share, y: y * share }, true);
   }
 
-  covers(point: Vec) {
-    return contains(this.shape.triangles, point);
+  covers(uv: Vec) {
+    return contains(this.shape.uv, uv);
   }
 
   impulse([px, py]: Vec, [jx, jy]: Impulse) {
@@ -1199,11 +1190,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const support = this.entries.get(key);
     if (support?.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
-    const point = pointPx(uv, support.sheet.sizePx);
     // A later piece has greater depth when two faces share a cut edge.
-    const body = support.portions.findLast((p) => p.covers(point));
+    const body = support.portions.findLast((p) => p.covers(uv));
     if (!body) throw new MotionError("The impulse missed the fitted material");
-    return { body, point };
+    return { body, point: pointPx(uv, support.sheet.sizePx) };
   }
 
   intervalAt(key: K, at: ControlPoint | number) {
