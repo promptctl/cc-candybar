@@ -1,6 +1,6 @@
 # Live sessions
 
-[Open Afterglow](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to investigate a ticket with a local coding agent. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
+[Open the Qwen demo](https://promptctl.github.io/cc-candybar/main/?recipe=qwen#demo) to fix or build a small project with a local coding agent. [Connect Claude Code](https://promptctl.github.io/cc-candybar/main/?recipe=claude#demo) to follow a session already running on your computer.
 
 ## Take the on-call shift
 
@@ -8,9 +8,11 @@ The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, i
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
-Doors open in an hour. Nobody can get tickets. **Qwen 3.5 9B** is selected by default. Its first download is about **5.1 GB**. Choose **4B**, **2B** or **0.8B** for a smaller download. Choose **Download Qwen and Launch** to load the selected model. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
+Choose a project first. **Box Office** is the on-call shift: doors open in an hour and nobody can get tickets. **Hatchery** is the easy one: name a creature, paint its egg and hatch it. **Ghost Line** is a puzzle: put a midnight train’s stops in the order its clues give, then dispatch it. **Time Loop** is the hardest: finish a story with a second ending and a button that replays it. Each project has its own checks. Candybar’s **Tests** reading runs them on every save, restart and undo, and the downloaded kit keeps them. Any model can try any project.
 
-Try **“Find out why nobody can buy tickets. Fix it, run the tests and check /health.”** Qwen shows a plan, then chooses one action at a time. It can read the logs, routes and source, run tests, probe the server, edit selected lines or replace the page. Each result goes back to Qwen so it can revise a failed change. It can write only the static `index.html` in this tab.
+**Qwen 3.5 9B** is selected by default. Its first download is about **5.1 GB**. Choose **4B**, **2B** or **0.8B** for a smaller download. Choose **Download Qwen and Launch** to load the selected model. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
+
+The terminal opens with the project’s brief and a request waiting at the prompt. Edit it or press Enter. For Box Office it is **“Find out why nobody can buy tickets. Fix it, run the tests and check /health.”** Small models do best with one explicit change to `index.html`. Qwen shows a plan, then chooses one action at a time. It can read the logs, routes and source, run tests, probe the server, edit selected lines or replace the page. Each result goes back to Qwen so it can revise a failed change. It can write only the static `index.html` in this tab.
 
 Try adding a second requirement, such as changing the concert name in both the title and heading. After a save, Qwen compares the edited page with your request and can keep working even when the tests pass. The terminal shows the changed lines for each save.
 
@@ -58,11 +60,11 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 | Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
 | Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
 
-Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions the harness asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
+Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
 
 ## Use the terminal
 
-Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. Start with **0.8B** for the smallest download.
+Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU runs out, the terminal says Qwen lost its GPU device. Send a message to retry, or choose another model. A smaller model needs less GPU memory. Start with **0.8B** for the smallest download.
 
 | Input | Action |
 |---|---|
@@ -71,9 +73,9 @@ Launching starts the download without sending a prompt. The terminal title and C
 | `/source` | Print the saved file in the terminal |
 | `/help` | Show available inputs |
 | `Shift+Enter` | Add a line to your draft |
-| `Ctrl+C` | Interrupt the model or clear a draft prompt |
+| `Ctrl+C` | Stop Qwen while it loads or works, or clear the draft when it is idle |
 
-When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
+You can type your next message while Qwen loads or works. Press Enter after it finishes to send it. Commands such as `/help` and `/source` run right away. When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
 
 ## Inspect a reading and take it home
 
@@ -162,7 +164,7 @@ node plugins/service/serve.mjs
 ```
 
 4. Open the printed loopback URL and start your coding agent in a second terminal. Use the bar's usual click gesture, such as Cmd-click in a configured macOS terminal. Open **Boot**, then **Tests**. The first terminal prints the same evidence you saw in the browser.
-5. Edit `plugins/service/index.html` locally. Select **Server** and **Restart** to load your save and run checks. Stop server leaves the supervisor available for the next start. Ctrl+C in the supervisor terminal ends the monitor.
+5. Edit `plugins/service/index.html` locally. Select **Server** and **Restart** to load your save and run checks. `project.json` names the project whose checks run, and [projects.mjs](../examples/plugins/service/projects.mjs) defines each one. Stop server leaves the supervisor available for the next start. Ctrl+C in the supervisor terminal ends the monitor.
 
 ### How the actions work
 

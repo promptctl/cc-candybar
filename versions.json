@@ -2,54 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1277",
-      "ref": "refs/pull/1277/merge",
-      "sha": "a658828e1e5692835af4294caf5a6ca191cad7ef",
-      "timestamp": "2026-12-23T21:15:57.319Z",
-      "commits": [
-        {
-          "sha": "a658828e1e5692835af4294caf5a6ca191cad7ef",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T14:14:01-07:00",
-          "message": "Merge 866a017548bf21fb6622d5333b7325a6b74eebd7 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
-        },
-        {
-          "sha": "866a017548bf21fb6622d5333b7325a6b74eebd7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-23T14:13:07-07:00",
-          "message": "feat(site): build and remix arcade games with small Qwen tool calls\n\nThe Qwen demo gains an Arcade project: describe a small game, play it in\nthe preview, then change it one request at a time.\n\n- A game is a short list of settings (theme, hero, controls, pace, lives,\n  blaster, goal, and up to four groups of sprites with a movement, a\n  contact and a count). index.html carries it in an inert data block; the\n  page and the downloaded kit load one fixed player, arcade.js.\n- One inference turns a request into the lines that change the game. The\n  decoding grammar is generated from the game and the request: a change\n  writes each setting at most once, in order, and only to a value the game\n  does not have, and a value the request names (a sprite, its movement,\n  contact or count, a theme, a goal) is the only one it can write. A new\n  game is written whole and is playable by construction. A request the\n  game cannot take is answered without asking Qwen.\n- Every change is applied atomically and checked before the page is saved,\n  so a broken or partial change leaves the game as it was.\n- The simulation is deterministic and runs on a fixed step; the player\n  draws with DOM in the preview, driven by the host, and standalone.\n- The Service serves a project's saved scripts with their content type.\n- The Qwen workspace focuses its prompt once it is both launched and\n  loaded, so a launch before the terminal loads no longer throws.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
-      "timestamp": "2026-12-23T20:00:43.445Z",
-      "commits": [
-        {
-          "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T19:57:25Z",
-          "message": "chore(release): set `package.json` to 1.338.0\n\n## [1.338.0](https://github.com/promptctl/cc-candybar/compare/v1.337.2...v1.338.0) (2026-12-23)\n\n### Features\n\n* **site:** let visitors choose a playable project for Qwen ([#1276](https://github.com/promptctl/cc-candybar/issues/1276)) ([8982228](https://github.com/promptctl/cc-candybar/commit/89822285018c6ce49eb5d3b9028360f14725a9c1)), closes [#route](https://github.com/promptctl/cc-candybar/issues/route)\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "051dcfd63781e186b0ef9c84bed512f53eb7e891",
-      "timestamp": "2026-12-23T17:11:01.960Z",
+      "sha": "a8680661169e3aa157a58818be12e9cff55c9786",
+      "timestamp": "2026-12-24T06:20:19.368Z",
       "commits": [
         {
-          "sha": "051dcfd63781e186b0ef9c84bed512f53eb7e891",
+          "sha": "a8680661169e3aa157a58818be12e9cff55c9786",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T17:08:56Z",
-          "message": "Merge 0f85ada9df7a89695ed06f5d8c06bae2d2553b92 into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+          "timestamp": "2026-12-24T06:18:23Z",
+          "message": "Merge 61b41fdfaa0b4991826f9325fb2f57ea5066f1c8 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+        },
+        {
+          "sha": "61b41fdfaa0b4991826f9325fb2f57ea5066f1c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T23:18:11-07:00",
+          "message": "fix(motion): keep grips and coverage in the same material coordinates across resizes\n"
         },
         {
           "sha": "0f85ada9df7a89695ed06f5d8c06bae2d2553b92",
@@ -148,6 +118,43 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1277",
+      "ref": "refs/pull/1277/merge",
+      "sha": "a658828e1e5692835af4294caf5a6ca191cad7ef",
+      "timestamp": "2026-12-23T21:15:57.319Z",
+      "commits": [
+        {
+          "sha": "a658828e1e5692835af4294caf5a6ca191cad7ef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T14:14:01-07:00",
+          "message": "Merge 866a017548bf21fb6622d5333b7325a6b74eebd7 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+        },
+        {
+          "sha": "866a017548bf21fb6622d5333b7325a6b74eebd7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T14:13:07-07:00",
+          "message": "feat(site): build and remix arcade games with small Qwen tool calls\n\nThe Qwen demo gains an Arcade project: describe a small game, play it in\nthe preview, then change it one request at a time.\n\n- A game is a short list of settings (theme, hero, controls, pace, lives,\n  blaster, goal, and up to four groups of sprites with a movement, a\n  contact and a count). index.html carries it in an inert data block; the\n  page and the downloaded kit load one fixed player, arcade.js.\n- One inference turns a request into the lines that change the game. The\n  decoding grammar is generated from the game and the request: a change\n  writes each setting at most once, in order, and only to a value the game\n  does not have, and a value the request names (a sprite, its movement,\n  contact or count, a theme, a goal) is the only one it can write. A new\n  game is written whole and is playable by construction. A request the\n  game cannot take is answered without asking Qwen.\n- Every change is applied atomically and checked before the page is saved,\n  so a broken or partial change leaves the game as it was.\n- The simulation is deterministic and runs on a fixed step; the player\n  draws with DOM in the preview, driven by the host, and standalone.\n- The Service serves a project's saved scripts with their content type.\n- The Qwen workspace focuses its prompt once it is both launched and\n  loaded, so a launch before the terminal loads no longer throws.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
+      "timestamp": "2026-12-23T20:00:43.445Z",
+      "commits": [
+        {
+          "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-23T19:57:25Z",
+          "message": "chore(release): set `package.json` to 1.338.0\n\n## [1.338.0](https://github.com/promptctl/cc-candybar/compare/v1.337.2...v1.338.0) (2026-12-23)\n\n### Features\n\n* **site:** let visitors choose a playable project for Qwen ([#1276](https://github.com/promptctl/cc-candybar/issues/1276)) ([8982228](https://github.com/promptctl/cc-candybar/commit/89822285018c6ce49eb5d3b9028360f14725a9c1)), closes [#route](https://github.com/promptctl/cc-candybar/issues/route)\n"
         }
       ]
     },

@@ -543,3 +543,12 @@ html:has(.lab:modal){overflow:hidden}
   .lab:modal .stoplights{padding-right:4px}
   .site-hint{padding:10px 14px}
 }
+.projects{display:grid;gap:8px;text-align:left}
+.projects label{display:grid;grid-template-columns:auto 1fr;column-gap:10px;padding:10px 12px;border:1px solid #615b76;border-radius:9px;color:#e4dff1;cursor:pointer}
+.projects label:hover{background:#332e48}
+.projects label:has(:checked){border-color:#ceadff;background:#483565}
+.projects label:has(:focus-visible){outline:3px solid #83c4ff;outline-offset:2px}
+.projects input{grid-row:span 2;margin:3px 0 0;accent-color:#d4baff;cursor:inherit;outline:none}
+.project-name{font-weight:700;font-size:16px}
+.project-name small{margin-left:6px;padding:1px 7px;border-radius:9px;background:#d4baff26;color:#d4baff;font-size:12px;font-weight:650}
+.project-goal{font-size:13px;color:#c9c2dc}
