@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=cf0f7bdb46ba">
-<title>Contributing to CCCandybar · cc-candybar</title>
+  <link rel="stylesheet" href="../style.css?v=7950c40e5cb7">
+<title>Harmony variations · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
 </head>
@@ -28,26 +28,117 @@
 </header>
 <main class="wrap reading" id="article">
     <aside>
-      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a><a href="../shatter.html">Shatter study →</a><a href="../release.html">Release rehearsal →</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#getting-started">Getting started</a><a href="#submitting-changes">Submitting changes</a><a href="#reporting-issues">Reporting issues</a></nav>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html" aria-current="page">Color &amp; motion</a><a href="../shatter.html">Shatter study →</a><a href="../release.html">Release rehearsal →</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#tuning-the-knobs">Tuning the knobs</a><a href="#tokyo-night-example">Tokyo Night example</a></nav>
     </aside>
-    <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
-    <h1 id="contributing-to-cccandybar">Contributing to CCCandybar</h1><p>Thanks for your interest in contributing.</p>
-<h2 id="getting-started"><a href="#getting-started">Getting started</a></h2><ol>
-<li>Fork the repo and clone your fork.</li>
-<li>Install dependencies: <code>pnpm install</code></li>
-<li>Build: <code>pnpm run build</code></li>
-<li>Run tests: <code>pnpm test</code></li>
-</ol>
-<h2 id="submitting-changes"><a href="#submitting-changes">Submitting changes</a></h2><ul>
-<li>Create a branch off <code>main</code> for your work.</li>
-<li>Keep changes focused — one concern per PR.</li>
-<li>Run <code>pnpm run lint</code> and <code>pnpm run typecheck</code> before opening a PR.</li>
-<li>Open a pull request against <code>main</code> with a clear description of what changed and why.</li>
-</ul>
-<h2 id="reporting-issues"><a href="#reporting-issues">Reporting issues</a></h2><p>File bugs and feature requests at <a href="https://github.com/promptctl/cc-candybar/issues">https://github.com/promptctl/cc-candybar/issues</a>.</p>
+    <article><div class="trail"><span class="eyebrow">Guide / Color &amp; motion</span><a class="return" href="../?recipe=builder#demo">Try the live example →</a></div>
+    <h1 id="harmony-variations">Harmony variations</h1><p>Set <code>globals.variation</code> to colour an ordinary bar from its active theme. A placement can choose a different scheme in <code>settings.variation</code>. The shade dial still selects from each hue’s full ladder. In the default distribution each row starts one hue further along, and the next <code>harmonyRun</code> placements keep that hue while their shades change. A menu starts at the first hue and advances one hue per disclosure depth.</p>
+<p>Each scheme is a set of points on the hue wheel:</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Variation</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>harmony-analogous</code></td>
+<td>Primary</td>
+</tr>
+<tr>
+<td><code>harmony-split</code></td>
+<td>Primary and its two split complements at +150° and +210°</td>
+</tr>
+<tr>
+<td><code>harmony-triad</code></td>
+<td>Three points spaced by 120°</td>
+</tr>
+<tr>
+<td><code>harmony-square</code></td>
+<td>Four points spaced by 90°</td>
+</tr>
+<tr>
+<td><code>harmony-golden</code></td>
+<td>Five successive golden-angle turns of about 137.5°, starting at primary</td>
+</tr>
+<tr>
+<td><code>harmony-arc</code></td>
+<td>Primary, midpoint to secondary, secondary, midpoint to accent, accent. Both midpoints follow the shorter OKLCH hue arc.</td>
+</tr>
+</tbody></table>
+</div><p>The three knobs lay a fan over every point of whichever scheme is in use:</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Global</th>
+<th>Range</th>
+<th>Default</th>
+<th>Controls</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>harmonySpread</code></td>
+<td>5°–90° in steps of 5°</td>
+<td>40°</td>
+<td>Angle between neighbouring hues of a point’s fan</td>
+</tr>
+<tr>
+<td><code>harmonyCount</code></td>
+<td>1–7</td>
+<td>3</td>
+<td>Hues per point. 1 is the plain scheme.</td>
+</tr>
+<tr>
+<td><code>harmonyRun</code></td>
+<td>2–8</td>
+<td>3</td>
+<td>Placements per hue</td>
+</tr>
+</tbody></table>
+</div><p>The hues go spoke by spoke, and each spoke visits every point, so a short row already walks the scheme. With the defaults, <code>harmony-triad</code> steps through primary −40°, +80°, +200°, then primary, +120°, +240°, then primary +40°, +160°, +280°. <code>harmony-analogous</code> is the scheme of one point, so it is the plain fan: primary −40°, primary, primary +40°.</p>
+<p>Each hue starts on a rich-js palette role. Its darkenings, lightenings, muted fill and ink come from that role’s family. Before drawing a rung, Candybar checks its colour against the theme’s error, warning and success at the requested terminal depth. If the rung comes within 20° of a chromatic alert, Candybar searches nearby half-degree turns for a role whose <strong>same rung</strong> clears the margin. Authored alert colours keep their palette values.</p>
+<p>A grey terminal slot has no hue. Candybar avoids an exact alert slot, including a grey one, whenever another slot on that rung is available. If the entire rung falls inside the reserved colours, it uses the slot with the greatest available separation. An achromatic palette root keeps its own ladder.</p>
+<h2 id="tuning-the-knobs"><a href="#tuning-the-knobs">Tuning the knobs</a></h2><p>Place the bundled <code>harmony</code> segment anywhere in your root. Its 🌈 arrows step through the harmony variations, and clicking the scheme’s name returns to <code>harmony-analogous</code>. The next arrows step the three knobs, and the bar redraws in the scheme you picked. The effect arrows step through the catalogue, and clicking the effect name clears it. Lighting effects on a harmony placement use that placement’s harmony hue as their light. The wheel turns the colours already on the cell.</p>
+<p>The spokes a scheme lays on one palette root are fitted together, so two points’ fans that come near each other still draw distinct hues. They first move together by up to 20° to retain their spacing. If the terminal still merges them, Candybar uses distinct safe slots in angular order within each spoke’s neighbourhood. An indexed terminal can show fewer hues than requested. For example, Catppuccin Mocha’s analogous fan at 5° spacing and count 7 has seven distinct base colours in truecolour, three at 256 colours and one white slot at 16 colours.</p>
+<p>With four hues and 25° spacing a point’s offsets are −37.5°, −12.5°, +12.5° and +37.5°. At wide spreads a fan can wrap around the circle; spokes that land on exactly the same angle are the same hue. With one hue per point, spread has nothing to space and leaves the bar as it is. A restarted session restores its picks. An author can also set all three integers directly in <code>globals</code>. For an authored spread stepper, <code>by</code> must be a signed multiple of 5. The loader checks the delta even when a click would stop at an endpoint.</p>
+<h2 id="tokyo-night-example"><a href="#tokyo-night-example">Tokyo Night example</a></h2><p>The <a href="../examples/harmony.json5">runnable config</a> starts in <code>harmony-split</code> at the default knobs. Its first three places are the built-in controls. In truecolor, the first authored cell, <code>branch</code>, is place 3 and starts hue 1, the first spoke of the +150° point. The ordinary bar draws these backgrounds at the middle shade.</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Place</th>
+<th>Cell</th>
+<th>Background</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3</td>
+<td>branch</td>
+<td><code>#f2935c</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>review</td>
+<td><code>#db7f4a</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>build</td>
+<td><code>#f2935c</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>checks</td>
+<td><code>#caca58</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>deploy</td>
+<td><code>#b4b544</code></td>
+</tr>
+</tbody></table>
+</div><p>Open <strong>schemes</strong> to try the other variations. The menu draws its items on the first hue’s ladder. The second row is the knob control.</p>
 
-    <div class="end"><a href="#article">Back to top ↑</a></div></article></main>
+    <div class="end"><a href="#article">Back to top ↑</a><a class="return" href="../?recipe=builder#demo">Try the live example →</a></div></article></main>
 <footer class="wrap"><a class="brand" href="../"><img width="32" height="32" src="../icon.svg" alt="">cc-candybar</a>
   <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
   <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
@@ -59,7 +150,7 @@
 (function(){
   var MANIFEST_URL = "../versions.json";
   var INDEX_URL = "../_versions/";
-  var CURRENT = "pr-1278";
+  var CURRENT = "pr-1267";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
