@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1279",
-      "ref": "refs/pull/1279/merge",
-      "sha": "78c5e08bb360a1d72180cdd7a241a6441ae3563f",
-      "timestamp": "2026-12-24T10:16:46.571Z",
-      "commits": [
-        {
-          "sha": "78c5e08bb360a1d72180cdd7a241a6441ae3563f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:15:01Z",
-          "message": "Merge 26457504d2bfb0ae790ef19d270051dc9c555ab1 into 21ea56044c5a1e1db60156d25733b95bd0033c51\n"
-        },
-        {
-          "sha": "26457504d2bfb0ae790ef19d270051dc9c555ab1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T03:14:49-07:00",
-          "message": "fix(motion): keep slow drives moving and dampers independent\n\nUse actual drive work to keep a slow motor awake until its load balances. Give a damper its own declaration even when Rapier uses a zero-stiffness spring. Exercise both alongside independent welds on a cut sheet.\n"
-        },
-        {
-          "sha": "af4601dba59955d6f5564dff5c99fab0aa2c78e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T03:07:51-07:00",
-          "message": "feat(motion): drive, constrain and release moving controls\n\nKeep motion on the body when a controller or a joint leaves. Exercise the same loaded cut from the installed package in both layouts, with rollback and two continuations from one checkpoint.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "21ea56044c5a1e1db60156d25733b95bd0033c51",
-      "timestamp": "2026-12-24T09:42:19.736Z",
+      "sha": "3b18b93723698819596c5939518669fb5d8a011a",
+      "timestamp": "2026-12-24T10:22:08.770Z",
       "commits": [
         {
-          "sha": "21ea56044c5a1e1db60156d25733b95bd0033c51",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T09:38:56Z",
-          "message": "chore(release): set `package.json` to 1.339.0\n\n## [1.339.0](https://github.com/promptctl/cc-candybar/compare/v1.338.1...v1.339.0) (2026-12-24)\n\n### Features\n\n* **motion:** connect two pieces of material with a spring ([#1267](https://github.com/promptctl/cc-candybar/issues/1267)) ([f810dda](https://github.com/promptctl/cc-candybar/commit/f810dda21969a81660414a8bd898a9c7b2d1bb04))\n\n### Bug Fixes\n\n* **site:** measure a terminal row directly during an offscreen font change ([#1278](https://github.com/promptctl/cc-candybar/issues/1278)) ([e0cd86a](https://github.com/promptctl/cc-candybar/commit/e0cd86a08fa4b35be4860b600add0ae22692f3f8))\n"
+          "sha": "3b18b93723698819596c5939518669fb5d8a011a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T03:19:54-07:00",
+          "message": "feat(motion): drive, constrain and release moving controls (#1279)\n\n* feat(motion): drive, constrain and release moving controls\n\nKeep motion on the body when a controller or a joint leaves. Exercise the same loaded cut from the installed package in both layouts, with rollback and two continuations from one checkpoint.\n\n* fix(motion): keep slow drives moving and dampers independent\n\nUse actual drive work to keep a slow motor awake until its load balances. Give a damper its own declaration even when Rapier uses a zero-stiffness spring. Exercise both alongside independent welds on a cut sheet."
         }
       ]
     },
