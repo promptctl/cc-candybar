@@ -56,12 +56,12 @@ const VERSION_STAMP = pathToFileURL(
   path.join(REPO, "scripts", "lib", "version-stamp.cjs"),
 ).href;
 
-// [LAW:single-enforcer] The one way a test runs cc-candybar's entry from
-// source: node itself with the version stamp and tsx's loader imported, so a
-// run loads whatever environment it is given, and the spawned pid IS the
-// process (the daemon, a renderer, a command) and a test's signal reaches the
-// process whose shutdown it tests. The `tsx` CLI is a wrapper that relays a
-// signal to a worker of its own and SIGKILLs that worker if it has not
+// [LAW:single-enforcer] The one way the process tier runs cc-candybar's
+// entry from source: node itself with the version stamp and tsx's loader
+// imported, so a run loads whatever environment it is given, and the spawned
+// pid IS the process (the daemon, a renderer, a command) and a test's signal
+// reaches the process whose shutdown it tests. The `tsx` CLI is a wrapper that
+// relays a signal to a worker of its own and SIGKILLs that worker if it has not
 // answered within ~60 ms, so a daemon the scheduler is slow to run dies before
 // its shutdown runs.
 // [LAW:no-silent-failure] exception: the loader registers its hooks through
