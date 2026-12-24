@@ -2,7 +2,7 @@
 // by the page, native peer and follower. The WebKit helper compiles the Swift
 // representation generated from these definitions. Direction is explicit.
 import { ATTRIBUTE_NAMES } from "../render/attribute-names.js";
-import { BLANK, ROW_MARKS } from "../render/row-marks.js";
+import { ROW_MARK } from "../render/row-marks.js";
 
 const text = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
@@ -17,12 +17,9 @@ const source = { generation: text, attachment: text, session: text } as const;
 // Where a client's statusline rows are read: by tmux, which knows its panes,
 // or by the window helper from the terminal's own screen.
 export const STATUSLINE_READS = ["tmux", "screen"] as const;
-// [LAW:one-source-of-truth] Values the Swift helper is generated with.
-// The row marks, and the braille blank that follows a mark on its row.
-export const windowConstants = {
-  rowMarks: Object.values(ROW_MARKS).join(""),
-  markBlank: BLANK,
-} as const;
+// [LAW:one-source-of-truth] Values the Swift helper is generated with: the
+// row mark the bar's cells are padded with.
+export const windowConstants = { rowMark: ROW_MARK } as const;
 export const windowRecords = {
   Client: {
     properties: { ...viewer, statusline: { enum: STATUSLINE_READS } },
@@ -92,14 +89,13 @@ export const windowRecords = {
   },
   // Ask a screen client to read its rows; `seq` counts the asks.
   ReadRows: { properties: { seq: integer } },
-  RowMark: { properties: { row: integer, mark: text } },
-  // The row marks a screen client's terminal shows, and the last ask a read
-  // made after it arrived has served. A read that failed names why in
-  // `failure`, and its marks are empty.
+  // The grid row of the topmost row mark a screen client's terminal shows, or
+  // null for none, and the last ask a read made after it arrived has served.
+  // A read that failed names why in `failure`, and its top is null.
   PrintedMarks: {
     properties: {
       ...viewer,
-      marks: list(ref("RowMark")),
+      top: { ...integer, nullable: true },
       served: integer,
       failure: { ...text, nullable: true },
     },

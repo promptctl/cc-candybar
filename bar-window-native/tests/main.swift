@@ -417,14 +417,12 @@ func checkScreenAsks() {
     expect(served == [1, 3], "The trailing read serves the latest ask")
 }
 
-// The host's marks on a screen: on each line, the first mark with the braille
-// blank after it, on the row its own cell is drawn on, with offsets counted in
-// UTF-16 as Accessibility counts them.
+// The host's mark on a screen: the topmost one, on the row its own cell is
+// drawn on, with offsets counted in UTF-16 as Accessibility counts them.
 do {
-    let marks = WindowConstants.rowMarks.unicodeScalars.map { String($0) }
-    let blank = WindowConstants.markBlank
+    let mark = WindowConstants.rowMark
     let grid = CellGrid(firstCell: CGRect(x: 0, y: 100, width: 10, height: 20), columns: 80, rows: 30)
-    let lines = ["$ claude", "> fix 🛠️ an em" + marks[1] + "space", "M" + marks[0] + "od" + blank + "el", "C" + marks[2] + "o" + blank + "st"]
+    let lines = ["$ claude", "> fix 🛠️ it", "\u{E0B0}" + mark + "Model" + mark, "\u{E0B0}" + mark + "Cost" + mark]
     let text = lines.joined(separator: "\n")
     // The row a UTF-16 offset is on, from where each line starts.
     var starts = [Int]()
@@ -435,17 +433,16 @@ do {
     }
     let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
     var asked = [Int]()
-    let found = rowMarks(text: text, location: 40, grid: grid) { range in
+    let found = markedTop(text: text, location: 40, grid: grid) { range in
         asked.append(range.location)
         return CGRect(x: 10, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
     }
-    expect(found == [WindowRowMark(row: 2, mark: marks[0]), WindowRowMark(row: 3, mark: marks[2])],
-           "Each mark with a blank after it is found on its own row")
-    expect(asked == [starts[2] + 1, starts[3] + 1], "Only a mark with a blank after it is placed, by its own cell")
-    expect(rowMarks(text: text, location: 40, grid: grid) { _ in nil } == nil,
-           "A mark Accessibility will not place fails the read")
-    expect(rowMarks(text: lines[1], location: 0, grid: grid) { _ in nil } == [],
-           "A mark with no blank after it is prose, and is never placed")
+    expect(found == .row(2), "The topmost mark is found on its own row")
+    expect(asked == [starts[2] + 1], "Only the topmost mark is placed, by its own cell")
+    expect(markedTop(text: text, location: 40, grid: grid) { _ in nil } == .unplaced,
+           "A mark Accessibility will not place is said to be unplaced")
+    expect(markedTop(text: lines[0], location: 0, grid: grid) { _ in nil } == .absent,
+           "A screen with no mark shows no statusline")
 }
 
 expect(LocalTerminal.terminal.screenRows == .read && LocalTerminal.iTerm.screenRows == .read,

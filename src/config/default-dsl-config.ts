@@ -1270,8 +1270,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // situation where a user most wants a different arrangement and least
     // wants to hand-write one. Keeps only the three facts a split pane most
     // needs at a glance (where am I / what's the git state / how much context
-    // is left), and `padding: 0` to buy back the chrome a narrow column can't
-    // spare. `gitaculous` starts collapsed here as everywhere, so the git state
+    // is left). `gitaculous` starts collapsed here as everywhere, so the git state
     // costs a narrow column only the summary until someone asks for more.
     //
     // [LAW:no-silent-failure] A session that switches TO compact is never
@@ -1291,7 +1290,6 @@ export const RAW_DEFAULT_DSL_CONFIG = {
           { kind: "segment", name: "context" },
         ],
       },
-      globals: { padding: 0 },
     },
 
     // Verbose arrangement surfacing four segments that are declared but NOT in
@@ -1450,8 +1448,8 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     },
 
     // For a wide terminal that should give the bar as few lines as possible:
-    // the default's two rows, plus spend, poured into ONE row with no padding,
-    // which the width-based auto-wrap folds only where the terminal actually
+    // the default's two rows, plus spend, poured into ONE row, which the
+    // width-based auto-wrap folds only where the terminal actually
     // runs out — so a wide window gets one line and a narrow one still gets
     // every segment. `activity` stays last for the same reason it does in the
     // default: it is the cell that reflows.
@@ -1479,7 +1477,6 @@ export const RAW_DEFAULT_DSL_CONFIG = {
           { kind: "segment", name: "activity" },
         ],
       },
-      globals: { padding: 0 },
     },
   },
 

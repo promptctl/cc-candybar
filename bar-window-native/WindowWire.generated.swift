@@ -294,30 +294,15 @@ extension WindowReadRows {
         seq = try fields.windowInteger(forKey: .seq)
     }
 }
-struct WindowRowMark: Codable, Equatable {
-    let row: Int
-    let mark: String
-    enum CodingKeys: String, CodingKey { case row, mark }
-    var webFields: [String: Any] {
-        ["row": row, "mark": mark]
-    }
-}
-extension WindowRowMark {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        row = try fields.windowInteger(forKey: .row)
-        mark = try fields.decode(String.self, forKey: .mark)
-    }
-}
 struct WindowPrintedMarks: Codable, Equatable {
     let pid: Int
     let tty: String
-    let marks: [WindowRowMark]
+    let top: Int?
     let served: Int
     let failure: String?
-    enum CodingKeys: String, CodingKey { case pid, tty, marks, served, failure }
+    enum CodingKeys: String, CodingKey { case pid, tty, top, served, failure }
     var webFields: [String: Any] {
-        ["pid": pid, "tty": tty, "marks": marks.map { $0.webFields }, "served": served, "failure": failure.map { $0 as Any } ?? NSNull()]
+        ["pid": pid, "tty": tty, "top": top.map { $0 as Any } ?? NSNull(), "served": served, "failure": failure.map { $0 as Any } ?? NSNull()]
     }
 }
 extension WindowPrintedMarks {
@@ -325,7 +310,7 @@ extension WindowPrintedMarks {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         pid = try fields.windowInteger(forKey: .pid)
         tty = try fields.decode(String.self, forKey: .tty)
-        marks = try fields.decode([WindowRowMark].self, forKey: .marks)
+        top = try fields.windowInteger(forKey: .top)
         served = try fields.windowInteger(forKey: .served)
         failure = try fields.decode(String?.self, forKey: .failure)
     }
@@ -333,7 +318,7 @@ extension WindowPrintedMarks {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(pid, forKey: .pid)
         try fields.encode(tty, forKey: .tty)
-        try fields.encode(marks, forKey: .marks)
+        try fields.encode(top, forKey: .top)
         try fields.encode(served, forKey: .served)
         try fields.encode(failure, forKey: .failure)
     }
@@ -766,8 +751,7 @@ extension WindowEngineReady {
     }
 }
 enum WindowConstants {
-    static let rowMarks = "\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}"
-    static let markBlank = "\u{2800}"
+    static let rowMark = "\u{2800}"
 }
 enum WindowWire: Codable {
     case layout(WindowLayout)

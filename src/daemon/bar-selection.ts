@@ -33,7 +33,7 @@ export interface Placed {
   readonly site: HeldSite;
   // Where its panel would sit, or why it cannot, before the selection.
   readonly placement: Placement;
-  // The statusline rows marked at the site, or null for none whole.
+  // The statusline rows shown at the site, or null for none.
   readonly printed: PrintedRows | null;
 }
 
@@ -123,7 +123,7 @@ const elsewhere = (selection: Selection): string => {
 
 // [LAW:single-enforcer] Whose rows a site shows: the conversation whose
 // answer was last taken there, by a process that still asks for it, with a
-// read made after the take finding exactly that answer's rows.
+// read made after the take finding its mark.
 function ownership(
   session: SessionId,
   placed: Placed,
@@ -131,14 +131,11 @@ function ownership(
 ): { readonly pid: number } | NoneWhy {
   const take = inputs.taken(placed.site);
   if (take === undefined) return "rows-unrecorded";
-  const { pid, session: printedFor, rows } = take.printed;
+  const { pid, session: printedFor } = take.printed;
   if (printedFor !== session) return "rows-not-own";
   if (pid === null) return "rows-unattributed";
   if (inputs.requested(pid) !== session) return "ownership-stale";
-  const marked = placed.printed;
-  return take.heard() && marked?.via === "poll" && marked.rows === rows
-    ? { pid }
-    : "rows-unconfirmed";
+  return take.heard() && placed.printed !== null ? { pid } : "rows-unconfirmed";
 }
 
 // [LAW:single-enforcer] The one site macOS shows the keyboard in: a terminal

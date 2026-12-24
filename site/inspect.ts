@@ -18,6 +18,7 @@ import { describe, guideSnapshot } from "./preview";
 import { HOME, pluginFiles } from "./world";
 import catalog from "./catalog.json";
 import { compareStructural } from "mobx";
+import { ROW_MARK } from "../src/render/row-marks";
 
 interface Trace {
   config: ValidatedConfig;
@@ -126,7 +127,8 @@ export function fragments(
             };
             seen.set(key, reading);
           }
-          reading.value += run.text;
+          // The row marks pad the cell; a reading is what the segment wrote.
+          reading.value += run.text.replaceAll(ROW_MARK, "");
           if (cell.link && !reading.links.includes(cell.link.description))
             reading.links.push(cell.link.description);
         }

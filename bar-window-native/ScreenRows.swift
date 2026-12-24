@@ -58,30 +58,26 @@ struct ReadGate {
     }
 }
 
-// [LAW:one-source-of-truth] The row marks the host prints in a statusline's
-// edge rows (src/render/printed-statusline.ts), as tmux's search matches them:
-// on each line of the screen's text, the first mark with the braille blank
-// after it on that line, on the row Accessibility draws the mark on, in the
-// same Accessibility points the grid was measured in. Terminal.app and iTerm2
-// end each row of their text with a newline. A mark with no blank after it is
-// prose and is never placed. Ranges are UTF-16 offsets from `location`, as
-// Accessibility counts text. nil is a mark Accessibility would not place.
-func rowMarks(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> [WindowRowMark]? {
-    let isMark = { (scalar: Unicode.Scalar) in WindowConstants.rowMarks.unicodeScalars.contains(scalar) }
-    let isBlank = { (scalar: Unicode.Scalar) in WindowConstants.markBlank.unicodeScalars.contains(scalar) }
-    let width = { (scalars: Substring.UnicodeScalarView.SubSequence) in scalars.reduce(0) { $0 + $1.utf16.count } }
-    var marks = [WindowRowMark]()
-    var offset = location
-    for line in text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false) {
-        defer { offset += width(line) + 1 }
-        guard let blank = line.lastIndex(where: isBlank),
-              let mark = line[..<blank].firstIndex(where: isMark) else { continue }
-        let range = CFRange(location: offset + width(line[..<mark]), length: line[mark].utf16.count)
-        guard let box = bounds(range), box.height > 0 else { return nil }
-        let row = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
-        marks.append(WindowRowMark(row: row, mark: String(line[mark])))
-    }
-    return marks
+// What a screen's text shows of the row mark the host pads the bar's cells
+// with (src/render/row-marks.ts): the grid row of the topmost one, none, or
+// one Accessibility would not place.
+enum MarkedTop: Equatable {
+    case row(Int)
+    case absent
+    case unplaced
+}
+
+// [LAW:one-source-of-truth] The topmost row mark, as tmux's search finds it in
+// a pane: the first in the screen's text, which runs row by row, on the row
+// Accessibility draws it on, in the same Accessibility points the grid was
+// measured in. Ranges are UTF-16 offsets from `location`, as Accessibility
+// counts text.
+func markedTop(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> MarkedTop {
+    let mark = WindowConstants.rowMark.utf16
+    guard let at = text.utf16.firstIndex(of: mark.first!) else { return .absent }
+    let range = CFRange(location: location + text.utf16.distance(from: text.utf16.startIndex, to: at), length: mark.count)
+    guard let box = bounds(range), box.height > 0 else { return .unplaced }
+    return .row(Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down)))
 }
 
 // The visible text of a terminal's text area, and the offset it starts at.

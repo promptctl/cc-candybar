@@ -1,24 +1,14 @@
-// [LAW:one-source-of-truth] The marks a printed statusline's edge rows carry
-// (printed-statusline.ts), one per kind of edge. The window helper is generated
-// with them (window-schema.ts), so it finds on a terminal's screen the marks
-// tmux's search finds in a pane.
-//
-// Each is a Unicode space, blank and one column wide, so it can take the place
-// of a space without widening the row. Claude Code escapes invisible format
-// characters (joiners, variation selectors, zero-width spaces) as `<U+XXXX>`
-// text, and keeps these spaces and the braille blank as themselves.
-export const ROW_MARKS = {
-  poll: "\u2002",
-  pushed: "\u2003",
-  end: "\u2004",
-  onePoll: "\u2005",
-  onePush: "\u2006",
-} as const;
+// [LAW:one-source-of-truth] The character every cell of the bar is padded
+// with, which marks the rows Claude prints it on. A blank braille cell is one
+// column, drawn blank, and Claude keeps it where it trims a line's spaces and
+// escapes invisible characters. Prose does not hold it, so the topmost line
+// holding it on a screen is the statusline's first row. The window helper is
+// generated with it (window-schema.ts), so it finds on a terminal's screen
+// the row tmux's search finds in a pane.
+export const ROW_MARK = "\u2800";
 
-export type MarkName = keyof typeof ROW_MARKS;
-
-// [LAW:types-are-the-program] A blank braille cell: one column, drawn blank,
-// and kept by Claude where it trims a line's spaces. Prose does not hold it, so a
-// mark counts only with this cell after it on its row, and a typographic space
-// in a transcript or a document on the screen is not read as a mark.
-export const BLANK = "\u2800";
+// [LAW:one-source-of-truth] Text that draws no ink: whitespace, and the row
+// mark, which draws as a blank. A pad holds the mark, not a space, so whatever
+// asks whether a cell is empty asks this rather than trimming.
+export const blank = (text: string): boolean =>
+  text.replaceAll(ROW_MARK, "").trim() === "";
