@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=9263f61cac6c">
+  <link rel="stylesheet" href="../style.css?v=255b002e248a">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -302,7 +302,7 @@ software on the planet shows whether the application&#39;s settings menu updated
 it or a human found it and hand-edited it, and this one is no different.</p>
 <p><code>reset</code> returns a setting to the bundled default. It removes the path
 <code>persist</code> writes (<code>globals.&lt;field&gt;</code>) and the same field in the fragment of any
-bundled preset (<code>presets.compact.globals.padding</code>, where a save or a <code>persist</code>
+bundled preset (<code>presets.zen.globals.endcaps</code>, where a save or a <code>persist</code>
 lands while that preset is active). A preset you declared yourself keeps its own pins,
 since they are part of what you wrote. The reset also clears the session&#39;s
 own pick of that setting, so the bar moves. A path your file never authored is
@@ -334,8 +334,8 @@ picked per session. It sits to the right of the config file because the
 chain is ordered by how late each layer is decided — everything left of the
 preset is read once when the config loads and is shared by every session, while
 the preset and the session pick are both resolved on every render. That is what
-makes switching to a <code>compact</code> preset actually change the padding of a user who
-once persisted a padding they liked, and what keeps their next click on padding
+makes switching to the <code>zen</code> preset actually change the endcaps of a user who
+once persisted endcaps they liked, and what keeps their next click on endcaps
 winning over the preset.</p>
 <p>The <code>session pick</code> layer is a file too, one per session:
 <code>$XDG_STATE_HOME/cc-candybar/sessions/&lt;session id&gt;/config.json5</code>. Every
@@ -643,7 +643,10 @@ is a load error (it would write a session value no render reads).
 <code>colorCompatibilities</code> is a registered domain exactly like <code>themes</code>/<code>endcaps</code>,
 sourced from the same enum the loader validates <code>globals.colorCompatibility</code>
 against, so there is no second list to drift out of sync. <code>autoWrap</code> is
-boolean, so it takes a two-member <code>cycle</code>; <code>padding</code> is a bounded range, so it takes a stepper pair — neither needs a registered domain.</p>
+boolean, so it takes a two-member <code>cycle</code>; <code>padding</code> is a bounded range, so it takes a stepper pair — neither needs a registered domain.
+<code>padding</code> runs from 1 to 16 cells per side. Each pad cell is a blank braille
+cell (U+2800), which is how Candybar finds the rows Claude printed the bar on,
+so a bar always carries at least one.</p>
 <p><code>autoWrap</code> and <code>padding</code> resolve like every other pickable global: <strong>the
 session&#39;s own pick, over the persisted default, over the config file&#39;s value,
 over the built-in floor.</strong>
@@ -657,8 +660,8 @@ disagrees with.</p>
   <span class="hljs-attr">actions</span>: {
     <span class="hljs-attr">applyColorCompat</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;colorCompatibility&quot;</span>, <span class="hljs-attr">from</span>: <span class="hljs-string">&quot;colorCompatibilities&quot;</span> },
     <span class="hljs-attr">toggleWrap</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;autoWrap&quot;</span>, <span class="hljs-attr">cycle</span>: [<span class="hljs-string">&quot;true&quot;</span>, <span class="hljs-string">&quot;false&quot;</span>] },
-    <span class="hljs-attr">paddingDown</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: -<span class="hljs-number">1</span> },
-    <span class="hljs-attr">paddingUp</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: <span class="hljs-number">1</span> },
+    <span class="hljs-attr">paddingDown</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: -<span class="hljs-number">1</span> },
+    <span class="hljs-attr">paddingUp</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: <span class="hljs-number">1</span> },
   },
   <span class="hljs-attr">segments</span>: {
     <span class="hljs-attr">colorControl</span>: {
@@ -694,8 +697,8 @@ control for &quot;just this terminal&quot; beside one for &quot;everywhere&quot;
   <span class="hljs-attr">actions</span>: {
     <span class="hljs-comment">// This session only.</span>
     <span class="hljs-attr">wrapHere</span>: { <span class="hljs-attr">set</span>: <span class="hljs-string">&quot;autoWrap&quot;</span>, <span class="hljs-attr">cycle</span>: [<span class="hljs-string">&quot;true&quot;</span>, <span class="hljs-string">&quot;false&quot;</span>] },
-    <span class="hljs-attr">padHereDown</span>: { <span class="hljs-attr">set</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: -<span class="hljs-number">1</span> },
-    <span class="hljs-attr">padHereUp</span>: { <span class="hljs-attr">set</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: <span class="hljs-number">1</span> },
+    <span class="hljs-attr">padHereDown</span>: { <span class="hljs-attr">set</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: -<span class="hljs-number">1</span> },
+    <span class="hljs-attr">padHereUp</span>: { <span class="hljs-attr">set</span>: <span class="hljs-string">&quot;padding&quot;</span>, <span class="hljs-attr">min</span>: <span class="hljs-number">1</span>, <span class="hljs-attr">max</span>: <span class="hljs-number">16</span>, <span class="hljs-attr">by</span>: <span class="hljs-number">1</span> },
     <span class="hljs-comment">// Every session, durably.</span>
     <span class="hljs-attr">wrapEverywhere</span>: { <span class="hljs-attr">persist</span>: <span class="hljs-string">&quot;autoWrap&quot;</span>, <span class="hljs-attr">cycle</span>: [<span class="hljs-string">&quot;true&quot;</span>, <span class="hljs-string">&quot;false&quot;</span>] },
   },
@@ -721,8 +724,8 @@ to where it started.</p>
 <code>&quot;default&quot;</code> arrangement, merged by name under anything you declare, each for a
 different way of working:</p>
 <ul>
-<li><code>&quot;compact&quot;</code> — one row (directory, git, context) at <code>padding: 0</code>, for narrow
-terminals and split panes.</li>
+<li><code>&quot;compact&quot;</code> — one row (directory, git, context), for narrow terminals and
+split panes.</li>
 <li><code>&quot;verbose&quot;</code> — the default&#39;s own rows plus a third, surfacing four segments
 the default declares but leaves out (<code>gitPr</code>, <code>burnrate</code>, <code>speed</code>,
 <code>tokenSparkline</code>).</li>
@@ -732,8 +735,8 @@ style, for heads-down work.</li>
 context and activity, for branch-and-review work.</li>
 <li><code>&quot;usage&quot;</code> — every cost and limit segment, one concern per row, including
 today&#39;s spend across every session (<code>today</code>), which no other preset stages.</li>
-<li><code>&quot;dense&quot;</code> — the default&#39;s segments plus session spend on one row at
-<code>padding: 0</code>, which auto-wrap folds only where the terminal runs out.</li>
+<li><code>&quot;dense&quot;</code> — the default&#39;s segments plus session spend on one row, which
+auto-wrap folds only where the terminal runs out.</li>
 </ul>
 <p>A preset&#39;s <code>globals</code> (endcaps, style, padding) are part of the arrangement: picking
 <code>&quot;zen&quot;</code> changes the endcaps and style too. Every preset carries the settings-menu
@@ -752,7 +755,7 @@ one as your default with <code>globals: { preset: &quot;compact&quot; }</code>.<
     },
   },
   <span class="hljs-attr">presets</span>: {
-    <span class="hljs-attr">compact</span>: { <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">0</span> }, <span class="hljs-attr">root</span>: { <span class="hljs-attr">v</span>: [<span class="hljs-string">&quot;presetControl&quot;</span>] } },
+    <span class="hljs-attr">compact</span>: { <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">1</span> }, <span class="hljs-attr">root</span>: { <span class="hljs-attr">v</span>: [<span class="hljs-string">&quot;presetControl&quot;</span>] } },
     <span class="hljs-attr">roomy</span>: { <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">2</span> } },
   },
   <span class="hljs-attr">root</span>: { <span class="hljs-attr">v</span>: [
@@ -789,7 +792,7 @@ the same zero-engine-edits seam <code>segments.&lt;name&gt;.palette</code> rides
     },
   },
   <span class="hljs-attr">presets</span>: {
-    <span class="hljs-attr">compact</span>: { <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">0</span> } },
+    <span class="hljs-attr">compact</span>: { <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">2</span> } },
   },
   <span class="hljs-attr">root</span>: { <span class="hljs-attr">v</span>: [<span class="hljs-string">&quot;pinControl&quot;</span>] },
 }</code></pre></figure>
@@ -848,8 +851,8 @@ layout edit back exactly as it steps any other durable write.</p>
 against the bundled <code>compact</code> and <code>verbose</code> too: <code>presets</code> merge by name and
 then by field, so the first click on a preset your file does not declare
 writes only <code>presets.&lt;name&gt;.root</code> — the bundled root in the grammar you
-write, with the edit applied — and the bundled <code>compact</code>&#39;s <code>padding: 0</code>
-keeps reaching you from the bundled declaration. A <code>reset</code> of that root
+write, with the edit applied — and the rest of the bundled <code>compact</code> keeps
+reaching you from the bundled declaration. A <code>reset</code> of that root
 removes the emptied <code>compact</code> with it, so the preset tracks the bundled one
 again. A preset staging your config&#39;s own root is narrower still: the first
 click materializes only <code>root.rows.&lt;row&gt;</code> — the one bundled row holding the
@@ -1536,7 +1539,7 @@ already writable the moment any structural-edit action targets it).</p>
     },
   },
   <span class="hljs-attr">presets</span>: {
-    <span class="hljs-attr">compact</span>: { <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;directory&quot;</span>, <span class="hljs-string">&quot;model&quot;</span>] }, <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">0</span> } },
+    <span class="hljs-attr">compact</span>: { <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;directory&quot;</span>, <span class="hljs-string">&quot;model&quot;</span>] }, <span class="hljs-attr">globals</span>: { <span class="hljs-attr">padding</span>: <span class="hljs-number">2</span> } },
   },
   <span class="hljs-attr">root</span>: { <span class="hljs-attr">v</span>: [<span class="hljs-string">&quot;directory&quot;</span>, <span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;layoutStatus&quot;</span>] },
 }</code></pre></figure>
@@ -2660,7 +2663,7 @@ value, with the loader&#39;s own reason:</p>
 }</code></pre></figure>
 <figure class="sample negative">
     <figcaption>Expected error<button type="button" hidden data-copy>Copy</button></figcaption>
-    <pre><code>actions.wider.to: persisting &quot;99&quot; would write a file the loader refuses — padding must be an integer between 0 and 16, got 99</code></pre></figure>
+    <pre><code>actions.wider.to: persisting &quot;99&quot; would write a file the loader refuses — padding must be an integer between 1 and 16, got 99</code></pre></figure>
 <p>A <code>style</code> action holding a name no style declares:</p>
 <figure class="sample negative">
     <figcaption>Invalid example<button type="button" hidden data-copy>Copy</button></figcaption>

@@ -214,7 +214,7 @@ it or a human found it and hand-edited it, and this one is no different.
 
 `reset` returns a setting to the bundled default. It removes the path
 `persist` writes (`globals.<field>`) and the same field in the fragment of any
-bundled preset (`presets.compact.globals.padding`, where a save or a `persist`
+bundled preset (`presets.zen.globals.endcaps`, where a save or a `persist`
 lands while that preset is active). A preset you declared yourself keeps its own pins,
 since they are part of what you wrote. The reset also clears the session's
 own pick of that setting, so the bar moves. A path your file never authored is
@@ -248,8 +248,8 @@ picked per session. It sits to the right of the config file because the
 chain is ordered by how late each layer is decided — everything left of the
 preset is read once when the config loads and is shared by every session, while
 the preset and the session pick are both resolved on every render. That is what
-makes switching to a `compact` preset actually change the padding of a user who
-once persisted a padding they liked, and what keeps their next click on padding
+makes switching to the `zen` preset actually change the endcaps of a user who
+once persisted endcaps they liked, and what keeps their next click on endcaps
 winning over the preset.
 
 The `session pick` layer is a file too, one per session:
@@ -613,6 +613,9 @@ is a load error (it would write a session value no render reads).
 sourced from the same enum the loader validates `globals.colorCompatibility`
 against, so there is no second list to drift out of sync. `autoWrap` is
 boolean, so it takes a two-member `cycle`; `padding` is a bounded range, so it takes a stepper pair — neither needs a registered domain.
+`padding` runs from 1 to 16 cells per side. Each pad cell is a blank braille
+cell (U+2800), which is how Candybar finds the rows Claude printed the bar on,
+so a bar always carries at least one.
 
 `autoWrap` and `padding` resolve like every other pickable global: **the
 session's own pick, over the persisted default, over the config file's value,
@@ -627,8 +630,8 @@ disagrees with.
   actions: {
     applyColorCompat: { persist: "colorCompatibility", from: "colorCompatibilities" },
     toggleWrap: { persist: "autoWrap", cycle: ["true", "false"] },
-    paddingDown: { persist: "padding", min: 0, max: 16, by: -1 },
-    paddingUp: { persist: "padding", min: 0, max: 16, by: 1 },
+    paddingDown: { persist: "padding", min: 1, max: 16, by: -1 },
+    paddingUp: { persist: "padding", min: 1, max: 16, by: 1 },
   },
   segments: {
     colorControl: {
@@ -667,8 +670,8 @@ control for "just this terminal" beside one for "everywhere":
   actions: {
     // This session only.
     wrapHere: { set: "autoWrap", cycle: ["true", "false"] },
-    padHereDown: { set: "padding", min: 0, max: 16, by: -1 },
-    padHereUp: { set: "padding", min: 0, max: 16, by: 1 },
+    padHereDown: { set: "padding", min: 1, max: 16, by: -1 },
+    padHereUp: { set: "padding", min: 1, max: 16, by: 1 },
     // Every session, durably.
     wrapEverywhere: { persist: "autoWrap", cycle: ["true", "false"] },
   },
@@ -700,8 +703,8 @@ The bundled default ships six ready-made presets on top of its own two-row
 `"default"` arrangement, merged by name under anything you declare, each for a
 different way of working:
 
-- `"compact"` — one row (directory, git, context) at `padding: 0`, for narrow
-  terminals and split panes.
+- `"compact"` — one row (directory, git, context), for narrow terminals and
+  split panes.
 - `"verbose"` — the default's own rows plus a third, surfacing four segments
   the default declares but leaves out (`gitPr`, `burnrate`, `speed`,
   `tokenSparkline`).
@@ -711,8 +714,8 @@ different way of working:
   context and activity, for branch-and-review work.
 - `"usage"` — every cost and limit segment, one concern per row, including
   today's spend across every session (`today`), which no other preset stages.
-- `"dense"` — the default's segments plus session spend on one row at
-  `padding: 0`, which auto-wrap folds only where the terminal runs out.
+- `"dense"` — the default's segments plus session spend on one row, which
+  auto-wrap folds only where the terminal runs out.
 
 A preset's `globals` (endcaps, style, padding) are part of the arrangement: picking
 `"zen"` changes the endcaps and style too. Every preset carries the settings-menu
@@ -731,7 +734,7 @@ one as your default with `globals: { preset: "compact" }`.
     },
   },
   presets: {
-    compact: { globals: { padding: 0 }, root: { v: ["presetControl"] } },
+    compact: { globals: { padding: 1 }, root: { v: ["presetControl"] } },
     roomy: { globals: { padding: 2 } },
   },
   root: { v: [
@@ -775,7 +778,7 @@ the same zero-engine-edits seam `segments.<name>.palette` rides above.
     },
   },
   presets: {
-    compact: { globals: { padding: 0 } },
+    compact: { globals: { padding: 2 } },
   },
   root: { v: ["pinControl"] },
 }
@@ -843,8 +846,8 @@ The target need not be a preset you wrote. `presets.<name>.root` works
 against the bundled `compact` and `verbose` too: `presets` merge by name and
 then by field, so the first click on a preset your file does not declare
 writes only `presets.<name>.root` — the bundled root in the grammar you
-write, with the edit applied — and the bundled `compact`'s `padding: 0`
-keeps reaching you from the bundled declaration. A `reset` of that root
+write, with the edit applied — and the rest of the bundled `compact` keeps
+reaching you from the bundled declaration. A `reset` of that root
 removes the emptied `compact` with it, so the preset tracks the bundled one
 again. A preset staging your config's own root is narrower still: the first
 click materializes only `root.rows.<row>` — the one bundled row holding the
@@ -1597,7 +1600,7 @@ already writable the moment any structural-edit action targets it).
     },
   },
   presets: {
-    compact: { root: { h: ["directory", "model"] }, globals: { padding: 0 } },
+    compact: { root: { h: ["directory", "model"] }, globals: { padding: 2 } },
   },
   root: { v: ["directory", "model", "layoutStatus"] },
 }
@@ -2839,7 +2842,7 @@ value, with the loader's own reason:
 ```
 
 ```error
-actions.wider.to: persisting "99" would write a file the loader refuses — padding must be an integer between 0 and 16, got 99
+actions.wider.to: persisting "99" would write a file the loader refuses — padding must be an integer between 1 and 16, got 99
 ```
 
 A `style` action holding a name no style declares:
