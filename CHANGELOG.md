@@ -1,3 +1,9 @@
+## [1.340.0](https://github.com/promptctl/cc-candybar/compare/v1.339.0...v1.340.0) (2026-12-24)
+
+### Features
+
+* **motion:** drive, constrain and release moving controls ([#1279](https://github.com/promptctl/cc-candybar/issues/1279)) ([3b18b93](https://github.com/promptctl/cc-candybar/commit/3b18b93723698819596c5939518669fb5d8a011a))
+
 ## [1.339.0](https://github.com/promptctl/cc-candybar/compare/v1.338.1...v1.339.0) (2026-12-24)
 
 ### Features
