@@ -264,11 +264,41 @@ export function hangTag(w: Setup<"hook" | "tag">) {
 }
 ```
 
-Each `use` or `select` owns the springs it chooses, so each can be added and removed independently. Within one owner a spring's two points identify it, in either order. Choosing an equal spring again changes nothing, and one group cannot name the same two points twice. Separate owners may join the same two points, and each of their springs acts. A change to a spring's stiffness, damping or length changes only that owner's spring, from that instant. Stiffness and damping accept live readings like other settings. A moving pin carries its end. Any change of load, whether a moved fixed control, a pin starting a trip, a new or retuned spring, a refit or an impulse, wakes every body it reaches along the springs, however long the chain, before the next step. Fixed and pinned material passes no pull on to another branch.
+Each `use` or `select` owns the springs it chooses, so each can be added and removed independently. Within one owner a spring's two points identify it, in either order. Choosing an equal spring again changes nothing, and one group cannot put two springs on the same points. Different kinds of joint can share a pair. Separate owners may join the same two points, and each of their springs acts. A change to a spring's stiffness, damping or length changes only that owner's spring, from that instant. Stiffness and damping accept live readings like other settings. A moving pin carries its end. Any change of load, whether a moved fixed control, a pin starting a trip, a new or retuned spring, a refit or an impulse, wakes every body it reaches along the springs, however long the chain, before the next step. Fixed and pinned material passes no pull on to another branch.
 
 While either control awaits its first fit or coasts after removal, the connection is suspended. A refit that leaves no material under an installed point suspends that connection alone. It acts again once both points are back on material. A new spring whose point misses measured material refuses the change, and the world keeps its previous rules and grips. A full material replacement keeps the connection on the new material.
 
 A checkpoint captures installed connections and their current loads. Undo and Redo restore the complete world, including the spring settings and the material beneath both endpoints. A live setting must match the saved reading before restore.
+
+## Cut a moving tow
+
+Lay out four buttons in a horizontal row with keys `guide`, `motor`, `sample` and `receiver`. Call `tow(world)` before their first fit. The guide stays fixed. The motor tows the sample along the rail toward the receiver.
+
+```ts
+import { drive, free, grab, hold, initial, point, rail, solid, weld, type Setup } from "@promptctl/motion";
+
+export function tow(w: Setup<string>) {
+  const end = (key: string) => ({ key, at: point(0.5, 0.5) });
+  const slide = (key: string) => rail(end("guide"), end(key), { axis: "x" });
+  const face = { friction: 0, restitution: 0 };
+  w.use(slide("motor"), slide("sample"), slide("receiver"),
+    free("sample"), grab("sample"), solid("sample", face),
+    initial("receiver", { offset: [0.06, 0] }), solid("receiver", face));
+  const stop = w.use(hold("receiver"));
+  const motor = w.use(drive("motor", { x: 0.002, y: 0 }));
+  const coupler = w.use(weld(end("motor"), end("sample")));
+  return { motor, coupler, stop };
+}
+```
+
+Save the three handles. After 0.2 seconds call `world.commit(replace(coupler))` to cut the tow. Reverse the motor with `world.commit(replace(motor, drive("motor", { x: -0.004, y: 0 })))`. The sample keeps moving toward the receiver. Try the reversal again from the same checkpoint with the coupler still attached. Both buttons turn back together.
+
+`initial` adds an offset in metres only when material is first admitted. Here it leaves 60 mm for the sample to travel. Release the stop with `world.commit(replace(stop, free("receiver")))` and catch it at its current pose with `world.commit(replace(stop, hold("receiver")))`. The rail remains in place. Hold the motor too when the transfer ends.
+
+- `rail(guide, carriage, { axis: "x" })` aligns the pieces and permits sliding along the guide’s local x axis. Use `"y"` for the other axis. The order matters.
+- `weld(a, b)` uses the points to select pieces and captures their relative pose when they attach. If either point loses its material, the weld releases. It takes the new pose when both points return. `pivot(a, b)` brings the two material points together and allows rotation. `cord(a, b, { length: 0.08 })` pulls only at the 80 mm limit.
+- `damper(a, b, { damping: 0.36 })` opposes relative motion along the line between the points. Rapier solves it as a spring with zero stiffness. A damper and spring can share both endpoints within one installation. Use positive damping in N·s/m and remove the rule to cut it.
+- `drive` applies a world-space force in newtons, shared by mass across a control’s pieces. Both components accept readings. `driveWork` sums signed force times displacement for these drives. `dampingLoss` estimates the energy dissipated by dampers and damped springs from relative speed at both ends of each solve interval. Both report joules since the previous sample. They exclude contact, layout and pin work.
 
 ## Refit a strip and inspect it at a second scale
 

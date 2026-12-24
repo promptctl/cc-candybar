@@ -1,6 +1,5 @@
 import {
   ColliderDesc,
-  JointData,
   RigidBodyDesc,
   RigidBodyType,
   World as Solver,
@@ -29,6 +28,7 @@ import {
   type Retired,
 } from "./geometry.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
+import { constraint, dampingPower } from "./joints.js";
 import { redistribute } from "./matter.js";
 import {
   RuleConflict,
@@ -40,7 +40,7 @@ import {
   type Connections,
   type Drive,
   type Owner,
-  type Spring,
+  type Connection,
 } from "./rules.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
 import { PhysicalTime, units, unitsPerSecond } from "./time.js";
@@ -139,7 +139,7 @@ type Redistribution =
   | { flow: Transfer; share: number; mass: number };
 
 class Portion {
-  private readonly body: RigidBody;
+  readonly body: RigidBody;
   private shape: Cut;
   mass: number;
   readonly grips: Grips;
@@ -158,6 +158,7 @@ class Portion {
       | SavedPortion
       | {
           shape: Cut;
+          offset: Vec | undefined;
           drive: Drive | undefined;
           density: MaterialProperties["density"];
         },
@@ -189,8 +190,11 @@ class Portion {
       this.mass = this.fitMass(bounds, initial);
       this.target(bounds);
       this.seat();
+      const [dx, dy] = initial.offset ?? [0, 0];
+      if (dx || dy)
+        this.moveCentre({ x: this.goal.x + dx, y: this.goal.y + dy });
       if (drive) this.driveWith(drive);
-      if (drive?.kind === "follow") this.body.sleep();
+      if (drive?.kind === "follow" && !dx && !dy) this.body.sleep();
     } catch (error) {
       this.retire();
       throw error;
@@ -472,17 +476,15 @@ class Portion {
     body.setGravityScale(enabled ? 0 : 1, false);
     body.setLinearDamping(enabled ? damping : 0);
     body.setAngularDamping(enabled ? damping : 0);
+    // Rapier retains applied forces across steps. A removed drive has no
+    // next visit in which to withdraw its load.
+    this.clearLoad();
     this.wakeJoined();
-    this.load(drive);
   }
 
   /** A joint bears this body, so it may rest wherever its loads balance. */
   get held() {
     return this.grips.held || this.links.size > 0;
-  }
-
-  join(other: Portion, data: JointData) {
-    return this.solver.createImpulseJoint(data, this.body, other.body, false);
   }
 
   // Rapier wakes the rest of a dynamic island in the solve. The host
@@ -538,15 +540,37 @@ class Portion {
     return this.dynamic && !this.body.isSleeping();
   }
 
-  // [LAW:single-enforcer] The only writer of this body's applied force and
-  // torque. Each step rebuilds them from every contributor, so none can
-  // erase another's. A sleeping body keeps its last load for its wake.
-  load(drive: Drive | undefined) {
-    if (!this.moving) return;
+  // [LAW:single-enforcer] One drive owns the body's applied load. Clear
+  // it on replacement as well as before rebuilding it for a step. The
+  // solver owns joint and pointer loads independently.
+  private clearLoad() {
+    this.body.resetForces(false);
+    this.body.resetTorques(false);
+  }
+
+  // [LAW:one-source-of-truth] Measure work over the displacement Rapier
+  // actually accepted, including a step shortened by contact.
+  drive({ x, y }: Extract<Drive, { kind: "drive" }>, total: number) {
+    this.clearLoad();
     const body = this.body;
-    body.resetForces(false);
-    body.resetTorques(false);
-    if (drive?.kind !== "follow") return;
+    const share = this.mass / total;
+    const force = { x: x * share, y: y * share };
+    body.addForce(force, false);
+    const start = body.worldCom();
+    return () => {
+      const end = body.worldCom();
+      const work = force.x * (end.x - start.x) + force.y * (end.y - start.y);
+      // A small drive can be doing work below Rapier's sleep speed. A
+      // blocked drive still applies force, but does no work and can rest.
+      if (work !== 0) body.wakeUp();
+      return work;
+    };
+  }
+
+  follow() {
+    if (!this.moving) return;
+    this.clearLoad();
+    const body = this.body;
     const { x, y } = body.worldCom();
     const k = body.mass() * frequency ** 2;
     // Under load, Rapier sleeps at the constrained
@@ -599,6 +623,10 @@ class Portion {
   }
 }
 
+function totalMass(portions: readonly Portion[]) {
+  return portions.reduce((sum, p) => sum + p.mass, 0);
+}
+
 /** A connection as one of its bodies sees it. */
 interface Tie {
   /** The body at the connection's other end. */
@@ -628,7 +656,7 @@ type Reach<K> =
 interface Planned<K> {
   readonly owner: Owner;
   readonly pair: string;
-  readonly spring: Spring<K>;
+  readonly connection: Connection<K>;
   readonly reach: readonly [Reach<K>, Reach<K>];
 }
 
@@ -636,7 +664,7 @@ interface SavedLink<K> {
   readonly owner: Owner;
   readonly pair: string;
   readonly handle: number;
-  readonly spring: Spring<K>;
+  readonly connection: Connection<K>;
   readonly ends: ReadonlyArray<{
     key: K;
     portion: number;
@@ -650,7 +678,7 @@ interface SavedLink<K> {
 class Link<K> implements Tie {
   constructor(
     private readonly solver: Solver,
-    readonly spring: Spring<K>,
+    readonly connection: Connection<K>,
     readonly ends: Ends<K>,
     private readonly joint: ImpulseJoint,
   ) {
@@ -663,22 +691,14 @@ class Link<K> implements Tie {
     for (const { portion } of this.ends) portion.wake();
   }
 
-  static join<K>(solver: Solver, spring: Spring<K>, ends: Ends<K>) {
+  static join<K>(solver: Solver, connection: Connection<K>, ends: Ends<K>) {
     const [a, b] = ends;
-    const { stiffness, damping, length } = spring;
-    const at = ([x, y]: Vec) => ({ x, y });
-    const data = JointData.spring(
-      length,
-      stiffness,
-      damping,
-      at(a.local),
-      at(b.local),
-    );
+    const data = constraint(connection.joint, a, b);
     const link = new Link(
       solver,
-      spring,
+      connection,
       ends,
-      a.portion.join(b.portion, data),
+      solver.createImpulseJoint(data, a.portion.body, b.portion.body, false),
     );
     link.wake();
     return link;
@@ -692,10 +712,10 @@ class Link<K> implements Tie {
   // [LAW:one-source-of-truth] A joint is reusable when it still joins the
   // same points of the same pieces and its settings are equal. Rapier cannot
   // retune a spring joint, so other settings need a new one.
-  reusable(spring: Spring<K>, ends: Ends<K>) {
+  reusable(connection: Connection<K>, ends: Ends<K>) {
     return (
       this.attached &&
-      sameSettings(this.spring, spring) &&
+      sameSettings(this.connection.joint, connection.joint) &&
       ends.every(({ portion, local }, i) => {
         const mine = this.ends[i]!;
         return (
@@ -725,7 +745,7 @@ class Link<K> implements Tie {
       owner,
       pair,
       handle: this.joint.handle,
-      spring: this.spring,
+      connection: this.connection,
       ends: this.ends.map(({ key, portion, local }) => ({
         key,
         portion: portion.interval[0],
@@ -766,6 +786,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
+  private driveWork: number;
+  private dampingLoss: number;
   private date = new PhysicalTime();
   private hostMs = 0;
   private processed = 0;
@@ -775,6 +797,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private omitted = 0;
 
   private claims: Claims<K> = {
+    offsets: new Map(),
     drives: new Map(),
     solids: new Map(),
     grabs: new Set(),
@@ -789,12 +812,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     origin: number;
     pending: ReadonlyArray<Contact<K>>;
     exchanges: ReadonlyArray<Exchange<K>>;
+    driveWork: number;
+    dampingLoss: number;
   }) {
     this.solver = saved
       ? Solver.restoreSnapshot(saved.bytes)
       : new Solver({ x: 0, y: gravity });
     this.solids = new Solids<K>(this.solver, saved?.pending);
     this.exchanges = saved?.exchanges.slice() ?? [];
+    this.driveWork = saved?.driveWork ?? 0;
+    this.dampingLoss = saved?.dampingLoss ?? 0;
     this.origin = saved
       ? this.solver.getRigidBody(saved.origin)
       : this.solver.createRigidBody(RigidBodyDesc.fixed());
@@ -819,11 +846,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       origin: this.origin.handle,
       pending: this.solids.contacts.capture(),
       exchanges: this.exchanges.slice(),
+      driveWork: this.driveWork,
+      dampingLoss: this.dampingLoss,
     };
     const links = Array.from(this.links, ([owner, owned]) =>
       Array.from(owned, ([pair, link]) => link.capture(owner, pair)),
     ).flat();
-    const { drives, grabs, materials, solids, connections } = this.claims;
+    const { offsets, drives, grabs, materials, solids, connections } =
+      this.claims;
     const {
       date,
       processed,
@@ -838,7 +868,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
-          next.claims = { drives, grabs, materials, solids, connections };
+          next.claims = {
+            offsets,
+            drives,
+            grabs,
+            materials,
+            solids,
+            connections,
+          };
           // [LAW:no-ambient-temporal-coupling] An edit keeps the live clock.
           // A restore anchors it at the saved instant. Both still owe the
           // solver the interval since its last display or input.
@@ -897,7 +934,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status === "retiring") continue;
       const drive = next.drives.get(key),
         old = this.claims.drives.get(key);
-      if (drive?.kind !== old?.kind) {
+      if (
+        drive?.kind !== old?.kind ||
+        (drive?.kind === "drive" &&
+          old?.kind === "drive" &&
+          (drive.x !== old.x || drive.y !== old.y))
+      ) {
         driveChanged = true;
         changed.push(() => entry.portions.forEach((p) => p.driveWith(drive)));
       } else if (
@@ -924,13 +966,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // [LAW:no-ambient-temporal-coupling] Resolve every connection before
     // any physical effect. A refused change keeps its grips, time and joints.
     const plan = this.plan(next.connections);
-    for (const { owner, pair, spring, reach } of plan)
+    for (const { owner, pair, connection, reach } of plan)
       for (const [i, end] of reach.entries())
         if (
           end.kind === "missing" &&
           !this.claims.connections.get(owner)?.has(pair)
         ) {
-          const { key } = spring.ends[i]!;
+          const { key } = connection.ends[i]!;
           throw new RuleConflict(
             String(key),
             `A connection point misses the material of ${key}`,
@@ -967,10 +1009,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private plan(connections: Connections<K>): Array<Planned<K>> {
     return Array.from(connections, ([owner, owned]) =>
-      Array.from(owned, ([pair, spring]) => {
-        const [a, b] = spring.ends;
+      Array.from(owned, ([pair, connection]) => {
+        const [a, b] = connection.ends;
         const reach = [this.endpoint(a), this.endpoint(b)] as const;
-        return { owner, pair, spring, reach };
+        return { owner, pair, connection, reach };
       }),
     ).flat();
   }
@@ -991,8 +1033,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private relinks(joints: ReturnType<typeof this.joints>) {
     let kept = 0;
-    for (const { owner, pair, spring, ends } of joints) {
-      if (!this.links.get(owner)?.get(pair)?.reusable(spring, ends))
+    for (const { owner, pair, connection, ends } of joints) {
+      if (!this.links.get(owner)?.get(pair)?.reusable(connection, ends))
         return true;
       kept++;
     }
@@ -1004,11 +1046,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private connect(joints = this.joints(this.plan(this.claims.connections))) {
     const next = new Map<Owner, Map<string, Link<K>>>();
-    for (const { owner, pair, spring, ends } of joints) {
+    for (const { owner, pair, connection, ends } of joints) {
       const prior = this.links.get(owner)?.get(pair);
-      const link = prior?.reusable(spring, ends)
+      const link = prior?.reusable(connection, ends)
         ? prior
-        : Link.join(this.solver, spring, ends);
+        : Link.join(this.solver, connection, ends);
       next.set(owner, (next.get(owner) ?? new Map()).set(pair, link));
     }
     for (const [owner, owned] of this.links)
@@ -1017,7 +1059,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.links = next;
   }
 
-  private relink({ owner, pair, handle, spring, ends }: SavedLink<K>) {
+  private relink({ owner, pair, handle, connection, ends }: SavedLink<K>) {
     const [a, b] = ends.map(({ key, portion, local }) => {
       const entry = this.entries.get(key);
       const found =
@@ -1028,7 +1070,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       return { key, portion: found, local };
     });
     const joint = this.solver.getImpulseJoint(handle);
-    const link = new Link(this.solver, spring, [a!, b!], joint);
+    const link = new Link(this.solver, connection, [a!, b!], joint);
     this.links.set(owner, (this.links.get(owner) ?? new Map()).set(pair, link));
   }
 
@@ -1151,11 +1193,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:single-enforcer] Only current claims on attached portions supply
   // a drive or seat a body. A released body remains in the same solver.
-  private driven(visit: (p: Portion, drive: Drive) => void) {
+  private driven(visit: (portions: readonly Portion[], drive: Drive) => void) {
     for (const [key, drive] of this.claims.drives) {
       const entry = this.entries.get(key);
       if (entry?.status === "fitted" || entry?.status === "clipped")
-        for (const p of entry.portions) visit(p, drive);
+        visit(entry.portions, drive);
     }
   }
 
@@ -1166,15 +1208,27 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const end = this.simulated + interval;
     while (this.simulated < end) {
       let next = end;
-      this.driven((body, drive) => {
-        if (drive.kind === "hold") next = Math.min(next, body.arrival);
+      this.driven((portions, drive) => {
+        if (drive.kind === "hold")
+          for (const body of portions) next = Math.min(next, body.arrival);
       });
       this.integrate(this.simulated, next - this.simulated);
       this.simulated = next;
-      this.driven((body, drive) => {
-        if (drive.kind === "hold") body.arrive(next);
+      this.driven((portions, drive) => {
+        if (drive.kind === "hold")
+          for (const body of portions) body.arrive(next);
       });
     }
+  }
+
+  private dampingPower() {
+    let watts = 0;
+    for (const owned of this.links.values()) {
+      for (const link of owned.values()) {
+        watts += dampingPower(link.connection.joint, ...link.ends);
+      }
+    }
+    return watts;
   }
 
   private integrate(start: number, interval: number) {
@@ -1182,16 +1236,26 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     let time = start / unitsPerSecond;
     let splits = 0;
     while (remaining > tickPrecision) {
-      this.driven((body, drive) => body.load(drive));
+      const work: Array<() => number> = [];
+      this.driven((portions, drive) => {
+        if (drive.kind === "follow") for (const body of portions) body.follow();
+        if (drive.kind === "drive") {
+          const mass = totalMass(portions);
+          for (const body of portions) work.push(body.drive(drive, mass));
+        }
+      });
+      const before = this.dampingPower();
       const elapsed = this.solids.step(
         time,
         remaining,
         splits++ < maxImpactSplits,
       );
+      for (const cost of work) this.driveWork += cost();
+      this.dampingLoss += ((before + this.dampingPower()) * elapsed) / 2;
       time += elapsed;
       remaining -= elapsed;
-      this.driven((body, drive) => {
-        if (drive.kind === "follow") body.settle();
+      this.driven((portions, drive) => {
+        if (drive.kind === "follow") for (const body of portions) body.settle();
       });
     }
   }
@@ -1237,6 +1301,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       cut(material.sheet, cuts).map((shape) => ({
         shape,
         density,
+        offset: this.claims.offsets.get(key),
         drive: this.claims.drives.get(key),
         solid: this.claims.solids.get(key),
       }));
@@ -1426,7 +1491,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (entry?.status !== "fitted" && entry?.status !== "clipped")
       throw new MotionError(`No attached material named ${key}`);
     const { portions, sheet } = entry;
-    const total = portions.reduce((sum, p) => sum + p.mass, 0);
+    const total = totalMass(portions);
     const removed = flow.remove?.mass ?? 0;
     if (removed !== "all" && removed >= total)
       throw new MotionError(
@@ -1461,7 +1526,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         this.change(now);
         applied = true;
       }
-      const mass = entry.portions.reduce((sum, p) => sum + p.mass, 0);
+      const mass = totalMass(entry.portions);
       for (const p of entry.portions) p.push(impulse, mass);
     }
     return skipped;
@@ -1505,8 +1570,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (coverage === "fitted")
         materials.push({ key, sheet: entry.sheet, fragments });
     }
-    const exchanges = this.exchanges;
+    const { exchanges, driveWork, dampingLoss } = this;
     this.exchanges = [];
+    this.driveWork = this.dampingLoss = 0;
     return {
       materials,
       observation: {
@@ -1514,6 +1580,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         pieces,
         contacts: this.solids.contacts.take(),
         exchanges,
+        driveWork,
+        dampingLoss,
         simulatedSeconds: this.simulated / unitsPerSecond,
         omittedSeconds: this.omitted / unitsPerSecond,
       },

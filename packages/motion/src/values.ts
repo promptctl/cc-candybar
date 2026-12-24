@@ -99,20 +99,46 @@ function setting<T extends number>(
   );
 }
 
+const solverNumber = finite.check(
+  z.refine(
+    (n) => Number.isFinite(Math.fround(n)),
+    "Value exceeds solver range",
+  ),
+);
+const vector = z.readonly(z.tuple([solverNumber, solverNumber]));
+export const placement = z.strictObject({ offset: vector });
+export const force = z.strictObject({
+  x: setting(solverNumber),
+  y: setting(solverNumber),
+});
+export const track = z.strictObject({ axis: z.enum(["x", "y"]) });
+const magnitude = solverNumber.check(
+  z.refine(
+    (n) => Math.fround(n) > 0,
+    "Expected a positive value in solver range",
+  ),
+);
+export const rope = z.strictObject({ length: magnitude.brand<"Metres">() });
+export const resistance = z.strictObject({
+  damping: setting(magnitude.brand<"NewtonSecondsPerMetre">()),
+});
+
 // A spring between two material points, in N/m and N s/m, at rest at a
 // length in metres.
 export const spring = z.strictObject({
-  stiffness: setting(positive.brand<"NewtonsPerMetre">()),
+  stiffness: setting(magnitude.brand<"NewtonsPerMetre">()),
   damping: z._default(
     setting(
-      finite
+      solverNumber
         .check(z.gte(0, "Damping must be nonnegative"))
         .brand<"NewtonSecondsPerMetre">(),
     ),
     0 as number & z.$brand<"NewtonSecondsPerMetre">,
   ),
   length: z._default(
-    finite.check(z.gte(0, "Length must be nonnegative")).brand<"Metres">(),
+    solverNumber
+      .check(z.gte(0, "Length must be nonnegative"))
+      .brand<"Metres">(),
     0 as number & z.$brand<"Metres">,
   ),
 });
@@ -149,14 +175,11 @@ export type MaterialProperties = z.output<typeof sheet>;
 export const defaultMaterial = sheet.parse({ density: 1, cuts: [] });
 
 const endpoint = z.string().check(z.trim(), z.minLength(1));
-const rate = finite.check(
-  z.refine((n) => Number.isFinite(Math.fround(n)), "Rate exceeds solver range"),
-);
 const supply = z.strictObject({
   from: endpoint,
   mass: positive,
-  velocity: z._default(z.readonly(z.tuple([rate, rate])), [0, 0]),
-  spin: z._default(rate, 0),
+  velocity: z._default(vector, [0, 0]),
+  spin: z._default(solverNumber, 0),
 });
 // Removing the last of the sheet requires a replacement in the same operation.
 export const transferSchema = z.union([

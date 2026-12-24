@@ -3,7 +3,7 @@ import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, free, grab, hold, resolve as resolveOwned, solid, spring, type Rule } from "../../packages/motion/src/rules";
+import { cord, damper, drive, follow, free, grab, hold, initial, material, pivot, rail, resolve as resolveOwned, solid, spring, weld, type Rule } from "../../packages/motion/src/rules";
 import { impulse, point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -135,7 +135,8 @@ test("an end that leaves the layout suspends its connection until it returns", (
   const world = hung(a, b);
   world.at(3000);
   world.fit({ left: sheets.left, vane: sheets.vane });
-  const coasting = world.sample(3050).pieces;
+  const first = world.sample(3050);
+  const coasting = first.pieces;
   expect(coasting.find(p => p.key === "right")!.status).toBe("retiring");
   expect(Math.sign(vaneOf(coasting).spin)).toBe(1);
 
@@ -143,7 +144,7 @@ test("an end that leaves the layout suspends its connection until it returns", (
   const gone = hung(a, b);
   gone.at(3000);
   gone.fit({ left: sheets.left, vane: sheets.vane });
-  expect(gone.sample(3050)).toEqual(world.sample(3050));
+  expect(gone.sample(3050)).toEqual(first);
   world.fit(sheets);
   gone.fit({ left: sheets.left, vane: sheets.vane });
   const returned = world.sample(3050, "display").pieces.find(p => p.key === "right")!;
@@ -761,4 +762,210 @@ test.each(["retuned", "struck"])("a branch beside a %s branch on the same fixed 
   const { pieces } = world.sample(6000 + 1000 / 120, "explicit").observation;
   expect(pieces.find(p => p.key === "near")!.velocity).not.toEqual([0, 0]);
   expect(pieces.find(p => p.key === "far")!.velocity).toEqual([0, 0]);
+});
+
+function middle<K extends string>(key: K) {
+  return { key, at: centre };
+}
+
+test("a swinging tag cut from a travelling pivot keeps its velocity at the attachment and its spin", () => {
+  const w = rig<Hanger>();
+  w.rules.use(hold("hook", { speed: 0.1 }), free("tag"));
+  const release = w.rules.use(pivot(middle("hook"), { key: "tag", at: point(0.5, 0.25) }));
+  const panel = box(-10, 0, 40, 40);
+  w.fit({ hook, tag: panel });
+  w.fit({ hook: box(80, 0, 20, 20), tag: panel });
+  w.solver.kick(0, "tag", point(0.5, 0.9), impulse(0.00025, 0));
+  const before = w.sample(50).pieces.find(p => p.key === "tag")!;
+  const saved = w.solver.capture();
+  expect(Math.abs(before.spin)).toBeGreaterThan(1);
+  // The point is 10 mm above the centre in the tag's own frame.
+  const speed = (p: typeof before) => [
+    p.velocity[0] + 0.01 * p.spin * Math.cos(p.angle),
+    p.velocity[1] + 0.01 * p.spin * Math.sin(p.angle),
+  ];
+  expect(speed(before)[0]).toBeCloseTo(0.1, 2);
+  release();
+  const after = w.sample(50).pieces.find(p => p.key === "tag")!;
+  expect(after.spin).toBe(before.spin);
+  expect(speed(after)).toEqual(speed(before));
+  const intact = saved.open();
+  atTestEnd("the loaded pivot", () => intact.dispose());
+  expect(intact.sample(50).observation.pieces.find(p => p.key === "tag")).toEqual(before);
+  const attached = intact.sample(250, "explicit").observation.pieces.find(p => p.key === "tag")!;
+  const loose = w.sample(250).pieces.find(p => p.key === "tag")!;
+  expect(attached.centre[1]).toBeLessThan(0.021);
+  expect(loose.centre[1]).toBeGreaterThan(0.1);
+  expect(loose.spin).toBe(after.spin);
+});
+
+test("a spring and a damper on the same points work together under one owner or two", () => {
+  const brake = damper(middle("hook"), middle("tag"), { damping: 0.015 });
+  function drop(...links: Rule<Hanger>[][]) {
+    const w = rig<Hanger>();
+    w.rules.use(free("tag"));
+    for (const linksOfOwner of links) w.rules.use(...linksOfOwner);
+    w.fit({ hook, tag });
+    return w.sample(25);
+  }
+  const together = drop([down, brake]);
+  expect(together).toEqual(drop([down], [brake]));
+  expect(together.pieces[1]!.velocity).not.toEqual(drop([down]).pieces[1]!.velocity);
+  expect(together.pieces[1]!.velocity).not.toEqual(drop([brake]).pieces[1]!.velocity);
+  expect(() => drop([brake, brake])).toThrow(/Duplicate connection/);
+});
+
+test("an axial damper reproduces the two-mass trial and accounts for the lost relative kinetic energy", () => {
+  const w = rig<Hanger>();
+  const ends = [middle("hook"), middle("tag")] as const;
+  expect(() => damper(...ends, { damping: 0 })).toThrow();
+  w.rules.use(free("hook"), free("tag"),
+    material("hook", { density: 10, cuts: [] }), material("tag", { density: 20, cuts: [] }),
+    damper(...ends, { damping: 0.36 }));
+  w.fit({ hook: box(0, 0, 200, 100), tag: box(300, 0, 200, 100) });
+  w.solver.push(0, ["hook"], impulse(-0.2, 0));
+  const result = w.sample(250);
+  const first = result.pieces[0]!, second = result.pieces[1]!;
+  const relative = second.velocity[0] - first.velocity[0];
+  expect(relative).toBeCloseTo(0.510, 2);
+  expect(first.mass * first.velocity[0] + second.mass * second.velocity[0]).toBeCloseTo(-0.2, 6);
+  const reduced = first.mass * second.mass / (first.mass + second.mass);
+  expect(result.dampingLoss).toBeCloseTo(reduced * (1 - relative ** 2) / 2, 3);
+  expect(result.driveWork).toBe(0);
+  expect(w.sample(250).dampingLoss).toBe(0);
+});
+
+test("a cord goes slack, then carries the tag and lets it come to rest", () => {
+  const w = rig<Hanger>();
+  w.rules.use(free("tag"), cord(middle("hook"), middle("tag"), { length: 0.08 }));
+  w.fit({ hook, tag });
+  expect(w.sample(40).pieces[1]!.velocity[1]).toBeCloseTo(9.81 * 4 / 120, 3);
+  w.settle(4040);
+  expect(w.sample(4040).pieces[1]!.centre[1]).toBeCloseTo(0.09, 3);
+  expect(w.solver.moving).toBe(false);
+});
+
+test("the attachment points of two welds select different pieces of the same tag", () => {
+  const w = rig<Hanger>();
+  const both = signal(true);
+  const left = weld(middle("hook"), { key: "tag", at: point(0.25, 0.5) });
+  const right = weld(middle("hook"), { key: "tag", at: point(0.75, 0.5) });
+  w.rules.use(free("tag"), material("tag", { density: 1, cuts: [0.5] }));
+  w.rules.select(both, on => on ? [left, right] : [right]);
+  w.fit({ hook, tag });
+  const held = w.sample(100);
+  expect(held.pieces[1]!.centre[1]).toBeCloseTo(0.07, 4);
+  both.set(false);
+  const cut = w.sample(200);
+  expect(cut.pieces[1]!.centre[1]).toBeGreaterThan(0.11);
+  expect(cut.pieces[2]!.centre[1]).toBeCloseTo(0.07, 4);
+});
+
+test("joining a turned tag to the hook holds the current separation and angle", () => {
+  const w = rig<"badge" | "hook">();
+  const release = w.rules.use(free("badge"));
+  w.fit({ hook, badge: tag });
+  w.solver.kick(0, "badge", point(0.5, 0.9), impulse(0.00004, 0));
+  w.sample(50);
+  release();
+  w.rules.use(hold("badge"));
+  const start = w.sample(50).pieces[1]!;
+  expect(Math.abs(start.angle)).toBeGreaterThan(0.4);
+  // Hold the rotated piece as the reference and release the other one.
+  w.rules.use(free("hook"), weld(middle("badge"), middle("hook")));
+  const fixed = w.sample(50).pieces[0]!;
+  const carried = w.sample(250).pieces[0]!;
+  expect(carried.angle).toBeCloseTo(fixed.angle, 3);
+  expect(carried.centre[0]).toBeCloseTo(fixed.centre[0], 4);
+  expect(carried.centre[1]).toBeCloseTo(fixed.centre[1], 4);
+});
+
+test("a vane between two travelling pins loses only the damper which was cut", () => {
+  function pull(cut: "left" | "right" | "both" | "neither") {
+    const w = rig<Key>();
+    w.rules.use(hold("left", { speed: 0.15 }), hold("right", { speed: 0.15 }), free("vane"),
+      rail(middle("left"), middle("vane"), { axis: "x" }));
+    const left = w.rules.use(damper(middle("left"), middle("vane"), { damping: 0.003 }));
+    const right = w.rules.use(damper(middle("right"), middle("vane"), { damping: 0.003 }));
+    const vane = box(40, 0, 20, 20);
+    w.fit({ left: box(0, 0, 20, 20), right: box(80, 0, 20, 20), vane });
+    w.fit({ left: box(-60, 0, 20, 20), right: box(140, 0, 20, 20), vane });
+    const loaded = w.sample(100);
+    expect(loaded.dampingLoss).toBeGreaterThan(0);
+    if (cut === "both" || cut === "left") left();
+    if (cut === "both" || cut === "right") right();
+    expect(w.sample(100).pieces).toEqual(loaded.pieces);
+    return vaneOf(w.sample(200).pieces).velocity[0];
+  }
+  expect(pull("left")).toBeGreaterThan(0.06);
+  expect(pull("right")).toBeLessThan(-0.06);
+  expect(pull("both")).toBeCloseTo(0, 5);
+  expect(pull("neither")).toBeCloseTo(0, 5);
+});
+
+test("the one total force accelerates unequal pieces equally and pending work crosses a checkpoint once", () => {
+  const w = rig<"tag">();
+  const x = signal(0.0004);
+  w.rules.use(material("tag", { density: 1, cuts: [0.25] }), drive("tag", { x, y: 0 }));
+  w.fit({ tag: box(0, 0, 20, 20) });
+  w.at(100);
+  x.set(0);
+  const restored = w.solver.capture().open();
+  atTestEnd("the driven pieces", () => restored.dispose());
+  const observed = w.sample(100);
+  expect(restored.sample(100).observation).toEqual(observed);
+  for (const piece of observed.pieces) expect(piece.velocity[0]).toBeCloseTo(0.1, 5);
+  expect(observed.driveWork).toBeCloseTo(0.0004 * (observed.pieces[0]!.centre[0] - 0.0025), 9);
+  expect(restored.sample(200).observation.driveWork).toBe(0);
+});
+
+test("slow traction reaches a stop, sleeps against it and follows it on departure", () => {
+  const w = rig<"guide" | "motor" | "stop">();
+  const face = { friction: 0, restitution: 0 };
+  w.rules.use(rail(middle("guide"), middle("motor"), { axis: "x" }),
+    drive("motor", { x: 0.000004, y: 0 }), hold("stop"),
+    solid("motor", face), solid("stop", face));
+  const layout = (x: number) => ({ guide: box(-30, 0, 20, 20), motor: hook, stop: box(x, 0, 20, 20) });
+  w.fit(layout(50));
+  // 4 µN on 0.4 g gives 10 mm/s². At Rapier's usual sleep deadline
+  // the motor is still below its linear velocity threshold.
+  const moving = w.sample(2000);
+  expect(moving.pieces[1]!.centre[0]).toBeCloseTo(0.03, 4);
+  expect(moving.pieces[1]!.velocity[0]).toBeCloseTo(0.02, 4);
+  const blocked = w.sample(5000);
+  expect(blocked.pieces[1]!.centre[0]).toBeCloseTo(0.04, 3);
+  expect(w.solver.moving).toBe(false);
+  w.fit(layout(90));
+  expect(w.sample(6000).pieces[1]!.velocity[0]).toBeCloseTo(0.01, 4);
+});
+
+test("a diagonal drive does work along the rail, a pin holds the current pose, and placement happens only once", () => {
+  const w = rig<Hanger>();
+  const x = signal(0.0004);
+  w.rules.use(initial("tag", { offset: [0.02, 0] }), rail(middle("hook"), middle("tag"), { axis: "x" }));
+  const stop = w.rules.use(drive("tag", { x, y: 0.002 }));
+  w.fit({ hook, tag: box(50, 0, 20, 20) });
+  const start = w.sample(0).pieces[1]!;
+  expect(start.centre[0]).toBeCloseTo(0.08, 6);
+  const forward = w.sample(200);
+  const moved = forward.pieces[1]!;
+  expect(moved.velocity[0]).toBeCloseTo(0.2, 4);
+  expect(moved.centre[1]).toBeCloseTo(start.centre[1], 5);
+  expect(forward.driveWork).toBeCloseTo(0.0004 * (moved.centre[0] - start.centre[0]), 9);
+  x.set(-0.0004);
+  const reversed = w.sample(250);
+  expect(reversed.driveWork).toBeLessThan(0);
+  stop();
+  const coasting = w.sample(275);
+  expect(coasting.driveWork).toBe(0);
+  expect(coasting.pieces[1]!.velocity[0]).toBeCloseTo(reversed.pieces[1]!.velocity[0], 6);
+  const unpin = w.rules.use(hold("tag"));
+  const caught = w.sample(275).pieces[1]!;
+  expect(caught.centre[0]).toBeGreaterThan(moved.centre[0]);
+  expect(w.sample(300).pieces[1]).toEqual(caught);
+  unpin();
+  w.rules.use(free("tag"));
+  w.settle(3300);
+  expect(w.sample(3300).pieces[1]!.centre[0]).toBeCloseTo(caught.centre[0], 6);
+  expect(w.solver.moving).toBe(false);
 });
