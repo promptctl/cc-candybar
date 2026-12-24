@@ -4,15 +4,29 @@
     {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
-      "sha": "a8680661169e3aa157a58818be12e9cff55c9786",
-      "timestamp": "2026-12-24T06:20:19.368Z",
+      "sha": "552f25ac3cd9ea7dd2a4feeb45b5e51591616c12",
+      "timestamp": "2026-12-24T08:32:49.985Z",
       "commits": [
         {
-          "sha": "a8680661169e3aa157a58818be12e9cff55c9786",
+          "sha": "552f25ac3cd9ea7dd2a4feeb45b5e51591616c12",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T06:18:23Z",
-          "message": "Merge 61b41fdfaa0b4991826f9325fb2f57ea5066f1c8 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+          "timestamp": "2026-12-24T08:30:23Z",
+          "message": "Merge f1ed94ca42bb38a0146e3f089cda094d0b6db70e into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
+        },
+        {
+          "sha": "f1ed94ca42bb38a0146e3f089cda094d0b6db70e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T01:09:17-07:00",
+          "message": "Replace selective replay with bounded rollback at atomic commit boundaries\n"
+        },
+        {
+          "sha": "b4c8e2f83e5b3963080984f49b3020ad4730483b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T00:59:54-07:00",
+          "message": "fix(motion): keep ray hits in material coordinates from press to anchor\n"
         },
         {
           "sha": "61b41fdfaa0b4991826f9325fb2f57ea5066f1c8",
