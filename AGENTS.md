@@ -6,6 +6,10 @@
 
 **Stop at `NO MAJOR FINDINGS` or when you accept no major findings.** Edits, pushes and handoffs never restart review of that work. Otherwise, request another pass only for a substantial fix to an accepted major that needs independent verification. Batch fixes, check affected behavior and move on.
 
+## Rapier
+
+When Rapier seems to lack a capability, follow [Investigating Rapier bindings](design-docs/motion/rapier-bindings.md) before implementing physics in Candybar. Trace the installed package through WebAssembly to Rust and fix the gap at the layer that owns it.
+
 <!-- BEGIN LIT INTEGRATION -->
 ## lit Agent-Native Workflow
 
