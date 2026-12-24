@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { daemonArgs } from "../../../src/daemon/acquire";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { RENDER_TIMED_OUT } from "../../../src/outcome-plan";
 import { textOf } from "../../../src/render/frame";
@@ -11,9 +10,10 @@ import {
 } from "../../../scripts/lib/drive-bar";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import {
-  BUNDLE,
-  requireCurrentBundle,
-} from "../../../scripts/bench/environment";
+  SOURCE_ENTRY,
+  daemonAt,
+  sourceCommand,
+} from "../../../scripts/lib/daemon/process";
 import {
   CONFIRMATION,
   RESTART_CONFIG,
@@ -45,7 +45,7 @@ async function clickThrough(
 }
 
 test.each(["shared", "independent"] as const)(
-  "the built host restores selections and unsaved editing with a %s terminal renderer",
+  "the host restores selections and unsaved editing with a %s terminal renderer",
   async (route) => {
     const root = fs.realpathSync(testDir("ccb-restore-"));
     const config = path.join(root, "bar.json5");
@@ -62,15 +62,15 @@ test.each(["shared", "independent"] as const)(
     const requestedSsh = process.env.CANDYBAR_RESTART_SSH;
     if (requestedSsh !== undefined && requestedSsh !== "localhost")
       throw new Error(
-        "CANDYBAR_RESTART_SSH must name localhost for the isolated socket and bundle",
+        "CANDYBAR_RESTART_SSH must name localhost for the isolated socket and source",
       );
     const loopback = requestedSsh === "localhost";
     // Hold the replacement before it can answer in the ordinary test suite.
     // The real SSH capture measures the supervisor's natural restart time.
     const useGate = route === "independent" && !loopback;
-    const entry = useGate ? path.join(root, "held-renderer.mjs") : BUNDLE;
+    const held = path.join(root, "held-renderer.mjs");
     const gate = useGate
-      ? await rendererBootGate(entry, BUNDLE, path.join(root, "boot.sock"))
+      ? await rendererBootGate(held, path.join(root, "boot.sock"))
       : undefined;
     let socket = "",
       hostPid: number | undefined,
@@ -88,7 +88,7 @@ test.each(["shared", "independent"] as const)(
         env = isolated.env;
         const daemon = await spawnDaemonWithEnv(
           { ...process.env, ...env },
-          (e) => ({ bin: process.execPath, args: daemonArgs(entry, e) }),
+          gate ? daemonAt(held) : SOURCE_ENTRY,
         );
         socket = daemon.sockPath;
         hostPid = daemon.child.pid;
@@ -117,7 +117,6 @@ test.each(["shared", "independent"] as const)(
     await confirm.render();
     await edit.render();
     const before = await stats();
-    requireCurrentBundle(before.sourceDigest);
     expect(before.renderers).toHaveLength(1);
     const childOf = (snapshot: typeof before, name: string) => {
       const child = snapshot.renderers.find((r) => r.name === name)?.process;
@@ -150,8 +149,14 @@ test.each(["shared", "independent"] as const)(
     const terminal = restartTerminal(
       root,
       terminalConfig,
-      [process.execPath, BUNDLE],
-      route === "independent" ? { ...env, CC_CANDYBAR_NAME: "ssh-probe" } : env,
+      sourceCommand(),
+      {
+        // The version stamp a run of the source needs, which the daemon's
+        // environment carries from the worker's.
+        NODE_OPTIONS: process.env.NODE_OPTIONS,
+        ...env,
+        ...(route === "independent" && { CC_CANDYBAR_NAME: "ssh-probe" }),
+      },
       loopback,
     );
     atTestEnd("restart terminal shell", terminal.close);

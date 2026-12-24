@@ -56,7 +56,7 @@ const EXITS_ON_MARK = `
 describe("workerParserPort — the transcript parse on a thread of its own", () => {
   test("a daemon run from source has its worker parse as parseLines does", async () => {
     const { parser } = parserOver(
-      parseWorkerScript(path.join(REPO, "src", "index.ts")),
+      parseWorkerScript(path.join(REPO, "src", "transcript-parse-worker.ts")),
     );
     const parsed = await parser.parse(bytesOf(text), CLAUDE_TRANSCRIPT_FORMAT);
     expect(parsed).toEqual({
@@ -109,7 +109,7 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
 
   test("a window that cannot be posted fails its parse instead of throwing", async () => {
     const { parser } = parserOver(
-      parseWorkerScript(path.join(REPO, "src", "index.ts")),
+      parseWorkerScript(path.join(REPO, "src", "transcript-parse-worker.ts")),
     );
     // A buffer detached by a transfer elsewhere cannot be copied to a worker.
     const bytes = bytesOf(text);

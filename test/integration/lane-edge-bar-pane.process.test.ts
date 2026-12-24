@@ -17,7 +17,7 @@ const source = {
 };
 const host = {
   node: ["/fixture/node"],
-  bundle: "fixture 'with spaces'",
+  entry: "fixture 'with spaces'",
   socket: "/fixture/daemon.sock",
 };
 const ok = (stdout = ""): LaunchResult => ({
@@ -110,7 +110,7 @@ test("a new host recovers the detached split with a lost reply and retires only 
   const r = fixture();
   const instance = randomUUID();
   await r.edge().open(source, host, instance);
-  const updated = { ...host, bundle: "new bundle", node: ["/new/node"] };
+  const updated = { ...host, entry: "new entry", node: ["/new/node"] };
   const pane = await r.edge().find(source, updated);
   if (!pane || !("instance" in pane)) throw Error("managed split missing");
   expect(pane).toEqual({ drawing: "%8", instance });

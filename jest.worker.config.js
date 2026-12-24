@@ -1,4 +1,4 @@
-// The run outside the process tier, which needs no build. The pattern is config
+// The run outside the process tier. The pattern is config
 // and not `--testPathIgnorePatterns`, whose array form swallows a positional
 // path and runs everything but the file asked for.
 

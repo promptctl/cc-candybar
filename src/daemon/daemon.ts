@@ -204,8 +204,12 @@ export interface RunningBundle {
   readonly digest: string | null;
   // The file the daemon loaded, used to identify its installation.
   readonly path: string;
-  // What a bar pane runs.
+  // [LAW:one-source-of-truth] How a child (a renderer, a bar pane) runs this
+  // build: node with its flags, then the script the process was started
+  // with. Under a loader that script is the source entry, not the module the
+  // daemon loaded.
   readonly node: readonly string[];
+  readonly entry: string;
   // The files the binary watch stats: a change to any of them restarts the
   // daemon.
   readonly targets: readonly string[];
@@ -310,8 +314,6 @@ export interface DaemonInputs extends DaemonAdapters {
   readonly bundle: RunningBundle;
   // The name of the renderer it starts with.
   readonly rendererName: RendererName;
-  // The running entry can differ from the bundle's module path under a loader.
-  readonly rendererEntry?: string;
   // [LAW:one-source-of-truth] What the process knows of its machine: its
   // environment, home and temporary directory. The daemon reads them from here
   // alone, and its launcher's children inherit the same environment.
@@ -786,7 +788,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const primaryPrepared = prepareRenderer(
     inputs.rendererName,
     bundle.path,
-    inputs.rendererEntry ?? bundle.path,
+    bundle.entry,
   );
   const renderers = new Map<RendererName, RendererRuntime>();
   // [LAW:no-ambient-temporal-coupling] Routes are observable, so what is
@@ -1020,7 +1022,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         : siteOfRequest(latest);
     },
     terminalOwner: (site) => statuslineTakes.taken(site)?.printed.session,
-    host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
+    host: { node: bundle.node, entry: bundle.entry, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher, tmux),
     inPane: (source, act) => acts.inPaneTurn(source, act),
     geometry: (socket) => paneVisibility.geometry(socket),
@@ -2094,10 +2096,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           pid,
           latest,
           active: () => serving() && active(),
-          bundle: attachBundleOf(
-            inputs.rendererEntry ?? bundle.path,
-            bundle.path,
-          ),
+          bundle: attachBundleOf(bundle.entry, bundle.path),
           home: host.home,
           searchPath: context.environment.PATH,
           launcher,

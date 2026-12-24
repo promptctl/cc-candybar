@@ -171,8 +171,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # [LAW:verifiable-goals] No build in this job, so a test outside the process
-  # tier that comes to need one fails here.
+  # [LAW:verifiable-goals] No build in this job, so a test that comes to need
+  # one fails here.
   test-worker:
     name: Test outside the process tier (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -203,6 +203,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The process tier runs source, so it needs no build.
   test-process:
     name: Test the process tier
     runs-on: ubuntu-latest
@@ -217,9 +218,6 @@ jobs:
         uses: ./.github/actions/node-setup
         with:
           cache: pnpm
-
-      - name: Build
-        run: pnpm run build
 
       - name: Test the process tier
         run: pnpm test:process

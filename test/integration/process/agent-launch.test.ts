@@ -12,9 +12,8 @@ import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
 import { logLines } from "../../../scripts/lib/daemon/log";
+import { sourceCommand } from "../../../scripts/lib/daemon/process";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import {
   STARTABLE_AGENTS,
@@ -43,18 +42,8 @@ const TMUX_SERVER = `ccblaunch${process.pid}`;
 const tmux = (...args: string[]) =>
   run("tmux", ["-L", TMUX_SERVER, ...args]).then((r) => r.stdout.trim());
 
-// The command from source, as the daemon's tier runs it: node with tsx's
-// loader over src/index.ts.
-const tsxLoader = pathToFileURL(
-  createRequire(path.join(process.cwd(), "package.json")).resolve("tsx"),
-).href;
-const launchCommand = [
-  process.execPath,
-  "--import",
-  tsxLoader,
-  path.join(process.cwd(), "src", "index.ts"),
-  "launch",
-];
+// The command from source, as the daemon's tier runs it.
+const launchCommand = sourceCommand("launch");
 
 // The variable naming the file a stub agent writes its environment to as it
 // starts, as JSON.
@@ -87,20 +76,15 @@ const panesOf = async (...scope: string[]): Promise<string[]> =>
   (await tmux("list-panes", ...scope, "-F", "#{pane_id}")).split("\n").sort();
 const windowOf = (paneId: string) => panesOf("-t", paneId);
 
-// A private tmux server's one session over an isolated daemon of the built
-// bundle, whose bar draws as a tmux pane beside each launched agent, shown
-// to a client.
+// A private tmux server's one session over an isolated daemon, whose bar
+// draws as a tmux pane beside each launched agent, shown to a client.
 async function proofSession(
   // What the clicked session's environment holds beside the proof's own.
   sessionExtra: Readonly<Record<string, string>> = {},
 ) {
   const root = testDir("ccb-launch-");
   const daemonEnv = prepareIsolatedDaemonEnv("ccb-launch-");
-  const { daemonAt } = await import("../../../scripts/lib/daemon/process");
-  await spawnDaemonWithEnv(
-    daemonEnv.env,
-    daemonAt(path.join(process.cwd(), "dist", "index.mjs")),
-  );
+  await spawnDaemonWithEnv(daemonEnv.env);
   // [LAW:nothing-unseen] Whatever wait fails, the failure says what the
   // daemon logged meanwhile.
   quotedInFailure("what the daemon logged", {

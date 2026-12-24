@@ -33,9 +33,9 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
     await spawnDaemonWithEnv(prepared.env);
   });
 
-  // The production wiring end to end: the REAL client (`dist/index.mjs`,
-  // the bundle `cc-candybar install` stages) reads the hook payload from
-  // stdin and relays it over the socket with ITS OWN environment — the
+  // The production wiring end to end: the REAL client, run from source in a
+  // process of its own, reads the hook payload from stdin and relays it over
+  // the socket with ITS OWN environment — the
   // daemon, spawned without CC_CANDYBAR_CONFIG, renders the file the
   // session's variable names.
   //

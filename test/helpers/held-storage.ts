@@ -21,12 +21,6 @@ export type HeldRead<V> =
     }
   | { readonly kind: "refused"; readonly reason: string };
 
-// One session's value as a holder put it (null drops it).
-export interface HeldPut<V> {
-  readonly session: SessionId;
-  readonly value: V | null;
-}
-
 // A per-session file in memory: what it reads as, every put, and every
 // session as it stood after each put, every flush.
 export function heldStorage<V>(
@@ -40,7 +34,9 @@ export function heldStorage<V>(
   const file = options.file ?? "/state/store.json";
   const held = new Map<SessionId, V>(read.kind === "ok" ? read.sessions : []);
   const dropped = read.kind === "ok" ? (read.dropped ?? []) : [];
-  const puts: Array<HeldPut<V>> = [];
+  // Each session's value as a holder put it (null drops it).
+  const puts: Array<{ readonly session: SessionId; readonly value: V | null }> =
+    [];
   const saves: Array<ReadonlyMap<SessionId, V>> = [];
   let flushes = 0;
   const landings = new Landings();

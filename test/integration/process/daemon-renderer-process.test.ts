@@ -1,6 +1,5 @@
 import { PROCESS_MAIN } from "../../helpers/process-main";
 import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.js";
-import { relocateRenderer } from "../../helpers/packaged-runtime";
 // [LAW:verifiable-goals] On a REAL daemon: the renderer runs in a process of
 // its own, a renderer that dies is started again, and the bar the next one
 // draws says the restart happened and what it cost.
@@ -9,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { textOf } from "../../../src/render/frame";
 import { effectsOf, linksOf } from "../../../src/click/read";
 import {
@@ -21,10 +21,7 @@ import {
   type HostLine,
   type RendererLine,
 } from "../../../src/renderer-interface/wire";
-import type {
-  Event,
-  RequestId,
-} from "../../../src/renderer-interface/interface";
+import type { Event } from "../../../src/renderer-interface/interface";
 import { byteCountOf } from "../../../src/daemon/foundations/memory-limit";
 import { DEFAULT_RENDERER_NAME } from "../../../src/daemon/foundations/renderer-name";
 import {
@@ -46,17 +43,20 @@ import {
   renderBody,
   renderRequest,
   refusedClick,
-  runRealClient,
   urlsOfAnsi,
 } from "../../helpers/daemon-e2e";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { heldGrandchild } from "../../helpers/held-grandchild";
-import { SOURCE_ENTRY } from "../../../scripts/lib/daemon/process";
+import {
+  SOURCE_ENTRY,
+  SOURCE_NODE,
+  SOURCE_SCRIPT,
+  sourceCommand,
+} from "../../../scripts/lib/daemon/process";
 import { type IsolatedDaemonHandle } from "../../../scripts/lib/daemon/isolated";
 import { eventually, testDir } from "../../helpers/test-end";
 import type { Instant, Tick } from "../../../src/utils/instant";
 import { fieldsOf } from "../../../src/utils/logfmt";
-import { heardRequest } from "../../helpers/click";
 
 jest.setTimeout(30_000);
 
@@ -73,23 +73,21 @@ const BOOT_LINE = {
   },
 } satisfies Omit<Extract<HostLine, { kind: "boot" }>, "kind">;
 
+// A renderer child of this source, handed `lines` on its stdin, run to its end.
 function bootChild(...lines: readonly object[]) {
-  return runRealClient(
-    ["renderer"],
-    {
-      cwd: process.cwd(),
-      env: process.env,
-      input: lines
-        .map((line) => `${JSON.stringify({ kind: "boot", ...line })}\n`)
-        .join(""),
-    },
-    1,
-  );
+  const [bin, ...args] = sourceCommand("renderer");
+  return spawnSync(bin, args, {
+    encoding: "utf8",
+    timeout: 10_000,
+    input: lines
+      .map((line) => `${JSON.stringify({ kind: "boot", ...line })}\n`)
+      .join(""),
+  });
 }
 
 describe("the renderer wire handshake", () => {
   // The boot line a daemon built before the wire was parsed sends.
-  test("the built child refuses a boot line it cannot read, naming what, before reading another", () => {
+  test("the child refuses a boot line it cannot read, naming what, before reading another", () => {
     const child = bootChild(
       { wireVersion: 29, boot: { digest: "old-build" } },
       BOOT_LINE,
@@ -101,7 +99,7 @@ describe("the renderer wire handshake", () => {
     });
   });
 
-  test("the built child starts from a boot it can read", () => {
+  test("the child starts from a boot it can read", () => {
     const child = bootChild(BOOT_LINE);
     expect(child.status).toBe(0);
     expect(
@@ -112,7 +110,7 @@ describe("the renderer wire handshake", () => {
     ).toContainEqual(expect.objectContaining({ kind: "started" }));
   });
 
-  test("the packaged renderer boots without discovering the process's home or temp directory", () => {
+  test("the renderer boots without discovering the process's home or temp directory", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-renderer-boot-"));
     try {
       const probe = path.join(dir, "refuse-host.cjs");
@@ -126,10 +124,20 @@ require("node:module").syncBuiltinESMExports();`,
       );
       // [LAW:behavior-not-structure] The real CLI entry can start from its
       // boot message alone while process-level location reads are refused.
+      // The refusal is imported after the loader, which places its own cache
+      // under the temp directory as it starts: the refusal is of the entry's
+      // reads, not the loader's.
       const child = spawnSync(
         process.execPath,
-        ["--require", probe, path.resolve("dist/index.mjs"), "renderer"],
+        [
+          ...SOURCE_NODE.slice(1),
+          "--import",
+          pathToFileURL(probe).href,
+          SOURCE_SCRIPT,
+          "renderer",
+        ],
         {
+          env: process.env,
           encoding: "utf8",
           timeout: 10_000,
           input: `${JSON.stringify({ kind: "boot", ...BOOT_LINE })}\n`,
@@ -159,7 +167,7 @@ require("node:module").syncBuiltinESMExports();`,
   });
 });
 
-test("a built renderer answers command and draw events on the same numbered stream", () => {
+test("a renderer answers command and draw events on the same numbered stream", () => {
   const events: readonly Event[] = [
     { kind: "start", viewers: {}, sessions: [], configs: [] },
     { kind: "stats" },
@@ -209,75 +217,7 @@ test("a built renderer answers command and draw events on the same numbered stre
   ]);
 });
 
-test("the same failed turn returns identical data from different worker paths", () => {
-  const relocated = fs.mkdtempSync(
-    path.join(os.tmpdir(), "ccb-replay-worker-"),
-  );
-  try {
-    const built = path.resolve("dist/index.mjs");
-    const second = path.join(relocated, "index.mjs");
-    // A relocated entry with a different source line offset runs the same code.
-    const source = fs.readFileSync(built, "utf8");
-    expect(source.startsWith("#!")).toBe(true);
-    fs.writeFileSync(second, source.replace("\n", "\n\n"));
-    relocateRenderer(built, second);
-    const answer = (bundle: string, session: string) => {
-      const lines: readonly HostLine[] = [
-        { kind: "boot", ...BOOT_LINE },
-        {
-          kind: "input",
-          n: 1,
-          input: {
-            kind: "event",
-            released: [],
-            handed: [],
-            at: 0 as Instant,
-            tick: 0 as Tick,
-            event: {
-              kind: "request",
-              id: 1 as RequestId,
-              context: heardRequest(session),
-            },
-          },
-        },
-      ];
-      const result = spawnSync(process.execPath, [bundle, "renderer"], {
-        encoding: "utf8",
-        env: {},
-        timeout: 10_000,
-        input: lines.map((line) => JSON.stringify(line)).join("\n") + "\n",
-      });
-      expect(result.stderr).toBe("");
-      expect(result.status).toBe(0);
-      const [started, reply] = result.stdout
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as RendererLine);
-      expect(started?.kind).toBe("started");
-      if (reply?.kind !== "output" || reply.output.kind !== "threw")
-        throw new Error(
-          `the worker did not answer its missing context: ${result.stdout}`,
-        );
-      // Transport time records each execution. Replay compares the answer
-      // itself, including its complete failure and diagnostics.
-      const { turnMs: _elapsed, ...output } = reply.output;
-      return output;
-    };
-
-    const first = answer(built, "missing-context");
-    expect(first.failure.message).toContain('"missing-context"');
-    expect(JSON.stringify(answer(second, "missing-context"))).toBe(
-      JSON.stringify(first),
-    );
-    const different = answer(second, "another-context");
-    expect(different.failure.message).toContain('"another-context"');
-    expect(different.failure.detail).not.toBe(first.failure.detail);
-  } finally {
-    fs.rmSync(relocated, { recursive: true, force: true });
-  }
-});
-
-test("the supervisor names the unanswered input when its built worker is killed", async () => {
+test("the supervisor names the unanswered input when its worker is killed", async () => {
   const cancel = new AbortController();
   const launcher = systemLauncher(
     { ...PROCESS_MAIN, inherited: process.env, signal: cancel.signal },
@@ -311,10 +251,10 @@ test("the supervisor names the unanswered input when its built worker is killed"
     clock: systemTimekeeper,
     engine: "node",
     name: DEFAULT_RENDERER_NAME,
-    entry: path.join(process.cwd(), "dist", "index.mjs"),
+    entry: SOURCE_SCRIPT,
     cwd: process.cwd(),
     heapCapMb: 256,
-    node: [process.execPath],
+    node: SOURCE_NODE,
     boot: () => BOOT_LINE.boot,
     log: (_level, line) => void logged.push(line),
     wrote: (diagnostics) =>

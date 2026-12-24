@@ -1,9 +1,7 @@
-import { relocateRenderer } from "../../helpers/packaged-runtime";
 import fs from "node:fs";
 import path from "node:path";
 import { rendererBootGate } from "../../helpers/renderer-boot-gate";
 import { decodeAnsi } from "@promptctl/rich-js";
-import { daemonArgs } from "../../../src/daemon/acquire";
 import {
   openFrameStream,
   type StreamEnd,
@@ -30,8 +28,6 @@ test(
 async function sharedStorageAcrossRestart() {
   const isolated = prepareIsolatedDaemonEnv("ccb-managed");
   const root = fs.realpathSync(testDir("ccb-managed-plugin-"));
-  const bundle = path.resolve("dist/index.mjs");
-  const namedBundle = path.join(root, "named-bundle.mjs");
   const entry = path.join(root, "worktree.mjs");
   const definition = path.join(root, "p", "plugin.json5");
   const folder = path.join(root, "p", "session");
@@ -116,17 +112,11 @@ async function sharedStorageAcrossRestart() {
       [sourceFile(primary)]: ["readFile"],
       [sourceFile(worktree)]: ["readFile"],
     });
-    fs.copyFileSync(bundle, namedBundle);
-    relocateRenderer(bundle, namedBundle);
     const gate = await rendererBootGate(
       entry,
-      namedBundle,
       path.join(isolated.stateDir, "gate"),
     );
-    const daemon = await spawnDaemonWithEnv(env, (inherited) => ({
-      bin: process.execPath,
-      args: daemonArgs(bundle, inherited),
-    }));
+    const daemon = await spawnDaemonWithEnv(env);
     const refreshed = (lines: readonly string[], session: string, trigger: "first" | "change") =>
       reads(lines, session).some(line => fieldOf(line, "by") === trigger && fieldOf(line, "outcome") === "ok");
     const requestSession = async (session: string) => {

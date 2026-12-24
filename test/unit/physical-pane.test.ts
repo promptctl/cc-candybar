@@ -31,7 +31,7 @@ const enabled = { lane: "pane" } as const;
 const off = { lane: null } as const;
 const host = {
   node: ["/test/node"],
-  bundle: "/test/bundle",
+  entry: "/test/bundle",
   socket: "/test/daemon",
 };
 const turn = () => new Promise<void>((r) => process.nextTick(r));

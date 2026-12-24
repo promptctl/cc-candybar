@@ -9,6 +9,10 @@ import {
 } from "../../../src/daemon/foundations/protocol";
 import { fixtureLauncher } from "../../helpers/host";
 import { productionBarPaneEdge } from "../../../src/daemon/lane-edge";
+import {
+  SOURCE_NODE,
+  SOURCE_SCRIPT,
+} from "../../../scripts/lib/daemon/process";
 import { tmuxEnvOf } from "../../../src/tmux-hint";
 import { ObservedChanges } from "../../../scripts/lib/observed-changes";
 import { tmuxCall } from "../../helpers/tmux-guard";
@@ -144,11 +148,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
     const edge = productionBarPaneEdge(fixtureLauncher({ inherited: env }), noTmuxReads);
     const opened = await edge.open(
       source,
-      {
-        node: [process.execPath],
-        bundle: path.resolve("dist/index.mjs"),
-        socket: pathName,
-      },
+      { node: SOURCE_NODE, entry: SOURCE_SCRIPT, socket: pathName },
       instance,
     );
     expect(opened.drawing).toBe(drawing);
@@ -195,7 +195,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           }, end),
         what,
       );
-    await waitFor(() => wire !== undefined, "packaged pane enrollment");
+    await waitFor(() => wire !== undefined, "the pane's enrollment");
     const frame = (
       output: string,
       shown = true,
@@ -269,7 +269,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         error: "setting disabled",
       }),
     );
-    const [status] = await testAnswer(ended, "the packaged pane to exit after SWITCHED_OFF");
+    const [status] = await testAnswer(ended, "the pane to exit after SWITCHED_OFF");
     expect(status).toBe(0);
     expect(enrollments).toBe(1);
   } finally {

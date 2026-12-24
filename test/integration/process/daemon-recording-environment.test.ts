@@ -2,8 +2,11 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import {
+  SOURCE_SCRIPT,
+  sourceCommand,
+} from "../../../scripts/lib/daemon/process";
 import { linksOf } from "../../../src/click/read";
-import { daemonArgs } from "../../../src/daemon/acquire";
 import { textOf } from "../../../src/render/frame";
 import { click, frameRequest, hookData } from "../../helpers/daemon-e2e";
 import {
@@ -12,8 +15,11 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
+// Each case starts a real daemon, its renderers and about ten CLI runs, every
+// one a cold start from source: CI takes past the suite's 30 s.
+jest.setTimeout(60_000);
+
 const exec = promisify(execFile);
-const BUNDLE = path.resolve("dist/index.mjs");
 const VARIABLE = "CCB_CAPTURE_TEST_INPUT";
 const ENV_VALUE = "prefix-TEST-ONLY-OUTPUT";
 const DERIVED = "TEST-ONLY-OUTPUT";
@@ -24,22 +30,21 @@ const ENVIRONMENT_REFUSAL =
 async function hostOf() {
   const isolated = prepareIsolatedDaemonEnv("ccb-record-env");
   const dir = testDir("ccb-record-env-");
-  await spawnDaemonWithEnv(isolated.env, (env) => ({
-    bin: process.execPath,
-    args: daemonArgs(BUNDLE, env),
-  }));
-  const command = (...args: string[]) =>
-    exec(process.execPath, [BUNDLE, ...args], {
+  await spawnDaemonWithEnv(isolated.env);
+  const command = (...args: string[]) => {
+    const [bin, ...argv] = sourceCommand(...args);
+    return exec(bin, argv, {
       cwd: dir,
       env: isolated.env,
       timeout: 10_000,
     });
+  };
   const draw = (name: string, file: string, env: Record<string, string>) =>
     frameRequest(isolated.sockPath, {
       cwd: dir,
       hookData: hookData(`capture-${name}`, dir),
       args: ["cc-candybar", "--config-only", file],
-      client: { kind: "node", bundle: BUNDLE, source: null },
+      client: { kind: "node", bundle: SOURCE_SCRIPT, source: null },
       env: { CC_CANDYBAR_NAME: name, ...env },
     });
   const open = async (name: string, label = name): Promise<string> => {

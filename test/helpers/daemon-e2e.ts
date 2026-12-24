@@ -1,9 +1,8 @@
 // [LAW:one-source-of-truth] The scaffolding every real-daemon end-to-end test
 // needs: drive a render over the socket, find an affordance in the rendered
-// bytes by WHAT IT DOES, dispatch it through the real click wire, and stop the
-// daemon. Each e2e file used to carry its own copy, which meant the documented
-// transient-retry contract below was restated once per file and could drift
-// from the daemon's actual timeout behaviour in any one of them.
+// bytes by WHAT IT DOES, dispatch it through the real click wire, run the real
+// client against a daemon, and stop the daemon. The real client's retry of a
+// placeholder answer is stated once, where it runs.
 //
 // [LAW:behavior-not-structure] `urlWriting` deliberately searches for the
 // affordance by the effect it carries rather than by position, glyph, or
@@ -48,6 +47,7 @@ import {
   type SessionRenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import { statusHook } from "../../scripts/lib/hook-data";
+import { sourceCommand } from "../../scripts/lib/daemon/process";
 import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
 import { eventually, untilTestEnds } from "./test-end";
 export { findUrl, urlsOfAnsi };
@@ -274,15 +274,12 @@ export function runRealClient(
 ): SpawnSyncReturns<string> {
   let run!: SpawnSyncReturns<string>;
   for (let i = 0; i < attempts; i++) {
-    run = spawnSync(
-      process.execPath,
-      [path.join(process.cwd(), "dist", "index.mjs"), ...args],
-      {
-        ...options,
-        encoding: "utf8",
-        timeout: 10_000,
-      },
-    );
+    const [bin, ...argv] = sourceCommand(...args);
+    run = spawnSync(bin, argv, {
+      ...options,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
     const placeholder =
       run.stdout.trim() === "" || run.stdout.includes(RENDER_TIMED_OUT);
     if (run.status !== 0 || !placeholder) break;

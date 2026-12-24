@@ -1,6 +1,6 @@
 import { PROCESS_MAIN } from "../../helpers/process-main";
 // [LAW:verifiable-goals] A host in this worker whose renderers run in real
-// processes of the built bundle: a renderer past the memory limit is recorded
+// processes of the source: a renderer past the memory limit is recorded
 // and ended alone, and started again, while the other keeps drawing; the stats
 // show one panel per renderer, alike whatever its name. What the platform
 // charges and reports of each process is the test's, so no process has to
@@ -35,6 +35,10 @@ import { plainEnvironment } from "../../../src/daemon/foundations/session-env";
 import { BYTES_PER_MB as MB } from "../../../src/daemon/foundations/memory-limit";
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import { hostOf } from "../../../scripts/lib/host";
+import {
+  SOURCE_NODE,
+  SOURCE_SCRIPT,
+} from "../../../scripts/lib/daemon/process";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import { eventually } from "../../helpers/test-end";
 import { hookData } from "../../helpers/daemon-e2e";
@@ -44,7 +48,6 @@ import { keyedEnvironment } from "../../../src/daemon/foundations/session-env";
 
 jest.setTimeout(60_000);
 
-const BUNDLE = path.resolve("dist/index.mjs");
 const WORKTREE = rendererNameOf("worktree");
 
 // A value's shape: its keys all the way down, and each leaf's type.
@@ -94,9 +97,10 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     memoryLimitBytes: limit,
     bundle: {
       digest: null,
-      path: BUNDLE,
-      node: [process.execPath],
-      targets: [BUNDLE],
+      path: SOURCE_SCRIPT,
+      node: SOURCE_NODE,
+      entry: SOURCE_SCRIPT,
+      targets: [SOURCE_SCRIPT],
     },
     renderer: processPort({ launcher, cwd: root, heapCapMb: 256 }),
     limits: ({ startedAtMs, exit, launcher: owned, log }) =>
@@ -138,7 +142,9 @@ test("a renderer past its memory limit is ended alone and started again, and eve
         named ? { ...process.env, CC_CANDYBAR_NAME: WORKTREE } : process.env,
       ),
     ),
-    ...(named && { client: { kind: "node", bundle: BUNDLE, source: null } }),
+    ...(named && {
+      client: { kind: "node", bundle: SOURCE_SCRIPT, source: null },
+    }),
   });
   const draw = (session: string, named: boolean): Promise<Frame> =>
     frameOf(daemon, request(session, named));

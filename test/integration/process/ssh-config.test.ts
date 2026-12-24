@@ -1,13 +1,12 @@
 // [LAW:verifiable-goals] `cc-candybar ssh-config` against a real daemon: the
 // stanza forwards the socket that daemon serves, to the name its key's links
-// carry, whatever shell the stanza was asked for from. The built bundle and a
-// daemon of its own, in an isolated environment.
+// carry, whatever shell the stanza was asked for from. The command and a
+// daemon of its own, both from source, in an isolated environment.
 
 import { execFile } from "node:child_process";
-import path from "node:path";
 import { promisify } from "node:util";
+import { sourceCommand } from "../../../scripts/lib/daemon/process";
 import { linkKeyId } from "../../../src/click/link-signer";
-import { daemonArgs } from "../../../src/daemon/acquire";
 import { linkKeyFile, linkKeyFromFile } from "../../../src/daemon/link-key";
 import {
   prepareIsolatedDaemonEnv,
@@ -15,21 +14,17 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 
 const exec = promisify(execFile);
-const BUNDLE = path.resolve("dist/index.mjs");
+const [NODE, ...SSH_CONFIG] = sourceCommand("ssh-config", "devbox");
 
 jest.setTimeout(30_000);
 
 test("the stanza names the daemon's own socket and the id its key's links carry", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-ssh-config");
-  await spawnDaemonWithEnv(isolated.env, (env) => ({
-    bin: process.execPath,
-    args: daemonArgs(BUNDLE, env),
-  }));
-  const { stdout } = await exec(
-    process.execPath,
-    [BUNDLE, "ssh-config", "devbox"],
-    { env: isolated.env, timeout: 10_000 },
-  );
+  await spawnDaemonWithEnv(isolated.env);
+  const { stdout } = await exec(NODE, SSH_CONFIG, {
+    env: isolated.env,
+    timeout: 10_000,
+  });
   // The daemon made its key when asked for the id.
   const key = linkKeyFromFile(linkKeyFile(isolated.stateDir))();
   if (key.kind !== "ok") throw new Error(key.reason);
@@ -42,7 +37,7 @@ test("the stanza names the daemon's own socket and the id its key's links carry"
 test("with no daemon to ask, it says so and prints no stanza", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-ssh-config-none");
   await expect(
-    exec(process.execPath, [BUNDLE, "ssh-config", "devbox"], {
+    exec(NODE, SSH_CONFIG, {
       env: isolated.env,
       timeout: 10_000,
     }),

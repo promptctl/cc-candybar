@@ -17,10 +17,11 @@ import { jestTmpDir } from "./helpers/jest-tmp";
 // is never touched.
 process.env[PARENT_PID_ENV] = String(process.pid);
 
-// [LAW:single-enforcer] The one place the test suite stamps the package
-// version (scripts/lib/version-stamp.cjs): this worker's own sandbox global, and —
-// through NODE_OPTIONS, inherited by every daemon a test spawns — each child's
-// too. Without it src/version.ts refuses to load.
+// The package version stamp (scripts/lib/version-stamp.cjs) for this worker's
+// own sandbox global, and, through NODE_OPTIONS, for every child a test starts
+// some other way than the source entry run (an inline script, the tsx CLI),
+// which carries the stamp on its own command line. Without it src/version.ts
+// refuses to load.
 const stamp = createRequire(__filename)("../scripts/lib/version-stamp.cjs") as {
   withStamp(nodeOptions: string | undefined): string;
 };
