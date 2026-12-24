@@ -41,6 +41,8 @@ export class Grips {
     private readonly solver: World,
     private readonly body: RigidBody,
     private readonly origin: RigidBody,
+    /** Requests the first step for the held body. */
+    private readonly wake: () => void,
     saved?: readonly SavedGrip[],
   ) {
     if (saved)
@@ -69,51 +71,6 @@ export class Grips {
   get held() {
     for (const point of this.points.values()) if (point.joint) return true;
     return false;
-  }
-
-  // [LAW:one-source-of-truth] A joint doesn't appear in userForce().
-  // Bound travel with the same spring constants that drive the solver,
-  // including the acceleration at a corner due to the grip's torque.
-  acceleration(radius: number) {
-    let ax = 0,
-      ay = 0,
-      turn = 0;
-    const { body } = this;
-    for (const {
-      joint,
-      local: [x, y],
-    } of this.points.values()) {
-      if (!joint) continue;
-      const origin = body.translation(),
-        angle = body.rotation();
-      const c = Math.cos(angle),
-        s = Math.sin(angle);
-      const anchor = {
-        x: origin.x + c * x - s * y,
-        y: origin.y + s * x + c * y,
-      };
-      const target = joint.anchor2();
-      const v = body.velocityAtPoint(anchor);
-      const dx = target.x - anchor.x,
-        dy = target.y - anchor.y;
-      const length = Math.hypot(dx, dy);
-      if (!length) continue;
-      const gain =
-        frequency ** 2 +
-        (damping * Math.abs(dx * v.x + dy * v.y)) / (length * length);
-      // A pull along a face cannot close a gap perpendicular to it.
-      ax += Math.abs(dx) * gain;
-      ay += Math.abs(dy) * gain;
-      const centre = body.worldCom();
-      turn +=
-        Math.abs((anchor.x - centre.x) * dy - (anchor.y - centre.y) * dx) *
-        gain;
-    }
-    return {
-      ax,
-      ay,
-      turn: turn && (turn * radius * body.mass()) / body.principalInertia(),
-    };
   }
 
   private spring([x, y]: Vec, target: Vector) {
@@ -155,7 +112,7 @@ export class Grips {
     point: Point,
     change: (now: number) => void,
   ): Grip {
-    const { points, body } = this;
+    const { points } = this;
     // [LAW:no-ambient-temporal-coupling] A late event names only its own
     // point, even if the same material has since been reclaimed and picked.
     return {
@@ -173,7 +130,7 @@ export class Grips {
         change(now);
         if (point.joint) point.joint.setAnchor2(target);
         else point.joint = this.spring(point.local, target);
-        body.wakeUp();
+        this.wake();
         return true;
       },
       release: (now) => {
@@ -189,7 +146,7 @@ export class Grips {
     if (!point.joint) return false;
     this.solver.removeImpulseJoint(point.joint, false);
     // Rapier's deferred joint wake would leave the frame scheduler idle.
-    this.body.wakeUp();
+    this.wake();
     return true;
   }
 

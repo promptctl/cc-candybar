@@ -1,8 +1,10 @@
 import {
   ColliderDesc,
+  JointData,
   RigidBodyDesc,
   RigidBodyType,
   World as Solver,
+  type ImpulseJoint,
   type RigidBody,
   type Vector,
 } from "@dimforge/rapier2d-compat";
@@ -28,7 +30,18 @@ import {
 } from "./geometry.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { redistribute } from "./matter.js";
-import { RuleConflict, type Claims, type Drive } from "./rules.js";
+import {
+  RuleConflict,
+  sameMaterial,
+  sameSettings,
+  sameSurface,
+  type Anchor,
+  type Claims,
+  type Connections,
+  type Drive,
+  type Owner,
+  type Spring,
+} from "./rules.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
 import { PhysicalTime, units, unitsPerSecond } from "./time.js";
 import {
@@ -48,6 +61,10 @@ const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
 const tick = unitsPerSecond / 120;
 const tickPrecision = 1e-12;
+// Bound the number of dated impacts in a continuous interval. A cascade
+// of touching fragments can keep presenting more almost-zero flight times.
+// Rapier resolves any remaining contacts together in the final solve.
+const maxImpactSplits = 4;
 // [LAW:no-ambient-temporal-coupling] Admit at most twelve full ticks after a stalled
 // display. Expose the gap separately from simulated time.
 const displayLimit = 12 * tick;
@@ -132,6 +149,7 @@ class Portion {
   radius = 0;
   private solid?: Solid;
   private pin?: Pin;
+  readonly links = new Set<Tie>();
   constructor(
     private readonly solver: Solver,
     origin: RigidBody,
@@ -155,6 +173,7 @@ class Portion {
       solver,
       this.body,
       origin,
+      () => this.wake(),
       "handle" in initial ? initial.grips : undefined,
     );
     if ("handle" in initial) {
@@ -281,6 +300,7 @@ class Portion {
 
   retire() {
     this.grips.clear();
+    for (const link of this.links) link.detach();
     this.solid?.remove();
     this.solver.removeRigidBody(this.body);
   }
@@ -351,7 +371,7 @@ class Portion {
       body.setLinvel({ x: velocity[0], y: velocity[1] }, false);
       body.setAngvel(spin, false);
       this.grips.refit((at) => this.anchor(at, bounds.sizePx));
-      body.wakeUp();
+      this.wake();
       this.solid?.wakeNeighbors();
     }
     return balance;
@@ -379,10 +399,13 @@ class Portion {
     this.target(bounds);
     if (this.pin && drive?.kind === "hold")
       this.movePin(drive.speed, now, this.displacement(prior, bounds));
-    else if (this.dynamic) this.body.wakeUp();
+    else if (this.dynamic) this.wake();
     else {
       this.solid?.wakeNeighbors();
       this.seat();
+      // [LAW:one-source-of-truth] Moving a fixed anchor changes the load of
+      // every connection on it, though the joint and its points are reused.
+      this.wakeJoined();
     }
   }
 
@@ -406,7 +429,8 @@ class Portion {
     }
     const travel = { departs: now, arrives, remaining, speed };
     this.pin = { goal: to, travel };
-    this.body.setLinvel(prescribed(travel), true);
+    this.body.setLinvel(prescribed(travel), false);
+    this.wakeJoined();
   }
 
   /** The instant on the physical timeline when the current trip ends. */
@@ -435,12 +459,12 @@ class Portion {
       this.grips.clear();
       const { x, y } = body.translation();
       this.pin = { goal: { x, y }, travel: undefined };
-      body.setBodyType(RigidBodyType.KinematicVelocityBased, true);
-      body.setAngvel(0, true);
-      body.setLinvel({ x: 0, y: 0 }, true);
+      body.setBodyType(RigidBodyType.KinematicVelocityBased, false);
+      body.setAngvel(0, false);
+      body.setLinvel({ x: 0, y: 0 }, false);
     } else if (!this.dynamic) {
       this.pin = undefined;
-      body.setBodyType(RigidBodyType.Dynamic, true);
+      body.setBodyType(RigidBodyType.Dynamic, false);
       body.recomputeMassPropertiesFromColliders();
     }
     // A layout support carries the weight even on the first step after
@@ -448,23 +472,36 @@ class Portion {
     body.setGravityScale(enabled ? 0 : 1, false);
     body.setLinearDamping(enabled ? damping : 0);
     body.setAngularDamping(enabled ? damping : 0);
-    body.wakeUp();
+    this.wakeJoined();
     this.load(drive);
   }
 
-  // [LAW:locality-or-seam] Every joint on this body adds its bound here.
-  jointAcceleration() {
-    return this.grips.acceleration(this.radius);
+  /** A joint bears this body, so it may rest wherever its loads balance. */
+  get held() {
+    return this.grips.held || this.links.size > 0;
   }
 
-  /** A joint bears this body, so it may rest wherever its loads balance. */
-  private get held() {
-    return this.grips.held;
+  join(other: Portion, data: JointData) {
+    return this.solver.createImpulseJoint(data, this.body, other.body, false);
+  }
+
+  // Rapier wakes the rest of a dynamic island in the solve. The host
+  // only needs an awake endpoint to schedule that first step.
+  wake() {
+    if (this.dynamic) this.body.wakeUp();
+  }
+
+  // This body's own motion changed: a pin departed, a fixed anchor moved or
+  // a drive changed. That changes the load of every connection on it.
+  private wakeJoined() {
+    this.body.wakeUp();
+    for (const link of this.links) link.other(this).wake();
   }
 
   push([x, y]: Impulse, totalMass: number) {
     const share = this.mass / totalMass;
-    this.body.applyImpulse({ x: x * share, y: y * share }, true);
+    this.body.applyImpulse({ x: x * share, y: y * share }, false);
+    this.wake();
   }
 
   covers(uv: Vec) {
@@ -481,8 +518,9 @@ class Portion {
     body.applyImpulseAtPoint(
       { x: jx, y: jy },
       { x: x + dx * c - dy * s, y: y + dx * s + dy * c },
-      true,
+      false,
     );
+    this.wake();
   }
 
   /** Forces, impulses, springs and grips move this material. */
@@ -561,6 +599,142 @@ class Portion {
   }
 }
 
+/** A connection as one of its bodies sees it. */
+interface Tie {
+  /** The body at the connection's other end. */
+  other(portion: Portion): Portion;
+  /** A changed attachment changes the load on every body it joins. */
+  wake(): void;
+  detach(): void;
+}
+
+interface End<K> {
+  readonly key: K;
+  readonly portion: Portion;
+  readonly local: Vec;
+}
+type Ends<K> = readonly [End<K>, End<K>];
+
+// [LAW:types-are-the-program] Where one declared end of a connection lies.
+// Unmeasured, coasting and expired material awaits. Measured material with
+// nothing under the point misses it. Only an attached end can bear a joint.
+type Reach<K> =
+  | {
+      readonly kind: "attached";
+      readonly end: End<K>;
+    }
+  | { readonly kind: "awaiting" | "missing" };
+
+interface Planned<K> {
+  readonly owner: Owner;
+  readonly pair: string;
+  readonly spring: Spring<K>;
+  readonly reach: readonly [Reach<K>, Reach<K>];
+}
+
+interface SavedLink<K> {
+  readonly owner: Owner;
+  readonly pair: string;
+  readonly handle: number;
+  readonly spring: Spring<K>;
+  readonly ends: ReadonlyArray<{
+    key: K;
+    portion: number;
+    local: Vec;
+  }>;
+}
+
+// [LAW:types-are-the-program] A connection's joint exists exactly while its
+// rule is installed and its ends lie on two attached pieces. Rapier owns the
+// joint; each body sums it into its own loads.
+class Link<K> implements Tie {
+  constructor(
+    private readonly solver: Solver,
+    readonly spring: Spring<K>,
+    readonly ends: Ends<K>,
+    private readonly joint: ImpulseJoint,
+  ) {
+    for (const { portion } of ends) portion.links.add(this);
+  }
+
+  // Rapier's deferred joint wake would leave the frame scheduler idle. Each
+  // end wakes after the change, so a removal wakes both sides it parted.
+  wake() {
+    for (const { portion } of this.ends) portion.wake();
+  }
+
+  static join<K>(solver: Solver, spring: Spring<K>, ends: Ends<K>) {
+    const [a, b] = ends;
+    const { stiffness, damping, length } = spring;
+    const at = ([x, y]: Vec) => ({ x, y });
+    const data = JointData.spring(
+      length,
+      stiffness,
+      damping,
+      at(a.local),
+      at(b.local),
+    );
+    const link = new Link(
+      solver,
+      spring,
+      ends,
+      a.portion.join(b.portion, data),
+    );
+    link.wake();
+    return link;
+  }
+
+  /** Whether the joint is still in the solver, so it can still act. */
+  get attached() {
+    return this.ends[0].portion.links.has(this);
+  }
+
+  // [LAW:one-source-of-truth] A joint is reusable when it still joins the
+  // same points of the same pieces and its settings are equal. Rapier cannot
+  // retune a spring joint, so other settings need a new one.
+  reusable(spring: Spring<K>, ends: Ends<K>) {
+    return (
+      this.attached &&
+      sameSettings(this.spring, spring) &&
+      ends.every(({ portion, local }, i) => {
+        const mine = this.ends[i]!;
+        return (
+          mine.portion === portion &&
+          mine.local[0] === local[0] &&
+          mine.local[1] === local[1]
+        );
+      })
+    );
+  }
+
+  other(portion: Portion) {
+    const [a, b] = this.ends;
+    return (a.portion === portion ? b : a).portion;
+  }
+
+  // Retiring either body ends the joint before Rapier would drop it.
+  detach() {
+    if (!this.ends[0].portion.links.delete(this)) return;
+    this.ends[1].portion.links.delete(this);
+    this.solver.removeImpulseJoint(this.joint, false);
+    this.wake();
+  }
+
+  capture(owner: Owner, pair: string): SavedLink<K> {
+    return {
+      owner,
+      pair,
+      handle: this.joint.handle,
+      spring: this.spring,
+      ends: this.ends.map(({ key, portion, local }) => ({
+        key,
+        portion: portion.interval[0],
+        local,
+      })),
+    };
+  }
+}
+
 // [LAW:types-are-the-program] A key can precede its first measurement.
 // Only measured material can coast. Only the coasting state has a deadline.
 interface Material<S extends Bounds, P = Portion> {
@@ -605,7 +779,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     solids: new Map(),
     grabs: new Set(),
     materials: new Map(),
+    connections: new Map(),
   };
+  private links = new Map<Owner, Map<string, Link<K>>>();
   private pauses = 0;
 
   constructor(saved?: {
@@ -644,7 +820,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       pending: this.solids.contacts.capture(),
       exchanges: this.exchanges.slice(),
     };
-    const { drives, grabs, materials, solids } = this.claims;
+    const links = Array.from(this.links, ([owner, owned]) =>
+      Array.from(owned, ([pair, link]) => link.capture(owner, pair)),
+    ).flat();
+    const { drives, grabs, materials, solids, connections } = this.claims;
     const {
       date,
       processed,
@@ -659,7 +838,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
-          next.claims = { drives, grabs, materials, solids };
+          next.claims = { drives, grabs, materials, solids, connections };
           // [LAW:no-ambient-temporal-coupling] An edit keeps the live clock.
           // A restore anchors it at the saved instant. Both still owe the
           // solver the interval since its last display or input.
@@ -672,6 +851,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.omitted = omitted;
           next.pauses = pauses;
           for (const [key, entry] of entries) next.reconnect(key, entry);
+          for (const link of links) next.relink(link);
           return next;
         } catch (error) {
           next.dispose();
@@ -707,14 +887,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         continue;
       // [LAW:one-source-of-truth] Material belongs to the admitted support
       // through refits and reclaim. A rule cannot silently recut it.
-      const { cuts, density } = entry.properties;
       const proposal = next.materials.get(key);
-      if (
-        proposal &&
-        (proposal.density !== density ||
-          proposal.cuts.length !== cuts.length ||
-          proposal.cuts.some((cut, i) => cut !== cuts[i]))
-      ) {
+      if (proposal && !sameMaterial(proposal, entry.properties)) {
         throw new RuleConflict(
           String(key),
           `Cannot redefine live material on ${key}`,
@@ -740,22 +914,122 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       const surface = next.solids.get(key),
         prior = this.claims.solids.get(key);
-      if (
-        entry.status === "fitted" &&
-        (surface?.friction !== prior?.friction ||
-          surface?.restitution !== prior?.restitution)
-      )
+      if (entry.status === "fitted" && !sameSurface(surface, prior))
         changed.push(() =>
           entry.portions.forEach((p) =>
             p.expose(this.solids, key, entry.sheet, surface),
           ),
         );
     }
+    // [LAW:no-ambient-temporal-coupling] Resolve every connection before
+    // any physical effect. A refused change keeps its grips, time and joints.
+    const plan = this.plan(next.connections);
+    for (const { owner, pair, spring, reach } of plan)
+      for (const [i, end] of reach.entries())
+        if (
+          end.kind === "missing" &&
+          !this.claims.connections.get(owner)?.has(pair)
+        ) {
+          const { key } = spring.ends[i]!;
+          throw new RuleConflict(
+            String(key),
+            `A connection point misses the material of ${key}`,
+          );
+        }
+    const joints = this.joints(plan);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
-    if (changed.length && !released) this.change(now);
+    // [LAW:no-ambient-temporal-coupling] A connection is a physical input:
+    // the old joints act up to this instant, as a changed drive does.
+    const physical = changed.length > 0 || this.relinks(joints);
+    if (physical && !released) this.change(now);
     for (const apply of changed) apply();
     this.claims = next;
-    return released || driveChanged || (changed.length > 0 && this.moving);
+    this.connect(joints);
+    return released || driveChanged || (physical && this.moving);
+  }
+
+  // [LAW:parse-dont-validate] A connection point on attached material must
+  // land on it, as a strike must. Unmeasured or coasting material answers
+  // no end, which suspends the connection until it returns.
+  private endpoint({ key, at }: Anchor<K>): Reach<K> {
+    const entry = this.entries.get(key);
+    if (entry?.status !== "fitted" && entry?.status !== "clipped")
+      return { kind: "awaiting" };
+    // A later piece has greater depth when two faces share a cut edge.
+    const portion = entry.portions.findLast((p) => p.covers(at));
+    if (!portion) return { kind: "missing" };
+    const local = portion.local(at, entry.sheet.sizePx);
+    return {
+      kind: "attached",
+      end: { key, portion, local },
+    };
+  }
+
+  private plan(connections: Connections<K>): Array<Planned<K>> {
+    return Array.from(connections, ([owner, owned]) =>
+      Array.from(owned, ([pair, spring]) => {
+        const [a, b] = spring.ends;
+        const reach = [this.endpoint(a), this.endpoint(b)] as const;
+        return { owner, pair, spring, reach };
+      }),
+    ).flat();
+  }
+
+  // [LAW:dataflow-not-control-flow] The joints follow from the installed
+  // connections and the attached material, whatever changed either. Both
+  // ends on one rigid piece exert only internal force, so need no joint.
+  private joints(plan: ReadonlyArray<Planned<K>>) {
+    const joints: Array<Planned<K> & { ends: Ends<K> }> = [];
+    for (const entry of plan) {
+      const [a, b] = entry.reach;
+      if (a.kind !== "attached" || b.kind !== "attached") continue;
+      if (a.end.portion !== b.end.portion)
+        joints.push({ ...entry, ends: [a.end, b.end] });
+    }
+    return joints;
+  }
+
+  private relinks(joints: ReturnType<typeof this.joints>) {
+    let kept = 0;
+    for (const { owner, pair, spring, ends } of joints) {
+      if (!this.links.get(owner)?.get(pair)?.reusable(spring, ends))
+        return true;
+      kept++;
+    }
+    let live = 0;
+    for (const owned of this.links.values())
+      for (const link of owned.values()) if (link.attached) live++;
+    return live !== kept;
+  }
+
+  private connect(joints = this.joints(this.plan(this.claims.connections))) {
+    const next = new Map<Owner, Map<string, Link<K>>>();
+    for (const { owner, pair, spring, ends } of joints) {
+      const prior = this.links.get(owner)?.get(pair);
+      const link = prior?.reusable(spring, ends)
+        ? prior
+        : Link.join(this.solver, spring, ends);
+      next.set(owner, (next.get(owner) ?? new Map()).set(pair, link));
+    }
+    for (const [owner, owned] of this.links)
+      for (const [pair, link] of owned)
+        if (next.get(owner)?.get(pair) !== link) link.detach();
+    this.links = next;
+  }
+
+  private relink({ owner, pair, handle, spring, ends }: SavedLink<K>) {
+    const [a, b] = ends.map(({ key, portion, local }) => {
+      const entry = this.entries.get(key);
+      const found =
+        entry?.status === "fitted" || entry?.status === "clipped"
+          ? entry.portions.find((p) => p.interval[0] === portion)
+          : undefined;
+      if (!found) throw new MotionError(`A saved connection lost ${key}`);
+      return { key, portion: found, local };
+    });
+    const joint = this.solver.getImpulseJoint(handle);
+    const link = new Link(this.solver, spring, [a!, b!], joint);
+    this.links.set(owner, (this.links.get(owner) ?? new Map()).set(pair, link));
   }
 
   private grabbable(key: K, portion: number) {
@@ -906,9 +1180,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private integrate(start: number, interval: number) {
     let remaining = interval / unitsPerSecond;
     let time = start / unitsPerSecond;
+    let splits = 0;
     while (remaining > tickPrecision) {
       this.driven((body, drive) => body.load(drive));
-      const elapsed = this.solids.step(time, remaining);
+      const elapsed = this.solids.step(
+        time,
+        remaining,
+        splits++ < maxImpactSplits,
+      );
       time += elapsed;
       remaining -= elapsed;
       this.driven((body, drive) => {
@@ -936,6 +1215,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
     this.entries.clear();
+    this.links.clear();
     this.remainder = 0;
     this.untilTick = tick;
   }
@@ -1121,6 +1401,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const pending = this.exchanges.length;
     try {
       for (const change of changes) change();
+      // [LAW:types-are-the-program] A valid refit can take the material from
+      // under an installed point. That connection alone suspends, as an end
+      // awaiting its fit does, and acts again once its support returns.
+      this.connect();
     } catch (error) {
       this.exchanges.length = pending;
       throw error;

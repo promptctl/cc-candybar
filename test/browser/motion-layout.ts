@@ -842,6 +842,100 @@ async function checkpointCollision(device: Device) {
   root.remove();
 }
 
+function connectionHistory(device: Device) {
+  const settings = { stiffness: 1, damping: 0.05, length: 0.03 };
+  const left = api.spring({ key: "left", at: point(0.5, 0.5) }, { key: "vane", at: point(0.1, 0.5) }, settings);
+  const right = api.spring({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.9, 0.5) }, settings);
+  const strip = [job("left", "L"), job("vane", "Vane"), job("right", "R")];
+  function mount() {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    world.use(api.hold("left"), api.hold("right"), api.free("vane"));
+    const groups = [world.use(), world.use()] as const;
+    draw(strip);
+    return { root, world, clock, draw, groups };
+  }
+  const both = mount(), alone = mount();
+  for (const w of [both, alone]) w.world.commit(api.replace(w.groups[1], right));
+  const history = both.world.record({ limit: 2 });
+  both.world.commit(api.replace(both.groups[0], left));
+  for (const w of [both, alone]) w.clock.turn(80);
+  const pieces = (world: World<string>) => JSON.stringify(frame(world).pieces);
+  const loaded = pieces(both.world);
+  check(part(both.world, "vane").spin !== part(alone.world, "vane").spin, "The two connections acted alike");
+  history.undo();
+  both.clock.turn(80);
+  check(pieces(both.world) === pieces(alone.world), "Undoing the last connection disturbed the other");
+  history.redo();
+  both.clock.turn(0);
+  check(pieces(both.world) === loaded, "Redo lost the two springs' load");
+  const saved = both.world.checkpoint(), branch = saved.fork();
+  const ahead = branch.advance(0.1);
+  branch.dispose();
+  check(pieces(both.world) === loaded, "A fork moved the live springs");
+  both.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
+  both.world.commit(api.replace(both.groups[0]));
+  both.clock.turn(50);
+  check(pieces(both.world) !== loaded, "Cutting the spring changed nothing");
+  both.world.restore(saved);
+  both.clock.turn(100);
+  check(pieces(both.world) === JSON.stringify(ahead.pieces), "Restored spring loads diverged from the fork");
+  saved.dispose();
+  history.dispose();
+  for (const { world, root } of [both, alone]) {
+    world.dispose();
+    root.remove();
+  }
+}
+
+function rollbackSettings(device: Device) {
+  for (const route of ["commit", "select", "reading"]) {
+    const root = host(), { world, clock, draw } = row(device, root);
+    world.use(api.hold("hook"), api.free("tag"));
+    const stiffness = signal(1);
+    const hang = (k: number | typeof stiffness) =>
+      api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "tag", at: point(0.5, 0.5) },
+        { stiffness: k, damping: 0.05, length: 0.03 });
+    const owner = route === "commit" ? world.use(hang(1)) : undefined;
+    if (route === "select") world.select(stiffness, k => [hang(k)]);
+    if (route === "reading") world.use(hang(stiffness));
+    draw([job("hook", "Hook"), job("tag", "Tag")]);
+    const original = part(world, "tag");
+    const history = world.record({ limit: 2 });
+    world.commit(api.transfer("tag", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.002 } }));
+    clock.turn(50);
+    if (owner) world.commit(api.replace(owner, hang(2)));
+    else stiffness.set(2);
+    clock.turn(25);
+    const loaded = frame(world);
+    if (owner) {
+      history.undo();
+    } else {
+      // An application reading is external to a physical commit.
+      try {
+        history.undo();
+        throw Error(route + " silently restored an obsolete stiffness");
+      } catch (error) {
+        if (!(error instanceof api.MotionError)) throw error;
+      }
+      check(frame(world) === loaded && history.canUndo && !history.canRedo,
+        route + " refused rewind changed the world or consumed the entry");
+      stiffness.set(1);
+    }
+    history.undo();
+    clock.turn(0);
+    check(part(world, "tag").mass === original.mass, route + " lost the original material");
+    history.redo();
+    if (owner) history.redo();
+    clock.turn(0);
+    check(JSON.stringify(frame(world).pieces) === JSON.stringify(loaded.pieces),
+      route + " failed to restore the replacement's motion");
+    history.dispose();
+    world.dispose();
+    root.remove();
+  }
+}
+
 async function bindingChanges(device: Device) {
   const root = host();
   root.className = "release";
@@ -1208,7 +1302,76 @@ async function cutEdge(device: Device) {
   }
 }
 
+// [LAW:behavior-not-structure] A solid rectangle is solid at every size. A
+// spring to a point beside the diagonal its two faces share attaches, and a
+// resize keeps it attached. A four-cell vane 56 px wide once had that point
+// between its faces: the spring was refused, and a 55 to 56 px resize let
+// the vane fall free.
+function solidVane(device: Device) {
+  function hung(cellWidth: number) {
+    const root = host(128, 32);
+    const clock = handClock(0);
+    const commits = signal<RichCommit<"hook" | "vane">>({ state: "pending" });
+    const world = motion(rich(root, commits, clock.clock), device, (w) => w.use(api.hold("hook"), api.free("vane")));
+    let revision = 0;
+    const draw = (width: number) =>
+      commits.set({
+        state: "ready",
+        revision: ++revision,
+        selection: "vane",
+        fit: FlexStrip.fit(
+          [
+            { key: "hook" as const, content: new RichText("H", { end: "", style: "#ffffff on #c62333" }) },
+            { key: "vane" as const, content: new RichText("VANE", { end: "", style: "#ffffff on #1546c6" }) },
+          ],
+          { maxWidth: 10, colorSystem: ColorDepth.TRUECOLOR },
+        ),
+        geometry: { originPx: [0, 0], cellPx: [width, 22] },
+        action: () => ({ generation: 1, activate() {} }),
+      });
+    draw(cellWidth);
+    clock.turn(0);
+    const spring = world.use(api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "vane", at: point(0.3, 0.3) }, { stiffness: 10, damping: 0.05, length: 0.001 }));
+    return { world, root, clock, draw, spring };
+  }
+  type Vane = ReturnType<typeof hung>;
+  // A display turn admits at most 100 ms of simulation, so the time a fall
+  // took is read from the frames. Over it, free fall from rest drops the
+  // vane g t² / 2, and a spring that holds it lets it swing a small part.
+  const fall = ({ world, clock }: Vane) => {
+    const start = frame(world).simulatedSeconds, from = part(world, "vane").centre[1];
+    for (let turn = 0; turn < 3; turn++) clock.turn(100);
+    const seconds = frame(world).simulatedSeconds - start;
+    return { seconds, drop: part(world, "vane").centre[1] - from, free: (9.81 * seconds ** 2) / 2 };
+  };
+  const close = (...vanes: Vane[]) => vanes.forEach(({ world, root }) => (world.dispose(), root.remove()));
+  for (const cellWidth of [13.75, 14, 14.25]) {
+    const vane = hung(cellWidth);
+    const { drop, free } = fall(vane);
+    check(drop < free / 4, "A spring at (0.3, 0.3) on a " + 4 * cellWidth + " px vane did not hold it (dropped " + drop + " of " + free + " m)");
+    close(vane);
+  }
+  // Two vanes move alike up to a 55 to 56 px resize, and one loses its
+  // spring just before it. Over the same simulated time after, the loose one
+  // falls freely, so the one still hanging has held its spring.
+  const intact = hung(13.75), loose = hung(13.75);
+  for (const vane of [intact, loose]) fall(vane);
+  check(JSON.stringify(frame(intact.world).pieces) === JSON.stringify(frame(loose.world).pieces), "The two vanes moved apart before the resize");
+  loose.spring();
+  for (const vane of [intact, loose]) {
+    vane.draw(14);
+    vane.clock.turn(0);
+  }
+  const [held, fell] = [intact, loose].map(fall);
+  check(held!.seconds === fell!.seconds && frame(intact.world).simulatedSeconds === frame(loose.world).simulatedSeconds,
+    "The two vanes simulated different times");
+  check(fell!.drop > (3 * fell!.free) / 4, "The vane released before the resize did not fall free (dropped " + fell!.drop + " of " + fell!.free + " m)");
+  check(held!.drop < held!.free / 4, "Resizing the vane from 55 to 56 px released its spring (dropped " + held!.drop + " of " + held!.free + " m)");
+  close(intact, loose);
+}
+
 export async function layouts(device: Device) {
+  solidVane(device);
   await cutEdge(device);
   hiddenDeadline(device);
   await joined(device);
@@ -1220,6 +1383,8 @@ export async function layouts(device: Device) {
   await packedRow(device);
   recordedCollision(device);
   await checkpointCollision(device);
+  connectionHistory(device);
+  rollbackSettings(device);
   await bindingChanges(device);
   await reflow(device);
 }

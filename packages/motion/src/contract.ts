@@ -102,6 +102,8 @@ export interface Contact<K> {
   readonly b: ContactEndpoint<K>;
   /** Midpoint of the two witnesses in world metres at the start of the solve. */
   readonly point: Vec;
+  /** Signed gap between the witnesses in metres. Positive for a predictive impulse. */
+  readonly separation: number;
   /** Start of the solve in simulation seconds. */
   readonly time: number;
   /** Length of the solved interval in seconds. */

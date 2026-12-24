@@ -4,10 +4,13 @@ import { connect, type Stream } from "./events.js";
 import {
   admit,
   pin,
+  requirePoint,
   sheet,
   speed,
+  spring as springSettings,
   surface,
   type ContactProperties,
+  type ControlPoint,
   type Impulse,
   type MaterialProperties,
   type Setting,
@@ -23,27 +26,117 @@ export type Drive =
   | { readonly kind: "follow" | "free" }
   | { readonly kind: "hold"; readonly speed: Speed };
 
-type Choice =
+/** A point on a control's material, in fractions of its sheet. */
+export interface Anchor<K> {
+  readonly key: K;
+  readonly at: ControlPoint;
+}
+
+// [LAW:types-are-the-program] A connection relates two points of material.
+// Within the group that declares it, those two points identify it, in
+// either order: an equal choice made again is the same connection, and its
+// settings are values. The ends are held in one canonical order.
+export interface Spring<K> {
+  readonly ends: readonly [Anchor<K>, Anchor<K>];
+  readonly stiffness: number;
+  readonly damping: number;
+  readonly length: number;
+}
+
+/** The one definition of equal spring settings. */
+export function sameSettings<K>(a: Spring<K>, b: Spring<K>) {
+  return (
+    a.stiffness === b.stiffness &&
+    a.damping === b.damping &&
+    a.length === b.length
+  );
+}
+
+/** The one definition of equal contact surfaces. */
+export function sameSurface(a: Surface | undefined, b: Surface | undefined) {
+  return a?.friction === b?.friction && a?.restitution === b?.restitution;
+}
+
+/** The one definition of equal material. */
+export function sameMaterial(
+  a: MaterialProperties | undefined,
+  b: MaterialProperties | undefined,
+) {
+  return (
+    a?.density === b?.density &&
+    a?.cuts.length === b?.cuts.length &&
+    (a?.cuts ?? []).every((cut, i) => cut === b?.cuts[i])
+  );
+}
+
+/** The installation or selector whose choice installed a rule. */
+export type Owner = object;
+
+// [LAW:types-are-the-program] Each owner has authority over its own
+// contributions. Independent owners may join the same two points, and each
+// such spring acts. Within an owner, the unordered pair names one spring.
+export type Connections<K> = ReadonlyMap<Owner, ReadonlyMap<string, Spring<K>>>;
+
+function anchorId({ key, at: [u, v] }: Anchor<unknown>) {
+  return JSON.stringify([key, u, v]);
+}
+
+type Choice<K> =
   | { kind: "material"; settings: MaterialProperties }
   | { kind: "solid"; settings: Surface }
   | Drive
   | { kind: "grab" }
-  | { kind: "kick"; source: Stream<Impulse> };
+  | { kind: "kick"; source: Stream<Impulse> }
+  | { kind: "spring"; spring: Spring<K> };
 
 // [LAW:parse-dont-validate] A rule packages a checked definition. The
 // public caller can compose rules without forging unchecked cut geometry.
 const definition = Symbol("rule");
+interface Definition<K> {
+  /** The placement it claims, or the first end of a connection. */
+  readonly key: K;
+  readonly evaluate: (read: ReadSetting) => Choice<K>;
+}
 export interface Rule<K> {
-  readonly [definition]: {
-    readonly key: K;
-    readonly evaluate: (read: ReadSetting) => Choice;
-  };
+  readonly [definition]: Definition<K>;
 }
 
 type ReadSetting = <T extends number>(input: Setting<T>, path: string) => T;
 
-function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice): Rule<K> {
+function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice<K>): Rule<K> {
   return { [definition]: { key, evaluate } };
+}
+
+/** The two declared points of a connection, in either order. */
+export function pairOf<K>({ ends: [a, b] }: Spring<K>) {
+  return `${anchorId(a)}${anchorId(b)}`;
+}
+
+/** Join two points of material with a spring. Ends are `point(u, v)`. */
+export function spring<K extends string>(
+  a: Anchor<K>,
+  b: Anchor<K>,
+  settings: z.input<typeof springSettings>,
+): Rule<K> {
+  const name = `${a.key}.spring.${b.key}`;
+  // [LAW:one-source-of-truth] Copy each checked key and its point together.
+  // The caller's descriptors can change later without retargeting the rule.
+  const [first, second] = [a, b].map(({ key, at }) => {
+    requirePoint(at, name);
+    return Object.freeze({ key, at });
+  }) as [Anchor<K>, Anchor<K>];
+  const ends: Spring<K>["ends"] =
+    anchorId(first) <= anchorId(second) ? [first, second] : [second, first];
+  const { stiffness, damping, length } = admit(springSettings, settings, name);
+  return rule(ends[0].key, (read) => ({
+    kind: "spring",
+    spring: {
+      ends,
+      stiffness: read(stiffness, `${name}.stiffness`),
+      damping: read(damping, `${name}.damping`),
+      length,
+    },
+  }));
 }
 
 // [LAW:types-are-the-program] Only a caller-owned installation can be
@@ -144,6 +237,7 @@ export interface Claims<K> {
   readonly solids: ReadonlyMap<K, Surface>;
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
+  readonly connections: Connections<K>;
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -158,20 +252,32 @@ type Kicks<K> = Map<
 // [LAW:single-enforcer] Check all owners, even for keys awaiting a fit.
 // An impulse contributes alongside any number of other impulses.
 export function resolve<K>(
-  groups: Iterable<ReadonlyArray<Rule<K>>>,
+  groups: Iterable<readonly [Owner, ReadonlyArray<Rule<K>>]>,
   read: ReadSetting,
 ): Claims<K> & { kicks: Kicks<K> } {
   const drives = new Map<K, Drive>();
   const solids = new Map<K, Surface>();
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
+  const connections = new Map<Owner, Map<string, Spring<K>>>();
   const kicks: Kicks<K> = new Map();
-  for (const rules of groups) {
-    for (const {
-      [definition]: { key, evaluate },
-    } of rules) {
+  for (const [owner, rules] of groups) {
+    for (const rule of rules) {
+      const { key, evaluate } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
+        case "spring": {
+          const pair = pairOf(choice.spring);
+          const [a, b] = choice.spring.ends;
+          const owned = connections.get(owner) ?? new Map();
+          if (owned.has(pair))
+            throw new RuleConflict(
+              String(key),
+              `Duplicate connection between ${a.key} and ${b.key}`,
+            );
+          connections.set(owner, owned.set(pair, choice.spring));
+          break;
+        }
         case "kick": {
           const route = choice.source[connect];
           const targets = kicks.get(route);
@@ -211,5 +317,5 @@ export function resolve<K>(
       }
     }
   }
-  return { drives, solids, grabs, materials, kicks };
+  return { drives, solids, grabs, materials, connections, kicks };
 }

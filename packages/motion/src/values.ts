@@ -64,6 +64,11 @@ export function requireImpulse(push: Impulse, name: string) {
     throw new MotionError(`${name}: expected impulse(x, y) in N s`);
 }
 
+export function requirePoint(at: ControlPoint, name: string) {
+  if (at?.[unit] !== "control")
+    throw new MotionError(`${name}: expected point(u, v)`);
+}
+
 export function requireStrike(at: ControlPoint, push: Impulse) {
   if (at?.[unit] !== "control")
     throw new MotionError("Expected point(u, v) followed by impulse(x, y)");
@@ -93,6 +98,24 @@ function setting<T extends number>(
     ),
   );
 }
+
+// A spring between two material points, in N/m and N s/m, at rest at a
+// length in metres.
+export const spring = z.strictObject({
+  stiffness: setting(positive.brand<"NewtonsPerMetre">()),
+  damping: z._default(
+    setting(
+      finite
+        .check(z.gte(0, "Damping must be nonnegative"))
+        .brand<"NewtonSecondsPerMetre">(),
+    ),
+    0 as number & z.$brand<"NewtonSecondsPerMetre">,
+  ),
+  length: z._default(
+    finite.check(z.gte(0, "Length must be nonnegative")).brand<"Metres">(),
+    0 as number & z.$brand<"Metres">,
+  ),
+});
 
 export const speed = positive.brand<"MetresPerSecond">();
 export type Speed = z.output<typeof speed>;

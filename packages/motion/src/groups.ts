@@ -90,7 +90,7 @@ function roster<K>(
   }
   for (const group of installed.keys())
     if (typeof group !== "function") take(group.source);
-  const claims = resolve(installed.values(), (input, path) =>
+  const claims = resolve(installed, (input, path) =>
     typeof input === "number" ? input : take(input.source).setting(input, path),
   );
   return { installed, claims, samples };

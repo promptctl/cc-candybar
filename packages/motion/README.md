@@ -113,7 +113,9 @@ For a falling load and a moving stop, use `free("load")` and `hold("stop", { spe
 
 Friction is nonnegative. Restitution is Rapier's coefficient from 0 to 1. Start near zero for controls. Rapier 0.21 applies restitution sequentially at contact points. A high setting on a flat face can create spin and even add energy. In a head-on test of two identical 48 × 18 px controls at 1 m/s and restitution 1, the receiver reached 1.062 m/s.
 
-Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
+Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. `time` dates the start of the solve. `separation` is the signed gap between the witnesses in metres at that instant. A positive gap identifies an impulse applied in anticipation of contact. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
+
+Free flight can split a continuous interval at up to four impact times. Rapier resolves further contacts together for the rest of that interval. For grips and springs, the solver computes contact and joint loads together, including bodies pulled from rest. Its normal predictive range here is 1.6 mm. Fast movement can reach a surface before an impulse appears in the next solve. Use the solved impulse and interval for effects that react to contact.
 
 ## Change the load on a moving control
 
@@ -247,6 +249,26 @@ The two selectors illustrate a handoff between independently installed groups. W
 Each world samples a shared reading once per notification. Every affected setting and selector in that world changes together. If any value or ownership claim fails, the world keeps its previous settings and rules, reports the source and error through the device, and listens for the next change. Separate readings and separate worlds update independently. A rejected kick drops only that occurrence.
 
 **Migrating early callers.** Replace the `bindInputs` speed connection with `hold("stop", { speed })` and each kick connection with `kick("job", source)`. Change `events<Vec>()` to `events<Impulse>()` and `source.emit([x, y])` to `source.emit(impulse(x, y))`. This keeps local points and impulses distinct even when both contain two numbers.
+
+## Hang one control from another
+
+A spring joins two points of material. Each end names a control and a `point(u, v)` on it. Stiffness is in N/m, damping in N s/m and the rest length in metres.
+
+```ts
+import { free, hold, point, spring, type Setup } from "@promptctl/motion";
+
+export function hangTag(w: Setup<"hook" | "tag">) {
+  w.use(hold("hook"), free("tag"));
+  return w.use(spring({ key: "hook", at: point(0.5, 0.5) }, { key: "tag", at: point(0.5, 0.1) },
+    { stiffness: 2, damping: 0.05, length: 0.03 }));
+}
+```
+
+Each `use` or `select` owns the springs it chooses, so each can be added and removed independently. Within one owner a spring's two points identify it, in either order. Choosing an equal spring again changes nothing, and one group cannot name the same two points twice. Separate owners may join the same two points, and each of their springs acts. A change to a spring's stiffness, damping or length changes only that owner's spring, from that instant. Stiffness and damping accept live readings like other settings. A moving pin carries its end. Any change of load, whether a moved fixed control, a pin starting a trip, a new or retuned spring, a refit or an impulse, wakes every body it reaches along the springs, however long the chain, before the next step. Fixed and pinned material passes no pull on to another branch.
+
+While either control awaits its first fit or coasts after removal, the connection is suspended. A refit that leaves no material under an installed point suspends that connection alone. It acts again once both points are back on material. A new spring whose point misses measured material refuses the change, and the world keeps its previous rules and grips. A full material replacement keeps the connection on the new material.
+
+A checkpoint captures installed connections and their current loads. Undo and Redo restore the complete world, including the spring settings and the material beneath both endpoints. A live setting must match the saved reading before restore.
 
 ## Refit a strip and inspect it at a second scale
 
