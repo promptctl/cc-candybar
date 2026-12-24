@@ -1,3 +1,9 @@
+## [1.341.2](https://github.com/promptctl/cc-candybar/compare/v1.341.1...v1.341.2) (2026-12-24)
+
+### Bug Fixes
+
+* **statusline:** find printed rows by the braille-blank padding ([#1282](https://github.com/promptctl/cc-candybar/issues/1282)) ([7e9737d](https://github.com/promptctl/cc-candybar/commit/7e9737d7af8d292403b6bf9284c96c99e59b3a51))
+
 ## [1.341.1](https://github.com/promptctl/cc-candybar/compare/v1.341.0...v1.341.1) (2026-12-24)
 
 ### Bug Fixes
