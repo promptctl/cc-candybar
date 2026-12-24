@@ -446,6 +446,34 @@ test("a spring to a resting pin strikes a wall exactly as a grip does", () => {
   expect(tj!.centre[0]).toBeCloseTo(gj!.centre[0], 6);
 });
 
+test("a long hanging chain continues through a checkpoint and a released link", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  const install = installation<string>();
+  const pieces: Record<string, Bounds> = { post: box(0, 0, 10, 10) };
+  const drives: Rule<string>[] = [], ties: Rule<string>[] = [];
+  let prior = "post";
+  for (let i = 0; i < 128; i++) {
+    const key = "tag" + i;
+    pieces[key] = box(0, (i + 1) * 15, 10, 10);
+    drives.push(free(key), solid(key, { friction: 0, restitution: 0 }));
+    ties.push(spring({ key: prior, at: centre }, { key, at: centre },
+      { stiffness: 2, damping: 0.05, length: 0.015 }));
+    prior = key;
+  }
+  world.configure(0, install([...drives, ...ties]));
+  world.fit(0, fit(pieces));
+  world.sample(50, "explicit");
+  const control = world.capture().open();
+  atTestEnd("the checkpoint chain", () => control.dispose());
+  const cut = install([...drives, ...ties.slice(1)]);
+  world.configure(50, cut);
+  const released = world.sample(100, "explicit").observation;
+  expect(released.pieces[1]!.velocity[1]).toBeGreaterThan(0);
+  control.configure(50, cut);
+  expect(control.sample(100, "explicit").observation).toEqual(released);
+});
+
 test("a restored checkpoint continues both connections exactly", () => {
   const A = [a], B = [b];
   function swing() {
@@ -476,7 +504,7 @@ describe("a spring's load reaches a wall within one tick", () => {
   type Part = "hook" | "tag" | "wall";
   const tick = 1000 / 120;
   const surface = { friction: 0, restitution: 0 };
-  // Rapier allows a contact 0.001 of its 0.08 m length unit, 0.08 px.
+  // These fixtures must stop within a tenth of a display pixel on impact.
   const allowed = 0.1;
   function strike(wall: Bounds, hookFrom: Bounds, hookTo: Bounds, damping: number) {
     const world = new Dynamics<Part>();
@@ -490,6 +518,26 @@ describe("a spring's load reaches a wall within one tick", () => {
     const first = world.sample(tick, "explicit").observation;
     return { ...first, later: world.sample(4 * tick, "explicit").observation };
   }
+  test("a tag on a hook that another spring pulls from rest", () => {
+    type Chain = Part | "post";
+    const world = new Dynamics<Chain>();
+    atTestEnd("the motion solver", () => world.dispose());
+    const undamped = { stiffness: 2, damping: 0, length: 0.03 };
+    world.configure(0, resolve([[
+      free("tag"), free("hook"), solid("tag", surface), solid("wall", surface),
+      spring<Chain>({ key: "tag", at: centre }, { key: "hook", at: centre }, undamped),
+      spring<Chain>({ key: "hook", at: centre }, { key: "post", at: centre }, undamped),
+    ]]));
+    world.fit(0, fit<Chain>({ tag: box(0, 0, 20, 20), hook: box(30, 0, 20, 20), post: box(160, 0, 20, 20), wall: box(20.5, -40, 1, 100) }));
+    const { contacts, pieces } = world.sample(tick, "explicit").observation;
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts[0]!.separation).toBeCloseTo(0.0005, 6);
+    expect(contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+    const tag = pieces.find(p => p.key === "tag")!;
+    expect(tag.centre[0] * 1000 + 10).toBeLessThan(20.5 + allowed);
+    expect(Math.abs(tag.velocity[0])).toBeLessThan(0.05);
+  });
+
   test("a spring compressed to zero length", () => {
     const hook = box(0, 0, 20, 20);
     const { contacts, pieces, later } = strike(box(-40, 21, 100, 1), hook, hook, 0.05);
@@ -519,6 +567,37 @@ describe("a spring's load reaches a wall within one tick", () => {
     expect(held.centre[0] * 1000 + 10).toBeLessThan(21.5);
     expect(held.velocity[0]).toBeLessThan(0.05);
     expect(later.contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+  });
+
+  test("free flight keeps its impact time beside a suspended body", () => {
+    const world = new Dynamics<string>();
+    atTestEnd("the motion solver", () => world.dispose());
+    const held = spring({ key: "pin", at: centre }, { key: "tag", at: centre }, settings);
+    world.configure(0, resolve([[
+      free("tag"), solid("tag", surface), held, free("a"), solid("a", surface), solid("b", surface),
+    ]]));
+    world.fit(0, fit({
+      tag: box(300, 50, 20), pin: box(300, 0, 20), a: box(0, 0, 48), b: box(49, 0, 48),
+    }));
+    world.push(0, ["a"], impulse(0.048 * 0.018, 0));
+    const hit = world.sample(tick, "explicit").observation.contacts[0]!;
+    expect(hit.time).toBeCloseTo(0.001, 5);
+    expect(hit.separation).toBeLessThanOrEqual(0);
+  });
+
+  test("a split sheet slides over a suspended surface without catching on an internal diagonal", () => {
+    const world = new Dynamics<string>();
+    atTestEnd("the motion solver", () => world.dispose());
+    const held = spring({ key: "pin", at: centre }, { key: "tag", at: centre }, { ...settings, length: 0.03 });
+    world.configure(0, resolve([[free("tag"), solid("tag", surface), held, free("a"), solid("a", surface)]]));
+    world.fit(0, fit({
+      tag: box(0, 18.5, 98), pin: box(39, 47.5, 20, 20),
+      a: { ...box(0, 0, 48), triangles: [...rectangle(0, 0, 20, 18), ...rectangle(28, 0, 20, 18)] },
+    }));
+    world.push(0, ["a"], impulse(0.04 * 0.018, 0));
+    const { pieces, contacts } = world.sample(tick, "explicit").observation;
+    expect(contacts).toEqual([]);
+    expect(pieces.find(p => p.key === "a")!.velocity[0]).toBeCloseTo(1, 5);
   });
 
   // [LAW:behavior-not-structure] A changed load reaches every body hanging

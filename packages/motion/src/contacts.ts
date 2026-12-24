@@ -2,6 +2,7 @@ import {
   EventQueue,
   type Collider,
   type RigidBody,
+  type PhysicsHooks,
   type TempContactManifold,
   type Vector,
   type World,
@@ -82,6 +83,7 @@ export class Contacts<K> {
     sites: ReadonlyMap<number, ContactSite<K>>,
     time: number,
     duration: number,
+    hooks: PhysicsHooks,
   ) {
     if (!sites.size) return this.solver.step();
     for (const { collider, body } of sites.values()) {
@@ -92,7 +94,7 @@ export class Contacts<K> {
       }
       start.capture(collider, body);
     }
-    this.solver.step(this.events);
+    this.solver.step(this.events, hooks);
     this.events.drainContactForceEvents((event) => {
       const first = sites.get(event.collider1())!;
       const second = sites.get(event.collider2())!;
@@ -120,7 +122,7 @@ export class Contacts<K> {
     const startB = this.starts.get(b.collider)!;
     for (let i = 0, n = manifold.numContacts(); i < n; i++) {
       const normalImpulse = manifold.contactImpulse(i);
-      if (normalImpulse <= 0 || manifold.contactDist(i) > 0) continue;
+      if (normalImpulse <= 0) continue;
       const tangentImpulse = manifold.contactTangentImpulse(i);
       const jx = nx * normalImpulse - ny * tangentImpulse;
       const jy = ny * normalImpulse + nx * tangentImpulse;
@@ -130,6 +132,7 @@ export class Contacts<K> {
         a: p.endpoint,
         b: q.endpoint,
         point: [(p.x + q.x) / 2, (p.y + q.y) / 2],
+        separation: manifold.contactDist(i),
         time,
         duration,
         normal: [nx, ny],

@@ -42,7 +42,6 @@ import {
   type Owner,
   type Spring,
 } from "./rules.js";
-import { tetherAcceleration, type Tether } from "./tether.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
 import { PhysicalTime, units, unitsPerSecond } from "./time.js";
 import {
@@ -62,6 +61,10 @@ const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
 const tick = unitsPerSecond / 120;
 const tickPrecision = 1e-12;
+// Bound the number of dated impacts in a continuous interval. A cascade
+// of touching fragments can keep presenting more almost-zero flight times.
+// Rapier resolves any remaining contacts together in the final solve.
+const maxImpactSplits = 4;
 // [LAW:no-ambient-temporal-coupling] Admit at most twelve full ticks after a stalled
 // display. Expose the gap separately from simulated time.
 const displayLimit = 12 * tick;
@@ -473,55 +476,19 @@ class Portion {
     this.load(drive);
   }
 
-  // [LAW:locality-or-seam] Every joint on this body adds its bound here:
-  // the pointer's grips and each connection to other material.
-  jointAcceleration(seconds: number) {
-    const links = Array.from(this.links, (link) => link.tether(this));
-    return tetherAcceleration(
-      this.body,
-      this.radius,
-      [...this.grips.tethers(), ...links],
-      seconds,
-    );
-  }
-
   /** A joint bears this body, so it may rest wherever its loads balance. */
-  private get held() {
+  get held() {
     return this.grips.held || this.links.size > 0;
-  }
-
-  /** A point in this body's local frame, in world metres. */
-  worldPoint([x, y]: Vec) {
-    const { x: ox, y: oy } = this.body.translation(),
-      angle = this.body.rotation();
-    const c = Math.cos(angle),
-      s = Math.sin(angle);
-    return { x: ox + c * x - s * y, y: oy + s * x + c * y };
-  }
-
-  velocityAt(point: Vector) {
-    return this.body.velocityAtPoint(point);
   }
 
   join(other: Portion, data: JointData) {
     return this.solver.createImpulseJoint(data, this.body, other.body, false);
   }
 
-  // [LAW:single-enforcer] The one way Motion wakes a body. A changed load
-  // on dynamic material reaches every dynamic body joined to it, however far
-  // along the joints. Fixed or prescribed material takes no pull, so a load
-  // on it moves nothing and the wake neither passes it nor wakes it: Rapier
-  // wakes everything joined to an awake pin. Rapier also wakes a joined
-  // island, but only within the step, after contact prediction has looked,
-  // and prediction treats a body still asleep as still.
+  // Rapier wakes the rest of a dynamic island in the solve. The host
+  // only needs an awake endpoint to schedule that first step.
   wake() {
-    const joined = new Set<Portion>(this.dynamic ? [this] : []);
-    for (const portion of joined)
-      for (const link of portion.links) {
-        const other = link.other(portion);
-        if (other.dynamic) joined.add(other);
-      }
-    for (const portion of joined) portion.body.wakeUp();
+    if (this.dynamic) this.body.wakeUp();
   }
 
   // This body's own motion changed: a pin departed, a fixed anchor moved or
@@ -634,7 +601,6 @@ class Portion {
 
 /** A connection as one of its bodies sees it. */
 interface Tie {
-  tether(portion: Portion): Tether;
   /** The body at the connection's other end. */
   other(portion: Portion): Portion;
   /** A changed attachment changes the load on every body it joins. */
@@ -744,21 +710,6 @@ class Link<K> implements Tie {
   other(portion: Portion) {
     const [a, b] = this.ends;
     return (a.portion === portion ? b : a).portion;
-  }
-
-  tether(portion: Portion): Tether {
-    const [a, b] = this.ends;
-    const [self, other] = a.portion === portion ? [a, b] : [b, a];
-    const target = other.portion.worldPoint(other.local);
-    const { stiffness, damping, length } = this.spring;
-    return {
-      local: self.local,
-      target,
-      velocity: other.portion.velocityAt(target),
-      stiffness,
-      damping,
-      length,
-    };
   }
 
   // Retiring either body ends the joint before Rapier would drop it.
@@ -1229,9 +1180,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private integrate(start: number, interval: number) {
     let remaining = interval / unitsPerSecond;
     let time = start / unitsPerSecond;
+    let splits = 0;
     while (remaining > tickPrecision) {
       this.driven((body, drive) => body.load(drive));
-      const elapsed = this.solids.step(time, remaining);
+      const elapsed = this.solids.step(
+        time,
+        remaining,
+        splits++ < maxImpactSplits,
+      );
       time += elapsed;
       remaining -= elapsed;
       this.driven((body, drive) => {

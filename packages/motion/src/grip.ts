@@ -6,7 +6,6 @@ import {
   type World,
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Vec } from "./contract.js";
-import type { Tether } from "./tether.js";
 
 export interface Grip {
   readonly id: symbol;
@@ -42,7 +41,7 @@ export class Grips {
     private readonly solver: World,
     private readonly body: RigidBody,
     private readonly origin: RigidBody,
-    /** Wakes the held body with everything joined to it. */
+    /** Requests the first step for the held body. */
     private readonly wake: () => void,
     saved?: readonly SavedGrip[],
   ) {
@@ -72,22 +71,6 @@ export class Grips {
   get held() {
     for (const point of this.points.values()) if (point.joint) return true;
     return false;
-  }
-
-  // [LAW:one-source-of-truth] The same spring constants that drive the
-  // solver, toward the pointer's still target.
-  *tethers(): Iterable<Tether> {
-    const mass = this.body.mass();
-    for (const { joint, local } of this.points.values())
-      if (joint)
-        yield {
-          local,
-          target: joint.anchor2(),
-          velocity: { x: 0, y: 0 },
-          stiffness: mass * frequency ** 2,
-          damping: mass * damping,
-          length: 0,
-        };
   }
 
   private spring([x, y]: Vec, target: Vector) {

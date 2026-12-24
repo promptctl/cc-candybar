@@ -1,7 +1,11 @@
 import {
   ActiveEvents,
+  ActiveHooks,
+  SolverFlags,
+  type PhysicsHooks,
   ColliderDesc,
   CompoundFlags,
+  ConvexPolygon,
   Triangle,
   type Collider,
   type RigidBody,
@@ -9,11 +13,9 @@ import {
   type World,
 } from "@dimforge/rapier2d-compat";
 import { Contacts, type ContactSite } from "./contacts.js";
-import type { Contact } from "./contract.js";
+import type { Contact, Vec } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { Surface } from "./values.js";
-
-const still: Acceleration = { ax: 0, ay: 0, turn: 0 };
 
 export interface SavedSolid {
   readonly handle: number;
@@ -28,20 +30,9 @@ export interface Solid {
   remove(): void;
 }
 
-export interface Acceleration {
-  readonly ax: number;
-  readonly ay: number;
-  readonly turn: number;
-}
-
-// [LAW:locality-or-seam] Rapier's userForce() omits joint forces. A moving
-// body bounds what its joints can add, whatever kinds of joint it has, so
-// contact prediction never learns what any one joint is.
 interface MovingSurface {
   readonly radius: number;
-  /** What its joints can add over the next `seconds` of travel. */
-  jointAcceleration(seconds: number): Acceleration;
-  /** Wake it under a changed load, with every body its joints carry that to. */
+  readonly held: boolean;
   wake(): void;
 }
 
@@ -53,7 +44,7 @@ interface Site<K> extends ContactSite<K> {
 // [LAW:one-source-of-truth] Use the same non-overlapping faces as the
 // drawing. A completely tiled rectangle has an exact primitive in Rapier.
 // A notch, a cut or disjoint runs must retain their uncovered space.
-function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
+function tiledBox(triangles: Cut["triangles"], at: (point: Vec) => Vector) {
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
@@ -70,30 +61,54 @@ function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
       maxY = Math.max(maxY, y);
     }
   }
-  if (twiceArea === 2 * (maxX - minX) * (maxY - minY)) {
-    const [left, top] = coordinates([minX, minY], sizePx, interval);
-    const [right, bottom] = coordinates([maxX, maxY], sizePx, interval);
-    const desc = ColliderDesc.cuboid(
-      (right - left) / 2,
-      (bottom - top) / 2,
-    ).setTranslation((left + right) / 2, (top + bottom) / 2);
-    return { desc, vertices: undefined };
-  }
-  // CompoundFlags applies to 2D edges. TriMeshFlags only handles 3D.
-  const point = (p: readonly [number, number]) => {
+  if (twiceArea !== 2 * (maxX - minX) * (maxY - minY)) return;
+  return [at([minX, minY]), at([maxX, maxY])] as const;
+}
+
+function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
+  const at = (p: Vec) => {
     const [x, y] = coordinates(p, sizePx, interval);
     return { x, y };
   };
-  const faces = triangles.map(
-    ([a, b, c]) => new Triangle(point(a), point(b), point(c)),
-  );
+  const box = tiledBox(triangles, at);
+  if (box) {
+    const [a, b] = box;
+    const desc = ColliderDesc.cuboid(
+      (b.x - a.x) / 2,
+      (b.y - a.y) / 2,
+    ).setTranslation((a.x + b.x) / 2, (a.y + b.y) / 2);
+    return { desc, vertices: undefined };
+  }
+
+  // Remove the internal diagonals of rectangular spans too. Across a small
+  // gap Rapier can otherwise use a diagonal as a speculative contact normal.
+  const shapes: Array<ConvexPolygon | Triangle> = [];
+  for (let i = 0; i < triangles.length; i++) {
+    const face = triangles[i]!,
+      next = triangles[i + 1];
+    const span = next && tiledBox([face, next], at);
+    if (span) {
+      // Manifold witnesses are local to each child. Use the common
+      // collider origin so a contact on a remote span keeps its lever arm.
+      const [a, b] = span;
+      shapes.push(
+        new ConvexPolygon(
+          new Float32Array([a.x, a.y, b.x, a.y, b.x, b.y, a.x, b.y]),
+          true,
+        ),
+      );
+      i++;
+    } else {
+      shapes.push(new Triangle(at(face[0]), at(face[1]), at(face[2])));
+    }
+  }
   const desc = ColliderDesc.compound(
-    faces,
-    triangles.map(() => ({ x: 0, y: 0 })),
-    triangles.map(() => 0),
+    shapes,
+    shapes.map(() => ({ x: 0, y: 0 })),
+    shapes.map(() => 0),
     CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { desc, vertices: faces.flatMap(({ a, b, c }) => [a, b, c]) };
+  return { desc, vertices: triangles.flatMap((face) => face.map(at)) };
 }
 
 // [LAW:one-source-of-truth] A box's witness bounds its whole face.
@@ -116,108 +131,164 @@ function support<K>(
   return n.x * origin.x + n.y * origin.y + extent;
 }
 
-// A flush edge at 1,800 CSS px can be separated by 0.0001 px in f32.
-// [LAW:verifiable-goals] This is a minimum *travel* for the next query.
-// Nothing extends either surface or authorizes an impulse across a gap.
-const resolution = 5e-7;
+// Rapier determines joint impulses during the solve. A gripped or linked
+// body's initial velocity cannot tell us how far it will travel. Leave it
+// in Rapier's predictive manifold even if both ends start at rest.
+//
+// For unconstrained motion we can date the encounter before solving it.
+// Splitting there preserves rebound timing. Reject speculative impulses on
+// these pairs: in particular a triangle's internal edge can otherwise push
+// a passing control across a gap.
+const prediction = 0.02; // Rapier's normal contact horizon, 1.6 mm for an 80 mm control.
+const resolution = 5e-7; // f32 travel resolution for a metre-scale world
 
-function sweep<K>(site: Site<K>, gravity: number, seconds: number) {
+function flight<K>(site: Site<K>, gravity: number, seconds: number) {
   const { body, surface } = site;
-  // The centroid can shift when a transfer changes the solver's mass
-  // distribution without replacing the contact collider.
-  const { radius } = surface;
-  const moving = body.isDynamic() && !body.isSleeping();
+  const dynamic = body.isDynamic();
+  const moving = dynamic && !body.isSleeping();
   const v = body.linvel();
   const force = moving ? body.userForce() : { x: 0, y: 0 };
   const ax = moving ? force.x / body.mass() : 0;
   const ay = moving ? force.y / body.mass() + gravity * body.gravityScale() : 0;
-  const spin = Math.abs(body.angvel()) * radius;
-  const joints = moving ? surface.jointAcceleration(seconds) : still;
+  const spin = Math.abs(body.angvel()) * surface.radius;
   const extra = moving
-    ? joints.turn +
-      (Math.abs(body.userTorque()) * radius) / body.principalInertia()
+    ? (Math.abs(body.userTorque()) * surface.radius) / body.principalInertia()
     : 0;
-  return { site, v, ax, ay, spin, extra, joints };
+  const { x, y } = body.worldCom();
+  const radius = surface.radius + resolution;
+  const rx = radius + seconds * (Math.abs(v.x) + seconds * Math.abs(ax));
+  const ry = radius + seconds * (Math.abs(v.y) + seconds * Math.abs(ay));
+  return { site, dynamic, v, ax, ay, spin, extra, x, y, radius, rx, ry };
 }
 
-// [LAW:no-ambient-temporal-coupling] Bound travel to the next possible
-// contact. Rapier alone resolves the load, including friction and spin.
-function predictInterval<K>(
+type Flight<K> = ReturnType<typeof flight<K>>;
+
+function arrival<K>(
+  a: Flight<K>,
+  b: Flight<K>,
+  seconds: number,
+  touching?: Map<number, Set<number>>,
+) {
+  const dx = a.v.x - b.v.x,
+    dy = a.v.y - b.v.y;
+  const ax = a.ax - b.ax,
+    ay = a.ay - b.ay;
+  // Once a nearer encounter shortens the horizon, most of the original
+  // candidates cannot reach one another. Discard them before entering WASM.
+  const extent = a.radius + b.radius;
+  if (
+    Math.abs(a.x - b.x) >
+      extent + seconds * (Math.abs(dx) + seconds * Math.abs(ax)) ||
+    Math.abs(a.y - b.y) >
+      extent + seconds * (Math.abs(dy) + seconds * Math.abs(ay))
+  )
+    return seconds;
+  const turn = a.spin + b.spin,
+    extra = a.extra + b.extra;
+  const speed = Math.hypot(dx, dy) + turn;
+  const acceleration = Math.hypot(ax, ay) + extra;
+  const reach = seconds * (speed + acceleration * seconds);
+  if (!reach && !touching) return seconds;
+  const pair = a.site.collider.contactCollider(b.site.collider, reach);
+  if (!pair) return seconds;
+  const { distance, normal1: n } = pair;
+  if (distance <= 0) {
+    if (touching) {
+      const i = a.site.collider.handle,
+        j = b.site.collider.handle;
+      const neighbors = touching.get(i) ?? new Set<number>();
+      neighbors.add(j);
+      touching.set(i, neighbors);
+    }
+    if (distance < -resolution || !reach) return seconds;
+    // A closing impact can launch another body within this same tick.
+    const va = a.site.body.velocityAtPoint(pair.point1),
+      vb = b.site.body.velocityAtPoint(pair.point2);
+    const closing = (va.x - vb.x) * n.x + (va.y - vb.y) * n.y;
+    return closing > 0 ? Math.min(seconds, resolution / closing) : seconds;
+  }
+  // A compound may have a second span approaching as the nearest recedes.
+  const separation =
+    a.site.vertices || b.site.vertices
+      ? -support(a.site, n, pair.point1) -
+        support(b.site, pair.normal2, pair.point2)
+      : distance;
+  const separated = separation > 0;
+  const v = separated ? Math.max(0, dx * n.x + dy * n.y) + turn : speed;
+  const g = separated ? Math.max(0, ax * n.x + ay * n.y) + extra : acceleration;
+  if (v === 0 && g === 0) return seconds;
+  const gap = Math.max(separated ? separation : distance, resolution);
+  // Solve v*t + g*t² = gap without cancellation for small g.
+  return Math.min(seconds, (2 * gap) / (v + Math.sqrt(v * v + 4 * g * gap)));
+}
+
+function encounter<K>(
   sites: ReadonlyMap<number, Site<K>>,
   gravity: number,
   seconds: number,
 ) {
+  const constrained = new Set<number>();
+  const flights: Array<Flight<K>> = [];
+  let width = 0,
+    height = 0;
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const site of sites.values()) {
+    if (site.surface.held && site.body.isDynamic()) {
+      constrained.add(site.collider.handle);
+      continue;
+    }
+    const f = flight(site, gravity, seconds);
+    flights.push(f);
+    width += f.rx;
+    height += f.ry;
+    left = Math.min(left, f.x);
+    top = Math.min(top, f.y);
+    right = Math.max(right, f.x);
+    bottom = Math.max(bottom, f.y);
+  }
+  const touching = constrained.size
+    ? new Map<number, Set<number>>()
+    : undefined;
+  // Sweep along the axis with more room between swept bounds. This
+  // handles both strips and columns and avoids sorting along a fast throw.
+  const horizontal = (right - left) * height >= (bottom - top) * width;
+  const axis = horizontal ? "x" : "y",
+    radius = horizontal ? "rx" : "ry";
+  flights.sort((a, b) => a[axis] - a[radius] - (b[axis] - b[radius]));
   let limit = seconds;
-  let woke = false;
-  const bodies = Array.from(sites.values(), (site) =>
-    sweep(site, gravity, seconds),
-  );
-  for (const [index, a] of bodies.entries()) {
-    for (let j = index + 1; j < bodies.length; j++) {
-      const b = bodies[j]!;
-      if (!a.site.body.isDynamic() && !b.site.body.isDynamic()) continue;
-      const dx = a.v.x - b.v.x,
-        dy = a.v.y - b.v.y;
-      const ax = a.ax - b.ax,
-        ay = a.ay - b.ay;
-      const turn = a.spin + b.spin,
-        extra = a.extra + b.extra;
-      const speed = Math.hypot(dx, dy) + turn;
-      const gx = a.joints.ax + b.joints.ax,
-        gy = a.joints.ay + b.joints.ay;
-      const acceleration =
-        Math.hypot(Math.abs(ax) + gx, Math.abs(ay) + gy) + extra;
-      const reach = seconds * (speed + acceleration * seconds);
-      if (!reach) continue;
-      const pair = a.site.collider.contactCollider(b.site.collider, reach);
-      if (!pair) continue;
-      const { distance, normal1: n } = pair;
-      // A contact can wake a whole chain. Its sleeping estimates are now
-      // stale, even for pairs we already considered. Collect the other
-      // wakes in this pass, but never advance time on those estimates.
-      if (distance <= resolution) {
-        for (const {
-          site: { body, surface },
-        } of [a, b]) {
-          if (!body.isDynamic() || !body.isSleeping()) continue;
-          surface.wake();
-          woke = true;
-        }
-      }
-      if (woke || distance < -resolution) continue;
-      if (distance <= 0) {
-        // An impulse can launch a previously stationary neighbor into a
-        // second collision. Resolve a closing impact before measuring the
-        // next gap, even when both contacts fall inside one display tick.
-        const va = a.site.body.velocityAtPoint(pair.point1),
-          vb = b.site.body.velocityAtPoint(pair.point2);
-        const closing = (va.x - vb.x) * n.x + (va.y - vb.y) * n.y;
-        if (closing > 0) limit = Math.min(limit, resolution / closing);
-        continue;
-      }
-      // Parallel travel cannot close a separating plane. When the
-      // projections overlap, another span may approach as this one recedes.
-      const separation =
-        a.site.vertices || b.site.vertices
-          ? -support(a.site, n, pair.point1) -
-            support(b.site, pair.normal2, pair.point2)
-          : distance;
-      const separated = separation > 0;
-      const v = separated ? Math.max(0, dx * n.x + dy * n.y) + turn : speed;
-      const g = separated
-        ? Math.max(0, ax * n.x + ay * n.y) +
-          extra +
-          gx * Math.abs(n.x) +
-          gy * Math.abs(n.y)
-        : acceleration;
-      if (v === 0 && g === 0) continue;
-      const gap = Math.max(separated ? separation : distance, resolution);
-      // Solve v*t + g*t² = gap without cancellation for small g.
-      limit = Math.min(limit, (2 * gap) / (v + Math.sqrt(v * v + 4 * g * gap)));
+  for (const [i, a] of flights.entries()) {
+    for (let j = i + 1; j < flights.length; j++) {
+      const b = flights[j]!;
+      if (b[axis] - b[radius] > a[axis] + a[radius]) break;
+      if (!a.dynamic && !b.dynamic) continue;
+      limit = arrival(a, b, limit, touching);
     }
   }
-  return woke ? undefined : limit;
+  // Hooks run inside Rapier's mutable borrow. They can only read the
+  // handles prepared above, never call back into the world.
+  const hooks: PhysicsHooks | undefined = touching
+    ? {
+        filterContactPair(a, b) {
+          return constrained.has(a) ||
+            constrained.has(b) ||
+            touching.get(a)?.has(b) ||
+            touching.get(b)?.has(a)
+            ? SolverFlags.COMPUTE_IMPULSE
+            : null;
+        },
+        filterIntersectionPair: () => true,
+      }
+    : undefined;
+  return { limit, hooks };
 }
+
+const allContacts: PhysicsHooks = {
+  filterContactPair: () => SolverFlags.COMPUTE_IMPULSE,
+  filterIntersectionPair: () => true,
+};
 
 export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
@@ -229,9 +300,8 @@ export class Solids<K> {
     pending?: ReadonlyArray<Contact<K>>,
   ) {
     // Rapier's default tolerances are for metre-scale objects. Here an
-    // ordinary 80 px control spans 0.08 m. Do not solve predicted contacts.
+    // ordinary 80 px control spans 0.08 m.
     solver.lengthUnit = 0.08;
-    solver.integrationParameters.normalizedPredictionDistance = 0;
     this.contacts = new Contacts(solver, pending);
   }
 
@@ -260,6 +330,7 @@ export class Solids<K> {
           .setDensity(0)
           .setFriction(properties.friction)
           .setRestitution(properties.restitution)
+          .setActiveHooks(ActiveHooks.FILTER_CONTACT_PAIRS)
           .setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS),
         body,
       );
@@ -308,18 +379,17 @@ export class Solids<K> {
     };
   }
 
-  step(time: number, seconds: number) {
+  step(time: number, seconds: number, dateImpact: boolean) {
     const { sites, solver } = this;
-    if (sites.size > 1) {
+    let hooks: PhysicsHooks | undefined;
+    if (dateImpact && sites.size > 1) {
       solver.propagateModifiedBodyPositionsToColliders();
-      // Each invalidated prediction leaves strictly fewer sleepers.
-      // Only a prediction for the actual awake set reaches Rapier.
-      let interval;
-      do {
-        interval = predictInterval(sites, solver.gravity.y, seconds);
-      } while (interval === undefined);
-      seconds = interval;
+      const plan = encounter(sites, solver.gravity.y, seconds);
+      seconds = plan.limit;
+      hooks = plan.hooks;
     }
+    solver.integrationParameters.normalizedPredictionDistance =
+      hooks || !dateImpact ? prediction : 0;
     // [LAW:one-source-of-truth] Rapier 0.21 keeps combined coefficients on
     // existing manifolds after either setter. Reassert the same local pose
     // to refresh them in place once a participant is awake.
@@ -336,7 +406,7 @@ export class Solids<K> {
       this.retuned.delete(collider);
     }
     solver.timestep = seconds;
-    this.contacts.step(sites, time, seconds);
+    this.contacts.step(sites, time, seconds, hooks ?? allContacts);
     return seconds;
   }
 }
