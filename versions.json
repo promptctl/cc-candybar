@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1282",
+      "ref": "refs/pull/1282/merge",
+      "sha": "86181e4d318d2e74ce6540ade99aec5ae300a71d",
+      "timestamp": "2026-12-24T17:17:43.013Z",
+      "commits": [
+        {
+          "sha": "86181e4d318d2e74ce6540ade99aec5ae300a71d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:15:37-07:00",
+          "message": "Merge 09c6dad9370117fb174c6de03831cc2f11ef6c08 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+        },
+        {
+          "sha": "09c6dad9370117fb174c6de03831cc2f11ef6c08",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:11:00-07:00",
+          "message": "fix(statusline): mark printed rows with Unicode spaces Claude Code keeps\n\nClaude Code 2.1.358 escapes invisible format characters in statusline\ntext as literal `<U+XXXX>` text, so the runs of combining grapheme joiners\nthat marked a printed statusline's edge rows showed as `<U+034F><U+034F>`\nbeside the lead cap, and tmux's search and the screen read lost the rows.\n\nEach edge row now carries one mark per kind of edge: a Unicode space\n(U+2002 to U+2006) that 2.1.358 keeps as itself and tmux draws in one\ncolumn. It replaces the row's first space between two visible cells,\nbecause Claude trims spaces at either end of a line, so the row keeps\nits width, link and style. A row with no such space gains the mark and a\nbraille blank after its first visible cell. tmux's search and the window\nhelper's screen read match the same marks from one table, and the helper\nnow reports each mark it finds on its own row.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804",
