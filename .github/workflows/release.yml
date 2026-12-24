@@ -69,8 +69,8 @@ jobs:
       - name: Protocol-version guard
         run: pnpm run check:protocol
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install the Rust toolchain rust-toolchain.toml names
+        run: rustup toolchain install
 
       - name: Rust tests (spawn-boundary guard)
         run: cargo test --manifest-path rust-client/Cargo.toml
@@ -353,10 +353,10 @@ jobs:
   #
   # Publish ships what this job makes, so it restores no cache: any job on the
   # ref can write one, and check:workflows holds every job whose outputs reach
-  # a credential to that. Its crates are Cargo.lock's, checked by cargo; the
-  # cargo-zigbuild that drives the link is the version pinned below, built
-  # from its own lockfile; and its Zig is the tarball whose digest is pinned
-  # here.
+  # a credential to that. Its compiler is the one rust-toolchain.toml names;
+  # its crates are Cargo.lock's, checked by cargo; the cargo-zigbuild that
+  # drives the link is the version pinned below, built from its own lockfile;
+  # and its Zig is the tarball whose digest is pinned here.
   build-rust:
     name: Build the native client
     runs-on: ubuntu-latest
@@ -371,8 +371,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install the Rust toolchain rust-toolchain.toml names
+        run: rustup toolchain install
 
       - name: Add the targets
         run: jq -r '.[]' npm/platforms.json | xargs rustup target add
