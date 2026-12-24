@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1281",
+      "ref": "refs/pull/1281/merge",
+      "sha": "8a6b4ff0aeb2e52bfd8b9ea5d3187c848c1a4179",
+      "timestamp": "2026-12-24T11:36:50.456Z",
+      "commits": [
+        {
+          "sha": "8a6b4ff0aeb2e52bfd8b9ea5d3187c848c1a4179",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T04:34:44-07:00",
+          "message": "Merge 2440fa3b8a970152cf08378522112a376bac2835 into c77ae36cdb8c4410c635454915f019f4ef3cb37e\n"
+        },
+        {
+          "sha": "2440fa3b8a970152cf08378522112a376bac2835",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T04:27:33-07:00",
+          "message": "docs(motion): trace Rapier gaps from TypeScript to the solver\n\nPoint agents to a release-aware investigation and upstream contribution process. Use dimforge/rapier#1115 to distinguish missing soft contacts from force event selection.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c77ae36cdb8c4410c635454915f019f4ef3cb37e",
