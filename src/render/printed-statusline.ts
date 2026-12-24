@@ -70,9 +70,10 @@ const visible = (cell: string) => /\S/u.test(cell);
 
 // [LAW:one-source-of-truth] Every edge row carries its mark the same way: the
 // mark on the first space after the row's first visible cell, and the braille
-// blank on the last space after it. Claude trims spaces from both ends of a
-// line, and a visible cell on either side keeps the mark; a row with two such
-// spaces keeps its width, its links and its cells' styles.
+// blank on the next. Claude trims spaces from both ends of a line, and a
+// visible cell on either side keeps the mark; Claude cuts an over-wide line's
+// right end, and both cells sit at its left. A row with two such spaces keeps
+// its width, its links and its cells' styles.
 function marked(row: Row<string>, mark: string): Row<string> {
   const runs = headed(row.runs);
   const cells = runs.flatMap((run, at) =>
@@ -84,7 +85,7 @@ function marked(row: Row<string>, mark: string): Row<string> {
   const found = spaces(cells);
   // [LAW:dataflow-not-control-flow] exception: a row with fewer than two
   // spaces after its first visible cell has too few to write the mark and the
-  // blank into, so the missing ones are added after its last such space (or
+  // blank into, so the missing ones are added after its one such space (or
   // its first visible cell). It is the one place marking widens a row.
   const at = (found.at(-1) ?? first) + 1;
   const added = Array.from({ length: Math.max(0, 2 - found.length) }, () => ({
@@ -92,7 +93,7 @@ function marked(row: Row<string>, mark: string): Row<string> {
     text: " ",
   }));
   const room = [...cells.slice(0, at), ...added, ...cells.slice(at)];
-  const [markAt, blankAt] = [spaces(room)[0], spaces(room).at(-1)];
+  const [markAt, blankAt] = spaces(room);
   const texts = runs.map(() => "");
   room.forEach((cell, i) => {
     texts[cell.at] += i === markAt ? mark : i === blankAt ? BLANK : cell.text;

@@ -18,7 +18,7 @@ export const ROW_MARKS = {
 export type MarkName = keyof typeof ROW_MARKS;
 
 // [LAW:types-are-the-program] A blank braille cell: one column, drawn blank,
-// and kept by Claude where it trims a line's spaces. Prose never holds it, so a
+// and kept by Claude where it trims a line's spaces. Prose does not hold it, so a
 // mark counts only with this cell after it on its row, and a typographic space
-// in a transcript or a document on the screen is never read as a mark.
+// in a transcript or a document on the screen is not read as a mark.
 export const BLANK = "\u2800";

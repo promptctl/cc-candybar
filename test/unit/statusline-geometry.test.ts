@@ -371,6 +371,19 @@ test("a typographic space elsewhere on the screen is not read as a mark", () => 
   expect(printedRowsOfMarks(marksOn(screen))).toEqual(rows);
 });
 
+// [LAW:no-silent-failure] Claude cuts an over-wide line's right end, and a
+// mark counts only with its blank, so both sit where a cut cannot reach.
+test("a marked row Claude cuts at its right end is still read", () => {
+  const lines = composeBar(markStatusline(linked(3), "poll"))
+    .trimEnd()
+    .split("\n")
+    .map((line) => line.replace(ESCAPES, ""));
+  const cut = lines.map((line) => [...line].slice(0, -5).join(""));
+  const rows = { via: "poll", top: 0, rows: 3 };
+  expect(printedRows(sample(cut))).toEqual(rows);
+  expect(printedRowsOfMarks(marksOn(cut))).toEqual(rows);
+});
+
 // [LAW:single-enforcer] A mark in the bar's own text (a branch, a title)
 // prints as a plain space, so every mark on Claude's rows is one the host put
 // there.
