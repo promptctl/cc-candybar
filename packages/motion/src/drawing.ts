@@ -15,7 +15,9 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
-import { pixelsPerMetre, type Sheet } from "./layout.js";
+import { onFace, type MaterialPoint } from "./geometry.js";
+import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
+import type { Vec } from "./contract.js";
 
 export type Image<K> = MaterialSample<K, Sheet>;
 
@@ -55,13 +57,16 @@ function pair(count: number) {
 // [LAW:one-source-of-truth] Each instance maps the unit triangle onto a
 // material face. The raycaster uses that very transform. The three texture
 // attributes map its barycentric coordinates to the original inscription.
+// They are float32 and only paint. A hit reads the face's own triangle.
 class Layer<K> {
   readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
   private readonly ink: { value: CanvasTexture };
   private readonly origin: InstancedBufferAttribute;
   private readonly along: InstancedBufferAttribute;
   private readonly across: InstancedBufferAttribute;
-  private readonly portions: number[] = [];
+  private readonly pieces: Vec[] = [];
+  private readonly sources: number[] = [];
+  private readonly faces: Triangle[] = [];
   private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
   private readonly pose = new Matrix4();
   private readonly face = new Matrix4();
@@ -107,7 +112,6 @@ class Layer<K> {
 
   update({ sheet, fragments }: Image<K>, depth: number) {
     this.inscribe(sheet.ink);
-    const [width, height] = sheet.sizePx;
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
     const remap = fragments.some(
       ({ cut }, index) => cut !== this.mapped[index],
@@ -124,7 +128,7 @@ class Layer<K> {
         .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, depth++);
       // [LAW:one-source-of-truth] Reflect the downward physical Y axis once
       // in the pose and its face basis. UVs follow the texture's own origin.
-      for (const [a, c, b] of cut.triangles) {
+      for (const [j, [a, c, b]] of cut.triangles.entries()) {
         this.face
           .set(
             b[0] - a[0],
@@ -147,10 +151,13 @@ class Layer<K> {
           .premultiply(this.pose);
         this.mesh.setMatrixAt(i, this.face);
         if (remap) {
-          this.origin.setXY(i, a[0] / width, a[1] / height);
-          this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
-          this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
-          this.portions[i] = cut.interval[0];
+          const [from, across, along] = cut.uv[j]!;
+          this.origin.setXY(i, from[0], from[1]);
+          this.along.setXY(i, along[0] - from[0], along[1] - from[1]);
+          this.across.setXY(i, across[0] - from[0], across[1] - from[1]);
+          this.pieces[i] = cut.interval;
+          this.sources[i] = cut.faces[j]!;
+          this.faces[i] = [from, along, across];
         }
         i++;
       }
@@ -167,12 +174,15 @@ class Layer<K> {
     return depth;
   }
 
-  point(i: number, { x, y }: Vector2) {
-    const u =
-      this.origin.getX(i) + x * this.along.getX(i) + y * this.across.getX(i);
-    const v =
-      this.origin.getY(i) + x * this.along.getY(i) + y * this.across.getY(i);
-    return { key: this.key, portion: this.portions[i]!, u, v };
+  // [LAW:one-source-of-truth] Interpolate on the winning material face.
+  // Both the action and the grip keep that point across display sizes.
+  point(i: number, { x, y }: Vector2): MaterialPoint<K> {
+    return {
+      key: this.key,
+      piece: this.pieces[i]!,
+      face: this.sources[i]!,
+      uv: onFace(this.faces[i]!, [x, y]),
+    };
   }
 
   dispose() {

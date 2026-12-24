@@ -1,3 +1,4 @@
+import { cutCells } from "./motion-cells";
 import { behaviors } from "./motion-inputs";
 import { frame, hold, layouts, settle } from "./motion-layout";
 import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
@@ -317,6 +318,7 @@ async function visit() {
   interruptStep(root, device);
   refitBeforePaint(root, device);
   compareFlights(root, device);
+  cutCells();
   await layouts(device);
   behaviors(device, reports);
   const { world, commits, turn, clock, pixels, attach } = setup(root, device);

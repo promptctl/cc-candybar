@@ -11,8 +11,9 @@ import {
 import { Contacts, type ContactSite } from "./contacts.js";
 import type { Contact } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
-import type { Grips } from "./grip.js";
 import type { Surface } from "./values.js";
+
+const still: Acceleration = { ax: 0, ay: 0, turn: 0 };
 
 export interface SavedSolid {
   readonly handle: number;
@@ -27,9 +28,18 @@ export interface Solid {
   remove(): void;
 }
 
+export interface Acceleration {
+  readonly ax: number;
+  readonly ay: number;
+  readonly turn: number;
+}
+
+// [LAW:locality-or-seam] Rapier's userForce() omits joint forces. A moving
+// body bounds what its joints can add, whatever kinds of joint it has, so
+// contact prediction never learns what any one joint is.
 interface MovingSurface {
   readonly radius: number;
-  readonly grips: Grips;
+  jointAcceleration(): Acceleration;
 }
 
 interface Site<K> extends ContactSite<K> {
@@ -112,22 +122,19 @@ function sweep<K>(site: Site<K>, gravity: number) {
   const { body, surface } = site;
   // The centroid can shift when a transfer changes the solver's mass
   // distribution without replacing the contact collider.
-  const { radius, grips } = surface;
+  const { radius } = surface;
   const moving = body.isDynamic() && !body.isSleeping();
   const v = body.linvel();
   const force = moving ? body.userForce() : { x: 0, y: 0 };
   const ax = moving ? force.x / body.mass() : 0;
   const ay = moving ? force.y / body.mass() + gravity * body.gravityScale() : 0;
   const spin = Math.abs(body.angvel()) * radius;
-  const grip =
-    moving && grips.held
-      ? grips.acceleration(radius)
-      : { ax: 0, ay: 0, turn: 0 };
+  const joints = moving ? surface.jointAcceleration() : still;
   const extra = moving
-    ? grip.turn +
+    ? joints.turn +
       (Math.abs(body.userTorque()) * radius) / body.principalInertia()
     : 0;
-  return { site, v, ax, ay, spin, extra, grip };
+  return { site, v, ax, ay, spin, extra, joints };
 }
 
 // [LAW:no-ambient-temporal-coupling] Bound travel to the next possible
@@ -150,8 +157,8 @@ function interval<K>(
       const turn = a.spin + b.spin,
         extra = a.extra + b.extra;
       const speed = Math.hypot(dx, dy) + turn;
-      const gx = a.grip.ax + b.grip.ax,
-        gy = a.grip.ay + b.grip.ay;
+      const gx = a.joints.ax + b.joints.ax,
+        gy = a.joints.ay + b.joints.ay;
       const acceleration =
         Math.hypot(Math.abs(ax) + gx, Math.abs(ay) + gy) + extra;
       const reach = seconds * (speed + acceleration * seconds);

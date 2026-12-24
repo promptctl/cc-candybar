@@ -295,21 +295,11 @@ function handoff(device: Device) {
   detach();
   display.turn(0);
   near(momentum(frame(world)), 0.0015, "A retired listener repeated the reconnected kick", 1e-8);
-  const history = world.record({ seconds: 1 });
-  const release = world.commit(api.replace(flight));
-  const take = world.commit(api.replace(pin, api.hold("job")));
-  display.turn(0);
-  const before = frame(world);
-  try {
-    history.undo(release);
-    throw Error("A second drive took ownership without a release");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.target === "job" && error.dependent === take && frame(world) === before,
-      "Drive conflict lost the dependent edit or changed the live frame");
-    history.undo(error.dependent);
-    history.undo(release);
-  }
+  const history = world.record({ limit: 2 });
+  world.commit(api.replace(flight));
+  world.commit(api.replace(pin, api.hold("job")));
+  history.undo();
+  history.undo();
   world.commit(hit);
   history.dispose();
   world.dispose();
@@ -336,7 +326,7 @@ function replaceInputs(device: Device, reports: Report[]) {
   const old = source(), next = source();
   const inputs = world.use(kick("job", old.pushes), api.solid("job", { friction: old.friction, restitution: 0 }));
   display.turn(0);
-  const history = world.record({ seconds: 1 });
+  const history = world.record({ limit: 2 });
   const before = frame(world), pending = display.pending();
   const incoming = kick("job", next.pushes);
   const offline = {
@@ -367,98 +357,31 @@ function replaceInputs(device: Device, reports: Report[]) {
     near(momentum(frame(world)), expected, "Wrong stream received a kick", 1e-8);
   }
   probe(old, 0.0001);
-  const swap = world.commit(api.replace(inputs, incoming, api.solid("job", { friction: next.friction, restitution: 0 })));
+  world.commit(api.replace(inputs, incoming, api.solid("job", { friction: next.friction, restitution: 0 })));
   probe(next, 0.0011);
   old.friction.set(0.7);
   try {
-    history.undo(swap);
+    history.undo();
     throw Error("Reconnected an input with a different live value");
   } catch (error) {
     if (!(error instanceof api.MotionError)) throw error;
     check(next.listeners() === 1 && old.listeners() === 0, "Refused Undo leaked a subscription");
   }
   old.friction.set(0.2);
-  // [LAW:no-ambient-temporal-coupling] Undo changes the next delivery.
-  // Kicks already received remain independent inputs at their original date.
-  history.undo(swap);
-  probe(old, 0.0012);
-  history.redo(swap);
-  probe(next, 0.0022);
+  history.undo();
+  probe(old, 0.0002);
+  history.redo();
+  probe(next, 0.0021);
   next.friction.set(-1);
   check(reports.some(r => r.kind === "fault" && r.source === next.friction), "Replacement reading stopped updating");
   world.commit(api.replace(inputs));
   check(!old.listeners() && !next.listeners(), "Removing the rules retained a reading");
   next.pushes.emit(impulse(0.001, 0));
   display.turn(0);
-  near(momentum(frame(world)), 0.0022, "Removed kick remained connected", 1e-8);
+  near(momentum(frame(world)), 0.0021, "Removed kick remained connected", 1e-8);
   history.dispose();
   world.dispose();
   root.remove();
-}
-
-function recordedInputs(device: Device) {
-  const root = panel(), other = panel(), display = handClock(0);
-  const app = observable({ released: false });
-  const released = observe(() => app.released), pushes = events<Impulse>();
-  const choices: boolean[] = [];
-  let deliveries = 0;
-  const off = pushes.listen(() => { deliveries++; });
-  function mount(host: HTMLElement) {
-    return motion(rich(host, signal(job("Upload", 1)), display.clock), device, w =>
-      w.select(released, free => {
-        choices.push(free);
-        return free ? [api.free("job"), kick("job", pushes)] : [follow("job")];
-      }));
-  }
-  // [LAW:behavior-not-structure] The peer lives through both edits without
-  // ever rewinding. Redo must reach the same pose at the same instant.
-  const world = mount(root), peer = mount(other);
-  display.turn(0);
-  const history = world.record({ seconds: 0.025 });
-  const launch = api.strike("job", point(0.5, 0.5), impulse(0.001, 0));
-  const first = world.commit(launch);
-  const release = history.retain(first);
-  peer.commit(launch);
-  display.turn(17);
-  runInAction(() => { app.released = true; });
-  const push = impulse(0.0002, 0);
-  pushes.emit(push);
-  pushes.emit(push);
-  display.turn(18);
-  history.undo(first);
-  display.turn(0);
-  near(momentum(frame(world)), 0.0004, "Undo lost the release or repeated a push", 1e-8);
-
-  const nudge = api.strike("job", point(0.25, 0.5), impulse(0, 0.0003));
-  world.commit(nudge);
-  peer.commit(nudge);
-  display.turn(12);
-  history.redo(first);
-  display.turn(0);
-  const restored = frame(world), uninterrupted = frame(peer);
-  near(restored.simulatedSeconds, uninterrupted.simulatedSeconds, "Redo lost elapsed physical time");
-  check(Math.abs(restored.pieces[0]!.spin) > 0.01 && JSON.stringify(restored.pieces) === JSON.stringify(uninterrupted.pieces),
-    "Redo changed the flight or lost the edit made after Undo");
-  check(choices.join() === "false,false,true,true" && deliveries === 2,
-    "Replay repeated an application choice or broadcast");
-
-  release();
-  try {
-    history.undo(first);
-    throw Error("An unretained edit survived beyond the recording window");
-  } catch (error) {
-    if (!(error instanceof api.MotionError) || error instanceof api.HistoryConflict) throw error;
-  }
-  check(frame(world) === restored, "An expired edit disturbed the displayed frame");
-  pushes.emit(push);
-  display.turn(0);
-  near(momentum(frame(world)), momentum(restored) + push[0], "Redo lost the live selector's route", 1e-8);
-  history.dispose();
-  off();
-  world.dispose();
-  peer.dispose();
-  root.remove();
-  other.remove();
 }
 
 function refuses(run: () => void, why: string) {
@@ -630,8 +553,8 @@ function materialHistory(device: Device) {
     return frame(world);
   }
   const initial = turn().pieces[0]!.mass;
-  const history = world.record({ seconds: 3 });
-  const supply = world.commit(api.transfer("job", { add: { from: "stock", mass: 0.001, velocity: [1, 0] } }));
+  const history = world.record({ limit: 2 });
+  world.commit(api.transfer("job", { add: { from: "stock", mass: 0.001, velocity: [1, 0] } }));
   // [LAW:behavior-not-structure] A checkpoint between the edit and the
   // paint owes its observer one exchange, even after another camera zooms.
   const pending = world.checkpoint();
@@ -656,33 +579,36 @@ function materialHistory(device: Device) {
   const reduced = turn();
   check(reduced.exchanges[0]?.outgoing?.destination === "bin", "Lost the destination");
   near(reduced.pieces[0]!.mass, initial + 0.0005, "Removed the wrong amount", 1e-8);
-  history.undo(supply);
-  const omitted = turn();
-  near(omitted.pieces[0]!.mass, initial - 0.0005, "Undo lost the later withdrawal", 1e-8);
-  near(momentum(omitted), 0, "Undo retained the supply's momentum", 1e-8);
-  history.redo(supply);
+  history.undo();
+  near(turn().pieces[0]!.mass, initial + 0.001, "Undo lost the supply", 1e-8);
+  history.undo();
+  const original = turn();
+  near(original.pieces[0]!.mass, initial, "Undo retained the later withdrawal", 1e-8);
+  near(momentum(original), 0, "Undo retained the supply's momentum", 1e-8);
+  history.redo();
+  history.redo();
   const replayed = turn();
   near(replayed.pieces[0]!.mass, reduced.pieces[0]!.mass, "Redo changed the balance", 1e-8);
   near(momentum(replayed), momentum(reduced), "Redo changed the remaining momentum", 1e-8);
   world.restore(pending);
   supplied(turn());
+  check(!history.canUndo && !history.canRedo, "Restore kept an obsolete branch");
   pending.dispose();
 
-  const replacement = world.commit(api.transfer("job", {
+  world.commit(api.transfer("job", {
     remove: { mass: "all", to: "bin" }, add: { mass: 0.002, from: "stock" },
   }));
-  const hit = world.commit(api.strike("job", point(0.5, 0.5), impulse(0.0002, 0)));
+  world.commit(api.strike("job", point(0.5, 0.5), impulse(0.0002, 0)));
   const struck = turn();
   near(struck.pieces[0]!.mass, 0.002, "Replacement retained old material", 1e-8);
   near(momentum(struck), 0.0002, "Strike missed the replacement", 1e-8);
-  try {
-    history.undo(replacement);
-    throw Error("Undo redirected the strike to the original material");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === hit && error.target === "job" && frame(world) === struck,
-      "Undo lost the dependent strike or changed the frame");
-  }
+  history.undo();
+  near(momentum(turn()), 0, "Strike survived rollback", 1e-8);
+  history.undo();
+  near(turn().pieces[0]!.mass, initial + 0.001, "Rollback lost the original material", 1e-8);
+  history.redo();
+  history.redo();
+  near(momentum(turn()), momentum(struck), "Redo lost the replacement's momentum", 1e-8);
   history.dispose();
   camera.dispose();
   world.dispose();
@@ -775,7 +701,6 @@ export function behaviors(device: Device, reports: Report[]) {
   sharedDate(device);
   handoff(device);
   replaceInputs(device, reports);
-  recordedInputs(device);
   checkpointInputs(device);
   forkInputs(device);
   retainedMaterial(device);

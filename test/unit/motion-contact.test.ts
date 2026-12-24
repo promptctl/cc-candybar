@@ -185,7 +185,9 @@ test("restoring a removed pin preserves the previous hit, next impact and remain
   const live = flight();
   const saved = live.capture();
   live.fit(10, fit(row));
-  expect(live.sample(25).observation.pieces.some(p => p.key === "stop")).toBe(false);
+  const coasting = live.sample(25).observation.pieces.find(p => p.key === "stop")!;
+  expect(coasting.status).toBe("retiring");
+  expect(coasting.velocity[1]).toBeGreaterThan(0);
 
   const restored = saved.open(1010);
   atTestEnd("the restored solver", () => restored.dispose());
@@ -275,7 +277,7 @@ test("drive and contact claims compose independently and reject conflicts before
 
 test("pinning cancels a grip and releasing a moving pin carries its velocity across the change", () => {
   const world = mounted({ a: box(0) }, elastic, follow("a"), grab("a"));
-  const grip = world.pick("a", 0, 0.5, 0.5)!;
+  const grip = world.pick({ key: "a", portion: 0, uv: [0.5, 0.5] })!;
   grip.move(0, [0.03, 0.009]);
   const surface = solid("a", elastic);
   world.configure(12, resolve([[surface, grab("a"), hold("a", {speed: 0.4})]]));
@@ -288,6 +290,138 @@ test("pinning cancels a grip and releasing a moving pin carries its velocity acr
   expect(released.centre[0] - pinned.centre[0]).toBeCloseTo(0.008, 6);
   expect(released.velocity[0]).toBeCloseTo(0.4, 6);
   expect(world.sample(60).observation.pieces[0]!.velocity[1]).toBeGreaterThan(0);
+});
+
+// [LAW:behavior-not-structure] Translating the whole scene cannot change
+// a physical outcome. The trip ends at 200 ms, the instant of release.
+test.each([0, 20, 50, 80, 100])("a pin released at its arrival keeps no momentum when the scene starts at %d px", x => {
+  const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+  world.fit(0, fit({ a: box(x + 80) }));
+  world.sample(200, "explicit");
+  world.configure(200, resolve([[solid("a", elastic), free("a")]]));
+  const released = world.sample(200).observation.pieces[0]!;
+  expect(released.centre[0]).toBeCloseTo((x + 80 + 24) / 1000, 6);
+  expect(released.velocity[0]).toBe(0);
+  const later = world.sample(300, "explicit").observation.pieces[0]!;
+  expect(later.centre[0]).toBe(released.centre[0]);
+});
+
+test("a pin released one tick before arrival keeps its full speed wherever the scene starts", () => {
+  for (const x of [0, 20, 50, 80, 100]) {
+    const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+    world.fit(0, fit({ a: box(x + 80) }));
+    world.sample(195, "explicit");
+    world.configure(195, resolve([[solid("a", elastic), free("a")]]));
+    expect(world.sample(195).observation.pieces[0]!.velocity[0]).toBeCloseTo(0.4, 6);
+  }
+});
+
+// [LAW:behavior-not-structure] A speed change retimes the rest of the trip
+// from the distance still to travel, wherever the scene sits.
+// 0.4 m/s for 25 ms, 1.28 m/s for 25 ms and 0.4 m/s again cover 10 + 32 + 38 px.
+test.each([0, 400])("a pin retimed twice arrives at 145 ms when the scene starts at %d px", x => {
+  function trip(release: number) {
+    const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+    const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+    world.fit(0, fit({ a: box(x + 80) }));
+    world.configure(25, pin(1.28));
+    world.configure(50, pin(0.4));
+    world.sample(release, "explicit");
+    world.configure(release, resolve([[solid("a", elastic), free("a")]]));
+    return world.sample(release).observation.pieces[0]!;
+  }
+  const arrived = trip(145);
+  expect(arrived.velocity[0]).toBe(0);
+  expect(arrived.centre[0]).toBeCloseTo((x + 80 + 24) / 1000, 6);
+  expect(trip(144).velocity[0]).toBeCloseTo(0.4, 6);
+});
+
+// 0.4 m/s to 85.005 ms, 0.8 m/s to 135.005 ms, then 0.4 m/s covers the
+// remaining 5.998 mm in 14.995 ms, ending at 150 ms between whole microseconds.
+test.each([0, 5, 10, 15, 20])("a pin retimed between whole microseconds arrives at 150 ms when the scene starts at %d px", x => {
+  function trip(release: number) {
+    const world = mounted({ a: box(x) }, elastic, hold("a", { speed: 0.4 }));
+    const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+    world.fit(0, fit({ a: box(x + 80) }));
+    world.configure(85.005, pin(0.8));
+    world.configure(135.005, pin(0.4));
+    world.sample(release, "explicit");
+    world.configure(release, resolve([[solid("a", elastic), free("a")]]));
+    return world.sample(release).observation.pieces[0]!;
+  }
+  expect(trip(150).velocity[0]).toBe(0);
+  expect(trip(149).velocity[0]).toBeCloseTo(0.4, 6);
+});
+
+test("a checkpoint between whole microseconds carries the retimed trip to its arrival", () => {
+  const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+  const world = mounted({ a: box(20) }, elastic, hold("a", { speed: 0.4 }));
+  world.fit(0, fit({ a: box(100) }));
+  world.configure(85.005, pin(0.8));
+  world.configure(135.005, pin(0.4));
+  world.sample(140.0025, "explicit");
+  const restored = world.capture().open(1140.0025);
+  atTestEnd("the restored solver", () => restored.dispose());
+  for (const [now, later] of [[149, 1149], [150, 1150]] as const) {
+    const live = world.sample(now, "explicit").observation;
+    expect(restored.sample(later, "explicit").observation).toEqual(live);
+  }
+  expect(world.sample(150).observation.pieces[0]!.velocity[0]).toBe(0);
+});
+
+// [LAW:behavior-not-structure] Leaving the layout ends a pin the way a
+// release does. Only static material leaves with its placement.
+test.each([
+  ["in transit", 0.4],
+  ["at rest", 0],
+])("removing a pin %s coasts exactly as releasing it first", (_, speed) => {
+  function removed(releaseFirst: boolean) {
+    const world = mounted({ a: box(0) }, elastic, hold("a", { speed: 0.4 }));
+    if (speed) world.fit(0, fit({ a: box(80) }));
+    world.sample(100, "explicit");
+    if (releaseFirst) world.configure(100, resolve([[solid("a", elastic), free("a")]]));
+    world.fit(100, { kind: "refit", members: new Map() });
+    return world.sample(150, "explicit").observation.pieces;
+  }
+  const direct = removed(false);
+  expect(direct).toEqual(removed(true));
+  expect(direct[0]!.status).toBe("retiring");
+  expect(direct[0]!.velocity[0]).toBeCloseTo(speed, 6);
+  expect(direct[0]!.velocity[1]).toBeGreaterThan(0);
+});
+
+test("a pin reclaimed after removal holds the pose it fell to, carried by the layout", () => {
+  const world = mounted({ a: box(0) }, elastic, hold("a"));
+  world.fit(0, { kind: "refit", members: new Map() });
+  const fallen = world.sample(100, "explicit").observation.pieces[0]!;
+  expect(fallen.status).toBe("retiring");
+  expect(fallen.velocity[1]).toBeGreaterThan(0);
+  world.fit(100, fit({ a: box(10) }));
+  const reclaimed = world.sample(100).observation.pieces[0]!;
+  expect(reclaimed.status).toBe("fitted");
+  // The fall stops and the layout's 10 px move starts at the default speed.
+  expect(reclaimed.velocity).toEqual([1, 0]);
+  expect(reclaimed.centre[1]).toBe(fallen.centre[1]);
+  const carried = world.sample(200, "explicit").observation.pieces[0]!;
+  expect(carried.centre[0]).toBeCloseTo(fallen.centre[0] + 0.01, 6);
+  expect(carried.centre[1]).toBeCloseTo(fallen.centre[1], 6);
+  expect(carried.velocity).toEqual([0, 0]);
+});
+
+test("a load falls silent on a held support", () => {
+  const surface = { friction: 0.5, restitution: 0 };
+  const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, surface, free("load"), hold("floor"));
+  for (let t = 100; t <= 3000; t += 100) world.sample(t);
+  expect(world.moving).toBe(false);
+  const rest = world.sample(3100).observation;
+  expect(rest.pieces[0]!.velocity).toEqual([0, 0]);
+  expect(rest.contacts).toEqual([]);
+});
+
+test("static material leaves with its placement", () => {
+  const world = mounted({ a: box(0) }, elastic);
+  world.fit(10, { kind: "refit", members: new Map() });
+  expect(world.sample(20).observation.pieces).toEqual([]);
 });
 
 test("a resting pin's speed affects its next journey without advancing a neighboring spring", () => {
@@ -378,7 +512,7 @@ test("a friction change reaches an existing contact and the new rebound applies 
   const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, rough, free("load"), grab("load"));
   for (let t = 100; t <= 3000; t += 100) world.sample(t);
   expect(world.moving).toBe(false);
-  const grip = world.pick("load", 0, 0.5, 0.5)!;
+  const grip = world.pick({ key: "load", portion: 0, uv: [0.5, 0.5] })!;
   const rules = [free("load"), grab("load"), solid("load", { friction: 0, restitution: 0 })];
   const smooth = solid("floor", { friction: 0, restitution: 0 });
   expect(world.configure(3000, resolve([[...rules, smooth]]))).toBe(true);

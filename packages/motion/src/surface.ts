@@ -1,4 +1,5 @@
 import { MotionError, type Vec } from "./contract.js";
+import type { MaterialPoint } from "./geometry.js";
 import { pixelsPerMetre } from "./layout.js";
 import { box } from "./measure.js";
 import type { SharedDevice } from "./device.js";
@@ -18,12 +19,7 @@ interface Drag {
   release(reason: "input" | "hidden"): void;
 }
 
-export type PickGrip<K> = (
-  key: K,
-  portion: number,
-  u: number,
-  v: number,
-) => Drag | undefined;
+export type PickGrip<K> = (point: MaterialPoint<K>) => Drag | undefined;
 
 interface Press<K> {
   pointer: number;
@@ -92,7 +88,7 @@ export class Surface<K> {
     const hit = this.drawing.hit(x, y);
     if (!hit) return null;
     const input = fit.inputs.get(hit.key);
-    const region = input?.actionAt(hit.u, hit.v);
+    const region = input?.actionAt(hit);
     return {
       ...hit,
       action:
@@ -104,8 +100,8 @@ export class Surface<K> {
     if (event.button !== 0 || !event.isPrimary || this.press) return;
     const hit = this.hit(event);
     if (!hit) return;
-    const { key, portion, u, v, action } = hit;
-    const grip = this.pick(key, portion, u, v);
+    const { key, action } = hit;
+    const grip = this.pick(hit);
     if (!grip && !action) return;
     // [LAW:no-ambient-temporal-coupling] Keep focus until the press commits. Letting
     // the canvas take focus here can refit a button between down and up.
@@ -119,7 +115,7 @@ export class Surface<K> {
     this.press = {
       pointer: event.pointerId,
       key,
-      portion,
+      portion: hit.piece[0],
       grip,
       action: action && {
         row: action.row,
@@ -165,7 +161,7 @@ export class Surface<K> {
     if (
       hit?.action &&
       hit.action.binding === press.action.binding &&
-      hit.portion === press.portion &&
+      hit.piece[0] === press.portion &&
       hit.action.row === press.action.row &&
       hit.action.cell === press.action.cell
     )

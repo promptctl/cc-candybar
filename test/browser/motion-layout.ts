@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Edit, Observation, Operation, Piece } from "../../packages/motion/src/index";
+import type { DisplayClock, Observation, Operation, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -329,6 +329,43 @@ async function membership(device: Device) {
   root.remove();
 }
 
+// [LAW:behavior-not-structure] Keep a real press on the shorter row's end
+// across changes in cell size. Only taking the cell away ends capture.
+async function rowEdge(device: Device) {
+  const root = host(128, 64), clock = handClock(0);
+  const commits = signal<RichCommit<"job">>({ state: "pending" });
+  const world = motion(rich(root, commits, clock.clock), device, w =>
+    w.use(follow("job"), api.grab("job"), api.material("job", { density: 1, cuts: [0.5] })));
+  let revision = 0, captured = false;
+  root.addEventListener("gotpointercapture", () => { captured = true; });
+  root.addEventListener("lostpointercapture", () => { captured = false; });
+  function draw(width: number, upper = "XXX") {
+    const content = new RichText(upper + "\nYYYY", { end: "", style: "#ffffff on #1546c6" });
+    commits.set({
+      state: "ready", revision: ++revision, selection: "edge",
+      fit: FlexStrip.fit([{ key: "job", content }], { maxWidth: 20, colorSystem: ColorDepth.TRUECOLOR }),
+      geometry: { originPx: [0, 0], cellPx: [width, 20] },
+      action: () => ({ generation: 1, activate() {} }),
+    });
+    clock.turn(0);
+  }
+  draw(14);
+  const pull = await hold(clock, local(root, 42, 10));
+  await pull.move(0, 20);
+  check(captured, "The upper row missed the press on its edge");
+  for (const width of [9, 7.8]) {
+    draw(width);
+    await pull.move(0, 32);
+    check(captured, "Rescaling the same row to " + width + " px cells released the drag");
+  }
+  draw(7.8, "XX");
+  await pull.move(0, 40);
+  check(!captured, "Removing the held cell kept the drag");
+  await pull.release();
+  world.dispose();
+  root.remove();
+}
+
 async function grips(device: Device) {
   const root = host(600, 24),
     detail = host(600, 168),
@@ -646,176 +683,84 @@ async function failedGripEdit(device: Device) {
   check(await pull(true) === control, "The failed replacement changed the next frame, pull or release");
 }
 
-async function undoDrag(device: Device) {
-  const root = host();
-  const { world, clock, draw } = row(device, root);
-  const actions: string[] = [];
-  const editing = api.signal(true);
-  world.select(editing, enabled => enabled ? [api.grab("build")] : []);
-  draw([job("build", "Build", actions), job("tests", "Tests", actions)]);
-  const gestures: { edit: Edit; key: string }[] = [];
-  const history = world.record({
-    seconds: 30,
-    onGesture(edit, key) {
-      if (!editing.get()) world.use(api.grab("build"));
-      gestures.push({ edit, key });
-    },
-  });
-
-  const build = () => part(world, "build");
-  const mass = () => part(world, "tests").mass;
-  const start = build(), initial = mass();
-  const hand = await hold(clock, local(root, 25, 12));
-  await hand.move(0, 12);
-  const supply = world.commit(api.transfer("tests", { add: { from: "stock", mass: 0.001 } }));
-  await hand.move(0, 24);
-  await hand.move(0, 36);
-  const lifted = build();
-  check(!gestures.length, "A pull reached the app's Undo stack before release");
-  await hand.release();
-  const [drag] = gestures;
-  check(drag?.key === "build", "Releasing Build did not identify its drag");
-
-  // [LAW:behavior-not-structure] Undo must invalidate a press even
-  // when the same control stays under the pointer.
-  const stale = await hold(clock, local(root, 75, 12));
-  const coast = build(), supplied = mass();
-  check(lifted.centre[1] > start.centre[1] && coast.centre[1] > lifted.centre[1] && supplied > initial,
-    "Expected Build in flight beside the heavier Tests");
-  history.undo(drag.edit);
-  clock.turn(0);
-  await stale.release();
-  check(!actions.length, "The drag or the obsolete press activated a control");
-  check(JSON.stringify(build()) === JSON.stringify(start) && mass() === supplied,
-    "Undo left part of the drag or removed the intervening supply");
-  history.redo(drag.edit);
-  clock.turn(0);
-  check(JSON.stringify(build()) === JSON.stringify(coast) && mass() === supplied,
-    "Redo changed the throw or repeated the supply");
-  history.undo(supply);
-  clock.turn(0);
-  check(JSON.stringify(build()) === JSON.stringify(coast) && mass() === initial,
-    "Undoing the supply interrupted the recorded drag");
-  await click(local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
-  check(gestures.length === 1 && actions.join() === "Build", "Expected one drag and one fresh click");
-  const second = await hold(clock, local(root, coast.centre[0] * 1000, coast.centre[1] * 1000));
-  await second.move(10, 0);
-  editing.set(false);
-  await second.release();
-  check(gestures[1]?.key === "build" && gestures.at(-1) === gestures[1],
-    "Withdrawing a loaded grip did not hand off a single edit under the new rules");
-  history.undo(gestures[1].edit);
-  clock.turn(0);
-  check(!editing.get(), "Undoing an interrupted drag rewound its selector");
-  history.dispose();
-  world.dispose();
-  root.remove();
-}
-
-function undoCollision(device: Device) {
-  const updates = api.events<Impulse>();
-  let deliveries = 0;
-  const unsubscribe = updates.listen(() => deliveries++);
-  const build = job("job", "Build"), tests = job("tests", "Tests"), stop = job("stop", "Pause");
-  const compact = [build, tests, stop], expanded = [build, tests, job("review", "Review"), stop];
-  function mount() {
+async function resizeBeforePull(device: Device) {
+  async function pull(resize: boolean) {
     const root = host();
     const { world, clock, draw } = row(device, root);
-    const release = caller.pinJob(world);
-    const drive = world.use(api.hold("stop", { speed: 0.2 }));
-    world.use(api.kick("tests", updates), api.solid("stop", { friction: 0, restitution: 0.3 }));
-    draw(compact);
-    draw(expanded);
-    return { root, world, clock, draw, drive, release };
-  }
-
-  // [LAW:behavior-not-structure] The second fit never receives the launch.
-  // Both receive the same returning stop and push perpendicular to the impact.
-  const recorded = mount(), control = mount(), detail = host();
-  const { world, clock, release } = recorded;
-  const camera = world.view(detail, 1.5);
-  function advance(ms: number) {
-    clock.turn(ms);
-    control.clock.turn(ms);
-  }
-  function state({ members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds }: Observation<string>) {
-    return JSON.stringify({ members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds });
-  }
-  advance(41);
-  const history = world.record({ seconds: 30 });
-  const at = point(0.5, 0.5), push = impulse(0.001, 0);
-  try {
-    world.commit(...release, api.strike("stop", at, push));
-    throw Error("The pinned stop accepted a strike");
-  } catch (error) {
-    if (!(error instanceof api.MotionError)) throw error;
-  }
-  advance(10);
-  check(state(frame(world)) === state(frame(control.world)), "The failed launch changed the next step");
-  check(part(world, "stop").velocity[0] > 0, "Expected a moving stop at launch");
-  const checkpoint = world.checkpoint();
-  const before = state(frame(world));
-  const launch = world.commit(...release);
-  advance(18);
-  const struck = part(world, "tests");
-  check(
-    frame(world).contacts.some(({ a, b, normalImpulse }) =>
-      normalImpulse > 0 && [a.key, b.key].sort().join() === "job,tests") &&
-      struck.velocity[0] > 0,
-    "Build never transferred momentum to Tests",
-  );
-  for (const { world, draw, drive } of [recorded, control]) {
-    draw(compact);
-    world.commit(api.replace(drive, api.hold("stop", { speed: 0.3 })));
-  }
-  updates.emit(impulse(0, 0.0002));
-  advance(0);
-  const launched = state(frame(world)), original = world.checkpoint();
-  history.undo(launch);
-  clock.turn(0);
-  const undone = part(world, "tests");
-  check(undone.velocity[0] < struck.velocity[0] && undone.velocity[1] > 0 &&
-    part(world, "stop").velocity[0] < -0.29 && state(frame(world)) === state(frame(control.world)),
-    "Undo must remove the impact and keep the returning stop and independent push");
-  check(frame(camera).pieces === frame(world).pieces, "The second camera kept the impact");
-  const fork = original.fork();
-  check(state(fork.advance(0)) === launched, "Undo changed the saved outcome");
-  advance(7);
-  const independent = state(frame(control.world));
-  check(state(frame(world)) === independent, "The unlaunched fits diverged on the next step");
-  fork.advance(0.007);
-  history.redo(launch);
-  clock.turn(50);
-  check(frame(world).contacts.some(({ a, b, normalImpulse }) =>
-    normalImpulse > 0 && [a.key, b.key].sort().join() === "stop,tests") &&
-    state(frame(world)) === state(fork.advance(0.05)),
-    "Redo did not reproduce the collision with the returning stop");
-  fork.dispose();
-  original.dispose();
-  recorded.draw(expanded);
-  world.restore(checkpoint);
-  clock.turn(0);
-  check(state(frame(world)) === before && frame(camera).pieces === frame(world).pieces,
-    "Restore missed the moving stop or left a stale camera");
-  control.clock.turn(0);
-  check(deliveries === 1 && state(frame(control.world)) === independent,
-    "Reconstruction repeated the shared input or changed the independent fit");
-  const discard = checkpoint.dispose;
-  discard();
-  try {
-    world.restore(checkpoint);
-    throw Error("Restored a discarded checkpoint");
-  } catch (error) {
-    if (!(error instanceof api.MotionError) || !error.message.includes("disposed")) throw error;
-  }
-  history.dispose();
-  unsubscribe();
-  camera.dispose();
-  detail.remove();
-  for (const { root, world } of [recorded, control]) {
+    world.use(api.grab("build"));
+    const width = (cells: number) => draw([job("build", "X".repeat(cells))]);
+    // Both bodies keep the original mass and centre during the refit.
+    // Compare pressing the same material point on either side of it.
+    width(4);
+    if (!resize) width(8);
+    await mouse({ type: "mousePressed", ...local(root, resize ? 30 : 40, 12), button: "left", buttons: 1 });
+    if (resize) width(8);
+    const target = local(root, 40, 36);
+    await mouse({ type: "mouseMoved", ...target, button: "left", buttons: 1 });
+    clock.turn(12);
+    const piece = part(world, "build");
+    await mouse({ type: "mouseReleased", ...target, button: "left", buttons: 0 });
     world.dispose();
     root.remove();
+    return piece;
   }
+  const direct = await pull(false), refitted = await pull(true);
+  check(direct.spin > 0 && Math.abs(refitted.spin - direct.spin) < 1e-5,
+    "A press at three quarters width moved across the centre before the first pull " +
+      JSON.stringify([direct.spin, refitted.spin]));
+}
+
+function recordedCollision(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const release = caller.pinJob(world);
+  const fit = (label: string) => draw([job("job", label), job("tests", "Tests")]);
+  fit("Build");
+  function refused(run: () => void) {
+    const before = frame(world);
+    try {
+      run();
+      throw Error("Accepted an unavailable rollback");
+    } catch (error) {
+      if (!(error instanceof api.MotionError)) throw error;
+      check(frame(world) === before, "A refused change replaced the frame");
+    }
+  }
+  const tiny = world.record({ limit: 2, maxBytes: 1 });
+  refused(() => world.commit(...release));
+  check(!tiny.canUndo, "An oversized commit consumed an entry");
+  tiny.dispose();
+  const history = world.record({ limit: 2 });
+  world.commit(...release);
+  clock.turn(24);
+  const struck = part(world, "tests");
+  check(struck.velocity[0] > 0, "Tests never received the collision");
+  history.undo();
+  clock.turn(0);
+  check(part(world, "tests").velocity[0] === 0 && !history.canUndo && history.canRedo,
+    "Undo kept the impact");
+  const hit = api.strike("job", point(0.5, 0.5), impulse(0.0001, 0));
+  refused(() => world.commit(hit));
+  fit("Builder");
+  refused(() => history.redo());
+  check(history.canRedo, "Failed edit or mismatched layout consumed redo");
+  fit("Build");
+  history.redo();
+  clock.turn(0);
+  check(part(world, "tests").velocity[0] === struck.velocity[0], "Redo lost the impact");
+  world.commit(hit);
+  world.commit(hit);
+  history.undo();
+  history.undo();
+  clock.turn(0);
+  refused(() => history.undo());
+  world.commit(hit);
+  check(!history.canRedo && history.canUndo, "A new commit retained the abandoned future");
+  history.dispose();
+  clock.turn(0);
+  refused(() => history.undo());
+  world.dispose();
+  root.remove();
 }
 
 async function checkpointCollision(device: Device) {
@@ -894,132 +839,6 @@ async function checkpointCollision(device: Device) {
   camera.dispose();
   world.dispose();
   detail.remove();
-  root.remove();
-}
-
-function undoPin(device: Device) {
-  const one = api.events<Impulse>(), both = api.events<Impulse>();
-  function mount() {
-    const root = host();
-    const { world, clock, draw } = row(device, root);
-    const drive = world.use(api.free("job"));
-    world.use(api.kick("job", one), api.kick("job", both), api.kick("tests", both));
-    draw([job("job", "Build"), job("tests", "Tests")]);
-    return { root, world, clock, drive };
-  }
-  const { root, world, clock, drive } = mount(), free = mount();
-  const history = world.record({ seconds: 1 });
-  const pin = world.commit(api.replace(drive, api.hold("job")));
-  one.emit(impulse(0.001, 0));
-  both.emit(impulse(0, 0.001));
-  clock.turn(0);
-  free.clock.turn(0);
-  check(part(world, "job").velocity.every(v => v === 0), "The pin allowed a push");
-  history.undo(pin);
-  clock.turn(0);
-  check(part(world, "job").velocity.every(v => v > 0) &&
-    JSON.stringify(frame(world).pieces) === JSON.stringify(frame(free.world).pieces),
-    "Undo lost a fully or partially skipped push");
-  history.redo(pin);
-  clock.turn(0);
-  check(part(world, "job").velocity.every(v => v === 0), "Reinstating the pin left a push");
-  history.dispose();
-  world.dispose();
-  free.world.dispose();
-  root.remove();
-  free.root.remove();
-}
-
-async function reclaimHistory(device: Device) {
-  const root = host();
-  const { world, clock, draw } = row(device, root);
-  const actions: string[] = [];
-  const build = job("build", "Build");
-  const drive = world.use(api.hold("job"));
-  const nudge = (key: string) => api.strike(key, point(0.5, 0.5), impulse(0.0002, 0));
-  draw([build, job("job", "Start", actions)]);
-  const history = world.record({ seconds: 30 });
-  const first = world.commit(nudge("build"));
-  const release = world.commit(api.replace(drive, follow("job")));
-  draw([build]);
-  check(part(world, "job").status === "retiring", "Released job did not coast");
-  clock.turn(40);
-  draw([build, job("job", "Retry", actions), job("tests", "Tests")]);
-  const later = world.commit(api.replace(drive, api.free("job")), nudge("job"), nudge("tests"));
-  history.undo(first);
-  clock.turn(0);
-  const intact = frame(world);
-  const retry = part(world, "job");
-  check(part(world, "build").velocity[0] === 0 && retry.velocity[0] > 0 && part(world, "tests").velocity[0] > 0,
-    "Replay lost the reclaimed job or the newly added Tests");
-  // [LAW:behavior-not-structure] A pinned job never coasts. Omitting its
-  // release would send the later edit to a new body with the same key.
-  try {
-    history.undo(release);
-    throw Error("Undo redirected a strike to a different job");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === later && error.target === "job", "Conflict named the wrong input");
-  }
-  check(frame(world) === intact, "A refused Undo changed the displayed frame");
-  clock.turn(0);
-  check(JSON.stringify(frame(world).pieces) === JSON.stringify(intact.pieces),
-    "A refused Undo changed the solver behind the displayed frame");
-  await click(local(root, retry.centre[0] * 1000, retry.centre[1] * 1000));
-  check(actions.join() === "Retry", "A refused Undo lost the current action");
-  history.dispose();
-  world.dispose();
-  root.remove();
-}
-
-async function pieceHistory(device: Device) {
-  const root = host();
-  const { world, clock, draw } = row(device, root);
-  const push = api.events<Impulse>();
-  const material = world.use();
-  world.use(follow("job"), api.grab("job"), api.kick("job", push), api.kick("tests", push));
-  const tests = job("tests", "Tests");
-  draw([tests]);
-  const gestures: Edit[] = [];
-  const history = world.record({ seconds: 3, onGesture: edit => gestures.push(edit) });
-  const split = world.commit(api.replace(material, api.material("job", { density: 1, cuts: [0.5] })));
-  draw([tests, job("job", "Build")]);
-  const hand = await hold(clock, local(root, 62, 12));
-  await hand.move(0, 12);
-  await hand.release();
-  const [drag] = gestures;
-  check(drag, "Expected a drag on the left piece");
-  try {
-    history.undo(split);
-    throw Error("A drag on the left piece was redirected to the whole sheet");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === drag && error.target === "job", "Lost the dependent drag");
-  }
-  history.undo(drag);
-  const hit = world.commit(api.strike("job", point(0.75, 0.5), impulse(0.001, 0)));
-  clock.turn(0);
-  const struck = frame(world);
-  try {
-    history.undo(split);
-    throw Error("Strike on the right piece was redirected to the whole sheet");
-  } catch (error) {
-    if (!(error instanceof api.HistoryConflict)) throw error;
-    check(error.dependent === hit && frame(world) === struck, "Lost the original strike");
-  }
-
-  // Job expires before a paint. Tests receives the push both with and
-  // without the earlier strike on Job.
-  draw([tests]);
-  clock.elapse(190);
-  push.emit(impulse(0, 0.001));
-  clock.turn(0);
-  const speed = part(world, "tests").velocity[1];
-  history.undo(hit);
-  clock.turn(0);
-  check(speed > 0 && part(world, "tests").velocity[1] === speed, "Expiry blocked an unrelated edit");
-  history.dispose();
-  world.dispose();
   root.remove();
 }
 
@@ -1332,19 +1151,75 @@ function hiddenDeadline(device: Device) {
   root.remove();
 }
 
+// [LAW:behavior-not-structure] A press on a physical cut names one piece,
+// and its action and grip both belong to that piece. At a cut on a cell
+// boundary the right piece owns its leftmost cell and the left piece its
+// last, including its edge exposed once the right piece moves away. At
+// 7.8 px the ray meets the right piece where its crossing reads
+// 54.599999999999994 px, short of the 54.6 px cell boundary.
+async function cutEdge(device: Device) {
+  for (const cellWidth of [10, 7.8]) {
+    const name = cellWidth + " px cells";
+    const root = host(128, 32);
+    const clock = handClock(0);
+    const commits = signal<RichCommit<"job">>({ state: "pending" });
+    const world = motion(rich(root, commits, clock.clock), device, (w) =>
+      w.use(follow("job"), api.grab("job"), api.material("job", { density: 1, cuts: [0.7] })),
+    );
+    const cells: number[] = [];
+    commits.set({
+      state: "ready",
+      revision: 1,
+      selection: "edge",
+      fit: FlexStrip.fit(
+        [{ key: "job" as const, content: new RichText("0123456789", { end: "", style: "#ffffff on #1546c6" }) }],
+        { maxWidth: 10, colorSystem: ColorDepth.TRUECOLOR },
+      ),
+      geometry: { originPx: [0, 0], cellPx: [cellWidth, 20] },
+      action: (_, _row, column) => ({ generation: 1, activate: () => void cells.push(column) }),
+    });
+    clock.turn(0);
+    const edge = local(root, Math.fround(0.7 * 10 * cellWidth), 10);
+    const rest = frame(world).pieces.map((p) => p.centre[1]);
+    check(rest.length === 2, name + ": expected two pieces");
+
+    // A click moves nothing, so the pull that follows meets the same face.
+    const press = await hold(clock, edge);
+    await press.release();
+    check(cells.join() === "7", name + ": the right piece's press activated cell " + cells);
+    const pull = await hold(clock, edge);
+    await pull.move(0, 8);
+    await pull.move(0, 8);
+    const pulled = frame(world).pieces.map((p) => p.centre[1]);
+    await pull.release();
+    check(pulled[1]! > rest[1]! && pulled[0] === rest[0], name + ": the grip held another piece " + pulled);
+    settle(clock, name + " after the pull");
+
+    // Strike the right piece out of the way, then press the exposed edge.
+    world.impulse("job", point(0.9, 0.5), impulse(0, 0.005));
+    clock.turn(12);
+    check(frame(world).pieces[1]!.centre[1] > 0.03, name + ": the right piece stayed in view");
+    cells.length = 0;
+    const exposed = await hold(clock, edge);
+    await exposed.release();
+    check(cells.join() === "6", name + ": the left piece's exposed edge activated cell " + cells);
+    world.dispose();
+    root.remove();
+  }
+}
+
 export async function layouts(device: Device) {
+  await cutEdge(device);
   hiddenDeadline(device);
   await joined(device);
   await membership(device);
+  await rowEdge(device);
   await grips(device);
   await failedGripEdit(device);
-  await undoDrag(device);
+  await resizeBeforePull(device);
   await packedRow(device);
-  undoCollision(device);
+  recordedCollision(device);
   await checkpointCollision(device);
-  await reclaimHistory(device);
-  await pieceHistory(device);
-  undoPin(device);
   await bindingChanges(device);
   await reflow(device);
 }

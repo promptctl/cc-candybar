@@ -11,10 +11,33 @@ export function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec): Vec {
   ];
 }
 
+// [LAW:types-are-the-program] A hit names what won it, not only where it
+// landed. A point on an edge lies on two faces at once. The sheet face and
+// the piece that won say which side of that edge the press belongs to.
+/** The winning piece and point in the sheet's material coordinates. */
+export interface Touch {
+  readonly uv: Vec;
+  /** The index in the sheet's triangles of the face that won the hit. */
+  readonly face: number;
+  /** The piece that won the hit, as its interval of the sheet's width. */
+  readonly piece: Vec;
+}
+
+/** A point on one piece of a control's material. */
+export interface MaterialPoint<K> extends Touch {
+  readonly key: K;
+}
+
+export function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
+  return [u * w, v * h];
+}
+
 export interface Bounds {
   readonly originPx: Vec;
   readonly sizePx: Vec;
-  /** Nonoverlapping triangles in local CSS pixels, with positive signed area. */
+  /** Layout dimensions in the units of the triangles. Defaults to CSS pixels. */
+  readonly extent?: Vec;
+  /** Nonoverlapping faces with positive signed area. */
   readonly triangles: readonly Triangle[];
 }
 
@@ -51,8 +74,15 @@ export function rectangle(
   ];
 }
 
-function side([x, y]: Vec, [u, v]: Vec, [px, py]: Vec) {
-  return (u - x) * (py - y) - (v - y) * (px - x);
+// [LAW:one-source-of-truth] An edge two faces share is one line, so it is
+// one number: the side is measured from the edge's lesser end and only its
+// sign follows the face's winding. Measured from each face's own start, the
+// two roundings can both fall negative and open a hole along the edge.
+function side(p: Vec, q: Vec, [px, py]: Vec) {
+  const forward = p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]);
+  const [[x, y], [u, v]] = forward ? [p, q] : [q, p];
+  const measured = (u - x) * (py - y) - (v - y) * (px - x);
+  return forward ? measured : -measured;
 }
 
 export function contains(triangles: readonly Triangle[], point: Vec) {
@@ -64,6 +94,23 @@ export function contains(triangles: readonly Triangle[], point: Vec) {
   );
 }
 
+// [LAW:parse-dont-validate] A raycast chose this face and reports where it
+// crossed as weights along a→b and a→c. Hold the point on that face, so a
+// cut edge is the very number the cut produced, whatever the weights' noise.
+// Which side of an edge owns the point is the face's to say, not the number's.
+export function onFace(face: Triangle, [along, across]: Vec): Vec {
+  const [a, b, c] = face;
+  const s = Math.max(0, along),
+    t = Math.max(0, across);
+  const scale = Math.min(1, 1 / (s + t));
+  const axis = (i: 0 | 1) => {
+    const value = a[i] + scale * (s * (b[i] - a[i]) + t * (c[i] - a[i]));
+    const ends = face.map((p) => p[i]);
+    return Math.min(Math.max(value, Math.min(...ends)), Math.max(...ends));
+  };
+  return [axis(0), axis(1)];
+}
+
 // [LAW:one-source-of-truth] Clip the actual footprint to the material cut.
 // Rapier and Three.js consume these same triangles, including partial joins.
 function clip(input: readonly Vec[], x: number, keepRight: boolean) {
@@ -71,8 +118,11 @@ function clip(input: readonly Vec[], x: number, keepRight: boolean) {
   let a = input.at(-1)!;
   for (const b of input) {
     if ((a[0] < x && b[0] > x) || (b[0] < x && a[0] > x)) {
-      const t = (x - a[0]) / (b[0] - a[0]);
-      out.push([x, a[1] + t * (b[1] - a[1])]);
+      // Two faces sharing this edge must cut it at the very same point, so
+      // the crossing is found from the edge's left end, whatever the winding.
+      const [p, q] = a[0] < b[0] ? [a, b] : [b, a];
+      const t = (x - p[0]) / (q[0] - p[0]);
+      out.push([x, p[1] + t * (q[1] - p[1])]);
     }
     if (keepRight ? b[0] >= x : b[0] <= x) out.push(b);
     a = b;
@@ -82,7 +132,12 @@ function clip(input: readonly Vec[], x: number, keepRight: boolean) {
 
 export interface Cut {
   readonly interval: Vec;
+  /** Coverage in sheet fractions, independent of its display size. */
+  readonly uv: readonly Triangle[];
+  /** The same faces in CSS pixels for the solver and renderer. */
   readonly triangles: readonly Triangle[];
+  /** The index in the sheet's triangles each triangle was clipped from. */
+  readonly faces: readonly number[];
 }
 
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
@@ -91,30 +146,50 @@ export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
     !bounds.triangles.every((face) => side(...face) > 0)
   )
     throw new MotionError("Expected material with positive area");
-  if (!cuts.length) return [{ interval: [0, 1], triangles: bounds.triangles }];
-  const width = bounds.sizePx[0];
+  // [LAW:one-source-of-truth] Cut and test coverage in material space.
+  // Scaling the display changes only the projection, never which side of
+  // a row edge, join or cut a point lies on.
+  const [w, h] = bounds.extent ?? bounds.sizePx;
+  const unit = ([x, y]: Vec): Vec => [x / w, y / h];
+  const source = bounds.triangles.map(
+    ([a, b, c]): Triangle => [unit(a), unit(b), unit(c)],
+  );
+  const project = (p: Vec) => pointPx(p, bounds.sizePx);
   let left = 0;
   return [...cuts, 1].map((right) => {
-    const triangles: Triangle[] = [];
-    for (const face of bounds.triangles) {
-      const loop = clip(clip(face, left * width, true), right * width, false);
+    const uv: Triangle[] = [];
+    const faces: number[] = [];
+    for (const [index, face] of source.entries()) {
+      const loop = cuts.length
+        ? clip(clip(face, left, true), right, false)
+        : face;
       for (let i = 2; i < loop.length; i++) {
         const a = loop[0]!,
           b = loop[i - 1]!,
           c = loop[i]!;
-        if (side(a, b, c) > 0) triangles.push([a, b, c]);
+        if (side(a, b, c) > 0) {
+          uv.push([a, b, c]);
+          faces.push(index);
+        }
       }
     }
-    if (!triangles.length)
+    if (!uv.length)
       throw new MotionError("A cut left a portion with no material");
-    const part: Cut = { interval: [left, right], triangles };
+    const triangles = uv.map(
+      ([a, b, c]): Triangle => [project(a), project(b), project(c)],
+    );
+    const part: Cut = { interval: [left, right], uv, triangles, faces };
     left = right;
     return part;
   });
 }
 
 function sameShape(a: Bounds, b: Bounds) {
+  const extent = a.extent ?? a.sizePx,
+    other = b.extent ?? b.sizePx;
   return (
+    extent[0] === other[0] &&
+    extent[1] === other[1] &&
     a.sizePx[0] === b.sizePx[0] &&
     a.sizePx[1] === b.sizePx[1] &&
     a.triangles.length === b.triangles.length &&

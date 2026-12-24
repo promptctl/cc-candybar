@@ -15,6 +15,7 @@ export interface Grip {
 }
 
 interface Anchor {
+  /** The held point of the piece's material. */
   readonly uv: Vec;
   local: Vec;
 }
