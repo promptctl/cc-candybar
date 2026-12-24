@@ -4,15 +4,22 @@
     {
       "version": "pr-1280",
       "ref": "refs/pull/1280/merge",
-      "sha": "55f4e44bddcd4273a0c73dfdd2de0aabce0f33c8",
-      "timestamp": "2026-12-24T10:55:47.836Z",
+      "sha": "711c2a2164c1aca18c156d1dd5efb3fd9b2c20de",
+      "timestamp": "2026-12-24T11:04:52.025Z",
       "commits": [
         {
-          "sha": "55f4e44bddcd4273a0c73dfdd2de0aabce0f33c8",
+          "sha": "711c2a2164c1aca18c156d1dd5efb3fd9b2c20de",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T03:53:27-07:00",
-          "message": "Merge 4ea86765fe813830b233412347ac2af03a9f5a32 into ea2b8a4703586ce47de03eae31b96b644cb8aa5a\n"
+          "timestamp": "2026-12-24T11:02:38Z",
+          "message": "Merge 304ae1b7da06eebdfa19ad4162d9daefeace6793 into ea2b8a4703586ce47de03eae31b96b644cb8aa5a\n"
+        },
+        {
+          "sha": "304ae1b7da06eebdfa19ad4162d9daefeace6793",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T04:02:28-07:00",
+          "message": "fix(motion): preserve loads through particle drives and clamp handoff\n\nConvert total force and impulse at the soft-body boundary. Detach outgoing clamps before a successor claims their particles. Resolve contacts in their local frames and verify the loaded continuation after restore.\n"
         },
         {
           "sha": "4ea86765fe813830b233412347ac2af03a9f5a32",
