@@ -15,7 +15,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
-import { contains, onFace, type MaterialPoint } from "./geometry.js";
+import { faceAt, onFace, type MaterialPoint } from "./geometry.js";
 import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
 import type { Vec } from "./contract.js";
 
@@ -67,7 +67,6 @@ class Layer<K> {
   private readonly pieces: Vec[] = [];
   private readonly sources: Array<number | readonly Triangle[]> = [];
   private readonly faces: Triangle[] = [];
-  private original?: readonly Triangle[];
   private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
   private readonly pose = new Matrix4();
   private readonly face = new Matrix4();
@@ -116,9 +115,8 @@ class Layer<K> {
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
     const remap = fragments.some(
       ({ cut, surface }, index) =>
-        cut !== this.mapped[index] || surface?.original !== this.original,
+        (surface?.original ?? cut) !== this.mapped[index],
     );
-    this.original = fragments[0]?.surface?.original;
     let i = 0;
     for (const {
       pose,
@@ -164,14 +162,14 @@ class Layer<K> {
           this.along.setXY(i, along[0] - from[0], along[1] - from[1]);
           this.across.setXY(i, across[0] - from[0], across[1] - from[1]);
           this.pieces[i] = cut.interval;
-          this.sources[i] = surface?.original ?? cut.faces[j]!;
+          this.sources[i] = surface?.original.uv ?? cut.faces[j]!;
           this.faces[i] = [from, along, across];
         }
         i++;
       }
     }
     if (remap) {
-      this.mapped = fragments.map((f) => f.cut);
+      this.mapped = fragments.map((f) => f.surface?.original ?? f.cut);
       this.origin.needsUpdate =
         this.along.needsUpdate =
         this.across.needsUpdate =
@@ -190,10 +188,7 @@ class Layer<K> {
     return {
       key: this.key,
       piece: this.pieces[i]!,
-      face:
-        typeof source === "number"
-          ? source
-          : source.findIndex((t) => contains([t], uv)),
+      face: typeof source === "number" ? source : faceAt(source, uv),
       uv,
     };
   }

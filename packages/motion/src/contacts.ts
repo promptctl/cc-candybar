@@ -11,7 +11,8 @@ import {
 import { MotionError, type Contact, type ContactEndpoint } from "./contract.js";
 
 /** Mean normal pressure and signed shear stress (Pa) on one physical
- * patch of the supplied area (m²) during a single solve. */
+ * patch of the supplied area (m²) during a single solve. Each impulse
+ * uses its local normal and tangent, including along a curved patch. */
 export function contactStress<K>(
   points: ReadonlyArray<Contact<K>>,
   area: number,
@@ -24,6 +25,8 @@ export function contactStress<K>(
     );
   const first = points[0];
   if (!first) return;
+  if (!(Number.isFinite(first.duration) && first.duration > 0))
+    throw new MotionError("Expected a positive contact interval");
   let normal = 0,
     tangent = 0;
   for (const p of points) {
@@ -31,9 +34,7 @@ export function contactStress<K>(
       p.time !== first.time ||
       p.duration !== first.duration ||
       p.a.key !== first.a.key ||
-      p.b.key !== first.b.key ||
-      p.normal[0] !== first.normal[0] ||
-      p.normal[1] !== first.normal[1]
+      p.b.key !== first.b.key
     )
       throw new MotionError(
         "Expected one contact patch in a single solve interval",
@@ -54,13 +55,21 @@ export interface ContactSite<K> extends Pick<
   "key" | "interval"
 > {
   readonly collider: Collider;
+  readonly start: ContactPose;
   readonly soft?: SoftBody;
   readonly body: RigidBody;
 }
 
+function active({ body, soft }: ContactSite<unknown>) {
+  if (soft) return !soft.isSleeping();
+  return body.isKinematic()
+    ? body.isMoving()
+    : body.isDynamic() && !body.isSleeping();
+}
+
 // Rapier's world-space solver contacts have already moved when step returns.
 // Recover both material points from their local witnesses at the starting poses.
-class ContactPose {
+export class ContactPose {
   private readonly origin = { x: 0, y: 0 };
   private readonly centre = { x: 0, y: 0 };
   private readonly velocity = { x: 0, y: 0 };
@@ -68,21 +77,29 @@ class ContactPose {
   private spin = 0;
 
   private particles?: {
+    soft: SoftBody;
     position: Float32Array;
     velocity: Float32Array;
     edges: Uint32Array;
   };
-  active = false;
-  capture(collider: Collider, body: RigidBody, soft?: SoftBody) {
-    this.active =
-      (body.isKinematic() && body.isMoving()) ||
-      (body.isDynamic() && !body.isSleeping());
-    if (soft)
-      this.particles = {
-        position: soft.particlePositions(),
-        velocity: soft.particleVelocities(),
-        edges: soft.boundary(),
-      };
+  private moving = false;
+  capture(site: ContactSite<unknown>) {
+    const { body, soft, collider } = site;
+    const wasMoving = this.moving;
+    this.moving = active(site);
+    if (soft) {
+      if (!this.particles)
+        this.particles = {
+          soft,
+          position: soft.particlePositions(),
+          velocity: soft.particleVelocities(),
+          edges: soft.meshIndices(0),
+        };
+      else if (this.moving || wasMoving) {
+        this.particles.position = soft.particlePositions();
+        this.particles.velocity = soft.particleVelocities();
+      }
+    }
     collider.translation(this.origin);
     this.angle = collider.rotation();
     body.worldCom(this.centre);
@@ -90,8 +107,13 @@ class ContactPose {
     this.spin = body.angvel();
   }
 
+  // A joint or another impact can wake the pair inside world.step.
+  participated(site: ContactSite<unknown>) {
+    return this.moving || active(site);
+  }
+
   witness<K>(
-    { key, interval, body, soft }: ContactSite<K>,
+    { key, interval, body }: ContactSite<K>,
     edge: number,
     local: Vector,
     jx: number,
@@ -104,10 +126,10 @@ class ContactPose {
     // J·v at the mean point velocity includes rotational work. A pin
     // keeps its prescribed velocity until after this solve.
     let vx: number, vy: number;
-    if (soft && this.particles) {
+    if (this.particles) {
       // The manifold names the boundary edge. Interpolate the two
       // particle velocities there, including deformation relative to the root.
-      const { position: p, velocity: v, edges } = this.particles;
+      const { soft, position: p, velocity: v, edges } = this.particles;
       const a = edges[2 * edge]!,
         b = edges[2 * edge + 1]!;
       const dx = p[2 * b]! - p[2 * a]!,
@@ -145,7 +167,6 @@ class ContactPose {
 // impulses. Only sample the manifolds of a live solve.
 export class Contacts<K> {
   private readonly events = new EventQueue(true);
-  private readonly starts = new WeakMap<Collider, ContactPose>();
   private pending: Array<Contact<K>>;
 
   constructor(
@@ -168,14 +189,7 @@ export class Contacts<K> {
     hooks: PhysicsHooks,
   ) {
     if (!sites.size) return this.solver.step();
-    for (const { collider, body, soft } of sites.values()) {
-      let start = this.starts.get(collider);
-      if (!start) {
-        start = new ContactPose();
-        this.starts.set(collider, start);
-      }
-      start.capture(collider, body, soft);
-    }
+    for (const site of sites.values()) site.start.capture(site);
     this.solver.step(this.events, hooks);
     const read = (first: ContactSite<K>, second: ContactSite<K>) => {
       this.solver.contactPair(
@@ -189,22 +203,18 @@ export class Contacts<K> {
       );
     };
     this.events.drainContactForceEvents((event) => {
-      const a = sites.get(event.collider1()),
-        b = sites.get(event.collider2());
-      if (a && b && !a.soft && !b.soft) read(a, b);
+      const a = sites.get(event.collider1())!,
+        b = sites.get(event.collider2())!;
+      if (!a.soft && !b.soft) read(a, b);
     });
     // Rapier 0.21 publishes soft impulses on the manifold without
     // emitting a force event. Visit each such pair once while active.
     for (const a of sites.values()) {
       if (!a.soft) continue;
       this.solver.contactPairsWith(a.collider, (other) => {
-        const b = sites.get(other.handle);
-        if (!b || (b.soft && other.handle <= a.collider.handle)) return;
-        if (
-          this.starts.get(a.collider)!.active ||
-          this.starts.get(other)!.active
-        )
-          read(a, b);
+        const b = sites.get(other.handle)!;
+        if (b.soft && other.handle <= a.collider.handle) return;
+        if (a.start.participated(a) || b.start.participated(b)) read(a, b);
       });
     }
   }
@@ -221,22 +231,20 @@ export class Contacts<K> {
     // surface first bears load at the outer edge of its collision skin.
     const skinA = a.soft ? a.collider.contactSkin() : 0,
       skinB = b.soft ? b.collider.contactSkin() : 0;
-    const startA = this.starts.get(a.collider)!;
-    const startB = this.starts.get(b.collider)!;
     for (let i = 0, n = manifold.numContacts(); i < n; i++) {
       const normalImpulse = manifold.contactImpulse(i);
       if (normalImpulse <= 0) continue;
       const tangentImpulse = manifold.contactTangentImpulse(i);
       const jx = nx * normalImpulse - ny * tangentImpulse;
       const jy = ny * normalImpulse + nx * tangentImpulse;
-      const p = startA.witness(
+      const p = a.start.witness(
         a,
         a.soft ? manifold.subshape1() : 0,
         manifold.localContactPoint1(i)!,
         -jx,
         -jy,
       );
-      const q = startB.witness(
+      const q = b.start.witness(
         b,
         b.soft ? manifold.subshape2() : 0,
         manifold.localContactPoint2(i)!,

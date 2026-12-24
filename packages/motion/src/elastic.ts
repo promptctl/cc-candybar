@@ -41,12 +41,13 @@ export class Elastic {
   private solid?: Solid;
   private readonly lattice: Lattice;
   private shape: Cut;
+  private readonly limit: number;
 
   constructor(
     private readonly solver: World,
     origin: RigidBody,
     sheet: Bounds,
-    private law: Elasticity,
+    law: Elasticity,
     initial:
       | SavedElastic
       | {
@@ -57,6 +58,7 @@ export class Elastic {
         },
   ) {
     this.shape = initial.shape;
+    this.limit = law.maxStrain;
     const saved = "soft" in initial;
     if (saved) {
       this.soft = solver.getSoftBody(initial.soft);
@@ -157,7 +159,6 @@ export class Elastic {
       const { integral } = this.lattice.strain(this.soft.particlePositions());
       material.youngModulus = next;
       this.soft.setMaterial(material);
-      this.law = law;
       this.wake();
       return delta * integral;
     };
@@ -177,7 +178,10 @@ export class Elastic {
 
   drive({ x, y }: Extract<Drive, { kind: "drive" }>) {
     this.soft.resetForces(false);
-    this.soft.addForce({ x, y }, false);
+    // [LAW:one-source-of-truth] Rapier 0.21 adds the given force to
+    // each particle. A drive supplies one total force to the strip.
+    const count = this.soft.numParticles();
+    this.soft.addForce({ x: x / count, y: y / count }, false);
     const start = this.soft.centerOfMass();
     return () => {
       const end = this.soft.centerOfMass();
@@ -186,25 +190,14 @@ export class Elastic {
   }
 
   push([x, y]: Impulse) {
-    this.soft.applyImpulse({ x, y }, true);
+    // The bulk API takes impulse per unit mass (a uniform Δv).
+    this.soft.applyImpulse({ x: x / this.mass, y: y / this.mass }, false);
+    this.wake();
   }
 
   impulse(uv: Vec, push: Impulse) {
     this.lattice.strike(uv, push);
     this.wake();
-  }
-
-  // Equal particle masses. The root proxy represents a frame, so its
-  // rigid kinetic energy would miss internal motion.
-  private kinetic(v: Float32Array) {
-    let sum = 0;
-    for (const speed of v) sum += speed * speed;
-    return (this.mass * sum) / v.length;
-  }
-  get power() {
-    return this.moving
-      ? 2 * this.law.drag * this.kinetic(this.soft.particleVelocities())
-      : 0;
   }
 
   sample<K>(key: K, status: Piece<K>["status"]): Fragment<K> {
@@ -214,9 +207,9 @@ export class Elastic {
     const deformation: Deformation<K> = {
       key,
       strain,
-      energy: integral * stiffness(this.law),
-      withinLimit: strain <= this.law.maxStrain,
-      kineticEnergy: this.kinetic(v),
+      energy: integral * this.soft.material().youngModulus,
+      withinLimit: strain <= this.limit,
+      kineticEnergy: kinetic(this.mass, v),
     };
     const body = this.soft.rootBody(),
       centre = this.soft.centerOfMass();
@@ -239,7 +232,7 @@ export class Elastic {
       pivotPx: [0, 0],
       surface: {
         worldPx: this.lattice.surface(p),
-        original: this.shape.uv,
+        original: this.shape,
         deformation,
       },
       pose: {
@@ -256,4 +249,24 @@ export class Elastic {
       },
     };
   }
+}
+
+// [LAW:one-source-of-truth] Equal particle masses. The root proxy
+// represents a frame, so its kinetic energy would miss internal motion.
+function kinetic(mass: number, velocities: Float32Array) {
+  let sum = 0;
+  for (const speed of velocities) sum += speed * speed;
+  return (mass * sum) / velocities.length;
+}
+
+export function dragPower(solver: World) {
+  let watts = 0;
+  solver.forEachSoftBody((soft) => {
+    if (!soft.isSleeping() && soft.linearDamping())
+      watts +=
+        2 *
+        soft.linearDamping() *
+        kinetic(soft.mass(), soft.particleVelocities());
+  });
+  return watts;
 }

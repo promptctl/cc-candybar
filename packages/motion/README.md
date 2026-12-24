@@ -329,13 +329,17 @@ export function suspendLoad(w: Setup<string>) {
 
 Try `load.set(0)` while the gate is bent. The weight springs up and settles under gravity. Drag the gate or click its label in motion. Restore the load, then try `modulus.set(210000)` to stiffen the support. Connect either setting to a live reading.
 
+For a RichJS row, choose distinct backgrounds for the gate and its weight to separate the labels as they turn together.
+
 The first rectangular fit sets the unstressed shape and mass. A refit maps the current ink onto that material. The bracket follows layout and pulls the strip with it. The strip itself moves freely unless driven or attached. Use `drive` for an applied force, and put `hold` or `follow` on a rigid support. A weld clamps the nearest of nine cross sections to a rigid body at the current pose. Each section takes one clamp. Cutting a sheet into separate pieces and transferring mass require rigid material.
 
 Rapier solves a 2D grid of 32 triangular elements with corotational linear elasticity and zero Poisson ratio. Depth in metres converts Young’s modulus in pascals into in-plane stiffness. Drag is a particle damping rate in inverse seconds. `frame.deformations` reports peak absolute principal strain, elastic energy and total particle kinetic energy for each strip. This kinetic energy already includes translation and rotation. Past `maxStrain`, `withinLimit` becomes false. The material remains visible and moves, but the linear law is outside its stated range. Choose a stiffer material or reduce the load.
 
 `elasticWork` is the signed change in stored energy from changing the modulus. `dampingLoss` includes the estimated energy lost to particle drag. Both cover the interval since the last sample. Solver losses and work from a moving support are separate from these quantities.
 
-For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Use the contact duration recorded by the solver, independent of display rate.
+A `drive` supplies a total force in newtons across all particles. A whole-strip kick changes their common velocity by the requested impulse divided by total mass. An impulse at `point(u, v)` acts on the containing triangle, preserving both the impulse and its moment. Three.js picks the visible surface, including buttons with collision disabled. Rapier handles physical contact on the deforming boundary.
+
+For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration. Rapier 0.21 can resolve two deformable meshes against each other without exposing individual contact impulses in JavaScript. An empty contact list gives no pressure measurement for such a pair.
 
 ## Refit a strip and inspect it at a second scale
 

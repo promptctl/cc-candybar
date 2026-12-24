@@ -113,6 +113,10 @@ it("the deformed surface bears on a stop, with pressure only over a known patch 
   const area = 0.002 * rubber.depth;
   expect(contactStress([p], area)!.pressure).toBeCloseTo(p.normalImpulse / (p.duration * area));
   expect(contactStress([p], area * 2)!.pressure).toBeCloseTo(contactStress([p], area)!.pressure / 2);
+  const adjacent = { ...p, normal: [0, 1] as const, tangentImpulse: -0.00002 };
+  const patch = contactStress([p, adjacent], 2 * area)!;
+  expect(patch.pressure).toBeCloseTo(p.normalImpulse / (p.duration * area));
+  expect(patch.shear).toBeCloseTo((p.tangentImpulse - 0.00002) / (2 * p.duration * area));
   expect(contactStress([{ ...p, separation: 0.01 }], area)).toBeUndefined();
   expect(() => contactStress([p], 0)).toThrow(/area/);
   expect(() => contactStress([resting.contacts[0]!, p], area)).toThrow(/interval/);
@@ -137,4 +141,64 @@ it("a strike on the edge delivers its impulse and moment to the same material th
   expect(refit.deformations).toEqual(moving.deformations);
   w.fit({});
   expect(w.sample(240).deformations).toHaveLength(0);
+});
+
+it.each([1, 3])("a whole-strip push and drive supply total impulse at density %d", density => {
+  const w = rig<string>();
+  w.rules.use(material("strip", { density, cuts: [], elastic: { ...rubber, drag: 0 } }),
+    drive("strip", { x: 0.01, y: 0 }));
+  w.fit({ strip: box(0, 0, 120, 16) });
+  w.solver.push(0, ["strip"], impulse(0.0001, 0));
+  const start = w.sample(0).pieces[0]!;
+  const after = w.sample(25);
+  const pushed = after.pieces[0]!;
+  expect(start.mass * start.velocity[0]).toBeCloseTo(0.0001, 8);
+  expect(pushed.mass * pushed.velocity[0]).toBeCloseTo(0.0001 + 0.01 * 0.025, 7);
+  expect(after.driveWork).toBeCloseTo(0.01 * (pushed.centre[0] - start.centre[0]), 9);
+});
+
+it("handing a clamp to a new support leaves the strip attached to that support", () => {
+  const w = rig<string>();
+  const selected = signal("first");
+  w.rules.use(hold("first"), hold("second", { speed: 0.2 }), material("strip", { density: 1, cuts: [], elastic: rubber }));
+  w.rules.select(selected, key => [weld(end(key), end("strip", 0))]);
+  const layout = { strip: box(0, 0, 120, 16), first: box(-10, 0, 10), second: box(-20, 0, 10) };
+  w.fit(layout);
+  w.sample(2000);
+  selected.set("second");
+  w.fit({ ...layout, second: box(-20, -20, 10) });
+  const restored = w.solver.capture().open();
+  atTestEnd("the handed-off clamp", () => restored.dispose());
+  const o = w.sample(4500);
+  expect(restored.sample(4500, "explicit").observation).toEqual(o);
+  const strip = o.pieces.find(p => p.key === "strip")!;
+  expect(strip.centre[1]).toBeLessThan(0);
+  expect(o.deformations[0]!.withinLimit).toBe(true);
+  expect(w.faults).toHaveLength(0);
+});
+
+it("a clamp needs a rigid support even when both ends select the same frame", () => {
+  const w = rig<string>();
+  w.rules.use(material("strip", { density: 1, cuts: [], elastic: rubber }));
+  w.fit({ strip: box(0, 0, 120, 16) });
+  for (const u of [0.1, 0.9])
+    expect(() => w.rules.use(weld(end("strip", 0), end("strip", u)))).toThrow(/rigid support/);
+});
+
+it("an elastic load rests on a second elastic member and falls when its surface is withdrawn", () => {
+  const w = rig<string>();
+  const sheet = { density: 1, cuts: [], elastic: rubber };
+  w.rules.use(material("load", sheet), material("span", sheet), solid("load", face),
+    weld(end("left"), end("span", 0)), weld(end("right"), end("span", 0.98)));
+  const withdraw = w.rules.use(solid("span", face));
+  w.fit({
+    left: box(-5, 30, 5, 16), span: box(0, 30, 120, 16), right: box(120, 30, 5, 16),
+    load: box(24, 0, 72, 12),
+  });
+  const resting = w.sample(2400);
+  expect(w.solver.moving).toBe(false);
+  expect(tip(resting).centre[1]).toBeGreaterThan(0.015);
+  expect(tip(resting).centre[1]).toBeLessThan(0.025);
+  withdraw();
+  expect(tip(w.sample(2650)).centre[1]).toBeGreaterThan(0.08);
 });

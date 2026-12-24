@@ -13,7 +13,7 @@ import {
   type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
-import { Contacts, type ContactSite } from "./contacts.js";
+import { ContactPose, Contacts, type ContactSite } from "./contacts.js";
 import type { Contact, Vec } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { Surface } from "./values.js";
@@ -362,6 +362,7 @@ export class Solids<K> {
       );
     }
     sites.set(collider.handle, {
+      start: new ContactPose(),
       key,
       interval: cut.interval,
       body,
@@ -372,10 +373,13 @@ export class Solids<K> {
     });
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
-    // Only contact surfaces collide, and each is a site.
-    const neighbor = (other: Collider) => sites.get(other.handle)?.surface;
-    const wakeNeighbors = () =>
-      solver.contactPairsWith(collider, (other) => neighbor(other)?.wake());
+    // [LAW:no-ambient-temporal-coupling] A disabled mesh stays on its
+    // soft body. Until the next step, the old pair still lists it.
+    const wakeNeighbor = (other: Collider) => {
+      if (other.collisionGroups() !== 0)
+        sites.get(other.handle)!.surface.wake();
+    };
+    const wakeNeighbors = () => solver.contactPairsWith(collider, wakeNeighbor);
     return {
       capture: () => ({
         handle: collider.handle,
@@ -393,7 +397,7 @@ export class Solids<K> {
           // in rebound alone supplies no work to a resting pair.
           if (reducedGrip) {
             surface.wake();
-            neighbor(other)?.wake();
+            wakeNeighbor(other);
           }
         });
       },

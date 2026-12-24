@@ -8,7 +8,7 @@ import {
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Vec } from "./contract.js";
 import {
-  contains,
+  faceAt,
   pixelsPerMetre,
   pointPx,
   type Bounds,
@@ -134,13 +134,14 @@ export class Lattice {
     const faces = this.cells.map(
       ({ a, b, c }): Triangle => [uv(a), uv(b), uv(c)],
     );
+    const sizePx: Vec = [size[0] * pixelsPerMetre, size[1] * pixelsPerMetre];
     this.cut = {
       interval: [0, 1],
       uv: faces,
       triangles: faces.map(([a, b, c]) => [
-        pointPx(a, size),
-        pointPx(b, size),
-        pointPx(c, size),
+        pointPx(a, sizePx),
+        pointPx(b, sizePx),
+        pointPx(c, sizePx),
       ]),
       faces: faces.map((_, i) => i),
     };
@@ -173,7 +174,7 @@ export class Lattice {
   // Distribute the impulse on the winning triangle using the same
   // barycentric weights as its ink, preserving the impulse and its moment.
   strike(at: Vec, [x, y]: Vec) {
-    const i = this.cut.uv.findIndex((t) => contains([t], at));
+    const i = faceAt(this.cut.uv, at);
     const { a, b, c } = this.cells[i]!;
     const [p, q, r] = this.cut.uv[i]!;
     const cross = (s: Vec, t: Vec) =>

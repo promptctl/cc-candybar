@@ -29,7 +29,12 @@ import {
   type Retired,
   type Triangle,
 } from "./geometry.js";
-import { Elastic, checkDrive, type SavedElastic } from "./elastic.js";
+import {
+  Elastic,
+  checkDrive,
+  dragPower,
+  type SavedElastic,
+} from "./elastic.js";
 import { section } from "./lattice.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import { constraint, dampingPower } from "./joints.js";
@@ -84,7 +89,7 @@ export interface Fragment<K> {
   readonly pose: Piece<K>;
   readonly surface?: {
     readonly worldPx: readonly Triangle[];
-    readonly original: readonly Triangle[];
+    readonly original: Cut;
     readonly deformation: Deformation<K>;
   };
 }
@@ -735,9 +740,13 @@ class Link<K> implements Tie {
     for (const { portion } of this.ends) portion.wake();
   }
 
-  static join<K>(solver: Solver, connection: Connection<K>, ends: Ends<K>) {
+  static join<K>(
+    solver: Solver,
+    connection: Connection<K>,
+    ends: Ends<K>,
+    clamp: Clamp | undefined,
+  ) {
     const [a, b] = ends;
-    const clamp = clamping(connection, ends);
     let joint: ImpulseJoint | Clamp;
     if (clamp) {
       for (const id of clamp.particles)
@@ -839,7 +848,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
   private elasticWork: number;
-  private readonly elastic = new Set<Elastic>();
   private driveWork: number;
   private dampingLoss: number;
   private date = new PhysicalTime();
@@ -1094,14 +1102,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // connections and the attached material, whatever changed either. Both
   // ends on one rigid piece exert only internal force, so need no joint.
   private joints(plan: ReadonlyArray<Planned<K>>) {
-    const joints: Array<Planned<K> & { ends: Ends<K> }> = [];
+    const joints: Array<
+      Planned<K> & { ends: Ends<K>; clamp: Clamp | undefined }
+    > = [];
     const clamped = new Map<Elastic, Set<number>>();
     for (const entry of plan) {
       const [a, b] = entry.reach;
       if (a.kind !== "attached" || b.kind !== "attached") continue;
-      if (a.end.body.handle === b.end.body.handle) continue;
       const ends = [a.end, b.end] as const;
       const clamp = clamping(entry.connection, ends);
+      if (a.end.body.handle === b.end.body.handle) continue;
       if (clamp) {
         const used = clamped.get(clamp.strip) ?? new Set<number>();
         const id = clamp.particles[0]!;
@@ -1110,7 +1120,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         used.add(id);
         clamped.set(clamp.strip, used);
       }
-      joints.push({ ...entry, ends });
+      joints.push({ ...entry, ends, clamp });
     }
     return joints;
   }
@@ -1130,18 +1140,23 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private connect(joints = this.joints(this.plan(this.claims.connections))) {
     const next = new Map<Owner, Map<string, Link<K>>>();
-    const joining: Array<() => void> = [];
-    for (const { owner, pair, connection, ends } of joints) {
+    const joining: typeof joints = [];
+    // [LAW:no-ambient-temporal-coupling] An attachment is owned by
+    // particle, so detach a previous owner before installing a successor.
+    for (const joint of joints) {
+      const { owner, pair, connection, ends } = joint;
       const prior = this.links.get(owner)?.get(pair);
-      const link = prior?.reusable(connection, ends)
-        ? prior
-        : Link.join(this.solver, connection, ends);
-      next.set(owner, (next.get(owner) ?? new Map()).set(pair, link));
+      if (!next.has(owner)) next.set(owner, new Map());
+      if (prior?.reusable(connection, ends)) next.get(owner)!.set(pair, prior);
+      else joining.push(joint);
     }
     for (const [owner, owned] of this.links)
       for (const [pair, link] of owned)
         if (next.get(owner)?.get(pair) !== link) link.detach();
-    for (const join of joining) join();
+    for (const { owner, pair, connection, ends, clamp } of joining)
+      next
+        .get(owner)!
+        .set(pair, Link.join(this.solver, connection, ends, clamp));
     this.links = next;
   }
 
@@ -1274,10 +1289,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         next = Math.min(next, entry.expires);
         continue;
       }
-      for (const p of entry.portions) {
-        if (p instanceof Elastic) this.elastic.delete(p);
-        p.retire();
-      }
+      for (const p of entry.portions) p.retire();
       this.entries.delete(key);
     }
     return next;
@@ -1316,8 +1328,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private dampingPower() {
-    let watts = 0;
-    for (const part of this.elastic) watts += part.power;
+    let watts = dragPower(this.solver);
     for (const owned of this.links.values()) {
       for (const link of owned.values()) {
         watts += dampingPower(link.connection.joint, ...link.ends);
@@ -1375,7 +1386,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     for (const entry of this.entries.values())
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
-    this.elastic.clear();
     this.entries.clear();
     this.links.clear();
     this.remainder = 0;
@@ -1416,7 +1426,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           material.properties.elastic!,
           part,
         );
-        this.elastic.add(portion);
       } else {
         portion = new Rigid(this.solver, this.origin, material.sheet, part);
       }
