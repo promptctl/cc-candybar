@@ -402,7 +402,7 @@ jobs:
           echo "$RUNNER_TEMP/zig-linux-x86_64-${ZIG_VERSION}" >> "$GITHUB_PATH"
 
       - name: Install cargo-zigbuild
-        run: cargo install --locked cargo-zigbuild --version 0.24.1
+        run: cargo install --locked cargo-zigbuild --version 0.25.1
 
       - name: Build the native client for every platform
         working-directory: rust-client
