@@ -199,13 +199,37 @@ describe("the renderer", () => {
     const issue = "the window helper needs Accessibility access";
     const { r } = await openRenderer({
       tmuxPane: "%1",
-      displays: { attached: false, windowIssue: issue },
+      displays: { attached: false, windowIssue: issue, tmuxIssue: "" },
     });
     try {
       const frame = r.render();
       expect(rowOf(frame, "web")).toContain(issue);
       expect(linkOf(frame, "web")).toBeUndefined();
       expect(linkOf(frame, "tmux")).toBeDefined();
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("a tmux server the host cannot observe is the reason beside the tmux pane and the WebKit window, before the window's own", async () => {
+    const lost =
+      "The host cannot observe this tmux server: tmux listed no clients: candybar needs tmux 3.4 or later";
+    const { r } = await openRenderer({
+      tmuxPane: "%1",
+      displays: {
+        attached: false,
+        windowIssue: "the window helper needs Accessibility access",
+        tmuxIssue: lost,
+      },
+    });
+    try {
+      const frame = r.render();
+      for (const renderer of ["tmux", "web"] as const) {
+        expect(rowOf(frame, renderer)).toContain(lost);
+        expect(linkOf(frame, renderer)).toBeUndefined();
+      }
+      expect(rowOf(frame, "web")).not.toContain("Accessibility");
+      expect(linkOf(frame, "native")).toBeDefined();
     } finally {
       r.dispose();
     }

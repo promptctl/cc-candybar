@@ -1,4 +1,4 @@
-import { land } from "./runner";
+import { centre, click, land, until, wheel } from "./runner";
 
 // The panel's page, laid out by its own stylesheet. The body is the viewport;
 // the bar lays out every fitted row at the terminal's cell height, whatever
@@ -17,7 +17,7 @@ function fit(bar: HTMLElement, count: number): HTMLElement[] {
   });
 }
 
-function measure() {
+async function measure() {
   const bar = document.querySelector("main")!;
   const body = document.body;
   bar.style.lineHeight = `${CELL}px`;
@@ -32,9 +32,16 @@ function measure() {
   const content = () =>
     [bar.getBoundingClientRect().top + body.scrollTop, bar.getBoundingClientRect().height].join();
   const before = content();
-  body.scrollTop = body.scrollHeight;
+  // A person reaches the last row with the wheel and presses it: the browser
+  // scrolls the body and hit-tests the press, as WebKit does in the panel.
+  await wheel({ x: innerWidth / 2, y: innerHeight / 2 }, 1000);
+  await until("the wheel to scroll the bar to its last row", () => body.scrollTop >= scrollRange);
   const after = content();
-  const lastRowVisible = tall.at(-1)!.getBoundingClientRect().bottom <= innerHeight;
+  const last = tall.at(-1)!;
+  const lastRowVisible = last.getBoundingClientRect().bottom <= innerHeight;
+  let pressed: string | null = null;
+  document.addEventListener("pointerdown", (event) => (pressed = (event.target as Element).textContent), { once: true });
+  await click(centre(last));
   const cellHeights = tall.every((row) => row.getBoundingClientRect().height === CELL);
   // Two fitted rows in the same viewport: spare space lies above the bar, so
   // its last row stays on the bottom edge.
@@ -47,9 +54,10 @@ function measure() {
     scrollRange,
     barMoved: before !== after,
     lastRowVisible,
+    lastRowPressed: pressed,
     cellHeights,
     shortBottom,
   };
 }
 
-land(Promise.resolve(JSON.stringify(measure())));
+land(measure().then((result) => JSON.stringify(result)));

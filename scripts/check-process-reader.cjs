@@ -29,6 +29,11 @@ async function check() {
   const { parent, start } = mod.info(process.pid);
   assert.equal(parent, process.ppid);
   assert(start > 0 && mod.footprint(process.pid) > 0);
+  // launchd has no controlling terminal; a tty, when the build has one, is a
+  // device path.
+  assert.equal(mod.tty(1), null);
+  const own = mod.tty(process.pid);
+  assert(own === null || /^\/dev\/[^/]+$/.test(own));
   git("init", "-q", "-b", "main", repo);
   const unborn = await mod.checkout(repo);
   assert.equal(unborn.branch, "main");

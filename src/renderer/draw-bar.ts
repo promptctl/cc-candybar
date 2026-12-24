@@ -50,7 +50,11 @@ import {
   type RenderWarning,
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
-import { claudePane, reserveStatusline } from "../render/printed-statusline.js";
+import {
+  printSite,
+  prints,
+  reserveStatusline,
+} from "../render/printed-statusline.js";
 import { frameDeadline } from "../render/frame-deadline.js";
 import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
@@ -282,7 +286,7 @@ export function renderFrame(
         bar,
         handoff,
         ...(declared.lane === "statusline" &&
-          claudePane(setup.req) && {
+          prints(printSite(setup.req)) && {
             terminal: {
               transitions: statusline[transitions] === true,
               parts: statusline.rows.map((row) =>
@@ -810,6 +814,12 @@ export function drawRender(
             message: `Terminal animation fell behind. A scheduled draw was ${lagMs} ms late.`,
           }),
         ]),
+    // Why the host cannot observe the tmux server the session's lane needs,
+    // pane or window, comes before the window's own reason, as the menu's one
+    // reason for the WebKit window puts it (src/config/lanes.ts).
+    ...(document.displays.tmuxIssue !== ""
+      ? [alone({ kind: "tmux", message: document.displays.tmuxIssue })]
+      : []),
     ...(document.displays.windowIssue !== ""
       ? [alone({ kind: "window", message: document.displays.windowIssue })]
       : []),
@@ -1376,9 +1386,10 @@ const sessionConfigName = (session: SessionId): string =>
 // (`load`); what the config's watch cannot hear, so an edit may not reload
 // (`config-watch`); the facts the bar is drawn from being behind, the latest
 // turn not stamped (`facts`); what keeps the session's tmux window from being
-// followed (`window`); a field the daemon started this renderer with that its
-// build lacks (`unknown-boot`); and a kind of source the daemon has no read
-// for (`unknown-read`).
+// followed (`window`); why the host cannot observe the tmux server the
+// session's lane needs (`tmux`); a field the daemon started this renderer with
+// that its build lacks (`unknown-boot`); and a kind of source the daemon has
+// no read for (`unknown-read`).
 interface MessageWarning {
   readonly kind:
     | "feed-lag"
@@ -1386,6 +1397,7 @@ interface MessageWarning {
     | "config-watch"
     | "facts"
     | "window"
+    | "tmux"
     | "session-config"
     | "unknown-boot"
     | "unknown-read";

@@ -1,3 +1,57 @@
+## [1.338.0](https://github.com/promptctl/cc-candybar/compare/v1.337.2...v1.338.0) (2026-12-23)
+
+### Features
+
+* **site:** let visitors choose a playable project for Qwen ([#1276](https://github.com/promptctl/cc-candybar/issues/1276)) ([8982228](https://github.com/promptctl/cc-candybar/commit/89822285018c6ce49eb5d3b9028360f14725a9c1)), closes [#route](https://github.com/promptctl/cc-candybar/issues/route)
+
+## [1.337.2](https://github.com/promptctl/cc-candybar/compare/v1.337.1...v1.337.2) (2026-12-23)
+
+### Bug Fixes
+
+* **site:** end a repeating Qwen turn, report a lost GPU device, keep the prompt live ([#1275](https://github.com/promptctl/cc-candybar/issues/1275)) ([3ca3879](https://github.com/promptctl/cc-candybar/commit/3ca38797cf173460e5ed1f706090c76c17432a9f))
+
+## [1.337.1](https://github.com/promptctl/cc-candybar/compare/v1.337.0...v1.337.1) (2026-12-23)
+
+### Bug Fixes
+
+* **window:** end a panel's height whichever renderer's attachment ends ([#1274](https://github.com/promptctl/cc-candybar/issues/1274)) ([8b37a0c](https://github.com/promptctl/cc-candybar/commit/8b37a0cf0386653931bc37bc08f27e1be399794b))
+
+## [1.337.0](https://github.com/promptctl/cc-candybar/compare/v1.336.0...v1.337.0) (2026-12-23)
+
+### Features
+
+* **window:** one WebKit bar follows the focused Claude Code session ([#1273](https://github.com/promptctl/cc-candybar/issues/1273)) ([dd8424d](https://github.com/promptctl/cc-candybar/commit/dd8424d960a1982edff27aee2b0e348e1518316a))
+
+## [1.336.0](https://github.com/promptctl/cc-candybar/compare/v1.335.0...v1.336.0) (2026-12-23)
+
+### Features
+
+* **window:** cover Claude's statusline with the WebKit bar outside tmux ([#1272](https://github.com/promptctl/cc-candybar/issues/1272)) ([20467fb](https://github.com/promptctl/cc-candybar/commit/20467fb122e05b7ebca9ab099a5cd830b3f6af2a))
+
+## [1.335.0](https://github.com/promptctl/cc-candybar/compare/v1.334.0...v1.335.0) (2026-12-23)
+
+### Features
+
+* **window:** show every session's WebKit bar in one native panel ([#1271](https://github.com/promptctl/cc-candybar/issues/1271)) ([c22ea1c](https://github.com/promptctl/cc-candybar/commit/c22ea1c4fc0a9ca3bdfd8a4cdacba866416e6e57))
+
+## [1.334.0](https://github.com/promptctl/cc-candybar/compare/v1.333.3...v1.334.0) (2026-12-23)
+
+### Features
+
+* **window:** put the WebKit bar on one conversation's own rows, or none ([#1270](https://github.com/promptctl/cc-candybar/issues/1270)) ([ec2dba7](https://github.com/promptctl/cc-candybar/commit/ec2dba7730a7604e5d797505260bea273ff5d073))
+
+## [1.333.3](https://github.com/promptctl/cc-candybar/compare/v1.333.2...v1.333.3) (2026-12-23)
+
+### Bug Fixes
+
+* **tmux:** say why on every bar whose lane needs an unobservable tmux server ([#1268](https://github.com/promptctl/cc-candybar/issues/1268)) ([d13b735](https://github.com/promptctl/cc-candybar/commit/d13b735f669a7297d68612f4c4ad06e15f2906c4))
+
+## [1.333.2](https://github.com/promptctl/cc-candybar/compare/v1.333.1...v1.333.2) (2026-12-23)
+
+### Bug Fixes
+
+* **window:** let an agent behind a pty wrapper take its pane from an exited one ([#1265](https://github.com/promptctl/cc-candybar/issues/1265)) ([b1f59dd](https://github.com/promptctl/cc-candybar/commit/b1f59dd037559a796475e49e79050559ca1e01c6))
+
 ## [1.333.1](https://github.com/promptctl/cc-candybar/compare/v1.333.0...v1.333.1) (2026-12-23)
 
 ### Bug Fixes

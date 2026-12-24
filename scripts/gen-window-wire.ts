@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  windowConstants,
   windowMessages,
   windowRecords,
 } from "../src/bar-window/window-schema.js";
@@ -141,6 +142,12 @@ const result = [
   "    }",
   "}",
   ...declarations,
+  "enum WindowConstants {",
+  ...Object.entries(windowConstants).map(
+    ([name, value]) =>
+      `    static let ${name}: Unicode.Scalar = "${[...value].map((c) => `\\u{${c.codePointAt(0)!.toString(16)}}`).join("")}"`,
+  ),
+  "}",
   "enum WindowWire: Codable {",
   ...messages.map(([kind, record]) => `    case ${kind}(Window${record})`),
   "    private enum Tag: String, Codable { case " +

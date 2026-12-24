@@ -30,6 +30,7 @@ export class Engine {
   constructor(
     private progress: Progress,
     private readonly model: QwenModel,
+    private readonly lost: (error: Error) => void,
   ) {}
 
   async load() {
@@ -52,7 +53,7 @@ export class Engine {
     return new Promise<Completion | { type: "ready" }>((resolve, reject) => {
       this.reject = reject;
       agent.onerror = (e) => {
-        if (agent === this.worker) this.stop(e.message || "Could not load Qwen.");
+        if (agent === this.worker) this.fail(e.message || "Could not load Qwen.");
       };
       agent.onmessage = ({ data }: MessageEvent<Report>) => {
         if (agent !== this.worker) return;
@@ -71,7 +72,7 @@ export class Engine {
             stream?.(data.text);
             break;
           case "error":
-            this.stop(data.message);
+            this.fail(data.message);
             break;
           case "ready":
           case "done":
@@ -87,10 +88,23 @@ export class Engine {
   }
 
   stop(message = "Interrupted") {
+    this.end()?.(new Error(message));
+  }
+
+  // [LAW:no-silent-failure] A worker error settles the request it ended.
+  // Between requests it still ends the loaded model, so it goes to the owner.
+  private fail(message: string) {
+    (this.end() ?? this.lost)(new Error(message));
+  }
+
+  // Terminating the worker releases the model and hands back the
+  // settlement of the request in flight, if there is one.
+  private end() {
     this.worker?.terminate();
     this.worker = undefined;
     this.ready = false;
-    this.reject?.(new Error(message));
+    const reject = this.reject;
     this.reject = undefined;
+    return reject;
   }
 }

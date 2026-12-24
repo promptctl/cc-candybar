@@ -1,8 +1,6 @@
 import type { LoadStage } from "./load-stage";
 import type { Observation } from "./activity";
 
-export const incident = "Doors open in an hour.\nNobody can get tickets.";
-
 // [LAW:single-enforcer] Both the chooser and the terminal dispatch this
 // vocabulary. The model receives no project-specific diagnosis or solution.
 export const tools = {
@@ -50,12 +48,14 @@ export type Outcome = { state: "returned"; result: string } | { state: "failed";
 export type ToolStep = { id: string; action: Exclude<Action, "CHAT"> } & ({ state: "pending" } | Outcome);
 interface Session {
   readonly source: string;
+  /** What the visitor's chosen project asks for. */
+  brief: string;
   history: string;
   signal: AbortSignal;
   status: () => string;
   inspect: (tool: Inspection) => string;
   savePage: (html: string) => Outcome;
-  output: (line: string, step: ToolStep | "CHAT" | "PLAN" | "LIMIT") => void;
+  output: (line: string, step: ToolStep | "CHAT" | "PLAN" | "HALT") => void;
   preview: (html: string) => void;
   record: (event: Observation) => void;
   now: () => number;
@@ -106,11 +106,24 @@ const selector = [
   "For a question or inspection, use read-only actions. If asked to run specific checks, run each one now, even if results appear in earlier conversation.",
   "Use CHAT only when finished or blocked.",
 ].join("\n");
-const editAction = '"EDIT" (" " [1-9] [0-9]* "-" [1-9] [0-9]*)?';
+// [LAW:types-are-the-program] Decoding admits only a range inside the
+// file, first line no later than the last. Rule from<n> admits every line
+// from n to the end, so the grammar grows with the file, not its square.
+function editGrammar(lines: number) {
+  const numbers = Array.from({ length: lines }, (_, i) => i + 1);
+  return [
+    'edit ::= "EDIT" | "EDIT " range',
+    "range ::= " + numbers.map((n) => `"${n}-" from${n}`).join(" | "),
+    ...numbers.map((n) => `from${n} ::= "${n}"` + (n < lines ? ` | from${n + 1}` : "")),
+  ];
+}
 
 // [LAW:single-enforcer] The menu and decoding grammar describe the same
 // actions. An inspection stays in evidence until the file changes.
-function choose(user: string, available: Action[]): InferenceRequest {
+export function choose(user: string, available: Action[], lines: number): InferenceRequest {
+  const choices = available.map((key) =>
+    key === "EDIT" ? { root: "edit", rules: editGrammar(lines) } : { root: JSON.stringify(key), rules: [] },
+  );
   return {
     system: selector,
     user:
@@ -120,8 +133,9 @@ function choose(user: string, available: Action[]): InferenceRequest {
       user +
       "\nSelect the next action.",
     max: 24,
-    grammar:
-      "root ::= " + available.map((key) => (key === "EDIT" ? editAction : JSON.stringify(key))).join(" | "),
+    grammar: ["root ::= " + choices.map(({ root }) => root).join(" | "), ...choices.flatMap(({ rules }) => rules)].join(
+      "\n",
+    ),
   };
 }
 
@@ -152,15 +166,19 @@ interface Range {
 type Decision = { action: "EDIT"; range?: Range } | { action: Exclude<Action, "EDIT"> };
 
 // [LAW:parse-dont-validate] A truncated range could still look like a
-// valid command. Never act on a prefix of the model's decision.
-function decision(result: Completion, available: Action[]): Decision | Error {
+// valid command. Never act on a prefix of the model's decision. The grammar
+// keeps a range inside the file, so one outside it is the decoder's defect.
+function decision(result: Completion, available: Action[], lines: number): Decision | Error {
   const text = result.content.trim();
   if (result.truncated) return new Error("Qwen ran out of space choosing an action.");
-  const lines = /^EDIT ([1-9]\d*)-([1-9]\d*)$/.exec(text);
-  const action = available.find((name) => name === (lines ? "EDIT" : text));
+  const span = /^EDIT ([1-9]\d*)-([1-9]\d*)$/.exec(text);
+  const action = available.find((name) => name === (span ? "EDIT" : text));
   if (!action) return new Error("Qwen returned an unknown tool.");
-  if (lines) return { action: "EDIT", range: { first: Number(lines[1]), last: Number(lines[2]) } };
-  return { action };
+  if (!span) return { action };
+  const range = { first: Number(span[1]), last: Number(span[2]) };
+  if (range.first > range.last || range.last > lines)
+    return new Error("Qwen chose lines " + text.slice(5) + " of a " + lines + "-line file.");
+  return { action: "EDIT", range };
 }
 
 function documentText(text: string) {
@@ -194,6 +212,12 @@ function savedDiff(before: string, after: string) {
 }
 
 const stepLimit = 12;
+// [LAW:no-silent-failure] When the harness, not Qwen, ends a turn, the
+// transcript says why. Neither ending is a user interruption.
+const halts = {
+  limit: "Reached the limit of " + stepLimit + " actions. Send a follow-up to continue.",
+  stalled: "Qwen repeated its last action and got the same result. Send a follow-up to continue.",
+};
 
 // [LAW:nothing-unseen] Separate inference requests share the action's ID.
 // Only the final answer ends the turn. Every completed inference costs tokens.
@@ -232,8 +256,6 @@ async function change(
 ): Promise<Outcome> {
   const source = session.source;
   const lines = sourceLines(source);
-  if (range && (range.first > range.last || range.last > lines.length))
-    return { state: "failed", error: "Invalid line range. The file has " + lines.length + " lines." };
   const selected = range ? lines.slice(range.first - 1, range.last).join("\n") : "";
   const instruction = range
     ? "Return only the replacement for lines " + range.first + "-" + range.last + ":\n" + selected
@@ -270,7 +292,7 @@ async function change(
 
 // [LAW:effects-at-boundaries] Each action runs against the live workspace.
 // Its observation, including a failed check or rejected edit, informs the
-// next decision. The incident supplies no prescribed sequence or solution.
+// next decision. The brief supplies no prescribed sequence or solution.
 export async function turn(message: string, session: Session, infer: Inference) {
   const { record, now, signal } = session;
   const original = session.source;
@@ -283,6 +305,8 @@ export async function turn(message: string, session: Session, infer: Inference) 
   const request = "User request: " + message.replace(/^\/edit /, "");
   const required = await planTurn(message, session, infer);
   let finalReply: string | undefined;
+  let ending: "answered" | keyof typeof halts = "limit";
+  let previous: { action: Action; text: string } | undefined;
 
   async function describe(id: string, part: "review" | "answer") {
     const result = await infer({ system: answer, user: revision(), max: 512 });
@@ -303,7 +327,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
 
   function context() {
     return [
-      "Support ticket: " + incident,
+      "Project brief: " + session.brief,
       session.history && "Previous conversation (before this request):\n" + session.history,
       "Actions performed for this request:\n" + (journal.join("\n").slice(-6000) || "None yet."),
       currentFile(),
@@ -316,7 +340,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
   }
 
   // Once a revision has been checked, review the actual file against
-  // the request. Earlier failures and the original incident can contradict
+  // the request. Earlier failures and the project's brief can contradict
   // the current page. They remain in the terminal and conversation.
   function revision() {
     if (!lastSave) return context();
@@ -348,9 +372,10 @@ export async function turn(message: string, session: Session, infer: Inference) 
         progress +
         "\nComplete the remaining changes. Keep the working parts."
       : context() + (pending.length ? "\nStill required: " + pending.join(", ") : "");
-    const choice = await infer(progress ? followUp(progress) : choose(user, available));
+    const lines = sourceLines(session.source).length;
+    const choice = await infer(progress ? followUp(progress) : choose(user, available, lines));
     signal.throwIfAborted();
-    const next = decision(choice, available);
+    const next = decision(choice, available, lines);
     if (next instanceof Error) {
       report(session, id, "select", choice);
       throw next;
@@ -359,6 +384,7 @@ export async function turn(message: string, session: Session, infer: Inference) 
     if (action === "CHAT") {
       report(session, id, progress ? "answer" : "select", choice);
       finalReply = progress;
+      ending = "answered";
       break;
     }
     if (progress) session.output(progress, "CHAT");
@@ -384,13 +410,21 @@ export async function turn(message: string, session: Session, infer: Inference) 
     record({ at: now(), kind: "result", ids: [id], failed: outcome.state === "failed" });
     session.output(text, { id, action, ...outcome });
     journal.push(tool + "\n" + text);
+    // A step that left the file as it was and got the previous action's
+    // result again, whatever range it tried, taught Qwen nothing. A model
+    // that learns nothing from a result spends every remaining step the same way.
+    const unchanged = before === session.source;
+    if (unchanged && previous?.action === action && previous.text === text) {
+      ending = "stalled";
+      break;
+    }
+    previous = { action, text };
   }
-  // A bounded turn still reports what happened and retains the evidence
-  // for a follow-up. It must not masquerade as a user interruption.
-  if (journal.length === stepLimit) {
-    const limit = "Reached the limit of " + stepLimit + " actions. Send a follow-up to continue.";
-    session.output(limit, "LIMIT");
-    journal.push(limit);
+  // A turn the harness ended still reports what happened and retains the
+  // evidence for a follow-up.
+  if (ending !== "answered") {
+    session.output(halts[ending], "HALT");
+    journal.push(halts[ending]);
   }
   signal.throwIfAborted();
   const reply = finalReply ?? (await describe(session.id, "answer"));

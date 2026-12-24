@@ -2,6 +2,7 @@
 import { build, context } from "esbuild";
 import catalog from "./catalog.json" with { type: "json" };
 import { documentation } from "./documents.mjs";
+import { defaultProject, starter } from "../examples/plugins/service/projects.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -95,7 +96,16 @@ const parserBundle = await build({
   banner: { js: "/* parse5\n" + license + "*/" },
 });
 const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
-const asset = file => file === parser ? bundledParser : readFileSync(file, "utf8");
+// [LAW:one-source-of-truth] Assets the build writes rather than copies: the
+// kit's bundled parser, and the service plugin's saved files, which are the
+// default project's starter.
+const service = path.dirname(parser);
+/** @type {Map<string, string>} */
+const derived = new Map([
+  [parser, bundledParser],
+  ...Object.entries(starter(defaultProject)).map(([name, text]) => /** @type {const} */ ([path.join(service, name), text])),
+]);
+const asset = file => derived.get(file) ?? readFileSync(file, "utf8");
 const ctx = await context({
   // [LAW:one-source-of-truth] Resolve the example's public imports against
   // the same Motion sources as typecheck, even on a fresh Pages checkout.
@@ -143,6 +153,11 @@ const ctx = await context({
   plugins: [pages.plugin, {
     name: "downloads",
     setup(build) {
+      // A written asset has no file to resolve, so its download is placed by name.
+      build.onResolve({ filter: /\?download$/ }, ({ path: entry }) => {
+        const file = entry.slice(0, -"?download".length);
+        return derived.has(file) ? { path: file, suffix: "?download" } : undefined;
+      });
       build.onLoad({ filter: /shatter\.html$/ }, ({path:file}) => ({
         loader:"copy",contents:readFileSync(file,"utf8").replaceAll("{{tag}}",tag)
       }));

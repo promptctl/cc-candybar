@@ -2,11 +2,13 @@ import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
 import { parsePage } from "../../examples/plugins/service/html.mjs";
+import { savedProject } from "../../examples/plugins/service/projects.mjs";
 import { qwenContext, type Observation, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
-import { incident, tools, turn, type ToolStep, type Inspection, type Outcome } from "../repair";
+import { tools, turn, type ToolStep, type Inspection, type Outcome } from "../repair";
 import type { openConsole } from "./console";
 import type { Engine, Progress } from "./engine";
+import type { Agent } from "./shell";
 
 // [LAW:one-source-of-truth] Count the reports that reach the transcript,
 // including the selector and a rejected edit. Never estimate streamed work.
@@ -63,8 +65,11 @@ export interface View {
 
 // [LAW:no-ambient-temporal-coupling] Publish startup before the first render,
 // even if the terminal bundle has not arrived yet.
+// [LAW:one-source-of-truth] The saved project.json names the project whose
+// checks judge each launch and undo, as it does in the downloaded kit. A
+// restart keeps the running service's project.
 function launch(guide: Guide, files: Files, html = files["index.html"]!) {
-  const service = new Service(html, files["poster.css"]!);
+  const service = new Service(savedProject(files["project.json"]), html, files["poster.css"]!);
   guide.installPlugin("service", {
     ...files,
     "index.html": html,
@@ -81,7 +86,7 @@ export function openSession(
   guide: Guide,
   files: Files,
   show: (view: View) => void,
-  connect: (progress: Progress, choice: QwenModel) => Model,
+  connect: (progress: Progress, choice: QwenModel, lost: (error: Error) => void) => Model,
 ) {
   let service = launch(guide, files);
   let page: Page | null = null;
@@ -208,10 +213,33 @@ export function openSession(
   }
   function interrupt() {
     if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
-    if (progress) {
+    const working = !!progress;
+    if (working) {
       active?.abort(new Error("Interrupted"));
       model?.stop();
     }
+    return working;
+  }
+  // [LAW:single-enforcer] Every way Qwen stops short is reported here: an
+  // interrupt, a failed load or turn, and a worker lost between requests.
+  // Only a failure needs a way forward.
+  function failed(error: unknown, interrupted: boolean) {
+    settled = interrupted ? "Interrupted" : "Failed";
+    if (closed) return;
+    shell?.write(diagnosticMessage(error), "error");
+    if (!interrupted) shell?.write("Send a message to retry, or choose another model.", "note");
+    display();
+    publish();
+  }
+  // Manual commands never reach Qwen, so they run while it loads or works.
+  function manualCommand(message: string) {
+    return message.startsWith("/") && !message.startsWith("/edit ");
+  }
+  // [LAW:single-enforcer] The session alone decides whether a message can
+  // run now. A message that needs Qwen waits while Qwen is busy.
+  function offer(message: string, write: Shell["write"]) {
+    if (progress && !manualCommand(message)) return undefined;
+    return () => execute(message, write);
   }
   function navigate(path: string) {
     if (closed) return;
@@ -286,7 +314,7 @@ export function openSession(
     }
   }
   async function execute(message: string, write: Shell["write"]) {
-    if (message.startsWith("/") && !message.startsWith("/edit ")) {
+    if (manualCommand(message)) {
       const output = manual(message);
       write(output, "note");
       remember(message + "\n" + output);
@@ -294,7 +322,6 @@ export function openSession(
     }
     if (message.length > 600) return write("Use at most 600 characters per message.", "error");
     if (!model) return write("Qwen is unavailable. You can still use Candybar and the site.", "error");
-    if (progress) return write("Qwen is still loading. Send your request when it’s ready.", "note");
     active = new AbortController();
     working(model.ready ? "Thinking…" : "Loading…");
     try {
@@ -303,6 +330,7 @@ export function openSession(
         message,
         {
           get source() { return service.app.html; },
+          brief: service.app.project.brief,
           signal: active.signal,
           status() {
             const s = service.snapshot();
@@ -315,8 +343,8 @@ export function openSession(
           output(text, step) {
             if (closed) return;
             if (step === "PLAN") return write("Plan · " + text, "note");
-            if (step === "LIMIT") {
-              settled = "Limit reached";
+            if (step === "HALT") {
+              settled = "Stopped early";
               return write(text, "note");
             }
             if (step === "CHAT") return write("Qwen › " + text);
@@ -351,7 +379,6 @@ export function openSession(
       );
       remember(notes);
     } catch (err) {
-      settled = active.signal.aborted ? "Interrupted" : "Failed";
       if (latest?.state === "pending")
         latest = {
           id: latest.id,
@@ -360,7 +387,7 @@ export function openSession(
           error: diagnosticMessage(err),
         };
       if (!closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
-      throw err;
+      failed(err, active.signal.aborted);
     } finally {
       active = undefined;
       draft = undefined;
@@ -384,7 +411,10 @@ export function openSession(
       if (choice !== next) {
         model?.stop();
         choice = next;
-        model = connect(working, next);
+        // [LAW:no-ambient-temporal-coupling] A turn waits only on inference,
+        // so a worker error during a turn fails the request in flight. This
+        // runs only when Qwen is idle and the model it held is gone.
+        model = connect(working, next, (error) => failed(error, false));
         guide.setQwenModel(next);
       }
       if (!model) throw new Error("No Qwen model selected.");
@@ -393,26 +423,24 @@ export function openSession(
       try {
         await model.load();
       } catch (error) {
-        const interrupted = active.signal.aborted;
-        settled = interrupted ? "Interrupted" : "Failed";
-        if (!closed) {
-          shell?.write(diagnosticMessage(error), "error");
-          if (!interrupted)
-            shell?.write("Send a message to retry or choose another model.", "note");
-        }
+        failed(error, active.signal.aborted);
       } finally {
         active = undefined;
         working("");
       }
     },
     // [LAW:decomposition] The site and monitor are live while xterm loads.
-    attach(mount: (run: (message: string) => Promise<void>, stop: () => void) => Shell) {
-      const console = mount((message) => execute(message, console.write), interrupt);
+    attach(mount: (agent: Agent) => Shell) {
+      const console = mount({ offer: (message) => offer(message, console.write), interrupt });
       shell = console;
       const actions = new Map<string, () => void>();
       for (const name of projectActions) {
         actions.set("plugins.service." + name, () => {
-          const result = operate(service, name, () => new Service(service.app.html, files["poster.css"]!));
+          const result = operate(
+            service,
+            name,
+            () => new Service(service.app.project, service.app.html, service.app.styles),
+          );
           service = result.service;
           if (result.refresh) navigate("/");
           else publish();
@@ -433,11 +461,12 @@ export function openSession(
         console.write(message, "note");
       });
       unbind = guide.bindActions(actions);
-      console.write("INBOX · Box office", "heading");
-      const ticket = "“" + incident + "”";
-      console.write(ticket.length <= console.columns ? ticket.replaceAll("\n", " ") : ticket);
-      console.write("Message Qwen or type /help.", "note");
-      console.begin();
+      const { title, brief, request } = service.app.project;
+      console.write("INBOX · " + title, "heading");
+      const quoted = "“" + brief + "”";
+      console.write(quoted.length <= console.columns ? quoted.replaceAll("\n", " ") : quoted);
+      console.write("Edit the request below or write your own. Type /help.", "note");
+      console.begin(request);
     },
     close() {
       closed = true;

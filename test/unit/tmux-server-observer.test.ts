@@ -28,6 +28,7 @@ function observed() {
   const write = jest.fn(),
     end = jest.fn();
   const snapshots: string[] = [];
+  const throughs: number[] = [];
   const lost: ObservationLoss[] = [];
   const logged: string[] = [];
   const timers = handTimers();
@@ -44,7 +45,10 @@ function observed() {
     },
   );
   const { close, readEarly } = observer.observe("/tmp/tmux-1/default", FORMAT, {
-    snapshot: (raw) => snapshots.push(raw),
+    snapshot: (raw, through) => {
+      snapshots.push(raw);
+      throughs.push(through);
+    },
     lost: (why) => lost.push(why),
   });
   const say = (...lines: string[]) =>
@@ -55,6 +59,7 @@ function observed() {
     write,
     end,
     snapshots,
+    throughs,
     lost,
     logged,
     close,
@@ -116,6 +121,22 @@ test("a changed subscription is the snapshot, from any session", () => {
   const { say, snapshots } = observed();
   say(`%subscription-changed ccb $2 - - - : ${READ}`);
   expect(snapshots).toEqual([READ]);
+});
+
+test("each snapshot says the last read answered, so one heard after a read's reply was expanded after the asking", () => {
+  const { say, timers, readEarly, snapshots, throughs } = observed();
+  // The subscription's own reply.
+  say("%begin 1 1 1", "%end 1 1 1");
+  expect(readEarly()).toBe(1);
+  say(`%subscription-changed ccb $2 - - - : before`);
+  timers.fire();
+  // Sent, not yet answered: a tick now may predate tmux handling it.
+  say(`%subscription-changed ccb $2 - - - : between`);
+  say("%begin 1 2 1", READ, "%end 1 2 1", "%begin 1 3 1", "%end 1 3 1");
+  say(`%subscription-changed ccb $2 - - - : after`);
+  expect(snapshots).toEqual(["before", "between", READ, "after"]);
+  expect(throughs).toEqual([0, 0, 1, 1]);
+  expect(readEarly()).toBe(2);
 });
 
 test("a focus move reads the server at once and has the subscription send at its next tick; another notification waits for the subscription", () => {

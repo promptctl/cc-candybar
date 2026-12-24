@@ -253,8 +253,9 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   },
 
   // What can draw this session's bar: whether the attach launcher follows its
-  // statusline, by the session's hints, and why its window cannot draw it, ""
-  // while it can or none is asked for (WorldState.displays).
+  // statusline, by the session's hints, why its window cannot draw it, ""
+  // while it can or none is asked for, and why the host cannot observe the
+  // tmux server its lane needs (WorldState.displays).
   "displays.attached": {
     kind: "input",
     path: "displays.attached",
@@ -270,6 +271,11 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   "displays.windowIssue": {
     kind: "input",
     path: "displays.windowIssue",
+    default: "",
+  },
+  "displays.tmuxIssue": {
+    kind: "input",
+    path: "displays.tmuxIssue",
     default: "",
   },
   // Whether the session's agent shows its statusline, and the renderer the

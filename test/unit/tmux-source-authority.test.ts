@@ -34,7 +34,7 @@ function fixture() {
     inspected.push([...claims]);
     const claim = claims.find((c) => c.pid === pane.pid);
     return claim
-      ? { kind: "confirmed", sid: claim.sid }
+      ? { kind: "confirmed", sid: claim.sid, pid: claim.pid, through: claim.pid }
       : { kind: "unknown", reason: "no matching candidate" };
   };
   const deps: SourceEdges = { inspect };
@@ -43,7 +43,7 @@ function fixture() {
 }
 
 test("a genuine clear takes the pane on the new session's first report, and unrelated claims do not disturb it", async () => {
-  const { authority: a, confirmed, inspected } = fixture();
+  const { authority: a, confirmed, inspected, log } = fixture();
   a.report(source, { sid: A, pid: 51 }); // Cold saved preference.
   a.observed(source.socket, view(1));
   await a.report(source, { sid: A, pid: 51 });
@@ -66,6 +66,17 @@ test("a genuine clear takes the pane on the new session's first report, and unre
   expect(inspected).toHaveLength(before);
   a.release(source);
   expect(a.session(source)).toBeNull();
+  // [LAW:nothing-unseen] Each change of owner says who held the pane and
+  // what decided it.
+  expect(
+    log.mock.calls
+      .filter(([, line]) => line.includes(": owner "))
+      .map(([level, line]) => [level, line.replace(/^source .*?: owner /, "")]),
+  ).toEqual([
+    ["info", 'sid="old" was=none: process 51 stands in the pane through process 51'],
+    ["info", 'sid="cleared" was="old": process 51 stands in the pane through process 51'],
+    ["info", 'none was="cleared": the pane is released'],
+  ]);
 });
 
 test("a new server, changed pane root or retired observer invalidates an outstanding lookup, and the new server's pane is another source", async () => {
@@ -92,12 +103,12 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   a.observed(source.socket, view(2));
   // The pane id `%0` is the replacement's now: the first server's source has no pane.
   expect([...a.candidates(source)]).toEqual([]);
-  reads[0]!.resolve({ kind: "confirmed", sid: A });
+  reads[0]!.resolve({ kind: "confirmed", sid: A, pid: 51, through: 51 });
   await accepted;
   expect(confirmed).not.toHaveBeenCalled();
   const adopted = a.report(replacement, { sid: A, pid: 51 });
   await second.promise;
-  reads[1]!.resolve({ kind: "confirmed", sid: A });
+  reads[1]!.resolve({ kind: "confirmed", sid: A, pid: 51, through: 51 });
   await adopted;
   expect(confirmed.mock.calls).toEqual([[replacement, A]]);
   expect(a.session(replacement)).toBe(A);
@@ -108,12 +119,12 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   expect(confirmed.mock.calls.at(-1)).toEqual([replacement, null]);
   const interrupted = a.report(replacement, { sid: A, pid: 51 });
   a.close();
-  reads[2]!.resolve({ kind: "confirmed", sid: B });
+  reads[2]!.resolve({ kind: "confirmed", sid: B, pid: 51, through: 51 });
   await interrupted;
   expect(a.session(replacement)).toBeNull();
 });
 
-test("only foreground descendants on the full source tty can own the pane", () => {
+test("only foreground descendants on the full source tty can own the pane", async () => {
   const row = (pid: number, parent: number, grp: number, tty = "pts/8") =>
     `${pid} ${parent} ${grp} 62 ${tty}`;
   const listing = [
@@ -125,17 +136,17 @@ test("only foreground descendants on the full source tty can own the pane", () =
     row(66, 1, 62),
   ].join("\n");
   const table = processesByTty(listing);
-  const found = foregroundMembers(process, table);
-  expect(found.ok && found.members.map((x) => x.pid)).toEqual([62, 63]);
-  expect(foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, table)).toEqual({
+  const found = await foregroundMembers(process, table);
+  expect(found.ok && [...found.foreground]).toEqual([62, 63]);
+  expect(await foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, table)).toEqual({
     ok: false,
     reason: "source pane root has no matching foreground tty",
   });
 });
 
-test("a listing that cannot be read answers with its cause", () => {
+test("a listing that cannot be read answers with its cause", async () => {
   expect(
-    foregroundMembers(process, processesByTty("51 1 51 not-a-row")),
+    await foregroundMembers(process, processesByTty("51 1 51 not-a-row")),
   ).toEqual({
     ok: false,
     reason: "invalid source tty process metadata",
@@ -145,7 +156,7 @@ test("a listing that cannot be read answers with its cause", () => {
     (_, i) => `${51 + i} 51 51 51 pts/8`,
   );
   expect(
-    foregroundMembers(process, processesByTty(crowded.join("\n"))),
+    await foregroundMembers(process, processesByTty(crowded.join("\n"))),
   ).toEqual({
     ok: false,
     reason: "too many processes on the source tty",
@@ -274,7 +285,7 @@ test("a read under way when its session ended does not hand the pane to it", asy
   a.observed(source.socket, view(1));
   const reported = a.report(source, { sid: A, pid: 51 });
   a.sessionsEnded(new Set([A]));
-  read.resolve({ kind: "confirmed", sid: A });
+  read.resolve({ kind: "confirmed", sid: A, pid: 51, through: 51 });
   await reported;
   expect(a.session(source)).toBeNull();
   expect(confirmed).not.toHaveBeenCalled();

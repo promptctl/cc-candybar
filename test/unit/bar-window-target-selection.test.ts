@@ -64,7 +64,7 @@ test.each(["compact", "JSON"])(
       observations.set(clientKey(client), {
         kind: "availability",
         ...client,
-        state: "visible",
+        state: "measured",
         columns: 80,
         rows: 24,
       });
@@ -88,12 +88,11 @@ test.each(["compact", "JSON"])(
       );
     };
     // The same pane and panel size can appear at any transcript position.
-    expect(locate(a, 2, 6).layout).toMatchObject({
-      placement: "inset",
-      row: 6,
-      height: 2,
+    expect(locate(a, 2, 6).placement).toMatchObject({
+      kind: "inset",
+      layout: { row: 6, height: 2 },
     });
-    expect(locate(a, 2, 23).layout.placement).toBe("hidden");
+    expect(locate(a, 2, 23).placement.kind).toBe("hidden");
     expect(locate().selected).toEqual(a);
     hidden(a);
     expect(locate().selected).toEqual(b);
@@ -105,28 +104,27 @@ test.each(["compact", "JSON"])(
     expect(locate(b).selected).toEqual(a);
     // Claude's 24 rows end in the hint line, and the two statusline rows stand
     // right above it.
-    expect(locate().layout).toMatchObject({
-      placement: "inset",
-      pid: a.pid,
-      column: 0,
-      row: 21,
-      width: 80,
-      height: 2,
+    expect(locate().placement).toMatchObject({
+      kind: "inset",
+      layout: { pid: a.pid, column: 0, row: 21, width: 80, height: 2 },
     });
     if (format === "JSON") {
       // A floating pane over the statusline rows, even by its border alone,
       // hides the panel; one that only abuts them does not.
       floatBorder = "single";
-      expect(locate().layout.placement).toBe("hidden");
+      expect(locate().placement.kind).toBe("hidden");
       zoom = true;
-      expect(locate().layout.placement).toBe("inset");
+      expect(locate().placement.kind).toBe("inset");
       zoom = false;
       floatBorder = "none";
-      expect(locate().layout.placement).toBe("inset");
+      expect(locate().placement.kind).toBe("inset");
       floatBorder = "";
       // Claude's own pane floating carries its statusline with it.
       floatingSource = true;
-      expect(locate().layout).toMatchObject({ placement: "inset", row: 21 });
+      expect(locate().placement).toMatchObject({
+        kind: "inset",
+        layout: { row: 21 },
+      });
       floatingSource = false;
     }
     observations.set(clientKey(a), {
@@ -134,49 +132,56 @@ test.each(["compact", "JSON"])(
       ...a,
       state: "locating",
     });
-    expect(locate().layout.placement).toBe("hidden");
+    expect(locate().placement.kind).toBe("hidden");
     observations.set(clientKey(a), {
       kind: "availability",
       ...a,
       state: "remeasuring",
     });
-    expect(locate().layout.placement).toBe("hidden");
+    expect(locate().placement.kind).toBe("hidden");
     observations.set(clientKey(a), {
       kind: "availability",
       ...a,
       state: "visible",
       reason: "No measured grid",
     });
-    expect(locate().issue).toBe("No measured grid");
+    expect(locate().placement).toEqual({
+      kind: "failed",
+      issue: "No measured grid",
+    });
     visible(b);
     expect(locate().selected).toEqual(b);
     attached = [];
     expect(locate(b).selected).toBeUndefined();
     attached = [b];
     // Claude printed seven rows even when the graphical menu can show more.
-    expect(locate(b, 7).layout).toMatchObject({
-      placement: "inset",
-      row: 16,
-      height: 7,
+    expect(locate(b, 7).placement).toMatchObject({
+      kind: "inset",
+      layout: { row: 16, height: 7 },
     });
     // A modal scrollbar occupies a text column inside the same tile, and the
     // statusline is drawn in the text columns.
     textColumns = 79;
-    expect(locate(b, 7).layout).toMatchObject({ width: 79, height: 7 });
+    expect(locate(b, 7).placement).toMatchObject({
+      kind: "inset",
+      layout: { width: 79, height: 7 },
+    });
     textColumns = 80;
     observations.set(clientKey(b), {
       kind: "availability",
       ...b,
-      state: "visible",
+      state: "measured",
       columns: 79,
       rows: 24,
     });
     const outside = locate(b, 7);
-    expect(outside.layout.placement).toBe("hidden");
-    expect(outside.issue).toMatch(/outside the terminal viewport/);
+    expect(outside.placement).toEqual({
+      kind: "failed",
+      issue: "Claude's statusline is outside the terminal viewport",
+    });
     visible(b);
     // Until the page reports its content's rows there is nothing to lay.
-    expect(locate(b, 0).layout.placement).toBe("hidden");
+    expect(locate(b, 0).placement.kind).toBe("hidden");
     expect(locate(b).selected).toEqual(b);
   },
 );

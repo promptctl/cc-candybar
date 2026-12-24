@@ -15,10 +15,8 @@ import {
 } from "../../src/renderer-interface/interface";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { heldClock } from "../helpers/held-clock";
-import {
-  WINDOW_SERVER_REPLACED,
-  type WindowDemand,
-} from "../../src/daemon/window-followers";
+import type { WindowDemand } from "../../src/daemon/window-demand";
+import { WINDOW_SERVER_REPLACED } from "../../src/daemon/window-followers";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 
 const source = {
@@ -77,6 +75,8 @@ function rig(
     edge,
     log: (_level, msg) => journal.push(msg),
     paneOf: () => ({ kind: "pane", hint: source }),
+    siteOf: () => ({ kind: "pane", pane: source }),
+    terminalOwner: () => undefined,
     windows,
     interest: () => () => {},
     inPane: (_src, act) => act(),
@@ -476,7 +476,7 @@ test("a window follows its session's pane only while the host sees that server a
   r.surfaces.declare({ [a]: { lane: "window" } });
   const demanded = () => demands.at(-1)!.get(a)!.target;
   r.surfaces.observed(source.socket, { serverPid: 10, panes: new Map() });
-  expect(demanded()).toEqual({ kind: "pane", hint: source });
+  expect(demanded()).toEqual({ kind: "pane", pane: source });
   // The server the session's client ran on is gone, and `%1` is another's now:
   // the window says so, rather than asking for a tmux client the session has.
   r.surfaces.observed(source.socket, { serverPid: 11, panes: new Map() });

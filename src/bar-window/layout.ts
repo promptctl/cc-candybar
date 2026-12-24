@@ -10,14 +10,41 @@ import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 import type { PrintedRows } from "../render/printed-statusline.js";
 
+export type InsetLayout = PanelLayout & { readonly placement: "inset" };
+
+// [LAW:types-are-the-program] Where a panel goes: over one viewer's cells,
+// hidden for an ordinary reason, or nowhere for a failure the bar shows.
+export type Placement =
+  | { readonly kind: "inset"; readonly layout: InsetLayout }
+  | { readonly kind: "hidden"; readonly reason: string }
+  | { readonly kind: "failed"; readonly issue: string };
+
 export interface LayoutResult {
-  clients: Client[];
-  selected?: Client;
-  layout: PanelLayout;
-  issue?: string;
+  readonly clients: Client[];
+  readonly selected?: Client;
+  readonly placement: Placement;
 }
 
-export const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
+// [LAW:single-enforcer] The one way to hide a panel, which says why: the
+// panel reports it as its presence's cause.
+export const hiddenBecause = (reason: string): PanelLayout => ({
+  kind: "layout",
+  placement: "hidden",
+  reason,
+});
+
+// [LAW:one-source-of-truth] What a panel is told of a placement: its cells,
+// or hidden with the reason, a failure's being its issue.
+export const layoutOf = (placement: Placement): PanelLayout =>
+  placement.kind === "inset"
+    ? placement.layout
+    : hiddenBecause(
+        placement.kind === "hidden" ? placement.reason : placement.issue,
+      );
+
+// The failure a placement shows on the bar, or none.
+export const issueOf = (placement: Placement): string =>
+  placement.kind === "failed" ? placement.issue : "";
 
 interface ClientRow {
   readonly layout: ClientLayout;
@@ -117,6 +144,75 @@ export function readPanelView(
   return { clients, floats };
 }
 
+// What a terminal's screen last showed of Claude's statusline: nothing yet,
+// the rows its marks hold or null for none whole, or why the read failed.
+export type ScreenMarks =
+  | { readonly kind: "unread" }
+  | { readonly kind: "read"; readonly rows: PrintedRows | null }
+  | { readonly kind: "failed"; readonly reason: string };
+
+// [LAW:types-are-the-program] Where a panel goes over a terminal tab that
+// holds only Claude: its marked rows, across the whole grid. The tab's own
+// observation says whether it shows, and the marks say where the rows are.
+export function placeScreen(
+  observation: Availability,
+  marks: ScreenMarks,
+): Placement {
+  switch (observation.state) {
+    case "locating":
+      return { kind: "hidden", reason: "Claude's terminal is being located" };
+    case "remeasuring":
+      return { kind: "hidden", reason: "Claude's terminal is being measured" };
+    case "hidden":
+      return { kind: "hidden", reason: observation.reason };
+    case "unavailable":
+    case "visible":
+      return { kind: "failed", issue: observation.reason };
+    case "measured":
+      return placeMarks(observation, marks);
+  }
+}
+
+function placeMarks(
+  grid: Extract<Availability, { state: "measured" }>,
+  marks: ScreenMarks,
+): Placement {
+  if (marks.kind === "unread")
+    return {
+      kind: "hidden",
+      reason: "Claude's terminal screen has not been read yet",
+    };
+  if (marks.kind === "failed") return { kind: "failed", issue: marks.reason };
+  const statusline = marks.rows;
+  if (!statusline)
+    return {
+      kind: "hidden",
+      reason: "Claude's statusline is not on its terminal's screen",
+    };
+  // [LAW:no-silent-failure] The marks' rows and the grid are measured from
+  // the same glyph bounds, so rows outside it, above or below, are a
+  // measurement that failed, not rows out of view.
+  if (statusline.top < 0 || statusline.top + statusline.rows > grid.rows)
+    return {
+      kind: "failed",
+      issue: "Claude's statusline is outside the terminal viewport",
+    };
+  const { pid, tty } = grid;
+  return {
+    kind: "inset",
+    layout: {
+      kind: "layout",
+      placement: "inset",
+      pid,
+      tty,
+      column: 0,
+      row: statusline.top,
+      width: grid.columns,
+      height: statusline.rows,
+    },
+  };
+}
+
 export function placePanel(
   view: PanelView,
   claude: PaneGeometry,
@@ -154,7 +250,13 @@ export function placePanel(
   const tiles = view.floats.get(claude.window) ?? [];
   const sourceVisible = !claude.zoomed || claude.active;
   if (!statusline || statusline.top + statusline.rows > claude.height)
-    return { clients, layout: hidden };
+    return {
+      clients,
+      placement: {
+        kind: "hidden",
+        reason: "Claude's statusline is not printed in its pane",
+      },
+    };
   const left = claude.left,
     top = claude.top + statusline.top;
   // [LAW:single-enforcer] The same client that supplies the viewport
@@ -169,7 +271,7 @@ export function placePanel(
     }
     if (!sourceVisible) continue;
     if (observation.state === "remeasuring") continue;
-    if (!("columns" in observation)) {
+    if (observation.state === "visible") {
       issue ??= observation.reason;
       continue;
     }
@@ -206,10 +308,21 @@ export function placePanel(
     return {
       clients,
       selected: client,
-      layout: covered
-        ? hidden
-        : { kind: "layout", placement: "inset", ...client, ...box },
+      placement: covered
+        ? {
+            kind: "hidden",
+            reason: "A floating tmux pane covers Claude's statusline",
+          }
+        : {
+            kind: "inset",
+            layout: { kind: "layout", placement: "inset", ...client, ...box },
+          },
     };
   }
-  return { clients, layout: hidden, issue };
+  return {
+    clients,
+    placement: issue
+      ? { kind: "failed", issue }
+      : { kind: "hidden", reason: "No terminal shows Claude's statusline" },
+  };
 }

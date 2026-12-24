@@ -209,7 +209,7 @@ export function prepareDaemon(
       ...noTmuxReads,
         observe(_socket, _format, events) {
           events.lost({ kind: "gone", reason: "no tmux server in this fixture" });
-          return { readEarly() {}, close() {} };
+          return { readEarly: () => 1, close() {} };
         },
       }),
       fetchPricing: repoPricing,

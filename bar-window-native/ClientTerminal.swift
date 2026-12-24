@@ -20,8 +20,9 @@ private func processInfo(_ pid: pid_t) throws -> kinfo_proc {
     return info
 }
 
-// [LAW:single-enforcer] The attaching tmux client owns the terminal. A shell
-// living in Claude's pane can outlive both its original terminal and SSH login.
+// [LAW:single-enforcer] The client process owns the terminal: an attaching
+// tmux client, or Claude itself outside tmux. A shell living in Claude's pane
+// can outlive both its original terminal and SSH login.
 struct AttachedClient {
     let pid: pid_t
     let tty: String
@@ -29,12 +30,15 @@ struct AttachedClient {
     private let start: timeval
     let terminal: LocalTerminal
     let terminalPID: pid_t
+    // The terminal device of the tab itself. A pty wrapper between the tab and
+    // the client gives the client its own device, which no tab holds.
+    let tabTTY: String
 
     init(pid: pid_t, tty: String) throws {
         var terminalDevice = stat()
         guard tty.hasPrefix("/dev/"), stat(tty, &terminalDevice) == 0,
               terminalDevice.st_mode & S_IFMT == S_IFCHR else {
-            throw LocationFailure("Attaching client has no terminal device at \(tty)")
+            throw LocationFailure("The client has no terminal device at \(tty)")
         }
         self.pid = pid
         self.tty = tty
@@ -42,28 +46,43 @@ struct AttachedClient {
         let info = try processInfo(pid)
         self.start = info.kp_proc.p_starttime
         guard info.kp_eproc.e_tdev == device else { throw LocationFailure("Client \(pid) does not own \(tty)") }
-        (self.terminal, self.terminalPID) = try terminalAncestor(pid: pid, tty: tty)
+        (self.terminal, self.terminalPID, self.tabTTY) = try terminalAncestor(pid: pid, tty: tty)
     }
 
     func verify() throws {
         let info = try processInfo(pid)
         let stamp = info.kp_proc.p_starttime
         guard info.kp_eproc.e_tdev == device, stamp.tv_sec == start.tv_sec, stamp.tv_usec == start.tv_usec else {
-            throw LocationFailure("Original attaching client on \(tty) ended")
+            throw LocationFailure("The client process on \(tty) ended")
         }
     }
 }
 
-private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal, pid_t) {
+// The path name of a terminal device, or nil for a process with none.
+// [LAW:parse-dont-validate] A device with no name in /dev is a failed lookup,
+// not a process without a terminal.
+func deviceName(_ device: dev_t) throws -> String? {
+    guard device != -1 else { return nil }
+    var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    guard devname_r(device, mode_t(S_IFCHR), &name, Int32(name.count)) != nil else {
+        throw LocationFailure("A terminal device has no name in /dev")
+    }
+    return "/dev/" + String(cString: name)
+}
+
+// The terminal app above a client, and the tab's device: the outermost device
+// below the app, since the app's own helpers hold none.
+private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal, pid_t, String) {
     var current = pid
     var visited = Set<pid_t>()
+    var tab = tty
     while current > 1, visited.insert(current).inserted {
         var info = try processInfo(current)
         let command = withUnsafeBytes(of: &info.kp_proc.p_comm) {
             String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self)
         }
         if ["sshd", "sshd-session", "sshd-auth"].contains(command) {
-            throw LocationFailure("SSH client on \(tty) has no local terminal window")
+            throw LocationFailure("The client on \(tty) runs over SSH, which has no local terminal window")
         }
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         if proc_pidpath(current, &path, UInt32(path.count)) > 0 {
@@ -84,14 +103,15 @@ private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal,
                         guard let terminal = LocalTerminal(rawValue: bundle) else {
                             throw LocationFailure("Unsupported terminal: \(URL(fileURLWithPath: path).lastPathComponent) (\(bundle))")
                         }
-                        return (terminal, current)
+                        return (terminal, current, tab)
                     }
                 }
             }
         }
+        if let device = try deviceName(info.kp_eproc.e_tdev) { tab = device }
         current = info.kp_eproc.e_ppid
     }
-    throw LocationFailure("No local terminal application owns the attaching client on \(tty)")
+    throw LocationFailure("No local terminal application owns the client on \(tty)")
 }
 
 // Convert the terminal driver's measured pixels to points on the display

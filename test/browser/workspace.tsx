@@ -99,7 +99,7 @@ export async function openWorkspace(guide: Guide, width: number) {
   const terminal = pane.querySelector<HTMLElement>(".shell-host")!;
   const links = pane.querySelector<HTMLElement>(".grid-links")!;
   const viewport = await ready.promise;
-  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, viewport);
+  const shell = openConsole(terminal, { offer: () => async () => {}, interrupt: () => false }, () => {}, viewport);
   const rows = terminal.querySelector(".xterm-rows")!;
   // [LAW:no-ambient-temporal-coupling] Observe the visible viewport at
   // publication. Waiting another frame or flushing React here would hide

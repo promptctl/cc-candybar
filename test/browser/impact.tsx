@@ -102,7 +102,7 @@ export async function fitted(
     projection: Projection;
   }>();
   const viewport = createViewport();
-  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, viewport);
+  const shell = openConsole(terminal, { offer: () => async () => {}, interrupt: () => false }, () => {}, viewport);
   const stop = viewport.subscribe(() => {
     const map = viewport.get();
     if (map?.display !== display) return;
@@ -111,7 +111,7 @@ export async function fitted(
     if (!projection) return ready.reject(Error("Juiced paint expired"));
     ready.resolve({ visible: map.visible, project: map.cells.project, projection });
   });
-  shell.begin();
+  shell.begin("");
   shell.draw({ display, time: null, width }, false, width);
   const { visible, project, projection } = await ready.promise.finally(stop);
   const rows = terminal.querySelector(".xterm-rows")!;

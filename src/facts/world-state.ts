@@ -99,11 +99,14 @@ export interface BuiltinFacts {
 
 // [LAW:one-source-of-truth] What the host observes of the displays that can
 // draw a session's bar, beside its readings: why the session's window cannot
-// draw it, "" while it can or none was asked for.
+// draw it, "" while it can or none was asked for; and why the host cannot
+// observe the tmux server the session's lane needs, "" while it can or its
+// lane needs none.
 export interface DisplayFacts {
   // The local host can route a renderer click through the macOS helper.
   readonly macKeyboard?: boolean;
   readonly windowIssue: string;
+  readonly tmuxIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;
   // Terminal rows requested by the window covering this statusline.

@@ -19,7 +19,7 @@ import {
   type Taking,
 } from "./claude-instances.js";
 import { NO_SOCKET_LINK, socketLink } from "./claude-socket-link.js";
-import type { Observation } from "../../plugin/hooks/observation.js";
+import type { HeardObservation } from "./claude-observation.js";
 import type { Host } from "../host";
 import type { RepositoryReads } from "./cache/git-service.js";
 import { DaemonLog } from "./log";
@@ -74,6 +74,7 @@ import { StatedTroubles } from "./stated-troubles";
 import { Collector } from "./collector.js";
 import { FrameFeeds } from "./frame-feed.js";
 import { PaneVisibility } from "./pane-visibility.js";
+import { logIssueChanges } from "./issue-log.js";
 import type { TmuxReads, TmuxServerObserver } from "./tmux-server-observer.js";
 import {
   TmuxSourceAuthority,
@@ -83,6 +84,8 @@ import {
 import { LaunchedSessions } from "./launched-sessions.js";
 import type { ProcessProbe } from "../proc/process-fingerprint.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
+import { printSite } from "../render/printed-statusline.js";
+import { holdSite, type SiteHold, type TerminalOf } from "./print-sites.js";
 import {
   span,
   type Launcher,
@@ -124,6 +127,10 @@ import {
   type SessionStorage,
 } from "./session-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
+import { BarSelection } from "./bar-selection.js";
+import { KeyboardFocus, watchedClients } from "./keyboard-focus.js";
+import { WindowDemands } from "./window-demand.js";
+import { DisplayBinding, type BoundDisplay } from "./window-binding.js";
 import {
   behindText,
   reportLine,
@@ -162,6 +169,7 @@ import type {
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
 import type { PanelPorts } from "./webkit-channel.js";
+import { panelPresentation } from "./panel-presentation.js";
 import type { TranscriptParserPort } from "../utils/transcript-parser.js";
 import { variableOf, type Environment } from "./foundations/session-env.js";
 import {
@@ -177,6 +185,7 @@ import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { gitAt } from "./readings.js";
 import { checkoutObservations } from "./checkout-observations.js";
+import { StatuslineTakes } from "./statusline-takes.js";
 import type { CheckoutReads } from "../utils/git-root.js";
 import {
   RewriteRecovery,
@@ -244,6 +253,8 @@ export interface DaemonAdapters {
     closing: AbortSignal,
   ) => RepositoryReads;
   readonly nativeWindowSupported: boolean;
+  // The terminal a process writes to, where the host can read it.
+  readonly terminalOf?: TerminalOf;
   readonly barPaneEdge: (launcher: Launcher, tmux: TmuxReads) => BarPaneEdge;
   readonly tmuxObserver: (
     launcher: Launcher,
@@ -382,7 +393,7 @@ export interface ServedDaemon extends DaemonResources {
   readonly enroll: DeclaredSurfaces["enroll"];
   // A Claude Code instance's observation, sent by the connection `holder`.
   readonly observeClaude: (
-    observation: Observation,
+    observation: HeardObservation,
     order: RequestId,
     holder: ClaimHolder,
   ) => Taking;
@@ -778,20 +789,23 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     inputs.rendererEntry ?? bundle.path,
   );
   const renderers = new Map<RendererName, RendererRuntime>();
-  const warmRoutes = new Map<
+  // [LAW:no-ambient-temporal-coupling] Routes are observable, so what is
+  // derived from where a session renders (the display it is bound to, the
+  // helper that watches the keyboard) follows every writer of them.
+  const warmRoutes = observable.map<
     SessionId,
     { name: RendererName; origin: string }
-  >();
+  >({}, { deep: false });
   // [LAW:one-source-of-truth] A session's accepted render request selects
   // the renderer that receives its subsequent world state and viewer inputs.
-  const routes = new Map<
+  const routes = observable.map<
     SessionId,
     {
       readonly bundle: RendererName;
       readonly name: RendererName;
       readonly order: RequestId;
     }
-  >();
+  >({}, { deep: false });
   // While a GUI is down its Node peer follows just the binding's config.
   // Repeated requests at the same origin need no turn on the healthy peer.
   const bindingProbes = new Map<
@@ -939,8 +953,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     terminal: (session) => frameFeeds.terminal(session),
     printed: (session) => {
       const req = frameFeeds.latest(session);
-      const pane = req && paneHint(req.hints.tmux);
-      return pane ? windowFollowers.printed(pane) : null;
+      return req ? windowFollowers.printed(siteOfRequest(req)) : null;
     },
     send(session, owner, command) {
       const link = renderers.get(owner)?.link;
@@ -968,10 +981,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const held = collector.pendingPlacement(session);
     return held ? held.previous : frameFeeds.latest(session);
   }
-  // [LAW:no-ambient-temporal-coupling] An attachment can measure before
-  // placement. Only a real delivery may give it a terminal or show a panel.
-  const measuring = new Map<SessionId, () => void>();
-  const measured = new Set<SessionId>();
+  // [LAW:single-enforcer] Where a request's statusline rows print, held at
+  // the device a terminal site writes to.
+  // [LAW:one-source-of-truth] Held once per request, so its answer's take and
+  // every surface that reads the request agree on its site, and a refresh of
+  // every window reads the kernel only for requests it has not seen. The
+  // request's type is the renderers' too, so the hold is kept beside it here
+  // rather than on it.
+  const heldSites = new WeakMap<CheckedRenderRequest, SiteHold>();
+  const siteOfRequest = (req: CheckedRenderRequest): SiteHold => {
+    let held = heldSites.get(req);
+    if (held === undefined) {
+      held = holdSite(printSite(req), inputs.terminalOf);
+      heldSites.set(req, held);
+    }
+    return held;
+  };
   const declaredSurfaces = new DeclaredSurfaces({
     presenting: () => handoffs.sessions(),
     paneOf: (session) => {
@@ -984,6 +1009,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           }
         : tmuxPaneOf(latest.hints.tmux);
     },
+    siteOf: (session) => {
+      const latest = placementOf(session);
+      return latest === null
+        ? {
+            kind: "refused",
+            reason:
+              "the daemon holds no request of this session yet, so where its statusline prints is not known",
+          }
+        : siteOfRequest(latest);
+    },
+    terminalOwner: (site) => statuslineTakes.taken(site)?.printed.session,
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher, tmux),
     inPane: (source, act) => acts.inPaneTurn(source, act),
@@ -1004,15 +1040,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      // A confirmed successor in the same physical pane owns the attached
-      // view. Its predecessor can still answer.
-      for (const [name, { link }] of renderers)
-        if (link.kind === "window")
-          link.panels(
-            [...new Set([...desired.keys(), ...measured])].filter(
-              (id) => panelOf(id) === name,
-            ),
-          );
     },
     clock,
     log,
@@ -1102,9 +1129,37 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     clock,
   );
-  const windowFollowers = new WindowFollowers(
+  // [LAW:one-source-of-truth] Each site's reader answers for its reads: a
+  // pane's tmux server, or the window helper reading a terminal's screen.
+  const statuslineTakes: StatuslineTakes = new StatuslineTakes((site, why) => {
+    if (site.kind === "terminal") return windowFollowers.readScreen(site, why);
+    const { socket } = site.pane;
+    const ticket = paneVisibility.readEarly(socket, why);
+    return () => paneVisibility.heardSince(socket, ticket);
+  });
+  const continuity = new SessionContinuity(inputs.claudeProcessStart);
+  const windowDemands = new WindowDemands(inputs.nativeWindowSupported);
+  const keyboardFocus = new KeyboardFocus(log, () =>
+    watchedClients(windowDemands.sites(), (socket) =>
+      paneVisibility.clientPanes(socket),
+    ),
+  );
+  const barSelection: BarSelection = new BarSelection(
+    () => ({
+      focused: claudeInstances.focused(),
+      instance: (pid) => claudeInstances.view(pid),
+      keyboard: keyboardFocus.current(),
+      sites: () => windowDemands.sites(),
+      follows: (session) => windowDemands.get(session)?.kind === "follow",
+      clientPanes: (socket) => paneVisibility.clientPanes(socket),
+      taken: (site) => statuslineTakes.taken(site),
+      requested: (pid) => continuity.requested(pid),
+    }),
     log,
-    inputs.nativeWindowSupported,
+  );
+  const windowFollowers: WindowFollowers = new WindowFollowers(
+    log,
+    windowDemands,
     paneVisibility,
     (session, command) => {
       const link = renderers.get(panelOf(session))?.link;
@@ -1114,15 +1169,90 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         link.configure(session, command);
       }
     },
+    barSelection,
   );
-  // [LAW:single-enforcer] A window follower hears its tmux server only
-  // through this host's one observer of it, so the servers followers lay out
-  // on are observed whatever changed their demand. The reconcile runs on a
-  // later turn, since a demand changes inside the work a reconcile drives.
-  const stopObservingWindows = reaction(
-    () => windowFollowers.sockets(),
+  const displayBinding = new DisplayBinding<RendererName>(log, (name) => {
+    const link = renderers.get(name)?.link;
+    return link?.kind === "window" ? link : undefined;
+  });
+  // [LAW:single-enforcer] Only the followed session is attached, measured
+  // and watched, on the renderer its panel belongs to, so display work does
+  // not grow with the sessions open.
+  // [LAW:one-source-of-truth] The one follower is the bound session's, so
+  // what it watches names the session the display shows.
+  const stopBindingDisplay = reaction(
+    (): BoundDisplay<RendererName> | null => {
+      const watching = windowFollowers.watching();
+      return (
+        watching && {
+          renderer: panelOf(watching.session),
+          session: watching.session,
+          clients: watching.clients,
+        }
+      );
+    },
+    (target) => {
+      handoffs.bind(target?.session ?? null);
+      displayBinding.bind(target);
+    },
+    { equals: compareStructural, fireImmediately: true },
+  );
+  // [LAW:decomposition] Where the keyboard is matters while any WebKit
+  // session renders, so a WebKit renderer a session renders on watches it:
+  // the host's own while one renders there, else the first other. A renderer
+  // no session renders on is suspended, and its helper with it.
+  const ownWebkit = engineInstance(inputs.rendererName, "webkit");
+  const stopChoosingKeyboardWatcher = reaction(
+    () => {
+      const rendering = new Set(
+        [...routes.values(), ...warmRoutes.values()].map(({ name }) => name),
+      );
+      return (
+        [ownWebkit, ...[...rendering].sort()].find(
+          (name) =>
+            rendering.has(name) && renderers.get(name)?.link.kind === "window",
+        ) ?? null
+      );
+    },
+    (name) => {
+      const link = name === null ? undefined : renderers.get(name)?.link;
+      keyboardFocus.watchedBy(
+        name !== null && link?.kind === "window"
+          ? { name, watch: link.watchKeyboard }
+          : null,
+      );
+    },
+    { fireImmediately: true },
+  );
+  // [LAW:one-source-of-truth] The servers the sessions' surfaces need, the
+  // ones window followers lay out on among them, are observed whatever
+  // changed their demand, so a server a bar can say is lost is one the host
+  // observes. The reconcile runs on a later turn, since a demand changes
+  // inside the work a reconcile drives.
+  const stopObservingSurfaces = reaction(
+    () => new Set(declaredSurfaces.servers().values()),
     () => clock.defer("tmux reconcile", () => reconcileTmux()),
     { equals: compareStructural },
+  );
+  // Why the host cannot observe the tmux server the session's surface needs,
+  // "" while it can or the session needs none.
+  const tmuxIssueOf = (session: SessionId): string => {
+    const server = declaredSurfaces.servers().get(session);
+    return server === undefined ? "" : paneVisibility.issue(server);
+  };
+  // [LAW:nothing-unseen] Which bars say a tmux server cannot be observed, and
+  // when each stops: the loss itself is logged once per server.
+  const stopLoggingTmuxIssues = logIssueChanges(
+    log,
+    "tmux",
+    () =>
+      new Map(
+        [...declaredSurfaces.servers().keys()].map((sid) => [
+          sid,
+          tmuxIssueOf(sid),
+        ]),
+      ),
+    "clear",
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
@@ -1184,7 +1314,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const pane = visible && paneHint(visible.hints.tmux);
       if (pane) sockets.add(pane.socket);
     }
-    for (const socket of windowFollowers.sockets()) sockets.add(socket);
+    for (const socket of declaredSurfaces.servers().values())
+      sockets.add(socket);
     paneVisibility.reconcile(sockets, live);
     // A saved switch or a returning physical hello can arrive after the
     // render. Replay cached candidates only when their source gains interest.
@@ -1230,7 +1361,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
     commandsReady: (session) => {
-      measured.delete(session);
       aggregate(session);
     },
     displays: ({ sessionId: session, agent }) => {
@@ -1244,6 +1374,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const windowRows = windowFollowers.rows(session);
       return {
         windowIssue: windowFollowers.issue(session),
+        tmuxIssue: tmuxIssueOf(session),
         ...(windowRows > 0 && { windowRows }),
         ...(inputs.nativeWindowSupported && { macKeyboard: true }),
         ...(windowFollowers.visible(session) && { windowShown: true }),
@@ -1288,7 +1419,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       }
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
-      measured.delete(session);
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
       // session: a click goes to the renderer that drew its link, which need
       // not be the one its requests go to.
@@ -1300,8 +1430,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ).finally(() => {
         if (routes.get(session) === route) {
           handoffs.end(session, "session ended");
-          routes.delete(session);
-          warmRoutes.delete(session);
+          runInAction(() => {
+            routes.delete(session);
+            warmRoutes.delete(session);
+          });
           bindingProbes.delete(session);
           suspendIfUnused(runtime);
         }
@@ -1463,37 +1595,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }: ReturnType<typeof prepareRenderer>): RendererRuntime => {
     const clicks = new Map<string, Promise<void>>();
     const panel: PanelPorts = {
-      reset(id) {
-        const session = sessionIdOf(id);
-        if (panelOf(session) === name) {
-          handoffs.lost(session);
-          windowFollowers.reset(session);
-        }
-      },
-      geometry(event) {
-        const session = sessionIdOf(event.session);
-        if (panelOf(session) !== name) return;
-        // A cold panel reports hidden while it locates its first viewer, and
-        // a returning one reports hidden until it is ready: native keeps
-        // covered between itself and its page. A visible panel that stops
-        // presenting is lost; one waiting for its viewer is not.
-        if (
-          event.kind === "panelState" &&
-          (event.state === "unavailable" ||
-            (event.state !== "ready" && windowFollowers.visible(session)))
-        )
-          handoffs.lost(session);
-        windowFollowers.geometry(session, event);
-        if (event.kind === "contentHeight") {
-          measuring.get(session)?.();
-          measuring.delete(session);
-        }
-        if (event.kind === "panelState" && event.state === "ready")
-          handoffs.arrive(session);
-      },
+      keyboard: (at) => keyboardFocus.heard(name, at),
+      observed: (event) => windowFollowers.observed(event),
+      unobserved: (clients) => windowFollowers.unobserved(clients),
+      cleared: () => displayBinding.cleared(name),
+      ...panelPresentation(name, handoffs, windowFollowers),
       input(event, current) {
         const session = sessionIdOf(event.session);
-        if (!current() || panelOf(session) !== name) return;
         if (event.kind === "attachedPresented")
           return handoffs.presented(session, event.presented.revision);
         if (event.kind === "handoffEnded")
@@ -1502,7 +1610,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         const previous = clicks.get(event.attachment) ?? Promise.resolve();
         const done = previous
           .then(async () => {
-            if (!current() || panelOf(session) !== name) return;
+            // [LAW:single-enforcer] A live attachment is the session's own
+            // panel: the binding detaches it the moment its owner moves.
+            if (!current()) return;
             const href =
               event.kind === "attachedPress"
                 ? handoffs.href(session, event.press)
@@ -1768,32 +1878,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             prepareRenderer(name, node.reported, node.entry, engine, bundle),
           ),
         );
-      warmRoutes.set(context.sighting.sessionId, {
-        name,
-        origin: originKey(context.requested),
-      });
+      runInAction(() =>
+        warmRoutes.set(context.sighting.sessionId, {
+          name,
+          origin: originKey(context.requested),
+        }),
+      );
     }
     await Promise.all(
       [...renderers.values()].map(async ({ link, renderer }) => {
         link.serve();
         link.arm();
         await renderer.command({ kind: "stats" });
-        if (link.kind === "window") {
-          const panels = Object.entries(
-            declared.get(renderer.name)?.lanes ?? {},
-          ).flatMap(([id, lane]) =>
-            lane.lane === "window" ? [sessionIdOf(id)] : [],
-          );
-          const heights = panels.map(
-            (session) =>
-              new Promise<void>((resolve) => {
-                measured.add(session);
-                measuring.set(session, resolve);
-              }),
-          );
-          link.panels(panels);
-          await Promise.all(heights);
-        }
       }),
     );
   }
@@ -1848,7 +1944,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   function routeTo(session: SessionId, next: Route): void {
     const former = routes.get(session);
-    routes.set(session, next);
+    runInAction(() => routes.set(session, next));
     if (!former || former.name === next.name) return;
     aggregate();
     const previous = renderers.get(former.name);
@@ -2062,7 +2158,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     bundle: bundle.path,
     sourceDigest: bundle.digest,
     sessionBook,
-    continuity: new SessionContinuity(inputs.claudeProcessStart),
+    continuity,
     claudeInstances,
     claudeSocketLink:
       paths.linkedSocket === null
@@ -2114,8 +2210,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    statuslineTaken: (pane, rows) =>
-      windowFollowers.statuslineTaken(pane, rows),
+    heldSite: siteOfRequest,
+    statuslineTaken: (took) => {
+      // [LAW:no-ambient-temporal-coupling] Which session a terminal's window
+      // belongs to is its last take's, so a take that moves it redeclares the
+      // windows now rather than at the session's next request.
+      if (statuslineTakes.took(took)) declaredSurfaces.reported();
+    },
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
@@ -2124,7 +2225,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // A new build or an edited config can already have declared a
       // different engine during preparation, before the first route existed.
       if (
-        warmRoutes.delete(session) &&
+        runInAction(() => warmRoutes.delete(session)) &&
         route.name === first.name &&
         turn.kind === "answered"
       ) {
@@ -2409,11 +2510,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       [
         "tmux observations close",
         () => {
-          stopObservingWindows();
+          stopObservingSurfaces();
+          stopLoggingTmuxIssues();
           paneVisibility.reconcile(new Set());
         },
       ],
       ["window followers close", () => windowFollowers.close()],
+      ["bar selection close", () => barSelection.close()],
+      ["keyboard watcher close", () => stopChoosingKeyboardWatcher()],
+      ["keyboard focus close", () => keyboardFocus.close()],
+      ["display binding close", () => stopBindingDisplay()],
       // [LAW:no-ambient-temporal-coupling] Nothing launches from here on, what
       // is in flight is terminated, whichever owner's work it was, and the
       // launcher's lifeline goes.

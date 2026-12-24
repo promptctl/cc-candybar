@@ -19,6 +19,8 @@
       "data": "service.json",
       "home": "index.html",
       "styles": "poster.css",
+      "project": "project.json",
+      "projects": "projects.mjs",
       "app": "app.mjs",
       "parser": "html.mjs",
       "program": "serve.mjs",

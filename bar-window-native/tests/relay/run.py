@@ -41,12 +41,11 @@ def check_generation(listener, generation, page):
                 conn.sendall(line[split:] + b"\n\t{ }  \n")
                 assert stream.readline() == line + b"\n"
                 assert stream.readline() == b"\t{ }  \n"
-                for name in ("alpha", "beta"):
-                    source = dict(generation=generation, attachment=name + "-1", session=name)
-                    command(peer, "attachPanel", source)
-                    assert event(peer) == dict(kind="panelState", **source, state="hidden", reason="Claude's tmux pane is not on screen")
-                    assert event(peer) == dict(kind="contentHeight", **source, rows=1)
+                # The display holds one attachment at a time.
                 alpha = dict(generation=generation, attachment="alpha-1", session="alpha")
+                command(peer, "attachPanel", alpha)
+                assert event(peer) == dict(kind="panelState", **alpha, state="hidden", reason="The host has placed no statusline yet")
+                assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
                 # More than a pipe buffer of control events, intentionally
                 # unread until both independent socket records have returned.
                 conn.sendall(b"burst\n")
@@ -58,6 +57,8 @@ def check_generation(listener, generation, page):
                     assert event(peer) == dict(kind="contentHeight", **alpha, rows=2)
                 beta = dict(generation=generation, attachment="beta-1", session="beta")
                 command(peer, "detachPanel", dict(alpha, generation="retired"))
+                # A detach of an attachment this display does not hold is
+                # answered all the same: the host waits for its window to clear.
                 command(peer, "detachPanel", beta)
                 # Acknowledgement on the ordered control stream is a barrier
                 # after the stale command. Alpha must still report a measurement.
@@ -72,7 +73,7 @@ def check_generation(listener, generation, page):
                 command(peer, "detachPanel", alpha)
                 assert event(peer) == dict(kind="panelDetached", **alpha)
                 command(peer, "attachPanel", alpha)
-                assert event(peer) == dict(kind="panelState", **alpha, state="hidden", reason="Claude's tmux pane is not on screen")
+                assert event(peer) == dict(kind="panelState", **alpha, state="hidden", reason="The host has placed no statusline yet")
                 assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
                 if generation == "replacement":
                     # A clean control EOF retires the owner with a panel still attached.

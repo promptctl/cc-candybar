@@ -49,10 +49,35 @@ struct CellGrid: Equatable {
     }
 }
 
+// Why a tab scrolled back shows no bar.
+let scrolledBack = "The terminal is showing scrollback"
+
 enum GridMeasurement: Equatable {
     case remeasuring(String)
     case measured(CellGrid)
+    // The person scrolled the tab back: its rows are out of view, which is
+    // not a failure the person must act on.
+    case history
     case unavailable(String)
+}
+
+enum KeyboardFocus: Equatable {
+    case focused, elsewhere, unknown
+}
+
+// [LAW:effects-at-boundaries] The reading of the keyboard watch's
+// Accessibility facts: whether keyboard focus is in the focused tab's text,
+// shown elsewhere, or not something Accessibility can show here. Only
+// `focused` is evidence that the person is typing into the tab.
+// `focusedWindowIsTarget` is nil when Accessibility cannot name the tab's
+// window. Focus in the window's text counts only for a tab of one split the
+// keyboard may be in, since several splits share one window.
+func keyboardFocus(frontmost: Bool, splits: Int, focusedWindowIsTarget: Bool?,
+                   focusedIsText: Bool) -> KeyboardFocus {
+    guard frontmost else { return .elsewhere }
+    guard let focusedWindowIsTarget else { return .unknown }
+    guard focusedWindowIsTarget else { return .elsewhere }
+    return splits == 1 && focusedIsText ? .focused : .unknown
 }
 
 // Terminal visibility and the availability of a measured cell grid are separate observations.
@@ -61,4 +86,11 @@ enum TerminalObservation: Equatable {
     case visible(window: UInt32, frame: CGRect, grid: GridMeasurement)
     case hidden(String)
     case unavailable(String)
+
+    // Whether the tab's cell grid is measured: what its screen's marks are
+    // read against.
+    var measured: Bool {
+        if case .visible(_, _, .measured) = self { return true }
+        return false
+    }
 }

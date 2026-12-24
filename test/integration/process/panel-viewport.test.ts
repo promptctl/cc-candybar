@@ -8,7 +8,7 @@ import { testDir } from "../../helpers/test-end";
 // The layout is checked here with the panel's own stylesheet in headless
 // Chrome, so no native window is opened.
 describeChrome("The panel's page", () => {
-  test("the bar lays out every fitted row at the cell height, a short viewport scrolls over it, and a short bar sits on the bottom edge", async () => {
+  test("the bar lays out every fitted row at the cell height, a short viewport scrolls over it to a last row a press lands on, and a short bar sits on the bottom edge", async () => {
     const site = testDir("ccb-panel-viewport-");
     buildSync({
       entryPoints: [path.resolve("test/browser/panel-viewport.ts")],
@@ -28,6 +28,7 @@ describeChrome("The panel's page", () => {
       scrollRange: number;
       barMoved: boolean;
       lastRowVisible: boolean;
+      lastRowPressed: string | null;
       cellHeights: boolean;
       shortBottom: number;
     } = JSON.parse(landed);
@@ -39,6 +40,7 @@ describeChrome("The panel's page", () => {
     expect(result.scrollRange).toBe(192 - result.viewport);
     expect(result.barMoved).toBe(false);
     expect(result.lastRowVisible).toBe(true);
+    expect(result.lastRowPressed).toBe("row 11");
     expect(result.cellHeights).toBe(true);
     expect(result.shortBottom).toBe(result.viewport);
   }, 30_000);

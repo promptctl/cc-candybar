@@ -19,7 +19,7 @@ import type { Timekeeper } from "../time";
 import type { DaemonAdapters } from "./daemon.js";
 import { fileStorage } from "./file-storage";
 import { productionTmuxServerObserver } from "./tmux-server-observer.js";
-import { createTmuxSourceEdges } from "./tmux-source-authority.js";
+import { machineSourceEdges } from "./tmux-source-edge.js";
 import { claudeProcessStart } from "./claude-process.js";
 import { productionBarPaneEdge } from "./lane-edge.js";
 import { linkKeyFile, linkKeyFromFile } from "./link-key.js";
@@ -73,7 +73,7 @@ export function productionAdapters(
     claudeInput: productionClaudeInputEdge,
     barPaneEdge: productionBarPaneEdge,
     tmuxObserver: productionTmuxServerObserver,
-    tmuxSourceEdges: (launcher) => createTmuxSourceEdges(launcher, kernel),
+    tmuxSourceEdges: (launcher) => machineSourceEdges(launcher, kernel),
     repositoryReads: (launcher, host, closing) => ({
       checkout:
         kernel?.checkout &&
@@ -102,6 +102,7 @@ export function productionAdapters(
         }),
     }),
     nativeWindowSupported: process.platform === "darwin",
+    terminalOf: kernel?.tty,
     limits: ({ startedAtMs, exit, launcher, log }) =>
       realLimitsDeps(startedAtMs, exit, {
         footprint: kernel?.footprint,
