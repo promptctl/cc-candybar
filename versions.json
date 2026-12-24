@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1282",
+      "ref": "refs/pull/1282/merge",
+      "sha": "c86d8cdc89f05d533cf4286226e5799fb75e145a",
+      "timestamp": "2026-12-24T18:03:18.869Z",
+      "commits": [
+        {
+          "sha": "c86d8cdc89f05d533cf4286226e5799fb75e145a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T18:01:02Z",
+          "message": "Merge d3c1ddec599dfc7652b8850ad49d3be00423ae82 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+        },
+        {
+          "sha": "d3c1ddec599dfc7652b8850ad49d3be00423ae82",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T11:00:51-07:00",
+          "message": "fix(statusline): a row mark counts only with the braille blank after it\n\nA lone typographic space is a mark that prose can also hold: a pasted\nem space above the footer moved the bar onto the transcript. A mark now\ncounts only with U+2800 after it on its row, which prose never holds,\nand the bar's own text prints any mark as a plain space. The mark and\nblank take two spaces after the row's first visible cell, so a row with\ntwo spaces keeps its width. The helper places a mark by the visible\ncell before it, and the daemon names each reported cell, failing the\nread on one outside the table.\n"
+        },
+        {
+          "sha": "09c6dad9370117fb174c6de03831cc2f11ef6c08",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:11:00-07:00",
+          "message": "fix(statusline): mark printed rows with Unicode spaces Claude Code keeps\n\nClaude Code 2.1.358 escapes invisible format characters in statusline\ntext as literal `<U+XXXX>` text, so the runs of combining grapheme joiners\nthat marked a printed statusline's edge rows showed as `<U+034F><U+034F>`\nbeside the lead cap, and tmux's search and the screen read lost the rows.\n\nEach edge row now carries one mark per kind of edge: a Unicode space\n(U+2002 to U+2006) that 2.1.358 keeps as itself and tmux draws in one\ncolumn. It replaces the row's first space between two visible cells,\nbecause Claude trims spaces at either end of a line, so the row keeps\nits width, link and style. A row with no such space gains the mark and a\nbraille blank after its first visible cell. tmux's search and the window\nhelper's screen read match the same marks from one table, and the helper\nnow reports each mark it finds on its own row.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1284",
       "ref": "refs/pull/1284/merge",
       "sha": "3f3e33d486037e9bbe9c007411a6cafaf2190214",
@@ -56,28 +85,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-24T10:27:11-07:00",
           "message": "test: delete the tests that run the built dist instead of source\n\nA test that reads dist/ tests whatever was last built, not the code under\nreview. In a fresh worktree there is no build, so those tests fail with\nENOENT; in a checkout with an old build they pass against stale code. Either\nway they say nothing about the change in front of them.\n\nDelete every test that spawned, copied, imported or read the repository's\nown dist/ (the built CLI, its runtime manifest and bar-window assets), and\nthe helpers and fixtures only they used. Tests that lay down a synthetic\ndist/ in a temporary directory stay: they never touch the build.\n\nNo test needs a build now, so the process-tier CI job drops its build step\nand a test that comes to read dist/ fails there.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1282",
-      "ref": "refs/pull/1282/merge",
-      "sha": "86181e4d318d2e74ce6540ade99aec5ae300a71d",
-      "timestamp": "2026-12-24T17:17:43.013Z",
-      "commits": [
-        {
-          "sha": "86181e4d318d2e74ce6540ade99aec5ae300a71d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:15:37-07:00",
-          "message": "Merge 09c6dad9370117fb174c6de03831cc2f11ef6c08 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
-        },
-        {
-          "sha": "09c6dad9370117fb174c6de03831cc2f11ef6c08",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T10:11:00-07:00",
-          "message": "fix(statusline): mark printed rows with Unicode spaces Claude Code keeps\n\nClaude Code 2.1.358 escapes invisible format characters in statusline\ntext as literal `<U+XXXX>` text, so the runs of combining grapheme joiners\nthat marked a printed statusline's edge rows showed as `<U+034F><U+034F>`\nbeside the lead cap, and tmux's search and the screen read lost the rows.\n\nEach edge row now carries one mark per kind of edge: a Unicode space\n(U+2002 to U+2006) that 2.1.358 keeps as itself and tmux draws in one\ncolumn. It replaces the row's first space between two visible cells,\nbecause Claude trims spaces at either end of a line, so the row keeps\nits width, link and style. A row with no such space gains the mark and a\nbraille blank after its first visible cell. tmux's search and the window\nhelper's screen read match the same marks from one table, and the helper\nnow reports each mark it finds on its own row.\n"
         }
       ]
     },

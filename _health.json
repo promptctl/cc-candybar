@@ -3,7 +3,7 @@
   "schema": 2,
   "version_count": 6,
   "latest_non_pr": "main",
-  "latest_deploy_version": "pr-1284",
-  "latest_deploy_sha": "3f3e33d486037e9bbe9c007411a6cafaf2190214",
-  "generated_at": "2026-12-24T18:00:22.867Z"
+  "latest_deploy_version": "pr-1282",
+  "latest_deploy_sha": "c86d8cdc89f05d533cf4286226e5799fb75e145a",
+  "generated_at": "2026-12-24T18:03:18.869Z"
 }
