@@ -1,3 +1,13 @@
+## [1.339.0](https://github.com/promptctl/cc-candybar/compare/v1.338.1...v1.339.0) (2026-12-24)
+
+### Features
+
+* **motion:** connect two pieces of material with a spring ([#1267](https://github.com/promptctl/cc-candybar/issues/1267)) ([f810dda](https://github.com/promptctl/cc-candybar/commit/f810dda21969a81660414a8bd898a9c7b2d1bb04))
+
+### Bug Fixes
+
+* **site:** measure a terminal row directly during an offscreen font change ([#1278](https://github.com/promptctl/cc-candybar/issues/1278)) ([e0cd86a](https://github.com/promptctl/cc-candybar/commit/e0cd86a08fa4b35be4860b600add0ae22692f3f8))
+
 ## [1.338.1](https://github.com/promptctl/cc-candybar/compare/v1.338.0...v1.338.1) (2026-12-24)
 
 ### Bug Fixes
