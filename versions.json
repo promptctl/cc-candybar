@@ -4,15 +4,22 @@
     {
       "version": "pr-1283",
       "ref": "refs/pull/1283/merge",
-      "sha": "68a1a1c3d3c4092711a5c3e38b5e03e3e136eb9b",
-      "timestamp": "2026-12-24T21:19:14.217Z",
+      "sha": "509d023bd196a6ff467dc1aa5d5199c10704e3e7",
+      "timestamp": "2026-12-24T21:25:00.185Z",
       "commits": [
         {
-          "sha": "68a1a1c3d3c4092711a5c3e38b5e03e3e136eb9b",
+          "sha": "509d023bd196a6ff467dc1aa5d5199c10704e3e7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T21:17:33Z",
-          "message": "Merge 27c22c618405e21df320015bcc08cfaac0315521 into 7e9737d7af8d292403b6bf9284c96c99e59b3a51\n"
+          "timestamp": "2026-12-24T21:23:03Z",
+          "message": "Merge 1a4bc1ae39740ed4400d5f15fc1c97ba3470d74f into 7e9737d7af8d292403b6bf9284c96c99e59b3a51\n"
+        },
+        {
+          "sha": "1a4bc1ae39740ed4400d5f15fc1c97ba3470d74f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T14:22:51-07:00",
+          "message": "test: scope the source run's one-way claim to the process tier\n"
         },
         {
           "sha": "27c22c618405e21df320015bcc08cfaac0315521",
