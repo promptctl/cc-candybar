@@ -4,15 +4,22 @@
     {
       "version": "pr-1284",
       "ref": "refs/pull/1284/merge",
-      "sha": "711a0fb75b79ca432c68520aa2f248f74dd5f0e3",
-      "timestamp": "2026-12-24T17:53:47.617Z",
+      "sha": "3f3e33d486037e9bbe9c007411a6cafaf2190214",
+      "timestamp": "2026-12-24T18:00:22.867Z",
       "commits": [
         {
-          "sha": "711a0fb75b79ca432c68520aa2f248f74dd5f0e3",
+          "sha": "3f3e33d486037e9bbe9c007411a6cafaf2190214",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T17:51:35Z",
-          "message": "Merge 939e659f31ad84355ced7667851ed78348110449 into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+          "timestamp": "2026-12-24T17:57:56Z",
+          "message": "Merge bd9eeddf0622200035f01a28e25e5e2addf8e02b into c2362fbb6a8b0a7ecd84a7d38f999e582e5ca804\n"
+        },
+        {
+          "sha": "bd9eeddf0622200035f01a28e25e5e2addf8e02b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-24T10:57:44-07:00",
+          "message": "fix(ci): stamp the native client with the toolchain it is built on\n\nrust-toolchain.toml moves into rust-client/ and joins the crate's build\ndigest, so a compiler bump changes the stamp as a dependency bump does.\nBoth Rust jobs run in rust-client/ so rustup reads it there. The trust\ncheck drops the toolchain action no workflow uses.\n"
         },
         {
           "sha": "939e659f31ad84355ced7667851ed78348110449",
