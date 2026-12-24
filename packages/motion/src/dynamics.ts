@@ -582,6 +582,7 @@ type Entry<S extends Bounds, P = Portion> =
     });
 
 export interface Snapshot<K, S extends Bounds = Bounds> {
+  readonly byteLength: number;
   readonly open: (now?: number) => Dynamics<K, S>;
 }
 
@@ -654,6 +655,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       pauses,
     } = this;
     return Object.freeze({
+      byteLength: saved.bytes.byteLength,
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
@@ -974,8 +976,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // same material through clipping, retirement, reclaim and solver rebuild.
   identity(key: K, now?: number): symbol | undefined {
     const entry = this.entries.get(key);
-    // A delivery may retire an unrelated body on its way to the first
-    // moving recipient. Both sides of replay observe the same instant.
+    // A coasting control remains reclaimable until its physical deadline.
     if (entry?.status === "retiring") {
       const instant = this.date.at(now ?? this.hostMs);
       if (entry.expires <= instant) return;
@@ -1192,13 +1193,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const body = support.portions.findLast((p) => p.covers(uv));
     if (!body) throw new MotionError("The impulse missed the fitted material");
     return { body, point: pointPx(uv, support.sheet.sizePx) };
-  }
-
-  intervalAt(key: K, at: ControlPoint | number) {
-    if (typeof at !== "number") return this.hit(key, at).body.interval;
-    const part = this.grabbable(key, at);
-    if (!part) throw new MotionError("Missing grabbable piece");
-    return part.body.interval;
   }
 
   kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {

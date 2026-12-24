@@ -96,34 +96,14 @@ function roster<K>(
   return { installed, claims, samples };
 }
 
-export function recorded(samples: Samples, base?: Samples): ReadSample {
+export function recorded(samples: Samples): ReadSample {
   return (source) => {
-    const sample = samples.get(source) ?? base?.get(source);
+    const sample = samples.get(source);
     if (!sample) throw new MotionError("Missing recorded reading");
     return sample;
   };
 }
 
-// [LAW:effects-at-boundaries] A live change owns only the choices it
-// made. Copying its whole roster would silently redo unrelated edits.
-export function liveChange<K>(before: Roster<K>, next: Roster<K>) {
-  const removed = [...before.installed.keys()].filter(
-    (group) => !next.installed.has(group),
-  );
-  const choices = [...next.installed].filter(
-    ([group, rules]) => before.installed.get(group) !== rules,
-  );
-  const { samples } = next;
-  return (base: Roster<K>) => {
-    const installed = new Map(base.installed);
-    for (const group of removed) installed.delete(group);
-    for (const [group, rules] of choices) installed.set(group, rules);
-    return roster(installed, recorded(samples, base.samples));
-  };
-}
-
-// [LAW:effects-at-boundaries] Replaying a replacement resolves ownership
-// against the branch, using the samples accepted with the original input.
 export function replaceRules<K>(
   base: Roster<K>,
   changes: ReadonlyArray<Replacement<K>>,
@@ -372,7 +352,7 @@ export function groups<K>(host: Host<K>): Groups<K> {
     stage,
     use(...rules) {
       // [LAW:one-source-of-truth] The cleanup itself names the group,
-      // so it removes the latest rules even after replay.
+      // so it removes the latest rules even after restore.
       const stop = (() => remove(stop)) as Installation<K>;
       install({ add: stop, rules });
       return stop;

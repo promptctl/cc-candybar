@@ -38,7 +38,7 @@ function fitStrip(columns: number, cellWidth: number): Placement {
 }
 
 function cell(sheet: Placement, at: number, piece: Cut) {
-  return sheet.actionAt({ at: [at, 10], face: piece.faces[0]!, piece: piece.interval })?.cell;
+  return sheet.actionAt({ uv: [at, 0.5], face: piece.faces[0]!, piece: piece.interval })?.cell;
 }
 
 // [LAW:behavior-not-structure] A cut on a cell boundary leaves the cell
@@ -62,12 +62,12 @@ export function cutCells() {
     const edge = fraction * sheet.sizePx[0];
     check(right!.triangles.some((t) => t.some(([x]) => x === edge)), name + ": the cut moved its edge");
     const found = [
-      cell(sheet, edge, right!),
-      cell(sheet, edge, left!),
-      cell(sheet, edge + cellWidth / 2, right!),
-      cell(sheet, edge - cellWidth / 2, left!),
+      cell(sheet, fraction, right!),
+      cell(sheet, fraction, left!),
+      cell(sheet, fraction + 0.5 / columns, right!),
+      cell(sheet, fraction - 0.5 / columns, left!),
       cell(sheet, 0, left!),
-      cell(sheet, sheet.sizePx[0], right!),
+      cell(sheet, 1, right!),
     ];
     const expected = [boundary, boundary - 1, boundary, boundary - 1, 0, columns - 1];
     check(found.join() === expected.join(), name + ": expected cells " + expected + ", found " + found);
@@ -75,6 +75,6 @@ export function cutCells() {
   // A cut through a cell leaves part of that cell to each piece.
   const sheet = fitStrip(10, 10);
   const [left, right] = cut(sheet, [0.65]);
-  const found = [cell(sheet, 65, left!), cell(sheet, 65, right!), cell(sheet, 70, right!)];
+  const found = [cell(sheet, 0.65, left!), cell(sheet, 0.65, right!), cell(sheet, 0.7, right!)];
   check(found.join() === "6,6,7", "A cut through a cell gave cells " + found);
 }

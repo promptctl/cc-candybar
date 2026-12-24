@@ -34,12 +34,19 @@ async function exercise() {
   button("panel", "gate").click();
   await until("the closed gate", () => ready("panel") && !!status("panel")?.includes("1 pulse · Gate closed"));
   button("panel", "launch").click();
+  requireState(status("panel")?.includes("Undo unavailable"), "Rewound into an incompatible fit");
+  panel.style.width = "";
+  button("panel", "gate").click();
+  await nextFrame();
+  await until("the original fit", () => ready("panel") && button("panel", "launch").offsetWidth >= 100);
+  button("panel", "launch").click();
+  requireState(button("panel", "launch").textContent === "Redo", "Compatible rewind refused: " + status("panel"));
   await until("an independent Undo", () => ready("panel") && button("panel", "launch").textContent === "Redo");
-  requireState(status("panel") === "Launch undone · 1 pulse · Gate closed", "Undo lost later input");
+  requireState(status("panel") === "Launch undone · 0 pulses · Gate open", "Undo kept a later pulse");
   requireState(document.querySelector("#panel")!.getAttribute("data-choice") === "wait",
     "The forecast still highlights the omitted launch");
   button("panel", "launch").click();
-  await until("Redo", () => ready("panel") && status("panel") === "Launched · 1 pulse · Gate closed");
+  await until("Redo", () => ready("panel") && status("panel") === "Launched · 1 pulse · Gate open");
   document.querySelector<HTMLButtonElement>("#panel .compare")!.click();
   requireState(!document.querySelector("#panel")!.hasAttribute("data-choice"),
     "The old experiment leaked into a fresh forecast");
@@ -47,7 +54,7 @@ async function exercise() {
   await until("a separate terminal launch", () => ready("strip") && button("strip", "launch").textContent === "Undo");
   document.querySelector<HTMLButtonElement>("#strip .restart")!.click();
   await until("a fresh strip", () => ready("strip") && button("strip", "launch").textContent === "Launch");
-  requireState(status("panel") === "Launched · 1 pulse · Gate closed", "Restart replaced another layout");
+  requireState(status("panel") === "Launched · 1 pulse · Gate open", "Restart replaced another layout");
   for (const id of ["strip", "panel"]) {
     button(id, "gate").focus();
     await nextFrame();

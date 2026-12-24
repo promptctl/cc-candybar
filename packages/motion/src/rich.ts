@@ -311,7 +311,10 @@ function sheet<K extends string>(
       if (!cells) return null;
       const first = Math.max(cells.from, Math.floor(inCells(a, columns)));
       const last = Math.min(cells.to, Math.ceil(inCells(b, columns))) - 1;
-      const column = Math.min(Math.max(Math.floor(inCells(u, columns)), first), last);
+      const column = Math.min(
+        Math.max(Math.floor(inCells(u, columns)), first),
+        last,
+      );
       return actions.get(cells.row)?.get(left + column) ?? null;
     },
   };

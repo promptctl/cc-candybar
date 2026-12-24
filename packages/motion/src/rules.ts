@@ -46,10 +46,6 @@ function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice): Rule<K> {
   return { [definition]: { key, evaluate } };
 }
 
-export function target<K>(rule: Rule<K>): K {
-  return rule[definition].key;
-}
-
 // [LAW:types-are-the-program] Only a caller-owned installation can be
 // replaced. A selector's cleanup grants no authority over its choices.
 declare const installation: unique symbol;
