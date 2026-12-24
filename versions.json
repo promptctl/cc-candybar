@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1279",
+      "ref": "refs/pull/1279/merge",
+      "sha": "6e62f79d3d157b95fdf2c5679b93951c36dbd79b",
+      "timestamp": "2026-12-24T10:09:33.763Z",
+      "commits": [
+        {
+          "sha": "6e62f79d3d157b95fdf2c5679b93951c36dbd79b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T03:08:00-07:00",
+          "message": "Merge af4601dba59955d6f5564dff5c99fab0aa2c78e0 into 21ea56044c5a1e1db60156d25733b95bd0033c51\n"
+        },
+        {
+          "sha": "af4601dba59955d6f5564dff5c99fab0aa2c78e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T03:07:51-07:00",
+          "message": "feat(motion): drive, constrain and release moving controls\n\nKeep motion on the body when a controller or a joint leaves. Exercise the same loaded cut from the installed package in both layouts, with rollback and two continuations from one checkpoint.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "21ea56044c5a1e1db60156d25733b95bd0033c51",
