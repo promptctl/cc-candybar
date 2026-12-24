@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1278",
+      "ref": "refs/pull/1278/merge",
+      "sha": "a1476e5eba39f9bc467ce98410b99c613986be9a",
+      "timestamp": "2026-12-24T09:17:41.363Z",
+      "commits": [
+        {
+          "sha": "a1476e5eba39f9bc467ce98410b99c613986be9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:15:46-07:00",
+          "message": "Merge 6ba42890e5319ed2ed8986c970416230bfcc1da8 into 0418c9930cf76c3aff00a1c897df8c0277252375\n"
+        },
+        {
+          "sha": "6ba42890e5319ed2ed8986c970416230bfcc1da8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:15:16-07:00",
+          "message": "fix(site): measure a terminal row directly during an offscreen font change\n\nThe screen can still show the previous row count after xterm resizes its buffer. Use one row for the pane minimum, caret and bar, and let the Chrome test return to the terminal before checking the painted result.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "0418c9930cf76c3aff00a1c897df8c0277252375",
