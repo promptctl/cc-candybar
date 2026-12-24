@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e0cd86a08fa4b35be4860b600add0ae22692f3f8",
+      "timestamp": "2026-12-24T09:31:36.110Z",
+      "commits": [
+        {
+          "sha": "e0cd86a08fa4b35be4860b600add0ae22692f3f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:27:52-07:00",
+          "message": "fix(site): measure a terminal row directly during an offscreen font change (#1278)\n\n* fix(site): measure a terminal row directly during an offscreen font change\n\nThe screen can still show the previous row count after xterm resizes its buffer. Use one row for the pane minimum, caret and bar, and let the Chrome test return to the terminal before checking the painted result.\n\n* test(site): keep the screen height stale while the terminal buffer resizes"
+        }
+      ]
+    },
+    {
       "version": "pr-1267",
       "ref": "refs/pull/1267/merge",
       "sha": "7950c40e5cb726598b181ef28a05df120ebd587c",
@@ -342,21 +357,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T19:35:12-07:00",
           "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "634a55e45d879040bbd551df581b1df430d7f6db",
-      "timestamp": "2026-12-24T09:21:19.003Z",
-      "commits": [
-        {
-          "sha": "634a55e45d879040bbd551df581b1df430d7f6db",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T09:17:56Z",
-          "message": "chore(release): set `package.json` to 1.338.1\n\n## [1.338.1](https://github.com/promptctl/cc-candybar/compare/v1.338.0...v1.338.1) (2026-12-24)\n\n### Bug Fixes\n\n* **motion:** own pin arrival, point identity and removal in Motion's own terms ([#1266](https://github.com/promptctl/cc-candybar/issues/1266)) ([0418c99](https://github.com/promptctl/cc-candybar/commit/0418c9930cf76c3aff00a1c897df8c0277252375))\n"
         }
       ]
     },
