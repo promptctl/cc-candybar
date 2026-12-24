@@ -2,7 +2,7 @@
 // by the page, native peer and follower. The WebKit helper compiles the Swift
 // representation generated from these definitions. Direction is explicit.
 import { ATTRIBUTE_NAMES } from "../render/attribute-names.js";
-import { ROW_MARKS } from "../render/row-marks.js";
+import { BLANK, ROW_MARKS } from "../render/row-marks.js";
 
 const text = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
@@ -18,8 +18,10 @@ const source = { generation: text, attachment: text, session: text } as const;
 // or by the window helper from the terminal's own screen.
 export const STATUSLINE_READS = ["tmux", "screen"] as const;
 // [LAW:one-source-of-truth] Values the Swift helper is generated with.
+// The cells of a row mark a screen shows: each mark, and the braille blank
+// that follows one on its row.
 export const windowConstants = {
-  rowMarks: Object.values(ROW_MARKS).join(""),
+  markCells: [...Object.values(ROW_MARKS), BLANK].join(""),
 } as const;
 export const windowRecords = {
   Client: {

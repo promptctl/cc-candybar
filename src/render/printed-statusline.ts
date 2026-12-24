@@ -4,7 +4,7 @@ import { roleOf } from "../daemon/foundations/sighting-roles.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
-import { ROW_MARKS } from "./row-marks.js";
+import { BLANK, type MarkName, ROW_MARKS } from "./row-marks.js";
 
 // [LAW:types-are-the-program] Where a Claude statusline's rows print: in the
 // tmux pane Claude runs in, or straight onto the terminal Claude's own process
@@ -52,48 +52,54 @@ export const prints = (site: PrintSite): boolean => site.kind !== "refused";
 // [LAW:one-source-of-truth] Each edge row carries one mark, which says
 // which edge it is: the first row of a polled answer or a pushed one, the last
 // row of either, or the one row of a single-row answer of either kind.
-const { poll, pushed, end, onePoll, onePush } = ROW_MARKS;
+const MARKS = Object.values(ROW_MARKS);
 
-// A blank braille cell is the one visible cell Claude keeps when it trims an
-// empty line, so it stands for a row that prints no text.
-const BLANK = "\u2800";
+// [LAW:single-enforcer] Row text becomes printed text only here, and here every
+// mark a row's content carries (a branch name, a title) prints as a plain
+// space, so a mark on Claude's rows is one this host placed.
+const MARK_IN_TEXT = new RegExp(`[${MARKS.join("")}]`, "gu");
+const plain = <Link>(row: Row<Link>): Row<Link> => ({
+  ...row,
+  runs: row.runs.map((run) => ({
+    ...run,
+    text: run.text.replace(MARK_IN_TEXT, " "),
+  })),
+});
 
 const visible = (cell: string) => /\S/u.test(cell);
 
-// [LAW:one-source-of-truth] Every edge row carries its mark the same way.
-// Claude trims spaces from both ends of a line, so the mark replaces the first
-// space that has a visible cell on either side of it, which keeps the row's
-// width, its link and its cell's style.
+// [LAW:one-source-of-truth] Every edge row carries its mark the same way: the
+// mark on the first space after the row's first visible cell, and the braille
+// blank on the last space after it. Claude trims spaces from both ends of a
+// line, and a visible cell on either side keeps the mark; replacing spaces
+// keeps the row's width, its links and its cells' styles.
 function marked(row: Row<string>, mark: string): Row<string> {
   const runs = headed(row.runs);
   const cells = runs.flatMap((run, at) =>
     graphemes(run.text).map((text) => ({ at, text })),
   );
   const first = cells.findIndex((cell) => visible(cell.text));
-  const last = cells.findLastIndex((cell) => visible(cell.text));
-  const slot = cells.findIndex(
-    (cell, i) => i > first && i < last && cell.text === " ",
-  );
-  // [LAW:dataflow-not-control-flow] exception: a row with no space between
-  // two visible cells has no blank to write the mark into, so the mark and a
-  // braille blank after it are cells of their own after the first visible one.
-  // It is the one place a row's width grows.
-  const written = cells.flatMap((cell, i) =>
-    i === slot
-      ? [{ ...cell, text: mark }]
-      : slot < 0 && i === first
-        ? [cell, { ...cell, text: mark + BLANK }]
-        : [cell],
-  );
+  const spaces = (of: typeof cells) =>
+    of.flatMap((cell, i) => (i > first && cell.text === " " ? [i] : []));
+  const found = spaces(cells);
+  // [LAW:dataflow-not-control-flow] exception: a row with fewer than two
+  // spaces after its first visible cell has too few to write the mark and the
+  // blank into, so the missing ones are added after its last such space (or
+  // its first visible cell). It is the one place marking widens a row.
+  const at = (found.at(-1) ?? first) + 1;
+  const added = Array.from({ length: Math.max(0, 2 - found.length) }, () => ({
+    at: cells[at - 1]!.at,
+    text: " ",
+  }));
+  const room = [...cells.slice(0, at), ...added, ...cells.slice(at)];
+  const [markAt, blankAt] = [spaces(room)[0], spaces(room).at(-1)];
+  const texts = runs.map(() => "");
+  room.forEach((cell, i) => {
+    texts[cell.at] += i === markAt ? mark : i === blankAt ? BLANK : cell.text;
+  });
   return {
     ...row,
-    runs: runs.map((run, at) => ({
-      ...run,
-      text: written
-        .filter((cell) => cell.at === at)
-        .map((cell) => cell.text)
-        .join(""),
-    })),
+    runs: runs.map((run, at) => ({ ...run, text: texts[at]! })),
   };
 }
 
@@ -102,6 +108,8 @@ function marked(row: Row<string>, mark: string): Row<string> {
 // without it a blank row at the footer's cut would carry no mark and tmux would
 // find no end for the rows.
 function headed(runs: Row<string>["runs"]): Row<string>["runs"] {
+  // [LAW:dataflow-not-control-flow] exception: a row with a visible cell
+  // already has the head a mark sits after.
   if (runs.some((run) => visible(run.text))) return runs;
   const first = runs.findIndex((run) => run.text.length > 0);
   // [LAW:dataflow-not-control-flow] exception: a row with no cell at all has no
@@ -144,12 +152,13 @@ export function markStatusline(
   frame: Frame<string>,
   via: "poll" | "juiced",
 ): Frame<string> {
-  const rows = [...frame.rows];
+  const rows = frame.rows.map(plain);
   if (!rows.length) return frame;
-  const first = via === "poll" ? poll : pushed;
-  const single = via === "poll" ? onePoll : onePush;
+  const first = via === "poll" ? ROW_MARKS.poll : ROW_MARKS.pushed;
+  const single = via === "poll" ? ROW_MARKS.onePoll : ROW_MARKS.onePush;
   rows[0] = marked(rows[0]!, rows.length === 1 ? single : first);
-  if (rows.length > 1) rows[rows.length - 1] = marked(rows.at(-1)!, end);
+  if (rows.length > 1)
+    rows[rows.length - 1] = marked(rows.at(-1)!, ROW_MARKS.end);
   return { ...frame, rows };
 }
 
@@ -157,20 +166,51 @@ export function markStatusline(
 // sample's fields: the first row of a polled answer, the first of a pushed
 // one, and the last of either. tmux's search and the screen reader's marks
 // both apply this table, so a pane and a terminal tab answer alike.
-const LINES = [
-  [poll, onePoll],
-  [pushed, onePush],
-  [end, onePoll, onePush],
-] as const;
+const LINES: ReadonlyArray<readonly MarkName[]> = [
+  ["poll", "onePoll"],
+  ["pushed", "onePush"],
+  ["end", "onePoll", "onePush"],
+];
 
-const line = (marks: readonly string[]) => "#{C/r:(" + marks.join("|") + ")}";
+// A line holds one of the marks with the braille blank later on it.
+const line = (names: readonly MarkName[]) =>
+  "#{C/r:(" +
+  names.map((name) => ROW_MARKS[name] + ".*" + BLANK).join("|") +
+  ")}";
 export const PRINTED_ROWS =
   "#{?pane_in_mode,-," + LINES.map(line).join(":") + "}";
 
-// One mark a terminal shows: its grid row from the top, from 0, and the mark.
+// One cell of a mark a terminal shows, in the order of the screen's text: its
+// grid row from the top, from 0, and which mark it is, or the braille blank.
 export interface ScreenMark {
   readonly row: number;
-  readonly mark: string;
+  readonly name: MarkName | "blank";
+}
+
+const NAMES = new Map<string, ScreenMark["name"]>([
+  ...Object.entries(ROW_MARKS).map(
+    ([name, mark]) => [mark, name as MarkName] as const,
+  ),
+  [BLANK, "blank"],
+]);
+
+// [LAW:parse-dont-validate] The cells a window helper reported, named, or why
+// one is not a cell of a mark: the helper is generated with this table, so a
+// cell outside it is a helper built from other sources.
+export function screenMarksOf(
+  reported: ReadonlyArray<{ readonly row: number; readonly mark: string }>,
+): { readonly marks: readonly ScreenMark[] } | { readonly failure: string } {
+  const unknown = reported.find(({ mark }) => !NAMES.has(mark));
+  return unknown
+    ? {
+        failure: `the window helper reported ${[...unknown.mark].map((c) => "U+" + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")).join(" ")} as a row mark`,
+      }
+    : {
+        marks: reported.map(({ row, mark }) => ({
+          row,
+          name: NAMES.get(mark)!,
+        })),
+      };
 }
 
 export interface PrintedRows {
@@ -203,17 +243,25 @@ export function printedRows(sample: string): PrintedRows | null {
   );
 }
 
-// The rows a terminal's screen shows marked: each line's first row is the
-// topmost of its marks. A row outside the grid stays as measured, for the
-// placement to refuse.
+// The rows a terminal's screen shows marked, as tmux's search finds them: a
+// mark counts on a row the braille blank follows it on, and each line's first
+// row is the topmost of its marks. A row outside the grid stays as measured,
+// for the placement to refuse.
 export const printedRowsOfMarks = (
   shown: readonly ScreenMark[],
-): PrintedRows | null =>
-  rowsBetween(
-    LINES.map((marks) => {
-      const rows = shown
-        .filter(({ mark }) => (marks as readonly string[]).includes(mark))
+): PrintedRows | null => {
+  const marked = shown.flatMap(({ row, name }, i) =>
+    name !== "blank" &&
+    shown.slice(i + 1).some((cell) => cell.row === row && cell.name === "blank")
+      ? [{ row, name }]
+      : [],
+  );
+  return rowsBetween(
+    LINES.map((names) => {
+      const rows = marked
+        .filter(({ name }) => names.includes(name))
         .map(({ row }) => row);
       return rows.length ? Math.min(...rows) : null;
     }),
   );
+};

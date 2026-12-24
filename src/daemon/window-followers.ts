@@ -2,7 +2,7 @@ import { compareStructural, observable, reaction, runInAction } from "mobx";
 import {
   printedRows,
   printedRowsOfMarks,
-  type ScreenMark,
+  screenMarksOf,
 } from "../render/printed-statusline.js";
 import {
   clientKey,
@@ -95,17 +95,34 @@ interface Screen {
 }
 const UNREAD: Screen = { asked: 0, served: 0, marks: { kind: "unread" } };
 
-// [LAW:parse-dont-validate] A helper's report of one screen read.
+// [LAW:parse-dont-validate] A helper's report of one screen read: the rows
+// its marks find, or why it found none, and what the log says of it.
 const marksOf = ({
   marks,
   failure,
 }: {
-  readonly marks: readonly ScreenMark[];
+  readonly marks: ReadonlyArray<{
+    readonly row: number;
+    readonly mark: string;
+  }>;
   readonly failure: string | null;
-}): Exclude<ScreenMarks, { kind: "unread" }> =>
-  failure === null
-    ? { kind: "read", rows: printedRowsOfMarks(marks) }
-    : { kind: "failed", reason: failure };
+}): {
+  readonly read: Exclude<ScreenMarks, { kind: "unread" }>;
+  readonly said: string;
+} => {
+  const parsed = failure === null ? screenMarksOf(marks) : { failure };
+  if ("failure" in parsed)
+    return {
+      read: { kind: "failed", reason: parsed.failure },
+      said: `failed ${parsed.failure}`,
+    };
+  const rows = printedRowsOfMarks(parsed.marks);
+  const named = parsed.marks.map(({ name, row }) => `${name}@${row}`);
+  return {
+    read: { kind: "read", rows },
+    said: rowsSaid(rows, `marks=${named.join(",")}`),
+  };
+};
 
 interface Following {
   readonly reading: Reading;
@@ -339,12 +356,12 @@ export class WindowFollowers {
     // served its latest ask. A report from a read begun before that one
     // crossed it on the way here, and replaces nothing.
     if (served < was.served) return;
-    const marks = marksOf(printed);
-    this.screens.set(terminalKey(tty), { asked: was.asked, served, marks });
-    const said =
-      marks.kind === "failed"
-        ? `failed ${marks.reason}`
-        : rowsSaid(marks.rows, `marks=${JSON.stringify(printed.marks)}`);
+    const { read, said } = marksOf(printed);
+    this.screens.set(terminalKey(tty), {
+      asked: was.asked,
+      served,
+      marks: read,
+    });
     const reader = this.readerOf(tty);
     if (reader === null) return;
     this.notePrinted(reader.session, reader.follower, said);

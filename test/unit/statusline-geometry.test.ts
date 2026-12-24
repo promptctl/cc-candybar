@@ -13,8 +13,9 @@ import {
   printedRowsOfMarks,
   printedRows,
   reserveStatusline,
+  screenMarksOf,
 } from "../../src/render/printed-statusline";
-import { ROW_MARKS } from "../../src/render/row-marks";
+import { BLANK, ROW_MARKS } from "../../src/render/row-marks";
 import {
   paneSplitOf,
   splitStatuslineRows,
@@ -137,9 +138,11 @@ describe("statuslineBound", () => {
   });
 });
 
-// The row marks, and the printed lines that carry one.
+// The row marks, and the printed lines that carry one: a mark with the
+// braille blank after it.
 const MARKS = Object.values(ROW_MARKS);
-const MARKED = new RegExp(`[${MARKS.join("")}]`, "u");
+const MARK = `[${MARKS.join("")}]`;
+const MARKED = new RegExp(`${MARK}.*${BLANK}`, "u");
 const printedEdges = (lines: readonly string[]) =>
   lines.flatMap((line, i) => (MARKED.test(line) ? [i] : []));
 
@@ -289,14 +292,21 @@ test.each([1, 3])(
   },
 );
 
-// The window helper's read of a terminal's screen: every row mark on a
-// visible row, by row from 0.
-const marksOn = (lines: readonly string[]) =>
-  lines.flatMap((line, row) =>
-    [...line.replace(ESCAPES, "")]
-      .filter((cell) => MARKS.includes(cell as (typeof MARKS)[number]))
-      .map((mark) => ({ row, mark })),
+// The window helper's read of a terminal's screen: every cell of a mark (each
+// mark and each braille blank) on a visible row, by row from 0, in text order,
+// named as the host names them.
+const CELLS = [...MARKS, BLANK].join("");
+const marksOn = (lines: readonly string[]) => {
+  const read = screenMarksOf(
+    lines.flatMap((line, row) =>
+      [...line.replace(ESCAPES, "")]
+        .filter((cell) => CELLS.includes(cell))
+        .map((mark) => ({ row, mark })),
+    ),
   );
+  if ("failure" in read) throw new Error(read.failure);
+  return read.marks;
+};
 
 // [LAW:one-source-of-truth] A terminal's screen and a tmux pane are read for
 // the same marks, so both readers find the same rows in every answer.
@@ -330,41 +340,68 @@ test("a footer Claude clips at the bottom loses its end, and no rows are read", 
   expect(printedRows(sample(lines.slice(0, 2)))).toBeNull();
 });
 
-// A mark takes the place of a space between two visible cells, so the native
-// statusline keeps every cell's width and every link it had, and Claude, which
-// trims spaces at either end of a line, keeps the mark.
-test("marking a row with text changes no visible cell or link", () => {
+// A mark and its blank take the places of two spaces after a row's first
+// visible cell, so the native statusline keeps every cell's width and every
+// link it had, and Claude, which trims spaces at either end of a line, keeps
+// both.
+test("marking a row with two spaces changes no visible cell or link", () => {
   const frame = linked(3);
   expect(composeBar(frame)).toContain("https://example.org/2");
   const marked = composeBar(markStatusline(frame, "poll"));
-  expect(marked.replace(new RegExp(MARKED, "gu"), " ")).toBe(
+  expect(marked.replace(new RegExp(`${MARK}|${BLANK}`, "gu"), " ")).toBe(
     composeBar(frame),
   );
-  // Each edge row's mark stands where its first space was.
-  const plain = composeBar(frame).replace(ESCAPES, "").split("\n");
-  marked
-    .replace(ESCAPES, "")
-    .split("\n")
-    .forEach((line, i) =>
-      expect(line.search(MARKED)).toBe(
-        MARKED.test(line) ? plain[i]!.indexOf(" ") : -1,
-      ),
-    );
 });
 
-// [LAW:no-silent-failure] Claude escapes invisible format characters as
-// `<U+XXXX>` text, so a mark is never one: every mark is a Unicode space.
-test("every row mark is a one-column space", () => {
-  for (const mark of MARKS) expect(mark).toMatch(/^\p{Zs}$/u);
-  expect(new Set(MARKS).size).toBe(MARKS.length);
+// [LAW:types-are-the-program] Prose holds typographic spaces and never the
+// braille blank, so text on the screen that is not the bar's own moves no row.
+test("a typographic space elsewhere on the screen is not read as a mark", () => {
+  const lines = composeBar(markStatusline(linked(3), "poll"))
+    .trimEnd()
+    .split("\n");
+  const above = [
+    `pasted${ROW_MARKS.poll}from a typeset${ROW_MARKS.end}page`,
+    `a reply with an em${ROW_MARKS.pushed}space`,
+  ];
+  const screen = [...above, ...lines];
+  const rows = { via: "poll", top: above.length, rows: 3 };
+  expect(printedRows(sample(screen))).toEqual(rows);
+  expect(printedRowsOfMarks(marksOn(screen))).toEqual(rows);
 });
 
-// A row with no space between visible cells gains a cell for its mark, with a
-// blank after it, so Claude's trim of the line's end leaves the mark standing.
+// [LAW:single-enforcer] A mark in the bar's own text (a branch, a title)
+// prints as a plain space, so every mark on Claude's rows is one the host put
+// there.
+test("a mark in the bar's own text prints as a space", () => {
+  const frame = {
+    depth: "none",
+    rows: [
+      { kind: "bar" as const, runs: [{ text: `a${ROW_MARKS.pushed}b c d` }] },
+      { kind: "bar" as const, runs: [{ text: `x${ROW_MARKS.end}y${BLANK}` }] },
+      { kind: "bar" as const, runs: [{ text: "end of the bar" }] },
+    ],
+    nextChange: Infinity,
+    motion: "still",
+    pending: [],
+  } as const;
+  const lines = composeBar(markStatusline(frame, "poll")).trimEnd().split("\n");
+  expect(lines[1]).toBe(`x y${BLANK}`);
+  expect(printedRows(sample(lines))).toEqual({ via: "poll", top: 0, rows: 3 });
+});
+
+// Each kind of edge has its own mark, and no mark is the blank that seals it.
+test("every row mark is its own, and none is the blank", () => {
+  expect(new Set([...MARKS, BLANK]).size).toBe(MARKS.length + 1);
+});
+
+// A row with fewer than two spaces after its first visible cell gains the
+// cells its mark and blank need, after its last space or its first visible
+// cell, so Claude's trim of the line's ends leaves both standing.
 test.each([
   ["abc", "a", "\u2800bc"],
   ["a", "a", "\u2800"],
-  ["  a  ", "  a", "\u2800  "],
+  ["abc d", "abc", "\u2800d"],
+  ["  a  ", "  a", "\u2800"],
 ])("a row of %j is marked inside its visible cells", (text, before, after) => {
   const frame = {
     depth: "none",

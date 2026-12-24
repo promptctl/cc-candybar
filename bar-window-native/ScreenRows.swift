@@ -58,20 +58,25 @@ struct ReadGate {
     }
 }
 
-// [LAW:one-source-of-truth] The marks are the row marks the host prints in
-// a statusline's edge rows (src/render/printed-statusline.ts). Each is a cell
-// of its own, placed on the row Accessibility draws it on, in the same
-// Accessibility points the grid was measured in. Ranges are UTF-16 offsets
-// from `location`, as Accessibility counts text. nil is a mark whose bounds
-// Accessibility would not give.
+// [LAW:one-source-of-truth] The cells of the row marks the host prints in a
+// statusline's edge rows (src/render/printed-statusline.ts), in text order:
+// each mark and each braille blank, on the row Accessibility draws it on, in
+// the same Accessibility points the grid was measured in. The host decides
+// which marks count. A mark is a space, so it is placed by the visible cell
+// the host writes it after; a blank is placed by its own box. Ranges are
+// UTF-16 offsets from `location`, as Accessibility counts text. nil is a cell
+// Accessibility would not place.
 func rowMarks(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> [WindowRowMark]? {
     var marks = [WindowRowMark]()
     var offset = location
-    for scalar in text.unicodeScalars {
-        let range = CFRange(location: offset, length: scalar.utf16.count)
+    var before: CFRange?
+    for character in text {
+        let range = CFRange(location: offset, length: character.utf16.count)
         offset += range.length
-        guard WindowConstants.rowMarks.unicodeScalars.contains(scalar) else { continue }
-        guard let box = bounds(range), box.height > 0 else { return nil }
+        defer { before = range }
+        guard let scalar = character.unicodeScalars.first, character.unicodeScalars.count == 1,
+              WindowConstants.markCells.unicodeScalars.contains(scalar) else { continue }
+        guard let box = bounds(scalar.properties.isWhitespace ? before ?? range : range), box.height > 0 else { return nil }
         let row = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
         marks.append(WindowRowMark(row: row, mark: String(scalar)))
     }
