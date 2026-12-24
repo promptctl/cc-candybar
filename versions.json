@@ -2,143 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1266",
-      "ref": "refs/pull/1266/merge",
-      "sha": "79c7eb7a5df16f3b3cf67bc3c6da703c7f57f13b",
-      "timestamp": "2026-12-24T08:42:03.094Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "0418c9930cf76c3aff00a1c897df8c0277252375",
+      "timestamp": "2026-12-24T09:13:08.997Z",
       "commits": [
         {
-          "sha": "79c7eb7a5df16f3b3cf67bc3c6da703c7f57f13b",
+          "sha": "0418c9930cf76c3aff00a1c897df8c0277252375",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T08:39:52Z",
-          "message": "Merge 0375be976e764c414fe7b61a77cfdb46b335ea34 into 2bfca37efc156b202522f5d41c5333fd80767aff\n"
-        },
-        {
-          "sha": "0375be976e764c414fe7b61a77cfdb46b335ea34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T01:39:51-07:00",
-          "message": "Merge branch 'main' into motion-physical-foundations"
-        },
-        {
-          "sha": "f1ed94ca42bb38a0146e3f089cda094d0b6db70e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T01:09:17-07:00",
-          "message": "Replace selective replay with bounded rollback at atomic commit boundaries\n"
-        },
-        {
-          "sha": "b4c8e2f83e5b3963080984f49b3020ad4730483b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T00:59:54-07:00",
-          "message": "fix(motion): keep ray hits in material coordinates from press to anchor\n"
-        },
-        {
-          "sha": "61b41fdfaa0b4991826f9325fb2f57ea5066f1c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T23:18:11-07:00",
-          "message": "fix(motion): keep grips and coverage in the same material coordinates across resizes\n"
-        },
-        {
-          "sha": "0f85ada9df7a89695ed06f5d8c06bae2d2553b92",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T10:08:41-07:00",
-          "message": "fix(motion): hold a pressed point by material coordinates through a refit\n\nA grip kept its point as a fraction across its own piece. That is exact on\nthe piece's edges but not between them: a press on the end of a 40 px row,\ncut at 10%, came back as 40.00000000000001 after a height-only refit, just\noff the row, so the drag was dropped live and after reopening a checkpoint.\nA fraction of the whole sheet, the representation before, fails the same\nway at 28 px, and rounds a press on a cut off its piece.\n\nA held point now keeps how it was defined. Along each axis it lies on an\nedge of the piece's frame (a cut, or the sheet's own edge), recomputed by\nthe product the cut uses, or between them in sheet pixels at the size they\nwere measured, scaled by the size ratio, which is exactly 1 on an axis the\nrefit leaves alone. Coverage alone still decides whether the point remains,\nso a press whose material is gone is released.\n"
-        },
-        {
-          "sha": "db911da890a927aa98d0f0bca16b2568d143df28",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T08:52:25-07:00",
-          "message": "fix(motion): cut both faces of a shared diagonal at the same point\n\nThe two faces of a rectangle now agree on their shared diagonal, but a cut\nclipped each face from its own end of that edge. The crossings differed by\nan ulp, the two clipped diagonals no longer shared endpoints, and points\nalong them belonged to no piece: 845 of 2 million sampled points on sheets\ncut at 0.5, 0.7 and 0.3 and 0.7. The crossing is now found from the edge's\nleft end, so both faces cut it at the very same point.\n"
-        },
-        {
-          "sha": "75b473d64765da1b441193a7167dc1a147d771a8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T08:46:04-07:00",
-          "message": "fix(motion): keep a held point on its piece and a rectangle solid through a resize\n\nVerification found two ways a resize dropped valid material.\n\nA grip saved its point as a fraction of the whole sheet. A press exactly on\na 70% cut of a 101 px sheet stored 0.6999999999999998, and a resize to\n100 px put it just left of the cut, outside the piece it held, so the hand\ndropped. The grip now keeps its point across its own piece: 0 and 1 are\nthe piece's edges, computed as the cut computes them, so a point on a cut\nstays on it at every width. A real shape change that removes the material\nstill drops the hand.\n\nThe two faces of a rectangle each measured their shared diagonal from their\nown start. At 56 x 22 px both roundings fell negative for a point at\n(0.3, 0.3), so the point was in neither face: a spring there was refused\nand a grip there dropped on a 55 to 56 px refit. Each edge is now measured\nfrom its lesser end, so two faces sharing it see one number with opposite\nsigns and cannot both exclude a point.\n"
-        },
-        {
-          "sha": "1edf51eb158d3a5e9604c09193f5ff5d535fbdfb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:18:17-07:00",
-          "message": "fix(motion): place a cut on a cell boundary by exact fraction, not by rounding\n\nReview pass 2 found the cell range still computed as floor(a × columns)\nand ceil(b × columns). Those round off the boundary for ordinary cuts:\n0.28 × 25 is 7.000000000000001, so the left piece's exposed edge reached\nthe right piece's cell 7, and 0.58 × 50 is 28.999999999999996, so the\nright piece's edge activated the left piece's cell 28.\n\nA cut lies on the boundary before column k exactly when k / columns is\nthe cut's own fraction. Otherwise it passes through a cell and each piece\nkeeps part of it. The RichJS binding is checked in Chrome at the exact\nedges the cut produces, for six fractions that round off a boundary. A\ncheckpoint between whole microseconds now carries a retimed pin too.\n"
-        },
-        {
-          "sha": "00277900c20bd47a15bd4c9cb97bd05bf5715331",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:03:51-07:00",
-          "message": "fix(motion): retime a pin from the distance still to travel\n\nA speed change measured progress against an already rounded trip, in\nabsolute coordinates, and rediscovered the distance left by subtraction.\nThe rounding fed into the next leg, so a pin retimed twice at x = 0 still\ncarried 0.4 m/s at its 145 ms arrival while the same trip at x = 400\nstopped, and a rounded deadline changed the prescribed velocity.\n\nA trip now holds the displacement still to travel at departure and the\nrequested speed. Rapier receives exactly that velocity. Only the arrival\ninstant rounds, to the timeline, and a layout displacement adds to the\nremaining displacement and the goal in the same relative frame.\n"
-        },
-        {
-          "sha": "9a612312b6faeffacc063769836d029bb37eddc8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-23T00:03:51-07:00",
-          "message": "fix(motion): resolve a press at a cut from the face and piece that won it\n\nA cut's pixel position and a cell boundary were two calculations of one\nedge. With 7.8 px cells a press that the ray gave to the right piece of a\ncontrol cut at 70% landed at 54.599999999999994 px and activated cell 6,\nwhile its grip held the right piece.\n\nA hit now carries the sheet face and the piece that won it. The RichJS\nadapter reads the row from that face and keeps the column on the piece's\nown side of the cut, measured in cells as the cut's fraction of the\ncolumns. The epsilon nudge in onFace is gone: which side owns an edge is\nthe face's to say. Proven through real Chrome picking at 10 px and 7.8 px\ncells, including the left piece's exposed edge.\n"
-        },
-        {
-          "sha": "79f12a0e969d27b33390cbe704b6448e218816c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T21:00:28-07:00",
-          "message": "docs(motion): drop claims the cut and removal code do not keep\n"
-        },
-        {
-          "sha": "f30281d98838d2e2a57279be42a3d41f194a2a14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:55:15-07:00",
-          "message": "fix(motion): settle only arriving pins and keep a piece's far edge its own\n\nA step's arrival pass re-set the pose and velocity of every resting pin,\nbecause its guard let a pin with no trip through. Only a pin whose trip\nends at that instant now comes to rest.\n\nA crossing exactly on a piece's far edge named the neighbor's cell, as\nwhen the left piece's cut edge is exposed after the right piece moves\naway. Pieces are now half-open like the cells they carry.\n\nTests pin down what reclaim does to a removed pin: it falls, then the\nhold re-pins it where it fell and carries it by the layout's\ndisplacement, as releasing, removing and readmitting would. A load on a\nheld support still falls silent.\n"
-        },
-        {
-          "sha": "9ab149f5e88ae9314fb8ad125912e9b2225a4b9d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:45:39-07:00",
-          "message": "test(motion): refuse an Undo that would replace static material\n\nA pinned job now coasts when the layout removes it, as a released one\ndoes, so omitting its release no longer changes which body a later\nstrike reaches. Static material is what leaves with its placement, so\nthe refused-Undo case now starts from a job with no drive.\n"
-        },
-        {
-          "sha": "9216514f5ca45824683d8f756631de1ad48390bb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:44:43-07:00",
-          "message": "refactor(motion): hold a raycast crossing on its face in the geometry\n\nReading the point on the face a raycast chose is a geometric decision,\nso it lives with the cut that made the face. The unit test now drives\nit over the real cut faces with the noisy weights a float32 crossing\nreports, without loading Three or the DOM types into the unit program.\n"
-        },
-        {
-          "sha": "bea71d4cfd694a65cdce51d4c3c3cc197e2633e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:41:54-07:00",
-          "message": "refactor(motion): let bodies report their joints to contact prediction\n\nContact prediction imported grips, because Rapier's userForce() omits\njoint forces and the predictor must bound what a joint can add. Each new\nkind of joint would have taught the predictor about itself. A moving\nbody now reports one joint acceleration bound, summed over whatever\njoints it has, and one notion of being held, which decides both\nwhether it may rest under load and whether its spring keeps it awake.\n\nA body's applied force and torque had two writers that each reset them.\nOne method now rebuilds them every step from all contributors, so a\nsecond contributor cannot be erased by the order of the calls.\n"
-        },
-        {
-          "sha": "50345df123f40d62adbcbb8c08dee93910fa26e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:40:26-07:00",
-          "message": "fix(motion): release every driven control the layout removes\n\nWhether material outlived its layout membership was decided by asking\nRapier whether the body was dynamic. A kinematic pin is not, so a pin\nremoved mid-trip vanished, while the same pin released first and then\nremoved coasted at its speed, as the README promises.\n\nRemoval now asks whether the material has motion of its own: anything\nnot static is released, exactly as ending its drive first would, and\ncoasts as retiring until reclaimed. Static material still leaves with\nits placement. Responding to forces (grabs, pushes, kicks) stays a\nseparate question, read from the same body type.\n"
-        },
-        {
-          "sha": "911810f0ee67e6c5f605c4bef41f4cc682806d41",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:39:20-07:00",
-          "message": "fix(motion): read a pressed point from the material's own geometry\n\nA press at a physical cut got three answers. Three.js chose the right\npiece, the float32 texture attributes reconstructed the point just left\nof the cut, so RichJS named the left piece's cell, and the solver's\ncoverage test said the press missed the right piece entirely.\n\nA hit now names its face and reads the point from that face's float64\ntriangle, held on the face the raycast chose. A cut edge is then the\nvery number the cut produced. The point travels in sheet pixels to the\naction lookup, the grip and history, so each reads one value. A pick no\nlonger re-asks the portion's coverage: the face already proves it.\nRefit still asks, because there a reshape can leave the point off the\nmaterial.\n\nThe unit run now transpiles three, which ships ESM only.\n"
-        },
-        {
-          "sha": "ea646e4da1ee7b6788be6138bc4d506e00885db7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:35:12-07:00",
-          "message": "fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n"
+          "timestamp": "2026-12-24T02:11:15-07:00",
+          "message": "fix(motion): own pin arrival, point identity and removal in Motion's own terms (#1266)\n\n* fix(motion): end a pin's trip at an instant of the physical timeline\n\nA moving pin measured its trip from Rapier's float32 pose and counted it\ndown in float seconds. Translating a scene by 20 px moved the arrival by\na few nanoseconds, which decided whether a release at the arrival kept\nall of the pin's momentum or none of it.\n\nThe pin now owns a trajectory: where it departed, where it is going,\nand the integer instants of departure and arrival. The trip's length\ncomes from the layout's displacement in pixels. The stepper splits its\ninteger interval at each arrival, so a trip ends by equality on the\ntimeline rather than by an epsilon over accumulated float time. A\nretime or reflow departs from where the prescribed trip has reached.\n\n* fix(motion): read a pressed point from the material's own geometry\n\nA press at a physical cut got three answers. Three.js chose the right\npiece, the float32 texture attributes reconstructed the point just left\nof the cut, so RichJS named the left piece's cell, and the solver's\ncoverage test said the press missed the right piece entirely.\n\nA hit now names its face and reads the point from that face's float64\ntriangle, held on the face the raycast chose. A cut edge is then the\nvery number the cut produced. The point travels in sheet pixels to the\naction lookup, the grip and history, so each reads one value. A pick no\nlonger re-asks the portion's coverage: the face already proves it.\nRefit still asks, because there a reshape can leave the point off the\nmaterial.\n\nThe unit run now transpiles three, which ships ESM only.\n\n* fix(motion): release every driven control the layout removes\n\nWhether material outlived its layout membership was decided by asking\nRapier whether the body was dynamic. A kinematic pin is not, so a pin\nremoved mid-trip vanished, while the same pin released first and then\nremoved coasted at its speed, as the README promises.\n\nRemoval now asks whether the material has motion of its own: anything\nnot static is released, exactly as ending its drive first would, and\ncoasts as retiring until reclaimed. Static material still leaves with\nits placement. Responding to forces (grabs, pushes, kicks) stays a\nseparate question, read from the same body type.\n\n* refactor(motion): let bodies report their joints to contact prediction\n\nContact prediction imported grips, because Rapier's userForce() omits\njoint forces and the predictor must bound what a joint can add. Each new\nkind of joint would have taught the predictor about itself. A moving\nbody now reports one joint acceleration bound, summed over whatever\njoints it has, and one notion of being held, which decides both\nwhether it may rest under load and whether its spring keeps it awake.\n\nA body's applied force and torque had two writers that each reset them.\nOne method now rebuilds them every step from all contributors, so a\nsecond contributor cannot be erased by the order of the calls.\n\n* refactor(motion): hold a raycast crossing on its face in the geometry\n\nReading the point on the face a raycast chose is a geometric decision,\nso it lives with the cut that made the face. The unit test now drives\nit over the real cut faces with the noisy weights a float32 crossing\nreports, without loading Three or the DOM types into the unit program.\n\n* test(motion): refuse an Undo that would replace static material\n\nA pinned job now coasts when the layout removes it, as a released one\ndoes, so omitting its release no longer changes which body a later\nstrike reaches. Static material is what leaves with its placement, so\nthe refused-Undo case now starts from a job with no drive.\n\n* fix(motion): settle only arriving pins and keep a piece's far edge its own\n\nA step's arrival pass re-set the pose and velocity of every resting pin,\nbecause its guard let a pin with no trip through. Only a pin whose trip\nends at that instant now comes to rest.\n\nA crossing exactly on a piece's far edge named the neighbor's cell, as\nwhen the left piece's cut edge is exposed after the right piece moves\naway. Pieces are now half-open like the cells they carry.\n\nTests pin down what reclaim does to a removed pin: it falls, then the\nhold re-pins it where it fell and carries it by the layout's\ndisplacement, as releasing, removing and readmitting would. A load on a\nheld support still falls silent.\n\n* docs(motion): drop claims the cut and removal code do not keep\n\n* fix(motion): resolve a press at a cut from the face and piece that won it\n\nA cut's pixel position and a cell boundary were two calculations of one\nedge. With 7.8 px cells a press that the ray gave to the right piece of a\ncontrol cut at 70% landed at 54.599999999999994 px and activated cell 6,\nwhile its grip held the right piece.\n\nA hit now carries the sheet face and the piece that won it. The RichJS\nadapter reads the row from that face and keeps the column on the piece's\nown side of the cut, measured in cells as the cut's fraction of the\ncolumns. The epsilon nudge in onFace is gone: which side owns an edge is\nthe face's to say. Proven through real Chrome picking at 10 px and 7.8 px\ncells, including the left piece's exposed edge.\n\n* fix(motion): retime a pin from the distance still to travel\n\nA speed change measured progress against an already rounded trip, in\nabsolute coordinates, and rediscovered the distance left by subtraction.\nThe rounding fed into the next leg, so a pin retimed twice at x = 0 still\ncarried 0.4 m/s at its 145 ms arrival while the same trip at x = 400\nstopped, and a rounded deadline changed the prescribed velocity.\n\nA trip now holds the displacement still to travel at departure and the\nrequested speed. Rapier receives exactly that velocity. Only the arrival\ninstant rounds, to the timeline, and a layout displacement adds to the\nremaining displacement and the goal in the same relative frame.\n\n* fix(motion): place a cut on a cell boundary by exact fraction, not by rounding\n\nReview pass 2 found the cell range still computed as floor(a × columns)\nand ceil(b × columns). Those round off the boundary for ordinary cuts:\n0.28 × 25 is 7.000000000000001, so the left piece's exposed edge reached\nthe right piece's cell 7, and 0.58 × 50 is 28.999999999999996, so the\nright piece's edge activated the left piece's cell 28.\n\nA cut lies on the boundary before column k exactly when k / columns is\nthe cut's own fraction. Otherwise it passes through a cell and each piece\nkeeps part of it. The RichJS binding is checked in Chrome at the exact\nedges the cut produces, for six fractions that round off a boundary. A\ncheckpoint between whole microseconds now carries a retimed pin too.\n\n* fix(motion): keep a held point on its piece and a rectangle solid through a resize\n\nVerification found two ways a resize dropped valid material.\n\nA grip saved its point as a fraction of the whole sheet. A press exactly on\na 70% cut of a 101 px sheet stored 0.6999999999999998, and a resize to\n100 px put it just left of the cut, outside the piece it held, so the hand\ndropped. The grip now keeps its point across its own piece: 0 and 1 are\nthe piece's edges, computed as the cut computes them, so a point on a cut\nstays on it at every width. A real shape change that removes the material\nstill drops the hand.\n\nThe two faces of a rectangle each measured their shared diagonal from their\nown start. At 56 x 22 px both roundings fell negative for a point at\n(0.3, 0.3), so the point was in neither face: a spring there was refused\nand a grip there dropped on a 55 to 56 px refit. Each edge is now measured\nfrom its lesser end, so two faces sharing it see one number with opposite\nsigns and cannot both exclude a point.\n\n* fix(motion): cut both faces of a shared diagonal at the same point\n\nThe two faces of a rectangle now agree on their shared diagonal, but a cut\nclipped each face from its own end of that edge. The crossings differed by\nan ulp, the two clipped diagonals no longer shared endpoints, and points\nalong them belonged to no piece: 845 of 2 million sampled points on sheets\ncut at 0.5, 0.7 and 0.3 and 0.7. The crossing is now found from the edge's\nleft end, so both faces cut it at the very same point.\n\n* fix(motion): hold a pressed point by material coordinates through a refit\n\nA grip kept its point as a fraction across its own piece. That is exact on\nthe piece's edges but not between them: a press on the end of a 40 px row,\ncut at 10%, came back as 40.00000000000001 after a height-only refit, just\noff the row, so the drag was dropped live and after reopening a checkpoint.\nA fraction of the whole sheet, the representation before, fails the same\nway at 28 px, and rounds a press on a cut off its piece.\n\nA held point now keeps how it was defined. Along each axis it lies on an\nedge of the piece's frame (a cut, or the sheet's own edge), recomputed by\nthe product the cut uses, or between them in sheet pixels at the size they\nwere measured, scaled by the size ratio, which is exactly 1 on an axis the\nrefit leaves alone. Coverage alone still decides whether the point remains,\nso a press whose material is gone is released.\n\n* fix(motion): keep grips and coverage in the same material coordinates across resizes\n\n* fix(motion): keep ray hits in material coordinates from press to anchor\n\n* Replace selective replay with bounded rollback at atomic commit boundaries"
         }
       ]
     },
@@ -161,21 +35,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-23T14:13:07-07:00",
           "message": "feat(site): build and remix arcade games with small Qwen tool calls\n\nThe Qwen demo gains an Arcade project: describe a small game, play it in\nthe preview, then change it one request at a time.\n\n- A game is a short list of settings (theme, hero, controls, pace, lives,\n  blaster, goal, and up to four groups of sprites with a movement, a\n  contact and a count). index.html carries it in an inert data block; the\n  page and the downloaded kit load one fixed player, arcade.js.\n- One inference turns a request into the lines that change the game. The\n  decoding grammar is generated from the game and the request: a change\n  writes each setting at most once, in order, and only to a value the game\n  does not have, and a value the request names (a sprite, its movement,\n  contact or count, a theme, a goal) is the only one it can write. A new\n  game is written whole and is playable by construction. A request the\n  game cannot take is answered without asking Qwen.\n- Every change is applied atomically and checked before the page is saved,\n  so a broken or partial change leaves the game as it was.\n- The simulation is deterministic and runs on a fixed step; the player\n  draws with DOM in the preview, driven by the host, and standalone.\n- The Service serves a project's saved scripts with their content type.\n- The Qwen workspace focuses its prompt once it is both launched and\n  loaded, so a launch before the terminal loads no longer throws.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
-      "timestamp": "2026-12-23T20:00:43.445Z",
-      "commits": [
-        {
-          "sha": "2bfca37efc156b202522f5d41c5333fd80767aff",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-23T19:57:25Z",
-          "message": "chore(release): set `package.json` to 1.338.0\n\n## [1.338.0](https://github.com/promptctl/cc-candybar/compare/v1.337.2...v1.338.0) (2026-12-23)\n\n### Features\n\n* **site:** let visitors choose a playable project for Qwen ([#1276](https://github.com/promptctl/cc-candybar/issues/1276)) ([8982228](https://github.com/promptctl/cc-candybar/commit/89822285018c6ce49eb5d3b9028360f14725a9c1)), closes [#route](https://github.com/promptctl/cc-candybar/issues/route)\n"
         }
       ]
     },
