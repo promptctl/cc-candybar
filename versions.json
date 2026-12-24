@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ae292d0aa4d79e69b25c353d4a9ef8681c048193",
+      "timestamp": "2026-12-24T21:38:43.354Z",
+      "commits": [
+        {
+          "sha": "ae292d0aa4d79e69b25c353d4a9ef8681c048193",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-24T21:36:09Z",
+          "message": "chore(release): set `package.json` to 1.341.2\n\n## [1.341.2](https://github.com/promptctl/cc-candybar/compare/v1.341.1...v1.341.2) (2026-12-24)\n\n### Bug Fixes\n\n* **statusline:** find printed rows by the braille-blank padding ([#1282](https://github.com/promptctl/cc-candybar/issues/1282)) ([7e9737d](https://github.com/promptctl/cc-candybar/commit/7e9737d7af8d292403b6bf9284c96c99e59b3a51))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1277",
       "ref": "refs/pull/1277/merge",
       "sha": "aae67a3acf4621119b50b6fd33c88fe9138cb738",
@@ -27,21 +42,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-23T14:13:07-07:00",
           "message": "feat(site): build and remix arcade games with small Qwen tool calls\n\nThe Qwen demo gains an Arcade project: describe a small game, play it in\nthe preview, then change it one request at a time.\n\n- A game is a short list of settings (theme, hero, controls, pace, lives,\n  blaster, goal, and up to four groups of sprites with a movement, a\n  contact and a count). index.html carries it in an inert data block; the\n  page and the downloaded kit load one fixed player, arcade.js.\n- One inference turns a request into the lines that change the game. The\n  decoding grammar is generated from the game and the request: a change\n  writes each setting at most once, in order, and only to a value the game\n  does not have, and a value the request names (a sprite, its movement,\n  contact or count, a theme, a goal) is the only one it can write. A new\n  game is written whole and is playable by construction. A request the\n  game cannot take is answered without asking Qwen.\n- Every change is applied atomically and checked before the page is saved,\n  so a broken or partial change leaves the game as it was.\n- The simulation is deterministic and runs on a fixed step; the player\n  draws with DOM in the preview, driven by the host, and standalone.\n- The Service serves a project's saved scripts with their content type.\n- The Qwen workspace focuses its prompt once it is both launched and\n  loaded, so a launch before the terminal loads no longer throws.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8eb1692b47edb0e882a9f9d2d045ce9b35fc56b0",
-      "timestamp": "2026-12-24T21:31:53.821Z",
-      "commits": [
-        {
-          "sha": "8eb1692b47edb0e882a9f9d2d045ce9b35fc56b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T14:29:39-07:00",
-          "message": "test: delete the tests that run the built dist instead of source (#1283)\n\n* test: delete the tests that run the built dist instead of source\n\nA test that reads dist/ tests whatever was last built, not the code under\nreview. In a fresh worktree there is no build, so those tests fail with\nENOENT; in a checkout with an old build they pass against stale code. Either\nway they say nothing about the change in front of them.\n\nDelete every test that spawned, copied, imported or read the repository's\nown dist/ (the built CLI, its runtime manifest and bar-window assets), and\nthe helpers and fixtures only they used. Tests that lay down a synthetic\ndist/ in a temporary directory stay: they never touch the build.\n\nNo test needs a build now, so the process-tier CI job drops its build step\nand a test that comes to read dist/ fails there.\n\n* test: run the process suites that only started from dist from source instead\n\nThe suites that used the build only as the entry of a process (the daemon,\na renderer, a command) run that process from source again: the daemon\nthrough the default source entry, a command through `sourceCommand`, a\nrenderer's entry through the source node and script. Suites whose subject\nis the built bundle itself (installed commands, the upgrade handover, the\nhost-bundle record of a built bundle, the packaged WebKit page, the\nrelocated bundle's replay) stay deleted.\n\nThe side-by-side launch proof and the Muse feed pane stay out: a daemon run\nfrom source names its own module file, not its entry, as the bar pane's\nentry, so its bar pane exits as it starts.\n\n* test: start a bar pane from the entry the daemon itself runs\n\nA daemon run from source started its bar pane with the module it loaded,\nwhich under a loader is no entry. The running bundle now carries the\nentry its children run, so the agent-launch side-by-side case runs from\nsource again. The recording environment cases get the budget their cold\nsource starts need in CI.\n\n* test: a source run carries its own version stamp and finds its own parse worker\n\nDelete daemon-recording and daemon-named-renderers, which main deleted\nand the rebase kept. A source run imports the version stamp itself, so no\nspawn threads NODE_OPTIONS by hand. The daemon finds its parse worker in\nthe source tree it runs, not beside its entry, so the boot gate links\nnothing. The DEP0205 suppression is marked as the exception it is.\n\n* test: say which carrier gives each source child the version stamp\n\nAn entry run from source imports the stamp on its command line, and test\nsetup threads it through NODE_OPTIONS to every other child. The renderer\nboot test no longer hands its env over just to carry it.\n\n* test: scope the source run's one-way claim to the process tier\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
