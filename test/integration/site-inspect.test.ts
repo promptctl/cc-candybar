@@ -113,7 +113,11 @@ test("motion and Inspect use the same committed xterm columns, including the ove
     const pane={clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left:0,top:0})};
     const term=new xterm.Terminal({allowProposedApi:true,cols:64,rows:30});
     term.loadAddon(new unicode.UnicodeGraphemesAddon());
-    const grid={getBoundingClientRect:()=>({left:0,top:0,width:term.cols,height:term.rows}),closest:()=>pane};
+    const grid={
+      getBoundingClientRect:()=>({left:0,top:0,width:term.cols,height:term.rows}),
+      querySelector:()=>({getBoundingClientRect:()=>({height:1})}),
+      closest:()=>pane
+    };
     const commit = async display => {
       await new Promise(done=>term.write("\\x1b[2J\\x1b[H\\x1b[?7l"+display.ansi().slice(0,-1).replaceAll("\\n","\\r\\n")+"\\x1b[?7h",done));
       const map=hitMap(term,grid,display,0,()=>true).cells;

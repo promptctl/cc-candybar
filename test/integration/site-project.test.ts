@@ -14,8 +14,11 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
     const term=new xterm.Terminal({allowProposedApi:true,cols:80,rows:18});
     term.loadAddon(new unicode.UnicodeGraphemesAddon());
     const pane={clientLeft:1,clientTop:1,scrollLeft:4,scrollTop:6,getBoundingClientRect:()=>({left:10,top:10})};
+    // The offscreen renderer still shows the original rows as the buffer resizes.
+    const drawnRows=term.rows;
     const grid={
-      getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:term.rows}),
+      getBoundingClientRect:()=>({left:11-pane.scrollLeft,top:11-pane.scrollTop,width:term.cols,height:drawnRows}),
+      querySelector:()=>({getBoundingClientRect:()=>({height:1})}),
       closest:()=>pane
     };
     // Exercise the exported ANSI representation against real xterm cells.
@@ -147,6 +150,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
       const windowMap=hitMap(term,grid,web,reserved,()=>true);
       assert.equal(windowMap.cells,undefined);
+    assert.equal(windowMap.style.top,reserved,"the bar stays on its reserved row before the renderer catches up");
       const refreshed={...web};
       const update=waitForFrame(display=>display===refreshed);
       shell.draw({width:cols,display:refreshed,time:null});

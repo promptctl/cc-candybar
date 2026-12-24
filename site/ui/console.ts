@@ -2,7 +2,7 @@ import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
 import { Terminal } from "@xterm/xterm";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { FitAddon } from "@xterm/addon-fit";
-import { hitMap, type HitMap, type Viewport } from "./grid";
+import { hitMap, rowHeight, type HitMap, type Viewport } from "./grid";
 import type { Screen } from "./player";
 import { attachShell, type Agent } from "./shell";
 
@@ -86,7 +86,7 @@ export function openConsole(
     const box = grid.getBoundingClientRect();
     const bounds = pane.getBoundingClientRect();
     const width = box.width / terminal.cols;
-    const height = box.height / terminal.rows;
+    const height = rowHeight(grid);
     const x = box.left - bounds.left + cursorX * width;
     const y = box.top - bounds.top + cursorY * height;
     if (x < 0 || x + width > pane.clientWidth) pane.scrollLeft += x - pane.clientWidth / 2;
@@ -104,8 +104,7 @@ export function openConsole(
     const dims = fit.proposeDimensions();
     const cols = columns || dims?.cols || terminal.cols;
     const minimum = openingRows + (screen?.width === cols ? screen.display.lines.length : 0);
-    const rowHeight = grid.getBoundingClientRect().height / terminal.rows;
-    host.style.minHeight = Math.ceil(rowHeight * minimum) + "px";
+    host.style.minHeight = Math.ceil(rowHeight(grid) * minimum) + "px";
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 

@@ -10,6 +10,12 @@ import {
   type Rect,
 } from "../../src/render/picture";
 
+// Offscreen, xterm can resize the buffer before it redraws the rows.
+// Measure one row directly so its height never mixes the two frames.
+export function rowHeight(grid: HTMLElement) {
+  return grid.querySelector(".xterm-rows > div")!.getBoundingClientRect().height;
+}
+
 // [LAW:one-source-of-truth] Read xterm's committed cell widths. A UTF-16
 // offset in a run is not a screen column (emoji, wide and combining text).
 export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number, displayed: () => boolean) {
@@ -19,7 +25,7 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   const pane = parent.getBoundingClientRect();
   const cols = term.cols;
   const width = box.width / cols;
-  const height = box.height / term.rows;
+  const height = rowHeight(grid);
   const top = first + buffer.baseY - buffer.viewportY;
   const boxes = new Map<Cell | Fragment, { left: number; width: number; top: number; height: number }>();
   const visible = Math.max(0, Math.min(display.lines.length, term.rows - top));
