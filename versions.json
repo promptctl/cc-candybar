@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1278",
+      "ref": "refs/pull/1278/merge",
+      "sha": "cf0f7bdb46baaeb663a74e49579547ec55bc0b0a",
+      "timestamp": "2026-12-24T09:22:53.984Z",
+      "commits": [
+        {
+          "sha": "cf0f7bdb46baaeb663a74e49579547ec55bc0b0a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:19:33-07:00",
+          "message": "Merge d6d6bb647ebd8f7d03c93f2fae3ab1a9c4a4d6d1 into 634a55e45d879040bbd551df581b1df430d7f6db\n"
+        },
+        {
+          "sha": "d6d6bb647ebd8f7d03c93f2fae3ab1a9c4a4d6d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:19:23-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/afterglow-terminal-fit\n"
+        },
+        {
+          "sha": "4d0695a2ef5b87cf87c77243efc511769ec63a31",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:19:21-07:00",
+          "message": "test(site): keep the screen height stale while the terminal buffer resizes\n"
+        },
+        {
+          "sha": "6ba42890e5319ed2ed8986c970416230bfcc1da8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T02:15:16-07:00",
+          "message": "fix(site): measure a terminal row directly during an offscreen font change\n\nThe screen can still show the previous row count after xterm resizes its buffer. Use one row for the pane minimum, caret and bar, and let the Chrome test return to the terminal before checking the painted result.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "634a55e45d879040bbd551df581b1df430d7f6db",
@@ -13,28 +49,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-24T09:17:56Z",
           "message": "chore(release): set `package.json` to 1.338.1\n\n## [1.338.1](https://github.com/promptctl/cc-candybar/compare/v1.338.0...v1.338.1) (2026-12-24)\n\n### Bug Fixes\n\n* **motion:** own pin arrival, point identity and removal in Motion's own terms ([#1266](https://github.com/promptctl/cc-candybar/issues/1266)) ([0418c99](https://github.com/promptctl/cc-candybar/commit/0418c9930cf76c3aff00a1c897df8c0277252375))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1278",
-      "ref": "refs/pull/1278/merge",
-      "sha": "a1476e5eba39f9bc467ce98410b99c613986be9a",
-      "timestamp": "2026-12-24T09:17:41.363Z",
-      "commits": [
-        {
-          "sha": "a1476e5eba39f9bc467ce98410b99c613986be9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T02:15:46-07:00",
-          "message": "Merge 6ba42890e5319ed2ed8986c970416230bfcc1da8 into 0418c9930cf76c3aff00a1c897df8c0277252375\n"
-        },
-        {
-          "sha": "6ba42890e5319ed2ed8986c970416230bfcc1da8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T02:15:16-07:00",
-          "message": "fix(site): measure a terminal row directly during an offscreen font change\n\nThe screen can still show the previous row count after xterm resizes its buffer. Use one row for the pane minimum, caret and bar, and let the Chrome test return to the terminal before checking the painted result.\n"
         }
       ]
     },
