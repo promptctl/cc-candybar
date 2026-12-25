@@ -317,3 +317,50 @@ test("disposal invalidates both a pull and a press before freeing the solver", (
   expect(pull.release(10)).toBe(false);
   expect(press.move(10, [0, 0])).toBe(false);
 });
+
+// [LAW:behavior-not-structure] A grip retuned in place across a mass transfer
+// and layout refit responds identically to a fresh grip at the new mass and
+// lever arm, stays on its original piece, and continues across restore.
+test("a grip retunes in place across mass transfer and layout refit, stays on its piece, and restores without input replay", () => {
+  const rules = [free("job"), permission, material("job", { density: 1, cuts: [0.5] })];
+  const world = mounted(...rules);
+  const hand = world.pick({ key: "job", portion: 0.5, uv: [0.875, 0.5] })!;
+  const press = world.pick({ key: "job", portion: 0, uv: [0.25, 0.5] })!;
+  hand.move(0, [0.07, 0.01]);
+
+  // Double total mass from rest and widen the sheet; the right piece's grip
+  // must adopt both the doubled spring constants and the new lever arm.
+  const initialMass = world.sample(0).observation.pieces.reduce((s, p) => s + p.mass, 0);
+  world.transfer(
+    0,
+    "job",
+    { add: { from: "hopper", mass: initialMass, velocity: [0, 0], spin: 0 } },
+    Symbol("add"),
+  );
+  world.fit(0, fit(-40, 160));
+  expect(world.heldGrips()).toEqual(new Set([hand.id]));
+  expect(press.valid).toBe(true);
+
+  const reference = mounted(...rules);
+  reference.transfer(
+    0,
+    "job",
+    { add: { from: "hopper", mass: initialMass, velocity: [0, 0], spin: 0 } },
+    Symbol("add"),
+  );
+  reference.fit(0, fit(-40, 160));
+  reference.pick({ key: "job", portion: 0.5, uv: [0.875, 0.5] })!.move(0, [0.07, 0.01]);
+
+  const restored = world.capture(0).open(0);
+  atTestEnd("the restored transfer-refit grip", () => restored.dispose());
+
+  const live = world.sample(25, "explicit").observation;
+  const fresh = reference.sample(25, "explicit").observation;
+  const resumed = restored.sample(25, "explicit").observation;
+  expect(live.pieces).toEqual(fresh.pieces);
+  expect(resumed).toEqual(live);
+  // Left piece was only pressed (never pulled), so it only falls under gravity with zero spin.
+  expect(live.pieces[0]!.spin).toBe(0);
+  expect(live.pieces[0]!.velocity[0]).toBe(0);
+  expect(Math.abs(live.pieces[1]!.spin)).toBeGreaterThan(0.5);
+});

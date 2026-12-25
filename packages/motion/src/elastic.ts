@@ -1,6 +1,6 @@
 import type { RigidBody, SoftBody, World } from "@dimforge/rapier2d-compat";
 import { type Deformation, type Piece, type Vec } from "./contract.js";
-import type { Fragment, Tie } from "./dynamics.js";
+import type { Fragment } from "./dynamics.js";
 import { contains, pixelsPerMetre, type Bounds, type Cut } from "./geometry.js";
 import { Grips, type SavedGrip } from "./grip.js";
 import { wakeJoined } from "./joints.js";
@@ -23,7 +23,6 @@ export interface SavedElastic {
 export class Elastic {
   readonly soft: SoftBody;
   readonly grips: Grips;
-  readonly links = new Set<Tie>();
   readonly dynamic = true;
   readonly mobile = true;
   readonly held = true;
@@ -70,7 +69,7 @@ export class Elastic {
     );
     this.grips = new Grips(
       solver,
-      (uv) => this.frame(uv).body,
+      (uv) => this.frame(uv),
       origin,
       () => this.wake(),
       saved ? initial.grips : undefined,
@@ -90,7 +89,7 @@ export class Elastic {
 
   retire() {
     this.grips.clear();
-    for (const link of this.links) link.detach();
+    wakeJoined(this.solver, this.soft, this.solid);
     this.solid?.remove();
     this.solver.removeSoftBody(this.soft);
   }
@@ -155,7 +154,7 @@ export class Elastic {
       const count = this.soft.numParticles();
       this.soft.addForce({ x: drive.x / count, y: drive.y / count }, false);
     }
-    if (wake) wakeJoined(this, this.solid);
+    if (wake) wakeJoined(this.solver, this.soft, this.solid);
   }
 
   // [LAW:one-source-of-truth] Derive the float32-quantized total force Rapier

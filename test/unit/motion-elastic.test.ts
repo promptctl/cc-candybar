@@ -352,3 +352,23 @@ it("an unblocked elastic strip under sub-threshold creep or reversal stays awake
   loaded.sample(14000);
   expect(loaded.solver.moving).toBe(false);
 });
+
+it("removing a fixed rigid support from layout wakes and releases a sleeping clamped elastic strip", () => {
+  const w = rig<string>();
+  w.rules.use(
+    material("strip", { density: 1, cuts: [], elastic: rubber }),
+    weld(end("base"), end("strip", 0)),
+  );
+  w.fit({ base: box(-10, -5, 10, 10), strip: box(0, -8, 120, 16) });
+  w.sample(3000);
+  expect(w.solver.moving).toBe(false);
+  const heldY = w.sample(3000).pieces.find(p => p.key === "strip")!.centre[1];
+
+  w.at(3000);
+  w.fit({ strip: box(0, -8, 120, 16) });
+  expect(w.solver.moving).toBe(true);
+  const released = w.sample(3150);
+  const strip = released.pieces.find(p => p.key === "strip")!;
+  expect(strip.centre[1]).toBeGreaterThan(heldY + 0.04);
+  expect(strip.velocity[1]).toBeGreaterThan(0.3);
+});
