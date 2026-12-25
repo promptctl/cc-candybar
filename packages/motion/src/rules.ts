@@ -28,9 +28,23 @@ export type { ContactProperties } from "./values.js";
 // [LAW:types-are-the-program] One rule owns the body's drive. Independently
 // installed constraints can still bear the body in any of these modes.
 export type Drive =
-  | { readonly kind: "follow" | "free" }
+  | { readonly kind: "follow" }
+  | { readonly kind: "free" }
   | { readonly kind: "drive"; readonly x: number; readonly y: number }
   | { readonly kind: "hold"; readonly speed: Speed };
+
+export type ElasticDrive = Extract<Drive, { kind: "free" | "drive" }>;
+
+// [LAW:parse-dont-validate] Narrow a control's drive to the subset an elastic
+// member can bear, rejecting hold and follow at the rule boundary.
+export function elasticDrive(key: unknown, drive: Drive): ElasticDrive {
+  if (drive.kind === "hold" || drive.kind === "follow")
+    throw new RuleConflict(
+      String(key),
+      "Move an elastic support by welding it to a driven control",
+    );
+  return drive;
+}
 
 /** A point on a control's material, in fractions of its sheet. */
 export interface Anchor<K> {
@@ -451,6 +465,10 @@ export function resolve<K>(
           break;
       }
     }
+  }
+  for (const [key, settings] of materials) {
+    const claimed = drives.get(key);
+    if (settings.elastic && claimed) elasticDrive(key, claimed);
   }
   return { offsets, drives, solids, grabs, materials, connections, kicks };
 }

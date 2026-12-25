@@ -84,3 +84,19 @@ export function dampingPower(joint: Joint, a: End, b: End) {
     dy * (to.velocity.y - from.velocity.y);
   return (joint.damping * dot * dot) / square;
 }
+
+export interface Joined<P> {
+  wake(): void;
+  readonly links: ReadonlySet<{ other(portion: P): { wake(): void } }>;
+}
+
+// [LAW:one-source-of-truth] One wake propagation reaches the body, its
+// contacting neighbors and every dynamic member joined to it.
+export function wakeJoined<P extends Joined<P>>(
+  portion: P,
+  solid?: { wakeNeighbors(): void },
+) {
+  portion.wake();
+  solid?.wakeNeighbors();
+  for (const link of portion.links) link.other(portion).wake();
+}
