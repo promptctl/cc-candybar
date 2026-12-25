@@ -85,9 +85,9 @@ export class ContactPose {
   private moving = false;
   capture(site: ContactSite<unknown>) {
     const { body, soft, collider } = site;
-    const wasMoving = this.moving;
-    this.moving = active(site);
     if (soft) {
+      const wasMoving = this.moving;
+      this.moving = active(site);
       if (!this.particles)
         this.particles = {
           soft,
@@ -105,11 +105,6 @@ export class ContactPose {
     body.worldCom(this.centre);
     body.linvel(this.velocity);
     this.spin = body.angvel();
-  }
-
-  // A joint or another impact can wake the pair inside world.step.
-  participated(site: ContactSite<unknown>) {
-    return this.moving || active(site);
   }
 
   witness<K>(
@@ -191,7 +186,9 @@ export class Contacts<K> {
     if (!sites.size) return this.solver.step();
     for (const site of sites.values()) site.start.capture(site);
     this.solver.step(this.events, hooks);
-    const read = (first: ContactSite<K>, second: ContactSite<K>) => {
+    this.events.drainContactForceEvents((event) => {
+      const first = sites.get(event.collider1())!;
+      const second = sites.get(event.collider2())!;
       this.solver.contactPair(
         first.collider,
         second.collider,
@@ -201,22 +198,7 @@ export class Contacts<K> {
           this.record(a, b, manifold, time, duration);
         },
       );
-    };
-    this.events.drainContactForceEvents((event) => {
-      const a = sites.get(event.collider1())!,
-        b = sites.get(event.collider2())!;
-      if (!a.soft && !b.soft) read(a, b);
     });
-    // Rapier 0.21 publishes soft impulses on the manifold without
-    // emitting a force event. Visit each such pair once while active.
-    for (const a of sites.values()) {
-      if (!a.soft) continue;
-      this.solver.contactPairsWith(a.collider, (other) => {
-        const b = sites.get(other.handle)!;
-        if (b.soft && other.handle <= a.collider.handle) return;
-        if (a.start.participated(a) || b.start.participated(b)) read(a, b);
-      });
-    }
   }
 
   private record(
