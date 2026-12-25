@@ -1185,3 +1185,28 @@ test("removing a fixed anchor from layout wakes and releases the sleeping body h
   const falling = world.sample(4100).pieces.find(p => p.key === "tag")!;
   expect(falling.velocity[1]).toBeCloseTo(9.81 * 0.1, 3);
 });
+
+test("spring rejects unbranded control points and invalid stiffness, damping, length, or extra settings", () => {
+  const a = middle("hook"), b = middle("tag");
+  const forged = [0.5, 0.5] as unknown as ReturnType<typeof point>;
+  expect(() => spring({ key: "hook", at: forged }, b, hanging)).toThrow(/expected point\(u, v\)/);
+  expect(() => spring(a, { key: "tag", at: impulse(0.5, 0.5) as unknown as ReturnType<typeof point> }, hanging))
+    .toThrow(/expected point\(u, v\)/);
+  expect(() => spring(a, b, { stiffness: 0 })).toThrow(/hook\.spring\.tag\.stiffness/);
+  expect(() => spring(a, b, { stiffness: -1 })).toThrow(/hook\.spring\.tag\.stiffness/);
+  expect(() => spring(a, b, { stiffness: 1e40 })).toThrow(/exceeds solver range/);
+  expect(() => spring(a, b, { stiffness: 1, damping: -0.01 })).toThrow(/hook\.spring\.tag\.damping/);
+  expect(() => spring(a, b, { stiffness: 1, length: -0.01 })).toThrow(/hook\.spring\.tag\.length/);
+  expect(() => spring(a, b, { stiffness: 1, extra: 2 } as unknown as Parameters<typeof spring>[2]))
+    .toThrow(/unknown setting extra/);
+
+  const liveStiffness = signal(2);
+  const liveDamping = signal(0.05);
+  const world = rig<Hanger>();
+  world.rules.use(free("tag"), spring(a, b, { stiffness: liveStiffness, damping: liveDamping, length: 0.03 }));
+  world.fit({ hook, tag });
+  liveStiffness.set(0);
+  expect(world.faults.at(-1)?.message).toMatch(/hook\.spring\.tag\.stiffness/);
+  liveDamping.set(-1);
+  expect(world.faults.at(-1)?.message).toMatch(/hook\.spring\.tag\.damping/);
+});

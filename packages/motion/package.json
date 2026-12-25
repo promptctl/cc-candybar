@@ -28,7 +28,7 @@
     "mobx": { "optional": true }
   },
   "dependencies": {
-    "@dimforge/rapier2d-compat": "npm:@promptctl/rapier2d-compat@0.21.0-promptctl.6",
+    "@dimforge/rapier2d-compat": "npm:@promptctl/rapier2d-compat@0.21.0-promptctl.7",
     "three": "0.187.0",
     "zod": "^4.6.7"
   },

@@ -5,5 +5,3 @@ Rapier solves predictive contacts over 1.6 mm at the configured length scale. Fo
 Other observations
 
 - **Springs default to zero damping.** An undamped spring may never let the solver sleep (`src/values.ts`). Not run.
-- **Internal names sit beside the public one.** `End` in `src/dynamics.ts` names what the public API calls an `Anchor`.
-- **Untested path:** the errors `spring()` raises for bad points and settings.

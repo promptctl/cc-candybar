@@ -2,7 +2,7 @@ import type { Contact } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { drive, follow, free, grab, hold, material, solid, type Rule } from "../../packages/motion/src/rules";
+import { drive, follow, free, grab, hold, material, rail, solid, spring, weld, type Rule } from "../../packages/motion/src/rules";
 import { impulse as makeImpulse, point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -832,4 +832,339 @@ test("a tilted sheet accelerating rotationally from rest under follow torque spl
   expect(contacts.length).toBeGreaterThan(0);
   expect(contacts[0]!.time).toBeGreaterThan(0.012);
   expect(contacts[0]!.time).toBeLessThan(0.0195);
+});
+
+test("dated Observation.touches distinguishes sustained, sleeping, compound-notch, and soft-interior contact from predictive gap impulses", () => {
+  const dull = { friction: 0.3, restitution: 0 };
+  const softSheet = {
+    density: 1,
+    cuts: [] as const,
+    elastic: { depth: 0.005, modulus: 120000, drag: 28, maxStrain: 0.25 },
+  };
+
+  // 1. Constrained predictive impulse across a 1.2 mm gap emits an impulse with separation > 0
+  // while remaining geometrically separated; once seated and asleep, observation.touches persists while contacts is empty.
+  const railWorld = new Dynamics<"guide" | "car" | "stop">();
+  atTestEnd("the predictive-gap rail solver", () => railWorld.dispose());
+  railWorld.configure(0, resolve([[
+    hold("guide"),
+    rail({ key: "guide", at: point(0.5, 0.5) }, { key: "car", at: point(0.5, 0.5) }, { axis: "x" }),
+    drive("car", { x: 0.015, y: 0 }),
+    solid("car", { friction: 0, restitution: 0 }),
+    solid("stop", { friction: 0, restitution: 0 }),
+  ]]));
+  railWorld.fit(0, {
+    kind: "refit",
+    members: new Map([
+      ["guide", { status: "fitted", sheet: box(0, 0) }],
+      ["car", { status: "fitted", sheet: box(0, 0) }],
+      ["stop", { status: "fitted", sheet: box(49.2, 0) }],
+    ]),
+  });
+  railWorld.push(0, ["car"], makeImpulse(mass * 0.04, 0));
+  const tick1 = railWorld.sample(1000 / 120, "explicit").observation;
+  expect(tick1.contacts.length).toBeGreaterThan(0);
+  expect(tick1.contacts.every(c => c.separation > 0)).toBe(true);
+  expect(tick1.touches).toEqual([]);
+
+  for (let i = 2; i <= 180; i++) railWorld.sample((i * 1000) / 120, "explicit");
+  expect(railWorld.moving).toBe(false);
+  const seatedObs = railWorld.sample((181 * 1000) / 120, "explicit").observation;
+  expect(seatedObs.contacts).toEqual([]);
+  expect(seatedObs.touches).toHaveLength(1);
+  expect([seatedObs.touches[0]!.a.key, seatedObs.touches[0]!.b.key].sort()).toEqual(["car", "stop"]);
+  expect(seatedObs.touches[0]!.separation).toBeLessThanOrEqual(2e-6);
+  expect(seatedObs.touches[0]!.point[0]).toBeCloseTo(0.0492, 3);
+
+  // Separating stop across a 2 mm gap clears geometric touch at that sample.
+  railWorld.fit((181 * 1000) / 120, {
+    kind: "refit",
+    members: new Map([
+      ["guide", { status: "fitted", sheet: box(0, 0) }],
+      ["car", { status: "fitted", sheet: box(0, 0) }],
+      ["stop", { status: "fitted", sheet: box(52, 0) }],
+    ]),
+  });
+  expect(railWorld.sample((181 * 1000) / 120, "explicit").observation.touches).toEqual([]);
+
+  // 2. One elastic strip resting and sleeping on another elastic strip reports geometric touch
+  // even though soft-on-soft produces no manifold witnesses in observation.contacts, and removing solid clears it.
+  const stack = new Dynamics<"top" | "mid" | "shelf">();
+  atTestEnd("the soft-on-soft touch solver", () => stack.dispose());
+  const stackRules = (topSolid: boolean) => resolve([[
+    free("top"),
+    free("mid"),
+    hold("shelf"),
+    material("top", softSheet),
+    material("mid", softSheet),
+    ...(topSolid ? [solid("top", dull)] : []),
+    solid("mid", dull),
+    solid("shelf", dull),
+  ]]);
+  stack.configure(0, stackRules(true));
+  stack.fit(0, {
+    kind: "refit",
+    members: new Map([
+      ["top", { status: "fitted", sheet: box(0, 0, 40, 12) }],
+      ["mid", { status: "fitted", sheet: box(0, 14, 40, 12) }],
+      ["shelf", { status: "fitted", sheet: box(0, 28, 40, 12) }],
+    ]),
+  });
+  for (let i = 1; i <= 240; i++) stack.sample((i * 1000) / 120, "explicit");
+  expect(stack.moving).toBe(false);
+  const stackObs = stack.sample((241 * 1000) / 120, "explicit").observation;
+  expect(stackObs.contacts).toEqual([]);
+  const pairKeys = stackObs.touches.map(t => [t.a.key, t.b.key].sort().join(":")).sort();
+  expect(pairKeys).toEqual(["mid:shelf", "mid:top"]);
+  stack.configure((241 * 1000) / 120, stackRules(false));
+  expect(
+    stack.sample((241 * 1000) / 120, "explicit").observation.touches.map(t => [t.a.key, t.b.key].sort().join(":")),
+  ).toEqual(["mid:shelf"]);
+
+  // 3. A stretched elastic beam asleep beyond its undeformed half-diagonal wakes and reports touch
+  // when a solid anvil is enabled beneath its deformed tip.
+  type Cantilever = "pin" | "beam" | "tip" | "anvil";
+  const cantilever = new Dynamics<Cantilever>();
+  atTestEnd("the deformed cantilever touch solver", () => cantilever.dispose());
+  const cantileverRules = (anvilSolid: boolean) => resolve<Cantilever>([[
+    hold("pin"),
+    free("beam"),
+    drive("tip", { x: 0.03, y: 0.045 }),
+    material("beam", softSheet),
+    weld<Cantilever>({ key: "pin", at: point(0.9, 0.5) }, { key: "beam", at: point(0, 0.5) }),
+    weld<Cantilever>({ key: "beam", at: point(0.98, 0.5) }, { key: "tip", at: point(0.1, 0.5) }),
+    solid("beam", dull),
+    hold("anvil"),
+    ...(anvilSolid ? [solid("anvil", dull)] : []),
+  ]]);
+  cantilever.configure(0, cantileverRules(false));
+  cantilever.fit(0, {
+    kind: "refit",
+    members: new Map([
+      ["pin", { status: "fitted", sheet: box(0, 0, 16, 12) }],
+      ["beam", { status: "fitted", sheet: box(16, 0, 48, 12) }],
+      ["tip", { status: "fitted", sheet: box(64, 0, 16, 12) }],
+      ["anvil", { status: "fitted", sheet: box(52, 16, 20, 16) }],
+    ]),
+  });
+  for (let i = 1; i <= 240; i++) cantilever.sample((i * 1000) / 120, "explicit");
+  expect(cantilever.moving).toBe(false);
+  cantilever.configure((240 * 1000) / 120, cantileverRules(true));
+  expect(cantilever.moving).toBe(true);
+  expect(
+    cantilever
+      .sample((240 * 1000) / 120, "explicit")
+      .observation.touches.some(t => [t.a.key, t.b.key].sort().join(":") === "anvil:beam"),
+  ).toBe(true);
+
+  // 4. Compound non-convex L-notch leaves its open cutout empty (no convex-hull false positive)
+  // and reports touch once the probe rests on the lower shelf.
+  const lShape: Bounds = {
+    originPx: [0, 0],
+    sizePx: [48, 18],
+    triangles: [...rectangle(0, 0, 24, 18), ...rectangle(24, 9, 24, 9)],
+  };
+  const notchWorld = new Dynamics<"notch" | "probe">();
+  atTestEnd("the compound notch touch solver", () => notchWorld.dispose());
+  notchWorld.configure(0, resolve([[solid("notch", dull), solid("probe", dull)]]));
+  notchWorld.fit(0, {
+    kind: "refit",
+    members: new Map([
+      ["notch", { status: "fitted", sheet: lShape }],
+      ["probe", { status: "fitted", sheet: box(30, 1, 6, 6) }],
+    ]),
+  });
+  expect(notchWorld.sample(0, "explicit").observation.touches).toEqual([]);
+  notchWorld.fit(0, {
+    kind: "refit",
+    members: new Map([
+      ["notch", { status: "fitted", sheet: lShape }],
+      ["probe", { status: "fitted", sheet: box(30, 3, 6, 6) }],
+    ]),
+  });
+  const shelfTouches = notchWorld.sample(0, "explicit").observation.touches;
+  expect(shelfTouches).toHaveLength(1);
+  expect(shelfTouches[0]!.point[1]).toBeCloseTo(0.009, 4);
+  expect(shelfTouches[0]!.separation).toBeLessThanOrEqual(2e-6);
+
+  // 5. Filled 2D Elastic interior detects and wakes enclosed rigid pegs and preserves outward
+  // bottom-edge normals both when enclosed near the perimeter and when straddling an internal grid vertex.
+  type SoftInterior = "anchor" | "strip" | "peg" | "nearBottom" | "straddle";
+  const interior = new Dynamics<SoftInterior>();
+  atTestEnd("the soft interior touch solver", () => interior.dispose());
+  const interiorRules = (pegSolid: boolean) => resolve<SoftInterior>([[
+    hold("anchor"),
+    free("strip"),
+    material("strip", softSheet),
+    weld<SoftInterior>({ key: "anchor", at: point(0.95, 0.5) }, { key: "strip", at: point(0, 0.5) }),
+    solid("strip", dull),
+    ...(pegSolid ? [solid("peg", dull), solid("nearBottom", dull), solid("straddle", dull)] : []),
+  ]]);
+  interior.configure(0, interiorRules(false));
+  interior.fit(0, {
+    kind: "refit",
+    members: new Map<SoftInterior, { status: "fitted"; sheet: Bounds }>([
+      ["anchor", { status: "fitted", sheet: box(0, 0, 8, 28) }],
+      ["strip", { status: "fitted", sheet: box(8, 0, 40, 28) }],
+      ["peg", { status: "fitted", sheet: box(25, 11, 6, 6) }],
+      ["nearBottom", { status: "fitted", sheet: box(21, 25.8, 2, 2) }],
+      ["straddle", { status: "fitted", sheet: box(27, 26, 2, 4) }],
+    ]),
+  });
+  // Read outward normal from strip -> probe at t=0 (exact rectangular rest grid).
+  interior.configure(0, interiorRules(true));
+  const atZero = interior.sample(0, "explicit").observation.touches;
+  const normalFromStrip = (peer: SoftInterior) => {
+    const hit = atZero.find(t => (t.a.key === "strip" && t.b.key === peer) || (t.b.key === "strip" && t.a.key === peer))!;
+    expect(hit).toBeDefined();
+    return hit.a.key === "strip" ? hit.normal : ([-hit.normal[0], -hit.normal[1]] as const);
+  };
+  expect(atZero.some(t => [t.a.key, t.b.key].sort().join(":") === "peg:strip")).toBe(true);
+  expect(normalFromStrip("nearBottom")[1]).toBeGreaterThan(0.99);
+  expect(normalFromStrip("straddle")[1]).toBeGreaterThan(0.99);
+
+  // Let strip settle to sleep without solid probes, then enable solid on the deep interior peg and verify wake.
+  interior.configure(0, interiorRules(false));
+  for (let i = 1; i <= 300; i++) interior.sample((i * 1000) / 120, "explicit");
+  expect(interior.moving).toBe(false);
+  const awakePeg = resolve<SoftInterior>([[
+    hold("anchor"),
+    free("strip"),
+    material("strip", softSheet),
+    weld<SoftInterior>({ key: "anchor", at: point(0.95, 0.5) }, { key: "strip", at: point(0, 0.5) }),
+    solid("strip", dull),
+    solid("peg", dull),
+  ]]);
+  // Place peg squarely inside the settled strip's current centre of mass before enabling solid.
+  const settledStrip = interior.sample((300 * 1000) / 120, "explicit").observation.pieces.find(p => p.key === "strip")!;
+  interior.fit((300 * 1000) / 120, {
+    kind: "refit",
+    members: new Map<SoftInterior, { status: "fitted"; sheet: Bounds }>([
+      ["anchor", { status: "fitted", sheet: box(0, 0, 8, 28) }],
+      ["strip", { status: "fitted", sheet: box(8, 0, 40, 28) }],
+      ["peg", { status: "fitted", sheet: box(settledStrip.centre[0] * 1000 - 2, settledStrip.centre[1] * 1000 - 2, 4, 4) }],
+    ]),
+  });
+  expect(interior.moving).toBe(false);
+  interior.configure((300 * 1000) / 120, awakePeg);
+  expect(interior.moving).toBe(true);
+
+  // 6. Teleporting a fixed solid or an instantaneous hold pin onto a sleeping body wakes it immediately.
+  type TeleportKey = "ball" | "floor" | "fixedAnvil" | "fastPin";
+  const teleport = new Dynamics<TeleportKey>();
+  atTestEnd("the teleport wake solver", () => teleport.dispose());
+  teleport.configure(0, resolve<TeleportKey>([[
+    free("ball"),
+    solid("ball", dull),
+    solid("floor", dull),
+    solid("fixedAnvil", dull),
+    hold("fastPin", { speed: 1e6 }),
+    solid("fastPin", dull),
+  ]]));
+  const placeTeleport = (t: number, fixedX: number, pinX: number) =>
+    teleport.fit(t, {
+      kind: "refit",
+      members: new Map<TeleportKey, { status: "fitted"; sheet: Bounds }>([
+        ["ball", { status: "fitted", sheet: box(16, 12, 12, 12) }],
+        ["floor", { status: "fitted", sheet: box(0, 24, 60, 12) }],
+        ["fixedAnvil", { status: "fitted", sheet: box(fixedX, 14, 12, 12) }],
+        ["fastPin", { status: "fitted", sheet: box(pinX, 14, 12, 10) }],
+      ]),
+    });
+  placeTeleport(0, 48, 48);
+  for (let i = 1; i <= 180; i++) teleport.sample((i * 1000) / 120, "explicit");
+  expect(teleport.moving).toBe(false);
+  placeTeleport((180 * 1000) / 120, 16, 48);
+  expect(teleport.moving).toBe(true);
+
+  placeTeleport((180 * 1000) / 120, 48, 48);
+  for (let i = 181; i <= 360; i++) teleport.sample((i * 1000) / 120, "explicit");
+  expect(teleport.moving).toBe(false);
+  placeTeleport((360 * 1000) / 120, 48, 16);
+  expect(teleport.moving).toBe(true);
+
+  // 7. Native Rapier 2D oriented-polyline contacts preserve horizontal/vertical soft-soft normals,
+  // overhanging soft-rigid shelf normals, and exact enclosed exit separation (-6.6 mm).
+  type NativeSoftKey = "strip" | "enclosed6" | "overhang" | "softA" | "softB" | "softC";
+  const nativeSoft = new Dynamics<NativeSoftKey>();
+  atTestEnd("the native soft contact query solver", () => nativeSoft.dispose());
+  nativeSoft.configure(0, resolve<NativeSoftKey>([[
+    free("strip"),
+    material("strip", softSheet),
+    solid("strip", dull),
+    solid("enclosed6", dull),
+    solid("overhang", dull),
+    free("softA"),
+    material("softA", softSheet),
+    solid("softA", dull),
+    free("softB"),
+    material("softB", softSheet),
+    solid("softB", dull),
+    free("softC"),
+    material("softC", softSheet),
+    solid("softC", dull),
+  ]]));
+  nativeSoft.fit(0, {
+    kind: "refit",
+    members: new Map<NativeSoftKey, { status: "fitted"; sheet: Bounds }>([
+      ["strip", { status: "fitted", sheet: box(8, 0, 40, 28) }],
+      ["enclosed6", { status: "fitted", sheet: box(25, 21.9, 6, 6) }],
+      ["overhang", { status: "fitted", sheet: box(7.5, 25, 20, 3.1) }],
+      ["softA", { status: "fitted", sheet: box(100, 0, 40, 12) }],
+      ["softB", { status: "fitted", sheet: box(137, 1, 40, 10) }],
+      ["softC", { status: "fitted", sheet: box(102, 9, 36, 12) }],
+    ]),
+  });
+  const nativeTouches = nativeSoft.sample(0, "explicit").observation.touches;
+  const pairTouch = (x: NativeSoftKey, y: NativeSoftKey) => {
+    const t = nativeTouches.find(c => (c.a.key === x && c.b.key === y) || (c.a.key === y && c.b.key === x))!;
+    expect(t).toBeDefined();
+    return t.a.key === x ? t : { ...t, normal: [-t.normal[0], -t.normal[1]] as const };
+  };
+  const enc6 = pairTouch("strip", "enclosed6");
+  expect(enc6.normal[1]).toBeCloseTo(1, 4);
+  expect(enc6.separation).toBeCloseTo(-0.0066, 4);
+  const ovh = pairTouch("strip", "overhang");
+  expect(ovh.normal[1]).toBeCloseTo(1, 4);
+  const hSoft = pairTouch("softA", "softB");
+  expect(hSoft.normal[0]).toBeCloseTo(1, 4);
+  expect(hSoft.point[0]).toBeCloseTo(0.1385, 4);
+  expect(hSoft.point[1]).toBeCloseTo(0.006, 4);
+  const vSoft = pairTouch("softA", "softC");
+  expect(vSoft.normal[1]).toBeCloseTo(1, 4);
+
+  // 8. Moving and re-sleeping a single solid while sites.size === 1 refreshes its ContactPose
+  // when a second solid returns and strikes it.
+  const singleMove = new Dynamics<"a" | "b">();
+  atTestEnd("the single-site re-sleep witness solver", () => singleMove.dispose());
+  singleMove.configure(0, resolve([[follow("a"), solid("a", elastic), free("b"), solid("b", elastic)]]));
+  singleMove.fit(0, {
+    kind: "refit",
+    members: new Map([
+      ["a", { status: "fitted", sheet: box(0, 0) }],
+      ["b", { status: "fitted", sheet: box(200, 0) }],
+    ]),
+  });
+  singleMove.sample(1000 / 120, "explicit");
+  // Drop b's solid so sites.size === 1, move a to x = 1000 px (1.0 m) and let it settle to sleep.
+  singleMove.configure(1000 / 120, resolve([[follow("a"), solid("a", elastic)]]));
+  singleMove.fit(1000 / 120, {
+    kind: "refit",
+    members: new Map([["a", { status: "fitted", sheet: box(1000, 0) }]]),
+  });
+  for (let i = 2; i <= 240; i++) singleMove.sample((i * 1000) / 120, "explicit");
+  expect(singleMove.moving).toBe(false);
+  const tStrike = (240 * 1000) / 120;
+  singleMove.configure(tStrike, resolve([[follow("a"), solid("a", elastic), free("b"), solid("b", elastic)]]));
+  singleMove.fit(tStrike, {
+    kind: "refit",
+    members: new Map([
+      ["a", { status: "fitted", sheet: box(1000, 0) }],
+      ["b", { status: "fitted", sheet: box(1050, 0) }],
+    ]),
+  });
+  singleMove.push(tStrike, ["b"], makeImpulse(-mass * 2, 0));
+  const strikeObs = singleMove.sample(tStrike + 1000 / 120, "explicit").observation;
+  expect(strikeObs.contacts.length).toBeGreaterThan(0);
+  expect(strikeObs.contacts[0]!.point[0]).toBeCloseTo(1.048, 2);
 });

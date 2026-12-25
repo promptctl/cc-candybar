@@ -1,4 +1,9 @@
-import { MotionError, type Vec } from "./contract.js";
+import {
+  MotionError,
+  type Deformation,
+  type Piece,
+  type Vec,
+} from "./contract.js";
 
 export const pixelsPerMetre = 1000;
 export type Triangle = readonly [Vec, Vec, Vec];
@@ -150,6 +155,25 @@ export interface Cut {
   readonly triangles: readonly Triangle[];
   /** The index in the sheet's triangles each triangle was clipped from. */
   readonly faces: readonly number[];
+}
+
+// [LAW:one-way-deps] Keep sampled piece geometry below both portions and
+// Three.js drawing so neither imports the solver loop.
+export interface Fragment<K> {
+  readonly cut: Cut;
+  readonly pivotPx: Vec;
+  readonly pose: Piece<K>;
+  readonly surface?: {
+    readonly worldPx: readonly Triangle[];
+    readonly original: Cut;
+    readonly deformation: Deformation<K>;
+  };
+}
+
+export interface MaterialSample<K, S extends Bounds> {
+  readonly key: K;
+  readonly sheet: S;
+  readonly fragments: Array<Fragment<K>>;
 }
 
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {

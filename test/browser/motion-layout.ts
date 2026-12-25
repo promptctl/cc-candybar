@@ -1490,6 +1490,192 @@ function solidVane(device: Device) {
   close(intact, loose);
 }
 
+// [LAW:behavior-not-structure] Exercise the combined P07a–P07e systems from one
+// physical cause in both RichJS and React: refit a rail-guided support towing a
+// welded deformable elastic strap and spring-damped load under a live drive,
+// interrupt with a pointer grip while keeping live ink readable and actionable,
+// release across a gap into solid contact, verify sustained resting touches once
+// impulses cease, wake on force retune, and restore mid-motion while preserving
+// subsequent mass transfers, deformations, and contacts.
+async function combinedSystems(device: Device) {
+  const bar = host(600, 120),
+    panel = host(600, 168);
+  panel.className = "release";
+  const strip = row(device, bar);
+  const panelClock = handClock(0);
+  const ui = caller.panel(panel, device, panelClock.clock);
+
+  for (const { name, world, clock, root, render } of [
+    { name: "RichJS", world: strip.world, clock: strip.clock, root: bar, render: strip.draw },
+    { name: "React", world: ui.world, clock: panelClock, root: panel, render: ui.render },
+  ]) {
+    const actions: string[] = [];
+    const force = signal(0.032);
+    const surface = { friction: 0.25, restitution: 0 };
+    const end = (key: string, u = 0.5, v = 0.5) => ({ key, at: point(u, v) });
+    const hasTouch = (pair: string) =>
+      frame(world).touches.some((t) => [t.a.key, t.b.key].sort().join(":") === pair && t.separation <= 2e-6);
+    const removeRules = world.use(
+      api.hold("guide", { speed: 0.3 }),
+      api.rail(end("guide"), end("carrier"), { axis: "x" }),
+      api.rail(end("guide"), end("load"), { axis: "x" }),
+      api.drive("carrier", { x: force, y: 0 }),
+      api.grab("carrier"),
+      api.material("strap", {
+        density: 1,
+        cuts: [],
+        elastic: { depth: 0.005, modulus: 160000, drag: 32, maxStrain: 0.25 },
+      }),
+      api.weld(end("carrier", 0.95, 0.5), end("strap", 0, 0.5)),
+      api.weld(end("strap", 0.98, 0.5), end("load", 0.05, 0.5)),
+      api.spring(end("carrier", 0.8, 0.5), end("load", 0.2, 0.5), {
+        stiffness: 1.8,
+        damping: 0.16,
+        length: 0.06,
+      }),
+      api.damper(end("carrier", 0.5, 0.5), end("load", 0.5, 0.5), { damping: 0.14 }),
+      api.free("load"),
+      api.solid("load", surface),
+      api.initial("stop", { offset: [0.035, 0] }),
+      api.hold("stop", { speed: 0.3 }),
+      api.solid("stop", surface),
+    );
+    const jobs = (carrierLabel: string, stopLabel = "Stop") => [
+      job("guide", "Track", actions),
+      job("carrier", carrierLabel, actions),
+      job("strap", "Flex", actions),
+      job("load", "Payload", actions),
+      job("stop", stopLabel, actions),
+    ];
+    render(jobs("Drive 1"));
+    await nextFrame();
+    await nextFrame();
+    clock.turn(0);
+    check(!hasTouch("load:stop"), name + " reported load:stop touch across the initial 35 mm gap");
+
+    const startX = part(world, "carrier").centre[0];
+    clock.turn(48);
+    const deformed = frame(world).deformations.find((d) => d.key === "strap");
+    check(
+      part(world, "carrier").centre[0] > startX + 0.002 &&
+        frame(world).driveWork > 0 &&
+        Boolean(deformed && deformed.strain > 0 && deformed.energy > 0),
+      name + " did not advance and deform the welded elastic strap under live drive",
+    );
+
+    // Refit carrier width and label under the live drive; verify current ink is
+    // painted and clickable while moving.
+    render(jobs("Driven 2"));
+    await nextFrame();
+    clock.turn(24);
+    const carrierMid = part(world, "carrier").centre;
+    check(
+      pixel(root, carrierMid[0] * 1000, carrierMid[1] * 1000)[3]! > 200,
+      name + " lost painted ink on the refitted driven support",
+    );
+    await click(local(root, carrierMid[0] * 1000, carrierMid[1] * 1000));
+    clock.turn(0);
+    check(actions.at(-1) === "Driven 2", name + " lost live action after refit under drive: " + actions);
+
+    // Interrupt with a pointer grip pulling carrier back against the drive,
+    // then release toward stop and capture a mid-motion checkpoint.
+    const gripStart = part(world, "carrier").centre;
+    const hand = await hold(clock, local(root, gripStart[0] * 1000, gripStart[1] * 1000));
+    await hand.move(-28, 0);
+    clock.turn(24);
+    const pulledX = part(world, "carrier").centre[0];
+    check(pulledX < gripStart[0], name + " grip did not interrupt the driven support");
+    await hand.release();
+    clock.turn(12);
+    const saved = world.checkpoint();
+
+    function advanceWithTransfer() {
+      world.commit(api.transfer("load", { add: { from: "hopper", mass: 0.0006 } }));
+      let struckStop = false;
+      let supplied = 0;
+      for (let step = 0; step < 14; step++) {
+        clock.turn(50);
+        const current = frame(world);
+        for (const ex of current.exchanges)
+          if (ex.key === "load" && ex.incoming?.source === "hopper") supplied += ex.incoming.mass;
+        if (
+          current.contacts.some(
+            (c) => c.normalImpulse > 0 && [c.a.key, c.b.key].sort().join(":") === "load:stop",
+          )
+        )
+          struckStop = true;
+      }
+      return {
+        supplied,
+        struckStop,
+        touchingStop: hasTouch("load:stop"),
+        pieces: JSON.stringify(frame(world).pieces),
+        deformations: JSON.stringify(frame(world).deformations),
+        touches: JSON.stringify(frame(world).touches),
+        simulated: frame(world).simulatedSeconds,
+      };
+    }
+
+    const firstRun = advanceWithTransfer();
+    check(
+      firstRun.struckStop && firstRun.touchingStop && Math.abs(firstRun.supplied - 0.0006) < 1e-9,
+      name + " missed contact, touch, or transfer after grip release " + JSON.stringify(firstRun),
+    );
+
+    // Settle the driven support, welded elastic strap, and load against the stop;
+    // verify sustained resting touch with zero impulse events, idle click, and wake on force retune.
+    for (let i = 0; i < 80 && clock.pending(); i++) clock.turn(80);
+    check(!clock.pending(), name + " combined driven support, elastic strap, and load did not settle to rest");
+    world.retry();
+    clock.turn(0);
+    check(
+      !clock.pending() && frame(world).contacts.length === 0 && hasTouch("load:stop"),
+      name + " lost sustained resting touch after solver impulses ceased",
+    );
+    const resting = part(world, "carrier").centre;
+    await click(local(root, resting[0] * 1000, resting[1] * 1000));
+    check(actions.at(-1) === "Driven 2" && !clock.pending(), name + " resting click failed or woke idle world");
+    force.set(-0.024);
+    check(clock.pending() === 1, name + " retuning drive force did not wake the resting support");
+    clock.turn(36);
+    check(part(world, "carrier").velocity[0] < 0, name + " woken support did not reverse");
+
+    // Update live ink (same geometry) and return force to the saved reading,
+    // then restore mid-motion and verify subsequent transfer, deformation, contact, touch, and live action.
+    const actionsBeforeRestore = actions.length;
+    render(jobs("Driven 3"));
+    await nextFrame();
+    clock.turn(0);
+    force.set(0.032);
+    world.restore(saved);
+    saved.dispose();
+    const replayed = advanceWithTransfer();
+    check(
+      replayed.struckStop &&
+        replayed.touchingStop &&
+        replayed.supplied === firstRun.supplied &&
+        replayed.simulated === firstRun.simulated &&
+        replayed.pieces === firstRun.pieces &&
+        replayed.deformations === firstRun.deformations &&
+        replayed.touches === firstRun.touches,
+      name + " mid-motion restore diverged across subsequent transfer, deformation, and contact",
+    );
+    const restoredCarrier = part(world, "carrier").centre;
+    await click(local(root, restoredCarrier[0] * 1000, restoredCarrier[1] * 1000));
+    clock.turn(0);
+    check(
+      actions.length === actionsBeforeRestore + 1 && actions.at(-1) === "Driven 3",
+      name + " post-restore click replayed history or missed current ink action: " + actions,
+    );
+    removeRules();
+  }
+
+  ui.dispose();
+  strip.world.dispose();
+  panel.remove();
+  bar.remove();
+}
+
 export async function layouts(device: Device) {
   solidVane(device);
   await cutEdge(device);
@@ -1501,6 +1687,7 @@ export async function layouts(device: Device) {
   await failedGripEdit(device);
   await resizeBeforePull(device);
   await packedRow(device);
+  await combinedSystems(device);
   recordedCollision(device);
   await checkpointCollision(device);
   connectionHistory(device);

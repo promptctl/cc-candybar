@@ -16,8 +16,12 @@ import {
   type Ray,
   type WebGLRenderer,
 } from "three";
-import type { MaterialSample } from "./dynamics.js";
-import { faceAt, onFace, type MaterialPoint } from "./geometry.js";
+import {
+  faceAt,
+  onFace,
+  type MaterialPoint,
+  type MaterialSample,
+} from "./geometry.js";
 import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
 import type { Vec } from "./contract.js";
 

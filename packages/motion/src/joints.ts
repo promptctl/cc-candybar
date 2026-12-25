@@ -11,9 +11,10 @@ import {
 import { MotionError, type Vec } from "./contract.js";
 import type { Joint } from "./rules.js";
 
-// Anchor offsets are in the rigid body's own frame, which need not have
-// its origin at the centre of mass.
-interface JointEnd {
+// [LAW:domain-language] Body-local resolved form of a public Anchor<K>;
+// anchor offsets are in the rigid body's own frame, which need not have its
+// origin at the centre of mass.
+export interface JointAnchor {
   readonly body: RigidBody;
   readonly local: Vec;
 }
@@ -39,7 +40,7 @@ function axisOf(axis: "x" | "y"): Vector {
   return axis === "x" ? { x: 1, y: 0 } : { x: 0, y: 1 };
 }
 
-function constraint(joint: Joint, a: JointEnd, b: JointEnd) {
+function constraint(joint: Joint, a: JointAnchor, b: JointAnchor) {
   const from = at(a.local),
     to = at(b.local);
   switch (joint.kind) {
@@ -82,7 +83,7 @@ function constraint(joint: Joint, a: JointEnd, b: JointEnd) {
   }
 }
 
-function sameBodies(joint: ImpulseJoint, a: JointEnd, b: JointEnd) {
+function sameBodies(joint: ImpulseJoint, a: JointAnchor, b: JointAnchor) {
   // [LAW:one-source-of-truth] Removing a static body during fit drops its
   // native joints before connect() reconciles links; isValid() reads Rapier.
   return (
@@ -99,8 +100,8 @@ function sameAnchor(actual: Vector, [x, y]: Vec) {
 function sameAnchors(
   joint: ImpulseJoint,
   kind: Joint["kind"],
-  a: JointEnd,
-  b: JointEnd,
+  a: JointAnchor,
+  b: JointAnchor,
 ) {
   // [LAW:one-source-of-truth] A rigid weld locks the acquired relative pose;
   // its endpoints only select which two bodies are joined.
@@ -184,8 +185,8 @@ export function sameAttachment(
   link: Attachment,
   prior: Joint,
   next: Joint,
-  a: JointEnd,
-  b: JointEnd,
+  a: JointAnchor,
+  b: JointAnchor,
   clamp: Clamp | undefined,
 ) {
   if (clamp) return link.kind === "clamp" && sameClamp(link, clamp);
@@ -236,8 +237,8 @@ export function syncJointAttachment(
   existing: Attachment | undefined,
   prior: Joint | undefined,
   next: Joint,
-  a: JointEnd,
-  b: JointEnd,
+  a: JointAnchor,
+  b: JointAnchor,
 ): Attachment {
   const joint = existing?.kind === "joint" ? existing.joint : undefined;
   if (

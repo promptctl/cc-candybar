@@ -118,6 +118,21 @@ export interface Contact<K> {
   readonly slip: number;
 }
 
+// [LAW:domain-language] [LAW:nothing-unseen] Sustained geometric contact
+// between two solid material portions at the sampled instant, including
+// resting, pinned, sleeping, and deformable-to-deformable pairs that emit no
+// solver impulse.
+export interface SurfaceContact<K> {
+  readonly a: Pick<ContactEndpoint<K>, "key" | "interval">;
+  readonly b: Pick<ContactEndpoint<K>, "key" | "interval">;
+  /** Skin-adjusted midpoint of the closest witnesses in world metres. */
+  readonly point: Vec;
+  /** World unit normal from a to b. */
+  readonly normal: Vec;
+  /** Signed skin-adjusted gap in metres (non-positive on overlap). */
+  readonly separation: number;
+}
+
 /** Quantities transported with matter. Spin is measured about the portion's centre. */
 export interface Transport {
   readonly mass: number;
@@ -167,6 +182,8 @@ export interface Observation<K> {
   readonly pieces: ReadonlyArray<Piece<K>>;
   /** Solved impulses since the previous sample, in simulation order. */
   readonly contacts: ReadonlyArray<Contact<K>>;
+  /** Solid material portions in actual geometric contact at this sample. */
+  readonly touches: ReadonlyArray<SurfaceContact<K>>;
   /** Reshapes and material transfers since the previous sample, in order. */
   readonly exchanges: ReadonlyArray<Exchange<K>>;
   /** Signed work in joules by force drives since the previous sample. */

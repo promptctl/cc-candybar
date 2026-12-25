@@ -9,6 +9,7 @@ export {
   type Deformation,
   type Contact,
   type ContactEndpoint,
+  type SurfaceContact,
   type Exchange,
   type Transport,
   type Frame,

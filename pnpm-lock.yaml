@@ -218,8 +218,8 @@ importers:
   packages/motion:
     dependencies:
       '@dimforge/rapier2d-compat':
-        specifier: npm:@promptctl/rapier2d-compat@0.21.0-promptctl.6
-        version: '@promptctl/rapier2d-compat@0.21.0-promptctl.6'
+        specifier: npm:@promptctl/rapier2d-compat@0.21.0-promptctl.7
+        version: '@promptctl/rapier2d-compat@0.21.0-promptctl.7'
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -1180,8 +1180,8 @@ packages:
     resolution: {integrity: sha512-6BFOlpHbseSsEJ432ikHVZLGg+blLFsSDJMR6+biEJoKshVRw+YR9loW3wu62tCtmHLnPw6jsSo4Kr3g6m6BwA==}
     engines: {node: '>=20.19.0'}
 
-  '@promptctl/rapier2d-compat@0.21.0-promptctl.6':
-    resolution: {integrity: sha512-xChcQZqjxRXmP36uobeYlTKtB8ns3ICJUKGbOyX7jh/YPGBtMFixVvrbmGI9mYMx26mVOlj55/zClXbcU/R61w==}
+  '@promptctl/rapier2d-compat@0.21.0-promptctl.7':
+    resolution: {integrity: sha512-bznIpNAaMZFNKTjdmKJS469fPC+cEXkU8eXup8WWrXm2w2lVNykpjE7PMMvh7AXAQd5TVTELJfhq2sc8ccysGg==}
 
   '@promptctl/rich-js@0.37.0':
     resolution: {integrity: sha512-aSzoiOf3prPr/aj1Ni4TmbvSCOaywhBVUiqlS0zDYexVkt6Q0p2k/lDcG9YCwPVd9FUMHfYZpvPhaundsF+Dzw==}
@@ -4817,7 +4817,7 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rapier2d-compat@0.21.0-promptctl.6': {}
+  '@promptctl/rapier2d-compat@0.21.0-promptctl.7': {}
 
   '@promptctl/rich-js@0.37.0(@promptctl/go-template-js@0.17.0)(mobx@7.0.6)':
     dependencies:
