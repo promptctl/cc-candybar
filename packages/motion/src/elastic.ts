@@ -1,15 +1,12 @@
 import type { RigidBody, SoftBody, World } from "@dimforge/rapier2d-compat";
-import {
-  MotionError,
-  type Deformation,
-  type Piece,
-  type Vec,
-} from "./contract.js";
+import { type Deformation, type Piece, type Vec } from "./contract.js";
 import type { Fragment, Tie } from "./dynamics.js";
 import { contains, pixelsPerMetre, type Bounds, type Cut } from "./geometry.js";
 import { Grips, type SavedGrip } from "./grip.js";
+import { wakeJoined } from "./joints.js";
 import { admitStrip, checkStrip, Lattice, stiffness } from "./lattice.js";
-import type { Drive } from "./rules.js";
+import { driveStep } from "./matter.js";
+import type { ElasticDrive } from "./rules.js";
 import type { SavedSolid, Solid, Solids } from "./solids.js";
 import type { Elasticity, Impulse, Surface } from "./values.js";
 
@@ -19,13 +16,6 @@ export interface SavedElastic {
   readonly shape: Cut;
   readonly solid: SavedSolid | undefined;
   readonly grips: readonly SavedGrip[] | undefined;
-}
-
-export function checkDrive(drive: Drive | undefined) {
-  if (drive?.kind === "hold" || drive?.kind === "follow")
-    throw new MotionError(
-      "Move an elastic support by welding it to a driven control",
-    );
 }
 
 // [LAW:decomposition] A whole strip is one piece of material. Its mass,
@@ -53,7 +43,6 @@ export class Elastic {
       | {
           shape: Cut;
           offset: Vec | undefined;
-          drive: Drive | undefined;
           density: number;
         },
   ) {
@@ -63,7 +52,6 @@ export class Elastic {
     if (saved) {
       this.soft = solver.getSoftBody(initial.soft);
     } else {
-      checkDrive(initial.drive);
       checkStrip(initial.shape);
       this.soft = admitStrip(
         solver,
@@ -159,22 +147,26 @@ export class Elastic {
     this.solver.wakeUpSoftBody(this.soft, true);
   }
 
-  driveWith() {
+  // [LAW:one-source-of-truth] Rapier 0.21 adds the given force to each
+  // particle and retains it across steps and snapshot restores.
+  driveWith(drive: ElasticDrive, wake = true) {
     this.soft.resetForces(false);
-    this.wake();
+    if (drive.kind === "drive") {
+      const count = this.soft.numParticles();
+      this.soft.addForce({ x: drive.x / count, y: drive.y / count }, false);
+    }
+    if (wake) wakeJoined(this, this.solid);
   }
 
-  drive({ x, y }: Extract<Drive, { kind: "drive" }>) {
-    this.soft.resetForces(false);
-    // [LAW:one-source-of-truth] Rapier 0.21 adds the given force to
-    // each particle. A drive supplies one total force to the strip.
+  // [LAW:one-source-of-truth] Derive the float32-quantized total force Rapier
+  // integrates on the particles directly from the portion's mass-scaled drive.
+  drive({ x, y }: { readonly x: number; readonly y: number }) {
     const count = this.soft.numParticles();
-    this.soft.addForce({ x: x / count, y: y / count }, false);
-    const start = this.soft.centerOfMass();
-    return () => {
-      const end = this.soft.centerOfMass();
-      return x * (end.x - start.x) + y * (end.y - start.y);
-    };
+    return driveStep(
+      { x: Math.fround(x / count) * count, y: Math.fround(y / count) * count },
+      () => this.soft.centerOfMass(),
+      () => this.wake(),
+    );
   }
 
   push([x, y]: Impulse) {

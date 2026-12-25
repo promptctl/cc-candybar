@@ -922,3 +922,128 @@ test("a diagonal drive does work along the rail, a pin holds the current pose, a
   expect(w.sample(3300).pieces[1]!.centre[0]).toBeCloseTo(caught.centre[0], 6);
   expect(w.solver.moving).toBe(false);
 });
+
+// [LAW:behavior-not-structure] Assert observable solver continuation, work and velocity across restore, redistribution and retirement.
+test("a retained drive survives restore, redistribution, retirement and reclaim alongside a spring and gravity", () => {
+  const w = rig<Hanger>();
+  const fx = signal(0.0008);
+  w.rules.use(
+    hold("hook"),
+    material("tag", { density: 1, cuts: [0.25] }),
+    drive("tag", { x: fx, y: 0 }),
+    spring({ key: "hook", at: point(0.5, 0.5) }, { key: "tag", at: point(0.5, 0.5) }, { stiffness: 1.5, damping: 0.04, length: 0.03 }),
+  );
+  w.fit({ hook: box(0, 0, 20, 20), tag: box(0, 40, 20, 20) });
+  const at50 = w.sample(50);
+  const restored = w.solver.capture(50).open(50);
+  atTestEnd("retained rigid drive restore", () => restored.dispose());
+
+  const at100 = w.sample(100);
+  expect(restored.sample(100, "explicit").observation).toEqual(at100);
+  // Left piece [0, 0.25) has no spring and accelerates at F/M = 2 m/s² horizontally and g vertically;
+  // right piece [0.25, 1) receives both its 75% drive share and the spring's pull toward `hook`.
+  expect(at100.pieces[1]!.velocity[0]).toBeCloseTo(0.2, 5);
+  expect(at100.pieces[1]!.velocity[1]).toBeCloseTo(0.981, 2);
+  expect(at100.pieces[2]!.velocity[0]).toBeGreaterThan(0.05);
+  expect(at100.pieces[2]!.velocity[0]).toBeLessThan(0.15);
+  expect(at100.pieces[2]!.velocity[1]).toBeLessThan(0.6);
+
+  // Double total mass from 0.4 g to 0.8 g with stationary incoming matter and resize layout.
+  w.solver.transfer(
+    100,
+    "tag",
+    { add: { from: "hopper", mass: 0.0004, velocity: [0, 0], spin: 0 } },
+    Symbol("transfer"),
+  );
+  w.at(100);
+  w.fit({ hook: box(0, 0, 20, 20), tag: box(0, 40, 40, 20) });
+  const postTransfer = w.sample(100);
+  expect(postTransfer.pieces[1]!.velocity[0]).toBeCloseTo(0.1, 5);
+
+  // Change drive mid-tick at 112 ms (not on an 8.333 ms boundary) to 1.6 mN (still 2 m/s² on 0.8 g).
+  w.at(112);
+  fx.set(0.0016);
+  const at112 = w.sample(112);
+  const com100 = postTransfer.pieces[1]!.centre[0] * 0.25 + postTransfer.pieces[2]!.centre[0] * 0.75;
+  const com112 = at112.pieces[1]!.centre[0] * 0.25 + at112.pieces[2]!.centre[0] * 0.75;
+  expect(at112.driveWork).toBeCloseTo(0.0008 * (com112 - com100), 9);
+
+  const at162 = w.sample(162);
+  const com162 = at162.pieces[1]!.centre[0] * 0.25 + at162.pieces[2]!.centre[0] * 0.75;
+  expect(at162.pieces[1]!.velocity[0] - at112.pieces[1]!.velocity[0]).toBeCloseTo(
+    2 * (at162.simulatedSeconds - at112.simulatedSeconds),
+    6,
+  );
+  expect(at162.driveWork).toBeCloseTo(0.0016 * (com162 - com112), 8);
+
+  // Retire tag briefly: coasts with zero driveWork, then resumes drive upon reclaim.
+  w.at(162);
+  w.fit({ hook: box(0, 0, 20, 20) });
+  expect(w.sample(162).driveWork).toBeGreaterThan(0);
+  const coasting = w.sample(200);
+  expect(coasting.driveWork).toBe(0);
+  w.at(200);
+  w.fit({ hook: box(0, 0, 20, 20), tag: box(0, 40, 40, 20) });
+  const at200 = w.sample(200);
+  const com200 = at200.pieces[1]!.centre[0] * 0.25 + at200.pieces[2]!.centre[0] * 0.75;
+  const reclaimed = w.sample(250);
+  const com250 = reclaimed.pieces[1]!.centre[0] * 0.25 + reclaimed.pieces[2]!.centre[0] * 0.75;
+  expect(reclaimed.pieces[1]!.velocity[0] - at200.pieces[1]!.velocity[0]).toBeCloseTo(
+    2 * (reclaimed.simulatedSeconds - at200.simulatedSeconds),
+    6,
+  );
+  expect(reclaimed.driveWork).toBeCloseTo(0.0016 * (com250 - com200), 8);
+});
+
+// [LAW:behavior-not-structure] Verify accepted contact-shortened work, blocked rest alongside moving neighbors, and zero residual follow load.
+test("contact-shortened steps record accepted work, a blocked motor rests while neighbors move, and settled follow clears residual load", () => {
+  const w = rig<"guide" | "motor" | "stop" | "flyer" | "badge">();
+  const face = { friction: 0, restitution: 0 };
+  w.rules.use(
+    rail(middle("guide"), middle("motor"), { axis: "x" }),
+    drive("motor", { x: 0.04, y: 0 }),
+    hold("stop"),
+    solid("motor", face),
+    solid("stop", face),
+    follow("badge"),
+    initial("badge", { offset: [0.015, -0.01] }),
+  );
+  w.fit({
+    guide: box(-30, 0, 20, 20),
+    motor: box(0, 0, 20, 20),
+    stop: box(23, 0, 20, 20),
+    badge: box(0, 60, 24, 16),
+  });
+  // Rotate badge initially via off-centre kick so follow applies both force and torque before settling.
+  w.solver.kick(0, "badge", point(0.9, 0.1), impulse(0, 0.00005));
+  const startMotor = w.sample(0).pieces.find(p => p.key === "motor")!;
+
+  // Motor crosses the 3 mm gap mid-tick and stops against `stop`; work equals F * accepted Δx.
+  const impact = w.sample(25);
+  const stoppedMotor = impact.pieces.find(p => p.key === "motor")!;
+  expect(impact.driveWork).toBeCloseTo(0.04 * (stoppedMotor.centre[0] - startMotor.centre[0]), 8);
+
+  // Let both the blocked motor and the displaced follow badge settle completely.
+  w.sample(3000);
+  expect(w.solver.moving).toBe(false);
+
+  // Admit an independent free flyer: blocked motor stays at rest with zero driveWork while flyer falls.
+  w.rules.use(free("flyer"));
+  w.fit({
+    guide: box(-30, 0, 20, 20),
+    motor: box(0, 0, 20, 20),
+    stop: box(23, 0, 20, 20),
+    badge: box(0, 60, 24, 16),
+    flyer: box(120, 0, 20, 20),
+  });
+  const whileFlyerMoves = w.sample(3100);
+  expect(whileFlyerMoves.driveWork).toBe(0);
+  expect(whileFlyerMoves.pieces.find(p => p.key === "flyer")!.velocity[1]).toBeGreaterThan(0.5);
+
+  // Central horizontal push on the settled follow badge has no stale vertical force or torque from before settle().
+  w.solver.push(3100, ["badge"], impulse(0.000384, 0));
+  const nudged = w.sample(3108).pieces.find(p => p.key === "badge")!;
+  expect(nudged.velocity[0]).toBeGreaterThan(0.5);
+  expect(Math.abs(nudged.velocity[1])).toBeLessThan(1e-6);
+  expect(Math.abs(nudged.spin)).toBeLessThan(1e-5);
+});

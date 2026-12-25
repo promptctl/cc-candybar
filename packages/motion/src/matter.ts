@@ -100,3 +100,34 @@ export function redistribute(
   };
   return { velocity, spin, balance };
 }
+
+// Subpixel creep above 20 um/s (0.02 CSS px/s) is genuine motion below Rapier's
+// 32 mm/s sleep threshold; smaller post-solve drift or <= 4 float32 coordinate
+// ULPs is solver constraint jitter.
+const creepSpeed = 2e-5;
+const f32Jitter = 4 * 2 ** -23;
+
+// [LAW:one-source-of-truth] Measure work over accepted CoM travel and gate
+// sub-threshold wake on active force axes above 2D float32 coordinate jitter.
+export function driveStep(
+  force: { readonly x: number; readonly y: number },
+  centre: () => { readonly x: number; readonly y: number },
+  wake: () => void,
+) {
+  if (force.x === 0 && force.y === 0) return undefined;
+  const start = centre();
+  const jitter =
+    f32Jitter * Math.max(1e-3, Math.abs(start.x), Math.abs(start.y));
+  return (elapsed: number) => {
+    const end = centre();
+    const floor = Math.max(creepSpeed * elapsed, jitter);
+    const dx = end.x - start.x,
+      dy = end.y - start.y;
+    if (
+      (force.x !== 0 && Math.abs(dx) > floor) ||
+      (force.y !== 0 && Math.abs(dy) > floor)
+    )
+      wake();
+    return force.x * dx + force.y * dy;
+  };
+}

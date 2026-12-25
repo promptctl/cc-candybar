@@ -31,18 +31,14 @@ import {
   type Retired,
   type Triangle,
 } from "./geometry.js";
-import {
-  Elastic,
-  checkDrive,
-  dragPower,
-  type SavedElastic,
-} from "./elastic.js";
+import { Elastic, dragPower, type SavedElastic } from "./elastic.js";
 import { section } from "./lattice.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
-import { constraint, dampingPower } from "./joints.js";
-import { redistribute } from "./matter.js";
+import { constraint, dampingPower, wakeJoined } from "./joints.js";
+import { driveStep, redistribute } from "./matter.js";
 import {
   RuleConflict,
+  elasticDrive,
   sameMaterial,
   sameSettings,
   sameSurface,
@@ -120,6 +116,27 @@ interface Pin {
 }
 
 const still: Vector = { x: 0, y: 0 };
+// [LAW:domain-language] Removing a drive from mobile material or retiring it
+// from layout releases it under gravity, distinct from an unclaimed static fit.
+const unconstrained: Drive = { kind: "free" };
+
+function effectiveDrive(drive: Drive | undefined, mobile: boolean) {
+  return drive ?? (mobile ? unconstrained : undefined);
+}
+
+function sameDrive(a: Drive | undefined, b: Drive | undefined) {
+  if (a?.kind !== b?.kind) return false;
+  return a?.kind === "drive" && b?.kind === "drive"
+    ? a.x === b.x && a.y === b.y
+    : true;
+}
+
+function initialBody(drive: Drive | undefined) {
+  if (!drive) return RigidBodyDesc.fixed();
+  return drive.kind === "hold"
+    ? RigidBodyDesc.kinematicVelocityBased()
+    : RigidBodyDesc.dynamic();
+}
 
 /** The displacement a pin has still to travel at this instant. */
 function ahead({ travel }: Pin, now: number): Vector {
@@ -178,7 +195,7 @@ class Rigid {
       | {
           shape: Cut;
           offset: Vec | undefined;
-          drive: Drive | undefined;
+          body: RigidBodyDesc;
           density: MaterialProperties["density"];
         },
   ) {
@@ -186,9 +203,7 @@ class Rigid {
     this.body =
       "handle" in initial
         ? solver.getRigidBody(initial.handle)
-        : solver.createRigidBody(
-            initial.drive ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed(),
-          );
+        : solver.createRigidBody(initial.body);
     this.grips = new Grips(
       solver,
       () => this.body,
@@ -204,7 +219,7 @@ class Rigid {
       this.target(bounds);
       return;
     }
-    const { shape, drive } = initial;
+    const { shape } = initial;
     try {
       this.geometry(bounds, shape);
       this.mass = this.fitMass(bounds, initial);
@@ -213,8 +228,6 @@ class Rigid {
       const [dx, dy] = initial.offset ?? [0, 0];
       if (dx || dy)
         this.moveCentre({ x: this.goal.x + dx, y: this.goal.y + dy });
-      if (drive) this.driveWith(drive);
-      if (drive?.kind === "follow" && !dx && !dy) this.body.sleep();
     } catch (error) {
       this.retire();
       throw error;
@@ -310,7 +323,10 @@ class Rigid {
     );
   }
 
+  // [LAW:one-source-of-truth] Rapier retains applied forces and torques
+  // across sleep, so clear any residual follow load when seating at goal.
   private seat() {
+    this.clearLoad();
     this.body.setRotation(0, false);
     this.moveCentre(this.goal);
     this.body.sleep();
@@ -424,7 +440,7 @@ class Rigid {
       this.seat();
       // [LAW:one-source-of-truth] Moving a fixed anchor changes the load of
       // every connection on it, though the joint and its points are reused.
-      this.wakeJoined();
+      wakeJoined(this);
     }
   }
 
@@ -449,7 +465,8 @@ class Rigid {
     const travel = { departs: now, arrives, remaining, speed };
     this.pin = { goal: to, travel };
     this.body.setLinvel(prescribed(travel), false);
-    this.wakeJoined();
+    this.body.wakeUp();
+    wakeJoined(this, this.solid);
   }
 
   /** The instant on the physical timeline when the current trip ends. */
@@ -471,10 +488,12 @@ class Rigid {
 
   // [LAW:domain-language] The damping belongs to the drive. A released
   // body keeps its linear and angular momentum, even while still bound.
-  driveWith(drive: Drive | undefined) {
+  // [LAW:one-source-of-truth] Rapier retains continuous forces across steps
+  // and snapshot restores; write or clear them only when the load changes.
+  driveWith(drive: Drive, wake = true) {
     const { body } = this;
-    const enabled = drive?.kind === "follow";
-    if (drive?.kind === "hold") {
+    const enabled = drive.kind === "follow";
+    if (drive.kind === "hold") {
       this.grips.clear();
       const { x, y } = body.translation();
       this.pin = { goal: { x, y }, travel: undefined };
@@ -494,7 +513,9 @@ class Rigid {
     // Rapier retains applied forces across steps. A removed drive has no
     // next visit in which to withdraw its load.
     this.clearLoad();
-    this.wakeJoined();
+    if (drive.kind === "drive")
+      body.addForce({ x: drive.x, y: drive.y }, false);
+    if (wake) wakeJoined(this, this.solid);
   }
 
   /** A joint bears this body, so it may rest wherever its loads balance. */
@@ -506,13 +527,6 @@ class Rigid {
   // only needs an awake endpoint to schedule that first step.
   wake() {
     if (this.dynamic) this.body.wakeUp();
-  }
-
-  // This body's own motion changed: a pin departed, a fixed anchor moved or
-  // a drive changed. That changes the load of every connection on it.
-  private wakeJoined() {
-    this.body.wakeUp();
-    for (const link of this.links) link.other(this).wake();
   }
 
   push([x, y]: Impulse, totalMass: number) {
@@ -564,23 +578,15 @@ class Rigid {
     this.body.resetTorques(false);
   }
 
-  // [LAW:one-source-of-truth] Measure work over the displacement Rapier
-  // actually accepted, including a step shortened by contact.
-  drive({ x, y }: Extract<Drive, { kind: "drive" }>, total: number) {
-    this.clearLoad();
-    const body = this.body;
-    const share = this.mass / total;
-    const force = { x: x * share, y: y * share };
-    body.addForce(force, false);
-    const start = body.worldCom();
-    return () => {
-      const end = body.worldCom();
-      const work = force.x * (end.x - start.x) + force.y * (end.y - start.y);
-      // A small drive can be doing work below Rapier's sleep speed. A
-      // blocked drive still applies force, but does no work and can rest.
-      if (work !== 0) body.wakeUp();
-      return work;
-    };
+  // [LAW:one-source-of-truth] Read the retained force Rapier actually
+  // integrates and measure work over the accepted displacement, including
+  // a step shortened by contact.
+  drive() {
+    return driveStep(
+      this.body.userForce(),
+      () => this.body.worldCom(),
+      () => this.wake(),
+    );
   }
 
   follow() {
@@ -992,8 +998,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         );
       }
       const part = entry.portions[0];
+      const nextDrive = next.drives.get(key);
       if (part instanceof Elastic) {
-        checkDrive(next.drives.get(key));
+        if (nextDrive) elasticDrive(key, nextDrive);
         if (
           proposal?.elastic &&
           proposal.elastic.modulus !== entry.properties.elastic?.modulus
@@ -1006,16 +1013,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         }
       }
       if (entry.status === "retiring") continue;
-      const drive = next.drives.get(key),
-        old = this.claims.drives.get(key);
-      if (
-        drive?.kind !== old?.kind ||
-        (drive?.kind === "drive" &&
-          old?.kind === "drive" &&
-          (drive.x !== old.x || drive.y !== old.y))
-      ) {
+      const mobile = entry.portions.some((p) => p.mobile);
+      const drive = effectiveDrive(nextDrive, mobile),
+        old = effectiveDrive(this.claims.drives.get(key), mobile);
+      if (!sameDrive(drive, old)) {
         driveChanged = true;
-        changed.push(() => entry.portions.forEach((p) => p.driveWith(drive)));
+        changed.push(() => this.applyDrive(key, entry.portions, drive!));
       } else if (
         drive?.kind === "hold" &&
         old?.kind === "hold" &&
@@ -1289,6 +1292,29 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return next;
   }
 
+  // [LAW:single-enforcer] One boundary distributes a control's drive across
+  // its portions by mass whenever a load is admitted, changed, retired or reclaimed.
+  private applyDrive(
+    key: K,
+    portions: readonly Portion[],
+    drive: Drive,
+    wake = true,
+  ) {
+    const total = drive.kind === "drive" ? totalMass(portions) : 0;
+    for (const p of portions) {
+      const scaled: Drive =
+        drive.kind === "drive"
+          ? {
+              kind: "drive",
+              x: (drive.x * p.mass) / total,
+              y: (drive.y * p.mass) / total,
+            }
+          : drive;
+      if (p instanceof Elastic) p.driveWith(elasticDrive(key, scaled), wake);
+      else p.driveWith(scaled, wake);
+    }
+  }
+
   // [LAW:single-enforcer] Only current claims on attached portions supply
   // a drive or seat a body. A released body remains in the same solver.
   private driven(visit: (portions: readonly Portion[], drive: Drive) => void) {
@@ -1336,13 +1362,22 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     let time = start / unitsPerSecond;
     let splits = 0;
     while (remaining > tickPrecision) {
-      const work: Array<() => number> = [];
+      const work: Array<(elapsed: number) => number> = [];
       this.driven((portions, drive) => {
         if (drive.kind === "follow")
           for (const body of portions) if (body instanceof Rigid) body.follow();
         if (drive.kind === "drive") {
-          const mass = totalMass(portions);
-          for (const body of portions) work.push(body.drive(drive, mass));
+          const total = totalMass(portions);
+          for (const body of portions) {
+            const sample =
+              body instanceof Elastic
+                ? body.drive({
+                    x: (drive.x * body.mass) / total,
+                    y: (drive.y * body.mass) / total,
+                  })
+                : body.drive();
+            if (sample) work.push(sample);
+          }
         }
       });
       const before = this.dampingPower();
@@ -1351,7 +1386,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         remaining,
         splits++ < maxImpactSplits,
       );
-      for (const cost of work) this.driveWork += cost();
+      for (const cost of work) this.driveWork += cost(elapsed);
       this.dampingLoss += ((before + this.dampingPower()) * elapsed) / 2;
       time += elapsed;
       remaining -= elapsed;
@@ -1397,27 +1432,27 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private install(key: K, material: Material<S>, saved?: SavedPortion[]) {
-    const { cuts, density } = material.properties;
+    const { cuts, density, elastic } = material.properties;
+    const drive = this.claims.drives.get(key);
+    const offset = this.claims.offsets.get(key);
+    if (!saved && elastic && drive) elasticDrive(key, drive);
     const initial =
       saved ??
       cut(material.sheet, cuts).map((shape) => ({
         shape,
         density,
-        offset: this.claims.offsets.get(key),
-        drive: this.claims.drives.get(key),
+        offset,
+        body: initialBody(drive),
         solid: this.claims.solids.get(key),
       }));
     for (const part of initial) {
       let portion: Portion;
-      if (
-        "soft" in part ||
-        (!("handle" in part) && material.properties.elastic)
-      ) {
+      if ("soft" in part || (!("handle" in part) && elastic)) {
         portion = new Elastic(
           this.solver,
           this.origin,
           material.sheet,
-          material.properties.elastic!,
+          elastic!,
           part,
         );
       } else {
@@ -1425,6 +1460,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       material.portions.push(portion);
       portion.expose(this.solids, key, part.solid);
+    }
+    // [LAW:one-source-of-truth] Restored snapshots already carry Rapier's
+    // retained forces and sleep states; apply initial drives only on admission.
+    if (!saved && drive) {
+      const displaced = Boolean(offset?.[0] || offset?.[1]);
+      this.applyDrive(
+        key,
+        material.portions,
+        drive,
+        drive.kind !== "follow" || displaced,
+      );
     }
   }
 
@@ -1506,12 +1552,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         from: prior.status,
         expires: this.processed + reclaim,
       });
-      changes.push(() =>
-        portions.forEach((p) => {
-          p.expose(this.solids, key);
-          p.driveWith(undefined);
-        }),
+      // [LAW:one-source-of-truth] Withdrawing layout membership releases any
+      // active non-free drive so coasting material moves freely without
+      // spuriously waking already-free or un-driven assemblies.
+      const hadActiveDrive = !sameDrive(
+        effectiveDrive(this.claims.drives.get(key), true),
+        unconstrained,
       );
+      changes.push(() => {
+        for (const p of portions) p.expose(this.solids, key);
+        if (hadActiveDrive) this.applyDrive(key, portions, unconstrained);
+      });
     }
     for (const [key, member] of fit.members) {
       const prior = this.entries.get(key);
@@ -1547,8 +1598,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       changes.push(() => {
         const shapes = delta === "shape" && cut(sheet, prior.properties.cuts);
         const drive = this.claims.drives.get(key);
+        // [LAW:one-source-of-truth] Retiring already left material in the free
+        // state; reinstall only when a non-free drive claims the reclaimed key.
+        if (prior.status === "retiring" && drive && drive.kind !== "free")
+          this.applyDrive(key, portions, drive);
         for (const [i, p] of portions.entries()) {
-          if (prior.status === "retiring") p.driveWith(drive);
           if (p instanceof Elastic) {
             if (shapes) p.refit(shapes[i]!);
           } else if (shapes)
@@ -1615,6 +1669,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const remaining = removed === "all" ? 0 : total - removed;
     const mass = remaining + (flow.add?.mass ?? 0);
     this.change(now);
+    // [LAW:one-source-of-truth] Proportional transfer leaves each portion's
+    // mass share invariant, and fitMass preserves Rapier's retained userForce.
     for (const p of portions) {
       const share = p.mass / total;
       this.exchange(key, p, sheet, { flow, share, mass: mass * share });

@@ -1,7 +1,7 @@
 import { contactStress } from "../../packages/motion/src/contacts";
 import { signal, type Observation } from "../../packages/motion/src/contract";
 import { ready } from "../../packages/motion/src/ready";
-import { drive, free, grab, hold, material, solid, weld } from "../../packages/motion/src/rules";
+import { drive, follow, free, grab, hold, material, solid, weld } from "../../packages/motion/src/rules";
 import { impulse, point } from "../../packages/motion/src/values";
 import { box, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -222,4 +222,133 @@ it("updating and re-enabling solid on a paired elastic strip steps without error
   const after = w.sample(800);
   expect(tip(after).centre[1]).toBeLessThan(0.03);
   expect(w.faults).toHaveLength(0);
+});
+
+// [LAW:behavior-not-structure] Verify observable elastic motion, work, sleep/wake, retirement/reclaim and drive removal without spying on Rapier calls.
+it("an elastic strip retains its continuous drive across restore, mid-tick retuning, blocked sleep, retirement and removal", () => {
+  const w = rig<string>();
+  const fx = signal(0.012);
+  const weight = -9.81 * 0.12 * 0.016;
+  w.rules.use(
+    material("strip", { density: 1, cuts: [], elastic: { ...rubber, modulus: 400000 } }),
+    solid("strip", face),
+    hold("stop"),
+  );
+  let driven = w.rules.use(drive("strip", { x: fx, y: weight }));
+  let stopSolid = w.rules.use(solid("stop", face));
+  w.fit({ strip: box(0, 0, 120, 16), stop: box(160, -24, 20, 64) });
+
+  const at40 = w.sample(40);
+  const restored = w.solver.capture(40).open(40);
+  atTestEnd("retained elastic drive restore", () => restored.dispose());
+
+  const at80 = w.sample(80);
+  expect(restored.sample(80, "explicit").observation).toEqual(at80);
+  expect(at80.driveWork).toBeGreaterThan(0);
+
+  // Mid-tick reading change at 92 ms takes effect at that instant alongside a direct impulse.
+  w.at(92);
+  fx.set(0.024);
+  const at92 = w.sample(92);
+  w.solver.push(92, ["strip"], impulse(0.0002, 0));
+  const at120 = w.sample(120);
+  const strip92 = at92.pieces.find(p => p.key === "strip")!;
+  const strip120 = at120.pieces.find(p => p.key === "strip")!;
+  expect(at120.driveWork).toBeCloseTo(
+    0.024 * (strip120.centre[0] - strip92.centre[0]) + weight * (strip120.centre[1] - strip92.centre[1]),
+    6,
+  );
+
+  // Blocked against `stop`, the driven strip settles to sleep with zero subsequent work, then resumes when `stop` withdraws.
+  w.sample(2800);
+  expect(w.solver.moving).toBe(false);
+  expect(w.sample(3000).driveWork).toBe(0);
+
+  w.at(3000);
+  stopSolid();
+  const resumed = w.sample(3100);
+  const afterWake = resumed.pieces.find(p => p.key === "strip")!;
+  expect(afterWake.velocity[0]).toBeGreaterThan(0.3);
+  expect(resumed.driveWork).toBeGreaterThan(0);
+
+  // Retiring clears retained particle forces; reclaiming restores the active drive; removing the drive stops work and horizontal acceleration.
+  w.at(3100);
+  w.fit({ stop: box(160, -24, 20, 64) });
+  w.sample(3100);
+  expect(w.sample(3140).driveWork).toBe(0);
+  w.at(3140);
+  w.fit({ strip: box(0, 0, 120, 16), stop: box(160, -24, 20, 64) });
+  expect(w.sample(3180).driveWork).toBeGreaterThan(0);
+
+  w.at(3180);
+  fx.set(0);
+  driven();
+  w.sample(3180);
+  const removed = w.sample(3220);
+  expect(removed.driveWork).toBe(0);
+  const coast1 = removed.pieces.find(p => p.key === "strip")!;
+  const coast2 = w.sample(3260).pieces.find(p => p.key === "strip")!;
+  expect(Math.abs(coast2.velocity[0])).toBeLessThan(Math.abs(coast1.velocity[0]));
+});
+
+it("an unblocked elastic strip under sub-threshold creep or reversal stays awake while clamped driven assemblies still sleep", () => {
+  const creep = rig<string>();
+  const m = 0.12 * 0.016;
+  creep.rules.use(
+    material("strip", { density: 1, cuts: [], elastic: rubber }),
+    drive("strip", { x: m * rubber.drag * 0.00004, y: -Math.fround(9.81) * m }),
+  );
+  creep.fit({ strip: box(0, 0, 120, 16) });
+  const at500 = creep.sample(500).pieces[0]!.centre[0];
+  const at1500 = creep.sample(1500);
+  expect(creep.solver.moving).toBe(true);
+  expect(at1500.pieces[0]!.centre[0]).toBeGreaterThan(at500 + 0.00003);
+  expect(at1500.driveWork).toBeGreaterThan(0);
+
+  // Opposing drive decelerates rightward impulse through v = 0 without freezing mid-air, then reverses leftward.
+  const rev = rig<string>();
+  rev.rules.use(
+    material("strip", { density: 1, cuts: [], elastic: { ...rubber, drag: 0.1 } }),
+    drive("strip", { x: -m * 0.002, y: -Math.fround(9.81) * m }),
+  );
+  rev.fit({ strip: box(0, 0, 120, 16) });
+  rev.solver.push(0, ["strip"], impulse(m * 0.006, 0));
+  expect(rev.sample(1000).pieces[0]!.velocity[0]).toBeGreaterThan(0);
+  expect(rev.solver.moving).toBe(true);
+  expect(rev.sample(4500).pieces[0]!.velocity[0]).toBeLessThan(-0.0005);
+
+  // Both a clamped driven elastic strip (even at far screen coordinates) and a driven rigid load welded to a clamped strip settle to sleep.
+  const clamped = rig<string>();
+  clamped.rules.use(
+    hold("base"),
+    material("strip", { density: 1, cuts: [], elastic: rubber }),
+    weld(end("base"), end("strip", 0)),
+  );
+  const stopDrive = clamped.rules.use(drive("strip", { x: 0.004, y: 0.012 }));
+  expect(() => clamped.rules.use(material("bad", { density: 1, cuts: [], elastic: rubber }), follow("bad"))).toThrow(
+    /welding it to a driven control/,
+  );
+  clamped.fit({ base: box(2190, 995, 10, 10), strip: box(2200, 992, 120, 16) });
+  clamped.sample(2500);
+  expect(clamped.solver.moving).toBe(false);
+
+  // Removing the drive lets the strip recoil and re-settle; adding and removing `free` on a sleeping mobile strip is a physical no-op.
+  stopDrive();
+  clamped.sample(4500);
+  expect(clamped.solver.moving).toBe(false);
+  const stopFree = clamped.rules.use(free("strip"));
+  expect(clamped.solver.moving).toBe(false);
+  stopFree();
+  expect(clamped.solver.moving).toBe(false);
+
+  const loaded = support();
+  loaded.fit({
+    base: box(1990, -5, 10, 10),
+    strip: box(2000, -8, 120, 16),
+    load: box(2125, -10, 20, 20),
+    stop: box(2072, 220, 24, 10),
+  });
+  // Travelling 2 m at 0.2 m/s takes 10 s; once `base` arrives at +2000 px, the welded driven assembly settles to sleep.
+  loaded.sample(14000);
+  expect(loaded.solver.moving).toBe(false);
 });
