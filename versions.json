@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1288",
+      "ref": "refs/pull/1288/merge",
+      "sha": "d50a090892c7a5655490bd583fd4fd510697935b",
+      "timestamp": "2026-12-25T13:40:36.853Z",
+      "commits": [
+        {
+          "sha": "d50a090892c7a5655490bd583fd4fd510697935b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T06:38:36-07:00",
+          "message": "Merge f18cd25f493b8bd6ee2025537c1d51eeb2a94870 into 9113fe1a317733087ff87d25cfacbcf30ffe3033\n"
+        },
+        {
+          "sha": "f18cd25f493b8bd6ee2025537c1d51eeb2a94870",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-25T06:38:18-07:00",
+          "message": "feat(site): repurpose Motion playground for @promptctl/motion\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9113fe1a317733087ff87d25cfacbcf30ffe3033",
