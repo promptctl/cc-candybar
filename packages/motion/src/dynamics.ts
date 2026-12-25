@@ -21,6 +21,7 @@ import {
   contains,
   coordinates,
   cut,
+  cutArea,
   pixelsPerMetre,
   pointPx,
   refit,
@@ -31,7 +32,8 @@ import {
   type MaterialSample,
   type Retired,
 } from "./geometry.js";
-import { Elastic, dragPower, type SavedElastic } from "./elastic.js";
+import { sameExchangeRule } from "./exchange.js";
+import { Elastic, type SavedElastic } from "./elastic.js";
 import { section } from "./lattice.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import {
@@ -62,17 +64,35 @@ import {
   type Connections,
   type Drive,
   type Owner,
+  type Population,
   type Connection,
 } from "./rules.js";
-import { Solids, footprint, type SavedSolid, type Solid } from "./solids.js";
+import {
+  Solids,
+  footprint,
+  touchResolution,
+  type SavedSolid,
+  type Solid,
+} from "./solids.js";
+import {
+  DissipationBudget,
+  Thermal,
+  type PortionThermalDescriptor,
+  type SavedThermalState,
+} from "./thermal.js";
 import { PhysicalTime, units, unitsPerSecond } from "./time.js";
 import {
+  defaultAmbientKelvin,
   defaultMaterial,
+  type ContactSurface,
   type ControlPoint,
+  type DepositConfig,
+  type DepositSample,
+  type HeatEdit,
   type Impulse,
   type MaterialProperties,
   type Speed,
-  type Surface,
+  type ThermalSettings,
   type Transfer,
 } from "./values.js";
 
@@ -340,7 +360,7 @@ class Rigid {
     this.solver.removeRigidBody(this.body);
   }
 
-  expose<K>(solids: Solids<K>, key: K, surface?: Surface | SavedSolid) {
+  expose<K>(solids: Solids<K>, key: K, surface?: ContactSurface | SavedSolid) {
     this.solid = solids.expose(
       this.solid,
       key,
@@ -350,6 +370,10 @@ class Rigid {
       this,
       surface,
     );
+  }
+
+  get physicalArea(): number {
+    return cutArea(this.shape);
   }
 
   get interval() {
@@ -748,9 +772,42 @@ export interface Snapshot<K, S extends Bounds = Bounds> {
   readonly open: (now?: number) => Dynamics<K, S>;
 }
 
+function sameThermalSettings(
+  a: ThermalSettings | undefined,
+  b: ThermalSettings | undefined,
+) {
+  return (
+    a?.specificHeat === b?.specificHeat &&
+    a?.kelvin === b?.kelvin &&
+    a?.conductance === b?.conductance &&
+    a?.convection === b?.convection &&
+    a?.emissivity === b?.emissivity
+  );
+}
+
+function sameThermalClaims<K>(a: Claims<K>, b: Claims<K>): boolean {
+  if (a.ambient !== b.ambient) return false;
+  if (a.thermals.size !== b.thermals.size) return false;
+  for (const [k, settings] of a.thermals)
+    if (!sameThermalSettings(settings, b.thermals.get(k))) return false;
+  if (a.populations.size !== b.populations.size) return false;
+  for (const pop of a.populations.keys())
+    if (!b.populations.has(pop)) return false;
+  if (a.populationThermals.size !== b.populationThermals.size) return false;
+  for (const [pop, settings] of a.populationThermals)
+    if (!sameThermalSettings(settings, b.populationThermals.get(pop)))
+      return false;
+  if (a.exchanges.length !== b.exchanges.length) return false;
+  for (let i = 0; i < a.exchanges.length; i++) {
+    if (!sameExchangeRule(a.exchanges[i]!, b.exchanges[i]!)) return false;
+  }
+  return true;
+}
+
 export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly solver: Solver;
   private readonly solids: Solids<K>;
+  private readonly thermal: Thermal<K>;
   private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
   private exchanges: Array<Exchange<K>>;
@@ -772,6 +829,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     grabs: new Set(),
     materials: new Map(),
     connections: new Map(),
+    ambient: defaultAmbientKelvin,
+    thermals: new Map(),
+    populations: new Map(),
+    populationThermals: new Map(),
+    exchanges: [],
   };
   private links = new Map<Owner, Map<string, Attachment>>();
   private pauses = 0;
@@ -784,11 +846,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     elasticWork: number;
     driveWork: number;
     dampingLoss: number;
+    thermal: SavedThermalState<K>;
   }) {
     this.solver = saved
       ? Solver.restoreSnapshot(saved.bytes)
       : new Solver({ x: 0, y: gravity });
     this.solids = new Solids<K>(this.solver, saved?.pending);
+    this.thermal = new Thermal<K>(this.solids, saved?.thermal);
     this.exchanges = saved?.exchanges.slice() ?? [];
     this.elasticWork = saved?.elasticWork ?? 0;
     this.driveWork = saved?.driveWork ?? 0;
@@ -796,6 +860,32 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.origin = saved
       ? this.solver.getRigidBody(saved.origin)
       : this.solver.createRigidBody(RigidBodyDesc.fixed());
+  }
+
+  private thermalPortions(
+    instant?: number,
+  ): Array<PortionThermalDescriptor<K>> {
+    const out: Array<PortionThermalDescriptor<K>> = [];
+    for (const [key, entry] of this.entries) {
+      if (
+        entry.status === "unmeasured" ||
+        (entry.status === "retiring" &&
+          instant !== undefined &&
+          entry.expires <= instant)
+      )
+        continue;
+      for (const p of entry.portions) {
+        out.push({
+          admission: entry.admission,
+          key,
+          status: entry.status,
+          interval: p.interval,
+          mass: p.mass,
+          area: p.physicalArea,
+        });
+      }
+    }
+    return out;
   }
 
   capture(at = this.hostMs): Snapshot<K, S> {
@@ -820,15 +910,28 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       elasticWork: this.elasticWork,
       driveWork: this.driveWork,
       dampingLoss: this.dampingLoss,
+      thermal: this.thermal.capture(),
     };
+    const thermalBytes = this.thermal.byteLength;
     const joints: SavedJoint[] = [];
     for (const [owner, owned] of this.links)
       for (const [pair, link] of owned) {
         const handle = savedJointHandle(link);
         if (handle !== undefined) joints.push({ owner, pair, handle });
       }
-    const { offsets, drives, grabs, materials, solids, connections } =
-      this.claims;
+    const {
+      offsets,
+      drives,
+      grabs,
+      materials,
+      solids,
+      connections,
+      ambient,
+      thermals,
+      populations,
+      populationThermals,
+      exchanges: exchangeRules,
+    } = this.claims;
     const {
       date,
       processed,
@@ -839,7 +942,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       pauses,
     } = this;
     return Object.freeze({
-      byteLength: saved.bytes.byteLength,
+      byteLength: saved.bytes.byteLength + thermalBytes,
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
@@ -850,6 +953,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
             materials,
             solids,
             connections,
+            ambient,
+            thermals,
+            populations,
+            populationThermals,
+            exchanges: exchangeRules,
           };
           // [LAW:no-ambient-temporal-coupling] An edit keeps the live clock.
           // A restore anchors it at the saved instant. Both still owe the
@@ -864,6 +972,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.pauses = pauses;
           for (const [key, entry] of entries) next.reconnect(key, entry);
           next.relink(joints);
+          next.thermal.restoreSaved(
+            saved.thermal,
+            next.claims,
+            next.thermalPortions(),
+          );
           return next;
         } catch (error) {
           next.dispose();
@@ -888,7 +1001,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   configure(now: number, next: Claims<K>) {
+    const wasSimulated = this.simulated;
+    const wasActive = this.active;
     const instant = this.date.at(now);
+    const thermalConflict = this.thermal.validateClaims(
+      next,
+      this.thermalPortions(instant),
+    );
+    if (thermalConflict)
+      throw new RuleConflict(thermalConflict.key, thermalConflict.message);
     const changed: Array<() => void> = [];
     let driveChanged = false;
     for (const [key, entry] of this.entries) {
@@ -965,17 +1086,31 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           );
         }
     const joints = this.joints(plan);
+    const thermalInputChanged = !sameThermalClaims(this.claims, next);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
-    // [LAW:no-ambient-temporal-coupling] A connection is a physical input:
-    // the old joints act up to this instant, as a changed drive does.
-    const physical = changed.length > 0 || this.relinks(joints);
+    // [LAW:no-ambient-temporal-coupling] A connection or thermal coupling is a
+    // physical input: the old rates act up to this instant, as a changed drive does.
+    const physical =
+      changed.length > 0 || this.relinks(joints) || thermalInputChanged;
     if (physical && !released) this.change(now);
     for (const apply of changed) apply();
     this.solids.wakeOverlaps();
     const priorConnections = this.claims.connections;
     this.claims = next;
     this.connect(joints, priorConnections);
-    return released || driveChanged || (physical && this.moving);
+    const thermalChanged = this.thermal.sync(
+      this.claims,
+      this.thermalPortions(),
+    );
+    const progressed =
+      this.simulated !== wasSimulated || this.active !== wasActive;
+    return (
+      released ||
+      driveChanged ||
+      thermalChanged ||
+      progressed ||
+      (physical && this.active)
+    );
   }
 
   // [LAW:parse-dont-validate] A connection point on attached material must
@@ -1198,6 +1333,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return false;
   }
 
+  get active() {
+    return this.moving || this.thermal.active;
+  }
+
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
   elapse(nowMs: number, mode: Advance = "display") {
@@ -1206,7 +1345,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const elapsed = instant - this.processed;
     const limit = mode === "display" ? displayLimit : elapsed;
     const admitted = this.suspended ? 0 : Math.min(elapsed, limit);
-    if (this.moving) this.omitted += elapsed - admitted;
+    if (this.active) this.omitted += elapsed - admitted;
 
     // [LAW:no-ambient-temporal-coupling] A coasting body may be the last
     // thing keeping the solver awake. Stop at its deadline even if the next
@@ -1220,7 +1359,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.advanceTo(end);
     if (deadline <= instant) this.retireThrough(instant);
     this.processed = instant;
-    if (!this.moving) {
+    if (!this.active) {
       this.remainder = 0;
       this.untilTick = tick;
     }
@@ -1229,7 +1368,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private advanceTo(instant: number) {
     this.remainder += instant - this.processed;
     this.processed = instant;
-    while (this.remainder >= this.untilTick && this.moving) {
+    while (this.remainder >= this.untilTick && this.active) {
       this.step(this.untilTick);
       this.remainder -= this.untilTick;
       this.untilTick = tick;
@@ -1238,6 +1377,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private retireThrough(instant: number) {
     let next = Infinity;
+    let expiredAny = false;
     for (const [key, entry] of this.entries) {
       if (entry.status !== "retiring") continue;
       if (entry.expires > instant) {
@@ -1246,7 +1386,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       for (const p of entry.portions) p.retire();
       this.entries.delete(key);
+      expiredAny = true;
     }
+    if (expiredAny) this.thermal.sync(this.claims, this.thermalPortions());
     return next;
   }
 
@@ -1297,29 +1439,87 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       });
       this.integrate(this.simulated, next - this.simulated);
       this.simulated = next;
+      const poseBeforeArrive = this.solids.poseVersion;
       this.driven((portions, drive) => {
         if (drive.kind === "hold")
           for (const body of portions)
             if (body instanceof Rigid) body.arrive(next);
       });
+      if (this.solids.poseVersion !== poseBeforeArrive)
+        this.thermal.onPoseChanged();
     }
   }
 
-  private dampingPower() {
-    let watts = dragPower(this.solver);
+  private hasDampingContributors(): boolean {
+    if (this.solver.softBodies.len() > 0) return true;
     for (const [owner, owned] of this.links) {
       const rules = this.claims.connections.get(owner)!;
-      for (const [pair, link] of owned)
-        watts += dampingPower(rules.get(pair)!.joint, link);
+      for (const pair of owned.keys()) {
+        const { joint } = rules.get(pair)!;
+        if ("damping" in joint && joint.damping > 0) return true;
+      }
     }
-    return watts;
+    return false;
+  }
+
+  private dampingSources() {
+    const sources: Array<{
+      readonly kind: "deformation" | "damping";
+      readonly targets: ReadonlyArray<{
+        readonly key: K;
+        readonly interval: Vec;
+      }>;
+      readonly readPower: () => number;
+    }> = [];
+    for (const [key, entry] of this.entries) {
+      if (entry.status === "unmeasured") continue;
+      for (const p of entry.portions) {
+        if (p instanceof Elastic) {
+          sources.push({
+            kind: "deformation",
+            targets: [{ key, interval: p.interval }],
+            readPower: () => p.dragPower(),
+          });
+        }
+      }
+    }
+    for (const [owner, owned] of this.links) {
+      const rules = this.claims.connections.get(owner)!;
+      for (const [pair, link] of owned) {
+        const connection = rules.get(pair)!;
+        if (!("damping" in connection.joint) || !connection.joint.damping)
+          continue;
+        const targets: Array<{ readonly key: K; readonly interval: Vec }> = [];
+        for (const anchor of connection.ends) {
+          const entry = this.entries.get(anchor.key)!;
+          if (entry.status === "unmeasured") continue;
+          const portion = entry.portions.findLast((p) => p.covers(anchor.at))!;
+          targets.push({ key: anchor.key, interval: portion.interval });
+        }
+        const joint = connection.joint;
+        sources.push({
+          kind: "damping",
+          targets,
+          readPower: () => dampingPower(joint, link),
+        });
+      }
+    }
+    return sources;
   }
 
   private integrate(start: number, interval: number) {
     let remaining = interval / unitsPerSecond;
     let time = start / unitsPerSecond;
+    if (!this.moving) {
+      if (this.thermal.active) this.thermal.step(remaining);
+      return;
+    }
     let splits = 0;
     while (remaining > tickPrecision) {
+      if (!this.moving) {
+        if (this.thermal.active) this.thermal.step(remaining);
+        break;
+      }
       const work: Array<(elapsed: number) => number> = [];
       this.driven((portions, drive) => {
         if (drive.kind === "follow")
@@ -1338,20 +1538,49 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           }
         }
       });
-      const before = this.dampingPower();
-      const elapsed = this.solids.step(
+      const sources = this.hasDampingContributors()
+        ? this.dampingSources()
+        : undefined;
+      const beforePowers = sources?.map((s) => s.readPower());
+      const { elapsed, contacts: stepContacts } = this.solids.step(
         time,
         remaining,
         splits++ < maxImpactSplits,
       );
       for (const cost of work) this.driveWork += cost(elapsed);
-      this.dampingLoss += ((before + this.dampingPower()) * elapsed) / 2;
+      if (sources && beforePowers) {
+        for (const [index, source] of sources.entries()) {
+          const loss =
+            ((beforePowers[index]! + source.readPower()) * elapsed) / 2;
+          this.dampingLoss += loss;
+          if (loss > 0)
+            this.thermal.convertDissipation(
+              source.kind,
+              source.targets,
+              new DissipationBudget(loss),
+            );
+        }
+      }
+      for (const contact of stepContacts) {
+        if (contact.separation > touchResolution) continue;
+        const loss = -(contact.a.work + contact.b.work);
+        if (loss > 0)
+          this.thermal.convertDissipation(
+            "contact",
+            [contact.a, contact.b],
+            new DissipationBudget(loss),
+          );
+      }
+      this.thermal.step(elapsed);
       time += elapsed;
       remaining -= elapsed;
+      const poseBeforeSettle = this.solids.poseVersion;
       this.driven((portions, drive) => {
         if (drive.kind === "follow")
           for (const body of portions) if (body instanceof Rigid) body.settle();
       });
+      if (this.solids.poseVersion !== poseBeforeSettle)
+        this.thermal.onPoseChanged();
     }
   }
 
@@ -1375,6 +1604,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         for (const p of entry.portions) p.retire();
     this.entries.clear();
     this.links.clear();
+    this.thermal.sync(this.claims, []);
     this.remainder = 0;
     this.untilTick = tick;
   }
@@ -1482,7 +1712,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (fit.kind !== "refit") {
       this.beforeChange();
       this.discard();
-      if (fit.kind === "retired") return;
+      if (fit.kind === "retired") {
+        this.thermal.sync(this.claims, this.thermalPortions());
+        return;
+      }
     } else {
       this.withdraw(now, (key) => fit.members.get(key)?.status === "fitted");
     }
@@ -1595,6 +1828,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       // under an installed point. That connection alone suspends, as an end
       // awaiting its fit does, and acts again once its support returns.
       this.connect();
+      this.thermal.sync(this.claims, this.thermalPortions());
     } catch (error) {
       this.exchanges.length = pending;
       throw error;
@@ -1609,6 +1843,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       time: this.simulated / unitsPerSecond,
       ...balance,
     });
+    return balance;
   }
 
   transfer(now: number, key: K, flow: Transfer, admission: symbol) {
@@ -1629,11 +1864,59 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.change(now);
     // [LAW:one-source-of-truth] Proportional transfer leaves each portion's
     // mass share invariant, and fitMass preserves Rapier's retained userForce.
+    const nextAdmission = removed === "all" ? admission : entry.admission;
     for (const p of portions) {
-      const share = p.mass / total;
-      this.exchange(key, p, sheet, { flow, share, mass: mass * share });
+      const beforeMass = p.mass;
+      const share = beforeMass / total;
+      const afterMass = mass * share;
+      const removedMass = removed === "all" ? beforeMass : removed * share;
+      const addedMass = (flow.add?.mass ?? 0) * share;
+      const balance = this.exchange(key, p, sheet, {
+        flow,
+        share,
+        mass: afterMass,
+      });
+      this.thermal.applyMassTransfer(
+        entry.admission,
+        nextAdmission,
+        key,
+        p.interval,
+        beforeMass,
+        afterMass,
+        removedMass,
+        flow.remove?.to,
+        addedMass,
+        flow.add?.from,
+        flow.add?.kelvin,
+        balance.heat,
+      );
     }
-    if (removed === "all") this.entries.set(key, { ...entry, admission });
+    if (removed === "all")
+      this.entries.set(key, { ...entry, admission: nextAdmission });
+  }
+
+  heat(now: number, key: K, edit: HeatEdit) {
+    const entry = this.entries.get(key);
+    if (entry?.status !== "fitted" && entry?.status !== "clipped")
+      throw new MotionError(`No attached material named ${String(key)}`);
+    if (!this.claims.thermals.has(key))
+      throw new MotionError(`No thermal material named ${String(key)}`);
+    this.change(now);
+    this.thermal.heat(key, edit);
+  }
+
+  deposit(
+    now: number,
+    population: Population,
+    samples: readonly DepositSample[],
+    options: DepositConfig,
+  ) {
+    if (!this.claims.populations.has(population))
+      throw new MotionError(
+        "Deposit requires a population installed in this world",
+      );
+    this.change(now);
+    this.thermal.deposit(population, samples, options);
   }
 
   // [LAW:one-source-of-truth] A broadcast carries one impulse per rule.
@@ -1720,6 +2003,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         elasticWork,
         driveWork,
         dampingLoss,
+        thermal: this.thermal.takeSummary(),
         simulatedSeconds: this.simulated / unitsPerSecond,
         omittedSeconds: this.omitted / unitsPerSecond,
       },
@@ -1729,6 +2013,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   dispose() {
     this.discard();
     this.exchanges = [];
+    this.thermal.dispose();
     this.solids.contacts.dispose();
     this.solver.free();
   }

@@ -10,18 +10,23 @@ function check(condition: unknown, message: string): asserts condition {
 async function visit() {
   const uncaught: string[] = [];
   window.addEventListener("error", (event) => {
-    uncaught.push(event.error instanceof Error ? event.error.message : event.message);
+    uncaught.push(
+      event.error instanceof Error ? event.error.message : event.message,
+    );
   });
   window.addEventListener("unhandledrejection", (event) => {
     uncaught.push(
-      event.reason instanceof Error ? event.reason.message : String(event.reason),
+      event.reason instanceof Error
+        ? event.reason.message
+        : String(event.reason),
     );
   });
 
   function healthy() {
     if (uncaught.length > 0) throw Error("Uncaught page error: " + uncaught[0]);
     const alert = document.querySelector<HTMLElement>("#error");
-    if (alert?.textContent) throw Error("Playground fault: " + alert.textContent);
+    if (alert?.textContent)
+      throw Error("Playground fault: " + alert.textContent);
     return true;
   }
 
@@ -48,14 +53,16 @@ async function visit() {
   await until(
     "joints benches present",
     () =>
-      document.querySelector('[data-scene="joints"]')?.getAttribute("aria-selected") ===
-        "true" && presented(),
+      document
+        .querySelector('[data-scene="joints"]')
+        ?.getAttribute("aria-selected") === "true" && presented(),
   );
   location.hash = "#top";
   await nextFrame();
   check(
-    document.querySelector('[data-scene="joints"]')?.getAttribute("aria-selected") ===
-      "true",
+    document
+      .querySelector('[data-scene="joints"]')
+      ?.getAttribute("aria-selected") === "true",
     "In-page #top anchor reset the active scene",
   );
   const bob = await stagePoint("strip", "bob");
@@ -64,19 +71,58 @@ async function visit() {
 
   // 3. Switch to impacts, verify 250 ms fork forecast, canvas click, and Undo.
   document.querySelector<HTMLButtonElement>('[data-scene="impacts"]')!.click();
-  check(location.hash === "#scene=impacts", "Tab click did not update location.hash");
+  check(
+    location.hash === "#scene=impacts",
+    "Tab click did not update location.hash",
+  );
   await until(
     "impacts benches present with 250 ms fork forecast",
     () =>
       presented() &&
-      parseFloat(document.querySelector("#strip .peak")?.textContent ?? "0") > 0,
+      parseFloat(document.querySelector("#strip .peak")?.textContent ?? "0") >
+        0,
   );
   await click(await stagePoint("strip", "target"));
   const undo = () =>
     document.querySelector<HTMLButtonElement>('#strip [data-action="undo"]');
-  await until("canvas strike enables Undo", () => healthy() && undo()?.disabled === false);
+  await until(
+    "canvas strike enables Undo",
+    () => healthy() && undo()?.disabled === false,
+  );
   undo()!.click();
-  await until("Undo rewinds the strike", () => healthy() && undo()?.disabled === true);
+  await until(
+    "Undo rewinds the strike",
+    () => healthy() && undo()?.disabled === true,
+  );
+
+  // 4. Switch to thermal, pulse heat and deposit hot samples across RichJS and React.
+  document.querySelector<HTMLButtonElement>('[data-scene="thermal"]')!.click();
+  const readHash = () => location.hash;
+  check(
+    readHash() === "#scene=thermal",
+    "Thermal tab click did not update location.hash",
+  );
+  await until(
+    "thermal benches present with live frame",
+    () =>
+      presented() &&
+      document.querySelector<HTMLButtonElement>(
+        '#strip [data-action="pulse-heat"]',
+      )?.disabled === false,
+  );
+  document
+    .querySelector<HTMLButtonElement>('#strip [data-action="pulse-heat"]')!
+    .click();
+  document
+    .querySelector<HTMLButtonElement>('#strip [data-action="drop-samples"]')!
+    .click();
+  await until(
+    "thermal commit enables Undo",
+    () =>
+      healthy() &&
+      document.querySelector<HTMLButtonElement>('#strip [data-action="undo"]')
+        ?.disabled === false,
+  );
 
   return "verified playground benches";
 }

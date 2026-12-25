@@ -1,25 +1,33 @@
 import { observable, runInAction } from "mobx";
 import {
   MotionError,
+  conduction,
   contactStress,
+  contacts,
   cord,
   damper,
+  deposit,
   drive,
+  environment,
   events,
   follow,
   free,
   grab,
+  heat,
   hold,
   impulse,
   kick,
   material,
   pivot,
   point,
+  population,
   rail,
+  samples,
   signal,
   solid,
   spring,
   strike,
+  thermal,
   transfer,
   weld,
   type Checkpoint,
@@ -36,13 +44,9 @@ import {
 } from "@promptctl/motion";
 import { observe } from "@promptctl/motion/mobx";
 import type { Device } from "@promptctl/motion";
-import {
-  mountBenchHost,
-  type HostKind,
-  type LayoutSpec,
-} from "./motion-hosts";
+import { mountBenchHost, type HostKind, type LayoutSpec } from "./motion-hosts";
 
-export const sceneIds = ["elastic", "joints", "impacts"] as const;
+export const sceneIds = ["elastic", "joints", "impacts", "thermal"] as const;
 export type SceneId = (typeof sceneIds)[number];
 
 export type ParsedHash =
@@ -85,7 +89,10 @@ export interface ChoiceKnob {
   readonly kind: "choice";
   readonly id: string;
   readonly label: string;
-  readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+  readonly options: ReadonlyArray<{
+    readonly value: string;
+    readonly label: string;
+  }>;
   readonly read: () => string;
   readonly write: (value: string) => void;
   readonly remount?: boolean;
@@ -102,8 +109,8 @@ export interface ForecastTraces {
   readonly caption: string;
   readonly activeLabel: string;
   readonly baselineLabel: string;
-  readonly active: ReadonlyArray<number>;
-  readonly baseline: ReadonlyArray<number>;
+  readonly active: readonly number[];
+  readonly baseline: readonly number[];
 }
 
 export interface BenchAction {
@@ -117,13 +124,13 @@ export interface BenchAction {
 
 export interface BenchSnapshot {
   readonly status: string;
-  readonly actions: ReadonlyArray<BenchAction>;
-  readonly metrics: ReadonlyArray<MetricReading>;
+  readonly actions: readonly BenchAction[];
+  readonly metrics: readonly MetricReading[];
   readonly forecast?: ForecastTraces;
 }
 
 export interface BenchController<K extends string = string> {
-  readonly keys: ReadonlyArray<K>;
+  readonly keys: readonly K[];
   readonly setup: (world: Setup<K>) => void;
   readonly connect: (
     world: World<K>,
@@ -150,8 +157,11 @@ export interface SceneRuntime {
   readonly eyebrow: string;
   readonly summary: string;
   readonly hasForecast?: boolean;
-  readonly notes: ReadonlyArray<{ readonly title: string; readonly body: string }>;
-  readonly knobs: ReadonlyArray<SceneKnob>;
+  readonly notes: ReadonlyArray<{
+    readonly title: string;
+    readonly body: string;
+  }>;
+  readonly knobs: readonly SceneKnob[];
   readonly subscribeKnobs: (listener: () => void) => () => void;
   readonly mountRevision: () => string;
   readonly mountBench: (
@@ -264,8 +274,7 @@ function sampleForecast<K>(
         if (!parts.length) return 0;
         const totalMass = parts.reduce((s, p) => s + p.mass, 0);
         return (
-          parts.reduce((s, p) => s + p.centre[0] * p.mass, 0) /
-          (totalMass || 1)
+          parts.reduce((s, p) => s + p.centre[0] * p.mass, 0) / (totalMass || 1)
         );
       };
       const origin = start.length
@@ -288,7 +297,7 @@ function sampleForecast<K>(
 
 function createElasticScene(): SceneRuntime {
   type Key = "bracket" | "beam" | "load" | "anvil";
-  const keys: ReadonlyArray<Key> = ["bracket", "beam", "load", "anvil"];
+  const keys: readonly Key[] = ["bracket", "beam", "load", "anvil"];
   const state = observable({
     loadMn: 24,
     modulusKpa: 160,
@@ -596,7 +605,7 @@ const couplerChoices: ReadonlyArray<{ value: CouplerKind; label: string }> = [
 
 function createJointsScene(): SceneRuntime {
   type Key = "leftStop" | "guide" | "carriage" | "rightStop" | "bob";
-  const keys: ReadonlyArray<Key> = [
+  const keys: readonly Key[] = [
     "leftStop",
     "guide",
     "carriage",
@@ -955,7 +964,7 @@ const cutChoices: ReadonlyArray<{ value: CutPreset; label: string }> = [
 
 function createImpactsScene(): SceneRuntime {
   type Key = "hammer" | "target" | "gate";
-  const keys: ReadonlyArray<Key> = ["hammer", "target", "gate"];
+  const keys: readonly Key[] = ["hammer", "target", "gate"];
   const state = observable({
     cutPreset: "two" as CutPreset,
     strikeSpeed: 0.9,
@@ -1102,7 +1111,11 @@ function createImpactsScene(): SceneRuntime {
             if (!lastFrame) return;
             const snap = world.checkpoint();
             try {
-              const traces = sampleForecast(snap, "target", launchOp(lastFrame));
+              const traces = sampleForecast(
+                snap,
+                "target",
+                launchOp(lastFrame),
+              );
               forecast = {
                 caption: "Target travel · Next 250 ms",
                 activeLabel: "Launch",
@@ -1118,7 +1131,10 @@ function createImpactsScene(): SceneRuntime {
             }
           }
 
-          function commitEdit(label: string, build: (obs: Frame<Key>) => Operation<Key>) {
+          function commitEdit(
+            label: string,
+            build: (obs: Frame<Key>) => Operation<Key>,
+          ) {
             if (!lastFrame) return;
             try {
               const frame = lastFrame;
@@ -1385,10 +1401,347 @@ function createImpactsScene(): SceneRuntime {
   };
 }
 
+function createThermalScene(): SceneRuntime {
+  type Key = "heater" | "bridge" | "sink";
+  const keys: readonly Key[] = ["heater", "bridge", "sink"];
+  const state = observable({
+    ambientKelvin: 300,
+    conductance: 3.6,
+    convection: 150,
+  });
+  const ambientReading = observe(() => state.ambientKelvin);
+  const conductanceReading = observe(() => state.conductance);
+  const convectionReading = observe(() => state.convection);
+  const surface = { friction: 0.3, restitution: 0 };
+
+  return {
+    id: "thermal",
+    eyebrow: "Scene 04 · Contact conduction, cooling, radiation & hot samples",
+    title: "Heat exchange & cooling",
+    hasForecast: false,
+    summary:
+      "Controls and batched material samples carry heat capacity and temperature in kelvin, conducting across actual geometric touch, cooling convectively, emitting Stefan-Boltzmann radiation, and continuing to cool after rigid sleep until equilibrium.",
+    notes: [
+      {
+        title: "Geometric touch vs gap",
+        body: "Heat conducts between Heater, Bridge, and Sink only while their solid footprints touch. Separate sink opens a gap so conduction halts while environmental cooling and radiation continue.",
+      },
+      {
+        title: "Batched hot samples & dissipation",
+        body: "Drop 24 samples deposits small glowing-hot samples across the row on the shared exchange ledger. Striking Bridge converts inelastic impact work into thermal energy once.",
+      },
+      {
+        title: "Post-sleep cooling to rest",
+        body: "Rigid bodies settle to sleep quickly while the 120 Hz thermal ledger continues cooling and waking touching neighbors until every island reaches equilibrium with zero scheduled frames.",
+      },
+    ],
+    knobs: [
+      {
+        kind: "slider",
+        id: "ambient-kelvin",
+        label: "Ambient",
+        min: 280,
+        max: 420,
+        step: 5,
+        read: () => state.ambientKelvin,
+        format: (v) => `${v.toFixed(0)} K`,
+        write: (v) => runInAction(() => void (state.ambientKelvin = v)),
+      },
+      {
+        kind: "slider",
+        id: "contact-conductance",
+        label: "Conductance",
+        min: 0,
+        max: 8,
+        step: 0.4,
+        read: () => state.conductance,
+        format: (v) => `${v.toFixed(1)} W/K`,
+        write: (v) => runInAction(() => void (state.conductance = v)),
+      },
+      {
+        kind: "slider",
+        id: "surface-convection",
+        label: "Convection",
+        min: 40,
+        max: 240,
+        step: 10,
+        read: () => state.convection,
+        format: (v) => `${v.toFixed(0)} W/m²K`,
+        write: (v) => runInAction(() => void (state.convection = v)),
+      },
+    ],
+    subscribeKnobs: (listener) =>
+      subscribeReadings(
+        [ambientReading, conductanceReading, convectionReading],
+        listener,
+      ),
+    mountRevision: () => "thermal",
+    mountBench: bindBench<Key>((onError) => {
+      const sparks = population({ mass: 1.5e-6, area: 1.4e-4, radius: 0.0012 });
+      return {
+        keys,
+        setup(w) {
+          w.use(
+            environment({ kelvin: ambientReading }),
+            sparks,
+            thermal(sparks, {
+              specificHeat: 130,
+              kelvin: 920,
+              conductance: 0.4,
+              convection: convectionReading,
+              emissivity: 0.85,
+            }),
+            follow("heater"),
+            grab("heater"),
+            solid("heater", surface),
+            thermal("heater", {
+              specificHeat: 130,
+              kelvin: 680,
+              conductance: conductanceReading,
+              convection: convectionReading,
+              emissivity: 0.8,
+            }),
+            follow("bridge"),
+            grab("bridge"),
+            solid("bridge", surface),
+            thermal("bridge", {
+              specificHeat: 130,
+              kelvin: 300,
+              conductance: conductanceReading,
+              convection: convectionReading,
+              emissivity: 0.75,
+            }),
+            hold("sink", { speed: 0.35 }),
+            solid("sink", surface),
+            thermal("sink", {
+              specificHeat: 130,
+              kelvin: 300,
+              conductance: conductanceReading,
+              convection: convectionReading,
+              emissivity: 0.75,
+            }),
+            conduction(contacts("heater", "bridge"), conductanceReading),
+          );
+        },
+        connect(world, syncLayout, notify) {
+          let history: Recording | null = null;
+          let separated = false;
+          let note = "Cooling from 680 K";
+          const gen = { heater: 0, bridge: 0, sink: 0 };
+          let lastFrame: Frame<Key> | null = null;
+          let radiatedJ = 0;
+          let convertedJ = 0;
+
+          function layout(): LayoutSpec<Key> {
+            return {
+              selection: "thermal-bench",
+              separator: "powerline",
+              rows: [
+                [
+                  {
+                    key: "heater",
+                    label: "Heater",
+                    color: palette.peach,
+                    columns: 10,
+                    generation: gen.heater,
+                  },
+                  {
+                    key: "bridge",
+                    label: "Bridge",
+                    color: palette.lilac,
+                    columns: 10,
+                    generation: gen.bridge,
+                  },
+                  {
+                    key: "sink",
+                    label: separated ? "Sink Gap" : "Sink Touch",
+                    color: palette.mint,
+                    columns: 12,
+                    offsetColumns: separated ? 3 : 0,
+                    generation: gen.sink,
+                    pressed: separated,
+                  },
+                ],
+              ],
+            };
+          }
+
+          function pulseHeat() {
+            if (!lastFrame) return;
+            try {
+              world.commit(heat("heater", { kelvin: 760, from: "torch" }));
+              note = "Heated Heater to 760 K";
+              notify();
+            } catch (error) {
+              onError(error);
+            }
+          }
+
+          function dropSamples() {
+            if (!lastFrame) return;
+            try {
+              const heaterPose = pieceByKey(lastFrame, "heater");
+              const bridgePose = pieceByKey(lastFrame, "bridge");
+              const cx = heaterPose?.centre[0] ?? 0.04;
+              const bx = bridgePose?.centre[0] ?? 0.12;
+              const cy = heaterPose?.centre[1] ?? 0.02;
+              const batch = Array.from({ length: 24 }, (_, i) => ({
+                at: [
+                  cx + ((bx - cx) * (i % 12)) / 11,
+                  cy + (i < 12 ? -0.003 : 0.003),
+                ] as const,
+                kelvin: 880 + (i % 4) * 40,
+              }));
+              world.commit(deposit(sparks, batch, { from: "crucible" }));
+              note = "Deposited 24 hot samples";
+              notify();
+            } catch (error) {
+              onError(error);
+            }
+          }
+
+          function strikeBridge() {
+            if (!lastFrame) return;
+            try {
+              const mass = pieceByKey(lastFrame, "bridge")?.mass ?? 0.002;
+              world.commit(
+                strike("bridge", point(0.5, 0.5), impulse(0.9 * mass, 0)),
+              );
+              note = "Struck Bridge into row";
+              notify();
+            } catch (error) {
+              onError(error);
+            }
+          }
+
+          function toggleGap() {
+            separated = !separated;
+            gen.sink += 1;
+            syncLayout(layout());
+            note = separated
+              ? "Opened gap before Sink"
+              : "Closed Sink into touch";
+            notify();
+          }
+
+          function runUndo() {
+            if (!history) return;
+            try {
+              history.undo();
+              note = "Undid thermal commit";
+              notify();
+            } catch (error) {
+              onError(error);
+            }
+          }
+
+          syncLayout(layout());
+
+          return {
+            activate(key) {
+              if (key === "heater") pulseHeat();
+              else if (key === "bridge") strikeBridge();
+              else toggleGap();
+            },
+            onFrame(frame) {
+              if (!history) {
+                try {
+                  history = world.record({ limit: 12 });
+                } catch (error) {
+                  onError(error);
+                }
+              }
+              lastFrame = frame;
+              radiatedJ += frame.thermal.emittedJoules;
+              convertedJ += frame.thermal.convertedJoules;
+            },
+            snapshot(): BenchSnapshot {
+              const findK = (k: Key) =>
+                lastFrame?.thermal.bodies.find((b) => b.key === k)?.kelvin;
+              const hK = findK("heater");
+              const bK = findK("bridge");
+              const sK = findK("sink");
+              const pop = lastFrame ? samples(lastFrame, sparks) : undefined;
+              const meanSampleK =
+                pop && pop.count > 0
+                  ? pop.kelvin.reduce((a, b) => a + b, 0) / pop.count
+                  : undefined;
+              return {
+                status: `${note} · ambient ${state.ambientKelvin} K`,
+                actions: [
+                  {
+                    id: "pulse-heat",
+                    label: "Pulse 760 K",
+                    tone: "accent",
+                    disabled: !lastFrame,
+                    run: pulseHeat,
+                  },
+                  {
+                    id: "drop-samples",
+                    label: "Drop 24 samples",
+                    disabled: !lastFrame,
+                    run: dropSamples,
+                  },
+                  {
+                    id: "strike-bridge",
+                    label: "Strike bridge",
+                    disabled: !lastFrame,
+                    run: strikeBridge,
+                  },
+                  {
+                    id: "toggle-gap",
+                    label: separated ? "Touch sink" : "Separate sink",
+                    pressed: separated,
+                    run: toggleGap,
+                  },
+                  {
+                    id: "undo",
+                    label: "Undo",
+                    disabled: !history?.canUndo,
+                    run: runUndo,
+                  },
+                ],
+                metrics: [
+                  {
+                    label: "Row (K)",
+                    value:
+                      hK !== undefined && bK !== undefined && sK !== undefined
+                        ? `${hK.toFixed(1)} / ${bK.toFixed(1)} / ${sK.toFixed(1)}`
+                        : "—",
+                  },
+                  {
+                    label: "Samples",
+                    value:
+                      pop && pop.count > 0 && meanSampleK !== undefined
+                        ? `${pop.count} @ ${meanSampleK.toFixed(1)} K`
+                        : "0",
+                  },
+                  {
+                    label: "Radiated",
+                    value: `${(radiatedJ * 1000).toFixed(2)} mJ`,
+                  },
+                  {
+                    label: "Impact heat",
+                    value: `${(convertedJ * 1000).toFixed(3)} mJ`,
+                  },
+                ],
+              };
+            },
+            dispose() {
+              history?.dispose();
+            },
+          };
+        },
+      };
+    }),
+  };
+}
+
 export function createScenes(): Readonly<Record<SceneId, SceneRuntime>> {
   return {
     elastic: createElasticScene(),
     joints: createJointsScene(),
     impacts: createImpactsScene(),
+    thermal: createThermalScene(),
   };
 }

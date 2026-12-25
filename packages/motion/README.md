@@ -343,6 +343,36 @@ For a physical contact patch, pass its witnesses from one solve to `contactStres
 
 For two deformable meshes, the [Rapier fork](https://github.com/dimforge/rapier/pull/1115) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair. `frame.touches` lists solid portions in actual geometric contact at the current sample—including resting, pinned, sleeping, and deformable-to-deformable pairs that emit no solver impulse—while excluding predictive impulses across a positive gap.
 
+## Cool a heated control
+
+Give touching controls thermal capacity and surface properties to exchange heat across geometric contact, cool convectively to the ambient environment, and emit Stefan-Boltzmann thermal radiation on the physical timeline.
+
+```ts
+import {
+  conduction, contacts, environment, population, signal, solid, thermal, type Setup,
+} from "@promptctl/motion";
+
+export function heatRow(w: Setup<"heater" | "plate">) {
+  const ambient = signal(300);
+  const conductance = signal(3.2);
+  const sparks = population({ mass: 1.5e-6, area: 1.2e-4, radius: 0.001 });
+  const surface = { friction: 0.3, restitution: 0 };
+  w.use(
+    environment({ kelvin: ambient }),
+    sparks,
+    thermal(sparks, { specificHeat: 140, kelvin: 900, conductance: 0.2, convection: 150, emissivity: 0.8 }),
+    solid("heater", surface),
+    solid("plate", surface),
+    thermal("heater", { specificHeat: 140, kelvin: 620, conductance: 1.8, convection: 160, emissivity: 0.75 }),
+    thermal("plate", { specificHeat: 140, kelvin: 300, conductance: 1.8, convection: 160, emissivity: 0.75 }),
+    conduction(contacts("heater", "plate"), conductance),
+  );
+  return { ambient, conductance, sparks };
+}
+```
+
+`specificHeat` is in J/(kg·K), temperatures are in kelvin (`> 0`), `conductance` is in W/K, `convection` is in W/(m²·K), and `emissivity` is in `[0, 1]`. Each portion’s heat capacity is `mass * specificHeat`, and its exposed area follows its physical material footprint. Inelastic contact impacts, elastic particle drag, damped joints, and `transfer` mixing convert dissipated mechanical energy into thermal energy once on equipped controls. Use `world.commit(heat("heater", { kelvin: 680 }))` or `{ joules: 0.4 }` to heat attached material, and `world.commit(deposit(sparks, [{ at: [0.04, 0.01], kelvin: 950 }]))` to add batched samples. Read `frame.thermal` and `samples(frame, sparks)` on completed observations. Cooling continues on the 120 Hz timeline after rigid bodies sleep, wakes touching neighbors thermally, and stops scheduling frames once coupled islands reach equilibrium without overshoot.
+
 ## Refit a strip and inspect it at a second scale
 
 Send the next `FlexStrip.fit` result in one revision. Use each key once per fit. During a reorder or wrap the keys keep their material. `frame.members` records layout order, including keys admitted as `clipped` before they have any visible area. `frame.pieces` lists actual material. A visible separator can give an empty label material. A fully clipped first admission creates none. Removal cancels input immediately. The last control in the fit paints above its neighbors. Only the foremost material can receive a press, including when it covers an active control with a separator. Removing a visible control with a drive releases it, exactly as ending the drive first would. Pinned material keeps the velocity of its trip, and all of it coasts under gravity as `retiring` for 180 ms. The coasting material passes behind the current controls. A later admission starts at the new target. A successfully admitted selection replaces everything immediately. An unsupported proposal withdraws the image and input, preserving the last accepted selection’s motion and action generations until a valid commit.

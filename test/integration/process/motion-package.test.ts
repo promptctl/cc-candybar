@@ -11,30 +11,65 @@ import { testDir } from "../../helpers/test-end";
 function installConsumer(site: string) {
   const env = shellEnvironment(process.env);
   const run = (program: string, ...args: string[]) =>
-    execFileSync(program, args, { cwd: site, env, encoding: "utf8", stdio: "pipe" });
+    execFileSync(program, args, {
+      cwd: site,
+      env,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
   const pkg = path.resolve("packages/motion");
   run("pnpm", "--dir", pkg, "pack", "--out", path.join(site, "motion.tgz"));
   // Use the tested workspace versions without giving the consumer access
   // to its node_modules or development-only dependencies.
   const versions = Object.fromEntries(
-    ["@promptctl/rich-js","@promptctl/go-template-js","mobx","typescript","esbuild","react","react-dom","@types/react","@types/react-dom"].map(name => {
-      const manifest = JSON.parse(readFileSync(path.join("node_modules",name,"package.json"), "utf8"));
-      return [name,manifest.version];
+    [
+      "@promptctl/rich-js",
+      "@promptctl/go-template-js",
+      "mobx",
+      "typescript",
+      "esbuild",
+      "react",
+      "react-dom",
+      "@types/react",
+      "@types/react-dom",
+    ].map((name) => {
+      const manifest = JSON.parse(
+        readFileSync(path.join("node_modules", name, "package.json"), "utf8"),
+      );
+      return [name, manifest.version];
     }),
   );
-  writeFileSync(path.join(site, "package.json"), JSON.stringify({
-    type: "module", private: true,
-    dependencies: {
-      "@promptctl/motion": "file:motion.tgz",
-      ...versions,
-    },
-  }));
-  run("pnpm", "install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile");
+  writeFileSync(
+    path.join(site, "package.json"),
+    JSON.stringify({
+      type: "module",
+      private: true,
+      dependencies: {
+        "@promptctl/motion": "file:motion.tgz",
+        ...versions,
+      },
+    }),
+  );
+  run(
+    "pnpm",
+    "install",
+    "--prefer-offline",
+    "--ignore-scripts",
+    "--no-frozen-lockfile",
+  );
   const exampleRoot = path.join(site, "example");
-  cpSync(path.join(site, "node_modules/@promptctl/motion/example"), exampleRoot, { recursive: true });
-  const readme = readFileSync(path.join(site, "node_modules/@promptctl/motion/README.md"), "utf8");
+  cpSync(
+    path.join(site, "node_modules/@promptctl/motion/example"),
+    exampleRoot,
+    { recursive: true },
+  );
+  const readme = readFileSync(
+    path.join(site, "node_modules/@promptctl/motion/README.md"),
+    "utf8",
+  );
   const example = readme.split("## Move an existing job button\n")[1]!;
-  const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
+  const block = (language: string) =>
+    example.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
   for (const [file, heading] of [
     ["feed", "Connect live inputs"],
@@ -45,11 +80,18 @@ function installConsumer(site: string) {
     ["hang", "Hang one control from another"],
     ["tow", "Cut a moving tow"],
     ["beam", "Bend a loaded strip"],
+    ["heat", "Cool a heated control"],
   ] as const) {
-    const source = example.split("## " + heading + "\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
+    const source = example
+      .split("## " + heading + "\n")[1]!
+      .split("```ts\n")[1]!
+      .split("```")[0]!;
     writeFileSync(path.join(site, file + ".ts"), source);
   }
-  writeFileSync(path.join(site, "example.ts"), block("ts") + `
+  writeFileSync(
+    path.join(site, "example.ts"),
+    block("ts") +
+      `
     import { createElement, StrictMode } from "react";
     import { createRoot } from "react-dom/client";
     import { flushSync } from "react-dom";
@@ -67,8 +109,8 @@ function installConsumer(site: string) {
       };
     }
     import {
-      events, hold, impulse, kick, material, point, solid,
-      type ControlPoint, type Impulse, type Layout, type Rule, type Setup, type Vec, type World,
+      conduction, contacts, deposit, events, heat, hold, impulse, kick, material, point, solid, thermal,
+      type ControlPoint, type Heat, type Impulse, type Layout, type Pair, type Rule, type Setup, type Surface, type Vec, type World,
     } from "@promptctl/motion";
     import { observe } from "@promptctl/motion/mobx";
     import { observable } from "mobx";
@@ -121,6 +163,19 @@ function installConsumer(site: string) {
       kick("job", events<Vec>());
       // @ts-expect-error Emission requires a measured impulse.
       kicks.emit([0.001, 0]);
+      // @ts-expect-error Foreign key rejected on thermal rule.
+      setup.use(thermal("other", { specificHeat: 400 }));
+      // @ts-expect-error Foreign key rejected on contacts pair source.
+      setup.use(conduction(contacts("job", "other"), 2));
+      // @ts-expect-error Foreign key rejected on heat operation.
+      world.commit(heat("other", { kelvin: 500 }));
+      // @ts-expect-error Heat operation accepts either joules or kelvin, not both.
+      heat("job", { joules: 10, kelvin: 400 });
+      // @ts-expect-error Deposit requires a Population rule handle.
+      deposit(follow("job"), [{ at: [0, 0] }]);
+      // @ts-expect-error Unconstructed Pair literal cannot forge rate-bounding proof.
+      const forgedPair: Pair<Surface, Surface, Heat> = { a: null as never, b: null as never, maxSeconds: () => 1, commit() {} };
+      void forgedPair;
     }
     // @ts-expect-error A canvas alone does not prove device initialization.
     const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
@@ -135,19 +190,57 @@ function installConsumer(site: string) {
     export { hangTag } from "./hang";
     export { tow } from "./tow";
     export { suspendLoad } from "./beam";
+    export { heatRow } from "./heat";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
-  `);
-  run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",
-    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "--jsx", "react-jsx", "example.ts", "row.ts", "example/release.ts");
-  run("node_modules/.bin/esbuild", "example/release.ts", "--bundle", "--jsx=automatic", "--format=esm",
-    "--outfile=example/release.js");
-  run("node_modules/.bin/esbuild", "example.ts", "--bundle", "--jsx=automatic", "--global-name=caller",
-    "--metafile=dependencies.json", "--outfile=app.js");
-  const inputs = Object.keys(JSON.parse(readFileSync(path.join(site, "dependencies.json"), "utf8")).inputs);
-  expect(inputs.every(file => path.resolve(site, file).startsWith(site + path.sep))).toBe(true);
+  `,
+  );
+  run(
+    "node_modules/.bin/tsc",
+    "--strict",
+    "--noEmit",
+    "--target",
+    "es2022",
+    "--lib",
+    "esnext,dom,dom.iterable",
+    "--module",
+    "esnext",
+    "--moduleResolution",
+    "bundler",
+    "--jsx",
+    "react-jsx",
+    "example.ts",
+    "row.ts",
+    "example/release.ts",
+  );
+  run(
+    "node_modules/.bin/esbuild",
+    "example/release.ts",
+    "--bundle",
+    "--jsx=automatic",
+    "--format=esm",
+    "--outfile=example/release.js",
+  );
+  run(
+    "node_modules/.bin/esbuild",
+    "example.ts",
+    "--bundle",
+    "--jsx=automatic",
+    "--global-name=caller",
+    "--metafile=dependencies.json",
+    "--outfile=app.js",
+  );
+  const inputs = Object.keys(
+    JSON.parse(readFileSync(path.join(site, "dependencies.json"), "utf8"))
+      .inputs,
+  );
+  expect(
+    inputs.every((file) =>
+      path.resolve(site, file).startsWith(site + path.sep),
+    ),
+  ).toBe(true);
   return block("html") + "<style>" + block("css") + "</style>";
 }
 
@@ -155,19 +248,36 @@ describeChrome("Packed motion library", () => {
   test("a fitted button carries a live wide glyph, momentum and its current action", async () => {
     const site = testDir("ccb-motion-caller-");
     const example = installConsumer(site);
-    buildSync({ entryPoints: ["test/browser/motion.ts"], outfile: path.join(site, "visitor.js"), bundle: true });
+    buildSync({
+      entryPoints: ["test/browser/motion.ts"],
+      outfile: path.join(site, "visitor.js"),
+      bundle: true,
+    });
     const result = await runChrome(site, {
-      html: () => '<!doctype html><meta charset="utf-8"><body style="margin:0">' + example +
+      html: () =>
+        '<!doctype html><meta charset="utf-8"><body style="margin:0">' +
+        example +
         '<script src="app.js"></script><script src="visitor.js"></script>',
-      query: "", size: { width: 1280, height: 700 }, webgl: true,
+      query: "",
+      size: { width: 1280, height: 700 },
+      webgl: true,
     });
     expect(result).toBe("live material");
     const release = path.join(site, "example");
-    buildSync({ entryPoints: ["test/browser/motion-rehearsal.ts"], outfile: path.join(release, "visitor.js"), bundle: true });
+    buildSync({
+      entryPoints: ["test/browser/motion-rehearsal.ts"],
+      outfile: path.join(release, "visitor.js"),
+      bundle: true,
+    });
     const rehearsal = await runChrome(release, {
-      html: () => readFileSync(path.join(release, "release.html"), "utf8")
-        .replace("</body>", '<script src="visitor.js"></script></body>'),
-      query: "", size: { width: 1280, height: 940 }, webgl: true,
+      html: () =>
+        readFileSync(path.join(release, "release.html"), "utf8").replace(
+          "</body>",
+          '<script src="visitor.js"></script></body>',
+        ),
+      query: "",
+      size: { width: 1280, height: 940 },
+      webgl: true,
     });
     expect(rehearsal).toBe("independent histories");
   }, 60_000); // Includes packing, a fresh install, strict tsc and a cold Chrome start.

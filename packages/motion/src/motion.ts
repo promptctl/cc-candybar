@@ -117,8 +117,8 @@ export function motion<K extends string>(
       views.has(view);
     view.paint(completed, live);
     // [LAW:single-enforcer] Losing a camera can release a sleeping grip.
-    // Sustain that motion only if a camera displayed this sample.
-    if (!live() || !dynamics.moving) return;
+    // Sustain mechanical or thermal evolution only if a camera displayed this sample.
+    if (!live() || !dynamics.active) return;
     for (const camera of views) {
       const shown = camera.presentation.get();
       if (
@@ -146,7 +146,7 @@ export function motion<K extends string>(
           ...observation,
           simulationMs: pendingCostMs,
         },
-        activity: dynamics.moving ? "running" : "idle",
+        activity: dynamics.active ? "running" : "idle",
       };
     } catch (cause) {
       stale(failure("Cannot sample motion", cause));
