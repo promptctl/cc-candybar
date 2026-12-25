@@ -107,9 +107,9 @@ Open the diagnostics indicator to read a message. The arrows at the right move o
 
 Saving the file triggers a hot-reload of every active session.
 
-### Slow down a switch
+### Physical motion playground
 
-Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html). Choose **¼×** or **½×**, then **Play**. Drag back through a collision, or choose **ANSI startup** to try a different glyph effect on the same labels. [Replay a moment](docs/live-sessions.md#replay-a-moment) explains how to share a frame, copy the configuration and play a recording in a terminal.
+Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html) to try `@promptctl/motion` live across a RichJS terminal strip and React controls: load and retune an elastic beam against an anvil stop, drive a rail carriage with switchable couplers and pointer grabbing, or strike and transfer mass across cut pieces with undo, checkpoints and 250 ms fork forecasts. To slow down a live renderer switch in the terminal demo, use **Switch** (`½×` or `¼×`) in [Compare both renderers in one session](docs/live-sessions.md#compare-both-renderers-in-one-session).
 
 ### Floating window on macOS
 
