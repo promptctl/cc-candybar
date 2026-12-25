@@ -1,3 +1,9 @@
+## [1.344.0](https://github.com/promptctl/cc-candybar/compare/v1.343.0...v1.344.0) (2026-12-25)
+
+### Features
+
+* **motion:** exchange heat across touching materials and environment ([#1292](https://github.com/promptctl/cc-candybar/issues/1292)) ([d171541](https://github.com/promptctl/cc-candybar/commit/d17154122d36c07d3e8b55f8c5e0120b0a8aaeff))
+
 ## [1.343.0](https://github.com/promptctl/cc-candybar/compare/v1.342.0...v1.343.0) (2026-12-25)
 
 ### Features
