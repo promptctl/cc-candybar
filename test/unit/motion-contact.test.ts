@@ -595,3 +595,82 @@ test.each([5, 10])("replacing the fit at %d ms publishes the earlier strike once
   expect(impulse / mass).toBeCloseTo(0.5, 4);
   expect(world.sample(now).observation.contacts).toEqual([]);
 });
+
+test("a notched piece preserves its empty space, off-centre spin and late contact restore", () => {
+  // L-notch: [0..24 x 0..18] + [24..48 x 9..18], notch open at [24..48 x 0..9].
+  const lShape = (x: number, y = 0): Bounds => ({
+    originPx: [x, y],
+    sizePx: [48, 18],
+    triangles: [...rectangle(0, 0, 24, 18), ...rectangle(24, 9, 24, 9)],
+  });
+  const bullet = (x: number, y: number): Bounds => box(x, y, 6, 6);
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  // Start without solid on the notched piece, capture, restore, then enable solid.
+  world.configure(0, resolve([[free("notch"), free("shot"), solid("shot", elastic)]]));
+  world.fit(0, fit({ notch: lShape(0, 0), shot: bullet(48, 1) }));
+  const restored = world.capture().open();
+  atTestEnd("the restored notched solver", () => restored.dispose());
+
+  for (const scene of [world, restored]) {
+    scene.configure(0, resolve([[free("notch"), solid("notch", elastic), free("shot"), solid("shot", elastic)]]));
+    scene.push(0, ["shot"], makeImpulse(-0.006 * 0.006, 0));
+  }
+  const live = world.sample(30).observation;
+  expect(restored.sample(30).observation).toEqual(live);
+  // The shot enters the notch past x=48 and hits the inner wall at x=24 above CoM (y=10.5).
+  expect(live.contacts[0]!.point[0]).toBeCloseTo(0.024, 4);
+  expect(live.pieces.find(p => p.key === "notch")!.spin).toBeLessThan(-1);
+  expect(live.pieces.find(p => p.key === "shot")!.velocity[0]).toBeGreaterThan(0);
+});
+
+test("a slider crosses internal compound seams smoothly", () => {
+  const steppedFloor: Bounds = {
+    originPx: [0, 20],
+    sizePx: [100, 20],
+    triangles: [...rectangle(0, 0, 50, 20), ...rectangle(50, 0, 50, 20), ...rectangle(80, -10, 20, 10)],
+  };
+  const world = mounted({ floor: steppedFloor, slider: box(2, 2, 16, 18) }, { friction: 0, restitution: 0 }, free("slider"));
+  const sliderMass = 0.016 * 0.018;
+  world.push(0, ["slider"], makeImpulse(sliderMass, 0));
+  const { pieces } = world.sample(65).observation;
+  const slider = pieces.find(p => p.key === "slider")!;
+  expect(slider.centre[0]).toBeGreaterThan(0.055);
+  expect(slider.velocity[0]).toBeCloseTo(1, 3);
+  expect(Math.abs(slider.spin)).toBeLessThan(0.05);
+});
+
+test("toggling solid off wakes a resting load and re-enabling with new friction before a step refreshes the contact", () => {
+  const rough = { friction: 0.8, restitution: 0 };
+  const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, rough, free("load"));
+  for (let t = 100; t <= 3000; t += 100) world.sample(t);
+  expect(world.moving).toBe(false);
+
+  // Removing solid from the load itself wakes it under gravity.
+  const withoutLoadSolid = world.capture().open();
+  atTestEnd("the unsolidified load solver", () => withoutLoadSolid.dispose());
+  withoutLoadSolid.configure(3000, resolve([[free("load"), solid("floor", rough)]]));
+  expect(withoutLoadSolid.sample(3050).observation.pieces[0]!.velocity[1]).toBeGreaterThan(0.4);
+
+  // Removing and immediately re-adding solid with friction=0 before a step refreshes the manifold.
+  world.configure(3000, resolve([[free("load"), solid("floor", rough)]]));
+  world.configure(3000, resolve([[free("load"), solid("load", { friction: 0, restitution: 0 }), solid("floor", { friction: 0, restitution: 0 })]]));
+  world.push(3000, ["load"], makeImpulse(0.15 * mass, 0));
+  const glide = world.sample(3025).observation;
+  expect(glide.contacts.length).toBeGreaterThan(0);
+  expect(glide.contacts.every(c => c.tangentImpulse === 0)).toBe(true);
+  expect(glide.pieces[0]!.velocity[0]).toBeCloseTo(0.15, 5);
+});
+
+test("enabling solid on overlapping sleeping bodies wakes both sides", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("the overlapping motion solver", () => world.dispose());
+  world.configure(0, resolve([[follow("a"), follow("b")]]));
+  world.fit(0, fit({ a: box(0, 0, 48, 18), b: box(36, 0, 48, 18) }));
+  expect(world.moving).toBe(false);
+  expect(world.configure(0, resolve([[follow("a"), follow("b"), solid("a", elastic), solid("b", elastic)]]))).toBe(true);
+  expect(world.moving).toBe(true);
+  const { pieces } = world.sample(12).observation;
+  expect(pieces[0]!.centre[0]).toBeLessThan(0.024);
+  expect(pieces[1]!.centre[0]).toBeGreaterThan(0.06);
+});

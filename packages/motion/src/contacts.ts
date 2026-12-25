@@ -60,7 +60,7 @@ export interface ContactSite<K> extends Pick<
   readonly body: RigidBody;
 }
 
-function active({ body, soft }: ContactSite<unknown>) {
+export function active({ body, soft }: ContactSite<unknown>) {
   if (soft) return !soft.isSleeping();
   return body.isKinematic()
     ? body.isMoving()

@@ -1,8 +1,10 @@
 import {
-  ColliderDesc,
+  ActiveEvents,
+  ActiveHooks,
   RigidBodyDesc,
   RigidBodyType,
   World as Solver,
+  type Collider,
   type ImpulseJoint,
   type RigidBody,
   type Vector,
@@ -51,7 +53,7 @@ import {
   type Owner,
   type Connection,
 } from "./rules.js";
-import { Solids, type SavedSolid, type Solid } from "./solids.js";
+import { Solids, footprint, type SavedSolid, type Solid } from "./solids.js";
 import { PhysicalTime, units, unitsPerSecond } from "./time.js";
 import {
   defaultMaterial,
@@ -156,6 +158,7 @@ type Redistribution =
 type Portion = Rigid | Elastic;
 class Rigid {
   readonly body: RigidBody;
+  private collider!: Collider;
   private shape: Cut;
   mass: number;
   readonly grips: Grips;
@@ -196,6 +199,7 @@ class Rigid {
     if ("handle" in initial) {
       this.mass = initial.mass;
       this.pin = initial.pin;
+      this.collider = this.body.collider(0);
       this.measure(bounds);
       this.target(bounds);
       return;
@@ -228,44 +232,38 @@ class Rigid {
     };
   }
 
+  // [LAW:one-source-of-truth] One Rapier collider owns both mass
+  // properties and contact geometry for each rigid piece.
   private geometry(bounds: Bounds, shape: Cut) {
     const { body, solver } = this;
+    const desc = footprint(shape, bounds);
     this.solid?.remove();
     this.solid = undefined;
-    while (body.numColliders()) solver.removeCollider(body.collider(0), false);
-    // [LAW:one-source-of-truth] Rapier supplies compound area and inertia.
-    // Its convex hull agrees with a box when two faces tile that box.
-    // The triangle primitive gives different inertia for the same sheet.
-    for (const face of shape.triangles) {
-      const points = new Float32Array(
-        face.flatMap((p) => coordinates(p, bounds.sizePx, shape.interval)),
-      );
-      const hull = ColliderDesc.convexHull(points);
-      if (!hull) throw new MotionError("Cannot resolve a material face");
-      // [LAW:comments-carry-meaning] The mass hulls have internal seams.
-      // Only the fitted outer surface can make contact.
-      solver.createCollider(hull.setCollisionGroups(0), body);
-    }
+    if (this.collider) solver.removeCollider(this.collider, false);
     this.shape = shape;
+    this.collider = solver.createCollider(
+      desc
+        .setCollisionGroups(0)
+        .setActiveHooks(ActiveHooks.FILTER_CONTACT_PAIRS)
+        .setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS),
+      body,
+    );
   }
 
   // [LAW:one-source-of-truth] Density determines the amount on admission.
   // Subsequent fits derive density from that amount, so float32 roundoff in
-  // Rapier cannot accumulate as a source of matter. The skin stays massless.
+  // Rapier cannot accumulate as a source of matter.
   private fitMass(
     bounds: Bounds,
     matter: { density: number } | { mass: number },
   ) {
-    const { body } = this;
-    const hulls = Array.from({ length: body.numColliders() }, (_, i) =>
-      body.collider(i),
-    ).filter((collider) => collider.density() !== 0);
-    const area = hulls.reduce((sum, hull) => sum + hull.volume(), 0);
+    const { body, collider } = this;
+    const area = collider.volume();
     const mass = "mass" in matter ? matter.mass : matter.density * area;
     const density = Math.fround(mass / area);
     if (!(density > 0 && Number.isFinite(density)))
       throw new MotionError("Cannot represent this mass on the fitted area");
-    for (const hull of hulls) hull.setDensity(density);
+    collider.setDensity(density);
     body.recomputeMassPropertiesFromColliders();
     for (const value of [body.mass(), body.principalInertia()])
       if (!(value > 0 && Number.isFinite(value)))
@@ -325,19 +323,16 @@ class Rigid {
     this.solver.removeRigidBody(this.body);
   }
 
-  expose<K>(
-    solids: Solids<K>,
-    key: K,
-    bounds: Bounds,
-    surface?: Surface | SavedSolid,
-  ) {
-    if (this.solid && surface && !("handle" in surface)) {
-      this.solid.update(surface);
-      return;
-    }
-    this.solid?.remove();
-    this.solid =
-      surface && solids.add(key, this.body, this.shape, bounds, this, surface);
+  expose<K>(solids: Solids<K>, key: K, surface?: Surface | SavedSolid) {
+    this.solid = solids.expose(
+      this.solid,
+      key,
+      this.body,
+      this.collider,
+      this.shape.interval,
+      this,
+      surface,
+    );
   }
 
   get interval() {
@@ -1039,9 +1034,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         prior = this.claims.solids.get(key);
       if (entry.status === "fitted" && !sameSurface(surface, prior))
         changed.push(() =>
-          entry.portions.forEach((p) =>
-            p.expose(this.solids, key, entry.sheet, surface),
-          ),
+          entry.portions.forEach((p) => p.expose(this.solids, key, surface)),
         );
     }
     // [LAW:no-ambient-temporal-coupling] Resolve every connection before
@@ -1066,6 +1059,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const physical = changed.length > 0 || this.relinks(joints);
     if (physical && !released) this.change(now);
     for (const apply of changed) apply();
+    this.solids.wakeOverlaps();
     this.claims = next;
     this.connect(joints);
     return released || driveChanged || (physical && this.moving);
@@ -1430,7 +1424,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         portion = new Rigid(this.solver, this.origin, material.sheet, part);
       }
       material.portions.push(portion);
-      portion.expose(this.solids, key, material.sheet, part.solid);
+      portion.expose(this.solids, key, part.solid);
     }
   }
 
@@ -1498,7 +1492,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         next.set(key, prior);
         continue;
       }
-      const { sheet, portions } = prior;
+      const { portions } = prior;
       // [LAW:types-are-the-program] Layout membership ends here. Static
       // material leaves with its placement. Mobile material is released, as
       // if its drive ended first, and coasts in the world until reclaimed.
@@ -1514,7 +1508,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       });
       changes.push(() =>
         portions.forEach((p) => {
-          p.expose(this.solids, key, sheet);
+          p.expose(this.solids, key);
           p.driveWith(undefined);
         }),
       );
@@ -1568,7 +1562,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
             p.expose(
               this.solids,
               key,
-              sheet,
               member.status === "fitted"
                 ? this.claims.solids.get(key)
                 : undefined,
@@ -1585,6 +1578,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const pending = this.exchanges.length;
     try {
       for (const change of changes) change();
+      this.solids.wakeOverlaps();
       // [LAW:types-are-the-program] A valid refit can take the material from
       // under an installed point. That connection alone suspends, as an end
       // awaiting its fit does, and acts again once its support returns.
