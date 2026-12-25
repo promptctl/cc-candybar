@@ -13,7 +13,7 @@ import { admitStrip, checkStrip, Lattice, stiffness } from "./lattice.js";
 import { driveStep } from "./matter.js";
 import type { ElasticDrive } from "./rules.js";
 import type { SavedSolid, Solid, Solids } from "./solids.js";
-import type { Elasticity, Impulse, Surface } from "./values.js";
+import type { ContactSurface, Elasticity, Impulse } from "./values.js";
 
 export interface SavedElastic {
   readonly soft: number;
@@ -98,7 +98,7 @@ export class Elastic {
     this.solver.removeSoftBody(this.soft);
   }
 
-  expose<K>(solids: Solids<K>, key: K, surface?: Surface | SavedSolid) {
+  expose<K>(solids: Solids<K>, key: K, surface?: ContactSurface | SavedSolid) {
     this.solid = solids.expose(
       this.solid,
       key,
@@ -108,6 +108,18 @@ export class Elastic {
       this,
       surface,
     );
+  }
+
+  // [LAW:one-source-of-truth] Physical area belongs to the admitted Lattice
+  // mesh, independent of ink-only label refits on this.shape.
+  get physicalArea(): number {
+    return this.lattice.size[0] * this.lattice.size[1];
+  }
+
+  dragPower(): number {
+    const damping = this.soft.linearDamping();
+    if (this.soft.isSleeping() || !damping) return 0;
+    return 2 * damping * kinetic(this.mass, this.soft.particleVelocities());
   }
 
   get radius() {
@@ -240,16 +252,4 @@ function kinetic(mass: number, velocities: Float32Array) {
   let sum = 0;
   for (const speed of velocities) sum += speed * speed;
   return (mass * sum) / velocities.length;
-}
-
-export function dragPower(solver: World) {
-  let watts = 0;
-  solver.forEachSoftBody((soft) => {
-    if (!soft.isSleeping() && soft.linearDamping())
-      watts +=
-        2 *
-        soft.linearDamping() *
-        kinetic(soft.mass(), soft.particleVelocities());
-  });
-  return watts;
 }

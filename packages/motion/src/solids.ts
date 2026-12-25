@@ -1,4 +1,5 @@
 import {
+  Ball,
   ColliderDesc,
   CompoundFlags,
   ConvexPolygon,
@@ -24,7 +25,7 @@ import {
 } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import { hasAttachment } from "./joints.js";
-import type { Surface } from "./values.js";
+import type { ContactSurface } from "./values.js";
 
 export interface SavedSolid {
   readonly retuned: boolean;
@@ -32,7 +33,7 @@ export interface SavedSolid {
 
 export interface Solid {
   capture(): SavedSolid;
-  update(properties: Surface): void;
+  update(properties: ContactSurface): void;
   wakeNeighbors(): void;
   invalidate(): void;
   repositioned(): void;
@@ -174,7 +175,8 @@ export function footprint(
 // that arise during a step, including motion from rest. Only those pairs
 // need predictive impulses across a gap during a dated interval.
 const prediction = 0.02; // Rapier's normal contact horizon, 1.6 mm for an 80 mm control.
-const resolution = 2e-6; // Crossing tolerance past Parry's 1e-6 f32 nonlinear bisection stop.
+export const touchResolution = 2e-6; // Crossing tolerance past Parry's 1e-6 f32 nonlinear bisection stop.
+const resolution = touchResolution;
 const zero: Vector = { x: 0, y: 0 };
 
 function recordTouching(
@@ -564,7 +566,13 @@ export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
   private readonly retuned = new Set<Site<K>>();
   private readonly pendingOverlaps: Array<Site<K>> = [];
+  private readonly balls = new Map<number, Ball>();
+  private geometryVersion = 0;
   readonly contacts: Contacts<K>;
+
+  get poseVersion(): number {
+    return this.geometryVersion;
+  }
 
   constructor(
     private readonly solver: World,
@@ -585,7 +593,7 @@ export class Solids<K> {
     target: Collider | SoftBody,
     interval: Vec,
     surface: MovingSurface,
-    properties?: Surface | SavedSolid,
+    properties?: ContactSurface | SavedSolid,
   ): Solid | undefined {
     if (!properties) {
       current?.remove();
@@ -605,7 +613,7 @@ export class Solids<K> {
     target: Collider | SoftBody,
     interval: Vec,
     surface: MovingSurface,
-    properties: Surface | SavedSolid,
+    properties: ContactSurface | SavedSolid,
   ): Solid {
     const { solver, sites, retuned, pendingOverlaps } = this;
     const soft = "meshCollider" in target ? target : undefined;
@@ -632,7 +640,7 @@ export class Solids<K> {
     const wakeNeighbors = () => solver.contactPairsWith(collider, wakeNeighbor);
     // [LAW:single-enforcer] Both live updates and re-enabling before a step
     // must mark active rigid pairs in `retuned` so cached manifolds refresh.
-    const applySurface = (next: Surface) => {
+    const applySurface = (next: ContactSurface) => {
       const reducedGrip = Math.fround(next.friction) < collider.friction();
       collider.setFriction(next.friction);
       collider.setRestitution(next.restitution);
@@ -654,14 +662,20 @@ export class Solids<K> {
       pendingOverlaps.push(site);
     }
     sites.set(collider.handle, site);
+    this.geometryVersion++;
+    const bumpGeometry = () => {
+      this.geometryVersion++;
+    };
     return {
       capture: () => ({ retuned: retuned.has(site) }),
       wakeNeighbors,
       invalidate() {
         site.start.invalidate();
+        bumpGeometry();
       },
       repositioned() {
         site.start.invalidate();
+        bumpGeometry();
         pendingOverlaps.push(site);
       },
       update: applySurface,
@@ -675,6 +689,7 @@ export class Solids<K> {
         retuned.delete(site);
         sites.delete(collider.handle);
         collider.setCollisionGroups(0);
+        bumpGeometry();
       },
     };
   }
@@ -776,6 +791,99 @@ export class Solids<K> {
     return found;
   }
 
+  visitSolidTouches(
+    visit: (
+      a: { readonly key: K; readonly interval: Vec },
+      b: { readonly key: K; readonly interval: Vec },
+    ) => void,
+  ) {
+    this.sweepContacts(
+      resolution,
+      () => true,
+      (a, b, separation) => {
+        if (separation <= resolution) visit(a, b);
+      },
+    );
+  }
+
+  // [LAW:one-source-of-truth] Reuse sweepBounds and Rapier's native
+  // collider.contactShape(Ball) across rigid and oriented deformable colliders
+  // to locate touching material samples without a second geometry representation.
+  visitSampleTouches(
+    samples: ReadonlyArray<{
+      readonly id: number;
+      readonly x: number;
+      readonly y: number;
+      readonly radius: number;
+    }>,
+    visit: (
+      solid: { readonly key: K; readonly interval: Vec },
+      sampleId: number,
+    ) => void,
+  ) {
+    const { sites, solver, balls } = this;
+    if (!sites.size || !samples.length) return;
+    solver.propagateModifiedBodyPositionsToColliders();
+    type Box =
+      | (SweepBox & { readonly kind: "site"; readonly site: Site<K> })
+      | (SweepBox & {
+          readonly kind: "sample";
+          readonly sample: (typeof samples)[number];
+        });
+    const boxes: Box[] = [];
+    for (const site of sites.values()) {
+      const { mins, maxs } = site.collider.computeAabb();
+      const pad = site.skin + resolution;
+      boxes.push({
+        kind: "site",
+        site,
+        handle: site.collider.handle,
+        minX: mins.x - pad,
+        maxX: maxs.x + pad,
+        minY: mins.y - pad,
+        maxY: maxs.y + pad,
+      });
+    }
+    for (const [index, sample] of samples.entries()) {
+      const pad = sample.radius + resolution;
+      boxes.push({
+        kind: "sample",
+        sample,
+        handle: -1 - index,
+        minX: sample.x - pad,
+        maxX: sample.x + pad,
+        minY: sample.y - pad,
+        maxY: sample.y + pad,
+      });
+    }
+    sweepBounds(boxes, (first, second) => {
+      let site: Site<K>;
+      let sample: (typeof samples)[number];
+      if (first.kind === "site" && second.kind === "sample") {
+        site = first.site;
+        sample = second.sample;
+      } else if (first.kind === "sample" && second.kind === "site") {
+        sample = first.sample;
+        site = second.site;
+      } else {
+        return;
+      }
+      let ball = balls.get(sample.radius);
+      if (!ball) {
+        ball = new Ball(sample.radius);
+        balls.set(sample.radius, ball);
+      }
+      const contact = site.collider.contactShape(
+        ball,
+        { x: sample.x, y: sample.y },
+        0,
+        site.skin + resolution,
+      );
+      if (contact && contact.distance - site.skin <= resolution)
+        visit(site, sample.id);
+    });
+  }
+
   step(time: number, seconds: number, dateImpact: boolean) {
     const { sites, solver } = this;
     if (sites.size > 1) solver.propagateModifiedBodyPositionsToColliders();
@@ -809,7 +917,8 @@ export class Solids<K> {
       this.retuned.delete(site);
     }
     solver.timestep = seconds;
-    this.contacts.step(sites, time, seconds, hooks);
-    return seconds;
+    const stepContacts = this.contacts.step(sites, time, seconds, hooks);
+    this.geometryVersion++;
+    return { elapsed: seconds, contacts: stepContacts };
   }
 }

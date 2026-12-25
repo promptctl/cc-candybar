@@ -1,11 +1,31 @@
 import type * as z from "zod/mini";
-import { MotionError, type Reading, type Stop, type Vec } from "./contract.js";
+import {
+  MotionError,
+  type Observation,
+  type Reading,
+  type Stop,
+  type ThermalSampleBatch,
+  type Vec,
+} from "./contract.js";
 import { connect, type Stream } from "./events.js";
 import {
+  lookupPopulationSamples,
+  lookupTouchReader,
+  type ExchangeRuleEntry,
+  type Heat,
+  type Pairs,
+  type Response,
+  type Surface,
+} from "./exchange.js";
+import {
   admit,
+  conductanceSetting,
+  defaultAmbientKelvin,
+  environmentSchema,
   force,
   pin,
   placement,
+  populationSchema,
   resistance,
   rope,
   track,
@@ -14,13 +34,19 @@ import {
   speed,
   spring as springSettings,
   surface,
+  thermalSchema,
   type ContactProperties,
+  type ContactSurface,
   type ControlPoint,
+  type EnvironmentOptions,
   type Impulse,
   type MaterialProperties,
+  type PopulationOptions,
+  type PopulationProperties,
   type Setting,
   type Speed,
-  type Surface,
+  type ThermalOptions,
+  type ThermalSettings,
 } from "./values.js";
 
 export type { ContactProperties } from "./values.js";
@@ -72,7 +98,10 @@ export interface Connection<K> {
 }
 
 /** The one definition of equal contact surfaces. */
-export function sameSurface(a: Surface | undefined, b: Surface | undefined) {
+export function sameSurface(
+  a: ContactSurface | undefined,
+  b: ContactSurface | undefined,
+) {
   return a?.friction === b?.friction && a?.restitution === b?.restitution;
 }
 
@@ -106,21 +135,41 @@ function anchorId({ key, at: [u, v] }: Anchor<unknown>) {
   return JSON.stringify([key, u, v]);
 }
 
-type Choice<K> =
-  | { kind: "material"; settings: MaterialProperties }
-  | { kind: "solid"; settings: Surface }
-  | Drive
-  | { kind: "grab" }
-  | { kind: "kick"; source: Stream<Impulse> }
-  | { kind: "initial"; offset: Vec }
-  | { kind: "connection"; connection: Connection<K> };
+const populationBrand = Symbol("population");
+export interface Population extends Rule<never> {
+  readonly [populationBrand]: PopulationProperties;
+}
 
-// [LAW:parse-dont-validate] A rule packages a checked definition. The
-// public caller can compose rules without forging unchecked cut geometry.
+export function isPopulation(value: unknown): value is Population {
+  return (
+    typeof value === "object" && value !== null && populationBrand in value
+  );
+}
+
+type Choice<K> =
+  | { kind: "material"; key: K; settings: MaterialProperties }
+  | { kind: "solid"; key: K; settings: ContactSurface }
+  | ({ key: K } & Drive)
+  | { kind: "grab"; key: K }
+  | { kind: "kick"; key: K; source: Stream<Impulse> }
+  | { kind: "initial"; key: K; offset: Vec }
+  | { kind: "connection"; connection: Connection<K> }
+  | { kind: "environment"; kelvin: number }
+  | { kind: "population"; handle: Population; properties: PopulationProperties }
+  | { kind: "thermal"; key: K; settings: ThermalSettings }
+  | {
+      kind: "populationThermal";
+      population: Population;
+      settings: ThermalSettings;
+    }
+  | { kind: "exchange"; entry: ExchangeRuleEntry };
+
+// [LAW:parse-dont-validate] [LAW:types-are-the-program] A rule packages a
+// checked definition covariant in K, so key-free world rules (Rule<never>)
+// compose directly in any Setup<K> while key-bound rules stay checked.
 const definition = Symbol("rule");
 interface Definition<K> {
-  /** The placement it claims, or the first end of a connection. */
-  readonly key: K;
+  readonly keys: readonly K[];
   readonly evaluate: (read: ReadSetting) => Choice<K>;
 }
 export interface Rule<K> {
@@ -129,8 +178,11 @@ export interface Rule<K> {
 
 type ReadSetting = <T extends number>(input: Setting<T>, path: string) => T;
 
-function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice<K>): Rule<K> {
-  return { [definition]: { key, evaluate } };
+function rule<K>(
+  keys: readonly K[],
+  evaluate: (read: ReadSetting) => Choice<K>,
+): Rule<K> {
+  return { [definition]: { keys, evaluate } };
 }
 
 function connectPoints<K extends string>(
@@ -148,7 +200,7 @@ function connectPoints<K extends string>(
   const first = copy(a),
     second = copy(b);
   const reversed = anchorId(first) > anchorId(second);
-  return rule(first.key, (read) => {
+  return rule([first.key, second.key], (read) => {
     const joint = settings(read);
     const ends: Connection<K>["ends"] =
       reversed && joint.kind !== "rail" ? [second, first] : [first, second];
@@ -245,12 +297,12 @@ export interface Setup<K> {
 }
 
 export function follow<K extends string>(key: K): Rule<K> {
-  return rule(key, () => ({ kind: "follow" }));
+  return rule([key], () => ({ kind: "follow", key }));
 }
 
 /** Admit the body under gravity without a layout spring. */
 export function free<K extends string>(key: K): Rule<K> {
-  return rule(key, () => ({ kind: "free" }));
+  return rule([key], () => ({ kind: "free", key }));
 }
 
 const defaultSpeed = speed.parse(1);
@@ -261,7 +313,7 @@ export function initial<K extends string>(
   settings: z.input<typeof placement>,
 ): Rule<K> {
   const { offset } = admit(placement, settings, `${key}.initial`);
-  return rule(key, () => ({ kind: "initial", offset }));
+  return rule([key], () => ({ kind: "initial", key, offset }));
 }
 
 /** Apply a total force in world newtons, shared by mass across the pieces. */
@@ -270,8 +322,9 @@ export function drive<K extends string>(
   settings: z.input<typeof force>,
 ): Rule<K> {
   const { x, y } = admit(force, settings, `${key}.drive`);
-  return rule(key, (read) => ({
+  return rule([key], (read) => ({
     kind: "drive",
+    key,
     x: read(x, `${key}.drive.x`),
     y: read(y, `${key}.drive.y`),
   }));
@@ -283,8 +336,9 @@ export function hold<K extends string>(
   settings: z.input<typeof pin> = {},
 ): Rule<K> {
   const { speed = defaultSpeed } = admit(pin, settings, key);
-  return rule(key, (read) => ({
+  return rule([key], (read) => ({
     kind: "hold",
+    key,
     speed: read(speed, `${key}.speed`),
   }));
 }
@@ -295,8 +349,9 @@ export function solid<K extends string>(
   settings: ContactProperties,
 ): Rule<K> {
   const { friction, restitution } = admit(surface, settings, `${key}.solid`);
-  return rule(key, (read) => ({
+  return rule([key], (read) => ({
     kind: "solid",
+    key,
     settings: {
       friction: read(friction, `${key}.solid.friction`),
       restitution: read(restitution, `${key}.solid.restitution`),
@@ -306,7 +361,7 @@ export function solid<K extends string>(
 
 /** Permit a pointer to pull the moving material at its hit point. */
 export function grab<K extends string>(key: K): Rule<K> {
-  return rule(key, () => ({ kind: "grab" }));
+  return rule([key], () => ({ kind: "grab", key }));
 }
 
 /** Areal density in kg/m². Cuts are increasing fractions of the control's width. */
@@ -317,9 +372,10 @@ export function material<K extends string>(
   const name = `${key}.material`;
   const { elastic, ...properties } = admit(sheet, settings, name);
   if (!elastic)
-    return rule(key, () => ({ kind: "material", settings: properties }));
-  return rule(key, (read) => ({
+    return rule([key], () => ({ kind: "material", key, settings: properties }));
+  return rule([key], (read) => ({
     kind: "material",
+    key,
     settings: {
       ...properties,
       elastic: {
@@ -337,7 +393,164 @@ export function kick<K extends string>(
 ): Rule<K> {
   if (typeof source?.[connect] !== "function")
     throw new MotionError(`Expected a motion event stream for ${key}.kick`);
-  return rule(key, () => ({ kind: "kick", source }));
+  return rule([key], () => ({ kind: "kick", key, source }));
+}
+
+/** Prescribe the ambient environment temperature in kelvin (defaults to 293.15 K). */
+export function environment(settings: EnvironmentOptions): Rule<never> {
+  const { kelvin } = admit(environmentSchema, settings, "environment");
+  return rule([], (read) => ({
+    kind: "environment",
+    kelvin: read(kelvin, "environment.kelvin"),
+  }));
+}
+
+/** Declare a batched population of small material samples with per-sample mass and area. */
+export function population(settings: PopulationOptions): Population {
+  const properties = admit(populationSchema, settings, "population");
+  const handle: Population = {
+    [populationBrand]: properties,
+    [definition]: {
+      keys: [],
+      evaluate: () => ({ kind: "population", handle, properties }),
+    },
+  };
+  return Object.freeze(handle);
+}
+
+/** Read a specific installed population's thermal sample batch from an observation. */
+export function samples<K>(
+  observation: Observation<K>,
+  target: Population,
+): ThermalSampleBatch {
+  if (!isPopulation(target))
+    throw new MotionError("Expected a population rule handle");
+  if (!observation?.thermal)
+    throw new MotionError("Expected a motion observation");
+  return lookupPopulationSamples(observation.thermal, target);
+}
+
+/** Give a control or sample population thermal capacity, temperature, and surface coupling. */
+export function thermal<K extends string>(
+  key: K,
+  settings: ThermalOptions,
+): Rule<K>;
+export function thermal(
+  target: Population,
+  settings: ThermalOptions,
+): Rule<never>;
+export function thermal<K extends string>(
+  target: K | Population,
+  settings: ThermalOptions,
+): Rule<K> | Rule<never> {
+  const pop = isPopulation(target);
+  const name = pop ? "population.thermal" : `${String(target)}.thermal`;
+  const parsed = admit(thermalSchema, settings, name);
+  const evaluateSettings = (read: ReadSetting): ThermalSettings => ({
+    specificHeat: parsed.specificHeat,
+    kelvin: parsed.kelvin,
+    conductance: read(parsed.conductance, `${name}.conductance`),
+    convection: read(parsed.convection, `${name}.convection`),
+    emissivity: read(parsed.emissivity, `${name}.emissivity`),
+  });
+  if (pop) {
+    return rule([], (read) => ({
+      kind: "populationThermal",
+      population: target,
+      settings: evaluateSettings(read),
+    }));
+  }
+  if (typeof target !== "string")
+    throw new MotionError("Expected a placement key or a population");
+  return rule([target], (read) => ({
+    kind: "thermal",
+    key: target,
+    settings: evaluateSettings(read),
+  }));
+}
+
+/** Geometric surface touch pairs between thermal-equipped controls and samples. */
+export function contacts(): Pairs<never, Surface, Surface, Heat>;
+export function contacts<K extends string>(
+  key: K,
+): Pairs<K, Surface, Surface, Heat>;
+export function contacts<K extends string>(
+  a: K,
+  b: K,
+): Pairs<K, Surface, Surface, Heat>;
+export function contacts<K extends string>(
+  ...keys: readonly K[]
+): Pairs<K, Surface, Surface, Heat> {
+  if (keys.length > 2 || keys.some((k) => typeof k !== "string"))
+    throw new MotionError("contacts accepts zero, one, or two placement keys");
+  const frozenKeys = Object.freeze([...keys]);
+  const pairs: Pairs<K, Surface, Surface, Heat> = {
+    keys: frozenKeys,
+    sample(visit, scope) {
+      lookupTouchReader(scope).visitContactPairs(frozenKeys, visit);
+    },
+  };
+  return Object.freeze(pairs);
+}
+
+function requirePairsSource<K, A, B, T>(
+  pairs: Pairs<K, A, B, T>,
+  callerName: string,
+): readonly K[] {
+  if (
+    !pairs ||
+    !Array.isArray(pairs.keys) ||
+    typeof pairs.sample !== "function"
+  )
+    throw new MotionError(`Expected a Pairs source for ${callerName}`);
+  return Object.freeze([...pairs.keys]);
+}
+
+/** Couple sampled pairs through a physical exchange law on the shared ledger. */
+export function exchange<K, A, B, T>(
+  pairs: Pairs<K, A, B, T>,
+  law: Response<A, B, T>,
+): Rule<K> {
+  const keys = requirePairsSource(pairs, "exchange");
+  if (typeof law !== "function")
+    throw new MotionError("Expected a response law function for exchange");
+  const entry: ExchangeRuleEntry = {
+    kind: "exchange",
+    pairs: pairs as unknown as Pairs<string, unknown, unknown, unknown>,
+    law: law as Response<unknown, unknown, unknown>,
+  };
+  return rule(keys, () => ({ kind: "exchange", entry }));
+}
+
+/** Conduct heat across touching thermal surfaces with conductance in W/K. */
+export function conduction<K>(
+  touchPairs: Pairs<K, Surface, Surface, Heat>,
+  conductance: number | Reading<number>,
+): Rule<K> {
+  const keys = requirePairsSource(touchPairs, "conduction");
+  const parsed = admit(conductanceSetting, conductance, "conduction");
+  const untypedPairs = touchPairs as unknown as Pairs<
+    string,
+    unknown,
+    unknown,
+    unknown
+  >;
+  return rule(keys, (read) => {
+    const g = read(parsed, "conduction.conductance");
+    const law: Response<Surface, Surface, Heat> = (a, b) => ({
+      watts: g * (b.kelvin - a.kelvin),
+      wattsPerKelvin: g,
+    });
+    return {
+      kind: "exchange",
+      entry: {
+        kind: "conduction",
+        pairs: untypedPairs,
+        conductance: g,
+        law: law as Response<unknown, unknown, unknown>,
+      },
+    };
+  });
 }
 
 export class RuleConflict extends MotionError {
@@ -352,10 +565,15 @@ export class RuleConflict extends MotionError {
 export interface Claims<K> {
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
-  readonly solids: ReadonlyMap<K, Surface>;
+  readonly solids: ReadonlyMap<K, ContactSurface>;
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
+  readonly ambient: number;
+  readonly thermals: ReadonlyMap<K, ThermalSettings>;
+  readonly populations: ReadonlyMap<Population, PopulationProperties>;
+  readonly populationThermals: ReadonlyMap<Population, ThermalSettings>;
+  readonly exchanges: readonly ExchangeRuleEntry[];
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -375,23 +593,28 @@ export function resolve<K>(
 ): Claims<K> & { kicks: Kicks<K> } {
   const offsets = new Map<K, Vec>();
   const drives = new Map<K, Drive>();
-  const solids = new Map<K, Surface>();
+  const solids = new Map<K, ContactSurface>();
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
   const connections = new Map<Owner, Map<string, Connection<K>>>();
   const kicks: Kicks<K> = new Map();
+  let ambient: number | undefined;
+  const thermals = new Map<K, ThermalSettings>();
+  const populations = new Map<Population, PopulationProperties>();
+  const populationThermals = new Map<Population, ThermalSettings>();
+  const exchanges: ExchangeRuleEntry[] = [];
   for (const [owner, rules] of groups) {
     for (const rule of rules) {
-      const { key, evaluate } = rule[definition];
+      const { evaluate } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
         case "initial":
-          if (offsets.has(key))
+          if (offsets.has(choice.key))
             throw new RuleConflict(
-              String(key),
-              `Duplicate initial placement on ${key}`,
+              String(choice.key),
+              `Duplicate initial placement on ${choice.key}`,
             );
-          offsets.set(key, choice.offset);
+          offsets.set(choice.key, choice.offset);
           break;
         case "connection": {
           const [a, b] = choice.connection.ends;
@@ -399,7 +622,7 @@ export function resolve<K>(
           const owned = connections.get(owner) ?? new Map();
           if (owned.has(pair))
             throw new RuleConflict(
-              String(key),
+              String(a.key),
               `Duplicate connection between ${a.key} and ${b.key}`,
             );
           connections.set(owner, owned.set(pair, choice.connection));
@@ -408,46 +631,122 @@ export function resolve<K>(
         case "kick": {
           const route = choice.source[connect];
           const targets = kicks.get(route);
-          if (targets) targets.keys.push(key);
-          else kicks.set(route, { source: choice.source, keys: [key] });
+          if (targets) targets.keys.push(choice.key);
+          else kicks.set(route, { source: choice.source, keys: [choice.key] });
           break;
         }
         case "grab":
-          if (grabs.has(key))
-            throw new RuleConflict(String(key), `Duplicate grab on ${key}`);
-          grabs.add(key);
+          if (grabs.has(choice.key))
+            throw new RuleConflict(
+              String(choice.key),
+              `Duplicate grab on ${choice.key}`,
+            );
+          grabs.add(choice.key);
           break;
         case "follow":
-        case "free":
-        case "drive":
-        case "hold": {
-          const prior = drives.get(key);
-          if (prior)
-            throw new RuleConflict(
-              String(key),
-              prior.kind === choice.kind
-                ? `Duplicate ${choice.kind} on ${key}`
-                : `Conflicting drives on ${key}: ${prior.kind} and ${choice.kind}`,
-            );
-          drives.set(key, choice);
+          if (drives.has(choice.key))
+            throw conflictDrive(choice.key, drives.get(choice.key)!, "follow");
+          drives.set(choice.key, { kind: "follow" });
           break;
-        }
+        case "free":
+          if (drives.has(choice.key))
+            throw conflictDrive(choice.key, drives.get(choice.key)!, "free");
+          drives.set(choice.key, { kind: "free" });
+          break;
+        case "drive":
+          if (drives.has(choice.key))
+            throw conflictDrive(choice.key, drives.get(choice.key)!, "drive");
+          drives.set(choice.key, {
+            kind: "drive",
+            x: choice.x,
+            y: choice.y,
+          });
+          break;
+        case "hold":
+          if (drives.has(choice.key))
+            throw conflictDrive(choice.key, drives.get(choice.key)!, "hold");
+          drives.set(choice.key, { kind: "hold", speed: choice.speed });
+          break;
         case "solid":
-          if (solids.has(key))
-            throw new RuleConflict(String(key), `Duplicate solid on ${key}`);
-          solids.set(key, choice.settings);
+          if (solids.has(choice.key))
+            throw new RuleConflict(
+              String(choice.key),
+              `Duplicate solid on ${choice.key}`,
+            );
+          solids.set(choice.key, choice.settings);
           break;
         case "material":
-          if (materials.has(key))
-            throw new RuleConflict(String(key), `Duplicate material on ${key}`);
-          materials.set(key, choice.settings);
+          if (materials.has(choice.key))
+            throw new RuleConflict(
+              String(choice.key),
+              `Duplicate material on ${choice.key}`,
+            );
+          materials.set(choice.key, choice.settings);
+          break;
+        case "environment":
+          if (ambient !== undefined)
+            throw new RuleConflict("environment", "Duplicate environment");
+          ambient = choice.kelvin;
+          break;
+        case "population":
+          if (populations.has(choice.handle))
+            throw new RuleConflict("population", "Duplicate population");
+          populations.set(choice.handle, choice.properties);
+          break;
+        case "thermal":
+          if (thermals.has(choice.key))
+            throw new RuleConflict(
+              String(choice.key),
+              `Duplicate thermal on ${choice.key}`,
+            );
+          thermals.set(choice.key, choice.settings);
+          break;
+        case "populationThermal":
+          if (populationThermals.has(choice.population))
+            throw new RuleConflict(
+              "population",
+              "Duplicate thermal on population",
+            );
+          populationThermals.set(choice.population, choice.settings);
+          break;
+        case "exchange":
+          exchanges.push(choice.entry);
           break;
       }
     }
+  }
+  for (const pop of populationThermals.keys()) {
+    if (!populations.has(pop))
+      throw new RuleConflict(
+        "population",
+        "Thermal rule requires an installed population",
+      );
   }
   for (const [key, settings] of materials) {
     const claimed = drives.get(key);
     if (settings.elastic && claimed) elasticDrive(key, claimed);
   }
-  return { offsets, drives, solids, grabs, materials, connections, kicks };
+  return {
+    offsets,
+    drives,
+    solids,
+    grabs,
+    materials,
+    connections,
+    ambient: ambient ?? defaultAmbientKelvin,
+    thermals,
+    populations,
+    populationThermals,
+    exchanges,
+    kicks,
+  };
+}
+
+function conflictDrive<K>(key: K, prior: Drive, next: Drive["kind"]) {
+  return new RuleConflict(
+    String(key),
+    prior.kind === next
+      ? `Duplicate ${next} on ${key}`
+      : `Conflicting drives on ${key}: ${prior.kind} and ${next}`,
+  );
 }

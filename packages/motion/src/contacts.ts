@@ -224,9 +224,13 @@ export class Contacts<K> {
     time: number,
     duration: number,
     hooks?: PhysicsHooks,
-  ) {
+  ): ReadonlyArray<Contact<K>> {
     const stepId = ++this.stepId;
-    if (sites.size < 2) return this.solver.step();
+    if (sites.size < 2) {
+      this.solver.step();
+      return [];
+    }
+    const before = this.pending.length;
     for (const site of sites.values()) site.start.capture(site, stepId);
     this.solver.step(this.events, hooks);
     this.events.drainContactForceEvents((event) => {
@@ -242,6 +246,7 @@ export class Contacts<K> {
         },
       );
     });
+    return this.pending.length > before ? this.pending.slice(before) : [];
   }
 
   private record(

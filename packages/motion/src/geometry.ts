@@ -176,6 +176,15 @@ export interface MaterialSample<K, S extends Bounds> {
   readonly fragments: Array<Fragment<K>>;
 }
 
+// [LAW:one-source-of-truth] Measure physical surface area in square metres
+// from the same non-overlapping triangles that fit mass and Three.js ink.
+export function cutArea({ triangles }: Cut): number {
+  let twicePx = 0;
+  for (const [a, b, c] of triangles)
+    twicePx += (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  return twicePx / (2 * pixelsPerMetre * pixelsPerMetre);
+}
+
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
   if (
     !bounds.triangles.length ||

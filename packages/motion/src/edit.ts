@@ -1,30 +1,71 @@
 import { MotionError, type Observation } from "./contract.js";
-import type { Installation, Replacement, Rule } from "./rules.js";
+import {
+  isPopulation,
+  type Installation,
+  type Population,
+  type Replacement,
+  type Rule,
+} from "./rules.js";
 import {
   admit,
+  depositOptionsSchema,
+  depositSamplesSchema,
+  heatSchema,
   requireStrike,
   transferSchema,
   type ControlPoint,
+  type DepositConfig,
+  type DepositOptions,
+  type DepositSample,
+  type DepositSampleInput,
+  type HeatEdit,
+  type HeatOptions,
   type Impulse,
   type Transfer,
   type TransferOptions,
 } from "./values.js";
 
-interface Strike<K> {
+export interface Strike<K> {
+  readonly kind: "strike";
   readonly key: K;
   readonly point: ControlPoint;
   readonly impulse: Impulse;
 }
 
-interface Supply<K> {
+export interface Supply<K> {
+  readonly kind: "supply";
   readonly key: K;
   readonly flow: Transfer;
 }
 
+export interface HeatCommand<K> {
+  readonly kind: "heat";
+  readonly key: K;
+  readonly edit: HeatEdit;
+}
+
+export interface DepositCommand {
+  readonly kind: "deposit";
+  readonly population: Population;
+  readonly samples: readonly DepositSample[];
+  readonly options: DepositConfig;
+}
+
+export type PhysicalAction<K> =
+  | Strike<K>
+  | (Supply<K> & { readonly admission: symbol })
+  | HeatCommand<K>
+  | DepositCommand;
+
 // [LAW:types-are-the-program] Only the constructors below produce operations.
 const operation = Symbol("physical operation");
 export interface Operation<K> {
-  readonly [operation]: Replacement<K> | Strike<K> | Supply<K>;
+  readonly [operation]:
+    | Replacement<K>
+    | Strike<K>
+    | Supply<K>
+    | HeatCommand<K>
+    | DepositCommand;
 }
 export function replace<K>(
   installation: Installation<K>,
@@ -39,7 +80,7 @@ export function strike<K extends string>(
   impulse: Impulse,
 ): Operation<K> {
   requireStrike(point, impulse);
-  return { [operation]: { key, point, impulse } };
+  return { [operation]: { kind: "strike", key, point, impulse } };
 }
 
 export function transfer<K extends string>(
@@ -47,18 +88,54 @@ export function transfer<K extends string>(
   options: TransferOptions,
 ): Operation<K> {
   return {
-    [operation]: { key, flow: admit(transferSchema, options, "Transfer") },
+    [operation]: {
+      kind: "supply",
+      key,
+      flow: admit(transferSchema, options, "Transfer"),
+    },
+  };
+}
+
+export function heat<K extends string>(
+  key: K,
+  options: HeatOptions,
+): Operation<K> {
+  if (typeof key !== "string")
+    throw new MotionError("Heat requires a placement key");
+  return {
+    [operation]: {
+      kind: "heat",
+      key,
+      edit: admit(heatSchema, options, `${key}.heat`),
+    },
+  };
+}
+
+export function deposit(
+  into: Population,
+  items: readonly DepositSampleInput[],
+  options: DepositOptions = {},
+): Operation<never> {
+  if (!isPopulation(into))
+    throw new MotionError("Deposit requires a population rule handle");
+  return {
+    [operation]: {
+      kind: "deposit",
+      population: into,
+      samples: admit(depositSamplesSchema, items, "Deposit.samples"),
+      options: admit(depositOptionsSchema, options, "Deposit"),
+    },
   };
 }
 
 export function edit<K>(operations: ReadonlyArray<Operation<K>>) {
   const changes: Array<Replacement<K>> = [];
-  const actions: Array<Strike<K> | (Supply<K> & { admission: symbol })> = [];
+  const actions: Array<PhysicalAction<K>> = [];
   for (const item of operations) {
     const value = item?.[operation];
     if (!value) throw new MotionError("Expected a motion operation");
     if ("installation" in value) changes.push(value);
-    else if ("flow" in value)
+    else if (value.kind === "supply")
       actions.push({ ...value, admission: Symbol("transfer") });
     else actions.push(value);
   }

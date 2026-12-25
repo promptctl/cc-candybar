@@ -176,6 +176,69 @@ export interface Deformation<K> {
   readonly kineticEnergy: number;
 }
 
+export type ThermalParticipant<K> =
+  | { readonly kind: "body"; readonly key: K; readonly interval: Vec }
+  | {
+      readonly kind: "sample";
+      readonly population: number;
+      readonly index: number;
+    }
+  | { readonly kind: "boundary"; readonly source: string };
+
+export interface ThermalTransfer<K> {
+  readonly a: ThermalParticipant<K>;
+  readonly b: ThermalParticipant<K>;
+  /** Signed joules flowing into `a` from `b` (`-joules` into `b`). */
+  readonly joules: number;
+  /** Accepted sub-steps or edits that committed this pair since the previous sample. */
+  readonly commits: number;
+}
+
+export interface ThermalBody<K> {
+  readonly key: K;
+  readonly status: Piece<K>["status"];
+  readonly interval: Vec;
+  /** Exposed physical surface area in m². */
+  readonly area: number;
+  /** Heat capacity in J/K (`mass * specificHeat`). */
+  readonly capacity: number;
+  /** Temperature in kelvin. */
+  readonly kelvin: number;
+  /** Internal thermal energy in joules (`capacity * kelvin`). */
+  readonly energy: number;
+}
+
+export interface ThermalSampleBatch {
+  readonly id: number;
+  readonly count: number;
+  readonly mass: number;
+  readonly area: number;
+  readonly capacity: number;
+  /** Flat `[x0, y0, x1, y1, ...]` coordinates in world metres. */
+  readonly positions: readonly number[];
+  /** Per-sample temperatures `[T0, T1, ...]` in kelvin. */
+  readonly kelvin: readonly number[];
+  /** Total internal thermal energy across the batch in joules. */
+  readonly energy: number;
+}
+
+// [LAW:nothing-unseen] Only thermal-equipped controls and sample populations
+// appear in thermal summaries, separating absent thermal state from ambient rest.
+export interface ThermalSummary<K> {
+  readonly ambientKelvin: number;
+  readonly bodies: ReadonlyArray<ThermalBody<K>>;
+  readonly populations: readonly ThermalSampleBatch[];
+  readonly transfers: ReadonlyArray<ThermalTransfer<K>>;
+  /** Net signed joules entering material from convective environment exchange. */
+  readonly environmentJoules: number;
+  /** Net radiant joules emitted by material above ambient absorption. */
+  readonly emittedJoules: number;
+  /** Mechanical dissipation converted into material thermal energy in joules. */
+  readonly convertedJoules: number;
+  /** Mechanical dissipation on non-thermal material left unconverted in joules. */
+  readonly unconvertedMechanicalLoss: number;
+}
+
 export interface Observation<K> {
   /** Layout order includes first admissions that have never had geometry. */
   readonly members: ReadonlyArray<MemberState<K>>;
@@ -193,6 +256,8 @@ export interface Observation<K> {
   readonly elasticWork: number;
   /** Estimated joules dissipated by axial dampers and particle drag over the same interval. */
   readonly dampingLoss: number;
+  /** Thermal state, boundary balances, and committed heat transfers at this sample. */
+  readonly thermal: ThermalSummary<K>;
   readonly simulatedSeconds: number;
   readonly omittedSeconds: number;
 }

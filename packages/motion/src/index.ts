@@ -19,8 +19,24 @@ export {
   type Presentation,
   type Reading,
   type Stop,
+  type ThermalBody,
+  type ThermalParticipant,
+  type ThermalSampleBatch,
+  type ThermalSummary,
+  type ThermalTransfer,
   type Vec,
 } from "./contract.js";
+export {
+  thermalPair,
+  type ExchangeScope,
+  type Heat,
+  type Ledger,
+  type Pair,
+  type Pairs,
+  type Response,
+  type Surface,
+  type ThermalEndpoint,
+} from "./exchange.js";
 import { three as createDevice } from "./device.js";
 import type { Device, Report, World } from "./browser.js";
 
@@ -37,6 +53,8 @@ export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
 export {
+  deposit,
+  heat,
   replace,
   strike,
   transfer,
@@ -49,13 +67,23 @@ export {
   point,
   impulse,
   type ControlPoint,
+  type DepositOptions,
+  type DepositSampleInput,
+  type EnvironmentOptions,
+  type HeatOptions,
   type Impulse,
+  type PopulationOptions,
+  type ThermalOptions,
   type TransferOptions,
 } from "./values.js";
 export {
+  conduction,
+  contacts,
   cord,
   damper,
   drive,
+  environment,
+  exchange,
   follow,
   free,
   grab,
@@ -64,13 +92,17 @@ export {
   kick,
   material,
   pivot,
+  population,
   rail,
+  samples,
   solid,
   spring,
+  thermal,
   weld,
   type Anchor,
   type ContactProperties,
   type Installation,
+  type Population,
   type Rule,
   type Setup,
 } from "./rules.js";

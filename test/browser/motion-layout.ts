@@ -1,7 +1,31 @@
-import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Installation, Observation, Operation, Piece } from "../../packages/motion/src/index";
+import {
+  centre,
+  click,
+  handClock,
+  key,
+  mouse,
+  nextFrame,
+  send,
+  type Point,
+} from "./runner";
+import type {
+  DisplayClock,
+  Installation,
+  Observation,
+  Operation,
+  Piece,
+} from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
-import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
+import type {
+  Clock,
+  Device,
+  Elements,
+  Impulse,
+  View,
+  World,
+  RichCommit,
+  Setup,
+} from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
 
 interface Job {
@@ -11,15 +35,31 @@ interface Job {
 }
 declare const caller: Pick<
   typeof import("@promptctl/rich-js"),
-  "RichText" | "FlexStrip" | "ColorDepth" | "SEPARATOR_STYLES" | "DEFAULT_TERMINAL_THEME"
+  | "RichText"
+  | "FlexStrip"
+  | "ColorDepth"
+  | "SEPARATOR_STYLES"
+  | "DEFAULT_TERMINAL_THEME"
 > & {
   api: typeof import("../../packages/motion/src/index");
   observe: typeof import("../../packages/motion/src/mobx").observe;
   observable: typeof import("mobx").observable;
   runInAction: typeof import("mobx").runInAction;
   pinJob(world: World<string>): readonly [Operation<string>, Operation<string>];
-  suspendLoad(w: Setup<string>): { load: { set(n: number): void }; modulus: { set(n: number): void } };
-  tow(w: Setup<string>): { motor: Installation<string>; coupler: Installation<string>; stop: Installation<string> };
+  suspendLoad(w: Setup<string>): {
+    load: { set(n: number): void };
+    modulus: { set(n: number): void };
+  };
+  tow(w: Setup<string>): {
+    motor: Installation<string>;
+    coupler: Installation<string>;
+    stop: Installation<string>;
+  };
+  heatRow(w: Setup<string>): {
+    ambient: { set(n: number): void };
+    conductance: { set(n: number): void };
+    sparks: import("../../packages/motion/src/index").Population;
+  };
   movingStop(w: Setup<"job" | "stop">): {
     speed: { set(value: number): void };
     started: { emit(value: Impulse): void };
@@ -38,7 +78,16 @@ declare const caller: Pick<
   };
 };
 const { api, FlexStrip, RichText, ColorDepth, SEPARATOR_STYLES } = caller;
-const { motion, follow, signal, rich, displayClock, displayWake, point, impulse } = api;
+const {
+  motion,
+  follow,
+  signal,
+  rich,
+  displayClock,
+  displayWake,
+  point,
+  impulse,
+} = api;
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
@@ -46,7 +95,8 @@ function check(ok: unknown, message: string): asserts ok {
 export function frame<K>(view: View<K>) {
   const shown = view.presentation.get();
   if (shown.state === "failed" || shown.state === "stale") throw shown.error;
-  if (shown.state !== "current") throw Error("Expected a current layout, found " + shown.state);
+  if (shown.state !== "current")
+    throw Error("Expected a current layout, found " + shown.state);
   return shown.frame;
 }
 
@@ -58,7 +108,8 @@ function part(view: View<string>, key: string) {
 
 function host(width = 600, height = 120) {
   const root = document.body.appendChild(document.createElement("div"));
-  root.style.cssText = "position:relative;width:" + width + "px;height:" + height + "px";
+  root.style.cssText =
+    "position:relative;width:" + width + "px;height:" + height + "px";
   return root;
 }
 
@@ -74,7 +125,13 @@ function local(root: HTMLElement, x: number, y: number) {
 // Each input gives the fitted world 12 ms before the next one.
 export async function hold(clock: ReturnType<typeof handClock>, at: Point) {
   let point = at;
-  await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1, clickCount: 1 });
+  await mouse({
+    type: "mousePressed",
+    ...at,
+    button: "left",
+    buttons: 1,
+    clickCount: 1,
+  });
   clock.turn(12);
   return {
     async move(dx: number, dy: number) {
@@ -82,7 +139,14 @@ export async function hold(clock: ReturnType<typeof handClock>, at: Point) {
       await mouse({ type: "mouseMoved", ...point, button: "left", buttons: 1 });
       clock.turn(12);
     },
-    release: () => mouse({ type: "mouseReleased", ...point, button: "left", buttons: 0, clickCount: 1 }),
+    release: () =>
+      mouse({
+        type: "mouseReleased",
+        ...point,
+        button: "left",
+        buttons: 0,
+        clickCount: 1,
+      }),
   };
 }
 
@@ -120,7 +184,10 @@ function row(device: Device, root: HTMLElement) {
     const fit = FlexStrip.fit(
       jobs.map(({ id, label }, i) => ({
         key: id,
-        content: new RichText(label, { end: "", style: "#ffffff on " + (i === 0 ? "#c62333" : "#1546c6") }),
+        content: new RichText(label, {
+          end: "",
+          style: "#ffffff on " + (i === 0 ? "#c62333" : "#1546c6"),
+        }),
       })),
       { maxWidth, separator, colorSystem: ColorDepth.TRUECOLOR },
     );
@@ -177,19 +244,29 @@ async function joined(device: Device) {
   draw(list, SEPARATOR_STYLES.powerline, actions);
   // Nine cells of body ink, one shared arrow and two half caps.
   const area = frame(world).pieces.reduce((s, p) => s + p.mass, 0);
-  check(Math.abs(area - (11 * 10 * 24) / 1e6) < 1e-8, "Double-counted a shared join: " + area);
   check(
-    pixel(root, 51, 12)[0]! > 150 && pixel(root, 58, 2)[2]! > 150 && pixel(root, 1, 12)[3] === 0,
+    Math.abs(area - (11 * 10 * 24) / 1e6) < 1e-8,
+    "Double-counted a shared join: " + area,
+  );
+  check(
+    pixel(root, 51, 12)[0]! > 150 &&
+      pixel(root, 58, 2)[2]! > 150 &&
+      pixel(root, 1, 12)[3] === 0,
     "A shared arrow or its leading notch was lost",
   );
   await click(local(root, 52, 12));
   await click(local(root, 58, 2));
   await click(local(root, 65, 12));
-  check(actions.join() === "deploy/0/6", "A join claimed an action or shifted its neighbor");
+  check(
+    actions.join() === "deploy/0/6",
+    "A join claimed an action or shifted its neighbor",
+  );
   const initial = frame(world);
   const detail = world.view(other, 1.5);
   check(
-    !clock.pending() && frame(detail).sample === initial.sample && frame(detail).pieces === initial.pieces,
+    !clock.pending() &&
+      frame(detail).sample === initial.sample &&
+      frame(detail).pieces === initial.pieces,
     "An additional camera advanced the simulation",
   );
   detail.zoom(2);
@@ -203,24 +280,35 @@ async function joined(device: Device) {
   check(clock.pending() === 1, "A second camera owns an extra tick");
   clock.turn(35);
   check(
-    frame(world).pieces === frame(detail).pieces && pixel(root, 64, 10)[3] === 0,
+    frame(world).pieces === frame(detail).pieces &&
+      pixel(root, 64, 10)[3] === 0,
     "A camera stepped the solver or a gap stayed filled",
   );
   other.style.width = "0";
   clock.turn(18);
   check(
-    detail.presentation.get().state === "stale" && frame(world).sample > initial.sample,
+    detail.presentation.get().state === "stale" &&
+      frame(world).sample > initial.sample,
     "A failed camera broke its peer",
   );
   root.style.width = "0";
   clock.turn(16);
-  check(!clock.pending() && world.presentation.get().state === "stale", "Unavailable views kept drawing");
+  check(
+    !clock.pending() && world.presentation.get().state === "stale",
+    "Unavailable views kept drawing",
+  );
   other.style.width = "840px";
   detail.retry();
   const recovered = frame(detail);
-  check(clock.pending() === 1, "Restoring just the camera left the simulation paused");
+  check(
+    clock.pending() === 1,
+    "Restoring just the camera left the simulation paused",
+  );
   clock.turn(16);
-  check(frame(detail).sample > recovered.sample, "Camera stayed on an old sample");
+  check(
+    frame(detail).sample > recovered.sample,
+    "Camera stayed on an old sample",
+  );
   root.style.width = "600px";
   world.retry();
   const again = world.presentation.subscribe(() => {
@@ -229,7 +317,10 @@ async function joined(device: Device) {
     world.impulse("deploy", point(0.6, 0.38), impulse(0.001, 0));
   });
   clock.turn(16);
-  check(frame(detail).pieces === frame(world).pieces, "Recovered camera is behind");
+  check(
+    frame(detail).pieces === frame(world).pieces,
+    "Recovered camera is behind",
+  );
   detail.dispose();
   check(
     !other.querySelector("canvas") && clock.pending() === 1,
@@ -240,7 +331,10 @@ async function joined(device: Device) {
   check(actions.at(-1) === "build/0/2", "Peer stopped receiving presses");
   draw(list, SEPARATOR_STYLES.plain, actions, "plain");
   check(
-    Math.abs(frame(world).pieces.reduce((s, p) => s + p.mass, 0) - (12 * 10 * 24) / 1e6) < 1e-8,
+    Math.abs(
+      frame(world).pieces.reduce((s, p) => s + p.mass, 0) -
+        (12 * 10 * 24) / 1e6,
+    ) < 1e-8,
     "Plain seam was counted twice",
   );
   await click(local(root, 55, 12));
@@ -248,12 +342,16 @@ async function joined(device: Device) {
   const ragged = [job("build", " ABCDE\n X"), job("deploy", "  B  ")];
   draw(ragged, undefined, actions, "two lines");
   check(
-    Math.abs(part(world, "build").mass - (8 * 10 * 24) / 1e6) < 1e-8 && pixel(root, 65, 10)[3] === 0,
+    Math.abs(part(world, "build").mass - (8 * 10 * 24) / 1e6) < 1e-8 &&
+      pixel(root, 65, 10)[3] === 0,
     "Ragged label filled a hole",
   );
   await click(local(root, 15, 35));
   await click(local(root, 35, 35));
-  check(actions.slice(-2).join() === "build/1/1,deploy/1/3", "Lost the second row's final anchors " + actions);
+  check(
+    actions.slice(-2).join() === "build/1/1,deploy/1/3",
+    "Lost the second row's final anchors " + actions,
+  );
   let duplicate = "";
   try {
     draw([list[0]!, list[0]!]);
@@ -261,7 +359,8 @@ async function joined(device: Device) {
     duplicate = String(e);
   }
   check(
-    duplicate.includes("Duplicate FlexStrip key") && frame(world).pieces.length === 2,
+    duplicate.includes("Duplicate FlexStrip key") &&
+      frame(world).pieces.length === 2,
     "Duplicate keys did not fail before admission",
   );
   world.dispose();
@@ -292,17 +391,25 @@ async function membership(device: Device) {
   await mouse({ type: "mouseReleased", ...grip, button: "left", buttons: 0 });
   check(actions.length === 0, "An identical reentry inherited an old press");
   await click(grip);
-  check(actions.join() === " Build ", "New press could not reach the reclaimed material");
+  check(
+    actions.join() === " Build ",
+    "New press could not reach the reclaimed material",
+  );
   const held = await hold(clock, grip);
   await held.move(0, 12);
-  check(part(world, "build").velocity[1] > 0, "The strip did not pick up Build");
+  check(
+    part(world, "build").velocity[1] > 0,
+    "The strip did not pick up Build",
+  );
   draw([]);
   clock.turn(190);
   draw(jobs);
   await held.move(0, -8);
   await held.release();
   check(
-    actions.join() === " Build " && !clock.pending() && part(world, "build").velocity[1] === 0,
+    actions.join() === " Build " &&
+      !clock.pending() &&
+      part(world, "build").velocity[1] === 0,
     "The new Build inherited the old drag or its release",
   );
   world.impulse("build", point(0.5, 0.5), impulse(0.001, 0));
@@ -316,15 +423,22 @@ async function membership(device: Device) {
     "An empty span dropped the control or kept its drawing",
   );
   draw(jobs);
-  check(part(world, "build").velocity[0] === moving.velocity[0], "Zero columns lost momentum");
+  check(
+    part(world, "build").velocity[0] === moving.velocity[0],
+    "Zero columns lost momentum",
+  );
   draw([]);
   clock.turn(50);
   draw(jobs, undefined, undefined, "release", 0);
   clock.turn(160);
-  check(part(world, "build").status === "clipped", "An old retirement expired after readmission");
+  check(
+    part(world, "build").status === "clipped",
+    "An old retirement expired after readmission",
+  );
   draw([]);
   check(
-    part(world, "build").status === "retiring" && !root.hasAttribute("data-motion-presented"),
+    part(world, "build").status === "retiring" &&
+      !root.hasAttribute("data-motion-presented"),
     "Removing a clipped control restored paint or kept membership",
   );
   world.dispose();
@@ -334,18 +448,37 @@ async function membership(device: Device) {
 // [LAW:behavior-not-structure] Keep a real press on the shorter row's end
 // across changes in cell size. Only taking the cell away ends capture.
 async function rowEdge(device: Device) {
-  const root = host(128, 64), clock = handClock(0);
+  const root = host(128, 64),
+    clock = handClock(0);
   const commits = signal<RichCommit<"job">>({ state: "pending" });
-  const world = motion(rich(root, commits, clock.clock), device, w =>
-    w.use(follow("job"), api.grab("job"), api.material("job", { density: 1, cuts: [0.5] })));
-  let revision = 0, captured = false;
-  root.addEventListener("gotpointercapture", () => { captured = true; });
-  root.addEventListener("lostpointercapture", () => { captured = false; });
+  const world = motion(rich(root, commits, clock.clock), device, (w) =>
+    w.use(
+      follow("job"),
+      api.grab("job"),
+      api.material("job", { density: 1, cuts: [0.5] }),
+    ),
+  );
+  let revision = 0,
+    captured = false;
+  root.addEventListener("gotpointercapture", () => {
+    captured = true;
+  });
+  root.addEventListener("lostpointercapture", () => {
+    captured = false;
+  });
   function draw(width: number, upper = "XXX") {
-    const content = new RichText(upper + "\nYYYY", { end: "", style: "#ffffff on #1546c6" });
+    const content = new RichText(upper + "\nYYYY", {
+      end: "",
+      style: "#ffffff on #1546c6",
+    });
     commits.set({
-      state: "ready", revision: ++revision, selection: "edge",
-      fit: FlexStrip.fit([{ key: "job", content }], { maxWidth: 20, colorSystem: ColorDepth.TRUECOLOR }),
+      state: "ready",
+      revision: ++revision,
+      selection: "edge",
+      fit: FlexStrip.fit([{ key: "job", content }], {
+        maxWidth: 20,
+        colorSystem: ColorDepth.TRUECOLOR,
+      }),
       geometry: { originPx: [0, 0], cellPx: [width, 20] },
       action: () => ({ generation: 1, activate() {} }),
     });
@@ -358,7 +491,10 @@ async function rowEdge(device: Device) {
   for (const width of [9, 7.8]) {
     draw(width);
     await pull.move(0, 32);
-    check(captured, "Rescaling the same row to " + width + " px cells released the drag");
+    check(
+      captured,
+      "Rescaling the same row to " + width + " px cells released the drag",
+    );
   }
   draw(7.8, "XX");
   await pull.move(0, 40);
@@ -381,8 +517,22 @@ async function grips(device: Device) {
   const build = job("build", "Build", actions);
   const magnification = 2;
   const fits = [
-    { name: "RichJS", world: strip.world, clock: strip.clock, root: detail, zoom: magnification, render: strip.draw },
-    { name: "React", world: ui.world, clock, root: panel, zoom: 1, render: ui.render },
+    {
+      name: "RichJS",
+      world: strip.world,
+      clock: strip.clock,
+      root: detail,
+      zoom: magnification,
+      render: strip.draw,
+    },
+    {
+      name: "React",
+      world: ui.world,
+      clock,
+      root: panel,
+      zoom: 1,
+      render: ui.render,
+    },
   ];
   for (const fit of fits) {
     fit.world.use(api.grab("deploy"));
@@ -397,7 +547,8 @@ async function grips(device: Device) {
     const idle = frame(peer.world);
     const start = part(world, "deploy");
     const targetX = start.centre[0] + part(world, "build").size[0];
-    const aim = (x: number, y: number) => local(root, x * 1000 * zoom, y * 1000 * zoom);
+    const aim = (x: number, y: number) =>
+      local(root, x * 1000 * zoom, y * 1000 * zoom);
     const edge = aim(start.centre[0] + 0.35 * start.size[0], start.centre[1]);
 
     // Both releases hit the original cell. Only the excursion in CSS pixels differs.
@@ -407,7 +558,10 @@ async function grips(device: Device) {
       await press.move(0, 0);
       await press.release();
       clock.turn(12);
-      check(actions.join() === deploy.label, name + " misclassified " + distance + " px of travel " + actions);
+      check(
+        actions.join() === deploy.label,
+        name + " misclassified " + distance + " px of travel " + actions,
+      );
     }
     actions.length = 0;
     settle(clock, name + " after the short drag");
@@ -416,21 +570,29 @@ async function grips(device: Device) {
     for (const dy of [8, 16, 24]) await pull.move(0, dy * zoom);
     render([build, deploy]);
     clock.turn(0);
-    for (const dy of [32, 40, 48, 56, 64, 72, 80]) await pull.move(0, dy * zoom);
+    for (const dy of [32, 40, 48, 56, 64, 72, 80])
+      await pull.move(0, dy * zoom);
     const lifted = part(world, "deploy");
     await pull.release();
     clock.turn(12);
     const flying = part(world, "deploy");
     check(
-      lifted.centre[1] > start.centre[1] && flying.centre[1] > lifted.centre[1] && flying.angle > 0,
-      name + " lost the edge throw across reorder " + JSON.stringify({ lifted, flying }),
+      lifted.centre[1] > start.centre[1] &&
+        flying.centre[1] > lifted.centre[1] &&
+        flying.angle > 0,
+      name +
+        " lost the edge throw across reorder " +
+        JSON.stringify({ lifted, flying }),
     );
 
     // [LAW:behavior-not-structure] Catch the visible control as it returns
     // and make it change direction again.
     clock.turn(60);
     const returning = part(world, "deploy");
-    check(returning.velocity[1] < 0, name + " never started returning " + JSON.stringify(returning));
+    check(
+      returning.velocity[1] < 0,
+      name + " never started returning " + JSON.stringify(returning),
+    );
     const caught = await hold(clock, aim(...returning.centre));
     for (const dy of [8, 16, 24, 32, 40]) await caught.move(0, dy * zoom);
     // The panel has committed a new revision, but has not painted it yet.
@@ -438,27 +600,44 @@ async function grips(device: Device) {
     render([build, deploy]);
     await caught.release();
     clock.turn(0);
-    check(part(world, "deploy").velocity[1] > 0 && !actions.length, name + " missed the catch or clicked");
+    check(
+      part(world, "deploy").velocity[1] > 0 && !actions.length,
+      name + " missed the catch or clicked",
+    );
     peer.clock.turn(12);
-    check(frame(peer.world) === idle && !peer.clock.pending(), name + " drag woke " + peer.name);
+    check(
+      frame(peer.world) === idle && !peer.clock.pending(),
+      name + " drag woke " + peer.name,
+    );
     settle(clock, name + " after release");
     const back = part(world, "deploy");
     check(
-      Math.abs(back.centre[0] - targetX) < 1e-6 && Math.abs(back.centre[1] - start.centre[1]) < 1e-6,
+      Math.abs(back.centre[0] - targetX) < 1e-6 &&
+        Math.abs(back.centre[1] - start.centre[1]) < 1e-6,
       name + " returned to the wrong layout " + JSON.stringify(back),
     );
     const held = await hold(clock, aim(...back.centre));
     await held.move(0, 12 * zoom);
     const resume = world.suspend();
     await held.release();
-    check(!clock.pending() && !actions.length, name + " woke or activated during suspension");
+    check(
+      !clock.pending() && !actions.length,
+      name + " woke or activated during suspension",
+    );
     resume();
     settle(clock, name + " after suspension");
-    check(part(world, "deploy").centre[1] === back.centre[1], name + " retained a suspended grip");
+    check(
+      part(world, "deploy").centre[1] === back.centre[1],
+      name + " retained a suspended grip",
+    );
   }
 
   const resting = part(strip.world, "deploy");
-  const centrePx = local(detail, resting.centre[0] * 1000 * magnification, resting.centre[1] * 1000 * magnification);
+  const centrePx = local(
+    detail,
+    resting.centre[0] * 1000 * magnification,
+    resting.centre[1] * 1000 * magnification,
+  );
   const hand = await hold(strip.clock, centrePx);
   await hand.move(0, 32);
   const saved = strip.world.checkpoint();
@@ -470,12 +649,19 @@ async function grips(device: Device) {
   await hand.move(0, 48);
   strip.world.restore(saved);
   strip.clock.turn(0);
-  check(part(strip.world, "deploy").centre[1] === loaded.centre[1], "Restore lost the loaded spring");
+  check(
+    part(strip.world, "deploy").centre[1] === loaded.centre[1],
+    "Restore lost the loaded spring",
+  );
   await hand.move(0, 64);
   const resumed = part(strip.world, "deploy");
-  check(resumed.centre[1] > loaded.centre[1] && resumed.centre[1] === continued.centre[1] &&
-    resumed.velocity[1] === continued.velocity[1] && frame(camera).pieces === frame(strip.world).pieces,
-    "The restored hand changed the next pull or lost a camera");
+  check(
+    resumed.centre[1] > loaded.centre[1] &&
+      resumed.centre[1] === continued.centre[1] &&
+      resumed.velocity[1] === continued.velocity[1] &&
+      frame(camera).pieces === frame(strip.world).pieces,
+    "The restored hand changed the next pull or lost a camera",
+  );
   await hand.release();
   settle(strip.clock, "restored grip release");
   try {
@@ -485,24 +671,39 @@ async function grips(device: Device) {
     if (!(error instanceof api.MotionError)) throw error;
   }
   saved.dispose();
-  check(!actions.length && !strip.clock.pending() && part(strip.world, "deploy").centre[1] === resting.centre[1],
-    "Releasing the restored grip activated Deploy or left it under load");
+  check(
+    !actions.length &&
+      !strip.clock.pending() &&
+      part(strip.world, "deploy").centre[1] === resting.centre[1],
+    "Releasing the restored grip activated Deploy or left it under load",
+  );
 
   // A grip can be holding a load even when the shared sample is idle.
   const pulled = await hold(strip.clock, centrePx);
   await pulled.move(0, 32);
   settle(strip.clock, "loaded camera grip");
-  check(part(strip.world, "deploy").centre[1] > resting.centre[1], "Expected a loaded grip");
+  check(
+    part(strip.world, "deploy").centre[1] > resting.centre[1],
+    "Expected a loaded grip",
+  );
   detail.style.width = "0";
   camera.retry();
   await pulled.release();
-  check(camera.presentation.get().state === "stale" && strip.clock.pending() === 1,
-    "Losing a grip in one camera left its healthy peer asleep");
+  check(
+    camera.presentation.get().state === "stale" && strip.clock.pending() === 1,
+    "Losing a grip in one camera left its healthy peer asleep",
+  );
   settle(strip.clock, "release into the surviving view");
-  check(part(strip.world, "deploy").centre[1] === resting.centre[1], "The survivor retained the grip");
+  check(
+    part(strip.world, "deploy").centre[1] === resting.centre[1],
+    "The survivor retained the grip",
+  );
   ui.dispose();
   strip.world.dispose();
-  check(!clock.pending() && !strip.clock.pending(), "Closing the fitted views woke their displays");
+  check(
+    !clock.pending() && !strip.clock.pending(),
+    "Closing the fitted views woke their displays",
+  );
   panel.remove();
   detail.remove();
   root.remove();
@@ -510,37 +711,57 @@ async function grips(device: Device) {
 
 // [LAW:behavior-not-structure] A tilted corner must clear the row too.
 function edges({ size: [w, h], centre: [, y], angle }: Piece<string>) {
-  const half = (Math.abs(w * Math.sin(angle)) + Math.abs(h * Math.cos(angle))) / 2;
+  const half =
+    (Math.abs(w * Math.sin(angle)) + Math.abs(h * Math.cos(angle))) / 2;
   return { top: y - half, bottom: y + half };
 }
 
 async function packedRow(device: Device) {
-  const bar = host(), panel = host(600, 168), detail = host(600, 168);
+  const bar = host(),
+    panel = host(600, 168),
+    detail = host(600, 168);
   panel.className = "release";
   const strip = row(device, bar);
   const panelClock = handClock(0);
   const ui = caller.panel(panel, device, panelClock.clock);
   for (const { name, world, clock, root, render } of [
-    { name: "RichJS", world: strip.world, clock: strip.clock, root: bar, render: strip.draw },
-    { name: "React", world: ui.world, clock: panelClock, root: panel, render: ui.render },
+    {
+      name: "RichJS",
+      world: strip.world,
+      clock: strip.clock,
+      root: bar,
+      render: strip.draw,
+    },
+    {
+      name: "React",
+      world: ui.world,
+      clock: panelClock,
+      root: panel,
+      render: ui.render,
+    },
   ]) {
     const actions: string[] = [];
     const a = job("build", "Build", actions);
     const b = job("tests", "Tests", actions);
     const c = job("deploy", "Ship!", actions);
     const jobs = [a, b, c];
-    world.use(api.grab(a.id), ...jobs.map(({ id }) => api.solid(id, { friction: 0.3, restitution: 0 })));
+    world.use(
+      api.grab(a.id),
+      ...jobs.map(({ id }) => api.solid(id, { friction: 0.3, restitution: 0 })),
+    );
     render(jobs);
     clock.turn(0);
     const camera = world.view(detail, 1.5);
     const pose = ({ id }: Job) => part(world, id);
     // Equal-width labels let each host supply its own three slots.
     const slots = jobs.map(pose);
-    const at = (slot: Piece<string>) => local(root, slot.centre[0] * 1000, slot.centre[1] * 1000);
-    const first = at(slots[0]!), last = at(slots[2]!);
+    const at = (slot: Piece<string>) =>
+      local(root, slot.centre[0] * 1000, slot.centre[1] * 1000);
+    const first = at(slots[0]!),
+      last = at(slots[2]!);
     const dx = last.x - first.x;
     const dy = 2 * slots[0]!.size[1] * 1000;
-    const across = Array.from({ length: 16 }, (_, i) => dx * (i + 1) / 16);
+    const across = Array.from({ length: 16 }, (_, i) => (dx * (i + 1)) / 16);
 
     const push = await hold(clock, first);
     const pair = (one: string, two: string) => [one, two].sort().join();
@@ -548,43 +769,75 @@ async function packedRow(device: Device) {
     for (const x of across) {
       await push.move(x, 0);
       const { contacts } = frame(world);
-      check(contacts === frame(camera).contacts, name + " cameras disagreed about contact");
+      check(
+        contacts === frame(camera).contacts,
+        name + " cameras disagreed about contact",
+      );
       for (const { a, b, normalImpulse } of contacts)
         if (normalImpulse > 0) impacts.add(pair(a.key, b.key));
-      check(pose(a).centre[0] < pose(b).centre[0] && pose(b).centre[0] < pose(c).centre[0],
-        name + " pulled straight through a solid neighbor");
+      check(
+        pose(a).centre[0] < pose(b).centre[0] &&
+          pose(b).centre[0] < pose(c).centre[0],
+        name + " pulled straight through a solid neighbor",
+      );
     }
-    check(impacts.has(pair(a.id, b.id)) && impacts.has(pair(b.id, c.id)),
-      name + " did not transmit the push through the row " + [...impacts]);
+    check(
+      impacts.has(pair(a.id, b.id)) && impacts.has(pair(b.id, c.id)),
+      name + " did not transmit the push through the row " + [...impacts],
+    );
     await push.release();
     settle(clock, name + " after the blocked pull");
     camera.dispose();
 
     const pull = await hold(clock, first);
-    const clear = () => edges(pose(a)).top > Math.max(edges(pose(b)).bottom, edges(pose(c)).bottom);
-    for (let step = 1; step <= 8 && !clear(); step++) await pull.move(0, dy * step / 8);
+    const clear = () =>
+      edges(pose(a)).top >
+      Math.max(edges(pose(b)).bottom, edges(pose(c)).bottom);
+    for (let step = 1; step <= 8 && !clear(); step++)
+      await pull.move(0, (dy * step) / 8);
     check(clear(), name + " could not lift Build clear of the row");
     const order = [b, c, a];
     render(order);
     clock.turn(0);
-    check(clear() && pose(a).centre[0] < pose(b).centre[0], name + " jumped across the row on refit");
+    check(
+      clear() && pose(a).centre[0] < pose(b).centre[0],
+      name + " jumped across the row on refit",
+    );
     for (const x of across) {
       await pull.move(x, dy);
-      check(clear(), name + " crossed without clearance " + JSON.stringify(frame(world).pieces));
+      check(
+        clear(),
+        name +
+          " crossed without clearance " +
+          JSON.stringify(frame(world).pieces),
+      );
     }
     settle(clock, name + " at the opening");
-    check(clear() && pose(a).centre[0] > pose(c).centre[0], name + " never passed the last neighbor");
+    check(
+      clear() && pose(a).centre[0] > pose(c).centre[0],
+      name + " never passed the last neighbor",
+    );
     await pull.move(dx, 0);
     await pull.release();
     settle(clock, name + " after reorder");
     check(!actions.length, name + " activated a job during a drag");
     for (const [i, job] of order.entries()) {
-      const point = at(pose(job)), slot = at(slots[i]!);
-      check(Math.hypot(point.x - slot.x, point.y - slot.y) < 0.5,
-        name + " missed the new slot for " + job.id + " " + JSON.stringify(pose(job)));
+      const point = at(pose(job)),
+        slot = at(slots[i]!);
+      check(
+        Math.hypot(point.x - slot.x, point.y - slot.y) < 0.5,
+        name +
+          " missed the new slot for " +
+          job.id +
+          " " +
+          JSON.stringify(pose(job)),
+      );
     }
     await click(last);
-    check(actions.join() === a.label, name + " lost the reordered action " + actions);
+    check(
+      actions.join() === a.label,
+      name + " lost the reordered action " + actions,
+    );
     settle(clock, name + " after activation");
     moveStop(name, world, clock, render);
     await transferSample(name, world, clock, root, render);
@@ -599,11 +852,21 @@ async function packedRow(device: Device) {
 
 // The lower part of the bent button lies outside the host's rectangle.
 // Real pointer input there must reach the painted ink, through both adapters.
-async function bendGate(name: string, world: World<string>, clock: ReturnType<typeof handClock>,
-  root: HTMLElement, render: (jobs: Job[]) => void) {
+async function bendGate(
+  name: string,
+  world: World<string>,
+  clock: ReturnType<typeof handClock>,
+  root: HTMLElement,
+  render: (jobs: Job[]) => void,
+) {
   const { load, modulus } = caller.suspendLoad(world);
   const actions: string[] = [];
-  render([job("bracket", "Pin"), job("gate", "Release gate", actions), job("weight", "Run"), job("reset", "Reset", actions)]);
+  render([
+    job("bracket", "Pin"),
+    job("gate", "Release gate", actions),
+    job("weight", "Run"),
+    job("reset", "Reset", actions),
+  ]);
   await nextFrame();
   await nextFrame();
   clock.turn(0);
@@ -611,17 +874,27 @@ async function bendGate(name: string, world: World<string>, clock: ReturnType<ty
   const x = (gate.centre[0] + gate.size[0] / 4) * 1000;
   const y = edges(gate).bottom * 1000 + 4;
   const at = local(root, x, y);
-  check(!pixel(root, x, y)[3], name + " already filled the space below the gate");
+  check(
+    !pixel(root, x, y)[3],
+    name + " already filled the space below the gate",
+  );
   const weight = () => part(world, "weight").centre[1];
   const start = weight();
   for (let i = 0; i < 6; i++) clock.turn(100);
   const loaded = weight();
-  const stress = frame(world).deformations.find(d => d.key === "gate");
-  check(stress?.withinLimit && stress.energy > 0 && loaded > start + 0.01,
-    name + " did not load the strip " + JSON.stringify({ start, loaded, stress }));
+  const stress = frame(world).deformations.find((d) => d.key === "gate");
+  check(
+    stress?.withinLimit && stress.energy > 0 && loaded > start + 0.01,
+    name +
+      " did not load the strip " +
+      JSON.stringify({ start, loaded, stress }),
+  );
   check(pixel(root, x, y)[3], name + " left a hole on the gate");
   await click(at);
-  check(actions.join() === "Release gate", name + " lost the bent action " + actions);
+  check(
+    actions.join() === "Release gate",
+    name + " lost the bent action " + actions,
+  );
   const hand = await hold(clock, at);
   await hand.move(0, 12);
   clock.turn(40);
@@ -630,74 +903,130 @@ async function bendGate(name: string, world: World<string>, clock: ReturnType<ty
   clock.turn(35);
   const reset = part(world, "reset").centre;
   await click(local(root, reset[0] * 1000, reset[1] * 1000));
-  check(actions.join() === "Release gate,Reset", name + " lost the independent button during release");
+  check(
+    actions.join() === "Release gate,Reset",
+    name + " lost the independent button during release",
+  );
   modulus.set(210000);
   for (let i = 0; i < 45 && clock.pending(); i++) clock.turn(100);
-  check(weight() < loaded - 0.005 && !clock.pending(), name + " did not recover and sleep");
+  check(
+    weight() < loaded - 0.005 && !clock.pending(),
+    name + " did not recover and sleep",
+  );
 }
 
 // Exercise the README's actual handles in both layouts. All three trials
 // start with the same loaded tow. Only the named connection changes.
-async function transferSample(name: string, world: World<string>, clock: ReturnType<typeof handClock>,
-  root: HTMLElement, render: (jobs: Job[]) => void) {
+async function transferSample(
+  name: string,
+  world: World<string>,
+  clock: ReturnType<typeof handClock>,
+  root: HTMLElement,
+  render: (jobs: Job[]) => void,
+) {
   const actions: string[] = [];
   const { motor, coupler, stop } = caller.tow(world);
-  render([job("guide", "Track"), job("motor", "Drive"), job("sample", "Cargo", actions), job("receiver", "Catch")]);
+  render([
+    job("guide", "Track"),
+    job("motor", "Drive"),
+    job("sample", "Cargo", actions),
+    job("receiver", "Catch"),
+  ]);
   // Let the browser deliver the new buttons' initial ResizeObserver fit
   // before the hand clock paints the action that will receive the click.
   await nextFrame();
   await nextFrame();
   clock.turn(0);
   const position = () => part(world, "sample").centre;
-  const atSample = () => local(root, position()[0] * 1000, position()[1] * 1000);
+  const atSample = () =>
+    local(root, position()[0] * 1000, position()[1] * 1000);
   clock.turn(100);
   clock.turn(100);
   const speed = part(world, "sample").velocity[0];
   const destination = part(world, "receiver").centre[0];
-  check(speed > 0.04 && frame(world).driveWork > 0, name + " did not tow the sample");
+  check(
+    speed > 0.04 && frame(world).driveWork > 0,
+    name + " did not tow the sample",
+  );
   await click(atSample());
   clock.turn(0);
-  check(actions.join() === "Cargo", name + " could not activate the moving sample");
+  check(
+    actions.join() === "Cargo",
+    name + " could not activate the moving sample",
+  );
   const saved = world.checkpoint();
-  const cut = api.replace(coupler), reverse = api.replace(motor, api.drive("motor", { x: -0.004, y: 0 }));
+  const cut = api.replace(coupler),
+    reverse = api.replace(motor, api.drive("motor", { x: -0.004, y: 0 }));
   const release = api.replace(stop, api.free("receiver"));
-  function trial(...edits: Operation<string>[]) {
+  function trial(...edits: Array<Operation<string>>) {
     const branch = saved.fork();
     try {
       branch.commit(reverse, ...edits);
-      const sample = branch.advance(0.2).pieces.find(p => p.key === "sample")!;
+      const sample = branch
+        .advance(0.2)
+        .pieces.find((p) => p.key === "sample")!;
       const end = branch.advance(0.9);
-      const receiver = end.pieces.find(p => p.key === "receiver")!;
-      return { sample, receiver, struck: end.contacts.some(c => c.normalImpulse > 0) };
+      const receiver = end.pieces.find((p) => p.key === "receiver")!;
+      return {
+        sample,
+        receiver,
+        struck: end.contacts.some((c) => c.normalImpulse > 0),
+      };
     } finally {
       branch.dispose();
     }
   }
-  const intact = trial(), loose = trial(cut), movable = trial(cut, release);
-  check(intact.sample.velocity[0] < 0, name + " lost the rigid attachment on reversal");
-  check(Math.abs(loose.sample.velocity[0] - speed) < 1e-5, name + " changed coasting momentum");
-  check(loose.struck && loose.receiver.centre[0] === destination, name + " missed the pinned stop");
-  check(movable.struck && movable.receiver.centre[0] > destination + 0.001, name + " failed to push the released stop");
+  const intact = trial(),
+    loose = trial(cut),
+    movable = trial(cut, release);
+  check(
+    intact.sample.velocity[0] < 0,
+    name + " lost the rigid attachment on reversal",
+  );
+  check(
+    Math.abs(loose.sample.velocity[0] - speed) < 1e-5,
+    name + " changed coasting momentum",
+  );
+  check(
+    loose.struck && loose.receiver.centre[0] === destination,
+    name + " missed the pinned stop",
+  );
+  check(
+    movable.struck && movable.receiver.centre[0] > destination + 0.001,
+    name + " failed to push the released stop",
+  );
 
   const history = world.record({ limit: 1 });
   world.commit(cut);
   history.undo();
   clock.turn(100);
-  check(part(world, "sample").velocity[0] > speed, name + " undo left the sample loose");
+  check(
+    part(world, "sample").velocity[0] > speed,
+    name + " undo left the sample loose",
+  );
   history.redo();
   clock.turn(0);
-  check(part(world, "sample").velocity[0] === speed, name + " redo kicked the sample");
+  check(
+    part(world, "sample").velocity[0] === speed,
+    name + " redo kicked the sample",
+  );
   history.dispose();
   world.commit(reverse);
   clock.turn(100);
   clock.turn(100);
-  check(JSON.stringify(part(world, "sample")) === JSON.stringify(loose.sample), name + " diverged from the cut fork");
+  check(
+    JSON.stringify(part(world, "sample")) === JSON.stringify(loose.sample),
+    name + " diverged from the cut fork",
+  );
   world.restore(saved);
   saved.dispose();
   world.commit(reverse);
   clock.turn(100);
   clock.turn(100);
-  check(JSON.stringify(part(world, "sample")) === JSON.stringify(intact.sample), name + " failed to restore the tow");
+  check(
+    JSON.stringify(part(world, "sample")) === JSON.stringify(intact.sample),
+    name + " failed to restore the tow",
+  );
 
   // The rail still acts through the exchange of supports and a real grab.
   world.commit(cut, api.replace(motor, api.hold("motor")));
@@ -706,32 +1035,51 @@ async function transferSample(name: string, world: World<string>, clock: ReturnT
   const hand = await hold(clock, atSample());
   await hand.move(18, 20);
   clock.turn(80);
-  check(position()[0] > x + 0.005 && Math.abs(position()[1] - y) < 0.001, name + " lost its rail during the pull");
+  check(
+    position()[0] > x + 0.005 && Math.abs(position()[1] - y) < 0.001,
+    name + " lost its rail during the pull",
+  );
   await hand.release();
   check(actions.join() === "Cargo", name + " replayed an action " + actions);
   for (let i = 0; i < 40 && clock.pending(); i++) clock.turn(100);
   check(!clock.pending(), name + " kept running after contact");
 }
 
-function moveStop(name: string, world: World<string>, clock: ReturnType<typeof handClock>, render: (jobs: Job[]) => void) {
+function moveStop(
+  name: string,
+  world: World<string>,
+  clock: ReturnType<typeof handClock>,
+  render: (jobs: Job[]) => void,
+) {
   const { speed, started, finished, locked } = caller.movingStop(world);
-  const stop = job("stop", "Pause"), work = job("job", "Build");
+  const stop = job("stop", "Pause"),
+    work = job("job", "Build");
   const x = () => part(world, "stop").centre[0];
   render([stop, work]);
   clock.turn(0);
-  const start = x(), target = part(world, "job").centre[0];
+  const start = x(),
+    target = part(world, "job").centre[0];
   render([work, stop]);
   clock.turn(50);
-  check(Math.abs(x() - start - 0.01) < 1e-6, name + " missed the initial 0.2 m/s");
+  check(
+    Math.abs(x() - start - 0.01) < 1e-6,
+    name + " missed the initial 0.2 m/s",
+  );
   speed.set(0.4);
   // [LAW:behavior-not-structure] Vertical momentum isolates both kicks from the horizontal refit.
   started.emit(impulse(0, 0.0002));
   finished.emit(impulse(0, 0.0002));
   clock.turn(0);
   const kicked = part(world, "job");
-  check(Math.abs(kicked.velocity[1] * kicked.mass - 0.0004) < 1e-8, name + " lost a kick during the speed change");
+  check(
+    Math.abs(kicked.velocity[1] * kicked.mass - 0.0004) < 1e-8,
+    name + " lost a kick during the speed change",
+  );
   clock.turn(50);
-  check(Math.abs(x() - start - 0.03) < 1e-6, name + " did not double the speed in flight");
+  check(
+    Math.abs(x() - start - 0.03) < 1e-6,
+    name + " did not double the speed in flight",
+  );
   // [LAW:no-ambient-temporal-coupling] The lock's selector was registered
   // first. It must take the job from the spring in one change, in either direction.
   locked.set(true);
@@ -740,11 +1088,20 @@ function moveStop(name: string, world: World<string>, clock: ReturnType<typeof h
   check(Math.abs(held[0] - start) > 0.001, name + " missed the job in flight");
   clock.turn(50);
   const pinned = part(world, "job").centre;
-  check(Math.hypot(pinned[0] - held[0], pinned[1] - held[1]) < 1e-6, name + " failed to pin the job");
+  check(
+    Math.hypot(pinned[0] - held[0], pinned[1] - held[1]) < 1e-6,
+    name + " failed to pin the job",
+  );
   locked.set(false);
   settle(clock, name + " after the speed change");
-  check(Math.abs(part(world, "job").centre[0] - start) < 1e-6, name + " lost the job's layout target on unlock");
-  check(Math.abs(x() - target) < 1e-6, name + " changed the destination with the speed");
+  check(
+    Math.abs(part(world, "job").centre[0] - start) < 1e-6,
+    name + " lost the job's layout target on unlock",
+  );
+  check(
+    Math.abs(x() - target) < 1e-6,
+    name + " changed the destination with the speed",
+  );
 }
 
 async function failedGripEdit(device: Device) {
@@ -757,7 +1114,9 @@ async function failedGripEdit(device: Device) {
     draw([job("build", "Build"), job("tests", "Tests")]);
     const hand = await hold(clock, local(root, 25, 12));
     await hand.move(0, 16);
-    world.commit(api.transfer("build", { add: { from: "stock", mass: 0.001 } }));
+    world.commit(
+      api.transfer("build", { add: { from: "stock", mass: 0.001 } }),
+    );
 
     // [LAW:no-ambient-temporal-coupling] A refused edit must not split a
     // delayed frame into two shorter intervals with separate catch-up budgets.
@@ -770,37 +1129,66 @@ async function failedGripEdit(device: Device) {
         // Only the replacement is too light for the final withdrawal.
         world.commit(
           api.replace(recipient, api.kick("build", push)),
-          api.transfer("build", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.0005 } }),
+          api.transfer("build", {
+            remove: { to: "bin", mass: "all" },
+            add: { from: "roll", mass: 0.0005 },
+          }),
           api.transfer("build", { remove: { to: "bin", mass: 0.001 } }),
         );
         throw Error("Withdrew more than the replacement weighed");
       } catch (error) {
-        if (!(error instanceof api.MotionError) || !error.message.includes("Removal")) throw error;
+        if (
+          !(error instanceof api.MotionError) ||
+          !error.message.includes("Removal")
+        )
+          throw error;
       }
       stop();
-      check(!published && world.presentation.get() === before && clock.pending() === 1,
-        "A failed replacement published or displaced the pending frame");
+      check(
+        !published &&
+          world.presentation.get() === before &&
+          clock.pending() === 1,
+        "A failed replacement published or displaced the pending frame",
+      );
     }
     clock.turn(60);
-    const { pieces, exchanges, simulatedSeconds, omittedSeconds } = frame(world);
-    check(exchanges.length === 1 && exchanges[0]?.incoming?.source === "stock" && omittedSeconds > 0,
-      "The delayed frame lost its supply or its time limit");
+    const { pieces, exchanges, simulatedSeconds, omittedSeconds } =
+      frame(world);
+    check(
+      exchanges.length === 1 &&
+        exchanges[0]?.incoming?.source === "stock" &&
+        omittedSeconds > 0,
+      "The delayed frame lost its supply or its time limit",
+    );
     const loaded = part(world, "build");
     push.emit(impulse(0.001, 0));
     await hand.move(0, 64);
     const pulled = frame(world).pieces;
-    check(part(world, "build").centre[1] > loaded.centre[1] && part(world, "tests").velocity[0] > 0,
-      "The next pull or the original kick recipient was lost");
+    check(
+      part(world, "build").centre[1] > loaded.centre[1] &&
+        part(world, "tests").velocity[0] > 0,
+      "The next pull or the original kick recipient was lost",
+    );
     await hand.release();
     clock.turn(12);
     const released = frame(world).pieces;
     world.dispose();
     root.remove();
-    return JSON.stringify({ pieces, exchanges, simulatedSeconds, omittedSeconds, pulled, released });
+    return JSON.stringify({
+      pieces,
+      exchanges,
+      simulatedSeconds,
+      omittedSeconds,
+      pulled,
+      released,
+    });
   }
   // [LAW:behavior-not-structure] Only one hand encounters the failed edit.
   const control = await pull(false);
-  check(await pull(true) === control, "The failed replacement changed the next frame, pull or release");
+  check(
+    (await pull(true)) === control,
+    "The failed replacement changed the next frame, pull or release",
+  );
 }
 
 async function resizeBeforePull(device: Device) {
@@ -813,28 +1201,42 @@ async function resizeBeforePull(device: Device) {
     // Compare pressing the same material point on either side of it.
     width(4);
     if (!resize) width(8);
-    await mouse({ type: "mousePressed", ...local(root, resize ? 30 : 40, 12), button: "left", buttons: 1 });
+    await mouse({
+      type: "mousePressed",
+      ...local(root, resize ? 30 : 40, 12),
+      button: "left",
+      buttons: 1,
+    });
     if (resize) width(8);
     const target = local(root, 40, 36);
     await mouse({ type: "mouseMoved", ...target, button: "left", buttons: 1 });
     clock.turn(12);
     const piece = part(world, "build");
-    await mouse({ type: "mouseReleased", ...target, button: "left", buttons: 0 });
+    await mouse({
+      type: "mouseReleased",
+      ...target,
+      button: "left",
+      buttons: 0,
+    });
     world.dispose();
     root.remove();
     return piece;
   }
-  const direct = await pull(false), refitted = await pull(true);
-  check(direct.spin > 0 && Math.abs(refitted.spin - direct.spin) < 1e-5,
+  const direct = await pull(false),
+    refitted = await pull(true);
+  check(
+    direct.spin > 0 && Math.abs(refitted.spin - direct.spin) < 1e-5,
     "A press at three quarters width moved across the centre before the first pull " +
-      JSON.stringify([direct.spin, refitted.spin]));
+      JSON.stringify([direct.spin, refitted.spin]),
+  );
 }
 
 function recordedCollision(device: Device) {
   const root = host();
   const { world, clock, draw } = row(device, root);
   const release = caller.pinJob(world);
-  const fit = (label: string) => draw([job("job", label), job("tests", "Tests")]);
+  const fit = (label: string) =>
+    draw([job("job", label), job("tests", "Tests")]);
   fit("Build");
   function refused(run: () => void) {
     const before = frame(world);
@@ -857,8 +1259,12 @@ function recordedCollision(device: Device) {
   check(struck.velocity[0] > 0, "Tests never received the collision");
   history.undo();
   clock.turn(0);
-  check(part(world, "tests").velocity[0] === 0 && !history.canUndo && history.canRedo,
-    "Undo kept the impact");
+  check(
+    part(world, "tests").velocity[0] === 0 &&
+      !history.canUndo &&
+      history.canRedo,
+    "Undo kept the impact",
+  );
   const hit = api.strike("job", point(0.5, 0.5), impulse(0.0001, 0));
   refused(() => world.commit(hit));
   fit("Builder");
@@ -867,7 +1273,10 @@ function recordedCollision(device: Device) {
   fit("Build");
   history.redo();
   clock.turn(0);
-  check(part(world, "tests").velocity[0] === struck.velocity[0], "Redo lost the impact");
+  check(
+    part(world, "tests").velocity[0] === struck.velocity[0],
+    "Redo lost the impact",
+  );
   world.commit(hit);
   world.commit(hit);
   history.undo();
@@ -875,7 +1284,10 @@ function recordedCollision(device: Device) {
   clock.turn(0);
   refused(() => history.undo());
   world.commit(hit);
-  check(!history.canRedo && history.canUndo, "A new commit retained the abandoned future");
+  check(
+    !history.canRedo && history.canUndo,
+    "A new commit retained the abandoned future",
+  );
   history.dispose();
   clock.turn(0);
   refused(() => history.undo());
@@ -884,11 +1296,13 @@ function recordedCollision(device: Device) {
 }
 
 async function checkpointCollision(device: Device) {
-  const root = host(), detail = host();
+  const root = host(),
+    detail = host();
   const { world, clock, draw } = row(device, root);
   const release = caller.pinJob(world);
   const actions: string[] = [];
-  const build = job("job", "Build"), tests = job("tests", "Tests");
+  const build = job("job", "Build"),
+    tests = job("tests", "Tests");
   draw([job("deploy", "Start", actions), build, tests]);
   const camera = world.view(detail, 1);
   world.commit(...release);
@@ -901,17 +1315,40 @@ async function checkpointCollision(device: Device) {
   const saved = world.checkpoint();
   function observe(ms: number) {
     clock.turn(ms);
-    const { members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds } = frame(world);
-    check(frame(camera).pieces === pieces && frame(camera).contacts === contacts,
-      "The second camera missed the restored sample");
-    return { members, pieces, contacts, exchanges, simulatedSeconds, omittedSeconds, pending: clock.pending() };
+    const {
+      members,
+      pieces,
+      contacts,
+      exchanges,
+      simulatedSeconds,
+      omittedSeconds,
+    } = frame(world);
+    check(
+      frame(camera).pieces === pieces && frame(camera).contacts === contacts,
+      "The second camera missed the restored sample",
+    );
+    return {
+      members,
+      pieces,
+      contacts,
+      exchanges,
+      simulatedSeconds,
+      omittedSeconds,
+      pending: clock.pending(),
+    };
   }
   function continueMotion() {
     const impact = observe(60);
     const [supply] = impact.exchanges;
-    check(impact.exchanges.length === 1 && supply?.incoming?.source === "stock" && impact.omittedSeconds > 0 &&
-      impact.contacts.some(c => c.normalImpulse > 0 && c.time < supply.time),
-      "The delayed display lost the impact, transfer or omitted time");
+    check(
+      impact.exchanges.length === 1 &&
+        supply?.incoming?.source === "stock" &&
+        impact.omittedSeconds > 0 &&
+        impact.contacts.some(
+          (c) => c.normalImpulse > 0 && c.time < supply.time,
+        ),
+      "The delayed display lost the impact, transfer or omitted time",
+    );
     world.impulse("tests", point(0.5, 0.5), impulse(0, 0.0002));
     return JSON.stringify([impact, observe(17)]);
   }
@@ -921,10 +1358,18 @@ async function checkpointCollision(device: Device) {
     if (actual === uninterrupted) return;
     let at = 0;
     while (uninterrupted[at] === actual[at]) at++;
-    const detail = (record: string) => record.slice(Math.max(0, at - 72), at + 100);
-    throw Error(label + " diverged: " + detail(actual) + " vs " + detail(uninterrupted));
+    const detail = (record: string) =>
+      record.slice(Math.max(0, at - 72), at + 100);
+    throw Error(
+      label + " diverged: " + detail(actual) + " vs " + detail(uninterrupted),
+    );
   }
-  world.commit(api.transfer("tests", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.002 } }));
+  world.commit(
+    api.transfer("tests", {
+      remove: { to: "bin", mass: "all" },
+      add: { from: "roll", mass: 0.002 },
+    }),
+  );
   clock.turn(500);
   world.restore(saved);
   verifyRun("Replacement");
@@ -933,14 +1378,18 @@ async function checkpointCollision(device: Device) {
   clock.turn(190);
   const retry = job("deploy", "Retry", actions);
   draw([retry, build, job("tests", "Checks")]);
-  const main = frame(world), other = frame(camera);
+  const main = frame(world),
+    other = frame(camera);
   try {
     world.restore(saved);
     throw Error("Restored into a different geometry");
   } catch (error) {
     if (!(error instanceof api.MotionError)) throw error;
   }
-  check(frame(world) === main && frame(camera) === other, "A refused restore displaced a live frame");
+  check(
+    frame(world) === main && frame(camera) === other,
+    "A refused restore displaced a live frame",
+  );
   const at = local(detail, 25, 12);
   await click(at);
   check(actions.join() === "Retry", "A refused restore lost the live action");
@@ -948,13 +1397,22 @@ async function checkpointCollision(device: Device) {
   draw([retry, build, tests]);
   const held = await hold(clock, at);
   world.restore(saved);
-  check(world.presentation.get().state === "pending" && camera.presentation.get().state === "pending",
-    "Restore left a camera on the abandoned sample");
+  check(
+    world.presentation.get().state === "pending" &&
+      camera.presentation.get().state === "pending",
+    "Restore left a camera on the abandoned sample",
+  );
   verifyRun("Refit");
   await held.release();
-  check(actions.join() === "Retry", "The restored camera completed an obsolete press");
+  check(
+    actions.join() === "Retry",
+    "The restored camera completed an obsolete press",
+  );
   await click(at);
-  check(actions.join() === "Retry,Retry", "Restore revived the original action");
+  check(
+    actions.join() === "Retry,Retry",
+    "Restore revived the original action",
+  );
   saved.dispose();
   camera.dispose();
   world.dispose();
@@ -964,8 +1422,16 @@ async function checkpointCollision(device: Device) {
 
 function connectionHistory(device: Device) {
   const settings = { stiffness: 1, damping: 0.05, length: 0.03 };
-  const left = api.spring({ key: "left", at: point(0.5, 0.5) }, { key: "vane", at: point(0.1, 0.5) }, settings);
-  const right = api.spring({ key: "right", at: point(0.5, 0.5) }, { key: "vane", at: point(0.9, 0.5) }, settings);
+  const left = api.spring(
+    { key: "left", at: point(0.5, 0.5) },
+    { key: "vane", at: point(0.1, 0.5) },
+    settings,
+  );
+  const right = api.spring(
+    { key: "right", at: point(0.5, 0.5) },
+    { key: "vane", at: point(0.9, 0.5) },
+    settings,
+  );
   const strip = [job("left", "L"), job("vane", "Vane"), job("right", "R")];
   function mount() {
     const root = host();
@@ -975,31 +1441,48 @@ function connectionHistory(device: Device) {
     draw(strip);
     return { root, world, clock, draw, groups };
   }
-  const both = mount(), alone = mount();
-  for (const w of [both, alone]) w.world.commit(api.replace(w.groups[1], right));
+  const both = mount(),
+    alone = mount();
+  for (const w of [both, alone])
+    w.world.commit(api.replace(w.groups[1], right));
   const history = both.world.record({ limit: 2 });
   both.world.commit(api.replace(both.groups[0], left));
   for (const w of [both, alone]) w.clock.turn(80);
   const pieces = (world: World<string>) => JSON.stringify(frame(world).pieces);
   const loaded = pieces(both.world);
-  check(part(both.world, "vane").spin !== part(alone.world, "vane").spin, "The two connections acted alike");
+  check(
+    part(both.world, "vane").spin !== part(alone.world, "vane").spin,
+    "The two connections acted alike",
+  );
   history.undo();
   both.clock.turn(80);
-  check(pieces(both.world) === pieces(alone.world), "Undoing the last connection disturbed the other");
+  check(
+    pieces(both.world) === pieces(alone.world),
+    "Undoing the last connection disturbed the other",
+  );
   history.redo();
   both.clock.turn(0);
   check(pieces(both.world) === loaded, "Redo lost the two springs' load");
-  const saved = both.world.checkpoint(), branch = saved.fork();
+  const saved = both.world.checkpoint(),
+    branch = saved.fork();
   const ahead = branch.advance(0.1);
   branch.dispose();
   check(pieces(both.world) === loaded, "A fork moved the live springs");
-  both.world.commit(api.transfer("vane", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.001 } }));
+  both.world.commit(
+    api.transfer("vane", {
+      remove: { to: "bin", mass: "all" },
+      add: { from: "roll", mass: 0.001 },
+    }),
+  );
   both.world.commit(api.replace(both.groups[0]));
   both.clock.turn(50);
   check(pieces(both.world) !== loaded, "Cutting the spring changed nothing");
   both.world.restore(saved);
   both.clock.turn(100);
-  check(pieces(both.world) === JSON.stringify(ahead.pieces), "Restored spring loads diverged from the fork");
+  check(
+    pieces(both.world) === JSON.stringify(ahead.pieces),
+    "Restored spring loads diverged from the fork",
+  );
   saved.dispose();
   history.dispose();
   for (const { world, root } of [both, alone]) {
@@ -1010,19 +1493,28 @@ function connectionHistory(device: Device) {
 
 function rollbackSettings(device: Device) {
   for (const route of ["commit", "select", "reading"]) {
-    const root = host(), { world, clock, draw } = row(device, root);
+    const root = host(),
+      { world, clock, draw } = row(device, root);
     world.use(api.hold("hook"), api.free("tag"));
     const stiffness = signal(1);
     const hang = (k: number | typeof stiffness) =>
-      api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "tag", at: point(0.5, 0.5) },
-        { stiffness: k, damping: 0.05, length: 0.03 });
+      api.spring(
+        { key: "hook", at: point(0.5, 0.5) },
+        { key: "tag", at: point(0.5, 0.5) },
+        { stiffness: k, damping: 0.05, length: 0.03 },
+      );
     const owner = route === "commit" ? world.use(hang(1)) : undefined;
-    if (route === "select") world.select(stiffness, k => [hang(k)]);
+    if (route === "select") world.select(stiffness, (k) => [hang(k)]);
     if (route === "reading") world.use(hang(stiffness));
     draw([job("hook", "Hook"), job("tag", "Tag")]);
     const original = part(world, "tag");
     const history = world.record({ limit: 2 });
-    world.commit(api.transfer("tag", { remove: { to: "bin", mass: "all" }, add: { from: "roll", mass: 0.002 } }));
+    world.commit(
+      api.transfer("tag", {
+        remove: { to: "bin", mass: "all" },
+        add: { from: "roll", mass: 0.002 },
+      }),
+    );
     clock.turn(50);
     if (owner) world.commit(api.replace(owner, hang(2)));
     else stiffness.set(2);
@@ -1038,18 +1530,25 @@ function rollbackSettings(device: Device) {
       } catch (error) {
         if (!(error instanceof api.MotionError)) throw error;
       }
-      check(frame(world) === loaded && history.canUndo && !history.canRedo,
-        route + " refused rewind changed the world or consumed the entry");
+      check(
+        frame(world) === loaded && history.canUndo && !history.canRedo,
+        route + " refused rewind changed the world or consumed the entry",
+      );
       stiffness.set(1);
     }
     history.undo();
     clock.turn(0);
-    check(part(world, "tag").mass === original.mass, route + " lost the original material");
+    check(
+      part(world, "tag").mass === original.mass,
+      route + " lost the original material",
+    );
     history.redo();
     if (owner) history.redo();
     clock.turn(0);
-    check(JSON.stringify(frame(world).pieces) === JSON.stringify(loaded.pieces),
-      route + " failed to restore the replacement's motion");
+    check(
+      JSON.stringify(frame(world).pieces) === JSON.stringify(loaded.pieces),
+      route + " failed to restore the replacement's motion",
+    );
     history.dispose();
     world.dispose();
     root.remove();
@@ -1067,14 +1566,20 @@ async function bindingChanges(device: Device) {
   const actions: string[] = [];
   const clock = handClock(0);
   const layout = api.elements<string>(root, clock.clock);
-  const world = motion(layout, device, (w) => w.use(follow("send"), follow("inspect")));
+  const world = motion(layout, device, (w) =>
+    w.use(follow("send"), follow("inspect")),
+  );
   const action = caller.observable({ name: "Send", generation: 1 });
   function change(name: string) {
     action.name = name;
     action.generation++;
   }
   button.onclick = () => actions.push(action.name + " " + button.textContent);
-  const unbind = layout.bind("send", button, caller.observe(() => action.generation));
+  const unbind = layout.bind(
+    "send",
+    button,
+    caller.observe(() => action.generation),
+  );
   layout.bind("inspect", other);
   layout.commit("controls");
   clock.turn(0);
@@ -1083,7 +1588,10 @@ async function bindingChanges(device: Device) {
 
   const idle = frame(world);
   layout.commit("controls");
-  check(!clock.pending() && frame(world) === idle, "An identical parent render woke a sleeping world");
+  check(
+    !clock.pending() && frame(world) === idle,
+    "An identical parent render woke a sleeping world",
+  );
   const at = centre(button);
   await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
   caller.runInAction(() => {
@@ -1098,14 +1606,20 @@ async function bindingChanges(device: Device) {
   layout.commit("controls");
   clock.turn(0);
   await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0 });
-  check(actions.join() === "Send Mail", "Label-only replacement lost a press or activated stale content");
+  check(
+    actions.join() === "Send Mail",
+    "Label-only replacement lost a press or activated stale content",
+  );
   await nextFrame();
   clock.turn(0);
   const focused = frame(world);
   other.focus();
   await Promise.resolve();
   clock.turn(0);
-  check(frame(world).revision === focused.revision + 1, "Moving focus committed more than once");
+  check(
+    frame(world).revision === focused.revision + 1,
+    "Moving focus committed more than once",
+  );
 
   world.impulse("send", point(0.5, 0.5), impulse(0.001, 0));
   clock.turn(25);
@@ -1113,33 +1627,47 @@ async function bindingChanges(device: Device) {
   root.style.height = "0";
   layout.commit("controls");
   clock.turn(0);
-  check(world.presentation.get().state === "stale", "A camera without area claimed a successful presentation");
+  check(
+    world.presentation.get().state === "stale",
+    "A camera without area claimed a successful presentation",
+  );
   root.style.height = "120px";
   world.retry();
   clock.turn(0);
   check(
-    part(world, "send").velocity[0] === moving.velocity[0] && moving.velocity[0] > 0,
+    part(world, "send").velocity[0] === moving.velocity[0] &&
+      moving.velocity[0] > 0,
     "Restoring a panel reset momentum",
   );
   button.style.textDecoration = "underline";
   layout.commit("controls");
   check(
-    world.presentation.get().state === "failed" && !root.hasAttribute("data-motion-presented"),
+    world.presentation.get().state === "failed" &&
+      !root.hasAttribute("data-motion-presented"),
     "Unsupported text decoration was hidden",
   );
   button.style.textDecoration = "";
   layout.commit("controls");
   clock.turn(0);
-  check(part(world, "send").velocity[0] === moving.velocity[0], "A rejected drawing destroyed momentum");
+  check(
+    part(world, "send").velocity[0] === moving.velocity[0],
+    "A rejected drawing destroyed momentum",
+  );
   unbind();
   button.remove();
   await Promise.resolve();
   clock.turn(0);
-  check(part(world, "send").status === "retiring", "Removing a ref left a live button");
+  check(
+    part(world, "send").status === "retiring",
+    "Removing a ref left a live button",
+  );
   const revision = frame(world).revision;
   caller.runInAction(() => change("Inspect"));
   clock.turn(0);
-  check(frame(world).revision === revision, "A removed control still observes actions");
+  check(
+    frame(world).revision === revision,
+    "A removed control still observes actions",
+  );
   world.dispose();
   root.remove();
 }
@@ -1159,7 +1687,9 @@ async function reflow(device: Device) {
   function render(jobs: Job[]) {
     ui.render(jobs);
     clock.turn(0);
-    return strip.draw(jobs.map((j) => ({ ...j, label: j.label.replace("\n", " ") })));
+    return strip.draw(
+      jobs.map((j) => ({ ...j, label: j.label.replace("\n", " ") })),
+    );
   }
   render([build, deploy]);
   const original = panel.querySelectorAll("button")[1]!;
@@ -1170,40 +1700,64 @@ async function reflow(device: Device) {
     stripStart = part(strip.world, "deploy");
   const fit = render([build, tests, deploy]);
   check(
-    fit.lines.length === 1 && fit.spansByKey.get("deploy")![0]!.row === 0 && original.offsetTop > 0,
+    fit.lines.length === 1 &&
+      fit.spansByKey.get("deploy")![0]!.row === 0 &&
+      original.offsetTop > 0,
     "The 60-column intervention did not wrap only the panel",
   );
   clock.turn(50);
   strip.clock.turn(50);
   const moved = part(ui.world, "deploy");
   check(
-    moved.centre[1] > panelStart.centre[1] && part(strip.world, "deploy").centre[1] === stripStart.centre[1],
+    moved.centre[1] > panelStart.centre[1] &&
+      part(strip.world, "deploy").centre[1] === stripStart.centre[1],
     "The wrong layout pulled the control down",
   );
   check(document.activeElement === original, "Refit replaced the focused node");
   await key("Enter");
-  check(actions.join() === deploy.label, "Enter did not reach the original action");
+  check(
+    actions.join() === deploy.label,
+    "Enter did not reach the original action",
+  );
   panel.querySelector("button")!.focus();
   await key("Tab");
-  check(document.activeElement === panel.querySelectorAll("button")[1], "Tab left the original host order");
+  check(
+    document.activeElement === panel.querySelectorAll("button")[1],
+    "Tab left the original host order",
+  );
   original.hidden = true;
   ui.layout.commit("release");
   clock.turn(0);
-  check(part(ui.world, "deploy").status === "clipped", "Clipping removed a member");
+  check(
+    part(ui.world, "deploy").status === "clipped",
+    "Clipping removed a member",
+  );
   original.hidden = false;
   ui.layout.commit("release");
   clock.turn(0);
-  check(part(ui.world, "deploy").velocity[1] === moved.velocity[1], "Clip/reveal reset motion");
+  check(
+    part(ui.world, "deploy").velocity[1] === moved.velocity[1],
+    "Clip/reveal reset motion",
+  );
   await nextFrame();
   clock.turn(0);
   const before = part(ui.world, "deploy");
   // The newly inserted tests can cover the middle during this crossing.
-  const grip = local(panel, (before.centre[0] + 0.4 * before.size[0]) * 1000, before.centre[1] * 1000);
+  const grip = local(
+    panel,
+    (before.centre[0] + 0.4 * before.size[0]) * 1000,
+    before.centre[1] * 1000,
+  );
   await click(grip);
   check(
-    actions.join(",") === [deploy.label, deploy.label].join(",") && document.activeElement === original,
+    actions.join(",") === [deploy.label, deploy.label].join(",") &&
+      document.activeElement === original,
     "The press missed the moving Deploy button " +
-      JSON.stringify({ actions, before, state: ui.world.presentation.get().state }),
+      JSON.stringify({
+        actions,
+        before,
+        state: ui.world.presentation.get().state,
+      }),
   );
   actions.length = 0;
   clock.turn(0);
@@ -1213,7 +1767,10 @@ async function reflow(device: Device) {
   ui.render([build, tests]);
   clock.turn(50);
   const falling = part(ui.world, "deploy");
-  check(falling.status === "retiring" && falling.centre[1] > before.centre[1], "Removal kept the layout drive");
+  check(
+    falling.status === "retiring" && falling.centre[1] > before.centre[1],
+    "Removal kept the layout drive",
+  );
   ui.render([build, tests, deploy]);
   clock.turn(0);
   const back = part(ui.world, "deploy");
@@ -1224,13 +1781,22 @@ async function reflow(device: Device) {
     "Rapid reclaim lost continuity " + JSON.stringify({ falling, back }),
   );
   await mouse({ type: "mouseReleased", ...grip, button: "left", buttons: 0 });
-  check(actions.length === 0, "A reclaimed body inherited a press " + JSON.stringify(actions));
+  check(
+    actions.length === 0,
+    "A reclaimed body inherited a press " + JSON.stringify(actions),
+  );
   ui.render([build, tests]);
   clock.turn(190);
-  check(!frame(ui.world).pieces.some((p) => p.key === "deploy"), "Retirement ran on capped simulation time");
+  check(
+    !frame(ui.world).pieces.some((p) => p.key === "deploy"),
+    "Retirement ran on capped simulation time",
+  );
   ui.render([build, tests, deploy]);
   clock.turn(0);
-  check(part(ui.world, "deploy").velocity[1] === 0, "A late reentry inherited velocity");
+  check(
+    part(ui.world, "deploy").velocity[1] === 0,
+    "A late reentry inherited velocity",
+  );
   const button = panel.querySelectorAll("button")[2]!;
   let duplicate = "";
   try {
@@ -1259,28 +1825,39 @@ async function reflow(device: Device) {
     const current = part(ui.world, "deploy");
     const canvasWidth = panel.querySelector("canvas")!.width;
     check(
-      canvasWidth === 1080 && Math.abs(current.centre[1] - panelStart.centre[1]) < 1e-6,
+      canvasWidth === 1080 &&
+        Math.abs(current.centre[1] - panelStart.centre[1]) < 1e-6,
       "DPR or CSS scaling changed the host coordinates " +
         JSON.stringify({ canvasWidth, current, dpr: devicePixelRatio }),
     );
     await click(centre(button));
-    check(actions.at(-1) === deploy.label, "The resized control did not pick its own pixels");
+    check(
+      actions.at(-1) === deploy.label,
+      "The resized control did not pick its own pixels",
+    );
   } finally {
     await send("Emulation.clearDeviceMetricsOverride", {});
   }
   panel.style.removeProperty("transform");
   ui.render([deploy, tests, build]);
   clock.turn(40);
-  check(part(ui.world, "deploy").velocity[0] < 0, "Reorder with unchanged sizes did not move its target");
+  check(
+    part(ui.world, "deploy").velocity[0] < 0,
+    "Reorder with unchanged sizes did not move its target",
+  );
   button.appendChild(document.createElement("strong"));
   ui.layout.commit("release");
   check(
-    ui.world.presentation.get().state === "failed" && !panel.hasAttribute("data-motion-presented"),
+    ui.world.presentation.get().state === "failed" &&
+      !panel.hasAttribute("data-motion-presented"),
     "Unsupported content hid the real button",
   );
   ui.dispose();
   strip.world.dispose();
-  check(!clock.pending() && !panel.querySelector("canvas"), "React teardown left a display running");
+  check(
+    !clock.pending() && !panel.querySelector("canvas"),
+    "React teardown left a display running",
+  );
   panel.remove();
   root.remove();
 }
@@ -1294,7 +1871,9 @@ function hiddenDeadline(device: Device) {
     fits = 0;
   const scheduled = new Map<number, { tick: () => void; due: number }>();
   const hostClock: DisplayClock = {
-    document: Object.assign(new EventTarget(), { visibilityState: "hidden" as const }),
+    document: Object.assign(new EventTarget(), {
+      visibilityState: "hidden" as const,
+    }),
     performance: { now: () => now },
     requestAnimationFrame() {
       throw Error("The hidden panel relied on requestAnimationFrame");
@@ -1312,14 +1891,28 @@ function hiddenDeadline(device: Device) {
   };
   function turn(expected: number) {
     const first = [...scheduled].sort((a, b) => a[1].due - b[1].due)[0];
-    check(first && first[1].due === expected, "Wrong panel deadline " + JSON.stringify([expected, first]));
+    check(
+      first && first[1].due === expected,
+      "Wrong panel deadline " + JSON.stringify([expected, first]),
+    );
     scheduled.delete(first[0]);
     now = expected;
     first[1].tick();
   }
-  const world = motion(rich(root, commits, displayClock(hostClock)), device, (w) => w.use(follow("job")));
-  const validityWake = displayWake(hostClock, hostClock.performance.now, fitOnce);
-  const label = new RichText(" Awake ", { end: "", style: "#ffffff on #2244bb" });
+  const world = motion(
+    rich(root, commits, displayClock(hostClock)),
+    device,
+    (w) => w.use(follow("job")),
+  );
+  const validityWake = displayWake(
+    hostClock,
+    hostClock.performance.now,
+    fitOnce,
+  );
+  const label = new RichText(" Awake ", {
+    end: "",
+    style: "#ffffff on #2244bb",
+  });
   const content = {
     edgeStyle: label.edgeStyle.bind(label),
     *render(options: RenderOptions) {
@@ -1348,17 +1941,26 @@ function hiddenDeadline(device: Device) {
   }
   fitOnce();
   turn(8);
-  check(frame(world).pieces.length === 0 && draws === 1, "A hidden hold grew material or rendered twice");
+  check(
+    frame(world).pieces.length === 0 && draws === 1,
+    "A hidden hold grew material or rendered twice",
+  );
   turn(200);
   turn(208);
   check(
-    frame(world).pieces.length === 1 && Number(draws) === 2 && fits === 2 && !scheduled.size,
+    frame(world).pieces.length === 1 &&
+      Number(draws) === 2 &&
+      fits === 2 &&
+      !scheduled.size,
     "The host lost a hidden deadline or kept waking",
   );
   world.impulse("job", point(0.5, 0.5), impulse(0.001, 0));
   turn(216);
   turn(224);
-  check(part(world, "job").velocity[0] > 0 && scheduled.size === 1, "The active panel lost its timer");
+  check(
+    part(world, "job").velocity[0] > 0 && scheduled.size === 1,
+    "The active panel lost its timer",
+  );
   validityWake.dispose();
   world.dispose();
   check(!scheduled.size, "Hidden timer leaked");
@@ -1378,7 +1980,11 @@ async function cutEdge(device: Device) {
     const clock = handClock(0);
     const commits = signal<RichCommit<"job">>({ state: "pending" });
     const world = motion(rich(root, commits, clock.clock), device, (w) =>
-      w.use(follow("job"), api.grab("job"), api.material("job", { density: 1, cuts: [0.7] })),
+      w.use(
+        follow("job"),
+        api.grab("job"),
+        api.material("job", { density: 1, cuts: [0.7] }),
+      ),
     );
     const cells: number[] = [];
     commits.set({
@@ -1386,11 +1992,22 @@ async function cutEdge(device: Device) {
       revision: 1,
       selection: "edge",
       fit: FlexStrip.fit(
-        [{ key: "job" as const, content: new RichText("0123456789", { end: "", style: "#ffffff on #1546c6" }) }],
+        [
+          {
+            key: "job" as const,
+            content: new RichText("0123456789", {
+              end: "",
+              style: "#ffffff on #1546c6",
+            }),
+          },
+        ],
         { maxWidth: 10, colorSystem: ColorDepth.TRUECOLOR },
       ),
       geometry: { originPx: [0, 0], cellPx: [cellWidth, 20] },
-      action: (_, _row, column) => ({ generation: 1, activate: () => void cells.push(column) }),
+      action: (_, _row, column) => ({
+        generation: 1,
+        activate: () => void cells.push(column),
+      }),
     });
     clock.turn(0);
     const edge = local(root, Math.fround(0.7 * 10 * cellWidth), 10);
@@ -1400,23 +2017,35 @@ async function cutEdge(device: Device) {
     // A click moves nothing, so the pull that follows meets the same face.
     const press = await hold(clock, edge);
     await press.release();
-    check(cells.join() === "7", name + ": the right piece's press activated cell " + cells);
+    check(
+      cells.join() === "7",
+      name + ": the right piece's press activated cell " + cells,
+    );
     const pull = await hold(clock, edge);
     await pull.move(0, 8);
     await pull.move(0, 8);
     const pulled = frame(world).pieces.map((p) => p.centre[1]);
     await pull.release();
-    check(pulled[1]! > rest[1]! && pulled[0] === rest[0], name + ": the grip held another piece " + pulled);
+    check(
+      pulled[1]! > rest[1]! && pulled[0] === rest[0],
+      name + ": the grip held another piece " + pulled,
+    );
     settle(clock, name + " after the pull");
 
     // Strike the right piece out of the way, then press the exposed edge.
     world.impulse("job", point(0.9, 0.5), impulse(0, 0.005));
     clock.turn(12);
-    check(frame(world).pieces[1]!.centre[1] > 0.03, name + ": the right piece stayed in view");
+    check(
+      frame(world).pieces[1]!.centre[1] > 0.03,
+      name + ": the right piece stayed in view",
+    );
     cells.length = 0;
     const exposed = await hold(clock, edge);
     await exposed.release();
-    check(cells.join() === "6", name + ": the left piece's exposed edge activated cell " + cells);
+    check(
+      cells.join() === "6",
+      name + ": the left piece's exposed edge activated cell " + cells,
+    );
     world.dispose();
     root.remove();
   }
@@ -1432,7 +2061,9 @@ function solidVane(device: Device) {
     const root = host(128, 32);
     const clock = handClock(0);
     const commits = signal<RichCommit<"hook" | "vane">>({ state: "pending" });
-    const world = motion(rich(root, commits, clock.clock), device, (w) => w.use(api.hold("hook"), api.free("vane")));
+    const world = motion(rich(root, commits, clock.clock), device, (w) =>
+      w.use(api.hold("hook"), api.free("vane")),
+    );
     let revision = 0;
     const draw = (width: number) =>
       commits.set({
@@ -1441,8 +2072,20 @@ function solidVane(device: Device) {
         selection: "vane",
         fit: FlexStrip.fit(
           [
-            { key: "hook" as const, content: new RichText("H", { end: "", style: "#ffffff on #c62333" }) },
-            { key: "vane" as const, content: new RichText("VANE", { end: "", style: "#ffffff on #1546c6" }) },
+            {
+              key: "hook" as const,
+              content: new RichText("H", {
+                end: "",
+                style: "#ffffff on #c62333",
+              }),
+            },
+            {
+              key: "vane" as const,
+              content: new RichText("VANE", {
+                end: "",
+                style: "#ffffff on #1546c6",
+              }),
+            },
           ],
           { maxWidth: 10, colorSystem: ColorDepth.TRUECOLOR },
         ),
@@ -1451,7 +2094,13 @@ function solidVane(device: Device) {
       });
     draw(cellWidth);
     clock.turn(0);
-    const spring = world.use(api.spring({ key: "hook", at: point(0.5, 0.5) }, { key: "vane", at: point(0.3, 0.3) }, { stiffness: 10, damping: 0.05, length: 0.001 }));
+    const spring = world.use(
+      api.spring(
+        { key: "hook", at: point(0.5, 0.5) },
+        { key: "vane", at: point(0.3, 0.3) },
+        { stiffness: 10, damping: 0.05, length: 0.001 },
+      ),
+    );
     return { world, root, clock, draw, spring };
   }
   type Vane = ReturnType<typeof hung>;
@@ -1459,34 +2108,72 @@ function solidVane(device: Device) {
   // took is read from the frames. Over it, free fall from rest drops the
   // vane g t² / 2, and a spring that holds it lets it swing a small part.
   const fall = ({ world, clock }: Vane) => {
-    const start = frame(world).simulatedSeconds, from = part(world, "vane").centre[1];
+    const start = frame(world).simulatedSeconds,
+      from = part(world, "vane").centre[1];
     for (let turn = 0; turn < 3; turn++) clock.turn(100);
     const seconds = frame(world).simulatedSeconds - start;
-    return { seconds, drop: part(world, "vane").centre[1] - from, free: (9.81 * seconds ** 2) / 2 };
+    return {
+      seconds,
+      drop: part(world, "vane").centre[1] - from,
+      free: (9.81 * seconds ** 2) / 2,
+    };
   };
-  const close = (...vanes: Vane[]) => vanes.forEach(({ world, root }) => (world.dispose(), root.remove()));
+  const close = (...vanes: Vane[]) =>
+    vanes.forEach(({ world, root }) => (world.dispose(), root.remove()));
   for (const cellWidth of [13.75, 14, 14.25]) {
     const vane = hung(cellWidth);
     const { drop, free } = fall(vane);
-    check(drop < free / 4, "A spring at (0.3, 0.3) on a " + 4 * cellWidth + " px vane did not hold it (dropped " + drop + " of " + free + " m)");
+    check(
+      drop < free / 4,
+      "A spring at (0.3, 0.3) on a " +
+        4 * cellWidth +
+        " px vane did not hold it (dropped " +
+        drop +
+        " of " +
+        free +
+        " m)",
+    );
     close(vane);
   }
   // Two vanes move alike up to a 55 to 56 px resize, and one loses its
   // spring just before it. Over the same simulated time after, the loose one
   // falls freely, so the one still hanging has held its spring.
-  const intact = hung(13.75), loose = hung(13.75);
+  const intact = hung(13.75),
+    loose = hung(13.75);
   for (const vane of [intact, loose]) fall(vane);
-  check(JSON.stringify(frame(intact.world).pieces) === JSON.stringify(frame(loose.world).pieces), "The two vanes moved apart before the resize");
+  check(
+    JSON.stringify(frame(intact.world).pieces) ===
+      JSON.stringify(frame(loose.world).pieces),
+    "The two vanes moved apart before the resize",
+  );
   loose.spring();
   for (const vane of [intact, loose]) {
     vane.draw(14);
     vane.clock.turn(0);
   }
   const [held, fell] = [intact, loose].map(fall);
-  check(held!.seconds === fell!.seconds && frame(intact.world).simulatedSeconds === frame(loose.world).simulatedSeconds,
-    "The two vanes simulated different times");
-  check(fell!.drop > (3 * fell!.free) / 4, "The vane released before the resize did not fall free (dropped " + fell!.drop + " of " + fell!.free + " m)");
-  check(held!.drop < held!.free / 4, "Resizing the vane from 55 to 56 px released its spring (dropped " + held!.drop + " of " + held!.free + " m)");
+  check(
+    held!.seconds === fell!.seconds &&
+      frame(intact.world).simulatedSeconds ===
+        frame(loose.world).simulatedSeconds,
+    "The two vanes simulated different times",
+  );
+  check(
+    fell!.drop > (3 * fell!.free) / 4,
+    "The vane released before the resize did not fall free (dropped " +
+      fell!.drop +
+      " of " +
+      fell!.free +
+      " m)",
+  );
+  check(
+    held!.drop < held!.free / 4,
+    "Resizing the vane from 55 to 56 px released its spring (dropped " +
+      held!.drop +
+      " of " +
+      held!.free +
+      " m)",
+  );
   close(intact, loose);
 }
 
@@ -1506,15 +2193,30 @@ async function combinedSystems(device: Device) {
   const ui = caller.panel(panel, device, panelClock.clock);
 
   for (const { name, world, clock, root, render } of [
-    { name: "RichJS", world: strip.world, clock: strip.clock, root: bar, render: strip.draw },
-    { name: "React", world: ui.world, clock: panelClock, root: panel, render: ui.render },
+    {
+      name: "RichJS",
+      world: strip.world,
+      clock: strip.clock,
+      root: bar,
+      render: strip.draw,
+    },
+    {
+      name: "React",
+      world: ui.world,
+      clock: panelClock,
+      root: panel,
+      render: ui.render,
+    },
   ]) {
     const actions: string[] = [];
     const force = signal(0.032);
     const surface = { friction: 0.25, restitution: 0 };
     const end = (key: string, u = 0.5, v = 0.5) => ({ key, at: point(u, v) });
     const hasTouch = (pair: string) =>
-      frame(world).touches.some((t) => [t.a.key, t.b.key].sort().join(":") === pair && t.separation <= 2e-6);
+      frame(world).touches.some(
+        (t) =>
+          [t.a.key, t.b.key].sort().join(":") === pair && t.separation <= 2e-6,
+      );
     const removeRules = world.use(
       api.hold("guide", { speed: 0.3 }),
       api.rail(end("guide"), end("carrier"), { axis: "x" }),
@@ -1533,7 +2235,9 @@ async function combinedSystems(device: Device) {
         damping: 0.16,
         length: 0.06,
       }),
-      api.damper(end("carrier", 0.5, 0.5), end("load", 0.5, 0.5), { damping: 0.14 }),
+      api.damper(end("carrier", 0.5, 0.5), end("load", 0.5, 0.5), {
+        damping: 0.14,
+      }),
       api.free("load"),
       api.solid("load", surface),
       api.initial("stop", { offset: [0.035, 0] }),
@@ -1551,7 +2255,10 @@ async function combinedSystems(device: Device) {
     await nextFrame();
     await nextFrame();
     clock.turn(0);
-    check(!hasTouch("load:stop"), name + " reported load:stop touch across the initial 35 mm gap");
+    check(
+      !hasTouch("load:stop"),
+      name + " reported load:stop touch across the initial 35 mm gap",
+    );
 
     const startX = part(world, "carrier").centre[0];
     clock.turn(48);
@@ -1560,7 +2267,8 @@ async function combinedSystems(device: Device) {
       part(world, "carrier").centre[0] > startX + 0.002 &&
         frame(world).driveWork > 0 &&
         Boolean(deformed && deformed.strain > 0 && deformed.energy > 0),
-      name + " did not advance and deform the welded elastic strap under live drive",
+      name +
+        " did not advance and deform the welded elastic strap under live drive",
     );
 
     // Refit carrier width and label under the live drive; verify current ink is
@@ -1575,32 +2283,46 @@ async function combinedSystems(device: Device) {
     );
     await click(local(root, carrierMid[0] * 1000, carrierMid[1] * 1000));
     clock.turn(0);
-    check(actions.at(-1) === "Driven 2", name + " lost live action after refit under drive: " + actions);
+    check(
+      actions.at(-1) === "Driven 2",
+      name + " lost live action after refit under drive: " + actions,
+    );
 
     // Interrupt with a pointer grip pulling carrier back against the drive,
     // then release toward stop and capture a mid-motion checkpoint.
     const gripStart = part(world, "carrier").centre;
-    const hand = await hold(clock, local(root, gripStart[0] * 1000, gripStart[1] * 1000));
+    const hand = await hold(
+      clock,
+      local(root, gripStart[0] * 1000, gripStart[1] * 1000),
+    );
     await hand.move(-28, 0);
     clock.turn(24);
     const pulledX = part(world, "carrier").centre[0];
-    check(pulledX < gripStart[0], name + " grip did not interrupt the driven support");
+    check(
+      pulledX < gripStart[0],
+      name + " grip did not interrupt the driven support",
+    );
     await hand.release();
     clock.turn(12);
     const saved = world.checkpoint();
 
     function advanceWithTransfer() {
-      world.commit(api.transfer("load", { add: { from: "hopper", mass: 0.0006 } }));
+      world.commit(
+        api.transfer("load", { add: { from: "hopper", mass: 0.0006 } }),
+      );
       let struckStop = false;
       let supplied = 0;
       for (let step = 0; step < 14; step++) {
         clock.turn(50);
         const current = frame(world);
         for (const ex of current.exchanges)
-          if (ex.key === "load" && ex.incoming?.source === "hopper") supplied += ex.incoming.mass;
+          if (ex.key === "load" && ex.incoming?.source === "hopper")
+            supplied += ex.incoming.mass;
         if (
           current.contacts.some(
-            (c) => c.normalImpulse > 0 && [c.a.key, c.b.key].sort().join(":") === "load:stop",
+            (c) =>
+              c.normalImpulse > 0 &&
+              [c.a.key, c.b.key].sort().join(":") === "load:stop",
           )
         )
           struckStop = true;
@@ -1618,27 +2340,46 @@ async function combinedSystems(device: Device) {
 
     const firstRun = advanceWithTransfer();
     check(
-      firstRun.struckStop && firstRun.touchingStop && Math.abs(firstRun.supplied - 0.0006) < 1e-9,
-      name + " missed contact, touch, or transfer after grip release " + JSON.stringify(firstRun),
+      firstRun.struckStop &&
+        firstRun.touchingStop &&
+        Math.abs(firstRun.supplied - 0.0006) < 1e-9,
+      name +
+        " missed contact, touch, or transfer after grip release " +
+        JSON.stringify(firstRun),
     );
 
     // Settle the driven support, welded elastic strap, and load against the stop;
     // verify sustained resting touch with zero impulse events, idle click, and wake on force retune.
     for (let i = 0; i < 80 && clock.pending(); i++) clock.turn(80);
-    check(!clock.pending(), name + " combined driven support, elastic strap, and load did not settle to rest");
+    check(
+      !clock.pending(),
+      name +
+        " combined driven support, elastic strap, and load did not settle to rest",
+    );
     world.retry();
     clock.turn(0);
     check(
-      !clock.pending() && frame(world).contacts.length === 0 && hasTouch("load:stop"),
+      !clock.pending() &&
+        frame(world).contacts.length === 0 &&
+        hasTouch("load:stop"),
       name + " lost sustained resting touch after solver impulses ceased",
     );
     const resting = part(world, "carrier").centre;
     await click(local(root, resting[0] * 1000, resting[1] * 1000));
-    check(actions.at(-1) === "Driven 2" && !clock.pending(), name + " resting click failed or woke idle world");
+    check(
+      actions.at(-1) === "Driven 2" && !clock.pending(),
+      name + " resting click failed or woke idle world",
+    );
     force.set(-0.024);
-    check(clock.pending() === 1, name + " retuning drive force did not wake the resting support");
+    check(
+      clock.pending() === 1,
+      name + " retuning drive force did not wake the resting support",
+    );
     clock.turn(36);
-    check(part(world, "carrier").velocity[0] < 0, name + " woken support did not reverse");
+    check(
+      part(world, "carrier").velocity[0] < 0,
+      name + " woken support did not reverse",
+    );
 
     // Update live ink (same geometry) and return force to the saved reading,
     // then restore mid-motion and verify subsequent transfer, deformation, contact, touch, and live action.
@@ -1658,16 +2399,172 @@ async function combinedSystems(device: Device) {
         replayed.pieces === firstRun.pieces &&
         replayed.deformations === firstRun.deformations &&
         replayed.touches === firstRun.touches,
-      name + " mid-motion restore diverged across subsequent transfer, deformation, and contact",
+      name +
+        " mid-motion restore diverged across subsequent transfer, deformation, and contact",
     );
     const restoredCarrier = part(world, "carrier").centre;
-    await click(local(root, restoredCarrier[0] * 1000, restoredCarrier[1] * 1000));
+    await click(
+      local(root, restoredCarrier[0] * 1000, restoredCarrier[1] * 1000),
+    );
     clock.turn(0);
     check(
-      actions.length === actionsBeforeRestore + 1 && actions.at(-1) === "Driven 3",
-      name + " post-restore click replayed history or missed current ink action: " + actions,
+      actions.length === actionsBeforeRestore + 1 &&
+        actions.at(-1) === "Driven 3",
+      name +
+        " post-restore click replayed history or missed current ink action: " +
+        actions,
     );
     removeRules();
+  }
+
+  ui.dispose();
+  strip.world.dispose();
+  panel.remove();
+  bar.remove();
+}
+
+async function thermalRow(device: Device) {
+  const bar = host(600, 120),
+    panel = host(600, 168);
+  panel.className = "release";
+  const strip = row(device, bar);
+  const panelClock = handClock(0);
+  const ui = caller.panel(panel, device, panelClock.clock);
+
+  for (const { name, world, clock, root, render } of [
+    {
+      name: "RichJS",
+      world: strip.world,
+      clock: strip.clock,
+      root: bar,
+      render: strip.draw,
+    },
+    {
+      name: "React",
+      world: ui.world,
+      clock: panelClock,
+      root: panel,
+      render: ui.render,
+    },
+  ]) {
+    const actions: string[] = [];
+    const { ambient, sparks } = caller.heatRow(world);
+    // Keep plate adjacent to heater in both RichJS (touching via Powerline join) and React (flex buttons).
+    // Give plate a moving hold pin so we can close any CSS gap and test stationary touching conduction.
+    const pin = world.use(api.hold("plate", { speed: 0.4 }));
+    render([job("heater", "Heater", actions), job("plate", "Plate", actions)]);
+    await nextFrame();
+    await nextFrame();
+    clock.turn(0);
+
+    // Ensure heater and plate touch geometrically in both layouts (React flex buttons may start flush or adjacent).
+    const heaterPiece = part(world, "heater");
+    const platePiece = part(world, "plate");
+    const gap =
+      platePiece.centre[0] -
+      platePiece.size[0] / 2 -
+      (heaterPiece.centre[0] + heaterPiece.size[0] / 2);
+    if (gap > 1e-6) {
+      // Overlap via a bridging sample and verify conduction when touching.
+      world.commit(
+        api.replace(
+          pin,
+          api.follow("plate"),
+          api.drive("plate", { x: -0.02, y: 0 }),
+        ),
+      );
+      for (let i = 0; i < 12; i++) clock.turn(30);
+    }
+
+    world.commit(
+      api.deposit(sparks, [
+        { at: heaterPiece.centre, kelvin: 920 },
+        { at: platePiece.centre, kelvin: 880 },
+      ]),
+    );
+    clock.turn(60);
+
+    const mid = frame(world);
+    const heaterMid = mid.thermal.bodies.find((b) => b.key === "heater")!;
+    const plateMid = mid.thermal.bodies.find((b) => b.key === "plate")!;
+    const sparkBatch = api.samples(mid, sparks);
+    const hasBodySampleTransfer = mid.thermal.transfers.some(
+      (t) =>
+        ((t.a.kind === "body" && t.b.kind === "sample") ||
+          (t.a.kind === "sample" && t.b.kind === "body")) &&
+        Math.abs(t.joules) > 0,
+    );
+    const hasBodyBodyTransfer = mid.thermal.transfers.some(
+      (t) =>
+        t.a.kind === "body" && t.b.kind === "body" && Math.abs(t.joules) > 0,
+    );
+    check(
+      heaterMid.kelvin < 620 &&
+        plateMid.kelvin > 300.5 &&
+        sparkBatch.count === 2 &&
+        hasBodySampleTransfer &&
+        hasBodyBodyTransfer &&
+        mid.thermal.emittedJoules > 0 &&
+        mid.thermal.environmentJoules < 0,
+      name +
+        " did not conduct, convect, and radiate across controls and samples",
+    );
+
+    // Current ink remains clickable while stationary thermal cooling runs.
+    await click(
+      local(root, heaterPiece.centre[0] * 1000, heaterPiece.centre[1] * 1000),
+    );
+    clock.turn(0);
+    check(
+      actions.at(-1) === "Heater",
+      name + " lost click action during thermal cooling",
+    );
+
+    // Capture a mid-cooling checkpoint, cool further, then verify restore reproduces continuation.
+    const saved = world.checkpoint();
+    for (let i = 0; i < 6; i++) clock.turn(80);
+    const progressedBodies = JSON.stringify(frame(world).thermal.bodies);
+    const progressedSparks = JSON.stringify(
+      api.samples(frame(world), sparks).kelvin,
+    );
+    clock.turn(80);
+    world.restore(saved);
+    saved.dispose();
+    for (let i = 0; i < 6; i++) clock.turn(80);
+    check(
+      JSON.stringify(frame(world).thermal.bodies) === progressedBodies &&
+        JSON.stringify(api.samples(frame(world), sparks).kelvin) ===
+          progressedSparks,
+      name + " mid-cooling checkpoint restore diverged in thermal history",
+    );
+
+    // Settle all the way to ambient equilibrium without overshoot; frame loop must stop.
+    for (let i = 0; i < 220 && clock.pending(); i++) clock.turn(90);
+    check(
+      !clock.pending(),
+      name + " thermal cooling did not settle to idle equilibrium",
+    );
+    const settled = frame(world);
+    check(
+      settled.thermal.bodies.every((b) => b.kelvin === 300) &&
+        api.samples(settled, sparks).kelvin.every((t) => t === 300),
+      name + " settled temperatures missed 300 K ambient equilibrium",
+    );
+
+    // Retuning ambient temperature via live Reading wakes idle thermal controls.
+    ambient.set(340);
+    check(
+      clock.pending() === 1,
+      name + " changing ambient kelvin did not wake idle thermal world",
+    );
+    clock.turn(60);
+    check(
+      frame(world).thermal.bodies.every(
+        (b) => b.kelvin > 300 && b.kelvin <= 340,
+      ),
+      name +
+        " woken thermal controls did not warm toward new ambient without overshoot",
+    );
   }
 
   ui.dispose();
@@ -1688,6 +2585,7 @@ export async function layouts(device: Device) {
   await resizeBeforePull(device);
   await packedRow(device);
   await combinedSystems(device);
+  await thermalRow(device);
   recordedCollision(device);
   await checkpointCollision(device);
   connectionHistory(device);

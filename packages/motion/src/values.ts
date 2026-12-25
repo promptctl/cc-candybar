@@ -200,11 +200,103 @@ export const defaultMaterial: MaterialProperties = z
   .parse({ density: 1, cuts: [] });
 
 const endpoint = z.string().check(z.trim(), z.minLength(1));
+export const defaultAmbientKelvin = 293.15;
+export const kelvin = positive.brand<"Kelvin">();
+
+export const environmentSchema = z.strictObject({
+  kelvin: setting(kelvin),
+});
+export type EnvironmentOptions = z.input<typeof environmentSchema>;
+
+export const populationSchema = z.readonly(
+  z.strictObject({
+    mass: positive.brand<"Kilograms">(),
+    area: positive.brand<"SquareMetres">(),
+    radius: z._default(
+      solverNumber
+        .check(z.gte(0, "Radius must be nonnegative"))
+        .brand<"Metres">(),
+      0 as number & z.$brand<"Metres">,
+    ),
+  }),
+);
+export type PopulationProperties = z.output<typeof populationSchema>;
+export type PopulationOptions = z.input<typeof populationSchema>;
+
+const nonnegativeFinite = finite.check(
+  z.gte(0, "Expected a nonnegative value"),
+);
+export const conductanceValue = nonnegativeFinite.brand<"WattsPerKelvin">();
+export const conductanceSetting = setting(conductanceValue);
+
+export const thermalSchema = z.strictObject({
+  specificHeat: positive.brand<"JoulesPerKgKelvin">(),
+  kelvin: z.optional(kelvin),
+  conductance: z._default(
+    conductanceSetting,
+    0 as number & z.$brand<"WattsPerKelvin">,
+  ),
+  convection: z._default(
+    setting(nonnegativeFinite.brand<"WattsPerSquareMetreKelvin">()),
+    0 as number & z.$brand<"WattsPerSquareMetreKelvin">,
+  ),
+  emissivity: z._default(
+    setting(
+      finite
+        .check(
+          z.gte(0, "Emissivity must be nonnegative"),
+          z.lte(1, "Emissivity must be at most one"),
+        )
+        .brand<"Emissivity">(),
+    ),
+    0 as number & z.$brand<"Emissivity">,
+  ),
+});
+export interface ThermalSettings {
+  readonly specificHeat: number;
+  readonly kelvin: number | undefined;
+  readonly conductance: number;
+  readonly convection: number;
+  readonly emissivity: number;
+}
+export type ThermalOptions = z.input<typeof thermalSchema>;
+
+export const heatSchema = z.union([
+  z.strictObject({
+    joules: finite,
+    from: z._default(endpoint, "heater"),
+    kelvin: z.optional(z.never()),
+  }),
+  z.strictObject({
+    kelvin,
+    from: z._default(endpoint, "heater"),
+    joules: z.optional(z.never()),
+  }),
+]);
+export type HeatEdit = z.output<typeof heatSchema>;
+export type HeatOptions = z.input<typeof heatSchema>;
+
+const depositItemSchema = z.strictObject({
+  at: vector,
+  kelvin: z.optional(kelvin),
+});
+export const depositSamplesSchema = z.readonly(
+  z.array(depositItemSchema, "Expected an array of material samples"),
+);
+export const depositOptionsSchema = z.strictObject({
+  from: z._default(endpoint, "supply"),
+});
+export type DepositSample = z.output<typeof depositItemSchema>;
+export type DepositSampleInput = z.input<typeof depositItemSchema>;
+export type DepositConfig = z.output<typeof depositOptionsSchema>;
+export type DepositOptions = z.input<typeof depositOptionsSchema>;
+
 const supply = z.strictObject({
   from: endpoint,
   mass: positive,
   velocity: z._default(vector, [0, 0]),
   spin: z._default(solverNumber, 0),
+  kelvin: z.optional(kelvin),
 });
 // Removing the last of the sheet requires a replacement in the same operation.
 export const transferSchema = z.union([
@@ -242,7 +334,7 @@ export const surface = z.strictObject({
       .brand<"Restitution">(),
   ),
 });
-export type Surface = {
+export type ContactSurface = {
   readonly [P in keyof typeof surface.shape]: Extract<
     z.output<typeof surface>[P],
     number
