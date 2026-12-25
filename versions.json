@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1287",
+      "ref": "refs/pull/1287/merge",
+      "sha": "7966e12d63487f4811254eafc36403b6ab280ad1",
+      "timestamp": "2026-12-25T11:19:44.951Z",
+      "commits": [
+        {
+          "sha": "7966e12d63487f4811254eafc36403b6ab280ad1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T04:17:44-07:00",
+          "message": "Merge da5136ef89d6f4b7b19609063b432795d72ce6ad into 498b75961c95ff634a25822575b484f97bebdd65\n"
+        },
+        {
+          "sha": "da5136ef89d6f4b7b19609063b432795d72ce6ad",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-25T04:17:34-07:00",
+          "message": "refactor(motion): let Rapier retain continuous forces between changes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1286",
       "ref": "refs/pull/1286/merge",
       "sha": "f4423a089960f5de46c8e153a0722537e2eca5a4",
