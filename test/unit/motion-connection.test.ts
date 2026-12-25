@@ -1047,3 +1047,141 @@ test("contact-shortened steps record accepted work, a blocked motor rests while 
   expect(Math.abs(nudged.velocity[1])).toBeLessThan(1e-6);
   expect(Math.abs(nudged.spin)).toBeLessThan(1e-5);
 });
+
+// [LAW:behavior-not-structure] Assert observable physical response when cord,
+// damper, rail, and off-centre pivot connections update in place or restore.
+test("retuning a cord, damper, rail axis, or pivot anchor acts in place without disturbing sibling connections and survives restore", () => {
+  // 1. Cord length retuning wakes only its own branch on a fixed hook and continues across restore.
+  type Branches = "hook" | "near" | "far";
+  const branches = rig<Branches>();
+  const cordLen = signal(0.04);
+  branches.rules.use(
+    free("near"),
+    free("far"),
+    cord({ key: "hook", at: point(0.8, 0.5) }, { key: "far", at: centre }, { length: 0.05 }),
+  );
+  branches.rules.select(cordLen, length => [
+    cord({ key: "hook", at: point(0.2, 0.5) }, { key: "near", at: centre }, { length }),
+  ]);
+  branches.fit({ hook: box(0, 0, 60, 20), near: box(2, 30, 20, 20), far: box(38, 30, 20, 20) });
+  branches.settle(4000);
+  expect(branches.solver.moving).toBe(false);
+  expect(branches.sample(4000).pieces.find(p => p.key === "near")!.centre[1]).toBeCloseTo(0.05, 3);
+
+  branches.at(4000);
+  cordLen.set(0.075);
+  const savedCord = branches.solver.capture(4020);
+  const restoredCord = savedCord.open(4020);
+  atTestEnd("the retuned cord branch", () => restoredCord.dispose());
+  const dropping = branches.sample(4020);
+  expect(restoredCord.sample(4020, "explicit").observation).toEqual(dropping);
+  expect(dropping.pieces.find(p => p.key === "near")!.velocity[1]).toBeGreaterThan(0.1);
+  expect(dropping.pieces.find(p => p.key === "far")!.velocity).toEqual([0, 0]);
+  branches.settle(8000);
+  expect(branches.sample(8000).pieces.find(p => p.key === "near")!.centre[1]).toBeCloseTo(0.085, 3);
+
+  // 2. Damper resistance retuning mid-flight increases braking and dampingLoss from that instant,
+  // leaves a sibling body untouched, and continues across restore.
+  const makeDamper = (retune: boolean) => {
+    const w = rig<Hanger | "idle">();
+    const c = signal(0.1);
+    w.rules.use(
+      free("hook"),
+      free("tag"),
+      free("idle"),
+      material("hook", { density: 10, cuts: [] }),
+      material("tag", { density: 10, cuts: [] }),
+      damper(middle("hook"), middle("tag"), { damping: c }),
+      cord({ key: "idle", at: centre }, { key: "idle", at: centre }, { length: 0.05 }),
+    );
+    w.fit({ hook: box(0, 0, 100, 100), tag: box(200, 0, 100, 100), idle: box(400, 0, 20, 20) });
+    w.solver.push(0, ["hook"], impulse(-0.2, 0));
+    w.sample(100);
+    w.at(100);
+    if (retune) c.set(1.2);
+    return w;
+  };
+  const softDamper = makeDamper(false), stiffDamper = makeDamper(true);
+  const restoredDamper = stiffDamper.solver.capture(100).open(100);
+  atTestEnd("the retuned damper restore", () => restoredDamper.dispose());
+  expect(stiffDamper.sample(100).pieces).toEqual(softDamper.sample(100).pieces);
+  const soft200 = softDamper.sample(200), stiff200 = stiffDamper.sample(200);
+  expect(restoredDamper.sample(200, "explicit").observation).toEqual(stiff200);
+  expect(stiff200.pieces.find(p => p.key === "idle")).toEqual(soft200.pieces.find(p => p.key === "idle"));
+  expect(stiff200.pieces[1]!.velocity[0] - stiff200.pieces[0]!.velocity[0]).toBeLessThan(
+    (soft200.pieces[1]!.velocity[0] - soft200.pieces[0]!.velocity[0]) * 0.6,
+  );
+  expect(stiff200.dampingLoss).toBeGreaterThan(soft200.dampingLoss);
+
+  // 3. Switching a rail's axis from x to y redirects a diagonal drive along the new axis,
+  // leaves a sibling branch asleep, and survives restore.
+  const trackWorld = rig<Hanger | "watcher">();
+  const axis = signal<"x" | "y">("x");
+  trackWorld.rules.use(
+    drive("tag", { x: 0.0004, y: 0.0004 }),
+    free("watcher"),
+    weld(middle("hook"), middle("watcher")),
+  );
+  trackWorld.rules.select(axis, a => [rail(middle("hook"), middle("tag"), { axis: a })]);
+  trackWorld.fit({ hook, tag: box(0, 0, 20, 20), watcher: box(80, 0, 20, 20) });
+  const alongX = trackWorld.sample(100).pieces.find(p => p.key === "tag")!;
+  expect(alongX.velocity[0]).toBeGreaterThan(0.08);
+  expect(Math.abs(alongX.velocity[1])).toBeLessThan(1e-4);
+  trackWorld.at(100);
+  axis.set("y");
+  const restoredRail = trackWorld.solver.capture(100).open(100);
+  atTestEnd("the retuned rail restore", () => restoredRail.dispose());
+  const railObs = trackWorld.sample(200);
+  expect(restoredRail.sample(200, "explicit").observation).toEqual(railObs);
+  const alongY = railObs.pieces.find(p => p.key === "tag")!;
+  expect(Math.abs(alongY.velocity[0])).toBeLessThan(1e-3);
+  expect(alongY.velocity[1]).toBeGreaterThan(0.8);
+  expect(railObs.pieces.find(p => p.key === "watcher")!.velocity).toEqual([0, 0]);
+
+  // 4. Resizing an off-centre pivot anchor shifts the hinge lever arm in place, waking only
+  // its branch while a centred sibling spring on the same fixed support sleeps on.
+  const pivotWorld = rig<Branches>();
+  pivotWorld.rules.use(
+    free("near"),
+    free("far"),
+    pivot({ key: "hook", at: point(0.25, 0.9) }, { key: "near", at: point(0.5, 0.1) }),
+    spring({ key: "hook", at: centre }, { key: "far", at: centre }, hanging),
+  );
+  pivotWorld.fit({ hook: box(0, 0, 80, 20), near: box(10, 20, 20, 20), far: box(30, 40, 20, 20) });
+  pivotWorld.settle(6000);
+  expect(pivotWorld.solver.moving).toBe(false);
+  const beforeResize = pivotWorld.sample(6000).pieces.find(p => p.key === "near")!.centre[0];
+  pivotWorld.at(6000);
+  // Widen hook around its centre (x = 40 px): u = 0.25 moves left from x = 20 px to x = 0 px,
+  // while u = 0.5 on `far` stays at local x = 0 and hook's origin does not move.
+  pivotWorld.fit({ hook: box(-40, 0, 160, 20), near: box(10, 20, 20, 20), far: box(30, 40, 20, 20) });
+  expect(pivotWorld.solver.moving).toBe(true);
+  const restoredPivot = pivotWorld.solver.capture(6020).open(6020);
+  atTestEnd("the refit pivot restore", () => restoredPivot.dispose());
+  const swung = pivotWorld.sample(6050);
+  expect(restoredPivot.sample(6050, "explicit").observation).toEqual(swung);
+  expect(swung.pieces.find(p => p.key === "near")!.centre[0]).toBeLessThan(beforeResize - 0.005);
+  expect(swung.pieces.find(p => p.key === "far")!.velocity).toEqual([0, 0]);
+});
+
+test("an instantaneous fast pin displacement wakes the sleeping body hanging from it", () => {
+  const world = rig<Hanger>();
+  world.rules.use(hold("hook", { speed: 1e6 }), free("tag"), down);
+  world.fit({ hook, tag });
+  world.settle(4000);
+  expect(world.solver.moving).toBe(false);
+  world.at(4000);
+  world.fit({ hook: box(100, 0, 20, 20), tag });
+  expect(world.solver.moving).toBe(true);
+  expect(world.sample(4050).pieces.find(p => p.key === "tag")!.velocity[0]).toBeGreaterThan(0.05);
+});
+
+test("removing a fixed anchor from layout wakes and releases the sleeping body hanging from it", () => {
+  const world = hanger([down]);
+  expect(world.solver.moving).toBe(false);
+  world.at(4000);
+  world.fit({ tag });
+  expect(world.solver.moving).toBe(true);
+  const falling = world.sample(4100).pieces.find(p => p.key === "tag")!;
+  expect(falling.velocity[1]).toBeCloseTo(9.81 * 0.1, 3);
+});

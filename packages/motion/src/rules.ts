@@ -71,27 +71,6 @@ export interface Connection<K> {
   readonly joint: Joint;
 }
 
-export function sameSettings(a: Joint, b: Joint) {
-  switch (a.kind) {
-    case "spring":
-      return (
-        b.kind === a.kind &&
-        a.stiffness === b.stiffness &&
-        a.damping === b.damping &&
-        a.length === b.length
-      );
-    case "damper":
-      return b.kind === a.kind && a.damping === b.damping;
-    case "rail":
-      return b.kind === a.kind && a.axis === b.axis;
-    case "cord":
-      return b.kind === a.kind && a.length === b.length;
-    case "pivot":
-    case "weld":
-      return a.kind === b.kind;
-  }
-}
-
 /** The one definition of equal contact surfaces. */
 export function sameSurface(a: Surface | undefined, b: Surface | undefined) {
   return a?.friction === b?.friction && a?.restitution === b?.restitution;
