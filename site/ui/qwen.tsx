@@ -86,7 +86,10 @@ export function Qwen({
       disposed = true;
       app.close();
       session.current = null;
+      // [LAW:one-source-of-truth] ready says the terminal exists, so the two
+      // clear together, as they were set together.
       shell.current = null;
+      setReady(false);
     };
   }, [guide, workspace, player, viewport]);
   useLayoutEffect(() => {
@@ -97,11 +100,15 @@ export function Qwen({
   }, [tour.map]);
 
   useLayoutEffect(() => {
-    if (launched) {
-      site.dialog.ref.current!.scrollIntoView({ block: "start" });
-      shell.current!.focus();
-    }
+    if (launched) site.dialog.ref.current!.scrollIntoView({ block: "start" });
   }, [launched, site.dialog.ref]);
+  // [LAW:no-ambient-temporal-coupling] The terminal loads on its own, and
+  // again for each workspace, so a visitor can launch before it exists. The
+  // prompt takes focus once the workspace is both launched and loaded, in
+  // either order.
+  useLayoutEffect(() => {
+    if (launched && ready) shell.current!.focus();
+  }, [launched, ready]);
 
   // [LAW:single-enforcer] Only an explicit launch starts the worker.
   // Reset remounts the session and reopens the picker.

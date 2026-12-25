@@ -8,7 +8,7 @@ The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, i
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
-Choose a project first. **Box Office** is the on-call shift: doors open in an hour and nobody can get tickets. **Hatchery** is the easy one: name a creature, paint its egg and hatch it. **Ghost Line** is a puzzle: put a midnight train’s stops in the order its clues give, then dispatch it. **Time Loop** is the hardest: finish a story with a second ending and a button that replays it. Each project has its own checks. Candybar’s **Tests** reading runs them on every save, restart and undo, and the downloaded kit keeps them. Any model can try any project.
+Choose a project first. **Box Office** is the on-call shift: doors open in an hour and nobody can get tickets. **Hatchery** is the easy one: name a creature, paint its egg and hatch it. **Ghost Line** is a puzzle: put a midnight train’s stops in the order its clues give, then dispatch it. **Time Loop** is the hardest: finish a story with a second ending and a button that replays it. **Arcade** is a game you describe and play: see [Build a game in the Arcade](#build-a-game-in-the-arcade). Each project has its own checks. Candybar’s **Tests** reading runs them on every save, restart and undo, and the downloaded kit keeps them. Any model can try any project.
 
 **Qwen 3.5 9B** is selected by default. Its first download is about **5.1 GB**. Choose **4B**, **2B** or **0.8B** for a smaller download. Choose **Download Qwen and Launch** to load the selected model. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
 
@@ -21,6 +21,14 @@ Use Candybar to check Qwen’s work. Its readings come from the running app, so 
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
 
 The floating window opens on **Preview**, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select **index.html** to see the read-only source behind `GET /`. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.
+
+## Build a game in the Arcade
+
+Choose **Arcade** to describe a small game, play it in the preview and change it one request at a time. A game is a short list of settings: a title, a theme, the hero you move, its controls, the pace, lives, a blaster, a goal to score or survive, and up to four groups of things on the board. Each group has a sprite, a movement, what touching one does (hurt, point or heal) and a count. Type **/help** in the terminal to see every sprite, theme and movement.
+
+Ask for a new game, such as the drafted **“Make a space game where my rocket shoots asteroids and collects stars. Win at 15 points.”**, or for one change, such as **“Make the asteroids faster”**. Qwen reads your request and answers in one call with only the settings that change. Its decoder holds the answer to real changes: each setting at most once and to a value the game doesn't already have, so a small model can't pad its answer by copying the game back. A new game is written whole and playable: a score goal comes only with something that gives points. The game changes only if every line applies and the result is playable, so a change that would leave nothing to score, or an empty board, is refused with its reason and the game stays as it was. Everything you did not ask about stays as it was, and a game that grows costs no more to change. The terminal shows the lines Qwen wrote and the settings that changed. Type **/game** with settings separated by `;`, such as `/game pace 4; lives 5`, to change the game yourself.
+
+Press **Play** in the preview. Arrows or WASD move, Space fires, **P** pauses and **R** restarts. You can also drag on the board to steer. A restart deals the same board again. The download keeps the game: run the kit’s `serve.mjs`, or open its `index.html` straight from disk.
 
 ## Compare both renderers in one session
 

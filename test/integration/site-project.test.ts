@@ -724,7 +724,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
       assert.equal(await guide.activate(link.url),null);
       return link;
     };
-    const monitored = new Service(boxOffice,original,"");
+    const monitored = new Service(boxOffice,{"index.html":original,"poster.css":""});
     const priorResults=monitored.results;
     assert.match(monitored.control("results"),/FAIL  Ticket link/);
     assert.equal(priorResults,monitored.results);
@@ -893,11 +893,11 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.deepEqual(traced(reset),[],"a reset workspace carries no call");
     fresh.close();
 
-    const decoy=new Service(boxOffice,original.replace('<a ', '<a data-href="/tickets" '),'');
+    const decoy=new Service(boxOffice,{"index.html":original.replace('<a ', '<a data-href="/tickets" '),"poster.css":""});
     assert.equal(decoy.get("/health").status,503);
     assert.equal(decoy.get("/book").status,404);
     assert.ok(decoy.results.some(test=>test.name==="Ticket link opens the box office"&&!test.passed));
-    const nav=new Service(boxOffice,repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),'');
+    const nav=new Service(boxOffice,{"index.html":repaired.replace('<main>','<a href="/">Home</a><main>').replace('Afterglow</h1>', '<i>Afterglow</i></h1>'),"poster.css":""});
     assert.equal(nav.get("/health").status,200);
     assert.ok(nav.results.every(test=>test.passed));
 
@@ -939,7 +939,8 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { projects, starter } = await import("./examples/plugins/service/projects.mjs");
     const { Service } = await import("./examples/plugins/service/app.mjs");
-    const { solved } = await import("./test/helpers/solved-projects.mjs");
+    const { accepts } = await import("./test/helpers/web-llm-grammar.mjs");
+    const { solved, arcadeChange } = await import("./test/helpers/solved-projects.mjs");
     const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen,"qwen");
@@ -951,17 +952,24 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       assert.equal(await guide.activate(link.url),null);
     };
     assert.deepEqual(Object.keys(solved).sort(),projects.map(p=>p.id).sort(),"every project has a solved page");
+    const recorded=[];
+    const record=guide.record.bind(guide);
+    guide.record=events=>{recorded.push(...events);return record(events);};
     for (const project of projects) {
-      const checks=new Service(project,project.home,project.styles).app.checks.map(check=>check.name);
+      const checks=new Service(project,{...shipped,...starter(project)}).app.checks.map(check=>check.name);
       const files={...shipped,...starter(project)};
-      const answers=[${changePlan},"EDIT","CHAT"];
+      // A page's agent plans, edits the document and replies. A game's
+      // makes one call that answers with the game's new settings.
+      const answers={page:[${changePlan},"EDIT","CHAT"],game:[arcadeChange]}[project.medium];
       const asked=[];
+      const grammars=[];
       let view, agent;
       const output=[];
       const session=openSession(guide,files,next=>view=next,()=>({
         ready:true, stop(){}, async load(){},
         async infer(request) {
           asked.push(request.user);
+          grammars.push(request.grammar);
           const content=request.grammar ? answers.shift() : request.document ? solved[project.id] : "Done.";
           assert.ok(content,"unexpected inference");
           return {type:"done",content,input:10,output:5};
@@ -977,9 +985,25 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       await until(/Tests · [0-9]+ pass · [1-9][0-9]* fail/);
 
       await session.load(qwenModels[0]);
+      recorded.length=0;
       await agent.offer(project.request)();
       assert.equal(view.source,solved[project.id],output.join("\\n"));
-      assert.ok(asked.some(user=>user.includes("Project brief: "+project.brief)),"Qwen works from the chosen brief");
+      // The turn reads as Claude Code writes one: it opens with the prompt, a
+      // response calls a tool exactly when it stops for the tool's result,
+      // every call gets its result, and a response that calls none ends it.
+      const responses=recorded.filter(event=>event.kind==="response");
+      assert.equal(recorded[0].kind,"prompt");
+      assert.deepEqual([responses.at(-1).stop,responses.at(-1).calls],["end_turn",[]],project.id);
+      for (const response of responses) assert.equal(response.calls.length>0,response.stop==="tool_use",project.id);
+      for (const call of responses.flatMap(response=>response.calls))
+        assert.ok(recorded.some(event=>event.kind==="result"&&event.ids.includes(call.id)),call.id);
+      if (project.medium==="game")
+        assert.deepEqual(recorded.map(event=>event.kind+(event.stop?" "+event.stop:"")),["prompt","response tool_use","result","response end_turn"]);
+      const context={page:"Project brief: "+project.brief,game:"Request: "+project.request}[project.medium];
+      assert.ok(asked.some(user=>user.includes(context)),"Qwen works from the chosen project: "+asked.join("\\n---\\n"));
+      assert.deepEqual(answers,[],"Qwen was asked every question it answers");
+      // The game's answer is one the decoder would let Qwen write.
+      if (project.medium==="game") assert.ok(await accepts(grammars[0],arcadeChange));
       const saved=output.find(line=>line.includes("Saved index.html"));
       for (const name of checks) assert.ok(saved.includes("PASS  "+name),name+" in "+saved);
       assert.doesNotMatch(saved,/FAIL/);
@@ -991,10 +1015,21 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       assert.ok(checks.some(name=>output.at(-1).includes("FAIL  "+name)),output.at(-1));
       await action("Server running");
       await action("Restart");
-      assert.equal(output.at(-1),new Service(project,project.home,project.styles).app.logs.join("\\n"));
+      assert.equal(output.at(-1),new Service(project,{...shipped,...starter(project)}).app.logs.join("\\n"));
       await action("Tests ·");
       await action("Run tests");
       for (const name of checks) assert.match(output.at(-1),new RegExp("(PASS|FAIL)  "+name));
+
+      // A visitor's own settings change the game through the same change as
+      // Qwen's, held to every message's limit. A page has no such command.
+      const reply=async(message)=>{await agent.offer(message)();return output.at(-1);};
+      if (project.medium==="game") {
+        assert.match(await reply("/game pace 5; lives 1"),/^- pace 3\\n- lives 3\\n\\+ pace 5\\n\\+ lives 1\\nSaved index.html/);
+        const changed=view.source;
+        assert.equal(await reply("/game pace 9"),'Pace must be a whole number from 1 to 5, not "9". The game is unchanged.');
+        assert.equal(await reply("/game "+"pace 4; ".repeat(80)),"Use at most 600 characters per message.");
+        assert.equal(view.source,changed);
+      } else assert.equal(await reply("/game pace 5"),"Unknown command. Type /help.");
 
       const kit=unzipSync(new Uint8Array(guide.download().bytes));
       assert.equal(strFromU8(kit["plugins/service/project.json"]),starter(project)["project.json"]);
@@ -1018,7 +1053,7 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
           if (/^(PASS|FAIL)  /.test(line)) child.kill();
         }
         const report=output.filter(line=>/^(PASS|FAIL)  /.test(line)).join("\\n");
-        assert.equal(report,new Service(project,view.source,project.styles).report(),output.join("\\n"));
+        assert.equal(report,new Service(project,{...shipped,...starter(project),"index.html":view.source}).report(),output.join("\\n"));
       } finally {
         child.kill();
         await closed;

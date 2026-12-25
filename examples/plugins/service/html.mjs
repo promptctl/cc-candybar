@@ -80,23 +80,33 @@ export function parsePage(source) {
  * One element of a page, with the text it shows and the elements it is
  * inside, outermost first.
  * @typedef {{ tag: string, attrs: Record<string, string>, text: string, ancestors: Element[] }} Element
- * @typedef {{ elements: Element[], styles: string }} Page
+ * A script's id, its type as written, and its text.
+ * @typedef {{ id: string, type: string | null, text: string }} Script
+ * @typedef {{ elements: Element[], styles: string, scripts: Script[] }} Page
  */
 
 // Script, style and template content is never shown, so it is no element's
 // text. The page's styles are its <style> text, then its style attributes,
-// which win the cascade over it.
+// which win the cascade over it. Its scripts come in document order, for a
+// reader that wants a data block.
 /** @param {string} html @returns {Page} */
 export function readPage(html) {
   /** @type {Element[]} */
   const elements = [];
   const sheets = [];
   const inline = [];
+  /** @type {Script[]} */
+  const scripts = [];
   /** @param {any} node @param {Element[]} ancestors @returns {string} */
   function visit(node, ancestors) {
     if (node.nodeName === "#text") return node.value;
     if (node.nodeName === "#comment" || node.nodeName === "#documentType") return "";
     if (node.tagName === "style") sheets.push(node.childNodes.map((child) => child.value).join(""));
+    if (node.tagName === "script") {
+      const attribute = (/** @type {string} */ name) => node.attrs.find((/** @type {any} */ attr) => attr.name === name)?.value;
+      const text = node.childNodes.map((/** @type {any} */ child) => child.value).join("");
+      scripts.push({ id: attribute("id") ?? "", type: attribute("type") ?? null, text });
+    }
     if (["script", "style", "template"].includes(node.tagName)) return "";
     if (!node.tagName) return shown(node, ancestors);
     const attrs = Object.fromEntries(node.attrs.map((attr) => [attr.name, attr.value]));
@@ -111,5 +121,5 @@ export function readPage(html) {
   const shown = (node, ancestors) =>
     node.childNodes.map((child) => visit(child, ancestors)).join("").replace(/\s+/g, " ").trim();
   visit(parseDocument(html).document, []);
-  return { elements, styles: [...sheets, ...inline].join("\n") };
+  return { elements, styles: [...sheets, ...inline].join("\n"), scripts };
 }

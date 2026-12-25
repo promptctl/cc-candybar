@@ -38,11 +38,10 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.equal(route("?seat=5", location), "/tickets?seat=5");
     assert.equal(route("../", location), "/");
 
-    const service = new Service(
-      boxOffice,
-      '<h1>Afterglow</h1><a id="box-office" href="./tickets?seat=4#pay">Tickets</a>',
-      "",
-    );
+    const service = new Service(boxOffice, {
+      "index.html": '<h1>Afterglow</h1><a id="box-office" href="./tickets?seat=4#pay">Tickets</a>',
+      "poster.css": "",
+    });
     assert.ok(service.results.every(test => test.passed));
     assert.equal(service.get(location).status, 200);
     assert.match(service.get(location).body, /Box office open/);

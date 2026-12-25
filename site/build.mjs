@@ -96,13 +96,21 @@ const parserBundle = await build({
   banner: { js: "/* parse5\n" + license + "*/" },
 });
 const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
+// [LAW:one-source-of-truth] The kit's game player is the preview's player,
+// built as a classic script so a page opened straight from disk runs it too.
+const playerBundle = await build({
+  entryPoints: [path.join(here, "ui", "arcade", "standalone.ts")], write: false, bundle: true,
+  format: "iife", platform: "browser", target: "es2022", minify: true,
+});
+const bundledPlayer = playerBundle.outputFiles.map(file => file.text).join("");
 // [LAW:one-source-of-truth] Assets the build writes rather than copies: the
-// kit's bundled parser, and the service plugin's saved files, which are the
-// default project's starter.
+// kit's bundled parser and game player, and the service plugin's saved
+// files, which are the default project's starter.
 const service = path.dirname(parser);
 /** @type {Map<string, string>} */
 const derived = new Map([
   [parser, bundledParser],
+  [path.join(service, catalog.plugins.service.player), bundledPlayer],
   ...Object.entries(starter(defaultProject)).map(([name, text]) => /** @type {const} */ ([path.join(service, name), text])),
 ]);
 const asset = file => derived.get(file) ?? readFileSync(file, "utf8");

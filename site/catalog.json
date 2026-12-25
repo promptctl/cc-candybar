@@ -21,6 +21,8 @@
       "styles": "poster.css",
       "project": "project.json",
       "projects": "projects.mjs",
+      "arcade": "arcade.mjs",
+      "player": "arcade.js",
       "app": "app.mjs",
       "parser": "html.mjs",
       "program": "serve.mjs",

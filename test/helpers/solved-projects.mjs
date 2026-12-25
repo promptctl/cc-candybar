@@ -1,3 +1,5 @@
+import { compile, edit, pageGame } from "../../examples/plugins/service/arcade.mjs";
+import { readPage } from "../../examples/plugins/service/html.mjs";
 import { projects } from "../../examples/plugins/service/projects.mjs";
 
 // A page for each project that meets every one of its goals, written as the
@@ -7,6 +9,12 @@ const home = (/** @type {string} */ id) => {
   if (!found) throw new Error("No project " + id);
   return found.home;
 };
+
+// The settings Qwen writes for the Arcade's drafted request, which asks for
+// a new game.
+export const arcadeChange =
+  "clear\ntitle Rock Rally\ntheme space\nhero rocket\nblaster on\ngoal score 15\ngroup 1 asteroid fall hurt 4\ngroup 2 star drift point 3";
+const arcadeStarter = pageGame(readPage(home("arcade")).scripts);
 
 export const solved = {
   "box-office": home("box-office").replace('href="/book"', 'href="/tickets"'),
@@ -29,4 +37,5 @@ export const solved = {
     `    <p id="ending-right">The clock runs backwards and you meet yourself coming the other way.</p>
     <button type="reset">Replay the loop</button>`,
   ),
+  arcade: compile(edit(arcadeStarter, arcadeChange)),
 };

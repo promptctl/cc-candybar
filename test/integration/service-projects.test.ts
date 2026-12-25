@@ -9,7 +9,7 @@ test("each project's checks judge the saved page, from its starter through parti
     import { solved } from "./test/helpers/solved-projects.mjs";
 
     const byId = Object.fromEntries(projects.map((project) => [project.id, project]));
-    const judge = (id, html) => new Service(byId[id], html, byId[id].styles);
+    const judge = (id, html) => new Service(byId[id], { ...starter(byId[id]), "index.html": html, "arcade.js": "" });
     const passing = (service) => service.results.filter((test) => test.passed).map((test) => test.name);
     const failing = (service) => service.results.filter((test) => !test.passed).map((test) => test.name);
 
@@ -74,7 +74,26 @@ test("each project's checks judge the saved page, from its starter through parti
     assert.equal(judge("hatchery", solved.hatchery).get("/tickets").status, 404);
     assert.match(judge("hatchery", solved.hatchery).control("logs"), /^startup.log\\nINFO  Project · Hatchery \\(hatchery\\)\\n/);
     assert.match(judge("hatchery", solved.hatchery).control("server"), /GET \\/\\nGET \\/poster.css\\nGET \\/health/);
-    assert.equal(new Service(byId["box-office"], byId["box-office"].home, "").get("/tickets").status, 200);
+    assert.equal(new Service(byId["box-office"], { "index.html": byId["box-office"].home, "poster.css": "" }).get("/tickets").status, 200);
+
+    // The Arcade's page carries its game. A game that does not load is a
+    // startup error naming what is wrong, with no game to check, and the
+    // player is the Arcade's route alone.
+    const arcade = byId.arcade;
+    const broken = judge("arcade", arcade.home.replace("pace 3", "pace 9"));
+    assert.equal(broken.state, "failed");
+    assert.match(broken.control("logs"), /ERROR Game data · Pace must be a whole number from 1 to 5, not "9"\./);
+    assert.deepEqual(broken.results.map((test) => test.name), ["Server can start", "GET /health returns 200"]);
+    const missing = judge("arcade", arcade.home.replace('type="text/plain"', 'type="text/x-game"'));
+    assert.match(missing.control("logs"), /ERROR Game data · The page carries no game: no text.plain script with id "game"\./);
+    // A data block's type reads as a browser reads it, trimmed and in any case.
+    assert.equal(judge("arcade", arcade.home.replace('type="text/plain"', 'type=" Text/Plain "')).state, "running");
+    const player = new Service(arcade, { ...starter(arcade), "arcade.js": "/* player */" }).get("/arcade.js");
+    assert.deepEqual(player, { status: 200, type: "text/javascript", body: "/* player */" });
+    assert.equal(judge("hatchery", solved.hatchery).get("/arcade.js").status, 404);
+    assert.throws(() => new Service(arcade, starter(arcade)), /The project has no saved arcade.js/);
+    assert.deepEqual(failing(judge("arcade", arcade.home)), ["Something puts the player at risk"]);
+    assert.deepEqual(failing(judge("arcade", arcade.home.replace("blaster off", "blaster on").replace("star drift point", "asteroid fall hurt"))), []);
 
     assert.throws(() => savedProject('{"project":"zoo"}'), /unknown project "zoo".*box-office, hatchery, ghost-line, time-loop/);
     for (const broken of [undefined, "", "null", "{"])
