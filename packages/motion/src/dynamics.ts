@@ -26,9 +26,10 @@ import {
   refit,
   type Bounds,
   type Cut,
+  type Fragment,
   type MaterialFit,
+  type MaterialSample,
   type Retired,
-  type Triangle,
 } from "./geometry.js";
 import { Elastic, dragPower, type SavedElastic } from "./elastic.js";
 import { section } from "./lattice.js";
@@ -48,6 +49,7 @@ import {
   wakeJoined,
   type Attachment,
   type Clamp,
+  type JointAnchor,
 } from "./joints.js";
 import { driveStep, redistribute } from "./matter.js";
 import {
@@ -93,22 +95,6 @@ type Advance = "display" | "explicit";
 // [LAW:domain-language] The host may reclaim a coasting support for
 // 180 ms, even when a stalled display admits less time to the solver.
 const reclaim = units(180);
-
-export interface Fragment<K> {
-  readonly cut: Cut;
-  readonly pivotPx: Vec;
-  readonly pose: Piece<K>;
-  readonly surface?: {
-    readonly worldPx: readonly Triangle[];
-    readonly original: Cut;
-    readonly deformation: Deformation<K>;
-  };
-}
-export interface MaterialSample<K, S extends Bounds> {
-  readonly key: K;
-  readonly sheet: S;
-  readonly fragments: Array<Fragment<K>>;
-}
 
 // [LAW:one-source-of-truth] A pin owns its trajectory on the physical
 // timeline. Rapier integrates the prescribed velocity, but its float32
@@ -344,6 +330,7 @@ class Rigid {
     this.body.setRotation(0, false);
     this.moveCentre(this.goal);
     this.body.sleep();
+    this.solid?.invalidate();
   }
 
   retire() {
@@ -421,6 +408,7 @@ class Rigid {
       this.wake();
       this.solid?.wakeNeighbors();
     }
+    this.solid?.invalidate();
     return balance;
   }
 
@@ -452,10 +440,13 @@ class Rigid {
       this.solid?.wakeNeighbors();
       this.seat();
       const placed = this.body.translation();
-      // [LAW:one-source-of-truth] Moving a fixed anchor changes the load of
-      // every connection on it, though the joint and its points are reused.
-      if (placed.x !== was.x || placed.y !== was.y)
+      // [LAW:one-source-of-truth] [LAW:no-ambient-temporal-coupling] Moving a
+      // fixed anchor changes the load of every connection on it and can place
+      // its collider onto a sleeping neighbor absent from pre-move contact pairs.
+      if (placed.x !== was.x || placed.y !== was.y) {
+        this.solid?.repositioned();
         wakeJoined(this.solver, this.body);
+      }
     }
   }
 
@@ -477,9 +468,13 @@ class Rigid {
       const moved =
         this.pin.travel !== undefined || to.x !== goal.x || to.y !== goal.y;
       this.rest(to);
-      // [LAW:no-ambient-temporal-coupling] An instantaneous pin step still
-      // displaces its joint anchors and must wake attached sleeping loads.
-      if (moved) wakeJoined(this.solver, this.body, this.solid);
+      // [LAW:no-ambient-temporal-coupling] An instantaneous pin step displaces
+      // its joint anchors and collider without an intervening solver step, so
+      // wake prior neighbors, attached loads, and newly overlapped sleepers.
+      if (moved) {
+        this.solid?.repositioned();
+        wakeJoined(this.solver, this.body, this.solid);
+      }
       return;
     }
     const travel = { departs: now, arrives, remaining, speed };
@@ -504,6 +499,7 @@ class Rigid {
     this.pin = { goal, travel: undefined };
     this.body.setTranslation(goal, false);
     this.body.setLinvel({ x: 0, y: 0 }, false);
+    this.solid?.invalidate();
   }
 
   // [LAW:domain-language] The damping belongs to the drive. A released
@@ -535,6 +531,7 @@ class Rigid {
     this.clearLoad();
     if (drive.kind === "drive")
       body.addForce({ x: drive.x, y: drive.y }, false);
+    this.solid?.invalidate();
     if (wake) wakeJoined(this.solver, this.body, this.solid);
   }
 
@@ -671,21 +668,21 @@ function totalMass(portions: readonly Portion[]) {
   return portions.reduce((sum, p) => sum + p.mass, 0);
 }
 
-interface End<K> {
+// [LAW:domain-language] Resolved material anchor attached to a live portion
+// and its rigid-body frame, aligned with the public Anchor<K> vocabulary.
+interface AttachedAnchor<K> extends JointAnchor {
   readonly key: K;
   readonly portion: Portion;
-  readonly body: RigidBody;
-  readonly local: Vec;
 }
-type Ends<K> = readonly [End<K>, End<K>];
+type AttachedAnchors<K> = readonly [AttachedAnchor<K>, AttachedAnchor<K>];
 
 // [LAW:types-are-the-program] Where one declared end of a connection lies.
 // Unmeasured, coasting and expired material awaits. Measured material with
-// nothing under the point misses it. Only an attached end can bear a joint.
+// nothing under the point misses it. Only an attached anchor can bear a joint.
 type Reach<K> =
   | {
       readonly kind: "attached";
-      readonly end: End<K>;
+      readonly anchor: AttachedAnchor<K>;
     }
   | { readonly kind: "awaiting" | "missing" };
 
@@ -710,13 +707,13 @@ interface SavedJoint {
 // internal stretch at the support and spurious elastic work.
 function clamping<K>(
   connection: Connection<K>,
-  ends: Ends<K>,
+  anchors: AttachedAnchors<K>,
 ): Clamp | undefined {
   if (connection.joint.kind !== "weld") return;
-  const i = ends[0].portion instanceof Elastic ? 0 : 1;
-  const strip = ends[i].portion;
+  const i = anchors[0].portion instanceof Elastic ? 0 : 1;
+  const strip = anchors[i].portion;
   if (!(strip instanceof Elastic)) return;
-  const support = ends[1 - i]!.portion;
+  const support = anchors[1 - i]!.portion;
   if (support instanceof Elastic)
     throw new MotionError("An elastic weld needs a rigid support");
   return {
@@ -994,7 +991,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const frame = portion.frame(at);
     return {
       kind: "attached",
-      end: { key, portion, ...frame },
+      anchor: { key, portion, ...frame },
     };
   }
 
@@ -1010,18 +1007,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:dataflow-not-control-flow] The joints follow from the installed
   // connections and the attached material, whatever changed either. Both
-  // ends on one rigid piece exert only internal force, so need no joint.
+  // anchors on one rigid piece exert only internal force, so need no joint.
   private joints(plan: ReadonlyArray<Planned<K>>) {
     const joints: Array<
-      Planned<K> & { ends: Ends<K>; clamp: Clamp | undefined }
+      Planned<K> & { anchors: AttachedAnchors<K>; clamp: Clamp | undefined }
     > = [];
     const clamped = new Map<number, Set<number>>();
     for (const entry of plan) {
       const [a, b] = entry.reach;
       if (a.kind !== "attached" || b.kind !== "attached") continue;
-      const ends = [a.end, b.end] as const;
-      const clamp = clamping(entry.connection, ends);
-      if (a.end.body.handle === b.end.body.handle) continue;
+      const anchors = [a.anchor, b.anchor] as const;
+      const clamp = clamping(entry.connection, anchors);
+      if (a.anchor.body.handle === b.anchor.body.handle) continue;
       if (clamp) {
         const used = clamped.get(clamp.strip.handle) ?? new Set<number>();
         const id = clamp.particles[0]!;
@@ -1030,14 +1027,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         used.add(id);
         clamped.set(clamp.strip.handle, used);
       }
-      joints.push({ ...entry, ends, clamp });
+      joints.push({ ...entry, anchors, clamp });
     }
     return joints;
   }
 
   private relinks(joints: ReturnType<typeof this.joints>) {
     let kept = 0;
-    for (const { owner, pair, connection, ends, clamp } of joints) {
+    for (const { owner, pair, connection, anchors, clamp } of joints) {
       const prior = this.links.get(owner)?.get(pair);
       const priorRule = this.claims.connections.get(owner)?.get(pair);
       if (
@@ -1047,8 +1044,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           prior,
           priorRule.joint,
           connection.joint,
-          ends[0],
-          ends[1],
+          anchors[0],
+          anchors[1],
           clamp,
         )
       )
@@ -1084,7 +1081,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (!owned.size) this.links.delete(owner);
     }
     const next = new Map<Owner, Map<string, Attachment>>();
-    for (const { owner, pair, connection, ends, clamp } of joints) {
+    for (const { owner, pair, connection, anchors, clamp } of joints) {
       const prior = this.links.get(owner)?.get(pair);
       let owned = next.get(owner);
       if (!owned) {
@@ -1101,8 +1098,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
               prior,
               priorJoint,
               connection.joint,
-              ends[0],
-              ends[1],
+              anchors[0],
+              anchors[1],
             ),
       );
     }
@@ -1137,7 +1134,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           this.endpoint(connection.ends[1]),
         ];
         if (a.kind !== "attached" || b.kind !== "attached") continue;
-        const clamp = clamping(connection, [a.end, b.end]);
+        const clamp = clamping(connection, [a.anchor, b.anchor]);
         if (clamp)
           this.bindLink(owner, pair, restoreClampAttachment(clamp, pair));
       }
@@ -1715,6 +1712,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         members,
         pieces,
         contacts: this.solids.contacts.take(),
+        // [LAW:nothing-unseen] [LAW:no-ambient-temporal-coupling] Sample
+        // sustained geometric surface contacts at the advanced simulation date.
+        touches: this.solids.touches(),
         exchanges,
         deformations,
         elasticWork,

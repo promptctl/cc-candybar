@@ -1,7 +1,12 @@
 import type { RigidBody, SoftBody, World } from "@dimforge/rapier2d-compat";
 import { type Deformation, type Piece, type Vec } from "./contract.js";
-import type { Fragment } from "./dynamics.js";
-import { contains, pixelsPerMetre, type Bounds, type Cut } from "./geometry.js";
+import {
+  contains,
+  pixelsPerMetre,
+  type Bounds,
+  type Cut,
+  type Fragment,
+} from "./geometry.js";
 import { Grips, type SavedGrip } from "./grip.js";
 import { wakeJoined } from "./joints.js";
 import { admitStrip, checkStrip, Lattice, stiffness } from "./lattice.js";
@@ -25,7 +30,6 @@ export class Elastic {
   readonly grips: Grips;
   readonly dynamic = true;
   readonly mobile = true;
-  readonly held = true;
   readonly mass: number;
   private solid?: Solid;
   private readonly lattice: Lattice;

@@ -16,8 +16,14 @@ import {
   Contacts,
   type ContactSite,
 } from "./contacts.js";
-import { MotionError, type Contact, type Vec } from "./contract.js";
+import {
+  MotionError,
+  type Contact,
+  type SurfaceContact,
+  type Vec,
+} from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
+import { hasAttachment } from "./joints.js";
 import type { Surface } from "./values.js";
 
 export interface SavedSolid {
@@ -28,17 +34,26 @@ export interface Solid {
   capture(): SavedSolid;
   update(properties: Surface): void;
   wakeNeighbors(): void;
+  invalidate(): void;
+  repositioned(): void;
   remove(): void;
 }
 
 interface MovingSurface {
   readonly radius: number;
-  readonly held: boolean;
   wake(): void;
 }
 
 interface Site<K> extends ContactSite<K> {
   readonly surface: MovingSurface;
+}
+
+interface SweepBox {
+  readonly handle: number;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
 }
 
 // [LAW:one-source-of-truth] Use the same non-overlapping faces as the
@@ -201,6 +216,7 @@ function solveTravel(v0: number, accel: number, factor: number, gap: number) {
 
 function flight<K>(
   site: Site<K>,
+  attached: boolean,
   gravity: Vector,
   factor: number,
   seconds: number,
@@ -208,7 +224,7 @@ function flight<K>(
   const { body, collider, surface } = site;
   const dynamic = body.isDynamic();
   const moving = isSiteActive(site);
-  const constrained = dynamic && surface.held;
+  const constrained = dynamic && attached;
   const com = body.worldCom();
   const origin = collider.translation();
   const angle = collider.rotation();
@@ -226,8 +242,11 @@ function flight<K>(
   const alpha =
     moving && dynamic ? body.userTorque() / body.principalInertia() : 0;
   const c = factor * seconds;
+  const rx = radius + seconds * (Math.abs(v.x) + c * Math.abs(ax));
+  const ry = radius + seconds * (Math.abs(v.y) + c * Math.abs(ay));
   return {
     site,
+    handle: collider.handle,
     dynamic,
     moving,
     constrained,
@@ -241,8 +260,10 @@ function flight<K>(
     x: com.x,
     y: com.y,
     radius,
-    rx: radius + seconds * (Math.abs(v.x) + c * Math.abs(ax)),
-    ry: radius + seconds * (Math.abs(v.y) + c * Math.abs(ay)),
+    minX: com.x - rx,
+    maxX: com.x + rx,
+    minY: com.y - ry,
+    maxY: com.y + ry,
   };
 }
 
@@ -340,20 +361,23 @@ function arrival<K>(
         : a.site.collider.contactCollider(b.site.collider, resolution);
     if (!pair) return seconds;
     const { distance, normal1: n, point1, point2 } = pair;
+    // [LAW:one-source-of-truth] Reuse Flight's pre-sampled CoM and rigid
+    // velocities rather than re-crossing WASM per candidate pair.
+    const armAx = point1.x - a.x,
+      armAy = point1.y - a.y;
+    const armBx = point2.x - b.x,
+      armBy = point2.y - b.y;
+    const v0n =
+      (a.v.x - a.w * armAy - (b.v.x - b.w * armBy)) * n.x +
+      (a.v.y + a.w * armAx - (b.v.y + b.w * armBx)) * n.y;
     if (distance <= 0) {
       if (distance < -resolution) return seconds;
       // A closing impact can launch another body within this same tick.
-      const vpa = a.site.body.velocityAtPoint(point1),
-        vpb = b.site.body.velocityAtPoint(point2);
-      const closing = (vpa.x - vpb.x) * n.x + (vpa.y - vpb.y) * n.y;
-      return closing > 0 ? Math.min(seconds, resolution / closing) : seconds;
+      return v0n > 0 ? Math.min(seconds, resolution / v0n) : seconds;
     }
-    const vpa = a.site.body.velocityAtPoint(point1),
-      vpb = b.site.body.velocityAtPoint(point2);
-    const v0n = (vpa.x - vpb.x) * n.x + (vpa.y - vpb.y) * n.y;
     const an =
-      (dax - a.alpha * (point1.y - a.y) + b.alpha * (point2.y - b.y)) * n.x +
-      (day + a.alpha * (point1.x - a.x) - b.alpha * (point2.x - b.x)) * n.y;
+      (dax - a.alpha * armAy + b.alpha * armBy) * n.x +
+      (day + a.alpha * armAx - b.alpha * armBx) * n.y;
     if (v0n * seconds + factor * an * seconds * seconds > 0) {
       return Math.min(
         seconds,
@@ -423,6 +447,47 @@ function arrival<K>(
   return Math.min(seconds, t + (remGap + 0.5 * resolution + rotLag) / closing);
 }
 
+// [LAW:one-source-of-truth] [LAW:single-enforcer] One 2D AABB sweep-and-prune
+// broadphase selects the wider spread axis, breaks sort ties by collider
+// handle, and prunes cross-axis misses for both flight impact dating and
+// geometric surface contact queries.
+function sweepBounds<T extends SweepBox>(
+  boxes: T[],
+  visit: (a: T, b: T) => void,
+) {
+  if (boxes.length < 2) return;
+  let width = 0,
+    height = 0;
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const box of boxes) {
+    width += (box.maxX - box.minX) / 2;
+    height += (box.maxY - box.minY) / 2;
+    const cx = (box.minX + box.maxX) / 2,
+      cy = (box.minY + box.maxY) / 2;
+    if (cx < left) left = cx;
+    if (cx > right) right = cx;
+    if (cy < top) top = cy;
+    if (cy > bottom) bottom = cy;
+  }
+  const horizontal = (right - left) * height >= (bottom - top) * width;
+  const minAxis = horizontal ? "minX" : "minY",
+    maxAxis = horizontal ? "maxX" : "maxY";
+  const minCross = horizontal ? "minY" : "minX",
+    maxCross = horizontal ? "maxY" : "maxX";
+  boxes.sort((a, b) => a[minAxis] - b[minAxis] || a.handle - b.handle);
+  for (const [i, a] of boxes.entries()) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j]!;
+      if (b[minAxis] > a[maxAxis]) break;
+      if (b[minCross] > a[maxCross] || a[minCross] > b[maxCross]) continue;
+      visit(a, b);
+    }
+  }
+}
+
 function encounter<K>(
   sites: ReadonlyMap<number, Site<K>>,
   solver: World,
@@ -431,16 +496,14 @@ function encounter<K>(
   const gravity = solver.gravity;
   const substeps = solver.numSolverIterations;
   const factor = (substeps + 1) / (2 * substeps);
+  // [LAW:one-source-of-truth] Query Rapier directly for attached joints or
+  // clamps instead of mirroring a held flag through MovingSurface.
+  const anyAttachments =
+    solver.impulseJoints.len() > 0 || solver.softBodies.len() > 0;
   const constrained = new Set<number>();
   const flights: Array<Flight<K>> = [];
   let hasUnconstrainedDynamic = false;
   let anyRigidMoving = false;
-  let width = 0,
-    height = 0;
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity;
   for (const site of sites.values()) {
     // A deforming surface has no single flight. Its native mesh and
     // particle skin participate in Rapier's predictive contact solve.
@@ -448,17 +511,17 @@ function encounter<K>(
       constrained.add(site.collider.handle);
       continue;
     }
-    const f = flight(site, gravity, factor, seconds);
+    const f = flight(
+      site,
+      anyAttachments && hasAttachment(solver, site.body),
+      gravity,
+      factor,
+      seconds,
+    );
     if (f.constrained) constrained.add(site.collider.handle);
     else if (f.dynamic) hasUnconstrainedDynamic = true;
     if (f.moving) anyRigidMoving = true;
     flights.push(f);
-    width += f.rx;
-    height += f.ry;
-    left = Math.min(left, f.x);
-    top = Math.min(top, f.y);
-    right = Math.max(right, f.x);
-    bottom = Math.max(bottom, f.y);
   }
   const hasConstrained = constrained.size > 0;
   const touching =
@@ -467,27 +530,17 @@ function encounter<K>(
       : undefined;
   let limit = seconds;
   if (anyRigidMoving || touching) {
-    // Sweep along the axis with more room between swept bounds. This
-    // handles both strips and columns and avoids sorting along a fast throw.
-    const horizontal = (right - left) * height >= (bottom - top) * width;
-    const axis = horizontal ? "x" : "y",
-      radius = horizontal ? "rx" : "ry";
-    flights.sort((a, b) => a[axis] - a[radius] - (b[axis] - b[radius]));
-    for (const [i, a] of flights.entries()) {
-      for (let j = i + 1; j < flights.length; j++) {
-        const b = flights[j]!;
-        if (b[axis] - b[radius] > a[axis] + a[radius]) break;
-        if (!a.dynamic && !b.dynamic) continue;
-        limit = arrival(
-          a,
-          b,
-          factor,
-          substeps,
-          limit,
-          a.constrained || b.constrained ? undefined : touching,
-        );
-      }
-    }
+    sweepBounds(flights, (a, b) => {
+      if (!a.dynamic && !b.dynamic) return;
+      limit = arrival(
+        a,
+        b,
+        factor,
+        substeps,
+        limit,
+        a.constrained || b.constrained ? undefined : touching,
+      );
+    });
   }
   // Hooks run inside Rapier's mutable borrow. They can only read the
   // handles prepared above, never call back into the world.
@@ -566,6 +619,7 @@ export class Solids<K> {
       collider,
       surface,
       soft,
+      skin: soft ? collider.contactSkin() : 0,
     };
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
@@ -603,6 +657,13 @@ export class Solids<K> {
     return {
       capture: () => ({ retuned: retuned.has(site) }),
       wakeNeighbors,
+      invalidate() {
+        site.start.invalidate();
+      },
+      repositioned() {
+        site.start.invalidate();
+        pendingOverlaps.push(site);
+      },
       update: applySurface,
       remove() {
         let paired = false;
@@ -618,10 +679,50 @@ export class Solids<K> {
     };
   }
 
-  // [LAW:no-ambient-temporal-coupling] Enabling collision on an already
-  // overlapping sleeping body must wake both sides before the host sleeps.
+  // [LAW:single-enforcer] [LAW:one-source-of-truth] [LAW:dataflow-not-control-flow]
+  // Rigid and deformable colliders share one sweepBounds + Rapier computeAabb /
+  // contactCollider pipeline, where Rapier's oriented 2D Polyline query handles
+  // solid deformable interiors natively.
+  private sweepContacts(
+    margin: number,
+    allowPair: (a: Site<K>, b: Site<K>) => boolean,
+    visit: (
+      a: Site<K>,
+      b: Site<K>,
+      separation: number,
+      contact: NonNullable<ReturnType<Collider["contactCollider"]>>,
+    ) => void,
+  ) {
+    const { sites, solver } = this;
+    if (sites.size < 2) return;
+    solver.propagateModifiedBodyPositionsToColliders();
+    const boxes = Array.from(sites.values(), (site) => {
+      const { mins, maxs } = site.collider.computeAabb();
+      const pad = site.skin + margin;
+      return {
+        site,
+        handle: site.collider.handle,
+        minX: mins.x - pad,
+        maxX: maxs.x + pad,
+        minY: mins.y - pad,
+        maxY: maxs.y + pad,
+      };
+    });
+    sweepBounds(boxes, (a, b) => {
+      if (!allowPair(a.site, b.site)) return;
+      const skin = a.site.skin + b.site.skin;
+      const pair = a.site.collider.contactCollider(
+        b.site.collider,
+        skin + margin,
+      );
+      if (pair) visit(a.site, b.site, pair.distance - skin, pair);
+    });
+  }
+
+  // [LAW:no-ambient-temporal-coupling] Enabling collision or teleporting a
+  // solid body onto a sleeping neighbor must wake both before the host idles.
   wakeOverlaps() {
-    const { pendingOverlaps, sites, solver } = this;
+    const { pendingOverlaps, sites } = this;
     if (!pendingOverlaps.length) return;
     const added = pendingOverlaps.splice(0);
     if (sites.size < 2) return;
@@ -634,34 +735,45 @@ export class Solids<K> {
         break;
       }
     if (!anySleeping) return;
-    solver.propagateModifiedBodyPositionsToColliders();
-    const box = (site: Site<K>) => {
-      const { x, y } = site.soft
-        ? site.soft.centerOfMass()
-        : site.body.worldCom();
-      const skin = site.soft ? site.collider.contactSkin() : 0;
-      const r = site.surface.radius + skin + resolution;
-      return { site, x, y, r, skin };
-    };
-    const all = Array.from(sites.values(), box).sort(
-      (a, b) => a.x - a.r - (b.x - b.r),
-    );
     const targets = new Set(added.filter((s) => sites.has(s.collider.handle)));
-    for (const [i, a] of all.entries()) {
-      for (let j = i + 1; j < all.length; j++) {
-        const b = all[j]!;
-        if (b.x - b.r > a.x + a.r) break;
-        if (!targets.has(a.site) && !targets.has(b.site)) continue;
-        if (!sleeping(a.site) && !sleeping(b.site)) continue;
-        if (Math.abs(a.y - b.y) > a.r + b.r) continue;
-        const skin = a.skin + b.skin;
-        const pair = a.site.collider.contactCollider(b.site.collider, skin);
-        if (pair && pair.distance - skin < -resolution) {
-          a.site.surface.wake();
-          b.site.surface.wake();
+    if (!targets.size) return;
+    this.sweepContacts(
+      resolution,
+      (a, b) =>
+        (targets.has(a) || targets.has(b)) && (sleeping(a) || sleeping(b)),
+      (a, b, separation) => {
+        if (separation < -resolution) {
+          a.surface.wake();
+          b.surface.wake();
         }
-      }
-    }
+      },
+    );
+  }
+
+  // [LAW:nothing-unseen] [LAW:composability] Report all solid pairs currently
+  // in actual geometric touch—including resting, fixed/pinned, sleeping, and
+  // deformable-to-deformable pairs—while excluding positive-gap predictions.
+  touches(): ReadonlyArray<SurfaceContact<K>> {
+    const found: Array<SurfaceContact<K>> = [];
+    this.sweepContacts(
+      resolution,
+      () => true,
+      (a, b, separation, { point1, point2, normal1 }) => {
+        if (separation > resolution) return;
+        const shift = a.skin - b.skin;
+        found.push({
+          a: { key: a.key, interval: [...a.interval] },
+          b: { key: b.key, interval: [...b.interval] },
+          point: [
+            (point1.x + point2.x + normal1.x * shift) / 2,
+            (point1.y + point2.y + normal1.y * shift) / 2,
+          ],
+          normal: [normal1.x, normal1.y],
+          separation,
+        });
+      },
+    );
+    return found;
   }
 
   step(time: number, seconds: number, dateImpact: boolean) {
