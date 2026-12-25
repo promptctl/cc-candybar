@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1289",
+      "ref": "refs/pull/1289/merge",
+      "sha": "e9e8924ce9de70014a88711effdf03425d739493",
+      "timestamp": "2026-12-25T16:12:51.179Z",
+      "commits": [
+        {
+          "sha": "e9e8924ce9de70014a88711effdf03425d739493",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T16:10:43Z",
+          "message": "Merge 7d6b65f4e8677c83da4f7452e68421397bc3a8b1 into 8e5a02f194846b568e7ee4ad5a52f33f191b270f\n"
+        },
+        {
+          "sha": "7d6b65f4e8677c83da4f7452e68421397bc3a8b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T09:09:48-07:00",
+          "message": "refactor(motion): use Rapier nonlinear casts for impact prediction\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8e5a02f194846b568e7ee4ad5a52f33f191b270f",
@@ -13,35 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-25T09:03:26-07:00",
           "message": "refactor(motion): let Rapier own joint and grip attachment state (#1290)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        }
-      ]
-    },
-    {
-      "version": "pr-1289",
-      "ref": "refs/pull/1289/merge",
-      "sha": "5e0f10e6ded9315cbd1015801df81ab493e394ce",
-      "timestamp": "2026-12-25T15:34:57.428Z",
-      "commits": [
-        {
-          "sha": "5e0f10e6ded9315cbd1015801df81ab493e394ce",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T15:32:58Z",
-          "message": "Merge 8c3106822ce4979bb39395648e71a287b36cbcb6 into 5673dbb0158b14862e78846604464d3899eda82e\n"
-        },
-        {
-          "sha": "8c3106822ce4979bb39395648e71a287b36cbcb6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T08:32:46-07:00",
-          "message": "chore(motion): update lockfile with pnpm 10\n"
-        },
-        {
-          "sha": "520e538ad9a7bc2fd911114e96de3ea05c9d3a2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T08:28:38-07:00",
-          "message": "refactor(motion): use Rapier nonlinear casts for impact prediction\n"
         }
       ]
     },
