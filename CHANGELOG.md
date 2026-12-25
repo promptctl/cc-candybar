@@ -1,3 +1,9 @@
+## [1.341.3](https://github.com/promptctl/cc-candybar/compare/v1.341.2...v1.341.3) (2026-12-25)
+
+### Bug Fixes
+
+* **motion:** use Rapier force events for deformable contacts ([#1286](https://github.com/promptctl/cc-candybar/issues/1286)) ([7740353](https://github.com/promptctl/cc-candybar/commit/77403538e0a82347a251f0ee6f2f8d1caab51b50))
+
 ## [1.341.2](https://github.com/promptctl/cc-candybar/compare/v1.341.1...v1.341.2) (2026-12-24)
 
 ### Bug Fixes
