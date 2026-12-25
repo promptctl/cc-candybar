@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1287",
+      "ref": "refs/pull/1287/merge",
+      "sha": "4b1a562b81b159874e5b9f5fd83be65505c453de",
+      "timestamp": "2026-12-25T11:36:33.167Z",
+      "commits": [
+        {
+          "sha": "4b1a562b81b159874e5b9f5fd83be65505c453de",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T11:34:54Z",
+          "message": "Merge 0024813fdaf4074368d4faadf5b52e51374f17c8 into 2cd812e52e0de04a1b53ad5e90f6d428a81f41f6\n"
+        },
+        {
+          "sha": "0024813fdaf4074368d4faadf5b52e51374f17c8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-25T04:17:34-07:00",
+          "message": "refactor(motion): let Rapier retain continuous forces between changes\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "2cd812e52e0de04a1b53ad5e90f6d428a81f41f6",
@@ -13,28 +35,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-25T11:26:00Z",
           "message": "chore(release): set `package.json` to 1.341.3\n\n## [1.341.3](https://github.com/promptctl/cc-candybar/compare/v1.341.2...v1.341.3) (2026-12-25)\n\n### Bug Fixes\n\n* **motion:** use Rapier force events for deformable contacts ([#1286](https://github.com/promptctl/cc-candybar/issues/1286)) ([7740353](https://github.com/promptctl/cc-candybar/commit/77403538e0a82347a251f0ee6f2f8d1caab51b50))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1287",
-      "ref": "refs/pull/1287/merge",
-      "sha": "7966e12d63487f4811254eafc36403b6ab280ad1",
-      "timestamp": "2026-12-25T11:19:44.951Z",
-      "commits": [
-        {
-          "sha": "7966e12d63487f4811254eafc36403b6ab280ad1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T04:17:44-07:00",
-          "message": "Merge da5136ef89d6f4b7b19609063b432795d72ce6ad into 498b75961c95ff634a25822575b484f97bebdd65\n"
-        },
-        {
-          "sha": "da5136ef89d6f4b7b19609063b432795d72ce6ad",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-25T04:17:34-07:00",
-          "message": "refactor(motion): let Rapier retain continuous forces between changes\n"
         }
       ]
     },
