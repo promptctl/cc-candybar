@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1286",
+      "ref": "refs/pull/1286/merge",
+      "sha": "f4423a089960f5de46c8e153a0722537e2eca5a4",
+      "timestamp": "2026-12-25T11:16:59.000Z",
+      "commits": [
+        {
+          "sha": "f4423a089960f5de46c8e153a0722537e2eca5a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T04:15:10-07:00",
+          "message": "Merge 6973b50b1438f208f49c3980d954e9f2cce558fc into 498b75961c95ff634a25822575b484f97bebdd65\n"
+        },
+        {
+          "sha": "6973b50b1438f208f49c3980d954e9f2cce558fc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T04:14:50-07:00",
+          "message": "build(motion): install the verified Rapier build from npm\n"
+        },
+        {
+          "sha": "cc1e0e7713bd03747c68650665aef3923dc70bdb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T04:08:00-07:00",
+          "message": "fix(motion): use Rapier force events for deformable contacts\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "498b75961c95ff634a25822575b484f97bebdd65",
