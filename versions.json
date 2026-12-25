@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1285",
-      "ref": "refs/pull/1285/merge",
-      "sha": "131e7c579bec9e4731ffbaabe16e22e8da492083",
-      "timestamp": "2026-12-25T06:50:03.547Z",
-      "commits": [
-        {
-          "sha": "131e7c579bec9e4731ffbaabe16e22e8da492083",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-24T23:48:04-07:00",
-          "message": "Merge 68b831cc55a45cb36685381edfb4d6dec8b2dca4 into ae292d0aa4d79e69b25c353d4a9ef8681c048193\n"
-        },
-        {
-          "sha": "68b831cc55a45cb36685381edfb4d6dec8b2dca4",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-24T21:22:10-07:00",
-          "message": "refactor(motion): use one Rapier collider per rigid piece\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ae292d0aa4d79e69b25c353d4a9ef8681c048193",
-      "timestamp": "2026-12-24T21:38:43.354Z",
+      "sha": "498b75961c95ff634a25822575b484f97bebdd65",
+      "timestamp": "2026-12-25T06:57:13.978Z",
       "commits": [
         {
-          "sha": "ae292d0aa4d79e69b25c353d4a9ef8681c048193",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-24T21:36:09Z",
-          "message": "chore(release): set `package.json` to 1.341.2\n\n## [1.341.2](https://github.com/promptctl/cc-candybar/compare/v1.341.1...v1.341.2) (2026-12-24)\n\n### Bug Fixes\n\n* **statusline:** find printed rows by the braille-blank padding ([#1282](https://github.com/promptctl/cc-candybar/issues/1282)) ([7e9737d](https://github.com/promptctl/cc-candybar/commit/7e9737d7af8d292403b6bf9284c96c99e59b3a51))\n"
+          "sha": "498b75961c95ff634a25822575b484f97bebdd65",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-24T23:55:11-07:00",
+          "message": "refactor(motion): use one Rapier collider per rigid piece (#1285)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
