@@ -116,10 +116,18 @@ function BenchCard({
     };
   }, [kind, device, scene, mountKey, runNumber, onError]);
 
+  const emptyForecast: ForecastTraces = {
+    caption: "Target travel · Next 250 ms",
+    activeLabel: "Launch",
+    baselineLabel: "Hold",
+    active: [0, 0],
+    baseline: [0, 0],
+  };
+
   const isStrip = kind === "strip";
   return (
     <section
-      className={`bench ${snapshot.forecast ? "with-forecast" : ""}`}
+      className={`bench ${scene.hasForecast ? "with-forecast" : ""}`}
       id={kind}
       data-host={kind}
     >
@@ -176,8 +184,11 @@ function BenchCard({
           </dl>
         </div>
       </div>
-      {snapshot.forecast && (
-        <ForecastChart hostId={kind} forecast={snapshot.forecast} />
+      {scene.hasForecast && (
+        <ForecastChart
+          hostId={kind}
+          forecast={snapshot.forecast ?? emptyForecast}
+        />
       )}
     </section>
   );

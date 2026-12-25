@@ -149,6 +149,7 @@ export interface SceneRuntime {
   readonly title: string;
   readonly eyebrow: string;
   readonly summary: string;
+  readonly hasForecast?: boolean;
   readonly notes: ReadonlyArray<{ readonly title: string; readonly body: string }>;
   readonly knobs: ReadonlyArray<SceneKnob>;
   readonly subscribeKnobs: (listener: () => void) => () => void;
@@ -419,9 +420,9 @@ function createElasticScene(): SceneRuntime {
                 [
                   {
                     key: "bracket",
-                    label: shifted ? "Pin →" : "Pin",
+                    label: shifted ? "Pin >>" : "Pin",
                     color: palette.mint,
-                    columns: 7,
+                    columns: 8,
                     offsetColumns: shifted ? 4 : 0,
                     generation: gen.bracket,
                     pressed: shifted,
@@ -447,7 +448,7 @@ function createElasticScene(): SceneRuntime {
                 [
                   {
                     key: "anvil",
-                    label: isSolid ? "Anvil ●" : "Anvil ○",
+                    label: isSolid ? "Anvil ON" : "Anvil OFF",
                     color: palette.sky,
                     columns: 13,
                     offsetColumns: 10,
@@ -769,18 +770,18 @@ function createJointsScene(): SceneRuntime {
                 [
                   {
                     key: "leftStop",
-                    label: leftShifted ? "← Stop L" : "Stop L",
+                    label: leftShifted ? "<< Stop L" : "Stop L",
                     color: palette.sky,
-                    columns: 8,
+                    columns: 11,
                     offsetColumns: leftShifted ? 0 : 2,
                     generation: gen.leftStop,
                     pressed: leftShifted,
                   },
                   {
                     key: "guide",
-                    label: "══ Rail ══",
+                    label: "-- Rail --",
                     color: palette.lilac,
-                    columns: 10,
+                    columns: 12,
                     offsetColumns: leftShifted ? 3 : 1,
                     generation: gen.guide,
                   },
@@ -793,9 +794,9 @@ function createJointsScene(): SceneRuntime {
                   },
                   {
                     key: "rightStop",
-                    label: stopShifted ? "Stop R →" : "Stop R",
+                    label: stopShifted ? "Stop R >>" : "Stop R",
                     color: palette.peach,
-                    columns: 8,
+                    columns: 11,
                     offsetColumns: stopShifted ? 6 : 2,
                     generation: gen.rightStop,
                     pressed: stopShifted,
@@ -808,7 +809,7 @@ function createJointsScene(): SceneRuntime {
                     label: "Bob",
                     color: palette.rose,
                     columns: 8,
-                    offsetColumns: 21,
+                    offsetColumns: 26,
                     generation: gen.bob,
                   },
                 ],
@@ -968,6 +969,7 @@ function createImpactsScene(): SceneRuntime {
     id: "impacts",
     eyebrow: "Scene 03 · Cut pieces, mass transfer, history & forks",
     title: "Cuts, mass & 250 ms forecast",
+    hasForecast: true,
     summary:
       "Cut Powerline and React controls split into independent rigid pieces with single-collider mass and contact, exchange mass and momentum, rewind recorded commits, restore checkpoints, and forecast collisions.",
     notes: [
@@ -1067,7 +1069,7 @@ function createImpactsScene(): SceneRuntime {
                   },
                   {
                     key: "target",
-                    label: wide ? "Target · Wide" : "Target",
+                    label: wide ? "Target Wide" : "Target",
                     color: palette.lilac,
                     columns: wide ? 15 : 10,
                     generation: gen.target,
@@ -1075,9 +1077,9 @@ function createImpactsScene(): SceneRuntime {
                   },
                   {
                     key: "gate",
-                    label: gateClosed ? "Gate ●" : "Gate ○",
+                    label: gateClosed ? "Gate Closed" : "Gate Open",
                     color: palette.peach,
-                    columns: 9,
+                    columns: 13,
                     offsetColumns: gateClosed ? 0 : 4,
                     generation: gen.gate,
                     pressed: gateClosed,
