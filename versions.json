@@ -2,24 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1290",
-      "ref": "refs/pull/1290/merge",
-      "sha": "dbfa16a582007b174db1815c9b2cd115c64fe662",
-      "timestamp": "2026-12-25T16:00:18.429Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8e5a02f194846b568e7ee4ad5a52f33f191b270f",
+      "timestamp": "2026-12-25T16:05:20.380Z",
       "commits": [
         {
-          "sha": "dbfa16a582007b174db1815c9b2cd115c64fe662",
+          "sha": "8e5a02f194846b568e7ee4ad5a52f33f191b270f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T08:58:05-07:00",
-          "message": "Merge c6188c3c11f0e6fb730094a13770baa5fd1b42d1 into 5673dbb0158b14862e78846604464d3899eda82e\n"
-        },
-        {
-          "sha": "c6188c3c11f0e6fb730094a13770baa5fd1b42d1",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-25T08:57:54-07:00",
-          "message": "refactor(motion): let Rapier own joint and grip attachment state\n"
+          "timestamp": "2026-12-25T09:03:26-07:00",
+          "message": "refactor(motion): let Rapier own joint and grip attachment state (#1290)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -49,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-25T08:28:38-07:00",
           "message": "refactor(motion): use Rapier nonlinear casts for impact prediction\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5673dbb0158b14862e78846604464d3899eda82e",
-      "timestamp": "2026-12-25T14:09:12.793Z",
-      "commits": [
-        {
-          "sha": "5673dbb0158b14862e78846604464d3899eda82e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-25T14:06:06Z",
-          "message": "chore(release): set `package.json` to 1.342.0\n\n## [1.342.0](https://github.com/promptctl/cc-candybar/compare/v1.341.3...v1.342.0) (2026-12-25)\n\n### Features\n\n* **site:** repurpose Motion playground for @promptctl/motion ([#1288](https://github.com/promptctl/cc-candybar/issues/1288)) ([1b893fe](https://github.com/promptctl/cc-candybar/commit/1b893fe589c6a54a0496e66b1a9f4ae46a75fa08))\n"
         }
       ]
     },
