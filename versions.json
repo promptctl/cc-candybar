@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1291",
+      "ref": "refs/pull/1291/merge",
+      "sha": "92e86701c0ef6644f91049c0fa8fa983232b7c4a",
+      "timestamp": "2026-12-25T18:56:12.667Z",
+      "commits": [
+        {
+          "sha": "92e86701c0ef6644f91049c0fa8fa983232b7c4a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T11:54:02-07:00",
+          "message": "Merge 89534b361f8bbc52bc870a18f7acc5fa5e7f6529 into a7776aeeef0562de6e203d664e96ea73a59530b4\n"
+        },
+        {
+          "sha": "89534b361f8bbc52bc870a18f7acc5fa5e7f6529",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-25T11:53:31-07:00",
+          "message": "feat(motion): expose sustained surface contacts and unify Rapier queries\n\nCloses candybar-physical-motion-hmcb.8i6\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a7776aeeef0562de6e203d664e96ea73a59530b4",
