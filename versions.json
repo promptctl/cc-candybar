@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1290",
+      "ref": "refs/pull/1290/merge",
+      "sha": "dbfa16a582007b174db1815c9b2cd115c64fe662",
+      "timestamp": "2026-12-25T16:00:18.429Z",
+      "commits": [
+        {
+          "sha": "dbfa16a582007b174db1815c9b2cd115c64fe662",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T08:58:05-07:00",
+          "message": "Merge c6188c3c11f0e6fb730094a13770baa5fd1b42d1 into 5673dbb0158b14862e78846604464d3899eda82e\n"
+        },
+        {
+          "sha": "c6188c3c11f0e6fb730094a13770baa5fd1b42d1",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-25T08:57:54-07:00",
+          "message": "refactor(motion): let Rapier own joint and grip attachment state\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1289",
       "ref": "refs/pull/1289/merge",
       "sha": "5e0f10e6ded9315cbd1015801df81ab493e394ce",
