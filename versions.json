@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1288",
-      "ref": "refs/pull/1288/merge",
-      "sha": "65a84cf580bc7699fe9afd9feb24189c13965714",
-      "timestamp": "2026-12-25T13:56:14.449Z",
-      "commits": [
-        {
-          "sha": "65a84cf580bc7699fe9afd9feb24189c13965714",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T13:54:40Z",
-          "message": "Merge 45a8d36f6114f44b3a5e6638d8f1f0de0614651a into 9113fe1a317733087ff87d25cfacbcf30ffe3033\n"
-        },
-        {
-          "sha": "45a8d36f6114f44b3a5e6638d8f1f0de0614651a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-25T06:54:26-07:00",
-          "message": "fix(site): use ASCII stage labels, stable forecast grid, and fast smoke test\n"
-        },
-        {
-          "sha": "f18cd25f493b8bd6ee2025537c1d51eeb2a94870",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-25T06:38:18-07:00",
-          "message": "feat(site): repurpose Motion playground for @promptctl/motion\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9113fe1a317733087ff87d25cfacbcf30ffe3033",
-      "timestamp": "2026-12-25T11:41:54.509Z",
+      "sha": "1b893fe589c6a54a0496e66b1a9f4ae46a75fa08",
+      "timestamp": "2026-12-25T14:02:56.348Z",
       "commits": [
         {
-          "sha": "9113fe1a317733087ff87d25cfacbcf30ffe3033",
+          "sha": "1b893fe589c6a54a0496e66b1a9f4ae46a75fa08",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T04:39:48-07:00",
-          "message": "refactor(motion): let Rapier retain continuous forces between changes (#1287)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-25T07:00:47-07:00",
+          "message": "feat(site): repurpose Motion playground for @promptctl/motion (#1288)\n\n* feat(site): repurpose Motion playground for @promptctl/motion\n\n* fix(site): use ASCII stage labels, stable forecast grid, and fast smoke test\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
