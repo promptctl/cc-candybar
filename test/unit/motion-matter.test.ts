@@ -2,7 +2,7 @@ import type { Balance, Piece } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { free, hold, material, type Rule } from "../../packages/motion/src/rules";
+import { free, hold, material, solid, type Rule } from "../../packages/motion/src/rules";
 import { admit, impulse, point, transferSchema } from "../../packages/motion/src/values";
 import { fixedSettings } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -143,4 +143,122 @@ test("a moving pin supplies the impulse and work to keep its course through an i
   expect(change.angularImpulse / before.inertia).toBeCloseTo(-20, 3);
   expect(change.work / mass).toBeCloseTo(1.5 * 0.5, 5);
   expectBalance(before, after, change);
+});
+
+// [LAW:behavior-not-structure] One collider determines mass, CoM and
+// rotational inertia across rectangles, triangles, notches and split pieces.
+test.each([
+  {
+    name: "box",
+    triangles: rectangle(0, 0, 48, 18),
+    area: 48 * 18e-6,
+    com: [0.024, 0.009],
+    inertia: (48 * 18e-6 * (0.048 ** 2 + 0.018 ** 2)) / 12,
+  },
+  {
+    name: "triangle",
+    triangles: [[[0, 0], [80, 0], [0, 20]]] as Bounds["triangles"],
+    area: 0.5 * 80 * 20e-6,
+    com: [80 / 3000, 20 / 3000],
+    inertia: (0.5 * 80 * 20e-6 * (0.08 ** 2 + 0.02 ** 2)) / 18,
+  },
+  {
+    name: "L-notch",
+    triangles: [...rectangle(0, 0, 24, 18), ...rectangle(24, 9, 24, 9)],
+    area: (24 * 18 + 24 * 9) * 1e-6,
+    com: [0.02, 0.0105],
+    inertia: 1.30086e-7,
+  },
+  {
+    name: "split",
+    triangles: [...rectangle(0, 0, 20, 18), ...rectangle(28, 0, 20, 18)],
+    area: 2 * 20 * 18e-6,
+    com: [0.024, 0.009],
+    inertia: 2 * (360e-6 * ((0.02 ** 2 + 0.018 ** 2) / 12 + 0.014 ** 2)),
+  },
+  {
+    name: "wedge-notch",
+    triangles: [
+      [[0, 0], [48, 0], [24, 9]],
+      [[0, 0], [24, 9], [0, 18]],
+      [[24, 9], [48, 18], [0, 18]],
+    ] as Bounds["triangles"],
+    area: 648e-6,
+    com: [0.056 / 3, 0.009],
+    inertia: 1.0566e-7,
+  },
+])("mass, centre and rotational inertia of a $name match its fitted area with and without contact", ({ triangles, area, com, inertia }) => {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  const admission = Symbol("admit");
+  const sheet: Bounds = { originPx: [0, 0], sizePx: [48, 18], triangles };
+  world.configure(0, fixedSettings([[free("job"), material("job", { density: 1, cuts: [] })]]));
+  world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet }]]) }, admission);
+  const plain = world.sample(0).observation.pieces[0]!;
+  expect(plain.mass).toBeCloseTo(area, 8);
+  expect(plain.centre[0]).toBeCloseTo(com[0]!, 6);
+  expect(plain.centre[1]).toBeCloseTo(com[1]!, 6);
+  expect(plain.inertia / inertia).toBeCloseTo(1, 5);
+
+  // Enabling and disabling contact keeps the same identity and mass distribution.
+  world.configure(0, fixedSettings([[free("job"), material("job", { density: 1, cuts: [] }), solid("job", { friction: 0.4, restitution: 0.2 })]]));
+  const colliding = world.sample(0).observation.pieces[0]!;
+  expect(colliding).toEqual(plain);
+  expect(world.identity("job")).toBe(admission);
+
+  world.configure(0, fixedSettings([[free("job"), material("job", { density: 1, cuts: [] })]]));
+  expect(world.sample(0).observation.pieces[0]!).toEqual(plain);
+  expect(world.identity("job")).toBe(admission);
+
+  // Transferring mass on a non-rectangular shape scales inertia proportionally.
+  world.transfer(0, "job", admit(transferSchema, { add: { from: "stock", mass: area } }, "Transfer"), Symbol());
+  const doubled = world.sample(0).observation.pieces[0]!;
+  expect(doubled.mass).toBeCloseTo(2 * area, 8);
+  expect(doubled.inertia / inertia).toBeCloseTo(2, 5);
+  expect(world.identity("job")).toBe(admission);
+});
+
+test("a degenerate float32 face rejects the fit cleanly without leaving partial state", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  world.configure(0, fixedSettings([[free("job")]]));
+  const degenerate: Bounds = {
+    originPx: [0, 0],
+    sizePx: [48, 18],
+    triangles: [...rectangle(0, 0, 24, 18), [[24, 0], [48, 0], [36, 1e-12]]],
+  };
+  expect(() =>
+    world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: degenerate }]]) }),
+  ).toThrow(/Cannot resolve a material face/);
+});
+
+test("resizing a solid notched piece preserves mass, updates inertia and rolls back cleanly", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  const lShape = (scale: number): Bounds => ({
+    originPx: [0, 0],
+    sizePx: [48 * scale, 18 * scale],
+    triangles: [
+      ...rectangle(0, 0, 24 * scale, 18 * scale),
+      ...rectangle(24 * scale, 9 * scale, 24 * scale, 9 * scale),
+    ],
+  });
+  const admission = Symbol("l-solid");
+  world.configure(0, fixedSettings([[free("job"), solid("job", { friction: 0.3, restitution: 0.5 })]]));
+  world.fit(0, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: lShape(1) }]]) }, admission);
+  world.push(0, ["job"], impulse(648e-6, 0));
+  const before = world.sample(12).observation.pieces[0]!;
+  const saved = world.capture();
+
+  // Double linear dimensions while solid: mass stays fixed, inertia quadruples.
+  world.fit(12, { kind: "refit", members: new Map([["job", { status: "fitted", sheet: lShape(2) }]]) });
+  const resized = world.sample(12).observation.pieces[0]!;
+  expect(world.identity("job")).toBe(admission);
+  expect(resized.mass).toBeCloseTo(before.mass, 8);
+  expect(resized.inertia / before.inertia).toBeCloseTo(4, 4);
+  expect(resized.velocity[0]).toBeCloseTo(before.velocity[0], 5);
+
+  const restored = saved.open();
+  atTestEnd("the restored resized solver", () => restored.dispose());
+  expect(restored.sample(12).observation.pieces[0]!).toEqual(before);
 });

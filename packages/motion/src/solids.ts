@@ -1,27 +1,29 @@
 import {
-  ActiveEvents,
-  ActiveHooks,
-  SolverFlags,
-  type PhysicsHooks,
   ColliderDesc,
   CompoundFlags,
   ConvexPolygon,
-  Triangle,
+  ShapeType,
   type Collider,
+  type Compound,
+  type PhysicsHooks,
   type RigidBody,
   type SoftBody,
   type Vector,
   type World,
+  SolverFlags,
 } from "@dimforge/rapier2d-compat";
-import { ContactPose, Contacts, type ContactSite } from "./contacts.js";
-import type { Contact, Vec } from "./contract.js";
+import {
+  active as isSiteActive,
+  ContactPose,
+  Contacts,
+  type ContactSite,
+} from "./contacts.js";
+import { MotionError, type Contact, type Vec } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { Surface } from "./values.js";
 
 export interface SavedSolid {
-  readonly handle: number;
   readonly retuned: boolean;
-  readonly vertices: readonly Vector[] | undefined;
 }
 
 export interface Solid {
@@ -66,7 +68,30 @@ function tiledBox(triangles: Cut["triangles"], at: (point: Vec) => Vector) {
   return [at([minX, minY]), at([maxX, maxY])] as const;
 }
 
-function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
+// [LAW:single-enforcer] Validate positive float32 area in translation-invariant
+// edge vectors before trusting vertices to Rapier's skipConvexHullComputation path.
+function polygon(pts: Float32Array) {
+  const x0 = pts[0]!,
+    y0 = pts[1]!;
+  let twice = 0;
+  for (let i = 2; i + 3 < pts.length; i += 2) {
+    const ax = Math.fround(pts[i]! - x0),
+      ay = Math.fround(pts[i + 1]! - y0);
+    const bx = Math.fround(pts[i + 2]! - x0),
+      by = Math.fround(pts[i + 3]! - y0);
+    const cross = Math.fround(Math.fround(ax * by) - Math.fround(ay * bx));
+    if (!(cross > 0)) throw new MotionError("Cannot resolve a material face");
+    twice += cross;
+  }
+  if (!(Math.fround(twice) > 0))
+    throw new MotionError("Cannot resolve a material face");
+  return new ConvexPolygon(pts, true);
+}
+
+export function footprint(
+  { triangles, interval }: Cut,
+  { sizePx }: Bounds,
+): ColliderDesc {
   const at = (p: Vec) => {
     const [x, y] = coordinates(p, sizePx, interval);
     return { x, y };
@@ -74,16 +99,31 @@ function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
   const box = tiledBox(triangles, at);
   if (box) {
     const [a, b] = box;
-    const desc = ColliderDesc.cuboid(
-      (b.x - a.x) / 2,
-      (b.y - a.y) / 2,
-    ).setTranslation((a.x + b.x) / 2, (a.y + b.y) / 2);
-    return { desc, vertices: undefined };
+    const hx = (b.x - a.x) / 2,
+      hy = (b.y - a.y) / 2;
+    if (!(Math.fround(hx) > 0 && Math.fround(hy) > 0))
+      throw new MotionError("Cannot resolve a material face");
+    return ColliderDesc.cuboid(hx, hy).setTranslation(
+      (a.x + b.x) / 2,
+      (a.y + b.y) / 2,
+    );
+  }
+
+  // A single triangle is already convex, so it needs neither a compound
+  // wrapper nor full-vertex support projection.
+  if (triangles.length === 1) {
+    const points = new Float32Array(
+      triangles[0]!.flatMap((p) => {
+        const { x, y } = at(p);
+        return [x, y];
+      }),
+    );
+    return new ColliderDesc(polygon(points));
   }
 
   // Remove the internal diagonals of rectangular spans too. Across a small
   // gap Rapier can otherwise use a diagonal as a speculative contact normal.
-  const shapes: Array<ConvexPolygon | Triangle> = [];
+  const shapes: ConvexPolygon[] = [];
   for (let i = 0; i < triangles.length; i++) {
     const face = triangles[i]!,
       next = triangles[i + 1];
@@ -93,23 +133,42 @@ function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
       // collider origin so a contact on a remote span keeps its lever arm.
       const [a, b] = span;
       shapes.push(
-        new ConvexPolygon(
-          new Float32Array([a.x, a.y, b.x, a.y, b.x, b.y, a.x, b.y]),
-          true,
-        ),
+        polygon(new Float32Array([a.x, a.y, b.x, a.y, b.x, b.y, a.x, b.y])),
       );
       i++;
     } else {
-      shapes.push(new Triangle(at(face[0]), at(face[1]), at(face[2])));
+      shapes.push(
+        polygon(
+          new Float32Array(
+            face.flatMap((p) => {
+              const { x, y } = at(p);
+              return [x, y];
+            }),
+          ),
+        ),
+      );
     }
   }
-  const desc = ColliderDesc.compound(
+  return ColliderDesc.compound(
     shapes,
     shapes.map(() => ({ x: 0, y: 0 })),
     shapes.map(() => 0),
     CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { desc, vertices: triangles.flatMap((face) => face.map(at)) };
+}
+
+// [LAW:one-source-of-truth] Read compound sub-polygon vertices directly from
+// Rapier's collider shape so support() never stores a second copy on Rigid.
+function compoundVertices(collider: Collider): readonly Vector[] | undefined {
+  if (collider.shapeType() !== ShapeType.Compound) return undefined;
+  const { shapes } = collider.shape as Compound;
+  const vertices: Vector[] = [];
+  for (const part of shapes) {
+    const data = (part as ConvexPolygon).vertices;
+    for (let i = 0; i < data.length; i += 2)
+      vertices.push({ x: data[i]!, y: data[i + 1]! });
+  }
+  return vertices;
 }
 
 // [LAW:one-source-of-truth] A box's witness bounds its whole face.
@@ -312,7 +371,8 @@ const allContacts: PhysicsHooks = {
 
 export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
-  private readonly retuned = new Set<Collider>();
+  private readonly retuned = new Set<Site<K>>();
+  private readonly pendingOverlaps: Array<Site<K>> = [];
   readonly contacts: Contacts<K>;
 
   constructor(
@@ -325,90 +385,137 @@ export class Solids<K> {
     this.contacts = new Contacts(solver, pending);
   }
 
-  add(
+  // [LAW:single-enforcer] One entry point owns Solid attachment, live surface
+  // updates and removal for both rigid and elastic pieces.
+  expose(
+    current: Solid | undefined,
     key: K,
     body: RigidBody,
-    cut: Cut,
-    bounds: Bounds,
+    target: Collider | SoftBody,
+    interval: Vec,
+    surface: MovingSurface,
+    properties?: Surface | SavedSolid,
+  ): Solid | undefined {
+    if (!properties) {
+      current?.remove();
+      return undefined;
+    }
+    if (current && !("retuned" in properties)) {
+      current.update(properties);
+      return current;
+    }
+    current?.remove();
+    return this.add(key, body, target, interval, surface, properties);
+  }
+
+  private add(
+    key: K,
+    body: RigidBody,
+    target: Collider | SoftBody,
+    interval: Vec,
     surface: MovingSurface,
     properties: Surface | SavedSolid,
-    soft?: SoftBody,
   ): Solid {
-    const { solver, sites, retuned } = this;
-    // [LAW:one-source-of-truth] Reattach the existing collider in place.
-    // Replacing it would discard its current contact manifolds.
-    let collider: Collider;
-    let vertices: Site<K>["vertices"];
-    if ("handle" in properties) {
-      collider = solver.getCollider(properties.handle);
-      vertices = properties.vertices;
-      if (properties.retuned) retuned.add(collider);
-    } else if (soft) {
-      collider = soft.meshCollider(0)!;
-      collider.setFriction(properties.friction);
-      collider.setRestitution(properties.restitution);
-      collider.setCollisionGroups(0xffffffff);
-    } else {
-      const shape = footprint(cut, bounds);
-      vertices = shape.vertices;
-      collider = solver.createCollider(
-        shape.desc
-          .setDensity(0)
-          .setFriction(properties.friction)
-          .setRestitution(properties.restitution)
-          .setActiveHooks(ActiveHooks.FILTER_CONTACT_PAIRS)
-          .setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS),
-        body,
-      );
-    }
-    sites.set(collider.handle, {
+    const { solver, sites, retuned, pendingOverlaps } = this;
+    const soft = "meshCollider" in target ? target : undefined;
+    const collider =
+      "meshCollider" in target ? target.meshCollider(0)! : target;
+    const vertices = soft ? undefined : compoundVertices(collider);
+    const site: Site<K> = {
       start: new ContactPose(),
       key,
-      interval: cut.interval,
+      interval,
       body,
       collider,
       surface,
       soft,
       vertices,
-    });
+    };
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
-    // [LAW:no-ambient-temporal-coupling] A disabled mesh stays on its
-    // soft body. Until the next step, the old pair still lists it.
+    // [LAW:no-ambient-temporal-coupling] A disabled collider stays on its
+    // body. Until the next step, the old pair still lists it.
     const wakeNeighbor = (other: Collider) => {
       if (other.collisionGroups() !== 0)
         sites.get(other.handle)!.surface.wake();
     };
     const wakeNeighbors = () => solver.contactPairsWith(collider, wakeNeighbor);
+    // [LAW:single-enforcer] Both live updates and re-enabling before a step
+    // must mark active rigid pairs in `retuned` so cached manifolds refresh.
+    const applySurface = (next: Surface) => {
+      const reducedGrip = Math.fround(next.friction) < collider.friction();
+      collider.setFriction(next.friction);
+      collider.setRestitution(next.restitution);
+      solver.contactPairsWith(collider, (other) => {
+        if (!soft) retuned.add(site);
+        // Less static friction can release a settled load. A change
+        // in rebound alone supplies no work to a resting pair.
+        if (reducedGrip) {
+          surface.wake();
+          wakeNeighbor(other);
+        }
+      });
+    };
+    if ("retuned" in properties) {
+      if (properties.retuned && !soft) retuned.add(site);
+    } else {
+      applySurface(properties);
+      collider.setCollisionGroups(0xffffffff);
+      pendingOverlaps.push(site);
+    }
+    sites.set(collider.handle, site);
     return {
-      capture: () => ({
-        handle: collider.handle,
-        retuned: retuned.has(collider),
-        vertices,
-      }),
+      capture: () => ({ retuned: retuned.has(site) }),
       wakeNeighbors,
-      update(next) {
-        const reducedGrip = Math.fround(next.friction) < collider.friction();
-        collider.setFriction(next.friction);
-        collider.setRestitution(next.restitution);
-        solver.contactPairsWith(collider, (other) => {
-          retuned.add(collider);
-          // Less static friction can release a settled load. A change
-          // in rebound alone supplies no work to a resting pair.
-          if (reducedGrip) {
-            surface.wake();
-            wakeNeighbor(other);
-          }
-        });
-      },
+      update: applySurface,
       remove() {
-        wakeNeighbors();
-        retuned.delete(collider);
+        let paired = false;
+        solver.contactPairsWith(collider, (other) => {
+          paired = true;
+          wakeNeighbor(other);
+        });
+        if (paired) surface.wake();
+        retuned.delete(site);
         sites.delete(collider.handle);
-        if (soft) collider.setCollisionGroups(0);
-        else solver.removeCollider(collider, false);
+        collider.setCollisionGroups(0);
       },
     };
+  }
+
+  // [LAW:no-ambient-temporal-coupling] Enabling collision on an already
+  // overlapping sleeping body must wake both sides before the host sleeps.
+  wakeOverlaps() {
+    const { pendingOverlaps, sites, solver } = this;
+    if (!pendingOverlaps.length) return;
+    const added = pendingOverlaps.splice(0);
+    if (sites.size < 2) return;
+    solver.propagateModifiedBodyPositionsToColliders();
+    const box = (site: Site<K>) => {
+      const { x, y } = site.soft
+        ? site.soft.centerOfMass()
+        : site.body.worldCom();
+      const skin = site.soft ? site.collider.contactSkin() : 0;
+      const r = site.surface.radius + skin + resolution;
+      return { site, x, y, r, skin };
+    };
+    const all = Array.from(sites.values(), box).sort(
+      (a, b) => a.x - a.r - (b.x - b.r),
+    );
+    const targets = new Set(added.filter((s) => sites.has(s.collider.handle)));
+    for (const [i, a] of all.entries()) {
+      for (let j = i + 1; j < all.length; j++) {
+        const b = all[j]!;
+        if (b.x - b.r > a.x + a.r) break;
+        if (!targets.has(a.site) && !targets.has(b.site)) continue;
+        if (Math.abs(a.y - b.y) > a.r + b.r) continue;
+        const skin = a.skin + b.skin;
+        const pair = a.site.collider.contactCollider(b.site.collider, skin);
+        if (pair && pair.distance - skin < -resolution) {
+          a.site.surface.wake();
+          b.site.surface.wake();
+        }
+      }
+    }
   }
 
   step(time: number, seconds: number, dateImpact: boolean) {
@@ -425,25 +532,23 @@ export class Solids<K> {
     // [LAW:one-source-of-truth] Rapier 0.21 keeps combined coefficients on
     // existing manifolds after either setter. Reassert the same local pose
     // to refresh them in place once a participant is awake.
-    for (const collider of this.retuned) {
+    for (const site of this.retuned) {
       let paired = false,
         active = false;
-      solver.contactPairsWith(collider, (other) => {
+      solver.contactPairsWith(site.collider, (other) => {
         paired = true;
-        active ||= awake(collider) || awake(other);
+        const peer = sites.get(other.handle);
+        active ||= isSiteActive(site) || (peer ? isSiteActive(peer) : false);
       });
       if (paired && !active) continue;
       if (active)
-        collider.setTranslationWrtParent(collider.translationWrtParent()!);
-      this.retuned.delete(collider);
+        site.collider.setTranslationWrtParent(
+          site.collider.translationWrtParent()!,
+        );
+      this.retuned.delete(site);
     }
     solver.timestep = seconds;
     this.contacts.step(sites, time, seconds, hooks ?? allContacts);
     return seconds;
   }
-}
-
-function awake(collider: Collider) {
-  const body = collider.parent()!;
-  return body.isDynamic() && !body.isSleeping();
 }

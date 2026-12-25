@@ -10,8 +10,10 @@ import {
   Raycaster,
   Scene,
   ShaderMaterial,
+  Triangle as ThreeTriangle,
   Vector2,
-  type Object3D,
+  Vector3,
+  type Ray,
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
@@ -55,9 +57,8 @@ function pair(count: number) {
 }
 
 // [LAW:one-source-of-truth] Each instance maps the unit triangle onto a
-// material face. The raycaster uses that very transform. The three texture
-// attributes map its barycentric coordinates to the original inscription.
-// They are float32 and only paint. A hit reads the face's own triangle.
+// material face. Intersecting the same forward instanceMatrix triangles that
+// the shader draws avoids Matrix4.invert() rounding an exact cut edge to -1 ULP.
 class Layer<K> {
   readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
   private readonly ink: { value: CanvasTexture };
@@ -180,10 +181,42 @@ class Layer<K> {
     return depth;
   }
 
+  private readonly vA = new Vector3();
+  private readonly vB = new Vector3();
+  private readonly vC = new Vector3();
+  private readonly hitPoint = new Vector3();
+  private readonly bary = new Vector3();
+
+  hit(ray: Ray, minZ: number, maxZ: number) {
+    const { vA, vB, vC, hitPoint, bary } = this;
+    const m = this.mesh.instanceMatrix.array;
+    let best: { z: number; face: number; u: number; v: number } | null = null;
+    for (let i = 0; i < this.mesh.count; i++) {
+      const o = i * 16;
+      vA.set(m[o + 12]!, m[o + 13]!, m[o + 14]!);
+      vB.set(
+        m[o + 12]! + m[o]!,
+        m[o + 13]! + m[o + 1]!,
+        m[o + 14]! + m[o + 2]!,
+      );
+      vC.set(
+        m[o + 12]! + m[o + 4]!,
+        m[o + 13]! + m[o + 5]!,
+        m[o + 14]! + m[o + 6]!,
+      );
+      if (!ray.intersectTriangle(vA, vB, vC, true, hitPoint)) continue;
+      if (hitPoint.z <= minZ || hitPoint.z > maxZ) continue;
+      if (!ThreeTriangle.getBarycoord(hitPoint, vA, vB, vC, bary)) continue;
+      minZ = hitPoint.z;
+      best = { z: hitPoint.z, face: i, u: bary.y, v: bary.z };
+    }
+    return best;
+  }
+
   // [LAW:one-source-of-truth] Interpolate on the winning material face.
   // Both the action and the grip keep that point across display sizes.
-  point(i: number, { x, y }: Vector2): MaterialPoint<K> {
-    const uv = onFace(this.faces[i]!, [x, y]);
+  point(i: number, u: number, v: number): MaterialPoint<K> {
+    const uv = onFace(this.faces[i]!, [u, v]);
     const source = this.sources[i]!;
     return {
       key: this.key,
@@ -206,12 +239,10 @@ export class Drawing<K> {
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera();
   private readonly layers = new Map<K, Layer<K>>();
-  private readonly byMesh = new Map<Object3D, Layer<K>>();
   private readonly ray = new Raycaster();
 
   private remove(layer: Layer<K>) {
     this.layers.delete(layer.key);
-    this.byMesh.delete(layer.mesh);
     layer.dispose();
   }
 
@@ -233,7 +264,6 @@ export class Drawing<K> {
         const next = new Layer<K>(key, sheet.ink, count);
         if (layer) this.remove(layer);
         this.layers.set(key, next);
-        this.byMesh.set(next.mesh, next);
         this.scene.add(next.mesh);
         layer = next;
       }
@@ -252,9 +282,17 @@ export class Drawing<K> {
     this.ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera);
     // Every mesh here is opaque material. Even an inactive face wins
     // over an active one behind it, just as it does in the depth buffer.
-    const first = this.ray.intersectObjects(this.scene.children, false)[0];
-    if (!first?.uv || first.instanceId === undefined) return null;
-    return this.byMesh.get(first.object)!.point(first.instanceId, first.uv);
+    let bestZ = this.camera.position.z - this.camera.far;
+    const maxZ = this.camera.position.z - this.camera.near;
+    let best: { layer: Layer<K>; face: number; u: number; v: number } | null =
+      null;
+    for (const layer of this.layers.values()) {
+      const hit = layer.hit(this.ray.ray, bestZ, maxZ);
+      if (!hit) continue;
+      bestZ = hit.z;
+      best = { layer, face: hit.face, u: hit.u, v: hit.v };
+    }
+    return best && best.layer.point(best.face, best.u, best.v);
   }
   dispose() {
     for (const layer of this.layers.values()) this.remove(layer);

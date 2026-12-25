@@ -107,28 +107,16 @@ export class Elastic {
     this.solver.removeSoftBody(this.soft);
   }
 
-  expose<K>(
-    solids: Solids<K>,
-    key: K,
-    bounds: Bounds,
-    surface?: Surface | SavedSolid,
-  ) {
-    if (this.solid && surface && !("handle" in surface)) {
-      this.solid.update(surface);
-      return;
-    }
-    this.solid?.remove();
-    this.solid =
-      surface &&
-      solids.add(
-        key,
-        this.soft.rootBody(),
-        this.shape,
-        bounds,
-        this,
-        surface,
-        this.soft,
-      );
+  expose<K>(solids: Solids<K>, key: K, surface?: Surface | SavedSolid) {
+    this.solid = solids.expose(
+      this.solid,
+      key,
+      this.soft.rootBody(),
+      this.soft,
+      this.shape.interval,
+      this,
+      surface,
+    );
   }
 
   get radius() {

@@ -202,3 +202,24 @@ it("an elastic load rests on a second elastic member and falls when its surface 
   withdraw();
   expect(tip(w.sample(2650)).centre[1]).toBeGreaterThan(0.08);
 });
+
+it("updating and re-enabling solid on a paired elastic strip steps without error", () => {
+  const w = rig<string>();
+  const sheet = { density: 1, cuts: [], elastic: rubber };
+  w.rules.use(material("load", sheet), material("span", sheet), solid("load", face),
+    weld(end("left"), end("span", 0)), weld(end("right"), end("span", 0.98)));
+  let spanSolid = w.rules.use(solid("span", { friction: 0.8, restitution: 0 }));
+  w.fit({
+    left: box(-5, 30, 5, 16), span: box(0, 30, 120, 16), right: box(120, 30, 5, 16),
+    load: box(24, 0, 72, 12),
+  });
+  w.sample(600);
+  // Update surface while paired, then withdraw and re-enable before a step.
+  spanSolid();
+  spanSolid = w.rules.use(solid("span", { friction: 0, restitution: 0.2 }));
+  spanSolid();
+  spanSolid = w.rules.use(solid("span", { friction: 0, restitution: 0.2 }));
+  const after = w.sample(800);
+  expect(tip(after).centre[1]).toBeLessThan(0.03);
+  expect(w.faults).toHaveLength(0);
+});
