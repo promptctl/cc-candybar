@@ -30,14 +30,17 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
     expect(deployed(file)).not.toHaveLength(0);
   }
   expect(deployed("motion-player.js")).toContain("./shatter.html");
+  expect(deployed("motion-player.js")).toContain("./release.html");
   for (const file of ["shatter.js", "shatter.css"]) {
     expect(deployed("shatter.html")).toContain("./" + file + "?v=709f8b8c7c0f");
     expect(deployed(file)).not.toHaveLength(0);
   }
-  for (const file of ["motion-player.js", "motion-style.css", "transport.js", "examples.json"]) {
+  for (const file of ["motion-player.js", "motion-style.css"]) {
     expect(deployed("motion.html")).toContain(file + "?v=709f8b8c7c0f");
     expect(deployed(file)).not.toHaveLength(0);
   }
+  expect(deployed("motion.html")).not.toContain("transport.js");
+  expect(deployed("motion.html")).not.toContain("examples.json");
   expect(deployed("guide.js")).toContain("console.js?v=709f8b8c7c0f");
   expect(deployed("qwen.js")).toContain("web-llm.js?v=709f8b8c7c0f");
   const printed = await probed(`

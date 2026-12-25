@@ -6,7 +6,7 @@ import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
 
 describeChrome("Published motion playground", () => {
-  test("a visitor can revisit a collision and change only the entrance paint", async () => {
+  test("visitors exercise elastic support, rail couplers, cut impacts, pointer grab and history across RichJS and React", async () => {
     const site = path.join(testDir("ccb-motion-"), "site");
     buildSite([site]);
     buildSync({
@@ -15,9 +15,15 @@ describeChrome("Published motion playground", () => {
       bundle: true,
     });
     const landed = await runChrome(site, {
-      html: () => readFileSync(path.join(site, "motion.html"), "utf8") + '<script src="visitor.js"></script>',
+      html: () =>
+        readFileSync(path.join(site, "motion.html"), "utf8").replace(
+          "</body>",
+          '<script src="visitor.js"></script></body>',
+        ),
       query: "",
+      size: { width: 1280, height: 960 },
+      webgl: true,
     });
-    expect(landed).toBe("replayed");
+    expect(landed).toBe("verified playground benches");
   }, 60_000);
 });

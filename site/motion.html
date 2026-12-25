@@ -1,11 +1,11 @@
 <main class="wrap motion" id="demo">
   <h1>Motion playground</h1>
-  <p>Fitting the bar…</p>
+  <p>Starting the physical motion benches…</p>
 </main>
 <script type="module">
   import { boot } from "./motion-player.js{{tag}}";
   const host = document.getElementById("demo");
-  Promise.all([import("./transport.js{{tag}}"), fetch("./examples.json{{tag}}").then(r => r.json())])
-    .then(([{guide}, examples]) => boot(host, guide, examples))
-    .catch(error => { host.textContent = "Could not open the playground. " + error.message; });
+  boot(host).catch(error => {
+    host.textContent = "Could not open the playground. " + error.message;
+  });
 </script>

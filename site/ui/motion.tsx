@@ -1,528 +1,438 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  DEFAULT_SWITCH,
-  entranceName,
-  ENTRANCES,
-  GLYPH_PAINTS,
-  LABEL_ORDERS,
-  STARTUP_CHOICES,
-  SWITCH_CHOICES,
-  type StartupAnimation,
-  type SwitchAnimation,
-} from "../../src/config/animation-settings";
-import { keyedBy } from "../../src/config/keyed-by";
-import { PREVIEW_RATES } from "../../src/render/animations";
-import { Cues, Flight, ms } from "./motion-timing";
-import type { Particle } from "../../src/render/metal";
+import { three, type Device } from "@promptctl/motion";
 import { PACKAGE_VERSION } from "../../src/version";
-import type { Display, Examples, Guide } from "../guide-api";
-import { Bar } from "./bar";
-import { pageBar } from "./controls";
-import { download } from "./download";
-import { fit, type Fit, scenario, settings } from "./motion-fit";
-import { EVENTS, type EventName, mount, playhead } from "./motion-player";
-import { openMoment, momentLink, widths, type Choices, type Moment } from "./motion-link";
-import { Player } from "./player";
-import { keys, recipes } from "./recipes";
+import type { HostKind } from "./motion-hosts";
+import {
+  createScenes,
+  parseHash,
+  sceneIds,
+  type BenchSnapshot,
+  type ForecastTraces,
+  type SceneId,
+  type SceneRuntime,
+} from "./motion-scenes";
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
-function Live({ guide, source, columns }: { guide: Guide; source: string; columns: number }) {
-  const [display, show] = useState<Display>();
-  const [note, tell] = useState("");
-  const [player] = useState(() => new Player(guide, (screen) => show(screen.display), tell));
-  useLayoutEffect(() => {
-    player.resize(columns);
-    try {
-      const notes = player.apply(source, scenario);
-      tell(notes.join(" "));
-      return player.listen();
-    } catch (e) {
-      tell(errorText(e));
-      return;
-    }
-  }, [player, source, columns]);
-  useLayoutEffect(() => {
-    display?.commit();
-  }, [display]);
+function ForecastChart({
+  hostId,
+  forecast,
+}: {
+  hostId: HostKind;
+  forecast: ForecastTraces;
+}) {
+  const { active, baseline, caption, activeLabel, baselineLabel } = forecast;
+  const high = Math.max(1, ...active, ...baseline);
+  const pathOf = (trace: ReadonlyArray<number>) =>
+    "M" +
+    trace
+      .map(
+        (v, i) =>
+          `${((320 * i) / Math.max(1, trace.length - 1)).toFixed(1)},${(69 - (64 * v) / high).toFixed(1)}`,
+      )
+      .join(" L");
+  const peak = Math.max(0, ...active).toFixed(1) + " px";
+  const rest = Math.max(0, ...baseline).toFixed(1) + " px";
+  const gridId = `${hostId}-forecast-grid`;
+
   return (
-    <div className="live-motion web-bar">
-      {display && <Bar surface={pageBar(display)} player={player} />}
-      <small role="status">{note}</small>
+    <div className="forecast" data-forecast={hostId}>
+      <div className="caption">
+        <span>{caption}</span>
+      </div>
+      <svg viewBox="0 0 320 74" aria-hidden="true" preserveAspectRatio="none">
+        <defs>
+          <pattern
+            id={gridId}
+            width="40"
+            height="18"
+            patternUnits="userSpaceOnUse"
+          >
+            <path d="M 40 0 H 0 V 18" stroke="#34334a" fill="none" />
+          </pattern>
+        </defs>
+        <rect width="320" height="74" fill={`url(#${gridId})`} />
+        <path className="hit" d={pathOf(active)} />
+        <path className="wait" d={pathOf(baseline)} />
+      </svg>
+      <div className="legend">
+        <span>
+          {activeLabel} <b className="peak">{peak}</b>
+        </span>
+        <span>
+          {baselineLabel} <b className="baseline">{rest}</b>
+        </span>
+      </div>
     </div>
   );
 }
 
-const rates = PREVIEW_RATES.toReversed();
-function Stage({
-  fit: fitted,
-  start,
-  guide,
-  notify,
-  record,
+function BenchCard({
+  kind,
+  device,
+  scene,
+  mountKey,
+  onError,
 }: {
-  record: (choices: Choices) => void;
-  fit: Fit;
-  start: Moment;
-  guide: Guide;
-  notify: (s: string) => void;
+  kind: HostKind;
+  device: Device;
+  scene: SceneRuntime;
+  mountKey: string;
+  onError: (error: unknown) => void;
 }) {
-  const { config } = fitted;
-  const { startupAnimation: initialStartup = "auto", switchAnimation: initialSwitch = DEFAULT_SWITCH } = config.globals;
-  const [startup, chooseStartup] = useState<StartupAnimation>(initialStartup);
-  const [switching, chooseSwitch] = useState<SwitchAnimation>(initialSwitch);
-  const [event, select] = useState(start.event);
-  const [live, follow] = useState(false);
-  const [seed, setSeed] = useState(start.seed);
-  const [impulse, kick] = useState(start.impulse);
-  const [state, update] = useState<{ time: number; particles: readonly Particle[]; playing: boolean }>({
-    time: start.at,
-    particles: [],
-    playing: false,
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [runNumber, setRunNumber] = useState(0);
+  const [activity, setActivity] = useState("Starting");
+  const [snapshot, setSnapshot] = useState<BenchSnapshot>({
+    status: "Mounting…",
+    actions: [],
+    metrics: [],
   });
-  const [problem, fail] = useState("");
-  const [loop, repeat] = useState(false);
-  const [speed, setSpeed] = useState(start.speed);
-  const [copied, copy] = useState("");
-  const [fallback, showText] = useState("");
-  const [sequence, setSequence] = useState<ReturnType<typeof mount>>();
-  const stage = useRef<HTMLDivElement>(null);
-  const controls = useRef<ReturnType<typeof playhead> | null>(null);
-  const position = useRef(start.at);
-  const name = entranceName(startup);
-  const entrance = useMemo(
-    () => name && fitted.terminal.entrance(name, seed),
-    [fitted, name, seed],
-  );
-  const edited = useMemo(() => {
-    const changes: Record<string, string> = {};
-    if (startup !== initialStartup) changes.startupAnimation = startup;
-    if (switching !== initialSwitch) changes.switchAnimation = switching;
-    return config.edit(changes);
-  }, [config, startup, switching]);
+
   useLayoutEffect(() => {
-    record({ source: edited, columns: start.columns, event, seed, speed });
-    copy("");
-    showText("");
-  }, [edited, event, seed, speed, impulse]);
-  useLayoutEffect(() => {
-    if (live) return;
-    fail("");
-    try {
-      const view = mount(stage.current!, fitted, event, entrance, switching, seed, impulse);
-      setSequence(view);
-      const handle = playhead(view, position.current, speed.rate, (time, particles, playing) => {
-        position.current = time;
-        update({ time, particles, playing });
-      });
-      handle.repeat(loop);
-      controls.current = handle;
-      return () => {
-        controls.current = null;
-        handle.dispose();
-      };
-    } catch (e) {
-      fail(errorText(e));
-      setSequence(undefined);
-      return;
-    }
-  }, [fitted, event, entrance, switching, seed, impulse, live]);
-  const { time, particles, playing } = state;
-  const total = sequence?.duration ?? 0;
-  const seek = (t: number) => controls.current?.seek(t);
-  const flight = event !== "startup";
-  function chooseEvent(next: EventName) {
-    if (next !== event) {
-      position.current = 0;
-      kick(undefined);
-      select(next);
-    }
-    follow(false);
-  }
-  function pickEntrance(choice: StartupAnimation) {
-    chooseStartup(choice);
-    chooseEvent("startup");
-  }
-  // [LAW:one-source-of-truth] Offer only the pairs a saved bar can play.
-  function variants(part: "paint" | "order") {
-    if (!name) return;
-    const keep = part === "paint" ? "order" : "paint";
-    const options = keyedBy(ENTRANCES).names.filter((id) => ENTRANCES[id][keep] === ENTRANCES[name][keep]);
-    return (
-      <label>
-        {part === "paint" ? "Glyphs" : "Label order"}
-        <select value={name} onChange={(e) => pickEntrance(e.target.value as StartupAnimation)}>
-          {options.map((id) => {
-            const { paint, order } = ENTRANCES[id];
-            return (
-              <option key={id} value={id}>
-                {part === "paint" ? GLYPH_PAINTS[paint] : LABEL_ORDERS[order]}
-              </option>
-            );
-          })}
-        </select>
-      </label>
-    );
-  }
-  async function clipboard(label: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      copy(label);
-      showText("");
-      setTimeout(() => copy(""), 2200);
-    } catch {
-      showText(text);
-    }
-  }
+    const stage = stageRef.current;
+    if (!stage) return;
+    const refresh = () => setSnapshot(mounted.snapshot());
+    const mounted = scene.mountBench(kind, stage, device, refresh, onError);
+    refresh();
+
+    const unsubscribe = mounted.world.presentation.subscribe(() => {
+      const view = mounted.world.presentation.get();
+      if (view.state === "current") {
+        setActivity(view.activity === "idle" ? "At rest" : "Moving");
+        mounted.onFrame(view.frame);
+        refresh();
+      } else if (view.state === "failed" || view.state === "stale") {
+        setActivity("Native controls");
+        onError(view.error);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      mounted.dispose();
+    };
+  }, [kind, device, scene, mountKey, runNumber, onError]);
+
+  const isStrip = kind === "strip";
   return (
-    <>
-      <section className="deck" aria-label="Animation playback">
-        <div className="event-buttons">
-          {keyedBy(EVENTS).names.map((k) => (
-            <button key={k} aria-pressed={!live && event === k} onClick={() => chooseEvent(k)}>
-              {EVENTS[k]}
+    <section
+      className={`bench ${snapshot.forecast ? "with-forecast" : ""}`}
+      id={kind}
+      data-host={kind}
+    >
+      <div className="bench-main">
+        <div className="bench-header">
+          <span className="bench-number">{isStrip ? "01" : "02"}</span>
+          <h2>{isStrip ? "RichJS terminal" : "React controls"}</h2>
+          <span className="activity" data-activity={activity}>
+            {activity}
+          </span>
+        </div>
+        <div
+          className={`stage ${kind}`}
+          ref={stageRef}
+          role="region"
+          aria-label={
+            isStrip ? "RichJS terminal motion stage" : "React controls motion stage"
+          }
+        />
+        <div className="bench-tools">
+          {snapshot.actions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              data-action={action.id}
+              className={action.tone === "accent" ? "accent" : undefined}
+              disabled={action.disabled}
+              aria-pressed={action.pressed}
+              onClick={action.run}
+            >
+              {action.label}
             </button>
           ))}
-          <button className="live-button" aria-pressed={live} onClick={() => follow(!live)}>
-            ● Live bar
-          </button>
-        </div>
-        <div className="viewport" tabIndex={0} role="region" aria-label={live ? "Working Candybar" : "Fitted preview"}>
-          {live ? (
-            <Live guide={guide} columns={start.columns} source={edited} />
-          ) : (
-            <div
-              className="motion-fit grid-links web-bar stage"
-              ref={stage}
-              inert
-              style={{ width: fitted.size.w, height: fitted.size.h }}
-            />
-          )}
-        </div>
-        {problem && <p role="alert">{problem}</p>}
-        {live ? (
-          <p className="live-note">Try a control on this bar. Choose an animation above to return to your recording.</p>
-        ) : (
-          <>
-            <div className="transport">
-              <button type="button" className="play" disabled={!total} onClick={() => controls.current?.toggle()}>
-                {playing ? "Ⅱ Pause" : time >= total ? "↻ Replay" : "▶ Play"}
-              </button>
-              <input
-                type="range"
-                aria-label="Playhead"
-                min={0}
-                step={1}
-                max={Math.ceil(total)}
-                value={Math.round(time)}
-                aria-valuetext={ms(time)}
-                onChange={(e) => seek(e.currentTarget.valueAsNumber)}
-              />
-              <output aria-live="off">
-                {ms(time)} <span>/ {ms(total)}</span>
-              </output>
-              <div className="rates" role="group" aria-label="Playback speed">
-                {rates.map((r) => (
-                  <button
-                    key={r.id}
-                    aria-pressed={speed === r}
-                    onClick={() => {
-                      controls.current?.speed(r.rate);
-                      setSpeed(r);
-                    }}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                aria-pressed={loop}
-                onClick={() => {
-                  controls.current?.repeat(!loop);
-                  repeat(!loop);
-                }}
-              >
-                ↻ Loop
-              </button>
-            </div>
-            <div className="readings">
-              <span>
-                Seed <strong>{seed}</strong>
-              </span>
-              <button
-                onClick={() => {
-                  kick(undefined);
-                  setSeed(crypto.getRandomValues(new Uint32Array(1))[0]!);
-                }}
-              >
-                Shuffle
-              </button>
-              {flight && <Flight particles={particles} time={time} seek={seek} impulse={impulse} kick={kick} />}
-            </div>
-          </>
-        )}
-      </section>
-      <div className="workbench">
-        <section className="compose">
-          <h2>Compose</h2>
-          <label>
-            Startup
-            <select value={startup} onChange={(e) => pickEntrance(e.target.value as StartupAnimation)}>
-              {keyedBy(STARTUP_CHOICES).names.map((k) => (
-                <option key={k} value={k}>
-                  {STARTUP_CHOICES[k].label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {variants("order")}
-          {variants("paint")}
-          <label>
-            Switch
-            <select
-              value={switching}
-              onChange={(e) => {
-                kick(undefined);
-                chooseSwitch(e.target.value as SwitchAnimation);
-                chooseEvent(flight ? event : "ansi");
-              }}
-            >
-              {keyedBy(SWITCH_CHOICES).names.map((k) => (
-                <option key={k} value={k}>
-                  {SWITCH_CHOICES[k].label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="exports">
-            <button className="primary" onClick={() => clipboard("config", edited)}>
-              {copied === "config" ? "Copied" : "Copy config"}
-            </button>
-            <button
-              disabled={!entrance}
-              onClick={() => {
-                if (entrance) notify("Downloaded " + download(entrance.recording(speed.rate)));
-              }}
-            >
-              ANSI .cast ↓
-            </button>
-          </div>
           <button
-            disabled={live || !sequence}
-            onClick={() =>
-              clipboard(
-                "moment",
-                momentLink({
-                  source: edited,
-                  columns: start.columns,
-                  at: time,
-                  event,
-                  seed,
-                  speed,
-                  fit: fitted.id,
-                  impulse,
-                }),
-              )
-            }
+            type="button"
+            data-action="restart"
+            className="restart"
+            onClick={() => setRunNumber((n) => n + 1)}
           >
-            {copied === "moment" ? "Copied" : "Copy moment link"}
+            New run
           </button>
-          {fallback && (
-            <textarea aria-label="Select and copy" readOnly value={fallback} onFocus={(e) => e.target.select()} />
-          )}
-        </section>
-        <section className="timing">
-          <h2>{live ? "Live session" : "Section timing"}</h2>
-          {live ? (
-            <p>Playback is paused. This session has its own readings, controls and edits.</p>
-          ) : !total ? (
-            <p>Choose an animation to see its timing.</p>
-          ) : (
-            <>
-              <p>
-                Jump to an impact or a settled label. <b>↗</b> Exit &nbsp; <b>↘</b> Enter
-              </p>
-              {sequence && <Cues plan={sequence.plan} duration={total} time={time} seek={seek} />}
-            </>
-          )}
-        </section>
+        </div>
+        <div className="bench-readings">
+          <output className="status-line" aria-live="polite">
+            {snapshot.status}
+          </output>
+          <dl className="metrics">
+            {snapshot.metrics.map((metric) => (
+              <div key={metric.label}>
+                <dt>{metric.label}</dt>
+                <dd>{metric.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
-    </>
+      {snapshot.forecast && (
+        <ForecastChart hostId={kind} forecast={snapshot.forecast} />
+      )}
+    </section>
   );
 }
 
-function Playground({ guide, examples }: { guide: Guide; examples: Examples }) {
-  const [start, set] = useState(() => openMoment(examples.recipes.builder));
-  const [fitted, ready] = useState<Fit>();
-  // Only a successful fit replaces the configuration Cancel can restore.
-  const [current, remember] = useState<Choices>({ ...start, source: examples.recipes.builder });
-  const [draft, write] = useState<string>();
-  const [columns, size] = useState(String(start.columns));
-  const [error, fail] = useState("");
-  const [notice, notify] = useState("");
-  const [recipe, pick] = useState(start.fit ? "" : "builder");
-  const palette = fitted?.config.globals.palette;
-  const theme = typeof palette === "string" ? palette : "";
-  const expanded = draft !== undefined;
-  useLayoutEffect(() => {
-    const controller = new AbortController();
-    fail("");
-    notify("");
-    fit(guide, start.source, start.columns, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        ready(result);
-        if ((start.fit && result.id !== start.fit) || (start.version && start.version !== PACKAGE_VERSION))
-          notify(
-            "This moment used Candybar " +
-              start.version +
-              " and fit " +
-              start.fit +
-              ". The version, font or readings here differ.",
-          );
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) {
-          fail(errorText(e));
-          write(start.source);
-        }
-      });
-    return () => controller.abort();
-  }, [guide, start]);
+function Playground({
+  device,
+  initialFault,
+  subscribeFaults,
+}: {
+  device: Device | null;
+  initialFault: string;
+  subscribeFaults: (listener: (msg: string) => void) => () => void;
+}) {
+  const scenes = useMemo(() => createScenes(), []);
+  const initialHash = useMemo(() => parseHash(location.hash), []);
+  const [sceneId, setSceneId] = useState<SceneId>(() =>
+    initialHash.kind === "scene" ? initialHash.scene : "elastic",
+  );
+  const [hashNotice, setHashNotice] = useState<string>(() =>
+    initialHash.kind === "invalid"
+      ? `Unrecognized playground fragment "${initialHash.raw}" — showing Elastic beam & persistent load.`
+      : "",
+  );
+  const [fault, setFault] = useState(initialFault);
+  const [, bumpKnobTick] = useState(0);
 
-  function load(text: string, width = start.columns) {
-    ready(undefined);
-    write(undefined);
-    size(String(width));
-    const { event, seed, speed } = current;
-    const next = { source: text, columns: width, event, seed, speed, at: 0 };
-    set(next);
+  const scene = scenes[sceneId];
+
+  useEffect(() => {
+    return subscribeFaults(setFault);
+  }, [subscribeFaults]);
+
+  useEffect(() => {
+    return scene.subscribeKnobs(() => bumpKnobTick((n) => n + 1));
+  }, [scene]);
+
+  useEffect(() => {
+    function onHashChange() {
+      const parsed = parseHash(location.hash);
+      switch (parsed.kind) {
+        case "default":
+          setSceneId("elastic");
+          setHashNotice("");
+          return;
+        case "anchor":
+          // [LAW:no-silent-failure] Preserve the active bench when visitors use
+          // layout.html's #demo skip link or #top footer link.
+          return;
+        case "scene":
+          setSceneId(parsed.scene);
+          setHashNotice("");
+          return;
+        case "invalid":
+          setHashNotice(
+            `Unrecognized playground fragment "${parsed.raw}" — keeping ${scenes[sceneId].title}.`,
+          );
+          return;
+      }
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [sceneId, scenes]);
+
+  function selectScene(next: SceneId) {
+    setSceneId(next);
+    setHashNotice("");
+    setFault("");
+    const target = `#scene=${next}`;
+    if (location.hash !== target) history.replaceState(null, "", target);
   }
+
+  const reportError = useMemo(
+    () => (error: unknown) => setFault(errorText(error)),
+    [],
+  );
+
+  const mountKey = scene.mountRevision();
 
   return (
     <>
       <div className="motion-heading">
         <div>
           <div className="eyebrow">
-            Candybar v{PACKAGE_VERSION}
-            {fitted && "  /  fit " + fitted.id}
+            @promptctl/motion · Candybar v{PACKAGE_VERSION}
           </div>
           <h1>Motion playground</h1>
-          <a className="under" href="./shatter.html">Shatter a live reading →</a>
+          <p className="lede">
+            Interactive physical benches running the same rules across a{" "}
+            <b>RichJS terminal strip</b> and <b>React controls</b>. Drag moving
+            material, click controls in flight, and inspect live solver work.
+          </p>
         </div>
-        <button
-          aria-expanded={expanded}
-          onClick={() => write(expanded ? undefined : error ? start.source : current.source)}
-        >
-          {"{ }"} JSON5
-        </button>
+        <nav className="companion-links" aria-label="Motion studies">
+          <a className="under" href="./release.html">
+            Release rehearsal →
+          </a>
+          <a className="under" href="./shatter.html">
+            Shatter study →
+          </a>
+        </nav>
       </div>
-      {expanded && (
-        <div className="edit-source">
-          <textarea
-            aria-label="Configuration"
-            value={draft}
-            spellCheck={false}
-            onChange={(e) => write(e.target.value)}
-          />
-          <button
-            className="primary"
-            onClick={() => {
-              pick("");
-              load(draft);
-            }}
-          >
-            Apply configuration
-          </button>
-          <button
-            onClick={() => {
-              if (error) load(current.source, current.columns);
-              else write(undefined);
-            }}
-          >
-            Cancel
-          </button>
-        </div>
+
+      <div className="scene-tabs" role="tablist" aria-label="Motion benches">
+        {sceneIds.map((id, index) => {
+          const entry = scenes[id];
+          const active = id === sceneId;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              data-scene={id}
+              aria-selected={active}
+              className={active ? "active" : undefined}
+              onClick={() => selectScene(id)}
+            >
+              <span className="tab-index">0{index + 1}</span>
+              <span>{entry.title}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {hashNotice && (
+        <p role="status" data-hash-notice>
+          {hashNotice}
+        </p>
       )}
-      <div className="settings">
-        <label>
-          Layout
-          <select
-            value={recipe}
-            onChange={(e) => {
-              const key = keys.find((k) => k === e.target.value);
-              if (key) {
-                pick(key);
-                load(examples.recipes[key]);
-              }
-            }}
-          >
-            {!recipe && <option value="">Custom bar</option>}
-            {keys
-              .filter((key) => key !== "qwen" && key !== "claude")
-              .map((key) => (
-                <option value={key} key={key}>
-                  {recipes[key].label}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          Theme
-          <select
-            disabled={!fitted}
-            value={theme}
-            onChange={(e) => {
-              load(settings(current.source).edit({ palette: e.target.value }));
-            }}
-          >
-            {!guide.themes.includes(theme) && <option value={theme}>From config</option>}
-            {guide.themes.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Columns
-          <input
-            type="number"
-            value={columns}
-            min="20"
-            max="180"
-            onChange={(e) => size(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-            onBlur={() => {
-              const n = widths(Number(columns));
-              size(String(n));
-              if (n !== start.columns) load(current.source, n);
-            }}
+      {fault && (
+        <p role="alert" id="error">
+          {fault}
+        </p>
+      )}
+
+      <section className="scene-brief" aria-label="Active scene controls">
+        <div className="brief-copy">
+          <span className="eyebrow">{scene.eyebrow}</span>
+          <h2>{scene.title}</h2>
+          <p>{scene.summary}</p>
+        </div>
+        <div className="scene-knobs">
+          {scene.knobs.map((knob) =>
+            knob.kind === "slider" ? (
+              <label key={knob.id} htmlFor={knob.id}>
+                <span>
+                  {knob.label}{" "}
+                  <output htmlFor={knob.id}>
+                    {knob.format(knob.read())}
+                  </output>
+                </span>
+                <input
+                  id={knob.id}
+                  type="range"
+                  min={knob.min}
+                  max={knob.max}
+                  step={knob.step}
+                  value={knob.read()}
+                  onChange={(e) => {
+                    knob.write(e.currentTarget.valueAsNumber);
+                    bumpKnobTick((n) => n + 1);
+                  }}
+                />
+              </label>
+            ) : (
+              <label key={knob.id} htmlFor={knob.id}>
+                <span>{knob.label}</span>
+                <select
+                  id={knob.id}
+                  value={knob.read()}
+                  onChange={(e) => {
+                    knob.write(e.currentTarget.value);
+                    bumpKnobTick((n) => n + 1);
+                  }}
+                >
+                  {knob.options.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ),
+          )}
+        </div>
+      </section>
+
+      {device ? (
+        <div className="benches">
+          <BenchCard
+            key={`strip:${scene.id}:${mountKey}`}
+            kind="strip"
+            device={device}
+            scene={scene}
+            mountKey={mountKey}
+            onError={reportError}
           />
-        </label>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {fitted ? (
-        <Stage fit={fitted} guide={guide} start={start} notify={notify} record={remember} />
+          <BenchCard
+            key={`panel:${scene.id}:${mountKey}`}
+            kind="panel"
+            device={device}
+            scene={scene}
+            mountKey={mountKey}
+            onError={reportError}
+          />
+        </div>
       ) : (
-        !error && <p role="status">Fitting the bar…</p>
+        <p role="alert">
+          WebGL rendering could not start in this browser.
+        </p>
       )}
-      <p className="motion-help">
-        Use the arrow keys on the playhead to step by a millisecond. Kick a moving swarm, then drag back through the
-        contact. <a href="./docs/live-sessions.html#replay-a-moment">Replay and export guide →</a>
-      </p>
+
+      <div className="scene-notes">
+        {scene.notes.map((note) => (
+          <article key={note.title}>
+            <strong>{note.title}</strong>
+            <p>{note.body}</p>
+          </article>
+        ))}
+      </div>
     </>
   );
 }
 
-export function boot(host: HTMLElement, guide: Guide, examples: Examples) {
-  for (const name of keyedBy(examples.plugins).names) guide.installPlugin(name, examples.plugins[name]);
-  const root = createRoot(host);
-  function open() {
-    root.render(<Playground key={location.hash} guide={guide} examples={examples} />);
+export async function boot(host: HTMLElement) {
+  let device: Device | null = null;
+  let initialFault = "";
+  const faultListeners = new Set<(message: string) => void>();
+  try {
+    device = await three((event) => {
+      if (event.kind === "fault") {
+        const msg = errorText(event.error);
+        for (const listener of faultListeners) listener(msg);
+      }
+    });
+  } catch (error) {
+    initialFault = errorText(error);
   }
-  window.addEventListener("hashchange", open);
-  open();
+  const subscribeFaults = (listener: (message: string) => void) => {
+    faultListeners.add(listener);
+    return () => {
+      faultListeners.delete(listener);
+    };
+  };
+  const root = createRoot(host);
+  root.render(
+    <Playground
+      device={device}
+      initialFault={initialFault}
+      subscribeFaults={subscribeFaults}
+    />,
+  );
+  window.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
+    root.unmount();
+    device?.dispose();
+  });
 }

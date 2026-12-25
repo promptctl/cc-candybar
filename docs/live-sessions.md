@@ -33,19 +33,6 @@ The floating window opens on **Preview**, a working view of the site served insi
 
 To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter & Assemble** or **Off**. Open **startup** to preview the terminal entrances. [Try the settings and a clickable recovery](interaction-authoring.md#choose-an-entrance-and-a-switch).
 
-## Replay a moment
-
-Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html). It starts paused, including with Reduce Motion. Pick a layout or paste a Candybar configuration into **JSON5**, then set the theme and column count. The playground fits each renderer to the sample session at 27 seconds. It has the guide’s example plugins and data. On a phone, scroll sideways inside the preview to follow a wide bar.
-
-1. Choose **WebKit → ANSI** or **ANSI → WebKit**, then **¼×**, **½×** or **1×** and **Play**. **Loop** repeats the same event. Changing speed preserves the playhead. The time display always measures animation time.
-2. Pause or drag the playhead. With the slider focused, use ← and → for one millisecond, Home for the first frame and End for the last. Select a section to jump to its impact. The tracks show overlap and gaps. Contacts and mean heat describe particles still visible at that instant.
-3. Try **Kick swarm** at 320 ms on the initial switch. Scrub forward through the landing, then back. The kick follows the same swarm at the recorded instant. **Clear kick** restores the original flight. **Shuffle** picks a new seed.
-4. Use **Copy moment link** to reopen a paused frame. The link includes the configuration in its fragment, so share it only with people who should see the file. It records the Candybar version, fitted bar identifier, columns, event, seed, speed, playhead and any kick time. A warning means the version or fit differs. Compare the font and readings before comparing collisions.
-
-For a new entrance, choose **ANSI startup**, **Forward** and **Type In**. Change just **Glyphs** at a moving frame to compare the paint on the same schedule. **Copy config** keeps the named choices in JSON5. Try that file in a fresh playground with **Live bar** to operate the controls, or load it in Candybar and start a new session with Juiced or Tmux Pane. The live session has its own clock and menu state.
-
-**ANSI .cast** downloads the shared terminal entrance at the selected speed, even when a switch is on screen. Run `asciinema play <filename>.cast` in a terminal at least as wide as the selected column count. The recording contains the displayed ANSI text and colors. Actions stay in the live bar.
-
 ## Operate the project from Candybar
 
 Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.

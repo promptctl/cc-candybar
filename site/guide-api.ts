@@ -43,14 +43,8 @@ export interface Fragment {
   reading?: Reading;
   runs: Cell["runs"];
 }
-export interface Entrance {
-  readonly plan: import("../src/render/choreography").Choreography;
-  rows(elapsed: number): readonly import("../src/render/picture").PanelRow[];
-  recording(rate: number): Download;
-}
 export interface Display {
   readonly pending: readonly string[];
-  entrance(name: import("../src/config/animation-settings").EntranceName, seed: number): Entrance;
   readonly lifetime: AbortSignal;
   // Only a renderer choice names a destination. A detached viewport,
   // hidden tab or replaced session also ends the current lifetime.
