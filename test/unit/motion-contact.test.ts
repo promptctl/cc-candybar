@@ -2,7 +2,7 @@ import type { Contact } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, free, grab, hold, material, solid, type Rule } from "../../packages/motion/src/rules";
+import { drive, follow, free, grab, hold, material, solid, type Rule } from "../../packages/motion/src/rules";
 import { impulse as makeImpulse, point } from "../../packages/motion/src/values";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -673,4 +673,163 @@ test("enabling solid on overlapping sleeping bodies wakes both sides", () => {
   const { pieces } = world.sample(12).observation;
   expect(pieces[0]!.centre[0]).toBeLessThan(0.024);
   expect(pieces[1]!.centre[0]).toBeGreaterThan(0.06);
+});
+
+// [LAW:behavior-not-structure] A notched compound rotates around its true
+// off-centre inertia rather than its bounding box, and an open notch sweeps
+// past an interior neighbor without phantom contact.
+test("a spinning notched piece dates impact around its off-centre mass and clears its open notch", () => {
+  const lShape = (x: number, y = 0): Bounds => ({
+    originPx: [x, y],
+    sizePx: [48, 18],
+    triangles: [...rectangle(0, 0, 24, 18), ...rectangle(24, 9, 24, 9)],
+  });
+  const spin = 40;
+  const hitWorld = mounted({ notch: lShape(0, 0), floor: box(0, 21, 56, 18) }, elastic, free("notch"), free("floor"));
+  const notchInertia = hitWorld.sample(0).observation.pieces[0]!.inertia;
+  const couple = (notchInertia * spin) / 0.024;
+  hitWorld.kick(0, "notch", point(0.25, 0.75), makeImpulse(0, -couple));
+  hitWorld.kick(0, "notch", point(0.75, 0.75), makeImpulse(0, couple));
+  const saved = hitWorld.capture();
+  const hit = hitWorld.sample(9).observation;
+  const { contacts, pieces, simulatedSeconds } = hit;
+  // The L-shape's CoM sits at (20, 10.5) px, so the (48, 18) px tip has arm (28, 7.5) px
+  // and crosses the 10.5 px vertical separation to y = 21 px as both bodies fall together.
+  const angle = Math.asin(10.5 / Math.hypot(28, 7.5)) - Math.atan2(7.5, 28);
+  expect(contacts[0]!.time).toBeCloseTo(angle / spin, 4);
+  expect(contacts[0]!.point[0]).toBeGreaterThan(0.044);
+  expect(pieces[0]!.spin).toBeLessThan(spin);
+  expect(pieces[1]!.spin).toBeGreaterThan(0);
+  expect(pieces.reduce((sum, p) => sum + p.mass * p.velocity[0], 0)).toBeCloseTo(0, 7);
+  expect(pieces.reduce((sum, p) => sum + p.mass * (p.velocity[1] - 9.81 * simulatedSeconds), 0)).toBeCloseTo(0, 6);
+  const initialEnergy = 0.5 * notchInertia * spin ** 2;
+  const finalEnergy = pieces.reduce(
+    (sum, p) =>
+      sum + 0.5 * (p.inertia * p.spin ** 2 + p.mass * (p.velocity[0] ** 2 + (p.velocity[1] - 9.81 * simulatedSeconds) ** 2)),
+    0,
+  );
+  expect(finalEnergy / initialEnergy).toBeCloseTo(1, 4);
+  expect((work(contacts, "notch") + work(contacts, "floor")) / initialEnergy).toBeCloseTo(
+    (finalEnergy - initialEnergy) / initialEnergy,
+    3,
+  );
+  const restored = saved.open();
+  atTestEnd("the restored spinning notch", () => restored.dispose());
+  expect(restored.sample(9).observation).toEqual(hit);
+
+  // A probe seated inside the [24..48 x 0..9] cutout stays untouched as the shelf swings away.
+  const missWorld = mounted({ notch: lShape(0, 0), probe: box(41, 1, 6, 6) }, elastic, free("notch"), free("probe"));
+  const missCouple = (notchInertia * 25) / 0.024;
+  missWorld.kick(0, "notch", point(0.25, 0.75), makeImpulse(0, -missCouple));
+  missWorld.kick(0, "notch", point(0.75, 0.75), makeImpulse(0, missCouple));
+  const miss = missWorld.sample(9).observation;
+  expect(miss.contacts).toEqual([]);
+  const probe = miss.pieces.find(p => p.key === "probe")!;
+  expect(probe.velocity[0]).toBe(0);
+  expect(probe.spin).toBe(0);
+});
+
+test("two simultaneously translating and spinning sheets collide mid-flight only when both motions combine", () => {
+  const speed = 1, spin = 15;
+  function launch(translate: boolean, rotate: boolean) {
+    const world = mounted({ a: box(0, 0), b: box(54, 19) }, elastic, free("a"), free("b"));
+    const inertia = world.sample(0).observation.pieces[0]!.inertia;
+    if (translate) {
+      world.push(0, ["a"], makeImpulse(mass * speed, 0));
+      world.push(0, ["b"], makeImpulse(-mass * speed, 0));
+    }
+    if (rotate) {
+      const couple = (inertia * spin) / 0.024;
+      for (const key of ["a", "b"]) {
+        world.kick(0, key, point(0.25, 0.5), makeImpulse(0, -couple));
+        world.kick(0, key, point(0.75, 0.5), makeImpulse(0, couple));
+      }
+    }
+    return { inertia, observation: world.sample(9).observation };
+  }
+  // Neither translation across the 1 px vertical clearance nor in-place spin reaches the other sheet.
+  expect(launch(true, false).observation.contacts).toEqual([]);
+  expect(launch(false, true).observation.contacts).toEqual([]);
+
+  const { inertia, observation } = launch(true, true);
+  const { contacts, pieces, simulatedSeconds } = observation;
+  // Equal clockwise spin keeps both boxes parallel; they meet when rotated width projection reaches 48 mm.
+  let expectedTime = 0.003;
+  for (let i = 0; i < 6; i++) {
+    const theta = spin * expectedTime, dx = 0.054 - 2 * speed * expectedTime;
+    const f = dx * Math.cos(theta) + 0.019 * Math.sin(theta) - 0.048;
+    const df = -2 * speed * Math.cos(theta) + spin * (-dx * Math.sin(theta) + 0.019 * Math.cos(theta));
+    expectedTime -= f / df;
+  }
+  expect(contacts.length).toBeGreaterThan(0);
+  expect(contacts[0]!.time).toBeCloseTo(expectedTime, 4);
+  expect(contacts[0]!.duration).toBeGreaterThan(0);
+  expect(pieces[0]!.velocity[0]).toBeLessThan(0);
+  expect(pieces[1]!.velocity[0]).toBeGreaterThan(0);
+  expect(pieces[0]!.spin).toBeGreaterThan(spin);
+  expect(pieces[1]!.spin).toBeGreaterThan(spin);
+  expect(pieces.reduce((sum, p) => sum + p.mass * p.velocity[0], 0)).toBeCloseTo(0, 7);
+  expect(pieces.reduce((sum, p) => sum + p.mass * (p.velocity[1] - 9.81 * simulatedSeconds), 0)).toBeCloseTo(0, 6);
+  const initialEnergy = mass * speed ** 2 + inertia * spin ** 2;
+  const finalEnergy = pieces.reduce(
+    (sum, p) =>
+      sum + 0.5 * (p.inertia * p.spin ** 2 + p.mass * (p.velocity[0] ** 2 + (p.velocity[1] - 9.81 * simulatedSeconds) ** 2)),
+    0,
+  );
+  expect(finalEnergy / initialEnergy).toBeCloseTo(1, 1);
+  expect((work(contacts, "a") + work(contacts, "b")) / initialEnergy).toBeCloseTo(
+    (finalEnergy - initialEnergy) / initialEnergy,
+    2,
+  );
+});
+
+test("a spinning corner landing on a dyadic fraction of the tick still splits and dates the hit", () => {
+  const spin = 40;
+  const targetTime = 1 / 120 / 4;
+  const topY = 9 + Math.hypot(24, 9) * Math.sin(Math.atan2(9, 24) + spin * targetTime);
+  const world = mounted({ a: box(0, 0), b: box(0, topY) }, elastic, free("a"), free("b"));
+  const couple = (world.sample(0).observation.pieces[0]!.inertia * spin) / 0.024;
+  world.kick(0, "a", point(0.25, 0.5), makeImpulse(0, -couple));
+  world.kick(0, "a", point(0.75, 0.5), makeImpulse(0, couple));
+  const { contacts, pieces } = world.sample(9).observation;
+  expect(contacts.length).toBeGreaterThan(0);
+  expect(contacts[0]!.time).toBeCloseTo(targetTime, 4);
+  expect(pieces[1]!.spin).toBeGreaterThan(0);
+});
+
+test("a receding sheet reversed by a continuous drive dates its mid-tick strike", () => {
+  const accel = 80, v0 = -0.2, gap = 0.0005;
+  const world = mounted(
+    { a: box(0, 0), stop: box(48 + gap * 1000, 0) },
+    { friction: 0, restitution: 0 },
+    drive("a", { x: accel * mass, y: 0 }),
+  );
+  world.push(0, ["a"], makeImpulse(mass * v0, 0));
+  const { contacts, pieces } = world.sample(9).observation;
+  const expectedTime = (-v0 + Math.sqrt(v0 * v0 + 4 * (5 / 8) * accel * gap)) / (2 * (5 / 8) * accel);
+  expect(contacts.length).toBeGreaterThan(0);
+  expect(contacts[0]!.time).toBeCloseTo(expectedTime, 3);
+  expect(contacts[0]!.time).toBeLessThan(0.0075);
+  expect(pieces[0]!.centre[0]).toBeLessThanOrEqual(0.024 + gap + 1e-4);
+});
+
+test("a tilted sheet accelerating rotationally from rest under follow torque splits the tick at impact", () => {
+  const world = mounted({ a: box(0, 0) }, elastic, follow("a"));
+  const inertia = world.sample(0).observation.pieces[0]!.inertia;
+  const startCouple = (inertia * 70) / 0.024;
+  world.kick(0, "a", point(0.25, 0.5), makeImpulse(0, -startCouple));
+  world.kick(0, "a", point(0.75, 0.5), makeImpulse(0, startCouple));
+  world.configure(12, resolve([[hold("a"), solid("a", elastic)]]));
+  const tilted = world.sample(12, "explicit").observation.pieces[0]!;
+  expect(tilted.spin).toBe(0);
+  expect(tilted.velocity).toEqual([0, 0]);
+  expect(tilted.angle).toBeGreaterThan(0.55);
+  // Above atan2(9, 24), (+24, -9) px is the global rightmost corner and swings further right (+x) as angle unwinds.
+  const rightTipX = 24 + 24 * Math.cos(tilted.angle) + 9 * Math.sin(tilted.angle);
+  world.fit(12, fit({ a: box(0, 0), stop: box(rightTipX + 0.05, -10, 18, 40) }));
+  world.configure(12, resolve([[follow("a"), solid("a", elastic), solid("stop", elastic)]]));
+  const { contacts } = world.sample(12 + 1000 / 120, "explicit").observation;
+  expect(contacts.length).toBeGreaterThan(0);
+  expect(contacts[0]!.time).toBeGreaterThan(0.012);
+  expect(contacts[0]!.time).toBeLessThan(0.0195);
 });

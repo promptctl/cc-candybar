@@ -83,23 +83,32 @@ export class ContactPose {
     edges: Uint32Array;
   };
   private moving = false;
+
+  // [LAW:one-source-of-truth] Fixed rigid bodies cannot move inside solver.step,
+  // so witness() reads their invariant pose directly from Rapier on contact.
   capture(site: ContactSite<unknown>) {
     const { body, soft, collider } = site;
     if (soft) {
       const wasMoving = this.moving;
       this.moving = active(site);
-      if (!this.particles)
+      if (!this.particles) {
+        collider.translation(this.origin);
+        this.angle = collider.rotation();
         this.particles = {
           soft,
           position: soft.particlePositions(),
           velocity: soft.particleVelocities(),
           edges: soft.meshIndices(0),
         };
-      else if (this.moving || wasMoving) {
+      } else if (this.moving || wasMoving) {
+        collider.translation(this.origin);
+        this.angle = collider.rotation();
         this.particles.position = soft.particlePositions();
         this.particles.velocity = soft.particleVelocities();
       }
+      return;
     }
+    if (body.isFixed()) return;
     collider.translation(this.origin);
     this.angle = collider.rotation();
     body.worldCom(this.centre);
@@ -108,19 +117,23 @@ export class ContactPose {
   }
 
   witness<K>(
-    { key, interval, body }: ContactSite<K>,
+    { key, interval, body, collider }: ContactSite<K>,
     edge: number,
     local: Vector,
     jx: number,
     jy: number,
   ) {
-    const c = Math.cos(this.angle),
-      s = Math.sin(this.angle);
-    const x = this.origin.x + c * local.x - s * local.y;
-    const y = this.origin.y + s * local.x + c * local.y;
+    const fixed = !this.particles && body.isFixed();
+    const origin = fixed ? collider.translation() : this.origin;
+    const angle = fixed ? collider.rotation() : this.angle;
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    const x = origin.x + c * local.x - s * local.y;
+    const y = origin.y + s * local.x + c * local.y;
     // J·v at the mean point velocity includes rotational work. A pin
     // keeps its prescribed velocity until after this solve.
-    let vx: number, vy: number;
+    let vx = 0,
+      vy = 0;
     if (this.particles) {
       // The manifold names the boundary edge. Interpolate the two
       // particle velocities there, including deformation relative to the root.
@@ -143,7 +156,7 @@ export class ContactPose {
         B = soft.particleVelocity(b);
       vx = ((1 - u) * (v[2 * a]! + A.x) + u * (v[2 * b]! + B.x)) / 2;
       vy = ((1 - u) * (v[2 * a + 1]! + A.y) + u * (v[2 * b + 1]! + B.y)) / 2;
-    } else {
+    } else if (!fixed) {
       const v = body.linvel();
       const spin = (this.spin + body.angvel()) / 2;
       vx = (this.velocity.x + v.x) / 2 - spin * (y - this.centre.y);
@@ -181,7 +194,7 @@ export class Contacts<K> {
     sites: ReadonlyMap<number, ContactSite<K>>,
     time: number,
     duration: number,
-    hooks: PhysicsHooks,
+    hooks?: PhysicsHooks,
   ) {
     if (!sites.size) return this.solver.step();
     for (const site of sites.values()) site.start.capture(site);

@@ -2,15 +2,13 @@ import {
   ColliderDesc,
   CompoundFlags,
   ConvexPolygon,
-  ShapeType,
+  SolverFlags,
   type Collider,
-  type Compound,
   type PhysicsHooks,
   type RigidBody,
   type SoftBody,
   type Vector,
   type World,
-  SolverFlags,
 } from "@dimforge/rapier2d-compat";
 import {
   active as isSiteActive,
@@ -41,7 +39,6 @@ interface MovingSurface {
 
 interface Site<K> extends ContactSite<K> {
   readonly surface: MovingSurface;
-  readonly vertices: readonly Vector[] | undefined;
 }
 
 // [LAW:one-source-of-truth] Use the same non-overlapping faces as the
@@ -157,149 +154,287 @@ export function footprint(
   );
 }
 
-// [LAW:one-source-of-truth] Read compound sub-polygon vertices directly from
-// Rapier's collider shape so support() never stores a second copy on Rigid.
-function compoundVertices(collider: Collider): readonly Vector[] | undefined {
-  if (collider.shapeType() !== ShapeType.Compound) return undefined;
-  const { shapes } = collider.shape as Compound;
-  const vertices: Vector[] = [];
-  for (const part of shapes) {
-    const data = (part as ConvexPolygon).vertices;
-    for (let i = 0; i < data.length; i += 2)
-      vertices.push({ x: data[i]!, y: data[i + 1]! });
-  }
-  return vertices;
-}
-
-// [LAW:one-source-of-truth] A box's witness bounds its whole face.
-// A compound's witness only bounds one triangle. Project all vertices
-// onto the same normal in the collider's local frame.
-function support<K>(
-  { vertices, collider }: Site<K>,
-  n: Vector,
-  witness: Vector,
-) {
-  if (!vertices) return n.x * witness.x + n.y * witness.y;
-  const origin = collider.translation(),
-    angle = collider.rotation(),
-    c = Math.cos(angle),
-    s = Math.sin(angle);
-  const nx = n.x * c + n.y * s,
-    ny = n.y * c - n.x * s;
-  let extent = -Infinity;
-  for (const p of vertices) extent = Math.max(extent, nx * p.x + ny * p.y);
-  return n.x * origin.x + n.y * origin.y + extent;
-}
-
 // Known flight can date an impact even if the other body hangs from a
 // spring. Keep every body in that sweep. Rapier also solves joint loads
 // that arise during a step, including motion from rest. Only those pairs
 // need predictive impulses across a gap during a dated interval.
 const prediction = 0.02; // Rapier's normal contact horizon, 1.6 mm for an 80 mm control.
-const resolution = 5e-7; // f32 travel resolution for a metre-scale world
+const resolution = 2e-6; // Crossing tolerance past Parry's 1e-6 f32 nonlinear bisection stop.
+const zero: Vector = { x: 0, y: 0 };
 
-function flight<K>(site: Site<K>, gravity: number, seconds: number) {
-  const { body, surface } = site;
+function recordTouching(
+  touching: Map<number, Set<number>>,
+  i: number,
+  j: number,
+) {
+  const neighbors = touching.get(i) ?? new Set<number>();
+  neighbors.add(j);
+  touching.set(i, neighbors);
+}
+
+function rotate(x: number, y: number, angle: number): Vector {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return { x: c * x - s * y, y: s * x + c * y };
+}
+
+// [LAW:one-source-of-truth] Express the parent body's centre of mass in the
+// collider's local frame so NonlinearRigidMotion rotates around worldCom.
+function localCom(com: Vector, origin: Vector, angle: number): Vector {
+  return rotate(com.x - origin.x, com.y - origin.y, -angle);
+}
+
+function solveTravel(v0: number, accel: number, factor: number, gap: number) {
+  if (accel >= 0) {
+    if (v0 < 0)
+      return accel > 0
+        ? (-v0 + Math.sqrt(v0 * v0 + 4 * factor * accel * gap)) /
+            (2 * factor * accel)
+        : Infinity;
+    const denom = v0 + Math.sqrt(v0 * v0 + 4 * factor * accel * gap);
+    return denom > 0 ? (2 * gap) / denom : Infinity;
+  }
+  if (v0 <= 0) return Infinity;
+  const disc = v0 * v0 + 4 * factor * accel * gap;
+  return disc >= 0 ? (2 * gap) / (v0 + Math.sqrt(disc)) : Infinity;
+}
+
+function flight<K>(
+  site: Site<K>,
+  gravity: Vector,
+  factor: number,
+  seconds: number,
+) {
+  const { body, collider, surface } = site;
   const dynamic = body.isDynamic();
-  const moving = dynamic && !body.isSleeping();
+  const moving = isSiteActive(site);
   const constrained = dynamic && surface.held;
-  const v = body.linvel();
-  const force = moving ? body.userForce() : { x: 0, y: 0 };
-  const ax = moving ? force.x / body.mass() : 0;
-  const ay = moving ? force.y / body.mass() + gravity * body.gravityScale() : 0;
-  const spin = Math.abs(body.angvel()) * surface.radius;
-  const extra = moving
-    ? (Math.abs(body.userTorque()) * surface.radius) / body.principalInertia()
-    : 0;
-  const { x, y } = body.worldCom();
+  const com = body.worldCom();
+  const origin = collider.translation();
+  const angle = collider.rotation();
+  // [LAW:dataflow-not-control-flow] Always compute localCom from the collider's
+  // live pose so asymmetric and rotated resting bodies share one witness transform.
+  const local = localCom(com, origin, angle);
   const radius = surface.radius + resolution;
-  const rx = radius + seconds * (Math.abs(v.x) + seconds * Math.abs(ax));
-  const ry = radius + seconds * (Math.abs(v.y) + seconds * Math.abs(ay));
+  const v = moving ? body.linvel() : zero;
+  const w = moving ? body.angvel() : 0;
+  const force = moving && dynamic ? body.userForce() : zero;
+  const mass = moving && dynamic ? body.mass() : 1;
+  const gScale = moving && dynamic ? body.gravityScale() : 0;
+  const ax = moving && dynamic ? force.x / mass + gravity.x * gScale : 0;
+  const ay = moving && dynamic ? force.y / mass + gravity.y * gScale : 0;
+  const alpha =
+    moving && dynamic ? body.userTorque() / body.principalInertia() : 0;
+  const c = factor * seconds;
   return {
     site,
     dynamic,
+    moving,
     constrained,
     v,
+    w,
     ax,
     ay,
-    spin,
-    extra,
-    x,
-    y,
+    alpha,
+    angle,
+    local,
+    x: com.x,
+    y: com.y,
     radius,
-    rx,
-    ry,
+    rx: radius + seconds * (Math.abs(v.x) + c * Math.abs(ax)),
+    ry: radius + seconds * (Math.abs(v.y) + c * Math.abs(ay)),
   };
 }
 
 type Flight<K> = ReturnType<typeof flight<K>>;
 
+// [LAW:single-enforcer] Compute witness normal, rotated CoM lever arms, initial
+// normal velocity and tangential+linear normal acceleration in one place for
+// both Pass-1 acceleration refinement and final step-duration crossing.
+function witnessKinematics<K>(
+  a: Flight<K>,
+  b: Flight<K>,
+  hit: { witness1: Vector; witness2: Vector; normal1: Vector },
+  wa: number,
+  wb: number,
+  t: number,
+) {
+  const thetaA = a.angle + wa * t,
+    thetaB = b.angle + wb * t;
+  const n = rotate(hit.normal1.x, hit.normal1.y, thetaA);
+  const armA = rotate(
+    hit.witness1.x - a.local.x,
+    hit.witness1.y - a.local.y,
+    thetaA,
+  );
+  const armB = rotate(
+    hit.witness2.x - b.local.x,
+    hit.witness2.y - b.local.y,
+    thetaB,
+  );
+  const v0n =
+    (a.v.x - a.w * armA.y - (b.v.x - b.w * armB.y)) * n.x +
+    (a.v.y + a.w * armA.x - (b.v.y + b.w * armB.x)) * n.y;
+  const an =
+    (a.ax - a.alpha * armA.y - (b.ax - b.alpha * armB.y)) * n.x +
+    (a.ay + a.alpha * armA.x - (b.ay + b.alpha * armB.x)) * n.y;
+  return { n, armA, armB, v0n, an };
+}
+
+// [LAW:one-source-of-truth] Delegate linear, rotational and compound time-of-impact
+// geometry directly to Parry's NonlinearRigidMotion via castColliderNonlinear.
 function arrival<K>(
   a: Flight<K>,
   b: Flight<K>,
+  factor: number,
+  substeps: number,
   seconds: number,
   touching?: Map<number, Set<number>>,
 ) {
-  const dx = a.v.x - b.v.x,
-    dy = a.v.y - b.v.y;
-  const ax = a.ax - b.ax,
-    ay = a.ay - b.ay;
-  // Once a nearer encounter shortens the horizon, most of the original
-  // candidates cannot reach one another. Discard them before entering WASM.
+  const c = factor * seconds;
+  const dvx = a.v.x - b.v.x,
+    dvy = a.v.y - b.v.y;
+  const dax = a.ax - b.ax,
+    day = a.ay - b.ay;
   const extent = a.radius + b.radius;
   if (
     Math.abs(a.x - b.x) >
-      extent + seconds * (Math.abs(dx) + seconds * Math.abs(ax)) ||
-    Math.abs(a.y - b.y) >
-      extent + seconds * (Math.abs(dy) + seconds * Math.abs(ay))
+      extent + seconds * (Math.abs(dvx) + c * Math.abs(dax)) ||
+    Math.abs(a.y - b.y) > extent + seconds * (Math.abs(dvy) + c * Math.abs(day))
   )
     return seconds;
-  const turn = a.spin + b.spin,
-    extra = a.extra + b.extra;
-  const speed = Math.hypot(dx, dy) + turn;
-  const acceleration = Math.hypot(ax, ay) + extra;
-  const reach = seconds * (speed + acceleration * seconds);
-  if (!reach && !touching) return seconds;
-  const pair = a.site.collider.contactCollider(b.site.collider, reach);
-  if (!pair) return seconds;
-  const { distance, normal1: n } = pair;
-  if (distance <= 0) {
-    if (touching) {
-      const i = a.site.collider.handle,
-        j = b.site.collider.handle;
-      const neighbors = touching.get(i) ?? new Set<number>();
-      neighbors.add(j);
-      touching.set(i, neighbors);
+
+  // [LAW:single-enforcer] Classify initial unconstrained contact in one place
+  // so parallel, receding and multi-span pairs still compute impulses when
+  // constrained prediction is active.
+  const initialPair =
+    touching && Math.abs(a.x - b.x) <= extent && Math.abs(a.y - b.y) <= extent
+      ? a.site.collider.contactCollider(b.site.collider, resolution)
+      : undefined;
+  if (initialPair && initialPair.distance <= 0 && touching)
+    recordTouching(touching, a.site.collider.handle, b.site.collider.handle);
+  if (!a.moving && !b.moving) return seconds;
+
+  let va = { x: a.v.x + a.ax * c, y: a.v.y + a.ay * c },
+    wa = a.w + a.alpha * c;
+  let vb = { x: b.v.x + b.ax * c, y: b.v.y + b.ay * c },
+    wb = b.w + b.alpha * c;
+  let hit = a.site.collider.castColliderNonlinear(
+    a.local,
+    va,
+    wa,
+    b.site.collider,
+    b.local,
+    vb,
+    wb,
+    0,
+    seconds,
+    true,
+  );
+  if (!hit) return seconds;
+
+  if (hit.time_of_impact === 0) {
+    const pair =
+      initialPair !== undefined
+        ? initialPair
+        : a.site.collider.contactCollider(b.site.collider, resolution);
+    if (!pair) return seconds;
+    const { distance, normal1: n, point1, point2 } = pair;
+    if (distance <= 0) {
+      if (distance < -resolution) return seconds;
+      // A closing impact can launch another body within this same tick.
+      const vpa = a.site.body.velocityAtPoint(point1),
+        vpb = b.site.body.velocityAtPoint(point2);
+      const closing = (vpa.x - vpb.x) * n.x + (vpa.y - vpb.y) * n.y;
+      return closing > 0 ? Math.min(seconds, resolution / closing) : seconds;
     }
-    if (distance < -resolution || !reach) return seconds;
-    // A closing impact can launch another body within this same tick.
-    const va = a.site.body.velocityAtPoint(pair.point1),
-      vb = b.site.body.velocityAtPoint(pair.point2);
-    const closing = (va.x - vb.x) * n.x + (va.y - vb.y) * n.y;
-    return closing > 0 ? Math.min(seconds, resolution / closing) : seconds;
+    const vpa = a.site.body.velocityAtPoint(point1),
+      vpb = b.site.body.velocityAtPoint(point2);
+    const v0n = (vpa.x - vpb.x) * n.x + (vpa.y - vpb.y) * n.y;
+    const an =
+      (dax - a.alpha * (point1.y - a.y) + b.alpha * (point2.y - b.y)) * n.x +
+      (day + a.alpha * (point1.x - a.x) - b.alpha * (point2.x - b.x)) * n.y;
+    if (v0n * seconds + factor * an * seconds * seconds > 0) {
+      return Math.min(
+        seconds,
+        solveTravel(v0n, an, factor, distance + 0.5 * resolution),
+      );
+    }
+    if (wa === 0 && wb === 0) return seconds;
+    hit = a.site.collider.castColliderNonlinear(
+      a.local,
+      va,
+      wa,
+      b.site.collider,
+      b.local,
+      vb,
+      wb,
+      0,
+      seconds,
+      false,
+    );
+    if (!hit || hit.time_of_impact <= 0) return seconds;
   }
-  // A compound may have a second span approaching as the nearest recedes.
-  const separation =
-    a.site.vertices || b.site.vertices
-      ? -support(a.site, n, pair.point1) -
-        support(b.site, pair.normal2, pair.point2)
-      : distance;
-  const separated = separation > 0;
-  const v = separated ? Math.max(0, dx * n.x + dy * n.y) + turn : speed;
-  const g = separated ? Math.max(0, ax * n.x + ay * n.y) + extra : acceleration;
-  if (v === 0 && g === 0) return seconds;
-  const gap = Math.max(separated ? separation : distance, resolution);
-  // Solve v*t + g*t² = gap without cancellation for small g.
-  return Math.min(seconds, (2 * gap) / (v + Math.sqrt(v * v + 4 * g * gap)));
+
+  if (dax !== 0 || day !== 0 || a.alpha !== 0 || b.alpha !== 0) {
+    const t1 = hit.time_of_impact;
+    const k1 = witnessKinematics(a, b, hit, wa, wb, t1);
+    const meanVn =
+      (va.x - wa * k1.armA.y - (vb.x - wb * k1.armB.y)) * k1.n.x +
+      (va.y + wa * k1.armA.x - (vb.y + wb * k1.armB.x)) * k1.n.y;
+    const travelN = meanVn * t1;
+    const tEst =
+      travelN > 0 && k1.an !== 0
+        ? solveTravel(k1.v0n, k1.an, factor, travelN)
+        : t1;
+    const cr = factor * (tEst > 0 && tEst <= seconds ? tEst : t1);
+    va = { x: a.v.x + a.ax * cr, y: a.v.y + a.ay * cr };
+    wa = a.w + a.alpha * cr;
+    vb = { x: b.v.x + b.ax * cr, y: b.v.y + b.ay * cr };
+    wb = b.w + b.alpha * cr;
+    hit = a.site.collider.castColliderNonlinear(
+      a.local,
+      va,
+      wa,
+      b.site.collider,
+      b.local,
+      vb,
+      wb,
+      0,
+      seconds,
+      true,
+    );
+    if (!hit || hit.time_of_impact <= 0) return seconds;
+  }
+
+  const t = hit.time_of_impact;
+  const { n, armA, armB, v0n, an } = witnessKinematics(a, b, hit, wa, wb, t);
+  const remGap = Math.max(
+    0,
+    (b.x + vb.x * t + armB.x - (a.x + va.x * t + armA.x)) * n.x +
+      (b.y + vb.y * t + armB.y - (a.y + va.y * t + armA.y)) * n.y,
+  );
+  const closing = v0n + 2 * factor * an * t;
+  if (!(closing > 1e-9)) return seconds;
+  const rotLag =
+    (a.site.surface.radius * Math.abs(wa * t) ** 3 +
+      b.site.surface.radius * Math.abs(wb * t) ** 3) /
+    (3 * substeps * substeps);
+  return Math.min(seconds, t + (remGap + 0.5 * resolution + rotLag) / closing);
 }
 
 function encounter<K>(
   sites: ReadonlyMap<number, Site<K>>,
-  gravity: number,
+  solver: World,
   seconds: number,
 ) {
+  const gravity = solver.gravity;
+  const substeps = solver.numSolverIterations;
+  const factor = (substeps + 1) / (2 * substeps);
   const constrained = new Set<number>();
   const flights: Array<Flight<K>> = [];
+  let hasUnconstrainedDynamic = false;
+  let anyRigidMoving = false;
   let width = 0,
     height = 0;
   let left = Infinity,
@@ -313,8 +448,10 @@ function encounter<K>(
       constrained.add(site.collider.handle);
       continue;
     }
-    const f = flight(site, gravity, seconds);
+    const f = flight(site, gravity, factor, seconds);
     if (f.constrained) constrained.add(site.collider.handle);
+    else if (f.dynamic) hasUnconstrainedDynamic = true;
+    if (f.moving) anyRigidMoving = true;
     flights.push(f);
     width += f.rx;
     height += f.ry;
@@ -323,27 +460,33 @@ function encounter<K>(
     right = Math.max(right, f.x);
     bottom = Math.max(bottom, f.y);
   }
-  const touching = constrained.size
-    ? new Map<number, Set<number>>()
-    : undefined;
-  // Sweep along the axis with more room between swept bounds. This
-  // handles both strips and columns and avoids sorting along a fast throw.
-  const horizontal = (right - left) * height >= (bottom - top) * width;
-  const axis = horizontal ? "x" : "y",
-    radius = horizontal ? "rx" : "ry";
-  flights.sort((a, b) => a[axis] - a[radius] - (b[axis] - b[radius]));
+  const hasConstrained = constrained.size > 0;
+  const touching =
+    hasConstrained && hasUnconstrainedDynamic
+      ? new Map<number, Set<number>>()
+      : undefined;
   let limit = seconds;
-  for (const [i, a] of flights.entries()) {
-    for (let j = i + 1; j < flights.length; j++) {
-      const b = flights[j]!;
-      if (b[axis] - b[radius] > a[axis] + a[radius]) break;
-      if (!a.dynamic && !b.dynamic) continue;
-      limit = arrival(
-        a,
-        b,
-        limit,
-        a.constrained || b.constrained ? undefined : touching,
-      );
+  if (anyRigidMoving || touching) {
+    // Sweep along the axis with more room between swept bounds. This
+    // handles both strips and columns and avoids sorting along a fast throw.
+    const horizontal = (right - left) * height >= (bottom - top) * width;
+    const axis = horizontal ? "x" : "y",
+      radius = horizontal ? "rx" : "ry";
+    flights.sort((a, b) => a[axis] - a[radius] - (b[axis] - b[radius]));
+    for (const [i, a] of flights.entries()) {
+      for (let j = i + 1; j < flights.length; j++) {
+        const b = flights[j]!;
+        if (b[axis] - b[radius] > a[axis] + a[radius]) break;
+        if (!a.dynamic && !b.dynamic) continue;
+        limit = arrival(
+          a,
+          b,
+          factor,
+          substeps,
+          limit,
+          a.constrained || b.constrained ? undefined : touching,
+        );
+      }
     }
   }
   // Hooks run inside Rapier's mutable borrow. They can only read the
@@ -361,13 +504,8 @@ function encounter<K>(
         filterIntersectionPair: () => true,
       }
     : undefined;
-  return { limit, hooks };
+  return { limit, hasConstrained, hooks };
 }
-
-const allContacts: PhysicsHooks = {
-  filterContactPair: () => SolverFlags.COMPUTE_IMPULSE,
-  filterIntersectionPair: () => true,
-};
 
 export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
@@ -420,7 +558,6 @@ export class Solids<K> {
     const soft = "meshCollider" in target ? target : undefined;
     const collider =
       "meshCollider" in target ? target.meshCollider(0)! : target;
-    const vertices = soft ? undefined : compoundVertices(collider);
     const site: Site<K> = {
       start: new ContactPose(),
       key,
@@ -429,7 +566,6 @@ export class Solids<K> {
       collider,
       surface,
       soft,
-      vertices,
     };
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
@@ -489,6 +625,15 @@ export class Solids<K> {
     if (!pendingOverlaps.length) return;
     const added = pendingOverlaps.splice(0);
     if (sites.size < 2) return;
+    const sleeping = (s: Site<K>) =>
+      s.soft ? s.soft.isSleeping() : s.body.isDynamic() && s.body.isSleeping();
+    let anySleeping = false;
+    for (const s of sites.values())
+      if (sleeping(s)) {
+        anySleeping = true;
+        break;
+      }
+    if (!anySleeping) return;
     solver.propagateModifiedBodyPositionsToColliders();
     const box = (site: Site<K>) => {
       const { x, y } = site.soft
@@ -507,6 +652,7 @@ export class Solids<K> {
         const b = all[j]!;
         if (b.x - b.r > a.x + a.r) break;
         if (!targets.has(a.site) && !targets.has(b.site)) continue;
+        if (!sleeping(a.site) && !sleeping(b.site)) continue;
         if (Math.abs(a.y - b.y) > a.r + b.r) continue;
         const skin = a.skin + b.skin;
         const pair = a.site.collider.contactCollider(b.site.collider, skin);
@@ -520,15 +666,18 @@ export class Solids<K> {
 
   step(time: number, seconds: number, dateImpact: boolean) {
     const { sites, solver } = this;
+    if (sites.size > 1) solver.propagateModifiedBodyPositionsToColliders();
     let hooks: PhysicsHooks | undefined;
+    let usePrediction = !dateImpact;
     if (dateImpact && sites.size > 1) {
-      solver.propagateModifiedBodyPositionsToColliders();
-      const plan = encounter(sites, solver.gravity.y, seconds);
+      const plan = encounter(sites, solver, seconds);
       seconds = plan.limit;
       hooks = plan.hooks;
+      usePrediction = plan.hasConstrained;
     }
-    solver.integrationParameters.normalizedPredictionDistance =
-      hooks || !dateImpact ? prediction : 0;
+    solver.integrationParameters.normalizedPredictionDistance = usePrediction
+      ? prediction
+      : 0;
     // [LAW:one-source-of-truth] Rapier 0.21 keeps combined coefficients on
     // existing manifolds after either setter. Reassert the same local pose
     // to refresh them in place once a participant is awake.
@@ -548,7 +697,7 @@ export class Solids<K> {
       this.retuned.delete(site);
     }
     solver.timestep = seconds;
-    this.contacts.step(sites, time, seconds, hooks ?? allContacts);
+    this.contacts.step(sites, time, seconds, hooks);
     return seconds;
   }
 }
