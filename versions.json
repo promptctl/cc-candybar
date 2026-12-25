@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "d17154122d36c07d3e8b55f8c5e0120b0a8aaeff",
-      "timestamp": "2026-12-25T21:29:33.592Z",
+      "sha": "27b7734170a331112f14d086efe64524d1b42786",
+      "timestamp": "2026-12-25T21:38:05.029Z",
       "commits": [
         {
-          "sha": "d17154122d36c07d3e8b55f8c5e0120b0a8aaeff",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T14:27:22-07:00",
-          "message": "feat(motion): exchange heat across touching materials and environment (#1292)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "27b7734170a331112f14d086efe64524d1b42786",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-25T21:34:37Z",
+          "message": "chore(release): set `package.json` to 1.344.0\n\n## [1.344.0](https://github.com/promptctl/cc-candybar/compare/v1.343.0...v1.344.0) (2026-12-25)\n\n### Features\n\n* **motion:** exchange heat across touching materials and environment ([#1292](https://github.com/promptctl/cc-candybar/issues/1292)) ([d171541](https://github.com/promptctl/cc-candybar/commit/d17154122d36c07d3e8b55f8c5e0120b0a8aaeff))\n"
         }
       ]
     },
