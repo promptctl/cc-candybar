@@ -38,3 +38,11 @@ Two independent paths explained the result.
 [dimforge/rapier#1115](https://github.com/dimforge/rapier/pull/1115) separates the event fix from the `world.softContactImpulses(a, b)` binding. Check the installed release before using that method. The [Rust regression](https://github.com/dimforge/rapier/blob/8af797f87451c94c7a9b10cdfb21a0d7fa7f661b/crates/rapier2d/tests/soft_bodies.rs) isolates event selection. The [JS regression](https://github.com/dimforge/rapier/blob/8af797f87451c94c7a9b10cdfb21a0d7fa7f661b/bindings/typescript/rapier-compat/tests/World2d.test.ts) compares the sum of the normal impulses against `totalForceMagnitude() * dt` for the same pair and solve.
 
 Use the physics interval in seconds. A rendered frame can contain several solves. Neither the contact count nor an impulse supplies a physical contact area.
+
+## Using the temporary release
+
+[`packages/motion/package.json`](../../packages/motion/package.json) pins [`@promptctl/rapier2d-compat`](https://www.npmjs.com/package/@promptctl/rapier2d-compat) under the existing Rapier import using an npm alias. The [fork’s workflow](https://github.com/brandon-fryslie/rapier/actions/workflows/promptctl-rapier.yml) tests the ordinary 2D package as well as the deterministic builds. Keep release metadata and automation on the fork’s default branch so the upstream PR contains only the Rapier changes.
+
+For a new package, publish the tested tarball once before configuring trusted publishing. Rejecting the only staged version removed our placeholder. The registry later showed the placeholder again while the OIDC exchange still reported “package not found.” Verify the real version with a signed-out install and compare `npm view <package>@<version> dist.integrity` with the SHA-512 of the tested archive.
+
+To switch back, replace the alias with the official version and regenerate the lockfile. Verify that a deformable mesh hitting a rigid control emits force events in the ordinary 2D build and that the [elastic contact tests](../../test/unit/motion-elastic.test.ts) still report the load. Check the two-mesh impulse regression above before relying on the new binding.

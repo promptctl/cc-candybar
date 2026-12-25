@@ -339,7 +339,9 @@ Rapier solves a 2D grid of 32 triangular elements with corotational linear elast
 
 A `drive` supplies a total force in newtons across all particles. A whole-strip kick changes their common velocity by the requested impulse divided by total mass. An impulse at `point(u, v)` acts on the containing triangle, preserving both the impulse and its moment. Three.js picks the visible surface, including buttons with collision disabled. Rapier handles physical contact on the deforming boundary.
 
-For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration. Rapier 0.21 can resolve two deformable meshes against each other without exposing individual contact impulses in JavaScript. An empty contact list gives no pressure measurement for such a pair.
+For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration.
+
+For two deformable meshes, the [Rapier fork](https://github.com/dimforge/rapier/pull/1115) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair.
 
 ## Refit a strip and inspect it at a second scale
 
