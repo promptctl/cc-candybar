@@ -1,3 +1,9 @@
+## [1.343.0](https://github.com/promptctl/cc-candybar/compare/v1.342.0...v1.343.0) (2026-12-25)
+
+### Features
+
+* **motion:** expose sustained surface contacts and unify Rapier queries ([#1291](https://github.com/promptctl/cc-candybar/issues/1291)) ([4d33c50](https://github.com/promptctl/cc-candybar/commit/4d33c5028ecb56f8dd528c9de5fde4fefbd727b9))
+
 ## [1.342.0](https://github.com/promptctl/cc-candybar/compare/v1.341.3...v1.342.0) (2026-12-25)
 
 ### Features
