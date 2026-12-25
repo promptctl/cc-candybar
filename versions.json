@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1292",
-      "ref": "refs/pull/1292/merge",
-      "sha": "1fa13424188c3fdd430e3b6f78d7653471bd8ab1",
-      "timestamp": "2026-12-25T21:25:05.157Z",
-      "commits": [
-        {
-          "sha": "1fa13424188c3fdd430e3b6f78d7653471bd8ab1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T14:22:52-07:00",
-          "message": "Merge be924d9909c39b8cf0b22735ca991080aec4c328 into 0da9cd157d1c946a92d92ade0a2ec099eb93339d\n"
-        },
-        {
-          "sha": "be924d9909c39b8cf0b22735ca991080aec4c328",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-25T14:22:39-07:00",
-          "message": "feat(motion): exchange heat across touching materials and environment\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0da9cd157d1c946a92d92ade0a2ec099eb93339d",
-      "timestamp": "2026-12-25T19:09:20.299Z",
+      "sha": "d17154122d36c07d3e8b55f8c5e0120b0a8aaeff",
+      "timestamp": "2026-12-25T21:29:33.592Z",
       "commits": [
         {
-          "sha": "0da9cd157d1c946a92d92ade0a2ec099eb93339d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-25T19:06:10Z",
-          "message": "chore(release): set `package.json` to 1.343.0\n\n## [1.343.0](https://github.com/promptctl/cc-candybar/compare/v1.342.0...v1.343.0) (2026-12-25)\n\n### Features\n\n* **motion:** expose sustained surface contacts and unify Rapier queries ([#1291](https://github.com/promptctl/cc-candybar/issues/1291)) ([4d33c50](https://github.com/promptctl/cc-candybar/commit/4d33c5028ecb56f8dd528c9de5fde4fefbd727b9))\n"
+          "sha": "d17154122d36c07d3e8b55f8c5e0120b0a8aaeff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T14:27:22-07:00",
+          "message": "feat(motion): exchange heat across touching materials and environment (#1292)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
