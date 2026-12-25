@@ -1,3 +1,9 @@
+## [1.342.0](https://github.com/promptctl/cc-candybar/compare/v1.341.3...v1.342.0) (2026-12-25)
+
+### Features
+
+* **site:** repurpose Motion playground for @promptctl/motion ([#1288](https://github.com/promptctl/cc-candybar/issues/1288)) ([1b893fe](https://github.com/promptctl/cc-candybar/commit/1b893fe589c6a54a0496e66b1a9f4ae46a75fa08))
+
 ## [1.341.3](https://github.com/promptctl/cc-candybar/compare/v1.341.2...v1.341.3) (2026-12-25)
 
 ### Bug Fixes
