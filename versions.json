@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1294",
-      "ref": "refs/pull/1294/merge",
-      "sha": "6ce18e520cdf750d5294adc14a0ed1571d842d19",
-      "timestamp": "2026-12-26T05:49:20.251Z",
-      "commits": [
-        {
-          "sha": "6ce18e520cdf750d5294adc14a0ed1571d842d19",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T22:47:20-07:00",
-          "message": "Merge dbaf8224356ffb80ab4431d4db6ca3213003784e into 82c16fe8c206d35d6a1db917c650ad205fb49b57\n"
-        },
-        {
-          "sha": "dbaf8224356ffb80ab4431d4db6ca3213003784e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-25T22:47:07-07:00",
-          "message": "feat(motion): break loaded elastic supports into moving fragments\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "82c16fe8c206d35d6a1db917c650ad205fb49b57",
-      "timestamp": "2026-12-26T04:04:03.706Z",
+      "sha": "9df6a33da381c616943571468c0dc08872662c10",
+      "timestamp": "2026-12-26T05:53:17.689Z",
       "commits": [
         {
-          "sha": "82c16fe8c206d35d6a1db917c650ad205fb49b57",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-26T04:00:51Z",
-          "message": "chore(release): set `package.json` to 1.344.1\n\n## [1.344.1](https://github.com/promptctl/cc-candybar/compare/v1.344.0...v1.344.1) (2026-12-26)\n\n### Bug Fixes\n\n* **site:** pace Qwen WebGPU prefill for WebKit and show model context only ([#1293](https://github.com/promptctl/cc-candybar/issues/1293)) ([f87f4c0](https://github.com/promptctl/cc-candybar/commit/f87f4c070339182e70103709d48774dbf6c13c30))\n"
+          "sha": "9df6a33da381c616943571468c0dc08872662c10",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T22:51:38-07:00",
+          "message": "feat(motion): break loaded elastic supports into moving fragments (#1294)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
