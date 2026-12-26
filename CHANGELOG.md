@@ -1,3 +1,9 @@
+## [1.345.0](https://github.com/promptctl/cc-candybar/compare/v1.344.1...v1.345.0) (2026-12-26)
+
+### Features
+
+* **motion:** break loaded elastic supports into moving fragments ([#1294](https://github.com/promptctl/cc-candybar/issues/1294)) ([9df6a33](https://github.com/promptctl/cc-candybar/commit/9df6a33da381c616943571468c0dc08872662c10))
+
 ## [1.344.1](https://github.com/promptctl/cc-candybar/compare/v1.344.0...v1.344.1) (2026-12-26)
 
 ### Bug Fixes
