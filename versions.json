@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1297",
-      "ref": "refs/pull/1297/merge",
-      "sha": "859fd02622497510b50ed78c1fc9dbcf6d6785a0",
-      "timestamp": "2026-12-26T14:51:19.048Z",
-      "commits": [
-        {
-          "sha": "859fd02622497510b50ed78c1fc9dbcf6d6785a0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T14:49:18Z",
-          "message": "Merge 493a701619d8b81de060d632bf636dd3079b2103 into 4dfdf8ddabc629e576a3d639c7024a685d38817a\n"
-        },
-        {
-          "sha": "493a701619d8b81de060d632bf636dd3079b2103",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T07:49:07-07:00",
-          "message": "Use the same deformed cells for contact bounds and filled geometry\n"
-        },
-        {
-          "sha": "7644c26b5e956d5f60973b738b77b4a75393e387",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T07:43:50-07:00",
-          "message": "fix(motion): check dormant heat laws from either endpoint before settling\n"
-        },
-        {
-          "sha": "289aa0e8dcfdb60665f656235777bde265985e38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T07:29:23-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-native-queries\n"
-        },
-        {
-          "sha": "7e567fbfaf0074635cbd8a6e95b257798a0ca4c9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T01:02:11-07:00",
-          "message": "Use native Rapier queries and isolate contact, clamp and thermal work\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4dfdf8ddabc629e576a3d639c7024a685d38817a",
-      "timestamp": "2026-12-26T12:24:05.882Z",
+      "sha": "63f4ba2795da9b0c0176404153e2060d714e8147",
+      "timestamp": "2026-12-26T14:56:39.884Z",
       "commits": [
         {
-          "sha": "4dfdf8ddabc629e576a3d639c7024a685d38817a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-26T12:20:36Z",
-          "message": "chore(release): set `package.json` to 1.346.0\n\n## [1.346.0](https://github.com/promptctl/cc-candybar/compare/v1.345.1...v1.346.0) (2026-12-26)\n\n### Features\n\n* **panel:** generalize textPanel for config and plugin view actions ([#1298](https://github.com/promptctl/cc-candybar/issues/1298)) ([1d62336](https://github.com/promptctl/cc-candybar/commit/1d62336801daeed6b2cee6a331714a0505e165b2))\n"
+          "sha": "63f4ba2795da9b0c0176404153e2060d714e8147",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T07:54:35-07:00",
+          "message": "fix(motion): restore native Rapier queries and isolate thermal contact work (#1297)\n\nUse the binding-only Rapier release, cache filled contact queries per pose, localize clamp ownership, and advance independent thermal groups separately."
         }
       ]
     },
