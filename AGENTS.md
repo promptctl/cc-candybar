@@ -14,6 +14,8 @@
 
 ## Rapier
 
+**Do not open Rapier pull requests.** Keep changes in [our fork](https://github.com/brandon-fryslie/rapier), even when they only add bindings.
+
 When Rapier seems to lack a capability, follow [Investigating Rapier bindings](design-docs/motion/rapier-bindings.md) before implementing physics in Candybar. Trace the installed package through WebAssembly to Rust and fix the gap at the layer that owns it.
 
 <!-- BEGIN LIT INTEGRATION -->
