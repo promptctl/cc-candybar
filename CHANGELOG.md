@@ -1,3 +1,9 @@
+## [1.347.0](https://github.com/promptctl/cc-candybar/compare/v1.346.1...v1.347.0) (2026-12-26)
+
+### Features
+
+* **panel:** show triggering segment or candybar row above view panels ([#1299](https://github.com/promptctl/cc-candybar/issues/1299)) ([2c85be1](https://github.com/promptctl/cc-candybar/commit/2c85be1c37d8c6946ead83e1374caf4d185cb194))
+
 ## [1.346.1](https://github.com/promptctl/cc-candybar/compare/v1.346.0...v1.346.1) (2026-12-26)
 
 ### Bug Fixes
