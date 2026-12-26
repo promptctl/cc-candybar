@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { three, type Device } from "@promptctl/motion";
 import { frameGraph } from "../../packages/motion/example/frame-graph";
+import { intervalMs } from "../../packages/motion/example/frame-samples";
 import { PACKAGE_VERSION } from "../../src/version";
 import type { HostKind } from "./motion-hosts";
 import {
@@ -96,7 +97,11 @@ function BenchCard({
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage || !graphRef.current) return;
-    const refresh = () => setSnapshot(mounted.snapshot());
+    let nextReading = 0;
+    const refresh = () => {
+      setSnapshot(mounted.snapshot());
+      nextReading = 0;
+    };
     const mounted = scene.mountBench(kind, stage, device, refresh, onError);
     const graph = frameGraph(graphRef.current);
     refresh();
@@ -107,7 +112,13 @@ function BenchCard({
       if (view.state === "current") {
         setActivity(view.activity === "idle" ? "At rest" : "Moving");
         mounted.onFrame(view.frame);
-        refresh();
+        // Consume every sample. Rebuild the controls and text readings at
+        // graph cadence, plus the first frame after an action and at rest.
+        const now = performance.now();
+        if (view.activity === "idle" || now >= nextReading) {
+          setSnapshot(mounted.snapshot());
+          nextReading = view.activity === "idle" ? 0 : now + intervalMs;
+        }
       } else if (view.state === "failed" || view.state === "stale") {
         setActivity("Native controls");
         onError(view.error);
@@ -150,7 +161,9 @@ function BenchCard({
           ref={stageRef}
           role="region"
           aria-label={
-            isStrip ? "RichJS terminal motion stage" : "React controls motion stage"
+            isStrip
+              ? "RichJS terminal motion stage"
+              : "React controls motion stage"
           }
         />
         <div className="bench-tools">
@@ -342,9 +355,7 @@ function Playground({
               <label key={knob.id} htmlFor={knob.id}>
                 <span>
                   {knob.label}{" "}
-                  <output htmlFor={knob.id}>
-                    {knob.format(knob.read())}
-                  </output>
+                  <output htmlFor={knob.id}>{knob.format(knob.read())}</output>
                 </span>
                 <input
                   id={knob.id}
@@ -402,9 +413,7 @@ function Playground({
           />
         </div>
       ) : (
-        <p role="alert">
-          WebGL rendering could not start in this browser.
-        </p>
+        <p role="alert">WebGL rendering could not start in this browser.</p>
       )}
 
       <div className="scene-notes">

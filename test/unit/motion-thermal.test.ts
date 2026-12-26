@@ -3,7 +3,6 @@ import {
   signal,
   type Observation,
   type ThermalBody,
-  type ThermalParticipant,
 } from "../../packages/motion/src/contract";
 import {
   deposit,
@@ -12,23 +11,11 @@ import {
   replace,
   transfer,
 } from "../../packages/motion/src/edit";
-import {
-  thermalPair,
-  type ExchangeScope,
-  type Heat,
-  type Pair,
-  type Pairs,
-  type Surface,
-} from "../../packages/motion/src/exchange";
 import { applyEdit } from "../../packages/motion/src/operations";
 import { ready } from "../../packages/motion/src/ready";
 import {
-  conduction,
-  contacts,
   damper,
-  drive,
   environment,
-  exchange,
   follow,
   free,
   grab,
@@ -36,7 +23,6 @@ import {
   initial,
   material,
   population,
-  rail,
   RuleConflict,
   samples,
   solid,
@@ -76,31 +62,18 @@ function totalInternalEnergy<K extends string>(obs: Observation<K>): number {
 }
 
 function netBoundaryInflow<K extends string>(obs: Observation<K>): number {
-  let net = 0;
-  for (const t of obs.thermal.transfers) {
-    if (t.a.kind !== "boundary" && t.b.kind === "boundary") net += t.joules;
-    else if (t.a.kind === "boundary" && t.b.kind !== "boundary")
-      net -= t.joules;
-  }
-  return net;
+  const { transfers, environmentJoules, emittedJoules } = obs.thermal;
+  return transfers.reduce(
+    (net, transfer) => net + transfer.joules,
+    environmentJoules - emittedJoules,
+  );
 }
 
-function participantTag<K extends string>(p: ThermalParticipant<K>): string {
-  switch (p.kind) {
-    case "body":
-      return `body:${p.key}:${p.interval[0]}`;
-    case "sample":
-      return `sample:${p.population}:${p.index}`;
-    case "boundary":
-      return `boundary:${p.source}`;
-  }
-}
-
-describe("P08 · thermal capacity, contact conduction, cooling, radiation, and shared exchange ledger", () => {
-  test("unconnected cooling rates cannot change another sample's temperatures or commits", () => {
+describe("P08 · thermal capacity, ambient cooling, radiation and mechanical heating", () => {
+  test("a sample follows Newton's cooling law independently of faster populations", () => {
     const run = (other: number) => {
       const w = rig<"unused">();
-      const props = { mass: 1e-6, area: 1e-4, radius: 0.0005 };
+      const props = { mass: 1e-6, area: 1e-4 };
       const a = population(props),
         b = population(props);
       w.rules.use(
@@ -119,116 +92,73 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       return [9, 17, 26].map((ms) => {
         const obs = w.sample(ms);
         const batch = samples(obs, a);
-        const transfers = obs.thermal.transfers.filter((t) =>
-          [t.a, t.b].some(
-            (p) => p.kind === "sample" && p.population === batch.id,
-          ),
+        // The exposed area and heat capacity give a time constant of 1/48 s.
+        expect(batch.kelvin[0]).toBeCloseTo(
+          300 + 600 * Math.exp(-48 * obs.simulatedSeconds),
+          10,
         );
-        expect(transfers).toHaveLength(1);
-        return {
-          kelvin: [...batch.kelvin],
-          joules: transfers[0]!.joules,
-          commits: transfers[0]!.commits,
-        };
+        expect(obs.thermal.emittedJoules).toBe(0);
+        expect(obs.thermal.transfers).toHaveLength(0);
+        return [...batch.kelvin];
       });
     };
     expect(run(480)).toEqual(run(0));
   });
 
-  test("an elastic surface conducts to an enclosed sample but leaves a separated sample alone", () => {
-    const w = rig<"strip">();
-    const sparks = population({ mass: 1e-6, area: 1e-4, radius: 0.0005 });
+  test("a tiny radiating spark can shed all excess energy in one tick without overshooting", () => {
+    const w = rig<"unused">();
+    const spark = population({ mass: 1e-10, area: 1e-4 });
     w.rules.use(
-      free("strip"),
-      material("strip", {
-        density: 1,
-        cuts: [],
-        elastic: { depth: 0.005, modulus: 120000, drag: 28, maxStrain: 0.25 },
-      }),
-      solid("strip", contactFace),
-      thermal("strip", { kelvin: 300, specificHeat: 400, conductance: 0.001 }),
-      sparks,
-      thermal(sparks, { kelvin: 900, specificHeat: 100, conductance: 0.001 }),
+      environment({ kelvin: 300 }),
+      spark,
+      thermal(spark, { specificHeat: 100, kelvin: 1200, emissivity: 0.9 }),
     );
-    w.fit({ strip: box(0, 0, 40, 20) });
-    w.solver.deposit(0, sparks, [{ at: [0.02, 0.01] }, { at: [0.02, 0.025] }], {
-      from: "torch",
-    });
-    w.sample(0);
-    const obs = w.sample(9);
-    const [inside, outside] = samples(obs, sparks).kelvin;
-    expect(inside).toBeLessThan(900);
-    expect(outside).toBe(900);
-    expect(bodyTemp(obs, "strip").kelvin).toBeGreaterThan(300);
-  });
-
-  test("neither endpoint snaps across the activation threshold of an idle exchange", () => {
-    const run = (reverse: boolean) => {
-      const w = rig<"a" | "b">();
-      w.rules.use(
-        environment({ kelvin: 300 }),
-        solid("a", contactFace),
-        solid("b", contactFace),
-        thermal("a", { kelvin: 300.00005, specificHeat: 400, convection: 20 }),
-        thermal("b", { kelvin: 300.00004, specificHeat: 400, convection: 20 }),
-        exchange(reverse ? contacts("b", "a") : contacts("a", "b"), (a, b) => ({
-          watts: Math.min(a.kelvin, b.kelvin) <= 300 ? (reverse ? -1 : 1) : 0,
-          wattsPerKelvin: 0,
-        })),
-      );
-      w.fit({ a: box(0, 0, 40, 20), b: box(40, 0, 40, 20) });
-      w.sample(0);
-      return w.sample(9).thermal.bodies.map((body) => body.kelvin);
-    };
-    const forward = run(false);
-    expect(run(true)).toEqual(forward);
-    expect(Math.min(...forward)).toBeGreaterThan(300);
-  });
-
-  test("a custom step cap applies only to its connected surfaces", () => {
-    const w = rig<"a" | "b" | "c" | "d">();
-    const base = contacts("a", "b");
-    const capped: Pairs<"a" | "b", Surface, Surface, Heat> = {
-      keys: base.keys,
-      sample(visit, scope) {
-        base.sample(
-          (pair) => visit({ ...pair, maxSeconds: () => 0.002 }),
-          scope,
-        );
-      },
-    };
-    w.rules.use(
-      ...(["a", "b", "c", "d"] as const).flatMap((key) => [
-        solid(key, contactFace),
-        thermal(key, {
-          specificHeat: 500,
-          kelvin: key === "a" || key === "c" ? 500 : 300,
-        }),
-      ]),
-      conduction(capped, 3),
-      conduction(contacts("c", "d"), 3),
+    w.solver.deposit(0, spark, [{ at: [0, 0] }], { from: "torch" });
+    const start = w.sample(0);
+    const end = w.sample(1000 / 120);
+    expect(samples(end, spark).kelvin).toEqual([300]);
+    expect(end.thermal.environmentJoules).toBe(0);
+    expect(end.thermal.emittedJoules).toBeCloseTo(
+      totalInternalEnergy(start) - totalInternalEnergy(end),
+      14,
     );
-    w.fit({
-      a: box(0, 0, 40, 20),
-      b: box(40, 0, 40, 20),
-      c: box(0, 80, 40, 20),
-      d: box(40, 80, 40, 20),
-    });
-    w.sample(0);
-    const obs = w.sample(9);
-    expect(obs.thermal.transfers.map((t) => t.commits).sort()).toEqual([1, 5]);
+    expect(w.solver.active).toBe(false);
   });
 
-  test("a real-size UI control row and a 360-sample batch evolve via conduction, convection, and radiation to equilibrium without overshoot", () => {
+  test("touching hot and cold solids retain their own temperatures after motion settles", () => {
+    const snapRig = rig<"mover" | "neighbor">();
+    snapRig.rules.use(
+      follow("mover"),
+      initial("mover", { offset: [-0.00003, 0] }),
+      solid("mover", contactFace),
+      solid("neighbor", contactFace),
+      thermal("mover", { specificHeat: 200, kelvin: 300 }),
+      thermal("neighbor", { specificHeat: 200, kelvin: 600 }),
+    );
+    snapRig.fit({
+      mover: box(0, 0, 40, 20),
+      neighbor: box(40, 0, 40, 20),
+    });
+    const afterSnap = snapRig.sample(1000 / 120);
+    expect(afterSnap.touches).toHaveLength(1);
+    expect(snapRig.solver.moving).toBe(false);
+    expect(snapRig.solver.active).toBe(false);
+    const still = snapRig.sample(80);
+    expect(still.touches).toHaveLength(1);
+    expect(bodyTemp(still, "mover").kelvin).toBe(300);
+    expect(bodyTemp(still, "neighbor").kelvin).toBe(600);
+    expect(still.thermal.transfers).toHaveLength(0);
+  });
+
+  test("a row of controls and 360 sparks cool to ambient without overshoot and account for all lost energy", () => {
     const w = rig<"hot" | "mid" | "cold">();
-    const sparks = population({ mass: 8e-7, area: 1e-4, radius: 0.0005 });
+    const sparks = population({ mass: 8e-7, area: 1e-4 });
     w.rules.use(
       environment({ kelvin: 300 }),
       sparks,
       thermal(sparks, {
         specificHeat: 120,
         kelvin: 1100,
-        conductance: 0.05,
         convection: 140,
         emissivity: 0.85,
       }),
@@ -238,21 +168,18 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       thermal("hot", {
         specificHeat: 120,
         kelvin: 680,
-        conductance: 4.5,
         convection: 160,
         emissivity: 0.8,
       }),
       thermal("mid", {
         specificHeat: 120,
         kelvin: 340,
-        conductance: 4.5,
         convection: 160,
         emissivity: 0.8,
       }),
       thermal("cold", {
         specificHeat: 120,
         kelvin: 300,
-        conductance: 4.5,
         convection: 160,
         emissivity: 0.8,
       }),
@@ -284,15 +211,25 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     );
 
     const start = w.sample(0);
-    expect(samples(start, sparks).count).toBe(360);
+    const batch = samples(start, sparks);
+    expect(batch.count).toBe(360);
+    expect(start.thermal.transfers.filter((t) => t.source === "torch")).toEqual(
+      [
+        {
+          target: { kind: "population", population: batch.id },
+          source: "torch",
+          joules: batch.energy,
+        },
+      ],
+    );
     const startEnergy = totalInternalEnergy(start);
     let cumulativeEnv = 0;
     let cumulativeEmitted = 0;
     let cumulativeBoundary = 0;
-    let coldPeak = 300;
 
     for (let ms = 25; ms <= 4500 && w.solver.active; ms += 25) {
       const obs = w.sample(ms);
+      expect(obs.thermal.transfers).toHaveLength(0);
       cumulativeEnv += obs.thermal.environmentJoules;
       cumulativeEmitted += obs.thermal.emittedJoules;
       cumulativeBoundary += netBoundaryInflow(obs);
@@ -300,12 +237,11 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       const hotT = bodyTemp(obs, "hot").kelvin;
       const midT = bodyTemp(obs, "mid").kelvin;
       const coldT = bodyTemp(obs, "cold").kelvin;
-      coldPeak = Math.max(coldPeak, coldT);
 
       // Zero overshoot below ambient 300 K or above initial peak 1220 K.
       expect(hotT).toBeGreaterThanOrEqual(300 - 1e-12);
       expect(midT).toBeGreaterThanOrEqual(300 - 1e-12);
-      expect(coldT).toBeGreaterThanOrEqual(300 - 1e-12);
+      expect(coldT).toBe(300);
       for (const t of samples(obs, sparks).kelvin) {
         expect(t).toBeGreaterThanOrEqual(300 - 1e-12);
         expect(t).toBeLessThanOrEqual(1220 + 1e-12);
@@ -326,7 +262,6 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       cumulativeBoundary += netBoundaryInflow(finalObs);
     }
 
-    expect(coldPeak).toBeGreaterThan(304);
     expect(cumulativeEnv).toBeLessThan(0);
     expect(cumulativeEmitted).toBeGreaterThan(0);
     expect(w.solver.active).toBe(false);
@@ -344,304 +279,71 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     );
   });
 
-  test("contact conduction runs only during actual geometric touch—including zero motion, sleeping stacks, and soft-on-soft—and transfers zero across a gap even with predictive impulses", () => {
-    // 1. Touch at zero relative motion, separate, then repeat across a 0.5 mm gap.
-    const w = rig<"left" | "right">();
-    w.rules.use(
-      solid("left", contactFace),
-      solid("right", contactFace),
-      thermal("left", { specificHeat: 400, kelvin: 600, conductance: 4 }),
-      thermal("right", { specificHeat: 400, kelvin: 300, conductance: 4 }),
-    );
-    // Touching at x = 40 (zero relative velocity, both fixed).
-    w.fit({ left: box(0, 0, 40, 20), right: box(40, 0, 40, 20) });
-    expect(w.solver.moving).toBe(false);
-    expect(w.solver.active).toBe(true);
-
-    const touched = w.sample(50);
-    const tLeft1 = bodyTemp(touched, "left").kelvin;
-    const tRight1 = bodyTemp(touched, "right").kelvin;
-    expect(tLeft1).toBeLessThan(600);
-    expect(tRight1).toBeGreaterThan(300);
-    // Isolated pair conserves internal energy exactly.
-    expect(tLeft1 + tRight1).toBeCloseTo(900, 10);
-
-    // Separate by 0.5 mm (0.5 px): conduction must stop immediately.
-    w.fit({ left: box(0, 0, 40, 20), right: box(40.5, 0, 40, 20) });
-    expect(w.solver.active).toBe(false);
-    const separated = w.sample(200);
-    expect(bodyTemp(separated, "left").kelvin).toBe(tLeft1);
-    expect(bodyTemp(separated, "right").kelvin).toBe(tRight1);
-    expect(separated.thermal.transfers).toHaveLength(0);
-
-    // 2. Predictive impulse across a positive gap must NOT conduct heat.
-    const gapRig = rig<"guide" | "mover" | "wall">();
-    const end = (key: "guide" | "mover", u = 0.5) => ({
-      key,
-      at: point(u, 0.5),
-    });
-    gapRig.rules.use(
-      hold("guide"),
-      rail(end("guide"), end("mover"), { axis: "x" }),
-      drive("mover", { x: 0.015, y: 0 }),
-      hold("wall"),
-      solid("mover", { friction: 0, restitution: 0 }),
-      solid("wall", { friction: 0, restitution: 0 }),
-      conduction(contacts("mover", "wall"), 8),
-      thermal("mover", { specificHeat: 400, kelvin: 700 }),
-      thermal("wall", { specificHeat: 400, kelvin: 300 }),
-    );
-    // Place mover 1.2 mm (within Rapier's 1.6 mm predictive horizon) from wall.
-    gapRig.fit({
-      guide: box(0, 0, 48, 18),
-      mover: box(0, 0, 48, 18),
-      wall: box(49.2, 0, 48, 18),
-    });
-    gapRig.solver.push(0, ["mover"], impulse(0.048 * 0.018 * 0.04, 0));
-    const step1 = gapRig.sample(1000 / 120);
-    const hasPredictiveImpulse =
-      step1.contacts.length > 0 &&
-      step1.contacts.every((c) => c.separation > 0);
-    expect(hasPredictiveImpulse).toBe(true);
-    expect(step1.touches).toHaveLength(0);
-    // Even though Rapier solved a predictive contact impulse across the gap,
-    // zero conductive transfer may occur while separation > resolution.
-    expect(
-      step1.thermal.transfers.filter(
-        (t) => t.a.kind === "body" && t.b.kind === "body",
-      ),
-    ).toHaveLength(0);
-    expect(bodyTemp(step1, "wall").kelvin).toBe(300);
-
-    // 3. Two touching deformable SoftBody strips conduct heat even when Rapier 0.21
-    // reports zero contact witnesses between two deformable meshes.
-    const softRig = rig<"pinA" | "stripA" | "pinB" | "stripB">();
-    const rubber = { depth: 0.005, modulus: 180000, drag: 24, maxStrain: 0.2 };
-    const sEnd = (key: "pinA" | "stripA" | "pinB" | "stripB", u = 0.5) => ({
-      key,
-      at: point(u, 0.5),
-    });
-    softRig.rules.use(
-      hold("pinA"),
-      hold("pinB"),
-      material("stripA", { density: 1, cuts: [], elastic: rubber }),
-      material("stripB", { density: 1, cuts: [], elastic: rubber }),
-      weld(sEnd("pinA"), sEnd("stripA", 0)),
-      weld(sEnd("pinB"), sEnd("stripB", 0)),
-      solid("stripA", contactFace),
-      solid("stripB", contactFace),
-      thermal("stripA", { specificHeat: 500, kelvin: 650, conductance: 3 }),
-      thermal("stripB", { specificHeat: 500, kelvin: 300, conductance: 3 }),
-    );
-    softRig.fit({
-      pinA: box(0, 0, 12, 16),
-      stripA: box(12, 0, 64, 16),
-      pinB: box(0, 15, 12, 16),
-      stripB: box(12, 15, 64, 16),
-    });
-    const softObs = softRig.sample(80);
-    expect(
-      softObs.touches.some(
-        (t) => [t.a.key, t.b.key].sort().join(":") === "stripA:stripB",
-      ),
-    ).toBe(true);
-    expect(bodyTemp(softObs, "stripB").kelvin).toBeGreaterThan(305);
-    expect(bodyTemp(softObs, "stripA").kelvin).toBeLessThan(645);
-  });
-
-  test("two hot surfaces coupled to one cooler sample resolve together without order drift or overshoot and respond independently to mass vs exposed area", () => {
-    function runTrial(options: {
-      mass: number;
-      area: number;
-      reverseOrder?: boolean;
-      durationMs: number;
-    }) {
-      const w = rig<"hotA" | "hotB">();
-      const probe = population({
-        mass: options.mass,
-        area: options.area,
-        radius: 0.001,
-      });
-      const baseRules = [
+  test("sample mass controls thermal inertia and exposed area controls heat loss", () => {
+    const run = (mass: number, area: number) => {
+      const w = rig<"unused">();
+      const probe = population({ mass, area });
+      w.rules.use(
         environment({ kelvin: 300 }),
         probe,
         thermal(probe, {
           specificHeat: 500,
-          kelvin: 300,
-          conductance: 1.6,
+          kelvin: 820,
           convection: 60,
           emissivity: 0.9,
         }),
-        solid("hotA", contactFace),
-        solid("hotB", contactFace),
-      ];
-      const hotRules = options.reverseOrder
-        ? [
-            thermal("hotB", {
-              specificHeat: 1000,
-              kelvin: 620,
-              conductance: 2.4,
-            }),
-            thermal("hotA", {
-              specificHeat: 1000,
-              kelvin: 820,
-              conductance: 2.4,
-            }),
-          ]
-        : [
-            thermal("hotA", {
-              specificHeat: 1000,
-              kelvin: 820,
-              conductance: 2.4,
-            }),
-            thermal("hotB", {
-              specificHeat: 1000,
-              kelvin: 620,
-              conductance: 2.4,
-            }),
-          ];
-      w.rules.use(...baseRules, ...hotRules);
-      // Separate hotA and hotB by 1 mm so only the 1 mm-radius sample bridges both.
-      w.fit(
-        options.reverseOrder
-          ? { hotB: box(40.5, 0, 40, 20), hotA: box(0, 0, 39.5, 20) }
-          : { hotA: box(0, 0, 39.5, 20), hotB: box(40.5, 0, 40, 20) },
       );
-      applyEdit(
-        w.solver,
-        w.rules.current(),
-        0,
-        edit([deposit(probe, [{ at: [0.04, 0.01], kelvin: 300 }])]),
-        () => {
-          throw new Error("Unexpected reading");
-        },
-      );
-      const t0 = w.sample(0);
-      const e0 = totalInternalEnergy(t0);
-      const end = w.sample(options.durationMs);
-      expect(totalInternalEnergy(end) - e0).toBeCloseTo(
-        netBoundaryInflow(end),
-        10,
-      );
-      const sampleKelvin = samples(end, probe).kelvin[0]!;
-      expect(sampleKelvin).toBeGreaterThan(300);
-      expect(sampleKelvin).toBeLessThanOrEqual(820);
-      return { end, sampleKelvin };
-    }
+      w.solver.deposit(0, probe, [{ at: [0, 0] }], { from: "torch" });
+      const start = w.sample(0);
+      const end = w.sample(25);
+      const kelvin = samples(end, probe).kelvin[0]!;
+      expect(kelvin).toBeGreaterThan(300);
+      expect(kelvin).toBeLessThan(820);
+      const { environmentJoules, emittedJoules } = end.thermal;
+      const change = totalInternalEnergy(end) - totalInternalEnergy(start);
+      expect(change).toBeCloseTo(netBoundaryInflow(end), 10);
+      expect(change).toBeCloseTo(environmentJoules - emittedJoules, 10);
+      return { kelvin, environmentJoules, emittedJoules };
+    };
 
-    // 1. Order invariance: permuting installation and fit order yields identical kelvin.
-    const forward = runTrial({
-      mass: 2e-6,
-      area: 2e-4,
-      reverseOrder: false,
-      durationMs: 25,
-    });
-    const reversed = runTrial({
-      mass: 2e-6,
-      area: 2e-4,
-      reverseOrder: true,
-      durationMs: 25,
-    });
-    expect(reversed.sampleKelvin).toBeCloseTo(forward.sampleKelvin, 12);
+    const light = run(2e-6, 2e-4);
+    const heavy = run(2e-4, 2e-4);
+    const compact = run(2e-6, 5e-5);
+    expect(heavy.kelvin).toBeGreaterThan(light.kelvin + 100);
+    expect(compact.kelvin).toBeGreaterThan(light.kelvin + 20);
+    expect(light.emittedJoules).toBeGreaterThan(compact.emittedJoules);
+    expect(light.environmentJoules).toBeLessThan(compact.environmentJoules);
+  });
 
-    // 2. Varying mass alone (at fixed exposed area) changes thermal inertia dT/dt.
-    const lightEarly = runTrial({ mass: 2e-6, area: 2e-4, durationMs: 10 });
-    const heavyEarly = runTrial({ mass: 2e-4, area: 2e-4, durationMs: 10 });
-    expect(lightEarly.sampleKelvin).toBeGreaterThan(
-      heavyEarly.sampleKelvin + 100,
+  test("a colder surface gains energy from both ambient convection and radiation", () => {
+    const w = rig<"plate">();
+    w.rules.use(
+      environment({ kelvin: 300 }),
+      thermal("plate", {
+        specificHeat: 200,
+        kelvin: 250,
+        convection: 80,
+        emissivity: 0.7,
+      }),
     );
-
-    // 3. Varying exposed area alone (at fixed mass) changes convective & radiative loss.
-    const compactQuasi = runTrial({ mass: 2e-6, area: 5e-5, durationMs: 60 });
-    const finnedQuasi = runTrial({ mass: 2e-6, area: 2e-3, durationMs: 60 });
-    expect(finnedQuasi.sampleKelvin).toBeLessThan(
-      compactQuasi.sampleKelvin - 20,
-    );
-    expect(finnedQuasi.end.thermal.emittedJoules).toBeGreaterThan(0);
-    expect(finnedQuasi.end.thermal.environmentJoules).toBeLessThan(
-      compactQuasi.end.thermal.environmentJoules,
+    w.fit({ plate: box(0, 0, 80, 20) });
+    const before = w.sample(0);
+    const after = w.sample(100);
+    const { environmentJoules, emittedJoules } = after.thermal;
+    expect(bodyTemp(after, "plate").kelvin).toBeGreaterThan(250);
+    expect(bodyTemp(after, "plate").kelvin).toBeLessThan(300);
+    expect(environmentJoules).toBeGreaterThan(0);
+    expect(emittedJoules).toBeLessThan(0);
+    expect(
+      totalInternalEnergy(after) - totalInternalEnergy(before),
+    ).toBeCloseTo(environmentJoules - emittedJoules, 10);
+    expect(netBoundaryInflow(after)).toBeCloseTo(
+      environmentJoules - emittedJoules,
+      10,
     );
   });
 
-  test("exchange ledger commits each accepted sub-step once without trial commits and converts mechanical dissipation from contact, deformation, damping, and mixing exactly once", () => {
-    // 1. Spy Pair under multi-load rate limiting: law runs once per accepted step,
-    // commit runs once per accepted step, and recorded commits match spy count.
-    const w = rig<"a" | "b">();
-    let lawEvaluations = 0;
-    let commitCalls = 0;
-    const baseContacts = contacts("a", "b");
-    const spiedPairs: Pairs<"a" | "b", Surface, Surface, Heat> = {
-      keys: baseContacts.keys,
-      sample(visit, scope) {
-        baseContacts.sample((pair) => {
-          const spied: Pair<Surface, Surface, Heat> = {
-            ...pair,
-            maxSeconds: () => 0.002, // Forces 5 sub-steps across one 8.333 ms tick.
-            commit(ledger, rate, seconds) {
-              commitCalls++;
-              pair.commit(ledger, rate, seconds);
-            },
-          };
-          visit(spied);
-        }, scope);
-      },
-    };
-    w.rules.use(
-      solid("a", contactFace),
-      solid("b", contactFace),
-      thermal("a", { specificHeat: 500, kelvin: 500 }),
-      thermal("b", { specificHeat: 500, kelvin: 300 }),
-      exchange(spiedPairs, (a, b) => {
-        lawEvaluations++;
-        return { watts: 3 * (b.kelvin - a.kelvin), wattsPerKelvin: 3 };
-      }),
-    );
-    w.fit({ a: box(0, 0, 40, 20), b: box(40, 0, 40, 20) });
-    w.sample(0);
-    lawEvaluations = 0;
-    commitCalls = 0;
-    const oneTick = w.sample(1000 / 120);
-    expect(commitCalls).toBe(5);
-    expect(lawEvaluations).toBe(commitCalls);
-    expect(oneTick.thermal.transfers).toHaveLength(1);
-    expect(oneTick.thermal.transfers[0]!.commits).toBe(commitCalls);
-
-    // Custom thermalPair over arbitrary domain payloads works cleanly and
-    // rejects divergent commit arguments.
-    let capturedPair:
-      | Pair<{ temp: number }, { temp: number }, Heat>
-      | undefined;
-    const customPairs: Pairs<
-      "a" | "b",
-      { temp: number },
-      { temp: number },
-      Heat
-    > = {
-      keys: ["a", "b"],
-      sample(visit, scope) {
-        baseContacts.sample((pair) => {
-          const custom = thermalPair(
-            pair.a.endpoint,
-            { temp: pair.a.kelvin },
-            pair.b.endpoint,
-            { temp: pair.b.kelvin },
-          );
-          capturedPair = custom;
-          visit(custom);
-        }, scope);
-      },
-    };
-    const removeCustom = w.rules.use(
-      exchange(customPairs, (a, b) => ({
-        watts: 0.5 * (b.temp - a.temp),
-        wattsPerKelvin: 0.5,
-      })),
-    );
-    w.sample(2000 / 120);
-    expect(capturedPair).toBeDefined();
-    removeCustom();
-
-    // 2. Inelastic contact impact converts mechanical loss into thermal energy once.
+  test("an inelastic impact converts mechanical loss into thermal energy exactly once", () => {
     const drop = rig<"hammer" | "anvil">();
     drop.rules.use(
       free("hammer"),
@@ -671,14 +373,11 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       10,
     );
     expect(
-      afterImpact.thermal.transfers.some(
-        (t) =>
-          (t.a.kind === "boundary" && t.a.source === "contact") ||
-          (t.b.kind === "boundary" && t.b.source === "contact"),
-      ),
+      afterImpact.thermal.transfers.some((t) => t.source === "contact"),
     ).toBe(true);
+  });
 
-    // 3. Elastic strip drag, axial damper, and transfer mixing each convert once.
+  test("elastic drag, a damper and transfer mixing each convert mechanical loss once", () => {
     const damp = rig<"pin" | "strip" | "bob">();
     const anchor = (key: "pin" | "strip" | "bob", u = 0.5) => ({
       key,
@@ -743,7 +442,7 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     );
   });
 
-  test("a hot control continues cooling after rigid sleep, wakes sleeping neighbors through heat, and reaches equilibrium without overshoot", () => {
+  test("a hot control cools after rigid sleep and reheats without waking its neighbor", () => {
     const w = rig<"floor" | "block" | "neighbor">();
     w.rules.use(
       environment({ kelvin: 295 }),
@@ -757,14 +456,12 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       thermal("block", {
         specificHeat: 120,
         kelvin: 650,
-        conductance: 1.4,
         convection: 150,
         emissivity: 0.5,
       }),
       thermal("neighbor", {
         specificHeat: 120,
         kelvin: 295,
-        conductance: 1.4,
         convection: 150,
         emissivity: 0.5,
       }),
@@ -797,7 +494,9 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     const postSleep = w.sample(rigidSleepMs + 400);
     expect(w.solver.moving).toBe(false);
     expect(bodyTemp(postSleep, "block").kelvin).toBeLessThan(tempAtSleep - 15);
-    expect(bodyTemp(postSleep, "neighbor").kelvin).toBeGreaterThan(296);
+    expect(bodyTemp(postSleep, "neighbor").kelvin).toBeLessThanOrEqual(
+      bodyTemp(atRigidSleep!, "neighbor").kelvin,
+    );
 
     // Cool all the way to idle equilibrium.
     let settled = postSleep;
@@ -818,8 +517,7 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     expect(bodyTemp(settled, "block").kelvin).toBe(295);
     expect(bodyTemp(settled, "neighbor").kelvin).toBe(295);
 
-    // Now pulse heat into sleeping block: neighbor wakes thermally without mechanical bounce,
-    // warms above 295 K, and both settle back to 295 K.
+    // A pulse restarts cooling on the sleeping block alone.
     applyEdit(
       w.solver,
       w.rules.current(),
@@ -831,9 +529,11 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     );
     expect(w.solver.moving).toBe(false);
     expect(w.solver.active).toBe(true);
-    const warmedNeighbor = w.sample(26300);
+    const afterPulse = w.sample(26300);
     expect(w.solver.moving).toBe(false);
-    expect(bodyTemp(warmedNeighbor, "neighbor").kelvin).toBeGreaterThan(305);
+    expect(bodyTemp(afterPulse, "block").kelvin).toBeGreaterThan(295);
+    expect(bodyTemp(afterPulse, "block").kelvin).toBeLessThan(580);
+    expect(bodyTemp(afterPulse, "neighbor").kelvin).toBe(295);
   });
 
   test("varying display cadence preserves heat history, and snapshot/fork/replace rollback preserve thermal state and retired boundary exports", () => {
@@ -847,14 +547,12 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
         thermal("plate", {
           specificHeat: 480,
           kelvin: 760,
-          conductance: 3.2,
           convection: 28,
           emissivity: 0.75,
         }),
         thermal("sink", {
           specificHeat: 480,
           kelvin: 298,
-          conductance: 3.2,
           convection: 18,
           emissivity: 0.5,
         }),
@@ -863,8 +561,7 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       return { w, amb, install };
     }
 
-    // Compare 240 Hz, 60 Hz, and irregular jittered display cadences (all <= 100 ms display cap)
-    // reaching t = 1200 ms.
+    // Sample at 5 ms, 20 ms and irregular display intervals up to 100 ms.
     const a = buildCadenceWorld();
     let envA = 0,
       radA = 0;
@@ -930,18 +627,10 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     const afterRetire = a.w.sample(1500);
     expect(afterRetire.thermal.bodies.map((x) => x.key)).toEqual(["plate"]);
     const retiredExport = afterRetire.thermal.transfers.find(
-      (t) =>
-        (participantTag(t.a) === "body:sink:0" &&
-          participantTag(t.b) === "boundary:retired") ||
-        (participantTag(t.b) === "body:sink:0" &&
-          participantTag(t.a) === "boundary:retired"),
+      ({ target, source }) =>
+        target.kind === "body" && target.key === "sink" && source === "retired",
     );
-    expect(retiredExport).toBeDefined();
-    const signedOut =
-      retiredExport!.a.kind === "body"
-        ? -retiredExport!.joules
-        : retiredExport!.joules;
-    expect(signedOut).toBeCloseTo(sinkEnergyBeforeRetire, 10);
+    expect(retiredExport?.joules).toBeCloseTo(-sinkEnergyBeforeRetire, 10);
 
     // Withdrawing a thermal rule via replace() also exports remaining enthalpy cleanly.
     const plateEnergyBefore = bodyTemp(afterRetire, "plate").energy;
@@ -957,11 +646,7 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     const afterRuleRemoved = a.w.sample(1500);
     expect(afterRuleRemoved.thermal.bodies).toHaveLength(0);
     expect(
-      afterRuleRemoved.thermal.transfers.some(
-        (t) =>
-          (t.a.kind === "boundary" && t.a.source === "retired") ||
-          (t.b.kind === "boundary" && t.b.source === "retired"),
-      ),
+      afterRuleRemoved.thermal.transfers.some((t) => t.source === "retired"),
     ).toBe(true);
     expect(netBoundaryInflow(afterRuleRemoved)).toBeCloseTo(
       -plateEnergyBefore,
@@ -1014,8 +699,8 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     expect(plate1.energy).toBeCloseTo(plate0.energy, 9);
   });
 
-  test("slow-relaxation islands stay active to equilibrium, insulated BFS roots conserve energy on ambient snap, and uncoupled islands settle independently", () => {
-    // 1. tau = 100 s control at 300.009 K (|dT/dt| = 9e-5 K/s < 1e-4 K/s, |T - T_amb| = 9 mK > 0.1 mK)
+  test("slow cooling remains active until the surface reaches ambient", () => {
+    // tau = 100 s control at 300.009 K (|dT/dt| = 9e-5 K/s < 1e-4 K/s, |T - T_amb| = 9 mK > 0.1 mK)
     // must remain active rather than prematurely freezing above ambient.
     const slow100 = rig<"slow">();
     slow100.rules.use(
@@ -1048,49 +733,47 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     const settledSlow = slow10.sample(7500, "explicit");
     expect(slow10.solver.active).toBe(false);
     expect(bodyTemp(settledSlow, "slow").kelvin).toBe(300);
+  });
 
-    // 2. Insulated first-fitted body touching an ambient-coupled neighbor discharges
-    // 100% of its residual through the neighbor to ambient without energy loss.
-    const bfs = rig<"insulated" | "vented">();
-    bfs.rules.use(
+  test("settling near ambient conserves energy and leaves insulated neighbors unchanged", () => {
+    const w = rig<"insulated" | "vented">();
+    w.rules.use(
       environment({ kelvin: 300 }),
       solid("insulated", contactFace),
       solid("vented", contactFace),
       thermal("insulated", {
         specificHeat: 250,
         kelvin: 300.00008,
-        conductance: 5,
         convection: 0,
         emissivity: 0,
       }),
       thermal("vented", {
         specificHeat: 250,
         kelvin: 300.00004,
-        conductance: 5,
         convection: 150,
         emissivity: 0.8,
       }),
     );
-    bfs.fit({
+    w.fit({
       insulated: box(0, 0, 40, 20),
       vented: box(40, 0, 40, 20),
     });
-    const bfs0 = bfs.sample(0);
-    const e0 = totalInternalEnergy(bfs0);
-    const bfsEnd = bfs.sample(25);
-    expect(bfs.solver.active).toBe(false);
-    expect(bodyTemp(bfsEnd, "insulated").kelvin).toBe(300);
-    expect(bodyTemp(bfsEnd, "vented").kelvin).toBe(300);
-    expect(totalInternalEnergy(bfsEnd) - e0).toBeCloseTo(
-      netBoundaryInflow(bfsEnd),
+    const start = w.sample(0);
+    const e0 = totalInternalEnergy(start);
+    const end = w.sample(25);
+    expect(w.solver.active).toBe(false);
+    expect(bodyTemp(end, "insulated").kelvin).toBe(300.00008);
+    expect(bodyTemp(end, "vented").kelvin).toBe(300);
+    expect(totalInternalEnergy(end) - e0).toBeCloseTo(
+      netBoundaryInflow(end),
       12,
     );
     expect(
-      bfsEnd.thermal.environmentJoules - bfsEnd.thermal.emittedJoules,
-    ).toBeCloseTo(netBoundaryInflow(bfsEnd), 12);
+      end.thermal.environmentJoules - end.thermal.emittedJoules,
+    ).toBeCloseTo(netBoundaryInflow(end), 12);
+  });
 
-    // 3. Disconnected near-equilibrium pair settles independently on the first tick
-    // even while an unrelated torch cools rapidly elsewhere in the world.
+  test("near-ambient surfaces can settle independently while another control is cooling", () => {
     const multi = rig<"fastA" | "fastB" | "torch">();
     multi.rules.use(
       environment({ kelvin: 300 }),
@@ -1099,12 +782,12 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       thermal("fastA", {
         specificHeat: 200,
         kelvin: 300.00004,
-        conductance: 4,
+        convection: 100,
       }),
       thermal("fastB", {
         specificHeat: 200,
         kelvin: 299.99996,
-        conductance: 4,
+        convection: 100,
       }),
       thermal("torch", {
         specificHeat: 200,
@@ -1119,13 +802,13 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       torch: box(160, 0, 40, 20),
     });
     const tick1 = multi.sample(1000 / 120);
+    expect(bodyTemp(tick1, "torch").kelvin).toBeLessThan(900);
     expect(multi.solver.active).toBe(true);
     expect(bodyTemp(tick1, "fastA").kelvin).toBe(300);
     expect(bodyTemp(tick1, "fastB").kelvin).toBe(300);
   });
 
-  test("selection replacement, dynamic thermal() toggles, mid-tick snapshot restore, and expired retirement specificHeat updates preserve identity and First-Law balance", () => {
-    // 1. Selection replacement (fit.kind === "replace") retires old enthalpy and admits fresh kelvin.
+  test("selection replacement retires the previous control's internal energy", () => {
     const sel = rig<"badge">();
     sel.rules.use(thermal("badge", { specificHeat: 200, kelvin: 300 }));
     sel.fit({ badge: box(0, 0, 80, 20) });
@@ -1158,14 +841,14 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       newBadge.energy - oldEnergy,
       10,
     );
+  });
 
-    // 2. Dynamically adding thermal() to an already-solid touching control invalidates
-    // touch caching, wakes conduction, and balances admitted/retired enthalpy across toggles.
+  test("adding and removing a cooling rule accounts for admission and retirement", () => {
     const dyn = rig<"a" | "b">();
     dyn.rules.use(
       solid("a", contactFace),
       solid("b", contactFace),
-      thermal("a", { specificHeat: 400, kelvin: 600, conductance: 4 }),
+      thermal("a", { specificHeat: 400, kelvin: 600 }),
     );
     dyn.fit({ a: box(0, 0, 40, 20), b: box(40, 0, 40, 20) });
     const s0 = dyn.sample(0);
@@ -1174,13 +857,13 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     let cumulativeInflow = 0;
 
     const removeB = dyn.rules.use(
-      thermal("b", { specificHeat: 400, kelvin: 300, conductance: 4 }),
+      thermal("b", { specificHeat: 400, kelvin: 400, convection: 160 }),
     );
     expect(dyn.solver.active).toBe(true);
     const s1 = dyn.sample(50);
     cumulativeInflow += netBoundaryInflow(s1);
-    expect(bodyTemp(s1, "b").kelvin).toBeGreaterThan(310);
-    expect(bodyTemp(s1, "a").kelvin).toBeLessThan(590);
+    expect(bodyTemp(s1, "b").kelvin).toBeLessThan(400);
+    expect(bodyTemp(s1, "a").kelvin).toBe(600);
     expect(totalInternalEnergy(s1) - e0).toBeCloseTo(cumulativeInflow, 10);
 
     dyn.at(50);
@@ -1190,22 +873,22 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     expect(totalInternalEnergy(s2) - e0).toBeCloseTo(cumulativeInflow, 10);
 
     const removeB2 = dyn.rules.use(
-      thermal("b", { specificHeat: 400, kelvin: 350, conductance: 4 }),
+      thermal("b", { specificHeat: 400, kelvin: 350 }),
     );
     const s3 = dyn.sample(80);
     cumulativeInflow += netBoundaryInflow(s3);
     expect(totalInternalEnergy(s3) - e0).toBeCloseTo(cumulativeInflow, 10);
     dyn.at(80);
     removeB2();
+  });
 
-    // 3. Mid-tick capture/open with unsampled body <-> sample and boundary transfers
-    // preserves exact participant attribution across node ID and population reconstruction.
+  test("mid-tick capture restores pending body and sample energy transfers", () => {
     const mid = rig<"plate">();
-    const popA = population({ mass: 2e-6, area: 1e-4, radius: 0.001 });
-    const popB = population({ mass: 2e-6, area: 1e-4, radius: 0.001 });
+    const popA = population({ mass: 2e-6, area: 1e-4 });
+    const popB = population({ mass: 2e-6, area: 1e-4 });
     const dropPopA = mid.rules.use(
       popA,
-      thermal(popA, { specificHeat: 300, kelvin: 500, conductance: 1 }),
+      thermal(popA, { specificHeat: 300, kelvin: 500 }),
     );
     mid.rules.use(
       environment({ kelvin: 300 }),
@@ -1213,14 +896,12 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
       thermal(popB, {
         specificHeat: 300,
         kelvin: 800,
-        conductance: 1.5,
         convection: 120,
       }),
       solid("plate", contactFace),
       thermal("plate", {
         specificHeat: 300,
         kelvin: 320,
-        conductance: 2,
         convection: 80,
       }),
     );
@@ -1254,15 +935,15 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
 
     const live25 = mid.sample(25);
     const fork25 = forked.sample(25, "explicit").observation;
-    expect(fork25.thermal.bodies).toEqual(live25.thermal.bodies);
+    expect(fork25.thermal).toEqual(live25.thermal);
     expect(samples(fork25, popB)).toEqual(samples(live25, popB));
     expect(totalInternalEnergy(fork25) - midStartE).toBeCloseTo(
       netBoundaryInflow(fork25),
       10,
     );
+  });
 
-    // 4. Live specificHeat conflict reports the placement key, while redefining
-    // specificHeat after a retiring control's 180 ms deadline expires succeeds.
+  test("a specific heat conflict identifies the live control and expires with its retirement", () => {
     const ret = rig<"mob">();
     ret.rules.use(free("mob"));
     const oldTherm = ret.rules.use(
@@ -1289,268 +970,55 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     expect(ret.faults).toHaveLength(0);
   });
 
-  test("follow settle micro-snaps wake touch conduction, exchange guards reject dropped commits/disposed scopes/non-thermal populations, and zeroed conduction signals notify idle transition", () => {
-    // 1. follow() body starting 30 um from a hot neighbor snaps into touch via
-    // Rigid.settle() and immediately wakes thermal conduction.
-    const snapRig = rig<"mover" | "neighbor">();
-    snapRig.rules.use(
-      follow("mover"),
-      initial("mover", { offset: [-0.00003, 0] }),
-      solid("mover", contactFace),
-      solid("neighbor", contactFace),
-      thermal("mover", { specificHeat: 200, kelvin: 300, conductance: 5 }),
-      thermal("neighbor", { specificHeat: 200, kelvin: 600, conductance: 5 }),
-    );
-    snapRig.fit({
-      mover: box(0, 0, 40, 20),
-      neighbor: box(40, 0, 40, 20),
-    });
-    const afterSnap = snapRig.sample(1000 / 120);
-    expect(afterSnap.touches).toHaveLength(1);
-    expect(snapRig.solver.moving).toBe(false);
-    expect(snapRig.solver.active).toBe(true);
-    const warmed = snapRig.sample(80);
-    expect(bodyTemp(warmed, "mover").kelvin).toBeGreaterThan(310);
-
-    // 2. thermalPair rejects null/invalid inputs with MotionError and accepts
-    // custom payloads containing an "endpoint" field without misrouting.
-    expect(() =>
-      thermalPair(null as unknown as Surface, null as unknown as Surface),
-    ).toThrow(MotionError);
-
-    const payloadRig = rig<"a" | "b">();
-    const basePairs = contacts("a", "b");
-    let retainedScope: ExchangeScope | undefined;
-    const namedEndpointPairs: Pairs<
-      "a" | "b",
-      { endpoint: string; temp: number },
-      { endpoint: string; temp: number },
-      Heat
-    > = {
-      keys: ["a", "b"],
-      sample(visit, scope) {
-        retainedScope = scope;
-        basePairs.sample((p) => {
-          visit(
-            thermalPair(
-              p.a.endpoint,
-              { endpoint: "nozzle", temp: p.a.kelvin },
-              p.b.endpoint,
-              { endpoint: "sink", temp: p.b.kelvin },
-            ),
-          );
-        }, scope);
-      },
-    };
-    const nonThermalMarkers = population({ mass: 1e-6, area: 1e-4 });
-    const customInstall = payloadRig.rules.use(
-      nonThermalMarkers,
-      solid("a", contactFace),
-      solid("b", contactFace),
-      thermal("a", { specificHeat: 200, kelvin: 300.00004 }),
-      thermal("b", { specificHeat: 200, kelvin: 299.99996 }),
-      exchange(namedEndpointPairs, (a, b) => ({
-        watts: 4 * (b.temp - a.temp),
-        wattsPerKelvin: 4,
-      })),
-    );
-    payloadRig.fit({ a: box(0, 0, 40, 20), b: box(40, 0, 40, 20) });
-    applyEdit(
-      payloadRig.solver,
-      payloadRig.rules.current(),
-      0,
-      edit([
-        deposit(nonThermalMarkers, [{ at: [0.01, 0.01] }], { from: "seed" }),
-      ]),
-      () => {
-        throw new Error("Unexpected reading");
-      },
-    );
-
-    const payloadObs = payloadRig.sample(20);
-    // Custom payload without "kelvin" still settles cleanly to equilibrium!
-    expect(payloadRig.solver.active).toBe(false);
-    expect(bodyTemp(payloadObs, "a").kelvin).toBe(300);
-    expect(bodyTemp(payloadObs, "b").kelvin).toBe(300);
-    // Non-thermal population is omitted from thermal.populations and rejected by samples().
-    expect(payloadObs.thermal.populations).toHaveLength(0);
-    expect(() => samples(payloadObs, nonThermalMarkers)).toThrow(MotionError);
-
-    // 5-check early: Sampling contacts() on a disposed branch's ExchangeScope throws MotionError.
-    const branch = payloadRig.solver.capture(20).open(20);
-    branch.sample(20, "explicit");
-    const disposedBranchScope = retainedScope!;
-    expect(disposedBranchScope).toBeDefined();
-    branch.dispose();
-    expect(() => basePairs.sample(() => {}, disposedBranchScope)).toThrow(
-      MotionError,
-    );
-
-    // 3. Install reactive conduction(basePairs, liveCond), heat "a", and zero
-    // liveCond mid-tick at t = 25 ms: configure advances thermal state to 25 ms,
-    // transitions active -> false, and publishes true so presentation wakes to idle!
-    payloadRig.at(20);
-    customInstall();
-    const liveCond = signal(4);
-    const condInstall = payloadRig.rules.use(
-      solid("a", contactFace),
-      solid("b", contactFace),
-      thermal("a", { specificHeat: 200, kelvin: 300 }),
-      thermal("b", { specificHeat: 200, kelvin: 300 }),
-      conduction(basePairs, liveCond),
-    );
-    applyEdit(
-      payloadRig.solver,
-      payloadRig.rules.current(),
-      20,
-      edit([heat("a", { kelvin: 500, from: "pulse" })]),
-      () => {
-        throw new Error("Unexpected reading");
-      },
-    );
-    expect(payloadRig.solver.active).toBe(true);
-    payloadRig.changes.length = 0;
-    payloadRig.at(25);
-    liveCond.set(0);
-    expect(payloadRig.solver.active).toBe(false);
-    expect(payloadRig.changes).toEqual([true]);
-    const cooled5ms = payloadRig.sample(25);
-    expect(bodyTemp(cooled5ms, "a").kelvin).toBeLessThan(500);
-    expect(bodyTemp(cooled5ms, "b").kelvin).toBeGreaterThan(300);
-    condInstall();
-
-    // 4. Custom Pair.commit omitting ledger.heat throws MotionError loudly.
-    const droppedPairs: Pairs<"a" | "b", Surface, Surface, Heat> = {
-      keys: ["a", "b"],
-      sample(visit, scope) {
-        basePairs.sample((p) => {
-          visit({
-            ...p,
-            commit() {
-              // Intentionally omit ledger.heat(...)
-            },
-          });
-        }, scope);
-      },
-    };
-    payloadRig.rules.use(
-      solid("a", contactFace),
-      solid("b", contactFace),
-      thermal("a", { specificHeat: 200, kelvin: 500 }),
-      thermal("b", { specificHeat: 200, kelvin: 300 }),
-      exchange(droppedPairs, (a, b) => ({
-        watts: 2 * (b.kelvin - a.kelvin),
-        wattsPerKelvin: 2,
-      })),
-    );
-    expect(() => payloadRig.sample(35)).toThrow(MotionError);
+  test("nonthermal populations are absent from thermal samples", () => {
+    const w = rig<"unused">();
+    const markers = population({ mass: 1e-6, area: 1e-4 });
+    w.rules.use(markers);
+    w.solver.deposit(0, markers, [{ at: [0.01, 0.01] }], { from: "seed" });
+    const obs = w.sample(20);
+    expect(obs.thermal.populations).toHaveLength(0);
+    expect(() => samples(obs, markers)).toThrow(MotionError);
   });
 
-  test("conduction rules avoid spurious mid-tick splits, non-isothermal custom laws settle, stiff equilibrium contacts avoid zero-watt subdivision, external labels preserve convective/radiative totals, fork energy matches bit-for-bit, and cut heat withdrawal fails atomically", () => {
-    // 1. Unrelated non-physical rule edits (grab) mid-tick with conduction() installed
-    // do not split Rapier's 120 Hz step before the tick boundary.
-    const noSplit = rig<"a" | "b" | "ball">();
-    noSplit.rules.use(
-      solid("a", contactFace),
-      solid("b", contactFace),
+  test("disabling convection mid-tick credits cooling up to the edit and publishes idle", () => {
+    const w = rig<"plate">();
+    const convection = signal(160);
+    w.rules.use(
+      environment({ kelvin: 300 }),
+      thermal("plate", { specificHeat: 200, kelvin: 500, convection }),
+    );
+    w.fit({ plate: box(0, 0, 40, 20) });
+    const before = w.sample(0);
+    expect(w.solver.active).toBe(true);
+    w.changes.length = 0;
+    w.at(5);
+    convection.set(0);
+    expect(w.solver.active).toBe(false);
+    expect(w.changes).toEqual([true]);
+    const after = w.sample(5);
+    expect(bodyTemp(after, "plate").kelvin).toBeLessThan(500);
+    expect(
+      totalInternalEnergy(after) - totalInternalEnergy(before),
+    ).toBeCloseTo(after.thermal.environmentJoules, 10);
+    expect(w.sample(100).thermal.bodies).toEqual(after.thermal.bodies);
+  });
+
+  test("an unrelated grab rule keeps the thermal and mechanical step intact", () => {
+    const w = rig<"plate" | "ball">();
+    w.rules.use(
       free("ball"),
-      thermal("a", { specificHeat: 200, kelvin: 500 }),
-      thermal("b", { specificHeat: 200, kelvin: 300 }),
-      conduction(contacts("a", "b"), 3.2),
+      thermal("plate", { specificHeat: 200, kelvin: 500, convection: 160 }),
     );
-    noSplit.fit({
-      a: box(0, 0, 40, 20),
-      b: box(40, 0, 40, 20),
-      ball: box(100, 0, 20, 20),
-    });
-    noSplit.sample(0);
-    noSplit.at(4);
-    noSplit.rules.use(grab("ball"));
-    // Sub-tick non-physical rule change must NOT force beforeChange() at t = 4 ms!
-    const at4ms = noSplit.sample(4, "display");
-    expect(at4ms.simulatedSeconds).toBe(0);
+    w.fit({ plate: box(0, 0, 40, 20), ball: box(100, 0, 20, 20) });
+    w.sample(0);
+    w.at(4);
+    w.rules.use(grab("ball"));
+    const obs = w.sample(4, "display");
+    expect(obs.simulatedSeconds).toBe(0);
+    expect(bodyTemp(obs, "plate").kelvin).toBe(500);
+  });
 
-    // 2. Non-isothermal custom exchange laws (Peltier constant pump + convection and
-    // offset-temperature law) reach exact steady state and turn solver.active false.
-    const peltier = rig<"hotSide" | "coldSide">();
-    peltier.rules.use(
-      environment({ kelvin: 300 }),
-      solid("hotSide", contactFace),
-      solid("coldSide", contactFace),
-      thermal("hotSide", {
-        specificHeat: 100,
-        kelvin: 300,
-        convection: 1250, // G_conv = 1250 * 0.0008 = 1.0 W/K -> steady 305 K
-      }),
-      thermal("coldSide", {
-        specificHeat: 100,
-        kelvin: 300,
-        convection: 1250, // G_conv = 1.0 W/K -> steady 295 K
-      }),
-      exchange(contacts("hotSide", "coldSide"), () => ({
-        watts: 5,
-        wattsPerKelvin: 0,
-      })),
-    );
-    peltier.fit({
-      hotSide: box(0, 0, 40, 20),
-      coldSide: box(40, 0, 40, 20),
-    });
-    expect(peltier.solver.active).toBe(true);
-    const peltierEnd = peltier.sample(2500, "explicit");
-    expect(peltier.solver.active).toBe(false);
-    expect(bodyTemp(peltierEnd, "hotSide").kelvin).toBeCloseTo(305, 3);
-    expect(bodyTemp(peltierEnd, "coldSide").kelvin).toBeCloseTo(295, 3);
-
-    // 3. Stiff spot conductance (200 W/K) on a 1.5e-6 kg spark touching a moving control
-    // at uniform 300 K steps cleanly without zero-watt sub-step explosion even when an
-    // unrelated control in the same world is actively cooling!
-    const stiffEq = rig<"mover" | "cooler">();
-    const tinySparks = population({
-      mass: 1.5e-6,
-      area: 1.2e-4,
-      radius: 0.002,
-    });
-    stiffEq.rules.use(
-      environment({ kelvin: 300 }),
-      free("mover"),
-      solid("mover", contactFace),
-      tinySparks,
-      thermal(tinySparks, {
-        specificHeat: 140,
-        kelvin: 300,
-        conductance: 200,
-      }),
-      thermal("mover", {
-        specificHeat: 140,
-        kelvin: 300,
-        conductance: 200,
-      }),
-      thermal("cooler", {
-        specificHeat: 140,
-        kelvin: 301,
-        convection: 10,
-      }),
-    );
-    stiffEq.fit({
-      mover: box(0, 0, 40, 20),
-      cooler: box(120, 0, 40, 20),
-    });
-    applyEdit(
-      stiffEq.solver,
-      stiffEq.rules.current(),
-      0,
-      edit([deposit(tinySparks, [{ at: [0.02, 0.01], kelvin: 300 }])]),
-      () => {
-        throw new Error("Unexpected reading");
-      },
-    );
-    const stiffObs = stiffEq.sample(20);
-    expect(bodyTemp(stiffObs, "cooler").kelvin).toBeLessThan(301);
-    expect(bodyTemp(stiffObs, "mover").kelvin).toBe(300);
-
-    // 4. Caller-named `from: "environment"` / `from: "radiation"` reservoirs on
-    // heat/deposit/transfer do not pollute environmentJoules or emittedJoules.
+  test("external reservoir names do not affect convective or radiative totals", () => {
     const labels = rig<"plate">();
     labels.rules.use(thermal("plate", { specificHeat: 200, kelvin: 300 }));
     labels.fit({ plate: box(0, 0, 60, 24) });
@@ -1572,9 +1040,9 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     const labelObs = labels.sample(0);
     expect(labelObs.thermal.environmentJoules).toBe(0);
     expect(labelObs.thermal.emittedJoules).toBe(0);
+  });
 
-    // 5. 60 x 24 px control with specificHeat: 140 (capacity = 0.2016 J/K) preserves
-    // ThermalBody.energy bit-for-bit across capture().open() vs uninterrupted cooling.
+  test("a fork preserves internal energy bit for bit during cooling", () => {
     const ulp = rig<"bar">();
     ulp.rules.use(
       environment({ kelvin: 300 }),
@@ -1595,43 +1063,32 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     expect(clone.sample(90, "explicit").observation.thermal.bodies).toEqual(
       ulp.sample(90).thermal.bodies,
     );
+  });
 
-    // 6. Cut control (`cuts: [0.5]`) with unequal portion energies rejects excessive
-    // negative joules withdrawal atomically without mutating earlier portions.
-    const cutRig = rig<"split">();
+  test("a withdrawal that would deplete only the second half of a cut sheet fails atomically", () => {
+    // An impact on the left half gives the two portions different stored energies.
+    const cutRig = rig<"split" | "hammer">();
     cutRig.rules.use(
+      free("hammer"),
+      solid("hammer", contactFace),
+      hold("split"),
       material("split", { density: 1, cuts: [0.5] }),
       solid("split", contactFace),
-      thermal("split", { specificHeat: 100, kelvin: 300, conductance: 2 }),
+      thermal("split", { specificHeat: 100, kelvin: 300 }),
     );
-    cutRig.fit({ split: box(0, 0, 100, 20) });
-    // Warm ONLY the left portion [0, 0.5] via a hot sample touching x = 20 px.
-    const spot = population({ mass: 0.01, area: 1e-4, radius: 0.001 });
-    cutRig.rules.use(
-      spot,
-      thermal(spot, { specificHeat: 1000, kelvin: 900, conductance: 40 }),
-    );
-    applyEdit(
-      cutRig.solver,
-      cutRig.rules.current(),
-      0,
-      edit([deposit(spot, [{ at: [0.02, 0.01], kelvin: 900 }])]),
-      () => {
-        throw new Error("Unexpected reading");
-      },
-    );
+    cutRig.fit({ hammer: box(0, 0, 40, 20), split: box(0, 24, 100, 20) });
+    cutRig.solver.push(0, ["hammer"], impulse(0, 0.0012));
     const warmedCut = cutRig.sample(25);
     const leftPart = bodyTemp(warmedCut, "split", 0);
     const rightPart = bodyTemp(warmedCut, "split", 0.5);
-    expect(leftPart.kelvin).toBeGreaterThan(rightPart.kelvin + 80);
+    expect(leftPart.kelvin).toBeGreaterThan(rightPart.kelvin);
+    expect(rightPart.kelvin).toBe(300);
 
-    // Total withdrawal -(leftEnergy + rightEnergy) takes -(left+right)/2 from each
-    // equal-capacity half: portion 0 has +(left-right)/2 > 0 left, while portion 1
-    // hits -(left-right)/2 < 0 and throws without mutating portion 0!
+    // Equal capacity splits the withdrawal evenly. Only the left half can afford it.
     const overdraw = -(leftPart.energy + rightPart.energy);
     expect(() =>
       cutRig.solver.heat(25, "split", {
-        joules: overdraw as never,
+        joules: overdraw,
         from: "drain",
       }),
     ).toThrow(MotionError);

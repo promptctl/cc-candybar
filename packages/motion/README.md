@@ -115,7 +115,7 @@ Friction is nonnegative. Restitution is Rapier's coefficient from 0 to 1. Start 
 
 Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. `time` dates the start of the solve. `separation` is the signed gap between the witnesses in metres at that instant. A positive gap identifies an impulse applied in anticipation of contact. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
 
-Free flight can split a continuous interval at up to four impact times. Rapier resolves further contacts together for the rest of that interval. For grips and springs, the solver computes contact and joint loads together, including bodies pulled from rest. Its normal predictive range here is 1.6 mm. Fast movement can reach a surface before an impulse appears in the next solve. Use the solved impulse and interval for effects that react to contact.
+Rapier handles collision detection and resolves contact and joint loads together once per simulation interval. A tick can still split at an input change or when a moving pin arrives. The normal predictive range here is 1.6 mm. A fast body can reach a surface before Rapier reports an impulse in a later solve. Use the solved impulse and its interval for effects that react to contact. The exact instant of impact can fall between solves.
 
 ## Change the load on a moving control
 
@@ -345,33 +345,38 @@ For two deformable meshes, the [Rapier fork](https://github.com/brandon-fryslie/
 
 ## Cool a heated control
 
-Give touching controls thermal capacity and surface properties to exchange heat across geometric contact, cool convectively to the ambient environment, and emit Stefan-Boltzmann thermal radiation on the physical timeline.
+Show a heater cooling after a pulse. A nearby plate gives you an ambient reference. Each control and spark cools independently through convection and thermal radiation, even when their shapes touch.
 
 ```ts
 import {
-  conduction, contacts, environment, population, signal, solid, thermal, type Setup,
+  deposit, environment, heat, population, signal, thermal, type Population, type Setup, type World,
 } from "@promptctl/motion";
 
 export function heatRow(w: Setup<"heater" | "plate">) {
   const ambient = signal(300);
-  const conductance = signal(3.2);
-  const sparks = population({ mass: 1.5e-6, area: 1.2e-4, radius: 0.001 });
-  const surface = { friction: 0.3, restitution: 0 };
+  const sparks = population({ mass: 1.5e-6, area: 1.2e-4 });
+  const metal = { specificHeat: 140, convection: 160, emissivity: 0.75 };
   w.use(
     environment({ kelvin: ambient }),
     sparks,
-    thermal(sparks, { specificHeat: 140, kelvin: 900, conductance: 0.2, convection: 150, emissivity: 0.8 }),
-    solid("heater", surface),
-    solid("plate", surface),
-    thermal("heater", { specificHeat: 140, kelvin: 620, conductance: 1.8, convection: 160, emissivity: 0.75 }),
-    thermal("plate", { specificHeat: 140, kelvin: 300, conductance: 1.8, convection: 160, emissivity: 0.75 }),
-    conduction(contacts("heater", "plate"), conductance),
+    thermal(sparks, { specificHeat: 140, kelvin: 900, convection: 150, emissivity: 0.8 }),
+    thermal("heater", { ...metal, kelvin: 620 }),
+    thermal("plate", { ...metal, kelvin: 300 }),
   );
-  return { ambient, conductance, sparks };
+  return { ambient, sparks };
+}
+
+export function pulse(world: World<"heater" | "plate">, sparks: Population) {
+  world.commit(
+    heat("heater", { kelvin: 680 }),
+    deposit(sparks, [{ at: [0.04, 0.01], kelvin: 950 }]),
+  );
 }
 ```
 
-`specificHeat` is in J/(kg·K), temperatures are in kelvin (`> 0`), `conductance` is in W/K, `convection` is in W/(m²·K), and `emissivity` is in `[0, 1]`. Each portion’s heat capacity is `mass * specificHeat`, and its exposed area follows its physical material footprint. Inelastic contact impacts, elastic particle drag, damped joints, and `transfer` mixing convert dissipated mechanical energy into thermal energy once on equipped controls. Use `world.commit(heat("heater", { kelvin: 680 }))` or `{ joules: 0.4 }` to heat attached material, and `world.commit(deposit(sparks, [{ at: [0.04, 0.01], kelvin: 950 }]))` to add batched samples. Read `frame.thermal` and `samples(frame, sparks)` on completed observations. Cooling continues on the 120 Hz timeline after rigid bodies sleep, wakes touching neighbors thermally, and stops scheduling frames once coupled islands reach equilibrium without overshoot.
+`specificHeat` is in J/(kg·K), temperatures are in kelvin (`> 0`), `convection` is in W/(m²·K), and `emissivity` is in `[0, 1]`. Each portion’s heat capacity is `mass * specificHeat`, and its exposed area follows its physical material footprint. Use `heat("heater", { joules: 0.4 })` to add energy instead of setting a temperature.
+
+Read `frame.thermal.bodies` and `samples(frame, sparks)` on completed observations. Impacts, elastic particle drag, damped joints and `transfer` mixing can still heat the affected material through mechanical energy loss. Cooling continues after rigid bodies sleep and stops scheduling frames at equilibrium. `frame.thermal.transfers` records discrete energy changes by target and source. For net energy added since the last frame, sum those signed joules and add `environmentJoules - emittedJoules`.
 
 ## Break an overloaded support
 
@@ -379,7 +384,7 @@ Add `fracture: { strength, toughness }` alongside `elastic` on `material` so loc
 
 ```ts
 import {
-  conduction, contacts, environment, free, hold, material, point, signal, solid, thermal, weld, type Setup,
+  environment, free, hold, material, point, signal, solid, thermal, weld, type Setup,
 } from "@promptctl/motion";
 
 export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
@@ -398,13 +403,12 @@ export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
       elastic: { depth: 0.008, modulus: 45000, drag: 4, maxStrain: 0.16 },
       fracture: { strength, toughness },
     }),
-    thermal("beam", { specificHeat: 220, kelvin: 540, conductance: 0.6, convection: 120, emissivity: 0.75 }),
+    thermal("beam", { specificHeat: 220, kelvin: 540, convection: 120, emissivity: 0.75 }),
     weld(end("wall"), end("beam", 0)),
     hold("floor", { speed: 2.5 }),
     solid("floor", surface),
     material("floor", { density: 4, cuts: [] }),
-    thermal("floor", { specificHeat: 220, kelvin: 300, conductance: 0.6, convection: 120, emissivity: 0.7 }),
-    conduction(contacts("beam", "floor"), 0.8),
+    thermal("floor", { specificHeat: 220, kelvin: 300, convection: 120, emissivity: 0.7 }),
   );
   return { strength, toughness };
 }

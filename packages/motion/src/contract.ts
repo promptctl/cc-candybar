@@ -211,20 +211,13 @@ export interface Deformation<K> {
 
 export type ThermalParticipant<K> =
   | { readonly kind: "body"; readonly key: K; readonly interval: Vec }
-  | {
-      readonly kind: "sample";
-      readonly population: number;
-      readonly index: number;
-    }
-  | { readonly kind: "boundary"; readonly source: string };
+  | { readonly kind: "population"; readonly population: number };
 
 export interface ThermalTransfer<K> {
-  readonly a: ThermalParticipant<K>;
-  readonly b: ThermalParticipant<K>;
-  /** Signed joules flowing into `a` from `b` (`-joules` into `b`). */
+  readonly target: ThermalParticipant<K>;
+  readonly source: string;
+  /** Signed joules added to the target by the named source. */
   readonly joules: number;
-  /** Accepted sub-steps or edits that committed this pair since the previous sample. */
-  readonly commits: number;
 }
 
 export interface ThermalBody<K> {
@@ -261,6 +254,7 @@ export interface ThermalSummary<K> {
   readonly ambientKelvin: number;
   readonly bodies: ReadonlyArray<ThermalBody<K>>;
   readonly populations: readonly ThermalSampleBatch[];
+  /** Discrete changes since the last sample. Ambient cooling is summed separately below. */
   readonly transfers: ReadonlyArray<ThermalTransfer<K>>;
   /** Net signed joules entering material from convective environment exchange. */
   readonly environmentJoules: number;

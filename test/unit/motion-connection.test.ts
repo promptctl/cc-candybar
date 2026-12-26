@@ -491,8 +491,7 @@ test("refitting a fixed anchor wakes the body hanging from it", () => {
 });
 
 // [LAW:behavior-not-structure] A spring to a resting pin, with the grip's
-// own constants, is the same load as a grip. Contact prediction must date
-// the collision it drives into a wall the same way.
+// own constants, must produce the same response at the wall as a grip.
 test("a spring to a resting pin strikes a wall exactly as a grip does", () => {
   const job = box(0, 0, 48),
     wall = box(51, 0, 16),
@@ -616,10 +615,9 @@ test("a restored checkpoint continues both connections exactly", () => {
   );
 });
 
-// [LAW:behavior-not-structure] Contact prediction bounds how far a spring can
-// carry a face over the whole step, so the impact resolves inside the tick
-// it happens in: a real contact, a real impulse and motion that respects it.
-describe("a spring's load reaches a wall within one tick", () => {
+// [LAW:behavior-not-structure] Check solved loads and motion together.
+// A free throw across a wide gap can take another solve to register.
+describe("Rapier resolves contacts on spring-supported bodies", () => {
   type Part = "hook" | "tag" | "wall";
   const tick = 1000 / 120;
   const surface = { friction: 0, restitution: 0 };
@@ -751,7 +749,7 @@ describe("a spring's load reaches a wall within one tick", () => {
   });
 
   test.each(["grip", "spring"])(
-    "a free throw reaches a target held by a %s in the first tick",
+    "a free throw reaches a target held by a %s from beyond the predictive range",
     (support) => {
       const world = new Dynamics<string>();
       atTestEnd("the motion solver", () => world.dispose());
@@ -794,16 +792,19 @@ describe("a spring's load reaches a wall within one tick", () => {
       }
       // A 1 m/s approach across 5 mm starts outside the predictive range.
       world.push(0, ["a"], impulse(0.048 * 0.018, 0));
-      const { contacts, pieces } = world.sample(tick, "explicit").observation;
-      expect(contacts[0]!.time).toBeCloseTo(0.005, 5);
-      expect(contacts[0]!.separation).toBeCloseTo(0, 5);
+      const { contacts, pieces } = world.sample(
+        2 * tick,
+        "explicit",
+      ).observation;
+      expect(contacts[0]!.time).toBe(1 / 120);
+      expect(contacts[0]!.separation).toBeLessThanOrEqual(0);
       expect(
         pieces.find((p) => p.key === "target")!.velocity[0],
       ).toBeGreaterThan(0);
     },
   );
 
-  test("free flight keeps its impact time beside a suspended body", () => {
+  test("a nearby suspended body leaves Rapier's predictive impulse intact", () => {
     const world = new Dynamics<string>();
     atTestEnd("the motion solver", () => world.dispose());
     const held = spring(
@@ -835,8 +836,8 @@ describe("a spring's load reaches a wall within one tick", () => {
     );
     world.push(0, ["a"], impulse(0.048 * 0.018, 0));
     const hit = world.sample(tick, "explicit").observation.contacts[0]!;
-    expect(hit.time).toBeCloseTo(0.001, 5);
-    expect(hit.separation).toBeLessThanOrEqual(0);
+    expect(hit.time).toBe(0);
+    expect(hit.separation).toBeCloseTo(0.001, 6);
   });
 
   test("a split sheet slides over a suspended surface without catching on an internal diagonal", () => {
@@ -939,8 +940,8 @@ describe("a spring's load reaches a wall within one tick", () => {
         contacts.reduce((sum, c) => sum + c.normalImpulse, 0),
       ).toBeGreaterThan(0);
       // The wall stops it within the tick, while the still-stretching spring
-      // presses it a fraction of a pixel in. Unpredicted, the tag ended this
-      // tick 3.4 px inside at 0.69 m/s with no contact.
+      // presses it a fraction of a pixel in. A sleeping tag used to end
+      // this tick 3.4 px inside at 0.69 m/s with no contact.
       expect(
         Math.abs(pieces.find((p) => p.key === last)!.velocity[1]),
       ).toBeLessThan(0.05);

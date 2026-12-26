@@ -295,8 +295,9 @@ export class Surface<K> {
     this.output.drawImage(source, 0, 0, w, h, 0, 0, w, h);
     this.extent = sample.extent;
     this.accepted = sample.fit;
-    canvas.style.display = "block";
-    this.root.setAttribute("data-motion-presented", "");
+    if (canvas.style.display !== "block") canvas.style.display = "block";
+    if (!this.root.hasAttribute("data-motion-presented"))
+      this.root.setAttribute("data-motion-presented", "");
   }
 
   dispose() {

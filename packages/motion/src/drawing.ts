@@ -60,6 +60,15 @@ function pair(count: number) {
   return new InstancedBufferAttribute(new Float32Array(2 * count), 2);
 }
 
+// The instance buffers retain their peak capacity as pieces leave the view.
+// Upload only the prefix this draw can read.
+function upload(attribute: InstancedBufferAttribute, count: number) {
+  attribute.clearUpdateRanges();
+  if (count < attribute.count)
+    attribute.addUpdateRange(0, count * attribute.itemSize);
+  attribute.needsUpdate = true;
+}
+
 // [LAW:one-source-of-truth] Each instance maps the unit triangle onto a
 // material face. Intersecting the same forward instanceMatrix triangles that
 // the shader draws avoids Matrix4.invert() rounding an exact cut edge to -1 ULP.
@@ -115,6 +124,8 @@ class Layer<K> {
     geometry.setAttribute("along", along);
     geometry.setAttribute("across", across);
     const mesh = new InstancedMesh(geometry, this.material, capacity);
+    // Drawing culls individual pieces before packing their instances.
+    mesh.frustumCulled = false;
     return { mesh, origin, along, across };
   }
 
@@ -151,28 +162,34 @@ class Layer<K> {
     }
   }
 
-  update({ sheet, fragments }: Image<K>, depth: number) {
+  update(
+    { sheet, fragments }: Image<K>,
+    inView: readonly number[],
+    depth: number,
+  ) {
     this.inscribe(sheet.ink);
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
     const remap =
-      fragments.length !== this.mapped.length ||
-      fragments.some(({ cut }, index) => cut !== this.mapped[index]);
+      inView.length !== this.mapped.length ||
+      inView.some((n, index) => fragments[n]!.cut !== this.mapped[index]);
     let i = 0;
-    for (const {
-      pose,
-      cut,
-      pivotPx: [px, py],
-      partId,
-      pieceId,
-      surface,
-    } of fragments) {
+    for (const n of inView) {
+      const {
+        pose,
+        cut,
+        pivotPx: [px, py],
+        partId,
+        pieceId,
+        surface,
+      } = fragments[n]!;
+      const z = depth + n;
       const [x, y] = pose.centre;
       const interactive = pose.status === "fitted";
-      if (surface) this.pose.identity().setPosition(0, 0, depth++);
+      if (surface) this.pose.identity().setPosition(0, 0, z);
       else
         this.pose
           .makeRotationZ(-pose.angle)
-          .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, depth++);
+          .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, z);
       // [LAW:one-source-of-truth] Reflect the downward physical Y axis once
       // in the pose and its face basis. UVs follow the texture's own origin.
       for (const [j, [a, c, b]] of (
@@ -215,18 +232,16 @@ class Layer<K> {
       }
     }
     this.mesh.count = i;
+    this.mesh.visible = i > 0;
     if (remap) {
-      this.mapped = fragments.map((f) => f.cut);
-      this.origin.needsUpdate =
-        this.along.needsUpdate =
-        this.across.needsUpdate =
-          true;
+      this.mapped = inView.map((n) => fragments[n]!.cut);
+      if (i > 0) {
+        upload(this.origin, i);
+        upload(this.along, i);
+        upload(this.across, i);
+      }
     }
-    if (i > 0) {
-      this.mesh.instanceMatrix.needsUpdate = true;
-      this.mesh.computeBoundingSphere();
-    }
-    return depth;
+    if (i > 0) upload(this.mesh.instanceMatrix, i);
   }
 
   private readonly vA = new Vector3();
@@ -305,19 +320,41 @@ export class Drawing<K> {
     for (const layer of this.layers.values())
       if (!visible.has(layer.id)) this.remove(layer);
     let depth = 0;
+    const right = width / pixelsPerMetre;
+    const bottom = height / pixelsPerMetre;
+    const inView: number[] = [];
     for (const material of materials) {
       const { key, sheet, fragments } = material;
       const id: unknown = material.id ?? key;
-      const count = fragments.reduce((n, f) => n + f.cut.triangles.length, 0);
+      // [LAW:one-source-of-truth] Cull only in this camera. Its GPU draw
+      // and hit map use the same ordered faces, even across re-entry.
+      inView.length = 0;
+      let count = 0;
+      for (let n = 0; n < fragments.length; n++) {
+        const fragment = fragments[n]!;
+        if (!fragment.surface) {
+          const [x, y] = fragment.pose.centre;
+          const r = fragment.radius;
+          if (x + r < 0 || y + r < 0 || x - r > right || y - r > bottom)
+            continue;
+        }
+        inView.push(n);
+        count += fragment.cut.triangles.length;
+      }
+      // Keep the original depths. Renumbering them changes ray rounding
+      // at exact cut edges as unrelated pieces leave the camera.
+      const base = depth;
+      depth += fragments.length;
       let layer = this.layers.get(id);
       if (!layer) {
+        if (!count) continue;
         layer = new Layer<K>(id, key, sheet.ink, count);
         this.layers.set(id, layer);
         this.scene.add(layer.mesh);
       } else {
         layer.ensureCapacity(count, this.scene);
       }
-      depth = layer.update(material, depth);
+      layer.update(material, inView, base);
     }
     this.camera.position.z = depth + 1;
     this.camera.far = depth + 2;

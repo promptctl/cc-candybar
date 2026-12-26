@@ -1,8 +1,6 @@
 import {
   EventQueue,
-  SolverFlags,
   type Collider,
-  type PhysicsHooks,
   type RigidBody,
   type SoftBody,
   type TempContactManifold,
@@ -236,13 +234,6 @@ export class ContactPose {
   }
 }
 
-// [LAW:no-ambient-temporal-coupling] Filter-enabled colliders require a hook
-// even on intervals where every pair participates in the solve.
-const acceptAll: PhysicsHooks = {
-  filterContactPair: () => SolverFlags.COMPUTE_IMPULSE,
-  filterIntersectionPair: () => true,
-};
-
 export class Contacts<K> {
   private readonly events = new EventQueue(true);
   private pending: Array<Contact<K>>;
@@ -263,7 +254,6 @@ export class Contacts<K> {
     sites: ReadonlyMap<number, ContactSite<K>>,
     time: number,
     duration: number,
-    hooks?: PhysicsHooks,
   ): readonly SolvedContactPatch[] {
     const stepId = ++this.stepId;
     if (sites.size < 2) {
@@ -271,8 +261,10 @@ export class Contacts<K> {
       return [];
     }
     const patches: SolvedContactPatch[] = [];
+    // Record witnesses in the same pose Rapier will use after a refit.
+    this.solver.propagateModifiedBodyPositionsToColliders();
     for (const site of sites.values()) site.start.capture(site, stepId);
-    this.solver.step(this.events, hooks ?? acceptAll);
+    this.solver.step(this.events);
     const read = (a: ContactSite<K>, b: ContactSite<K>) =>
       this.solver.contactPair(a.collider, b.collider, (manifold, flipped) =>
         this.record(

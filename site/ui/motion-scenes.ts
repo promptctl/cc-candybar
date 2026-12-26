@@ -1,9 +1,7 @@
 import { observable, runInAction } from "mobx";
 import {
   MotionError,
-  conduction,
   contactStress,
-  contacts,
   cord,
   damper,
   deposit,
@@ -1408,37 +1406,40 @@ function createImpactsScene(): SceneRuntime {
 }
 
 function createThermalScene(): SceneRuntime {
-  type Key = "heater" | "bridge" | "sink";
-  const keys: readonly Key[] = ["heater", "bridge", "sink"];
+  type Key = "matte" | "hammer" | "polished";
+  const keys: readonly Key[] = ["matte", "hammer", "polished"];
   const state = observable({
     ambientKelvin: 300,
-    conductance: 3.6,
-    convection: 150,
+    convection: 40,
   });
   const ambientReading = observe(() => state.ambientKelvin);
-  const conductanceReading = observe(() => state.conductance);
   const convectionReading = observe(() => state.convection);
   const surface = { friction: 0.3, restitution: 0 };
+  const plate = {
+    specificHeat: 130,
+    kelvin: 680,
+    convection: convectionReading,
+  };
 
   return {
     id: "thermal",
-    eyebrow: "Scene 04 · Contact conduction, cooling, radiation & hot samples",
-    title: "Heat exchange & cooling",
+    eyebrow: "Scene 04 · Radiation, convection & impact heat",
+    title: "Cooling two surface finishes",
     hasForecast: false,
     summary:
-      "Controls and batched material samples carry heat capacity and temperature in kelvin, conducting across actual geometric touch, cooling convectively, emitting Stefan-Boltzmann radiation, and continuing to cool after rigid sleep until equilibrium.",
+      "Heat both plates to 760 K. Which finish holds its heat longer? Compare the temperatures below each row, then turn convection down to zero and repeat to isolate radiation.",
     notes: [
       {
-        title: "Geometric touch vs gap",
-        body: "Heat conducts between Heater, Bridge, and Sink only while their solid footprints touch. Separate sink opens a gap so conduction halts while environmental cooling and radiation continue.",
+        title: "Same heat pulse, different finishes",
+        body: "Both plates start at the same temperature and cool independently. The matte surface has an emissivity of 0.9 and the polished surface 0.05. Each loses heat by radiation and convection to the surroundings.",
       },
       {
-        title: "Batched hot samples & dissipation",
-        body: "Drop 24 samples deposits small glowing-hot samples across the row on the shared exchange ledger. Striking Bridge converts inelastic impact work into thermal energy once.",
+        title: "Impact heat",
+        body: "Drag the hammer or strike the polished plate. The mechanical heat reading tracks how much energy from motion becomes heat. The plates keep cooling after the hammer stops.",
       },
       {
-        title: "Post-sleep cooling to rest",
-        body: "Rigid bodies settle to sleep quickly while the 120 Hz thermal ledger continues cooling and waking touching neighbors until every island reaches equilibrium with zero scheduled frames.",
+        title: "A batch of hot samples",
+        body: "Deposit 24 samples between 880 and 1,000 K and track their mean temperature. Undo removes the last batch or reverses the last pulse or strike.",
       },
     ],
     knobs: [
@@ -1455,20 +1456,9 @@ function createThermalScene(): SceneRuntime {
       },
       {
         kind: "slider",
-        id: "contact-conductance",
-        label: "Conductance",
-        min: 0,
-        max: 8,
-        step: 0.4,
-        read: () => state.conductance,
-        format: (v) => `${v.toFixed(1)} W/K`,
-        write: (v) => runInAction(() => void (state.conductance = v)),
-      },
-      {
-        kind: "slider",
         id: "surface-convection",
         label: "Convection",
-        min: 40,
+        min: 0,
         max: 240,
         step: 10,
         read: () => state.convection,
@@ -1477,13 +1467,10 @@ function createThermalScene(): SceneRuntime {
       },
     ],
     subscribeKnobs: (listener) =>
-      subscribeReadings(
-        [ambientReading, conductanceReading, convectionReading],
-        listener,
-      ),
+      subscribeReadings([ambientReading, convectionReading], listener),
     mountRevision: () => "thermal",
     mountBench: bindBench<Key>((onError) => {
-      const sparks = population({ mass: 1.5e-6, area: 1.4e-4, radius: 0.0012 });
+      const sparks = population({ mass: 1.5e-6, area: 1.4e-6 });
       return {
         keys,
         setup(w) {
@@ -1492,91 +1479,68 @@ function createThermalScene(): SceneRuntime {
             sparks,
             thermal(sparks, {
               specificHeat: 130,
-              kelvin: 920,
-              conductance: 0.4,
               convection: convectionReading,
               emissivity: 0.85,
             }),
-            follow("heater"),
-            grab("heater"),
-            solid("heater", surface),
-            thermal("heater", {
-              specificHeat: 130,
-              kelvin: 680,
-              conductance: conductanceReading,
-              convection: convectionReading,
-              emissivity: 0.8,
-            }),
-            follow("bridge"),
-            grab("bridge"),
-            solid("bridge", surface),
-            thermal("bridge", {
-              specificHeat: 130,
-              kelvin: 300,
-              conductance: conductanceReading,
-              convection: convectionReading,
-              emissivity: 0.75,
-            }),
-            hold("sink", { speed: 0.35 }),
-            solid("sink", surface),
-            thermal("sink", {
-              specificHeat: 130,
-              kelvin: 300,
-              conductance: conductanceReading,
-              convection: convectionReading,
-              emissivity: 0.75,
-            }),
-            conduction(contacts("heater", "bridge"), conductanceReading),
+            hold("matte"),
+            solid("matte", surface),
+            thermal("matte", { ...plate, emissivity: 0.9 }),
+            follow("hammer"),
+            grab("hammer"),
+            solid("hammer", surface),
+            thermal("hammer", { ...plate, kelvin: 300, emissivity: 0.75 }),
+            hold("polished"),
+            solid("polished", surface),
+            thermal("polished", { ...plate, emissivity: 0.05 }),
           );
         },
         connect(world, syncLayout, notify) {
           let history: Recording | null = null;
-          let separated = false;
           let note = "Cooling from 680 K";
-          const gen = { heater: 0, bridge: 0, sink: 0 };
           let lastFrame: Frame<Key> | null = null;
           let radiatedJ = 0;
           let convertedJ = 0;
 
-          function layout(): LayoutSpec<Key> {
-            return {
-              selection: "thermal-bench",
-              separator: "powerline",
-              rows: [
-                [
-                  {
-                    key: "heater",
-                    label: "Heater",
-                    color: palette.peach,
-                    columns: 10,
-                    generation: gen.heater,
-                  },
-                  {
-                    key: "bridge",
-                    label: "Bridge",
-                    color: palette.lilac,
-                    columns: 10,
-                    generation: gen.bridge,
-                  },
-                  {
-                    key: "sink",
-                    label: separated ? "Sink Gap" : "Sink Touch",
-                    color: palette.mint,
-                    columns: 12,
-                    offsetColumns: separated ? 3 : 0,
-                    generation: gen.sink,
-                    pressed: separated,
-                  },
-                ],
+          syncLayout({
+            selection: "thermal-bench",
+            separator: "powerline",
+            rows: [
+              [
+                {
+                  key: "matte",
+                  label: "Matte",
+                  color: palette.peach,
+                  columns: 10,
+                  generation: 0,
+                },
+                {
+                  key: "hammer",
+                  label: "Hammer",
+                  color: palette.lilac,
+                  columns: 10,
+                  offsetColumns: 1,
+                  generation: 0,
+                },
+                {
+                  key: "polished",
+                  label: "Polished",
+                  color: palette.mint,
+                  columns: 10,
+                  offsetColumns: 1,
+                  generation: 0,
+                },
               ],
-            };
-          }
+            ],
+          });
 
           function pulseHeat() {
             if (!lastFrame) return;
             try {
-              world.commit(heat("heater", { kelvin: 760, from: "torch" }));
-              note = "Heated Heater to 760 K";
+              world.commit(
+                heat("matte", { kelvin: 760, from: "torch" }),
+                heat("polished", { kelvin: 760, from: "torch" }),
+              );
+              note = "Heated both plates to 760 K";
               notify();
             } catch (error) {
               onError(error);
@@ -1586,11 +1550,11 @@ function createThermalScene(): SceneRuntime {
           function dropSamples() {
             if (!lastFrame) return;
             try {
-              const heaterPose = pieceByKey(lastFrame, "heater");
-              const bridgePose = pieceByKey(lastFrame, "bridge");
-              const cx = heaterPose?.centre[0] ?? 0.04;
-              const bx = bridgePose?.centre[0] ?? 0.12;
-              const cy = heaterPose?.centre[1] ?? 0.02;
+              const left = pieceByKey(lastFrame, "matte");
+              const right = pieceByKey(lastFrame, "polished");
+              if (!left || !right) return;
+              const [cx, cy] = left.centre;
+              const [bx] = right.centre;
               const batch = Array.from({ length: 24 }, (_, i) => ({
                 at: [
                   cx + ((bx - cx) * (i % 12)) / 11,
@@ -1606,48 +1570,41 @@ function createThermalScene(): SceneRuntime {
             }
           }
 
-          function strikeBridge() {
+          function strikePlate() {
             if (!lastFrame) return;
             try {
-              const mass = pieceByKey(lastFrame, "bridge")?.mass ?? 0.002;
+              const hammer = pieceByKey(lastFrame, "hammer");
+              if (!hammer) return;
               world.commit(
-                strike("bridge", point(0.5, 0.5), impulse(0.9 * mass, 0)),
+                strike(
+                  "hammer",
+                  point(0.5, 0.5),
+                  impulse(1.6 * hammer.mass, 0),
+                ),
               );
-              note = "Struck Bridge into row";
+              note = "Launched the hammer toward the polished plate";
               notify();
             } catch (error) {
               onError(error);
             }
-          }
-
-          function toggleGap() {
-            separated = !separated;
-            gen.sink += 1;
-            syncLayout(layout());
-            note = separated
-              ? "Opened gap before Sink"
-              : "Closed Sink into touch";
-            notify();
           }
 
           function runUndo() {
             if (!history) return;
             try {
               history.undo();
-              note = "Undid thermal commit";
+              radiatedJ = convertedJ = 0;
+              note = "Undid the last edit and restarted heat totals";
               notify();
             } catch (error) {
               onError(error);
             }
           }
 
-          syncLayout(layout());
-
           return {
             activate(key) {
-              if (key === "heater") pulseHeat();
-              else if (key === "bridge") strikeBridge();
-              else toggleGap();
+              if (key === "hammer") strikePlate();
+              else pulseHeat();
             },
             onFrame(frame) {
               if (!history) {
@@ -1664,9 +1621,8 @@ function createThermalScene(): SceneRuntime {
             snapshot(): BenchSnapshot {
               const findK = (k: Key) =>
                 lastFrame?.thermal.bodies.find((b) => b.key === k)?.kelvin;
-              const hK = findK("heater");
-              const bK = findK("bridge");
-              const sK = findK("sink");
+              const matte = findK("matte");
+              const polished = findK("polished");
               const pop = lastFrame ? samples(lastFrame, sparks) : undefined;
               const meanSampleK =
                 pop && pop.count > 0
@@ -1677,28 +1633,22 @@ function createThermalScene(): SceneRuntime {
                 actions: [
                   {
                     id: "pulse-heat",
-                    label: "Pulse 760 K",
+                    label: "Heat both to 760 K",
                     tone: "accent",
                     disabled: !lastFrame,
                     run: pulseHeat,
                   },
                   {
                     id: "drop-samples",
-                    label: "Drop 24 samples",
+                    label: "Deposit 24 samples",
                     disabled: !lastFrame,
                     run: dropSamples,
                   },
                   {
-                    id: "strike-bridge",
-                    label: "Strike bridge",
+                    id: "strike-plate",
+                    label: "Strike polished plate",
                     disabled: !lastFrame,
-                    run: strikeBridge,
-                  },
-                  {
-                    id: "toggle-gap",
-                    label: separated ? "Touch sink" : "Separate sink",
-                    pressed: separated,
-                    run: toggleGap,
+                    run: strikePlate,
                   },
                   {
                     id: "undo",
@@ -1709,10 +1659,10 @@ function createThermalScene(): SceneRuntime {
                 ],
                 metrics: [
                   {
-                    label: "Row (K)",
+                    label: "Matte / Polished",
                     value:
-                      hK !== undefined && bK !== undefined && sK !== undefined
-                        ? `${hK.toFixed(1)} / ${bK.toFixed(1)} / ${sK.toFixed(1)}`
+                      matte !== undefined && polished !== undefined
+                        ? `${matte.toFixed(1)} K / ${polished.toFixed(1)} K`
                         : "—",
                   },
                   {
@@ -1723,11 +1673,11 @@ function createThermalScene(): SceneRuntime {
                         : "0",
                   },
                   {
-                    label: "Radiated",
+                    label: "Net radiation",
                     value: `${(radiatedJ * 1000).toFixed(2)} mJ`,
                   },
                   {
-                    label: "Impact heat",
+                    label: "Mechanical heat",
                     value: `${(convertedJ * 1000).toFixed(3)} mJ`,
                   },
                 ],
@@ -1744,6 +1694,11 @@ function createThermalScene(): SceneRuntime {
 }
 
 function createFractureScene(): SceneRuntime {
+  const heatModes = [
+    { value: "off", label: "Fracture only" },
+    { value: "cooling", label: "Individual cooling" },
+  ] as const;
+  let heatMode: (typeof heatModes)[number]["value"] = "cooling";
   const state = observable({
     strengthKpa: 28,
     toughness: 0.45,
@@ -1795,6 +1750,18 @@ function createFractureScene(): SceneRuntime {
           state.strikeImpulseMNs = v;
         }),
     },
+    {
+      kind: "choice",
+      id: "fracture-heat",
+      label: "Heat model · new run",
+      options: heatModes,
+      read: () => heatMode,
+      write: (value) => {
+        const mode = heatModes.find((option) => option.value === value);
+        if (mode) heatMode = mode.value;
+      },
+      remount: true,
+    },
   ];
 
   type Key = "pinL" | "spanA" | "spanB" | "pinR" | "anvil";
@@ -1803,10 +1770,10 @@ function createFractureScene(): SceneRuntime {
 
   return {
     id: "fracture",
-    title: "Progressive Fracture & Hot Debris",
+    title: "Progressive Fracture",
     eyebrow: "P09 · Outward Rupture",
     summary:
-      "Raise strength above the strike stress to watch both Powerline-joined supports flex intact, or lower it to rupture outward from the strike into irregular hot chunks and chips that clatter and cool on the movable anvil.",
+      "Strike a span or shatter both at once. Individual cooling tracks each fragment’s temperature in the readings below. Switch to Fracture only and repeat the strike to compare frame times. Changing modes restarts both scenes.",
     notes: [
       {
         title: "Strength & Griffith Work",
@@ -1820,7 +1787,7 @@ function createFractureScene(): SceneRuntime {
     knobs,
     subscribeKnobs: (listener) =>
       subscribeReadings([strengthReading, toughnessReading], listener),
-    mountRevision: () => "fracture-v1",
+    mountRevision: () => `fracture:${heatMode}`,
     mountBench: bindBench<Key>((onError) => ({
       keys,
       setup(w) {
@@ -1846,13 +1813,6 @@ function createFractureScene(): SceneRuntime {
               toughness: toughnessReading,
             },
           }),
-          thermal("spanA", {
-            specificHeat: 220,
-            kelvin: 520,
-            conductance: 0.6,
-            convection: 110,
-            emissivity: 0.75,
-          }),
           weld(end("pinL"), end("spanA", 0)),
           free("spanB"),
           grab("spanB"),
@@ -1871,26 +1831,22 @@ function createFractureScene(): SceneRuntime {
               toughness: toughnessReading,
             },
           }),
-          thermal("spanB", {
-            specificHeat: 220,
-            kelvin: 520,
-            conductance: 0.6,
-            convection: 110,
-            emissivity: 0.75,
-          }),
           weld(end("spanB", 0.98), end("pinR")),
           hold("anvil", { speed: 1.8 }),
           solid("anvil", surface),
           material("anvil", { density: 4, cuts: [] }),
-          thermal("anvil", {
-            specificHeat: 220,
-            kelvin: 300,
-            conductance: 0.6,
-            convection: 110,
-            emissivity: 0.7,
-          }),
-          conduction(contacts("spanA", "anvil"), 0.8),
-          conduction(contacts("spanB", "anvil"), 0.8),
+        );
+        if (heatMode === "off") return;
+        const debris = {
+          specificHeat: 220,
+          kelvin: 520,
+          convection: 110,
+          emissivity: 0.75,
+        };
+        w.use(
+          thermal("spanA", debris),
+          thermal("spanB", debris),
+          thermal("anvil", { ...debris, kelvin: 300, emissivity: 0.7 }),
         );
       },
       connect(world, syncLayout, notify) {

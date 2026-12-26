@@ -22,8 +22,6 @@ import {
   Lattice,
   stiffness,
   twiceUvArea,
-  type CellStrainObservation,
-  type LatticeKinematicsSample,
 } from "./lattice.js";
 import { driveStep } from "./matter.js";
 import type { ElasticDrive } from "./rules.js";
@@ -239,9 +237,6 @@ export class Elastic {
       : 2 * damping * this.particleKineticEnergy();
   }
 
-  get radius() {
-    return Math.hypot(...this.lattice.size) / 2;
-  }
   get interval() {
     return this.lattice.cut.interval;
   }
@@ -347,38 +342,24 @@ export class Elastic {
   // [LAW:one-source-of-truth] Orthogonal König decomposition of particle
   // kinematics into rigid CoM translation + spin and frame-indifferent
   // internal deformation energy.
-  kinematics(): ElasticKinematicsSummary {
-    const p = this.soft.particlePositions(),
-      v = this.soft.particleVelocities();
-    const masses = this.lattice.particleMasses;
-    const count = masses.length;
-    let totalM = 0,
-      cx = 0,
-      cy = 0,
-      px = 0,
-      py = 0;
-    for (let i = 0; i < count; i++) {
-      const m = masses[i]!;
-      const x = p[2 * i]!,
-        y = p[2 * i + 1]!;
-      const vx = v[2 * i]!,
-        vy = v[2 * i + 1]!;
-      totalM += m;
-      cx += m * x;
-      cy += m * y;
-      px += m * vx;
-      py += m * vy;
-    }
-    const comX = cx / totalM,
-      comY = cy / totalM;
-    let polarInertia = 0,
+  private kinematics(
+    p: Float32Array,
+    v: Float32Array,
+  ): ElasticKinematicsSummary {
+    const { particleMasses: masses, totalMass: totalM } = this.lattice;
+    const { x: comX, y: comY } = this.soft.centerOfMass();
+    let px = 0,
+      py = 0,
+      polarInertia = 0,
       angMomCm = 0;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < masses.length; i++) {
       const m = masses[i]!;
       const dx = p[2 * i]! - comX,
         dy = p[2 * i + 1]! - comY;
       const vx = v[2 * i]!,
         vy = v[2 * i + 1]!;
+      px += m * vx;
+      py += m * vy;
       polarInertia += m * (dx * dx + dy * dy);
       angMomCm += m * (dx * vy - dy * vx);
     }
@@ -410,27 +391,27 @@ export class Elastic {
     };
   }
 
-  inspectCells(): readonly CellStrainObservation[] {
-    return this.lattice.inspectCells(
-      this.soft.particlePositions(),
-      this.soft.material().youngModulus,
-      this.depth,
-    );
-  }
-
-  kinematicsAt(uv: Vec, fallbackSpin: number): LatticeKinematicsSample {
-    return this.lattice.kinematicsAt(
-      uv,
-      this.soft.particlePositions(),
-      this.soft.particleVelocities(),
-      fallbackSpin,
-    );
+  // [LAW:one-source-of-truth] Every child inherits the same parent state.
+  // Read the particle arrays once per split, regardless of the number of pieces.
+  fractureState() {
+    const p = this.soft.particlePositions(),
+      v = this.soft.particleVelocities();
+    const kin = this.kinematics(p, v);
+    return {
+      kin,
+      cells: this.lattice.inspectCells(
+        p,
+        this.soft.material().youngModulus,
+        this.depth,
+      ),
+      at: (uv: Vec) => this.lattice.kinematicsAt(uv, p, v, kin.spin),
+    };
   }
 
   sample<K>(key: K, status: Piece<K>["status"]): Fragment<K> {
     const p = this.soft.particlePositions();
     const { strain, integral } = this.lattice.strain(p);
-    const kin = this.kinematics();
+    const kin = this.kinematics(p, this.soft.particleVelocities());
     const deformation: Deformation<K> = {
       key,
       strain,
