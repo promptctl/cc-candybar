@@ -4,15 +4,22 @@
     {
       "version": "pr-1293",
       "ref": "refs/pull/1293/merge",
-      "sha": "08b93377ab766f1b99c760fb976cb5369fed5433",
-      "timestamp": "2026-12-26T03:30:20.129Z",
+      "sha": "52576b65a60540249c8ff20f78d4bfb954317998",
+      "timestamp": "2026-12-26T03:46:03.201Z",
       "commits": [
         {
-          "sha": "08b93377ab766f1b99c760fb976cb5369fed5433",
+          "sha": "52576b65a60540249c8ff20f78d4bfb954317998",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T20:28:29-07:00",
-          "message": "Merge 40f296bb441b0a72472e85ba936e193ac2e893e4 into 27b7734170a331112f14d086efe64524d1b42786\n"
+          "timestamp": "2026-12-26T03:43:45Z",
+          "message": "Merge eddb2f8ec28c5079830fcd8a4973b6dc6d5dbe90 into 27b7734170a331112f14d086efe64524d1b42786\n"
+        },
+        {
+          "sha": "eddb2f8ec28c5079830fcd8a4973b6dc6d5dbe90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T20:43:32-07:00",
+          "message": "chore(ci): remove unused AI code review workflow\n"
         },
         {
           "sha": "40f296bb441b0a72472e85ba936e193ac2e893e4",
