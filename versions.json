@@ -4,25 +4,25 @@
     {
       "version": "pr-1295",
       "ref": "refs/pull/1295/merge",
-      "sha": "7d8c9323c10ee938a5400931bfe249ff63ab3fc5",
-      "timestamp": "2026-12-26T06:40:09.407Z",
+      "sha": "0fb0e8f55f1249957319e5a549d6e10d63fdc26f",
+      "timestamp": "2026-12-26T06:45:46.362Z",
       "commits": [
         {
-          "sha": "7d8c9323c10ee938a5400931bfe249ff63ab3fc5",
+          "sha": "0fb0e8f55f1249957319e5a549d6e10d63fdc26f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T06:37:59Z",
-          "message": "Merge b535852058378dc6f823c64c81950df7a2263a63 into cf41522f7f104e1a80d88d03b639ee49b6e2d2c6\n"
+          "timestamp": "2026-12-26T06:44:07Z",
+          "message": "Merge 042d3712aa937a8ab68378548e61d6a6651eea5e into cf41522f7f104e1a80d88d03b639ee49b6e2d2c6\n"
         },
         {
-          "sha": "b535852058378dc6f823c64c81950df7a2263a63",
+          "sha": "042d3712aa937a8ab68378548e61d6a6651eea5e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-25T23:37:45-07:00",
           "message": "fix(site): keep /health Candybar detail panel on one concise line\n"
         },
         {
-          "sha": "3bf1df72af881a70805eeddc844d551373ef4732",
+          "sha": "7446a4626df64434f193e5f5bd12340609a6f176",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-25T23:26:42-07:00",
