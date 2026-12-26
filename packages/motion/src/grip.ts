@@ -14,16 +14,25 @@ export interface Grip {
   release(now: number): boolean;
 }
 
-interface Point {
-  /** The held point of the piece's material. */
-  readonly uv: Vec;
-  joint?: SpringImpulseJoint;
+export interface GripHost {
+  readonly partId: number;
+  readonly dynamic: boolean;
+  covers(uv: Vec): boolean;
+  frame(uv: Vec): { body: RigidBody; local: Vec };
+  wake(): void;
 }
 
-// [LAW:one-source-of-truth] The UI persists only the normalized material point
-// and joint handle; Rapier's snapshot owns the local and world anchors.
+interface Point {
+  readonly uv: Vec;
+  host: GripHost;
+  pull?: { target: Vector; joint: SpringImpulseJoint };
+}
+
+// [LAW:one-source-of-truth] The UI persists only the normalized material point,
+// bearing partId, and joint handle; Rapier's snapshot owns local and world anchors.
 export interface SavedGrip {
   readonly id: symbol;
+  readonly partId: number;
   readonly uv: Vec;
   readonly handle: number;
 }
@@ -31,60 +40,65 @@ export interface SavedGrip {
 const frequency = 80; // rad/s
 const damping = 2 * 0.7 * frequency;
 
-// [LAW:decomposition] Each portion owns its material points across cameras.
-// A press reserves a point without touching the solver until the first pull.
+// [LAW:decomposition] [LAW:one-source-of-truth] One Grips table per admitted
+// control entry owns every pointer grip across cameras, resizes, mass
+// transfers, and fracture splits through one reconcile(hosts) seam.
 export class Grips {
   private readonly points = new Map<symbol, Point>();
 
   constructor(
     private readonly solver: World,
-    private readonly frameAt: (uv: Vec) => { body: RigidBody; local: Vec },
     private readonly origin: RigidBody,
-    /** Requests the first step for the held body. */
-    private readonly wake: () => void,
-    saved?: readonly SavedGrip[],
+    private readonly onJointReleased?: () => void,
+    saved?: {
+      readonly grips: readonly SavedGrip[] | undefined;
+      readonly resolveHost: (partId: number) => GripHost | undefined;
+    },
   ) {
-    if (saved)
-      for (const { id, uv, handle } of saved) {
-        // [LAW:parse-dont-validate] [LAW:no-silent-failure] Verify restored
-        // joint identity and type at the snapshot boundary so inland code
-        // operates on a guaranteed live SpringImpulseJoint.
+    if (saved?.grips)
+      for (const { id, partId, uv, handle } of saved.grips) {
+        const host = saved.resolveHost(partId);
         const joint = solver.getImpulseJoint(
           handle,
         ) as SpringImpulseJoint | null;
-        if (!(joint instanceof SpringImpulseJoint) || joint.handle !== handle)
+        if (
+          !host ||
+          !(joint instanceof SpringImpulseJoint) ||
+          joint.handle !== handle
+        )
           throw new MotionError("A saved grip lost its joint");
-        this.points.set(id, { uv, joint });
+        const anchor = joint.anchor2();
+        this.points.set(id, {
+          uv,
+          host,
+          pull: { target: { x: anchor.x, y: anchor.y }, joint },
+        });
       }
   }
 
-  // [LAW:effects-at-boundaries] A press belongs to its live pointer. Only
-  // after it applies a load does the world have a joint to reconnect.
   capture(): SavedGrip[] | undefined {
-    if (!this.points.size) return;
     const saved: SavedGrip[] = [];
-    for (const [id, { joint, uv }] of this.points)
-      if (joint) saved.push({ id, uv, handle: joint.handle });
-    return saved;
+    for (const [id, { host, pull, uv }] of this.points)
+      if (pull)
+        saved.push({ id, partId: host.partId, uv, handle: pull.joint.handle });
+    return saved.length ? saved : undefined;
   }
 
   collectHeld(ids: Set<symbol>) {
-    for (const [id, point] of this.points) if (point.joint) ids.add(id);
+    for (const [id, point] of this.points) if (point.pull) ids.add(id);
   }
 
   get held() {
-    for (const point of this.points.values()) if (point.joint) return true;
+    for (const point of this.points.values()) if (point.pull) return true;
     return false;
   }
 
-  private spring(uv: Vec, target: Vector) {
+  private spring(host: GripHost, uv: Vec, target: Vector) {
     const {
       body,
       local: [x, y],
-    } = this.frameAt(uv);
+    } = host.frame(uv);
     const mass = body.mass();
-    // [LAW:one-source-of-truth] The fixed origin makes the second anchor
-    // a world point. Rapier solves both the linear and angular response.
     return this.solver.createImpulseJoint(
       JointData.spring(
         0,
@@ -99,8 +113,13 @@ export class Grips {
     ) as SpringImpulseJoint;
   }
 
-  pick(uv: Vec, change: (now: number) => void, id = Symbol("grip")): Grip {
-    const point: Point = { uv };
+  pick(
+    host: GripHost,
+    uv: Vec,
+    change: (now: number) => void,
+    id = Symbol("grip"),
+  ): Grip {
+    const point: Point = { uv, host };
     this.points.set(id, point);
     return this.handle(id, point, change);
   }
@@ -115,79 +134,98 @@ export class Grips {
     point: Point,
     change: (now: number) => void,
   ): Grip {
-    const { points } = this;
-    // [LAW:no-ambient-temporal-coupling] A late event names only its own
-    // point, even if the same material has since been reclaimed and picked.
+    const isLive = () => this.points.get(id) === point;
     return {
       id,
       get valid() {
-        return points.has(id);
+        return isLive();
       },
       move: (now, [x, y]) => {
-        if (!points.has(id)) return false;
+        if (!isLive()) return false;
         const target = { x: Math.fround(x), y: Math.fround(y) };
         if (!Number.isFinite(target.x) || !Number.isFinite(target.y))
           throw new MotionError("Expected a finite grip target");
-        const was = point.joint?.anchor2();
-        if (was?.x === target.x && was.y === target.y) return false;
+        if (
+          point.pull?.target.x === target.x &&
+          point.pull.target.y === target.y
+        )
+          return false;
         change(now);
-        if (point.joint) point.joint.setAnchor2(target);
-        else point.joint = this.spring(point.uv, target);
-        this.wake();
+        if (!isLive()) return false;
+        if (!point.host.dynamic) {
+          this.remove(id, point);
+          return false;
+        }
+        if (point.pull) {
+          point.pull.target = target;
+          point.pull.joint.setAnchor2(target);
+        } else {
+          point.pull = {
+            target,
+            joint: this.spring(point.host, point.uv, target),
+          };
+        }
+        point.host.wake();
         return true;
       },
       release: (now) => {
-        if (!points.has(id)) return false;
-        if (point.joint) change(now);
-        return this.remove(id, point);
+        if (!isLive()) return false;
+        if (point.pull) change(now);
+        if (!isLive()) return false;
+        const removed = this.remove(id, point);
+        if (removed) this.onJointReleased?.();
+        return removed;
       },
     };
   }
 
   private remove(id: symbol, point: Point) {
     this.points.delete(id);
-    if (!point.joint) return false;
-    this.solver.removeImpulseJoint(point.joint, false);
-    point.joint = undefined;
-    // Rapier's deferred joint wake would leave the frame scheduler idle.
-    this.wake();
+    if (!point.pull) return false;
+    this.solver.removeImpulseJoint(point.pull.joint, false);
+    point.pull = undefined;
+    point.host.wake();
     return true;
   }
 
   clear() {
-    for (const [id, point] of this.points) this.remove(id, point);
+    this.reconcile([]);
   }
 
-  // [LAW:composability] Refit owns updating or migrating its joint and waking
-  // the held body whenever the lever arm, body frame, or mass changes.
-  refit(covers: (uv: Vec) => boolean) {
-    for (const [id, point] of this.points) {
-      if (!covers(point.uv)) {
+  // [LAW:composability] [LAW:no-ambient-temporal-coupling] Reconcile every
+  // active or pending grip against the entry's current attached portions
+  // BEFORE retiring superseded bodies.
+  reconcile(hosts: readonly GripHost[]) {
+    for (const [id, point] of [...this.points]) {
+      const nextHost = hosts.includes(point.host)
+        ? point.host.dynamic && point.host.covers(point.uv)
+          ? point.host
+          : undefined
+        : hosts.findLast((h) => h.dynamic && h.covers(point.uv));
+      if (!nextHost) {
         this.remove(id, point);
         continue;
       }
-      if (!point.joint) continue;
+      point.host = nextHost;
+      if (!point.pull) continue;
       const {
         body,
         local: [x, y],
-      } = this.frameAt(point.uv);
-      if (point.joint.body1().handle !== body.handle) {
-        const target = point.joint.anchor2();
-        this.solver.removeImpulseJoint(point.joint, false);
-        point.joint = this.spring(point.uv, target);
-        this.wake();
-        continue;
+      } = nextHost.frame(point.uv);
+      if (point.pull.joint.body1().handle !== body.handle) {
+        const { target } = point.pull;
+        this.solver.removeImpulseJoint(point.pull.joint, false);
+        point.pull = { target, joint: this.spring(nextHost, point.uv, target) };
+      } else {
+        const mass = body.mass();
+        point.pull.joint.setAnchor1({ x, y });
+        point.pull.joint.configureMotorPosition(
+          0,
+          mass * frequency ** 2,
+          mass * damping,
+        );
       }
-      const mass = body.mass();
-      // [LAW:one-source-of-truth] Reshaping updates the lever arm and mass
-      // transfer retunes the spring constants directly on Rapier's joint.
-      point.joint.setAnchor1({ x, y });
-      point.joint.configureMotorPosition(
-        0,
-        mass * frequency ** 2,
-        mass * damping,
-      );
-      this.wake();
+      nextHost.wake();
     }
   }
 }

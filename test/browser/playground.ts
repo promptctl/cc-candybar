@@ -124,6 +124,31 @@ async function visit() {
         ?.disabled === false,
   );
 
+  // 5. Switch to fracture, shatter a span into hot fragments, and verify Undo.
+  document.querySelector<HTMLButtonElement>('[data-scene="fracture"]')!.click();
+  check(
+    readHash() === "#scene=fracture",
+    "Fracture tab click did not update location.hash",
+  );
+  await until(
+    "fracture benches present with live frame",
+    () =>
+      presented() &&
+      document.querySelector<HTMLButtonElement>(
+        '#strip [data-action="strike-centre"]',
+      )?.disabled === false,
+  );
+  document
+    .querySelector<HTMLButtonElement>('#strip [data-action="strike-centre"]')!
+    .click();
+  await until(
+    "fracture strike enables Undo",
+    () =>
+      healthy() &&
+      document.querySelector<HTMLButtonElement>('#strip [data-action="undo"]')
+        ?.disabled === false,
+  );
+
   return "verified playground benches";
 }
 

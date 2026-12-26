@@ -1,14 +1,19 @@
 import {
   EventQueue,
   type Collider,
+  type PhysicsHooks,
   type RigidBody,
   type SoftBody,
-  type PhysicsHooks,
   type TempContactManifold,
   type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
-import { MotionError, type Contact, type ContactEndpoint } from "./contract.js";
+import {
+  MotionError,
+  type Contact,
+  type ContactEndpoint,
+  type Vec,
+} from "./contract.js";
 
 /** Mean normal pressure and signed shear stress (Pa) on one physical
  * patch of the supplied area (m²) during a single solve. Each impulse
@@ -50,48 +55,66 @@ export function contactStress<K>(
   };
 }
 
-export interface ContactSite<K> extends Pick<
-  ContactEndpoint<K>,
-  "key" | "interval"
-> {
+// [LAW:types-are-the-program] Discriminate rigid vs deformable contact sites
+// while sharing one pre-step ContactPose witness boundary.
+export type ContactSite<K> = Pick<ContactEndpoint<K>, "key" | "interval"> & {
+  readonly partId: number;
   readonly collider: Collider;
-  readonly start: ContactPose;
-  readonly soft?: SoftBody;
   readonly body: RigidBody;
-  // [LAW:one-source-of-truth] Read a collider's constant contact skin once at
-  // registration (0 for rigid, particle radius for soft).
   readonly skin: number;
+  readonly start: ContactPose;
+} & (
+    | { readonly kind: "rigid" }
+    | { readonly kind: "soft"; readonly soft: SoftBody }
+  );
+
+export interface SolvedContactPatch {
+  readonly partA: number;
+  readonly edgeA: number;
+  readonly partB: number;
+  readonly edgeB: number;
+  readonly point: Vec;
+  readonly separation: number;
+  readonly duration: number;
+  readonly normalImpulse: number;
+  readonly tangentImpulse: number;
+  readonly loss: number;
 }
 
-export function active({ body, soft }: ContactSite<unknown>) {
-  if (soft) return !soft.isSleeping();
-  return body.isKinematic()
-    ? body.isMoving()
-    : body.isDynamic() && !body.isSleeping();
+export function active(site: ContactSite<unknown>) {
+  if (site.kind === "soft") return !site.soft.isSleeping();
+  return site.body.isKinematic()
+    ? site.body.isMoving()
+    : site.body.isDynamic() && !site.body.isSleeping();
 }
+
+type PoseMotion =
+  | { readonly kind: "fixed" }
+  | {
+      readonly kind: "rigid";
+      body: RigidBody;
+      readonly centre: { x: number; y: number };
+      readonly velocity: { x: number; y: number };
+      spin: number;
+      end?: { readonly vx: number; readonly vy: number; readonly spin: number };
+    }
+  | {
+      readonly kind: "soft";
+      readonly soft: SoftBody;
+      position: Float32Array;
+      velocity: Float32Array;
+      readonly edges: Uint32Array;
+    };
 
 // Rapier's world-space solver contacts have already moved when step returns.
 // Recover both material points from their local witnesses at the starting poses.
 export class ContactPose {
   private readonly origin = { x: 0, y: 0 };
-  private readonly centre = { x: 0, y: 0 };
-  private readonly velocity = { x: 0, y: 0 };
-  private readonly endVelocity = { x: 0, y: 0 };
   private angle = 0;
-  private spin = 0;
-  private endSpin = 0;
-  private fixed = false;
   private valid = false;
   private moving = false;
   private capturedStep = 0;
-  private endStep = 0;
-
-  private particles?: {
-    soft: SoftBody;
-    position: Float32Array;
-    velocity: Float32Array;
-    edges: Uint32Array;
-  };
+  private motion: PoseMotion = { kind: "fixed" };
 
   invalidate() {
     this.valid = false;
@@ -101,76 +124,87 @@ export class ContactPose {
   // stepId; sleeping or fixed sites reuse their settled pose only across
   // consecutive captured steps without intervening wake or imperative edits.
   capture(site: ContactSite<unknown>, stepId: number) {
-    const consecutive = this.valid && this.capturedStep === stepId - 1;
-    this.capturedStep = stepId;
-    const { body, soft, collider } = site;
     const wasMoving = this.moving;
     this.moving = active(site);
-    if (soft) {
-      if (!this.particles) {
-        collider.translation(this.origin);
-        this.angle = collider.rotation();
-        this.particles = {
-          soft,
-          position: soft.particlePositions(),
-          velocity: soft.particleVelocities(),
-          edges: soft.meshIndices(0),
-        };
-      } else if (!consecutive || this.moving || wasMoving) {
-        collider.translation(this.origin);
-        this.angle = collider.rotation();
-        this.particles.position = soft.particlePositions();
-        this.particles.velocity = soft.particleVelocities();
-      }
-      this.valid = true;
+    const settled =
+      this.valid &&
+      this.capturedStep === stepId - 1 &&
+      !wasMoving &&
+      !this.moving &&
+      (site.kind === "soft") === (this.motion.kind === "soft");
+    this.capturedStep = stepId;
+    this.valid = true;
+    if (settled) {
+      if (this.motion.kind === "rigid") this.motion.end = undefined;
       return;
     }
-    if (consecutive && !this.moving && !wasMoving) return;
-    this.valid = true;
-    this.fixed = body.isFixed();
-    collider.translation(this.origin);
-    this.angle = collider.rotation();
-    if (this.fixed) return;
-    body.worldCom(this.centre);
-    body.linvel(this.velocity);
-    this.spin = body.angvel();
+    site.collider.translation(this.origin);
+    this.angle = site.collider.rotation();
+    if (site.kind === "soft") {
+      const position = site.soft.particlePositions(),
+        velocity = site.soft.particleVelocities();
+      this.motion =
+        this.motion.kind === "soft"
+          ? Object.assign(this.motion, { position, velocity })
+          : {
+              kind: "soft",
+              soft: site.soft,
+              position,
+              velocity,
+              edges: site.soft.meshIndices(0),
+            };
+      return;
+    }
+    if (site.body.isFixed()) {
+      this.motion = { kind: "fixed" };
+      return;
+    }
+    const rigid =
+      this.motion.kind === "rigid"
+        ? this.motion
+        : (this.motion = {
+            kind: "rigid",
+            body: site.body,
+            centre: { x: 0, y: 0 },
+            velocity: { x: 0, y: 0 },
+            spin: 0,
+          });
+    rigid.body = site.body;
+    site.body.worldCom(rigid.centre);
+    site.body.linvel(rigid.velocity);
+    rigid.spin = site.body.angvel();
+    rigid.end = undefined;
   }
 
   witness<K>(
-    { key, interval, body }: ContactSite<K>,
+    { key, interval }: ContactSite<K>,
     stepId: number,
     edge: number,
     local: Vector,
     jx: number,
     jy: number,
   ) {
-    // [LAW:no-ambient-temporal-coupling] Refuse to evaluate post-step witnesses
-    // without a matching pre-step capture for the same solver step.
     if (this.capturedStep !== stepId)
       throw new MotionError("Contact witness lacks a matching pre-step pose");
     const c = Math.cos(this.angle),
       s = Math.sin(this.angle);
     const x = this.origin.x + c * local.x - s * local.y;
     const y = this.origin.y + s * local.x + c * local.y;
-    // J·v at the mean point velocity includes rotational work. A pin
-    // keeps its prescribed velocity until after this solve.
     let vx = 0,
       vy = 0;
-    if (this.particles) {
-      // The manifold names the boundary edge. Interpolate the two
-      // particle velocities there, including deformation relative to the root.
-      const { soft, position: p, velocity: v, edges } = this.particles;
+    if (this.motion.kind === "soft") {
+      const { soft, position: p, velocity: v, edges } = this.motion;
       const a = edges[2 * edge]!,
         b = edges[2 * edge + 1]!;
       const dx = p[2 * b]! - p[2 * a]!,
         dy = p[2 * b + 1]! - p[2 * a + 1]!;
-      const length = dx * dx + dy * dy;
-      const u = length
+      const lenSq = dx * dx + dy * dy;
+      const u = lenSq
         ? Math.max(
             0,
             Math.min(
               1,
-              ((x - p[2 * a]!) * dx + (y - p[2 * a + 1]!) * dy) / length,
+              ((x - p[2 * a]!) * dx + (y - p[2 * a + 1]!) * dy) / lenSq,
             ),
           )
         : 0;
@@ -178,17 +212,15 @@ export class ContactPose {
         B = soft.particleVelocity(b);
       vx = ((1 - u) * (v[2 * a]! + A.x) + u * (v[2 * b]! + B.x)) / 2;
       vy = ((1 - u) * (v[2 * a + 1]! + A.y) + u * (v[2 * b + 1]! + B.y)) / 2;
-    } else if (!this.fixed) {
-      if (this.endStep !== stepId) {
-        body.linvel(this.endVelocity);
-        this.endSpin = body.angvel();
-        this.endStep = stepId;
+    } else if (this.motion.kind === "rigid") {
+      const m = this.motion;
+      if (!m.end) {
+        const lv = m.body.linvel();
+        m.end = { vx: lv.x, vy: lv.y, spin: m.body.angvel() };
       }
-      const spin = (this.spin + this.endSpin) / 2;
-      vx =
-        (this.velocity.x + this.endVelocity.x) / 2 - spin * (y - this.centre.y);
-      vy =
-        (this.velocity.y + this.endVelocity.y) / 2 + spin * (x - this.centre.x);
+      const spin = (m.spin + m.end.spin) / 2;
+      vx = (m.velocity.x + m.end.vx) / 2 - spin * (y - m.centre.y);
+      vy = (m.velocity.y + m.end.vy) / 2 + spin * (x - m.centre.x);
     }
     const endpoint: ContactEndpoint<K> = {
       key,
@@ -213,8 +245,6 @@ export class Contacts<K> {
     this.pending = pending.slice();
   }
 
-  // [LAW:one-source-of-truth] The queue drains inside step. Only observations
-  // waiting for the next sample survive between solver steps.
   capture() {
     return this.pending.slice();
   }
@@ -224,13 +254,13 @@ export class Contacts<K> {
     time: number,
     duration: number,
     hooks?: PhysicsHooks,
-  ): ReadonlyArray<Contact<K>> {
+  ): readonly SolvedContactPatch[] {
     const stepId = ++this.stepId;
     if (sites.size < 2) {
       this.solver.step();
       return [];
     }
-    const before = this.pending.length;
+    const patches: SolvedContactPatch[] = [];
     for (const site of sites.values()) site.start.capture(site, stepId);
     this.solver.step(this.events, hooks);
     this.events.drainContactForceEvents((event) => {
@@ -240,13 +270,19 @@ export class Contacts<K> {
         first.collider,
         second.collider,
         (manifold, flipped) => {
-          const a = flipped ? second : first;
-          const b = flipped ? first : second;
-          this.record(a, b, manifold, stepId, time, duration);
+          this.record(
+            flipped ? second : first,
+            flipped ? first : second,
+            manifold,
+            stepId,
+            time,
+            duration,
+            patches,
+          );
         },
       );
     });
-    return this.pending.length > before ? this.pending.slice(before) : [];
+    return patches;
   }
 
   private record(
@@ -256,10 +292,9 @@ export class Contacts<K> {
     stepId: number,
     time: number,
     duration: number,
+    patches: SolvedContactPatch[],
   ) {
     const { x: nx, y: ny } = manifold.normal();
-    // The manifold measures between mesh centre lines. A deformable
-    // surface first bears load at the outer edge of its collision skin.
     const skinA = a.skin,
       skinB = b.skin;
     for (let i = 0, n = manifold.numContacts(); i < n; i++) {
@@ -268,10 +303,12 @@ export class Contacts<K> {
       const tangentImpulse = manifold.contactTangentImpulse(i);
       const jx = nx * normalImpulse - ny * tangentImpulse;
       const jy = ny * normalImpulse + nx * tangentImpulse;
+      const edgeA = a.kind === "soft" ? manifold.subshape1() : 0;
+      const edgeB = b.kind === "soft" ? manifold.subshape2() : 0;
       const p = a.start.witness(
         a,
         stepId,
-        a.soft ? manifold.subshape1() : 0,
+        edgeA,
         manifold.localContactPoint1(i)!,
         -jx,
         -jy,
@@ -279,25 +316,37 @@ export class Contacts<K> {
       const q = b.start.witness(
         b,
         stepId,
-        b.soft ? manifold.subshape2() : 0,
+        edgeB,
         manifold.localContactPoint2(i)!,
         jx,
         jy,
       );
-      this.pending.push({
-        a: p.endpoint,
-        b: q.endpoint,
-        point: [
-          (p.x + q.x + nx * (skinA - skinB)) / 2,
-          (p.y + q.y + ny * (skinA - skinB)) / 2,
-        ],
+      const point: Vec = [
+        (p.x + q.x + nx * (skinA - skinB)) / 2,
+        (p.y + q.y + ny * (skinA - skinB)) / 2,
+      ];
+      const shared = {
+        point,
         separation: manifold.contactDist(i) - skinA - skinB,
-        time,
         duration,
-        normal: [nx, ny],
         normalImpulse,
         tangentImpulse,
+      };
+      this.pending.push({
+        ...shared,
+        a: p.endpoint,
+        b: q.endpoint,
+        time,
+        normal: [nx, ny],
         slip: nx * (q.vy - p.vy) - ny * (q.vx - p.vx),
+      });
+      patches.push({
+        ...shared,
+        partA: a.partId,
+        edgeA,
+        partB: b.partId,
+        edgeB,
+        loss: Math.max(0, -(p.endpoint.work + q.endpoint.work)),
       });
     }
   }

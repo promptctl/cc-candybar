@@ -373,6 +373,47 @@ export function heatRow(w: Setup<"heater" | "plate">) {
 
 `specificHeat` is in J/(kg·K), temperatures are in kelvin (`> 0`), `conductance` is in W/K, `convection` is in W/(m²·K), and `emissivity` is in `[0, 1]`. Each portion’s heat capacity is `mass * specificHeat`, and its exposed area follows its physical material footprint. Inelastic contact impacts, elastic particle drag, damped joints, and `transfer` mixing convert dissipated mechanical energy into thermal energy once on equipped controls. Use `world.commit(heat("heater", { kelvin: 680 }))` or `{ joules: 0.4 }` to heat attached material, and `world.commit(deposit(sparks, [{ at: [0.04, 0.01], kelvin: 950 }]))` to add batched samples. Read `frame.thermal` and `samples(frame, sparks)` on completed observations. Cooling continues on the 120 Hz timeline after rigid bodies sleep, wakes touching neighbors thermally, and stops scheduling frames once coupled islands reach equilibrium without overshoot.
 
+## Break an overloaded support
+
+Add `fracture: { strength, toughness }` alongside `elastic` on `material` so local stress and available internal work decide whether a loaded support flexes intact or ruptures outward from an impact into irregular hot fragments.
+
+```ts
+import {
+  conduction, contacts, environment, free, hold, material, point, signal, solid, thermal, weld, type Setup,
+} from "@promptctl/motion";
+
+export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
+  const strength = signal(32000);
+  const toughness = signal(0.45);
+  const surface = { friction: 0.35, restitution: 0.1 };
+  const end = (key: "wall" | "beam", u = 0.5) => ({ key, at: point(u, 0.5) });
+  w.use(
+    environment({ kelvin: 300 }),
+    hold("wall"),
+    free("beam"),
+    solid("beam", surface),
+    material("beam", {
+      density: 2,
+      cuts: [],
+      elastic: { depth: 0.008, modulus: 45000, drag: 4, maxStrain: 0.16 },
+      fracture: { strength, toughness },
+    }),
+    thermal("beam", { specificHeat: 220, kelvin: 540, conductance: 0.6, convection: 120, emissivity: 0.75 }),
+    weld(end("wall"), end("beam", 0)),
+    hold("floor", { speed: 2.5 }),
+    solid("floor", surface),
+    material("floor", { density: 4, cuts: [] }),
+    thermal("floor", { specificHeat: 220, kelvin: 300, conductance: 0.6, convection: 120, emissivity: 0.7 }),
+    conduction(contacts("beam", "floor"), 0.8),
+  );
+  return { strength, toughness };
+}
+```
+
+`strength` is failure stress in pascals (`N/m²`) and `toughness` is Griffith fracture surface energy in `J/m²`. Both accept numbers or live `Reading<number>` inputs. Below either threshold, the support flexes elastically without losing mass—including non-rectangular connected footprints with RichJS Powerline arrows and notches. When local strain, strike shock, or contact patch stress and available internal work exceed the thresholds, the support parts progressively outward from the impact into dozens to hundreds of irregular polygonal pieces combining heavy chunks with small chips over its actual fitted area.
+
+Severed pieces appear in `frame.pieces` and `frame.thermal.bodies` with `status: "detached"`. They keep the retiring ink of the region they came from across subsequent label updates or layout removals, depth-occlude controls behind them without activating actions or grips, retain their thermal energy plus fracture dissipation heat, and collide genuinely with live moving surfaces. Surviving outer remnants bearing a joint stay `fitted` until the cohesive front reaches their anchor or the joint is removed. Read `frame.fractures` once per sample for each progressive split’s `origin`, `crackLength`, `detachedCount`, `remnantCount`, conserved `before` and `after` states, claimed `contactWork`, `damageEnergy`, `heat`, and `separationEnergy`.
+
 ## Refit a strip and inspect it at a second scale
 
 Send the next `FlexStrip.fit` result in one revision. Use each key once per fit. During a reorder or wrap the keys keep their material. `frame.members` records layout order, including keys admitted as `clipped` before they have any visible area. `frame.pieces` lists actual material. A visible separator can give an empty label material. A fully clipped first admission creates none. Removal cancels input immediately. The last control in the fit paints above its neighbors. Only the foremost material can receive a press, including when it covers an active control with a separator. Removing a visible control with a drive releases it, exactly as ending the drive first would. Pinned material keeps the velocity of its trip, and all of it coasts under gravity as `retiring` for 180 ms. The coasting material passes behind the current controls. A later admission starts at the new target. A successfully admitted selection replaces everything immediately. An unsupported proposal withdraws the image and input, preserving the last accepted selection’s motion and action generations until a valid commit.

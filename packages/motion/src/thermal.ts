@@ -51,8 +51,8 @@ export interface SolidTouchSource<K> {
   readonly poseVersion: number;
   visitSolidTouches(
     visit: (
-      a: { readonly key: K; readonly interval: Vec },
-      b: { readonly key: K; readonly interval: Vec },
+      a: { readonly partId: number; readonly key: K; readonly interval: Vec },
+      b: { readonly partId: number; readonly key: K; readonly interval: Vec },
     ) => void,
   ): void;
   visitSampleTouches(
@@ -63,29 +63,36 @@ export interface SolidTouchSource<K> {
       readonly radius: number;
     }>,
     visit: (
-      solid: { readonly key: K; readonly interval: Vec },
+      solid: {
+        readonly partId: number;
+        readonly key: K;
+        readonly interval: Vec;
+      },
       sampleId: number,
     ) => void,
   ): void;
 }
 
-export interface SavedPopulationBatch {
+export type SavedPopulationBatch = {
   readonly handle: object;
   readonly ordinal: number;
   readonly properties: PopulationProperties;
-  readonly hasThermal: boolean;
   readonly count: number;
   readonly positions: Float64Array;
-  readonly kelvin: Float64Array;
-}
+} & (
+  | { readonly kind: "unequipped" }
+  | { readonly kind: "equipped"; readonly kelvin: Float64Array }
+);
 
 export interface SavedThermalState<K> {
   readonly nextBatchOrdinal: number;
   readonly bodies: ReadonlyArray<{
+    readonly partId: number;
     readonly admission: symbol;
     readonly key: K;
     readonly interval: Vec;
     readonly kelvin: number;
+    readonly frozenSettings?: ThermalSettings;
   }>;
   readonly populations: readonly SavedPopulationBatch[];
   readonly transfers: ReadonlyArray<{
@@ -102,30 +109,34 @@ export interface SavedThermalState<K> {
   readonly unconvertedMechanicalLoss: number;
 }
 
-// [LAW:single-enforcer] Each dissipative event owns one budget so future
-// fracture (P09) or spark shedding (P13) claims separation work first and
-// bulk heat conversion claims the remaining dissipation at most once.
+// [LAW:single-enforcer] Each dissipative event owns one budget so fracture
+// claims separation/damage/heat work first and bulk heat conversion claims the
+// remaining dissipation at most once.
 export class DissipationBudget {
-  private remaining: number;
+  private available: number;
   constructor(available: number) {
-    this.remaining =
+    this.available =
       available > 0 && Number.isFinite(available) ? available : 0;
   }
-  claim(amount = this.remaining): number {
-    if (!(amount > 0) || !(this.remaining > 0)) return 0;
-    const taken = Math.min(this.remaining, amount);
-    this.remaining -= taken;
+  get remaining(): number {
+    return this.available;
+  }
+  claim(amount = this.available): number {
+    if (!(amount > 0) || !(this.available > 0)) return 0;
+    const taken = Math.min(this.available, amount);
+    this.available -= taken;
     return taken;
   }
 }
 
 interface BodyNode<K> extends ActiveSlotView {
   readonly kind: "body";
+  readonly partId: number;
   readonly endpoint: InternalThermalEndpoint;
-  readonly admission: symbol;
+  admission: symbol;
   readonly key: K;
-  readonly interval: Vec;
-  readonly participant: ThermalParticipant<K>;
+  interval: Vec;
+  participant: ThermalParticipant<K>;
   readonly participantKey: string;
   slot: number;
   status: Piece<K>["status"];
@@ -136,10 +147,22 @@ interface BodyNode<K> extends ActiveSlotView {
   kelvin: number;
 }
 
+interface EquippedPopulationThermal<K> {
+  readonly kind: "equipped";
+  settings: ThermalSettings;
+  kelvin: Float64Array;
+  readonly nodes: Array<SampleNode<K>>;
+}
+
+type PopulationThermalState<K> =
+  | { readonly kind: "unequipped" }
+  | EquippedPopulationThermal<K>;
+
 interface SampleNode<K> extends ActiveSlotView {
   readonly kind: "sample";
   readonly endpoint: InternalThermalEndpoint;
   readonly batch: PopulationBatch<K>;
+  readonly equipped: EquippedPopulationThermal<K>;
   readonly index: number;
   readonly participant: ThermalParticipant<K>;
   readonly participantKey: string;
@@ -160,50 +183,61 @@ interface BoundaryNode<K> extends ActiveSlotView {
   readonly participant: ThermalParticipant<K>;
   readonly participantKey: string;
   slot: number;
+  kelvin: number;
 }
 
-type NodeRecord<K> = BodyNode<K> | SampleNode<K> | BoundaryNode<K>;
+type FiniteNode<K> = BodyNode<K> | SampleNode<K>;
+type NodeRecord<K> = FiniteNode<K> | BoundaryNode<K>;
 
 interface PopulationBatch<K> {
   readonly handle: object;
   readonly ordinal: number;
   readonly properties: PopulationProperties;
-  settings: ThermalSettings | undefined;
   count: number;
   positions: Float64Array;
-  kelvin: Float64Array;
-  nodes: Array<SampleNode<K>>;
-}
-
-function participantKeyOf<K>(p: ThermalParticipant<K>): string {
-  switch (p.kind) {
-    case "body":
-      return `body:${String(p.key)}:${p.interval[0]}:${p.interval[1]}`;
-    case "sample":
-      return `sample:${p.population}:${p.index}`;
-    case "boundary":
-      return `boundary:${p.source}`;
-  }
+  thermal: PopulationThermalState<K>;
 }
 
 function seriesConductance(a: number, b: number): number {
   return a > 0 && b > 0 ? (2 * a * b) / (a + b) : 0;
 }
 
-export interface PortionThermalDescriptor<K> {
+// [LAW:types-are-the-program] Only detached shards carry frozenSettings; live
+// and retiring control portions read their current rule from claims.thermals.
+export type PortionThermalDescriptor<K> = {
+  readonly partId: number;
   readonly admission: symbol;
   readonly key: K;
-  readonly status: Piece<K>["status"];
   readonly interval: Vec;
   readonly mass: number;
   readonly area: number;
+} & (
+  | { readonly status: "fitted" | "clipped" | "retiring" }
+  | {
+      readonly status: "detached";
+      readonly frozenSettings: ThermalSettings | undefined;
+    }
+);
+
+export interface SplitThermalChild {
+  readonly partId: number;
+  readonly status: Piece<unknown>["status"];
+  readonly interval: Vec;
+  readonly mass: number;
+  readonly area: number;
+  readonly heatWeight: number;
 }
 
 export interface ThermalClaimsView<K> {
   readonly ambient: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
-  readonly populations: ReadonlyMap<object, PopulationProperties>;
-  readonly populationThermals: ReadonlyMap<object, ThermalSettings>;
+  readonly populations: ReadonlyMap<
+    object,
+    {
+      readonly properties: PopulationProperties;
+      readonly thermal: ThermalSettings | undefined;
+    }
+  >;
   readonly exchanges: readonly ExchangeRuleEntry[];
 }
 
@@ -211,12 +245,10 @@ export class Thermal<K> {
   readonly scope: InternalScope = createExchangeScope();
   private nextId = 1;
   private readonly nodes = new Map<number, NodeRecord<K>>();
-  private readonly bodyByAdmission = new Map<
-    symbol,
-    Map<string, BodyNode<K>>
-  >();
-  private readonly bodyByKeyInterval = new Map<string, BodyNode<K>>();
-  private readonly bodyOrder: Array<BodyNode<K>> = [];
+  // [LAW:one-source-of-truth] Index live body nodes in deterministic host order
+  // by unique portion partId so 2D fragments sharing horizontal intervals and
+  // coexisting detached/fitted generations of the same key never alias.
+  private readonly bodyByPart = new Map<number, BodyNode<K>>();
   private readonly convectionBoundary: BoundaryNode<K>;
   private readonly radiationBoundary: BoundaryNode<K>;
   private readonly externalBoundaries = new Map<string, BoundaryNode<K>>();
@@ -252,6 +284,7 @@ export class Thermal<K> {
   private cachedNodeSetVersion = -1;
   private nodeSetVersion = 0;
   private cachedTouches: Array<readonly [number, number]> = [];
+  private activityPoseVersion = -1;
   private isActive = false;
 
   constructor(
@@ -287,9 +320,7 @@ export class Thermal<K> {
   dispose() {
     unregisterTouchReader(this.scope);
     this.nodes.clear();
-    this.bodyByAdmission.clear();
-    this.bodyByKeyInterval.clear();
-    this.bodyOrder.length = 0;
+    this.bodyByPart.clear();
     this.batches.clear();
     this.externalBoundaries.clear();
     this.pendingTransfers.clear();
@@ -298,33 +329,45 @@ export class Thermal<K> {
     this.isActive = false;
   }
 
+  // [LAW:one-source-of-truth] [LAW:no-ambient-temporal-coupling] Re-evaluate
+  // touch-coupled thermal activity automatically whenever Solids.poseVersion
+  // advances so callers never need manual onPoseChanged notifications.
   get active(): boolean {
+    if (this.solids.poseVersion !== this.activityPoseVersion)
+      this.updateEquilibriumAndActivity(false);
     return this.isActive;
   }
 
   get byteLength(): number {
     let bytes = 0;
-    for (const batch of this.batches.values()) bytes += batch.count * 24;
+    for (const batch of this.batches.values())
+      bytes += batch.count * (batch.thermal.kind === "equipped" ? 24 : 16);
     return bytes;
   }
 
   capture(): SavedThermalState<K> {
     return {
       nextBatchOrdinal: this.nextBatchOrdinal,
-      bodies: this.bodyOrder.map((node) => ({
+      bodies: Array.from(this.bodyByPart.values(), (node) => ({
+        partId: node.partId,
         admission: node.admission,
         key: node.key,
         interval: [...node.interval] as Vec,
         kelvin: node.kelvin,
+        frozenSettings: node.status === "detached" ? node.settings : undefined,
       })),
       populations: Array.from(this.batches.values(), (batch) => ({
         handle: batch.handle,
         ordinal: batch.ordinal,
         properties: batch.properties,
-        hasThermal: Boolean(batch.settings),
         count: batch.count,
         positions: batch.positions.slice(0, batch.count * 2),
-        kelvin: batch.kelvin.slice(0, batch.count),
+        ...(batch.thermal.kind === "equipped"
+          ? {
+              kind: "equipped" as const,
+              kelvin: batch.thermal.kelvin.slice(0, batch.count),
+            }
+          : { kind: "unequipped" as const }),
       })),
       transfers: Array.from(this.pendingTransfers, ([canonicalKey, value]) => ({
         canonicalKey,
@@ -341,36 +384,53 @@ export class Thermal<K> {
     };
   }
 
+  private setAmbient(kelvin: number) {
+    this.ambient = kelvin;
+    this.convectionBoundary.kelvin = kelvin;
+    this.radiationBoundary.kelvin = kelvin;
+  }
+
   restoreSaved(
     saved: SavedThermalState<K>,
     claims: ThermalClaimsView<K>,
     portions: ReadonlyArray<PortionThermalDescriptor<K>>,
   ) {
-    this.ambient = claims.ambient;
+    this.setAmbient(claims.ambient);
     this.exchangeRules = claims.exchanges;
     for (const savedBatch of saved.populations) {
-      const settings = claims.populationThermals.get(savedBatch.handle);
-      const batch = this.createOrUpdateBatch(
-        savedBatch.handle,
-        savedBatch.properties,
-        settings,
-        savedBatch.ordinal,
-      );
-      batch.count = savedBatch.count;
-      batch.positions = savedBatch.positions.slice();
-      batch.kelvin = savedBatch.kelvin.slice();
-      this.rebuildBatchNodes(batch, false);
-    }
-    const savedKelvins = new Map<symbol, Map<string, number>>();
-    for (const item of saved.bodies) {
-      let bySlot = savedKelvins.get(item.admission);
-      if (!bySlot) {
-        bySlot = new Map();
-        savedKelvins.set(item.admission, bySlot);
+      const settings = claims.populations.get(savedBatch.handle)?.thermal;
+      const batch: PopulationBatch<K> = {
+        handle: savedBatch.handle,
+        ordinal: savedBatch.ordinal,
+        properties: savedBatch.properties,
+        count: savedBatch.count,
+        positions: savedBatch.positions.slice(),
+        thermal: { kind: "unequipped" },
+      };
+      if (savedBatch.ordinal >= this.nextBatchOrdinal)
+        this.nextBatchOrdinal = savedBatch.ordinal + 1;
+      this.batches.set(savedBatch.handle, batch);
+      if (settings) {
+        this.equipBatch(
+          batch,
+          settings,
+          savedBatch.kind === "equipped"
+            ? savedBatch.kelvin
+            : new Float64Array(savedBatch.count).fill(
+                settings.kelvin ?? this.ambient,
+              ),
+        );
+      } else {
+        this.markTopologyChanged();
       }
-      bySlot.set(this.lookupSlotKey(item.key, item.interval), item.kelvin);
     }
-    this.syncPortions(claims, portions, savedKelvins);
+    const savedBodies = new Map(
+      saved.bodies.map((b) => [
+        b.partId,
+        { kelvin: b.kelvin, frozenSettings: b.frozenSettings },
+      ]),
+    );
+    this.syncPortions(claims, portions, savedBodies);
   }
 
   private markTopologyChanged() {
@@ -379,8 +439,8 @@ export class Thermal<K> {
   }
 
   private ensureActiveSlots() {
-    (this.convectionBoundary as { kelvin: number }).kelvin = this.ambient;
-    (this.radiationBoundary as { kelvin: number }).kelvin = this.ambient;
+    this.convectionBoundary.kelvin = this.ambient;
+    this.radiationBoundary.kelvin = this.ambient;
     if (!this.slotsDirty) return;
     this.activeSlots = [...this.nodes.values()];
     this.slotOfNodeId.clear();
@@ -405,7 +465,7 @@ export class Thermal<K> {
       endpoint: createThermalEndpoint(this.scope, id),
       source,
       participant,
-      participantKey: participantKeyOf(participant),
+      participantKey: `boundary:${source}`,
       slot: -1,
       capacity: Infinity,
       kelvin: this.ambient,
@@ -424,18 +484,10 @@ export class Thermal<K> {
   }
 
   private surfaceOf(node: BodyNode<K> | SampleNode<K>): Surface {
-    if (node.kind === "body") {
-      return {
-        endpoint: node.endpoint,
-        kelvin: node.kelvin,
-        area: node.area,
-        capacity: node.capacity,
-      };
-    }
     return {
       endpoint: node.endpoint,
       kelvin: node.kelvin,
-      area: node.batch.properties.area,
+      area: node.kind === "body" ? node.area : node.batch.properties.area,
       capacity: node.capacity,
     };
   }
@@ -481,8 +533,8 @@ export class Thermal<K> {
 
   private createSampleNode(
     batch: PopulationBatch<K>,
+    equipped: EquippedPopulationThermal<K>,
     index: number,
-    capacity: number,
   ): SampleNode<K> {
     const id = this.nextId++;
     const participant: ThermalParticipant<K> = {
@@ -495,15 +547,16 @@ export class Thermal<K> {
       kind: "sample",
       endpoint: createThermalEndpoint(this.scope, id),
       batch,
+      equipped,
       index,
       participant,
-      participantKey: participantKeyOf(participant),
+      participantKey: `sample:${batch.ordinal}:${index}`,
       slot: -1,
       get capacity() {
-        return capacity;
+        return batch.properties.mass * equipped.settings.specificHeat;
       },
       get kelvin() {
-        return batch.kelvin[index]!;
+        return equipped.kelvin[index]!;
       },
     };
     this.nodes.set(id, node);
@@ -511,78 +564,81 @@ export class Thermal<K> {
     return node;
   }
 
+  private equipBatch(
+    batch: PopulationBatch<K>,
+    settings: ThermalSettings,
+    savedKelvin?: Float64Array,
+  ) {
+    const initK = settings.kelvin ?? this.ambient;
+    const kelvin = savedKelvin
+      ? savedKelvin.slice()
+      : new Float64Array(batch.count).fill(initK);
+    const equipped: EquippedPopulationThermal<K> = {
+      kind: "equipped",
+      settings,
+      kelvin,
+      nodes: [],
+    };
+    const admitted = savedKelvin
+      ? undefined
+      : this.externalBoundary("admitted");
+    const capacity = batch.properties.mass * settings.specificHeat;
+    for (let i = 0; i < batch.count; i++) {
+      const node = this.createSampleNode(batch, equipped, i);
+      equipped.nodes.push(node);
+      if (admitted) this.recordTransfer(node, admitted, capacity * kelvin[i]!);
+    }
+    batch.thermal = equipped;
+    this.markTopologyChanged();
+  }
+
+  private unequipBatch(batch: PopulationBatch<K>) {
+    if (batch.thermal.kind !== "equipped") return;
+    if (batch.count > 0) {
+      const retired = this.externalBoundary("retired");
+      const capacity =
+        batch.properties.mass * batch.thermal.settings.specificHeat;
+      for (const node of batch.thermal.nodes) {
+        this.recordTransfer(node, retired, -capacity * node.kelvin);
+        this.nodes.delete(node.id);
+      }
+    }
+    batch.thermal = { kind: "unequipped" };
+    this.markTopologyChanged();
+  }
+
   private createOrUpdateBatch(
     handle: object,
     properties: PopulationProperties,
     settings: ThermalSettings | undefined,
-    forcedOrdinal?: number,
   ): PopulationBatch<K> {
     let batch = this.batches.get(handle);
     if (!batch) {
-      const ordinal = forcedOrdinal ?? this.nextBatchOrdinal++;
-      if (ordinal >= this.nextBatchOrdinal) this.nextBatchOrdinal = ordinal + 1;
       batch = {
         handle,
-        ordinal,
+        ordinal: this.nextBatchOrdinal++,
         properties,
-        settings,
         count: 0,
         positions: new Float64Array(0),
-        kelvin: new Float64Array(0),
-        nodes: [],
+        thermal: { kind: "unequipped" },
       };
       this.batches.set(handle, batch);
-      this.markTopologyChanged();
+      if (settings) this.equipBatch(batch, settings);
+      else this.markTopologyChanged();
       return batch;
     }
-    if (
-      batch.settings &&
-      settings &&
-      batch.settings.specificHeat !== settings.specificHeat
-    )
-      throw new MotionError(
-        "Cannot redefine live specificHeat on a population",
-      );
-    const addedThermal = !batch.settings && Boolean(settings);
-    const removedThermal = Boolean(batch.settings) && !settings;
-    if (removedThermal) this.exportBatchEnthalpy(batch, "retired");
-    batch.settings = settings;
-    if (addedThermal) {
-      const initK = settings!.kelvin ?? this.ambient;
-      batch.kelvin.fill(initK, 0, batch.count);
-      this.rebuildBatchNodes(batch, true);
-    } else if (removedThermal) {
-      this.rebuildBatchNodes(batch, false);
+    if (batch.thermal.kind === "equipped" && settings) {
+      if (batch.thermal.settings.specificHeat !== settings.specificHeat)
+        throw new MotionError(
+          "Cannot redefine live specificHeat on a population",
+        );
+      batch.thermal.settings = settings;
+    } else if (batch.thermal.kind === "unequipped" && settings) {
+      this.equipBatch(batch, settings);
+    } else if (batch.thermal.kind === "equipped" && !settings) {
+      this.unequipBatch(batch);
     }
     return batch;
-  }
-
-  private rebuildBatchNodes(
-    batch: PopulationBatch<K>,
-    recordAdmission: boolean,
-  ) {
-    for (const node of batch.nodes) this.nodes.delete(node.id);
-    batch.nodes = [];
-    const { settings, properties } = batch;
-    this.markTopologyChanged();
-    if (!settings) return;
-    const capacity = properties.mass * settings.specificHeat;
-    const admitted = recordAdmission
-      ? this.externalBoundary("admitted")
-      : undefined;
-    for (let i = 0; i < batch.count; i++) {
-      const node = this.createSampleNode(batch, i, capacity);
-      batch.nodes.push(node);
-      if (admitted) this.recordTransfer(node, admitted, capacity * node.kelvin);
-    }
-  }
-
-  private exportBatchEnthalpy(batch: PopulationBatch<K>, source: string) {
-    if (!batch.settings || batch.count === 0) return;
-    const retired = this.externalBoundary(source);
-    const capacity = batch.properties.mass * batch.settings.specificHeat;
-    for (const node of batch.nodes)
-      this.recordTransfer(node, retired, -capacity * node.kelvin);
   }
 
   validateClaims(
@@ -590,10 +646,9 @@ export class Thermal<K> {
     portions: ReadonlyArray<PortionThermalDescriptor<K>>,
   ): { readonly key: string; readonly message: string } | undefined {
     for (const p of portions) {
+      if (p.status === "detached") continue;
       const next = claims.thermals.get(p.key);
-      const existing = this.bodyByAdmission
-        .get(p.admission)
-        ?.get(this.lookupSlotKey(p.key, p.interval));
+      const existing = this.bodyByPart.get(p.partId);
       if (
         next &&
         existing &&
@@ -604,9 +659,14 @@ export class Thermal<K> {
           message: `Cannot redefine live specificHeat on ${String(p.key)}`,
         };
     }
-    for (const [handle, next] of claims.populationThermals) {
+    for (const [handle, claimed] of claims.populations) {
+      const next = claimed.thermal;
       const batch = this.batches.get(handle);
-      if (batch?.settings && batch.settings.specificHeat !== next.specificHeat)
+      if (
+        next &&
+        batch?.thermal.kind === "equipped" &&
+        batch.thermal.settings.specificHeat !== next.specificHeat
+      )
         return {
           key: "population",
           message: "Cannot redefine live specificHeat on a population",
@@ -615,8 +675,8 @@ export class Thermal<K> {
     return undefined;
   }
 
-  // [LAW:single-enforcer] Reconcile thermal body portions (keyed by layout
-  // admission + cut interval) and sample populations across configure, fit,
+  // [LAW:single-enforcer] Reconcile thermal body portions (keyed by unique
+  // solver portion partId) and sample populations across configure, fit,
   // and discard, exporting retired enthalpy whenever any thermal node leaves.
   sync(
     claims: ThermalClaimsView<K>,
@@ -624,33 +684,36 @@ export class Thermal<K> {
   ): boolean {
     const wasActive = this.isActive;
     const ambientChanged = this.ambient !== claims.ambient;
-    this.ambient = claims.ambient;
-    (this.convectionBoundary as { kelvin: number }).kelvin = this.ambient;
-    (this.radiationBoundary as { kelvin: number }).kelvin = this.ambient;
+    this.setAmbient(claims.ambient);
     this.exchangeRules = claims.exchanges;
 
     let popChanged = false;
     for (const [handle, batch] of [...this.batches]) {
       if (!claims.populations.has(handle)) {
-        this.exportBatchEnthalpy(batch, "retired");
-        for (const node of batch.nodes) this.nodes.delete(node.id);
+        this.unequipBatch(batch);
         this.batches.delete(handle);
         this.markTopologyChanged();
         popChanged = true;
       }
     }
-    for (const [handle, props] of claims.populations) {
-      const prevSettings = this.batches.get(handle)?.settings;
-      const nextSettings = claims.populationThermals.get(handle);
+    for (const [
+      handle,
+      { properties, thermal: nextSettings },
+    ] of claims.populations) {
+      const existing = this.batches.get(handle);
+      const prevSettings =
+        existing?.thermal.kind === "equipped"
+          ? existing.thermal.settings
+          : undefined;
       if (
-        !this.batches.has(handle) ||
+        !existing ||
         prevSettings?.conductance !== nextSettings?.conductance ||
         prevSettings?.convection !== nextSettings?.convection ||
         prevSettings?.emissivity !== nextSettings?.emissivity ||
         Boolean(prevSettings) !== Boolean(nextSettings)
       )
         popChanged = true;
-      this.createOrUpdateBatch(handle, props, nextSettings);
+      this.createOrUpdateBatch(handle, properties, nextSettings);
     }
 
     const bodyChanged = this.syncPortions(claims, portions);
@@ -661,78 +724,88 @@ export class Thermal<K> {
     );
   }
 
-  onPoseChanged() {
-    this.updateEquilibriumAndActivity(false);
-  }
-
-  private lookupSlotKey(key: K, interval: Vec): string {
-    return `${String(key)}:${interval[0]}:${interval[1]}`;
+  private createBodyNode(
+    partId: number,
+    admission: symbol,
+    key: K,
+    status: Piece<K>["status"],
+    rawInterval: Vec,
+    mass: number,
+    area: number,
+    settings: ThermalSettings,
+    kelvin: number,
+  ): BodyNode<K> {
+    const id = this.nextId++;
+    const interval: Vec = [...rawInterval];
+    const node: BodyNode<K> = {
+      id,
+      kind: "body",
+      partId,
+      endpoint: createThermalEndpoint(this.scope, id),
+      admission,
+      key,
+      interval,
+      participant: { kind: "body", key, interval },
+      participantKey: `body:${partId}`,
+      slot: -1,
+      status,
+      mass,
+      area,
+      settings,
+      capacity: mass * settings.specificHeat,
+      kelvin,
+    };
+    this.bodyByPart.set(partId, node);
+    this.nodes.set(id, node);
+    return node;
   }
 
   private syncPortions(
     claims: ThermalClaimsView<K>,
     portions: ReadonlyArray<PortionThermalDescriptor<K>>,
-    savedKelvins?: ReadonlyMap<symbol, ReadonlyMap<string, number>>,
+    savedBodies?: ReadonlyMap<
+      number,
+      { readonly kelvin: number; readonly frozenSettings?: ThermalSettings }
+    >,
   ): boolean {
     let changed = false;
-    const livePairs = new Map<symbol, Set<string>>();
-    const nextOrder: Array<BodyNode<K>> = [];
-    const nextKeyInterval = new Map<string, BodyNode<K>>();
+    const nextByPart = new Map<number, BodyNode<K>>();
 
     for (const p of portions) {
-      const settings = claims.thermals.get(p.key);
+      const restored = savedBodies?.get(p.partId);
+      // [LAW:composability] Severed detached debris carries its own frozen
+      // thermal properties independent of subsequent unmounts or remounts of key.
+      const settings =
+        p.status === "detached"
+          ? (p.frozenSettings ?? restored?.frozenSettings)
+          : claims.thermals.get(p.key);
       if (!settings) continue;
-      const slotKey = this.lookupSlotKey(p.key, p.interval);
 
-      let liveSlots = livePairs.get(p.admission);
-      if (!liveSlots) {
-        liveSlots = new Set();
-        livePairs.set(p.admission, liveSlots);
-      }
-      liveSlots.add(slotKey);
-
-      let bySlot = this.bodyByAdmission.get(p.admission);
-      if (!bySlot) {
-        bySlot = new Map();
-        this.bodyByAdmission.set(p.admission, bySlot);
-      }
-      let node = bySlot.get(slotKey);
+      let node = this.bodyByPart.get(p.partId);
       if (!node) {
-        const id = this.nextId++;
-        const restoredK = savedKelvins?.get(p.admission)?.get(slotKey);
-        const initialKelvin = restoredK ?? settings.kelvin ?? this.ambient;
-        const capacity = p.mass * settings.specificHeat;
-        const energy = capacity * initialKelvin;
-        const participant: ThermalParticipant<K> = {
-          kind: "body",
-          key: p.key,
-          interval: [...p.interval] as Vec,
-        };
-        node = {
-          id,
-          kind: "body",
-          endpoint: createThermalEndpoint(this.scope, id),
-          admission: p.admission,
-          key: p.key,
-          interval: [...p.interval] as Vec,
-          participant,
-          participantKey: participantKeyOf(participant),
-          slot: -1,
-          status: p.status,
-          mass: p.mass,
-          area: p.area,
+        const initialKelvin =
+          restored?.kelvin ?? settings.kelvin ?? this.ambient;
+        node = this.createBodyNode(
+          p.partId,
+          p.admission,
+          p.key,
+          p.status,
+          p.interval,
+          p.mass,
+          p.area,
           settings,
-          capacity,
-          kelvin: initialKelvin,
-        };
-        bySlot.set(slotKey, node);
-        this.nodes.set(id, node);
+          initialKelvin,
+        );
         this.markTopologyChanged();
         // [LAW:dataflow-not-control-flow] Every new thermal portion imports its
         // initial enthalpy from boundary "admitted" symmetrically with "retired",
         // preserving First-Law energy balance across initial fit, refit, replace, and toggles.
-        if (!savedKelvins) {
-          this.recordTransfer(node, this.externalBoundary("admitted"), energy);
+        if (!savedBodies) {
+          this.recordTransfer(
+            node,
+            this.externalBoundary("admitted"),
+            node.capacity * initialKelvin,
+          );
         }
         changed = true;
       } else {
@@ -747,7 +820,16 @@ export class Thermal<K> {
           node.area !== p.area
         )
           changed = true;
+        node.admission = p.admission;
         node.status = p.status;
+        if (
+          node.interval[0] !== p.interval[0] ||
+          node.interval[1] !== p.interval[1]
+        ) {
+          const interval: Vec = [...p.interval];
+          node.interval = interval;
+          node.participant = { kind: "body", key: p.key, interval };
+        }
         node.area = p.area;
         node.settings = settings;
         if (node.mass !== p.mass) {
@@ -756,41 +838,97 @@ export class Thermal<K> {
           changed = true;
         }
       }
-      nextOrder.push(node);
-      nextKeyInterval.set(slotKey, node);
+      nextByPart.set(p.partId, node);
     }
 
-    for (const [adm, bySlot] of [...this.bodyByAdmission]) {
-      const keep = livePairs.get(adm);
-      for (const [slotKey, node] of [...bySlot]) {
-        if (keep?.has(slotKey)) continue;
-        this.recordTransfer(
-          node,
-          this.externalBoundary("retired"),
-          -(node.capacity * node.kelvin),
-        );
-        bySlot.delete(slotKey);
-        this.nodes.delete(node.id);
-        this.markTopologyChanged();
-        changed = true;
-      }
-      if (bySlot.size === 0) this.bodyByAdmission.delete(adm);
+    for (const [partId, node] of this.bodyByPart) {
+      if (nextByPart.has(partId)) continue;
+      this.recordTransfer(
+        node,
+        this.externalBoundary("retired"),
+        -(node.capacity * node.kelvin),
+      );
+      this.nodes.delete(node.id);
+      this.markTopologyChanged();
+      changed = true;
     }
 
-    this.bodyOrder.length = 0;
-    this.bodyOrder.push(...nextOrder);
-    this.bodyByKeyInterval.clear();
-    for (const [k, v] of nextKeyInterval) this.bodyByKeyInterval.set(k, v);
+    this.bodyByPart.clear();
+    for (const [partId, node] of nextByPart) this.bodyByPart.set(partId, node);
 
     this.updateEquilibriumAndActivity(false);
     return changed;
   }
 
+  // [LAW:single-enforcer] Partition a splitting thermal portion's enthalpy
+  // directly across its child pieces without synthetic admitted/retired
+  // boundary transfers, depositing claimed fracture dissipation heat once.
+  splitPortion(
+    parentPartId: number,
+    children: readonly SplitThermalChild[],
+    heatBudget: DissipationBudget,
+  ) {
+    const fractureHeat = heatBudget.claim();
+    const parent = this.bodyByPart.get(parentPartId);
+    if (!parent) {
+      if (fractureHeat > 0) this.unconvertedMechanicalLoss += fractureHeat;
+      return;
+    }
+    const { admission, key, settings, kelvin: parentKelvin } = parent;
+    const c = settings.specificHeat;
+    let totalWeight = 0;
+    for (const child of children) {
+      if (child.heatWeight > 0) totalWeight += child.heatWeight;
+    }
+    const totalMass = children.reduce((sum, ch) => sum + ch.mass, 0);
+    const fractureBoundary =
+      fractureHeat > 0 ? this.externalBoundary("fracture") : undefined;
+    const priorEntries = [...this.bodyByPart];
+    const created: Array<BodyNode<K>> = [];
+
+    for (const child of children) {
+      const capacity = child.mass * c;
+      const weight =
+        totalWeight > 0
+          ? Math.max(0, child.heatWeight) / totalWeight
+          : totalMass > 0
+            ? child.mass / totalMass
+            : 1 / children.length;
+      const share = fractureHeat * weight;
+      const childKelvin =
+        capacity > 0 ? parentKelvin + share / capacity : parentKelvin;
+      const node = this.createBodyNode(
+        child.partId,
+        admission,
+        key,
+        child.status,
+        child.interval,
+        child.mass,
+        child.area,
+        settings,
+        childKelvin,
+      );
+      created.push(node);
+      if (fractureBoundary && share > 0)
+        this.recordTransfer(node, fractureBoundary, share);
+    }
+
+    this.nodes.delete(parent.id);
+    this.bodyByPart.clear();
+    for (const [partId, existing] of priorEntries) {
+      if (partId === parentPartId)
+        for (const ch of created) this.bodyByPart.set(ch.partId, ch);
+      else this.bodyByPart.set(partId, existing);
+    }
+    if (fractureHeat > 0) this.convertedJoules += fractureHeat;
+    this.markTopologyChanged();
+    this.updateEquilibriumAndActivity(false);
+  }
+
   applyMassTransfer(
-    priorAdmission: symbol,
+    partId: number,
     nextAdmission: symbol,
     key: K,
-    interval: Vec,
     beforeMass: number,
     afterMass: number,
     removedMass: number,
@@ -801,9 +939,7 @@ export class Thermal<K> {
     mixingHeat: number,
   ) {
     const budget = new DissipationBudget(mixingHeat);
-    const slotKey = this.lookupSlotKey(key, interval);
-    const bySlot = this.bodyByAdmission.get(priorAdmission);
-    const node = bySlot?.get(slotKey);
+    const node = this.bodyByPart.get(partId);
     if (!node) {
       this.unconvertedMechanicalLoss += budget.claim();
       return;
@@ -836,60 +972,37 @@ export class Thermal<K> {
       throw new MotionError(
         `Transfer left invalid temperature on ${String(key)}`,
       );
-    if (nextAdmission !== priorAdmission) {
-      bySlot!.delete(slotKey);
-      if (bySlot!.size === 0) this.bodyByAdmission.delete(priorAdmission);
-      (node as { admission: symbol }).admission = nextAdmission;
-      let nextMap = this.bodyByAdmission.get(nextAdmission);
-      if (!nextMap) {
-        nextMap = new Map();
-        this.bodyByAdmission.set(nextAdmission, nextMap);
-      }
-      nextMap.set(slotKey, node);
-    }
+    node.admission = nextAdmission;
     this.updateEquilibriumAndActivity(false);
   }
 
   // [LAW:single-enforcer] Validate every cut portion's energy floor before
   // mutating any temperature or recording any boundary transfer.
   heat(key: K, edit: HeatEdit) {
-    const targets = this.bodyOrder.filter(
-      (n) => n.key === key && (n.status === "fitted" || n.status === "clipped"),
-    );
+    const targets: Array<BodyNode<K>> = [];
+    for (const n of this.bodyByPart.values())
+      if (n.key === key && (n.status === "fitted" || n.status === "clipped"))
+        targets.push(n);
     if (!targets.length)
       throw new MotionError(`No thermal material named ${String(key)}`);
     const totalCap = targets.reduce((sum, n) => sum + n.capacity, 0);
-    const planned: Array<{
-      node: BodyNode<K>;
-      nextKelvin: number;
-      delta: number;
-    }> = [];
-    if ("kelvin" in edit && edit.kelvin !== undefined) {
-      for (const node of targets) {
-        const currentEnergy = node.capacity * node.kelvin;
-        const nextEnergy = node.capacity * edit.kelvin;
-        planned.push({
-          node,
-          nextKelvin: edit.kelvin,
-          delta: nextEnergy - currentEnergy,
-        });
-      }
-    } else if ("joules" in edit && edit.joules !== undefined) {
-      for (const node of targets) {
-        const currentEnergy = node.capacity * node.kelvin;
-        const delta = edit.joules * (node.capacity / totalCap);
-        const nextEnergy = currentEnergy + delta;
-        if (!(nextEnergy > 0 && Number.isFinite(nextEnergy)))
-          throw new MotionError(
-            `Heat withdrawal exceeds thermal energy of ${String(key)}`,
-          );
-        planned.push({
-          node,
-          nextKelvin: nextEnergy / node.capacity,
-          delta,
-        });
-      }
-    }
+    const planned = targets.map((node) => {
+      const currentEnergy = node.capacity * node.kelvin;
+      const nextEnergy =
+        edit.kelvin !== undefined
+          ? node.capacity * edit.kelvin
+          : currentEnergy + edit.joules * (node.capacity / totalCap);
+      if (!(nextEnergy > 0 && Number.isFinite(nextEnergy)))
+        throw new MotionError(
+          `Heat withdrawal exceeds thermal energy of ${String(key)}`,
+        );
+      return {
+        node,
+        nextKelvin:
+          edit.kelvin !== undefined ? edit.kelvin : nextEnergy / node.capacity,
+        delta: nextEnergy - currentEnergy,
+      };
+    });
     const source = this.externalBoundary(edit.from);
     for (const { node, nextKelvin, delta } of planned) {
       node.kelvin = nextKelvin;
@@ -913,25 +1026,28 @@ export class Thermal<K> {
     const newCount = oldCount + samples.length;
     const nextPos = new Float64Array(newCount * 2);
     nextPos.set(batch.positions.subarray(0, oldCount * 2));
-    const nextKelvin = new Float64Array(newCount);
-    nextKelvin.set(batch.kelvin.subarray(0, oldCount));
-
     for (const [i, item] of samples.entries()) {
       const idx = oldCount + i;
       nextPos[2 * idx] = item.at[0];
       nextPos[2 * idx + 1] = item.at[1];
-      nextKelvin[idx] = item.kelvin ?? batch.settings?.kelvin ?? this.ambient;
     }
     batch.count = newCount;
     batch.positions = nextPos;
-    batch.kelvin = nextKelvin;
 
-    if (batch.settings) {
-      const capacity = batch.properties.mass * batch.settings.specificHeat;
+    if (batch.thermal.kind === "equipped") {
+      const equipped = batch.thermal;
+      const nextKelvin = new Float64Array(newCount);
+      nextKelvin.set(equipped.kelvin.subarray(0, oldCount));
+      for (const [i, item] of samples.entries()) {
+        nextKelvin[oldCount + i] =
+          item.kelvin ?? equipped.settings.kelvin ?? this.ambient;
+      }
+      equipped.kelvin = nextKelvin;
+      const capacity = batch.properties.mass * equipped.settings.specificHeat;
       const source = this.externalBoundary(options.from);
       for (let idx = oldCount; idx < newCount; idx++) {
-        const node = this.createSampleNode(batch, idx, capacity);
-        batch.nodes.push(node);
+        const node = this.createSampleNode(batch, equipped, idx);
+        equipped.nodes.push(node);
         this.recordTransfer(node, source, capacity * nextKelvin[idx]!);
       }
     }
@@ -939,29 +1055,52 @@ export class Thermal<K> {
     this.updateEquilibriumAndActivity(false);
   }
 
+  // [LAW:one-source-of-truth] Partition dissipated mechanical energy equally
+  // across thermally equipped participating sides, and by heat capacity within
+  // each side so fracturing one colliding body into N fragments never dilutes
+  // the unfractured partner's share or overheats tiny slivers.
   convertDissipation(
     sourceName: "contact" | "deformation" | "damping",
-    targets: ReadonlyArray<{ readonly key: K; readonly interval: Vec }>,
+    participantGroups: ReadonlyArray<readonly number[]>,
     budget: DissipationBudget,
   ) {
     const available = budget.claim();
     if (!(available > 0)) return;
-    const matched: Array<BodyNode<K>> = [];
-    for (const t of targets) {
-      const node = this.bodyByKeyInterval.get(
-        this.lookupSlotKey(t.key, t.interval),
-      );
-      if (node && !matched.includes(node)) matched.push(node);
+    const equippedSides: Array<{
+      readonly nodes: ReadonlyArray<BodyNode<K>>;
+      readonly totalCapacity: number;
+    }> = [];
+    const seenIds = new Set<number>();
+    for (const group of participantGroups) {
+      const nodes: Array<BodyNode<K>> = [];
+      let totalCapacity = 0;
+      for (const partId of group) {
+        const node = this.bodyByPart.get(partId);
+        if (node && !seenIds.has(node.id)) {
+          seenIds.add(node.id);
+          nodes.push(node);
+          totalCapacity += node.capacity;
+        }
+      }
+      if (nodes.length > 0) equippedSides.push({ nodes, totalCapacity });
     }
-    if (!matched.length) {
+    if (!equippedSides.length) {
       this.unconvertedMechanicalLoss += available;
       return;
     }
-    const share = available / matched.length;
+    const sideShare = available / equippedSides.length;
     const source = this.externalBoundary(sourceName);
-    for (const node of matched) {
-      node.kelvin = (node.capacity * node.kelvin + share) / node.capacity;
-      this.recordTransfer(node, source, share);
+    for (const side of equippedSides) {
+      for (const node of side.nodes) {
+        const weight =
+          side.totalCapacity > 0
+            ? node.capacity / side.totalCapacity
+            : 1 / side.nodes.length;
+        const share = sideShare * weight;
+        if (!(share > 0)) continue;
+        node.kelvin = (node.capacity * node.kelvin + share) / node.capacity;
+        this.recordTransfer(node, source, share);
+      }
     }
     this.convertedJoules += available;
   }
@@ -975,14 +1114,10 @@ export class Thermal<K> {
       return this.cachedTouches;
 
     const touches: Array<readonly [number, number]> = [];
-    if (this.bodyByKeyInterval.size > 0) {
+    if (this.bodyByPart.size > 0) {
       this.solids.visitSolidTouches((a, b) => {
-        const nodeA = this.bodyByKeyInterval.get(
-          this.lookupSlotKey(a.key, a.interval),
-        );
-        const nodeB = this.bodyByKeyInterval.get(
-          this.lookupSlotKey(b.key, b.interval),
-        );
+        const nodeA = this.bodyByPart.get(a.partId);
+        const nodeB = this.bodyByPart.get(b.partId);
         if (nodeA && nodeB && nodeA.id !== nodeB.id)
           touches.push([nodeA.id, nodeB.id]);
       });
@@ -994,11 +1129,12 @@ export class Thermal<K> {
         radius: number;
       }> = [];
       for (const batch of this.batches.values()) {
-        if (!batch.settings || batch.count === 0) continue;
+        if (batch.thermal.kind !== "equipped" || batch.count === 0) continue;
         const radius = batch.properties.radius;
+        const { nodes } = batch.thermal;
         for (let i = 0; i < batch.count; i++) {
           querySamples.push({
-            id: batch.nodes[i]!.id,
+            id: nodes[i]!.id,
             x: batch.positions[2 * i]!,
             y: batch.positions[2 * i + 1]!,
             radius,
@@ -1007,9 +1143,7 @@ export class Thermal<K> {
       }
       if (querySamples.length > 0) {
         this.solids.visitSampleTouches(querySamples, (solid, sampleNodeId) => {
-          const solidNode = this.bodyByKeyInterval.get(
-            this.lookupSlotKey(solid.key, solid.interval),
-          );
+          const solidNode = this.bodyByPart.get(solid.partId);
           if (solidNode) touches.push([solidNode.id, sampleNodeId]);
         });
       }
@@ -1025,37 +1159,22 @@ export class Thermal<K> {
     keys: readonly string[],
     visit: (pair: Pair<Surface, Surface, Heat>) => void,
   ) {
-    const touches = this.resolveTouches();
-    for (const [idA, idB] of touches) {
-      const first = this.nodes.get(idA);
-      const second = this.nodes.get(idB);
-      if (
-        !first ||
-        !second ||
-        first.kind === "boundary" ||
-        second.kind === "boundary"
-      )
-        continue;
-      if (keys.length === 1) {
-        const wanted = keys[0]!;
-        const matchA = first.kind === "body" && String(first.key) === wanted;
-        const matchB = second.kind === "body" && String(second.key) === wanted;
-        if (!matchA && !matchB) continue;
-        const [from, to] = matchA ? [first, second] : [second, first];
-        visit(thermalPair(this.surfaceOf(from), this.surfaceOf(to)));
-      } else if (keys.length === 2) {
-        const [k0, k1] = [keys[0]!, keys[1]!];
-        const aIs0 = first.kind === "body" && String(first.key) === k0;
-        const bIs1 = second.kind === "body" && String(second.key) === k1;
-        const aIs1 = first.kind === "body" && String(first.key) === k1;
-        const bIs0 = second.kind === "body" && String(second.key) === k0;
-        if (aIs0 && bIs1)
-          visit(thermalPair(this.surfaceOf(first), this.surfaceOf(second)));
-        else if (aIs1 && bIs0)
-          visit(thermalPair(this.surfaceOf(second), this.surfaceOf(first)));
-      } else {
-        visit(thermalPair(this.surfaceOf(first), this.surfaceOf(second)));
-      }
+    const emit = (
+      from: BodyNode<K> | SampleNode<K>,
+      to: BodyNode<K> | SampleNode<K>,
+    ) => visit(thermalPair(this.surfaceOf(from), this.surfaceOf(to)));
+    const matches = (node: BodyNode<K> | SampleNode<K>, wanted: string) =>
+      node.kind === "body" && String(node.key) === wanted;
+    for (const [idA, idB] of this.resolveTouches()) {
+      const a = this.nodes.get(idA),
+        b = this.nodes.get(idB);
+      if (!a || !b || a.kind === "boundary" || b.kind === "boundary") continue;
+      if (keys.length === 0) emit(a, b);
+      else if (keys.length === 1) {
+        if (matches(a, keys[0]!)) emit(a, b);
+        else if (matches(b, keys[0]!)) emit(b, a);
+      } else if (matches(a, keys[0]!) && matches(b, keys[1]!)) emit(a, b);
+      else if (matches(b, keys[0]!) && matches(a, keys[1]!)) emit(b, a);
     }
   }
 
@@ -1090,36 +1209,27 @@ export class Thermal<K> {
       }
     };
 
-    for (const node of this.bodyOrder)
-      stageAmbient(node.slot, node.kelvin, node.settings, node.area);
+    const settingsOf = (n: BodyNode<K> | SampleNode<K>) =>
+      n.kind === "body" ? n.settings : n.equipped.settings;
 
-    for (const batch of this.batches.values()) {
-      const settings = batch.settings;
-      if (!settings || batch.count === 0) continue;
-      const area = batch.properties.area;
-      const kelvins = batch.kelvin;
-      const nodes = batch.nodes;
-      for (let i = 0; i < batch.count; i++)
-        stageAmbient(nodes[i]!.slot, kelvins[i]!, settings, area);
+    for (const node of this.activeSlots) {
+      if (node.kind === "boundary") continue;
+      const area =
+        node.kind === "body" ? node.area : node.batch.properties.area;
+      stageAmbient(node.slot, node.kelvin, settingsOf(node), area);
     }
 
     const touches = this.resolveTouches();
     for (let i = 0; i < touches.length; i++) {
       const [idA, idB] = touches[i]!;
-      const a = this.nodes.get(idA);
-      const b = this.nodes.get(idB);
+      const a = this.nodes.get(idA),
+        b = this.nodes.get(idB);
       if (!a || !b || a.kind === "boundary" || b.kind === "boundary") continue;
-      const gA =
-        a.kind === "body"
-          ? a.settings.conductance
-          : (a.batch.settings?.conductance ?? 0);
-      const gB =
-        b.kind === "body"
-          ? b.settings.conductance
-          : (b.batch.settings?.conductance ?? 0);
-      const g = seriesConductance(gA, gB);
-      if (g <= 0) continue;
-      visit(a.slot, b.slot, g * (b.kelvin - a.kelvin), g);
+      const g = seriesConductance(
+        settingsOf(a).conductance,
+        settingsOf(b).conductance,
+      );
+      if (g > 0) visit(a.slot, b.slot, g * (b.kelvin - a.kelvin), g);
     }
   }
 
@@ -1137,10 +1247,7 @@ export class Thermal<K> {
   }
 
   private hasFiniteNodes(): boolean {
-    if (this.bodyOrder.length > 0) return true;
-    for (const batch of this.batches.values())
-      if (batch.settings && batch.count > 0) return true;
-    return false;
+    return this.nodes.size > 2 + this.externalBoundaries.size;
   }
 
   step(duration: number) {
@@ -1149,6 +1256,7 @@ export class Thermal<K> {
       return;
     }
     if (!this.hasFiniteNodes() && !this.exchangeRules.length) {
+      this.activityPoseVersion = this.solids.poseVersion;
       this.isActive = false;
       return;
     }
@@ -1184,8 +1292,7 @@ export class Thermal<K> {
                 : "Thermal step depleted energy on a material sample",
             );
           const nextKelvin = nextEnergy / node.capacity;
-          if (node.kind === "body") node.kelvin = nextKelvin;
-          else node.batch.kelvin[node.index] = nextKelvin;
+          this.setFiniteNodeKelvin(node, nextKelvin);
         }
         for (let i = 0; i < trSlotA.length; i++) {
           const sA = trSlotA[i]!,
@@ -1227,7 +1334,14 @@ export class Thermal<K> {
     kelvin: number,
   ) {
     if (node.kind === "body") node.kelvin = kelvin;
-    else node.batch.kelvin[node.index] = kelvin;
+    else node.equipped.kelvin[node.index] = kelvin;
+  }
+
+  private requireFiniteSlot(slot: number): FiniteNode<K> {
+    const node = this.activeSlots[slot];
+    if (!node || node.kind === "boundary")
+      throw new MotionError("Expected a finite thermal slot");
+    return node;
   }
 
   // [LAW:one-source-of-truth] One unified coupled-component pass determines
@@ -1238,6 +1352,7 @@ export class Thermal<K> {
     fromAcceptedStep: boolean,
     customOutcome?: CustomStepOutcome,
   ) {
+    this.activityPoseVersion = this.solids.poseVersion;
     if (!this.hasFiniteNodes() && !this.exchangeRules.length) {
       this.isActive = false;
       return;
@@ -1435,7 +1550,7 @@ export class Thermal<K> {
       let componentNetWatts = 0;
       let componentExtSlope = 0;
       for (const s of componentSlots) {
-        const n = activeSlots[s] as BodyNode<K> | SampleNode<K>;
+        const n = this.requireFiniteSlot(s);
         if (hasCustomEdge[s]) islandHasCustom = true;
         if (hasUnresolvedActiveCustom[s]) islandFarFromCustomSteady = true;
         const localExtSlope = envSlope[s]! + radSlope[s]!;
@@ -1450,119 +1565,38 @@ export class Thermal<K> {
         anyActiveIsland = true;
         continue;
       }
-
-      if (coupledToAmbient) {
-        const withinAmb = componentSlots.every(
-          (s) =>
-            Math.abs(activeSlots[s]!.kelvin - this.ambient) <=
-            equilibriumKelvinTolerance,
-        );
-        const customAmb = islandHasCustom
-          ? inspectCustomIsothermal(componentSet, this.ambient)
-          : undefined;
-        if (withinAmb && (!customAmb || customAmb.canSnapIsothermal)) {
-          if (fromAcceptedStep) {
-            // Multi-source BFS rooted at all ambient-coupled nodes guarantees
-            // every insulated member discharges its residual along parentSlot
-            // to an ambient-coupled root without energy loss.
-            const ambVisited = new Uint8Array(slotCount);
-            const ambOrder: number[] = [];
-            const parentSlot = new Int32Array(slotCount).fill(-1);
-            for (const s of componentSlots) {
-              if (envSlope[s]! + radSlope[s]! > 0) {
-                ambVisited[s] = 1;
-                ambOrder.push(s);
-              }
-            }
-            for (let head = 0; head < ambOrder.length; head++) {
-              const cur = ambOrder[head]!;
-              for (const nb of adj[cur]!) {
-                if (ambVisited[nb] || !componentSet.has(nb)) continue;
-                ambVisited[nb] = 1;
-                parentSlot[nb] = cur;
-                ambOrder.push(nb);
-              }
-            }
-            const residual = new Float64Array(slotCount);
-            for (const s of componentSlots) {
-              const n = activeSlots[s] as BodyNode<K> | SampleNode<K>;
-              residual[s] = n.capacity * (this.ambient - n.kelvin);
-            }
-            for (let i = ambOrder.length - 1; i >= 0; i--) {
-              const s = ambOrder[i]!;
-              const n = activeSlots[s] as BodyNode<K> | SampleNode<K>;
-              const gEnv = envSlope[s]!;
-              const gRad = radSlope[s]!;
-              const need = residual[s]!;
-              if (gEnv + gRad > 0) {
-                if (need !== 0) {
-                  const envShare = gEnv / (gEnv + gRad);
-                  if (envShare > 0)
-                    this.recordTransfer(
-                      n,
-                      this.convectionBoundary,
-                      need * envShare,
-                    );
-                  if (1 - envShare > 0)
-                    this.recordTransfer(
-                      n,
-                      this.radiationBoundary,
-                      need * (1 - envShare),
-                    );
-                }
-              } else {
-                const pSlot = parentSlot[s]!;
-                if (pSlot < 0)
-                  throw new MotionError(
-                    "Disconnected node in ambient thermal component",
-                  );
-                if (need !== 0) {
-                  this.recordTransfer(n, activeSlots[pSlot]!, need);
-                  residual[pSlot]! += need;
-                }
-              }
-              this.setFiniteNodeKelvin(n, this.ambient);
-            }
-          } else {
-            const anyOff = componentSlots.some(
-              (s) => activeSlots[s]!.kelvin !== this.ambient,
-            );
-            if (anyOff) anyActiveIsland = true;
-          }
-          continue;
-        }
-        if (
-          customAmb?.canSettleDriven &&
-          isDrivenCustomSteadyState(
-            componentSlots,
-            componentNetWatts,
-            componentExtSlope,
-          )
-        )
-          continue;
-        anyActiveIsland = true;
+      if (!coupledToAmbient && componentSlots.length === 1) {
+        if (Math.abs(netWatts[componentSlots[0]!]!) > 0) anyActiveIsland = true;
         continue;
       }
 
-      if (componentSlots.length === 1) {
-        const s = componentSlots[0]!;
-        if (Math.abs(netWatts[s]!) > 0) anyActiveIsland = true;
-        continue;
-      }
-      const eq = totalEnergy / totalCap;
-      const withinEq = componentSlots.every(
+      const targetKelvin = coupledToAmbient
+        ? this.ambient
+        : totalEnergy / totalCap;
+      const withinTarget = componentSlots.every(
         (s) =>
-          Math.abs(activeSlots[s]!.kelvin - eq) <= equilibriumKelvinTolerance,
+          Math.abs(activeSlots[s]!.kelvin - targetKelvin) <=
+          equilibriumKelvinTolerance,
       );
-      const customEq = islandHasCustom
-        ? inspectCustomIsothermal(componentSet, eq)
+      const customCheck = islandHasCustom
+        ? inspectCustomIsothermal(componentSet, targetKelvin)
         : undefined;
-      if (withinEq && (!customEq || customEq.canSnapIsothermal)) {
+
+      if (withinTarget && (!customCheck || customCheck.canSnapIsothermal)) {
         if (fromAcceptedStep) {
+          // Multi-source BFS rooted at ambient-coupled slots (or the first
+          // isolated slot) discharges every member's residual along spanning
+          // tree edges without creating or destroying enthalpy.
           const treeVisited = new Uint8Array(slotCount);
-          const treeOrder: number[] = [componentSlots[0]!];
+          const treeOrder: number[] = [];
           const parentSlot = new Int32Array(slotCount).fill(-1);
-          treeVisited[componentSlots[0]!] = 1;
+          const roots = coupledToAmbient
+            ? componentSlots.filter((s) => envSlope[s]! + radSlope[s]! > 0)
+            : [componentSlots[0]!];
+          for (const r of roots) {
+            treeVisited[r] = 1;
+            treeOrder.push(r);
+          }
           for (let head = 0; head < treeOrder.length; head++) {
             const cur = treeOrder[head]!;
             for (const nb of adj[cur]!) {
@@ -1574,34 +1608,47 @@ export class Thermal<K> {
           }
           const residual = new Float64Array(slotCount);
           for (const s of componentSlots) {
-            const n = activeSlots[s] as BodyNode<K> | SampleNode<K>;
-            residual[s] = n.capacity * (eq - n.kelvin);
+            const n = this.requireFiniteSlot(s);
+            residual[s] = n.capacity * (targetKelvin - n.kelvin);
           }
-          for (let i = treeOrder.length - 1; i >= 1; i--) {
+          for (let i = treeOrder.length - 1; i >= 0; i--) {
             const s = treeOrder[i]!;
-            const n = activeSlots[s] as BodyNode<K> | SampleNode<K>;
-            const pSlot = parentSlot[s]!;
+            const n = this.requireFiniteSlot(s);
             const need = residual[s]!;
-            if (need !== 0) {
-              this.recordTransfer(n, activeSlots[pSlot]!, need);
-              residual[pSlot]! += need;
+            const pSlot = parentSlot[s]!;
+            if (pSlot >= 0) {
+              if (need !== 0) {
+                this.recordTransfer(n, activeSlots[pSlot]!, need);
+                residual[pSlot]! += need;
+              }
+            } else if (coupledToAmbient && need !== 0) {
+              const gEnv = envSlope[s]!,
+                gRad = radSlope[s]!;
+              const envShare = gEnv / (gEnv + gRad);
+              if (envShare > 0)
+                this.recordTransfer(
+                  n,
+                  this.convectionBoundary,
+                  need * envShare,
+                );
+              if (1 - envShare > 0)
+                this.recordTransfer(
+                  n,
+                  this.radiationBoundary,
+                  need * (1 - envShare),
+                );
             }
-            this.setFiniteNodeKelvin(n, eq);
+            this.setFiniteNodeKelvin(n, targetKelvin);
           }
-          this.setFiniteNodeKelvin(
-            activeSlots[treeOrder[0]!] as BodyNode<K> | SampleNode<K>,
-            eq,
-          );
-        } else {
-          const anyDiff = componentSlots.some(
-            (s) => activeSlots[s]!.kelvin !== eq,
-          );
-          if (anyDiff) anyActiveIsland = true;
+        } else if (
+          componentSlots.some((s) => activeSlots[s]!.kelvin !== targetKelvin)
+        ) {
+          anyActiveIsland = true;
         }
         continue;
       }
       if (
-        customEq?.canSettleDriven &&
+        customCheck?.canSettleDriven &&
         isDrivenCustomSteadyState(
           componentSlots,
           componentNetWatts,
@@ -1616,26 +1663,35 @@ export class Thermal<K> {
   }
 
   takeSummary(): ThermalSummary<K> {
-    const bodies: Array<ThermalBody<K>> = this.bodyOrder.map((node) => ({
-      key: node.key,
-      status: node.status,
-      interval: [...node.interval] as Vec,
-      area: node.area,
-      capacity: node.capacity,
-      kelvin: node.kelvin,
-      energy: node.capacity * node.kelvin,
-    }));
+    const bodies: Array<ThermalBody<K>> = Array.from(
+      this.bodyByPart.values(),
+      (node) => ({
+        key: node.key,
+        status: node.status,
+        interval: [...node.interval] as Vec,
+        area: node.area,
+        capacity: node.capacity,
+        kelvin: node.kelvin,
+        energy: node.capacity * node.kelvin,
+      }),
+    );
 
     // [LAW:nothing-unseen] Omit non-thermal populations from ThermalSummary so
     // ThermalSampleBatch always carries valid thermal capacity and kelvin data.
     const populations: ThermalSampleBatch[] = [];
     const ordinals = new Map<object, number>();
     const orderedBatches = Array.from(this.batches.values())
-      .filter((batch) => Boolean(batch.settings))
+      .filter(
+        (
+          batch,
+        ): batch is PopulationBatch<K> & {
+          readonly thermal: EquippedPopulationThermal<K>;
+        } => batch.thermal.kind === "equipped",
+      )
       .sort((a, b) => a.ordinal - b.ordinal);
     for (const batch of orderedBatches) {
-      const c = batch.properties.mass * batch.settings!.specificHeat;
-      const kelvins = Array.from(batch.kelvin.subarray(0, batch.count));
+      const c = batch.properties.mass * batch.thermal.settings.specificHeat;
+      const kelvins = Array.from(batch.thermal.kelvin.subarray(0, batch.count));
       let energy = 0;
       for (const t of kelvins) energy += c * t;
       ordinals.set(batch.handle, populations.length);

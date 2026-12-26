@@ -155,6 +155,7 @@ export function motion<K extends string>(
     pendingCostMs = 0;
     stage.latest = completed;
     publish((view) => {
+      view.recheckGrip();
       // Queuing an impulse for the next tick does not supersede this
       // completed sample. Every camera still gets to see this tick.
       if (
@@ -189,13 +190,14 @@ export function motion<K extends string>(
   // [LAW:one-source-of-truth] The camera supplies a point, never an event
   // timestamp or a velocity. Captures use the same timeline as fit and kick.
   const pick: PickGrip<K> = (point) => {
-    if (session.state !== "active" || dynamics.suspended) return;
+    if (session.state !== "active" || dynamics.suspended || !point.interactive)
+      return;
     // [LAW:effects-at-boundaries] The camera retains the identity of the
-    // pull. Its spring may now be owned by a reconstructed solver.
-    const { key, piece, uv } = point;
-    const id = dynamics.pick({ key, portion: piece[0], uv })?.id;
+    // pull. Its spring may now be owned by a reconstructed solver or remnant.
+    const { key, partId, uv } = point;
+    const id = dynamics.pick({ key, partId, uv })?.id;
     if (id === undefined) return;
-    const hand = () => dynamics.grip(key, piece[0], id);
+    const hand = () => dynamics.grip(key, id);
     return {
       get valid() {
         return session.state !== "disposed" && !!hand();
@@ -406,6 +408,7 @@ export function motion<K extends string>(
         throw new MotionError("Motion world is suspended");
       requireStrike(point, impulse);
       update((now) => dynamics.kick(now, key, point, impulse));
+      for (const view of views) view.recheckGrip();
       wake();
     },
     retry,

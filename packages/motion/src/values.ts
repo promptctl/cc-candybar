@@ -178,26 +178,66 @@ const elastic = z.readonly(
 export type Elasticity = Omit<z.output<typeof elastic>, "modulus"> & {
   readonly modulus: Extract<z.output<typeof elastic>["modulus"], number>;
 };
+// [LAW:parse-dont-validate] Fracture thresholds require constitutive
+// thickness and modulus from `elastic` so sub-threshold loads flex intact.
+const fracture = z.readonly(
+  z.strictObject({
+    strength: setting(magnitude.brand<"Pascals">()),
+    toughness: setting(magnitude.brand<"JoulesPerSquareMetre">()),
+  }),
+);
+export interface FractureSettings {
+  readonly strength: number;
+  readonly toughness: number;
+}
+export type FractureOptions = z.input<typeof fracture>;
+
 const base = {
   density: positive.brand<"KgPerSquareMetre">(),
   cuts,
 };
+const baseObject = z.readonly(z.strictObject(base));
 export const sheet = z.readonly(
   z
-    .strictObject({ ...base, elastic: z.optional(elastic) })
+    .strictObject({
+      ...base,
+      elastic: z.optional(elastic),
+      fracture: z.optional(fracture),
+    })
     .check(
       z.refine(
         (s) => !s.elastic || !s.cuts.length,
         "An elastic strip needs continuous material",
       ),
+      z.refine(
+        (s) => !s.fracture || Boolean(s.elastic),
+        "Fracture requires elastic material",
+      ),
     ),
 );
-export type MaterialProperties = Omit<z.output<typeof sheet>, "elastic"> & {
-  readonly elastic?: Elasticity;
-};
-export const defaultMaterial: MaterialProperties = z
-  .readonly(z.strictObject(base))
-  .parse({ density: 1, cuts: [] });
+// [LAW:types-are-the-program] [LAW:parse-dont-validate] Lift the elastic
+// prerequisite for fracture into both input and parsed output types so
+// fracture-without-elastic is unrepresentable at compile time and inland.
+export type MaterialInput = z.input<typeof baseObject> &
+  (
+    | { readonly elastic?: undefined; readonly fracture?: undefined }
+    | {
+        readonly elastic: z.input<typeof elastic>;
+        readonly fracture?: FractureOptions;
+      }
+  );
+export type MaterialProperties = z.output<typeof baseObject> &
+  (
+    | { readonly elastic?: undefined; readonly fracture?: undefined }
+    | {
+        readonly elastic: Elasticity;
+        readonly fracture?: FractureSettings;
+      }
+  );
+export const defaultMaterial: MaterialProperties = baseObject.parse({
+  density: 1,
+  cuts: [],
+});
 
 const endpoint = z.string().check(z.trim(), z.minLength(1));
 export const defaultAmbientKelvin = 293.15;
@@ -261,16 +301,18 @@ export interface ThermalSettings {
 }
 export type ThermalOptions = z.input<typeof thermalSchema>;
 
+// [LAW:types-are-the-program] Exclude simultaneous joules and kelvin at compile
+// time as well as runtime admission.
 export const heatSchema = z.union([
   z.strictObject({
     joules: finite,
-    from: z._default(endpoint, "heater"),
     kelvin: z.optional(z.never()),
+    from: z._default(endpoint, "heater"),
   }),
   z.strictObject({
     kelvin,
-    from: z._default(endpoint, "heater"),
     joules: z.optional(z.never()),
+    from: z._default(endpoint, "heater"),
   }),
 ]);
 export type HeatEdit = z.output<typeof heatSchema>;
