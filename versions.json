@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1299",
+      "ref": "refs/pull/1299/merge",
+      "sha": "b9f76bc7c2f8a2be3e8bb64835451e2eff24611e",
+      "timestamp": "2026-12-26T15:06:23.888Z",
+      "commits": [
+        {
+          "sha": "b9f76bc7c2f8a2be3e8bb64835451e2eff24611e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T08:03:06-07:00",
+          "message": "Merge ba1ffb38b511f3a34b5d2e5a530e5dc2a75781ef into 1557ae0662f3fef63116ca555739ac3d8f557306\n"
+        },
+        {
+          "sha": "ba1ffb38b511f3a34b5d2e5a530e5dc2a75781ef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T08:02:56-07:00",
+          "message": "feat(panel): show triggering segment or candybar row above view panels\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "1557ae0662f3fef63116ca555739ac3d8f557306",
