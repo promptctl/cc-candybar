@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1297",
+      "ref": "refs/pull/1297/merge",
+      "sha": "a1d05d9c7f88e6a4b170e44293b1736442f53054",
+      "timestamp": "2026-12-26T08:04:44.318Z",
+      "commits": [
+        {
+          "sha": "a1d05d9c7f88e6a4b170e44293b1736442f53054",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T01:02:27-07:00",
+          "message": "Merge 7e567fbfaf0074635cbd8a6e95b257798a0ca4c9 into bd8a3db01d2b8d785b76a092c8772f32135a671c\n"
+        },
+        {
+          "sha": "7e567fbfaf0074635cbd8a6e95b257798a0ca4c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T01:02:11-07:00",
+          "message": "Use native Rapier queries and isolate contact, clamp and thermal work\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "bd8a3db01d2b8d785b76a092c8772f32135a671c",
