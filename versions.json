@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "32cd98421e0722893ad40c8e991648f184bd2e3f",
-      "timestamp": "2026-12-26T06:50:46.229Z",
+      "sha": "f5f3730d1b379db95b20b5fe09b0450a8390f897",
+      "timestamp": "2026-12-26T06:57:25.456Z",
       "commits": [
         {
-          "sha": "32cd98421e0722893ad40c8e991648f184bd2e3f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T23:48:36-07:00",
-          "message": "fix(site): show statusline button details inside Candybar instead of terminal log (#1295)\n\n* fix(site): show statusline button details inside Candybar instead of terminal log\n\n* fix(site): keep /health Candybar detail panel on one concise line"
+          "sha": "f5f3730d1b379db95b20b5fe09b0450a8390f897",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-26T06:53:51Z",
+          "message": "chore(release): set `package.json` to 1.345.1\n\n## [1.345.1](https://github.com/promptctl/cc-candybar/compare/v1.345.0...v1.345.1) (2026-12-26)\n\n### Bug Fixes\n\n* **site:** show statusline button details inside Candybar instead of terminal log ([#1295](https://github.com/promptctl/cc-candybar/issues/1295)) ([32cd984](https://github.com/promptctl/cc-candybar/commit/32cd98421e0722893ad40c8e991648f184bd2e3f))\n"
         }
       ]
     },
