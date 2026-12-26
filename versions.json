@@ -4,15 +4,22 @@
     {
       "version": "pr-1297",
       "ref": "refs/pull/1297/merge",
-      "sha": "8afadf027fb8166988f7cf30bf5cf00e3d849025",
-      "timestamp": "2026-12-26T14:45:50.413Z",
+      "sha": "859fd02622497510b50ed78c1fc9dbcf6d6785a0",
+      "timestamp": "2026-12-26T14:51:19.048Z",
       "commits": [
         {
-          "sha": "8afadf027fb8166988f7cf30bf5cf00e3d849025",
+          "sha": "859fd02622497510b50ed78c1fc9dbcf6d6785a0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T14:44:02Z",
-          "message": "Merge 7644c26b5e956d5f60973b738b77b4a75393e387 into 4dfdf8ddabc629e576a3d639c7024a685d38817a\n"
+          "timestamp": "2026-12-26T14:49:18Z",
+          "message": "Merge 493a701619d8b81de060d632bf636dd3079b2103 into 4dfdf8ddabc629e576a3d639c7024a685d38817a\n"
+        },
+        {
+          "sha": "493a701619d8b81de060d632bf636dd3079b2103",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T07:49:07-07:00",
+          "message": "Use the same deformed cells for contact bounds and filled geometry\n"
         },
         {
           "sha": "7644c26b5e956d5f60973b738b77b4a75393e387",
