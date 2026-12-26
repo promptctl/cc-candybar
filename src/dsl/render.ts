@@ -1,4 +1,9 @@
-import { hearClockReads, type ClockReads } from "../template-engine/engine.js";
+import {
+  hearClockReads,
+  timedAnswer,
+  type ClockReads,
+} from "../template-engine/engine.js";
+import { placementScope } from "../template-engine/scope.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 import {
   withDebugSegments,
@@ -30,7 +35,7 @@ import {
 import { cellParts, type LaidCell } from "../template-engine/layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
-import type { ColorDepth, RichText } from "@promptctl/rich-js";
+import { Style, type ColorDepth, type RichText } from "@promptctl/rich-js";
 import { type Template } from "@promptctl/go-template-js";
 import type { Instant } from "../utils/instant.js";
 import {
@@ -109,6 +114,8 @@ import {
   bindClock,
   CLOCK_FUNCTIONS,
   createCcCandybarEngine,
+  evaluateWhen,
+  resolveSegmentColors,
   SHOWN,
 } from "../template-engine/index.js";
 import {
@@ -149,8 +156,15 @@ import {
 import { menuFuncs, type MenuRuntime } from "../render/menu.js";
 import {
   createActiveSegmentRef,
+  inSegment,
   type ActiveSegmentRef,
 } from "../render/active-segment.js";
+import {
+  panelLinesFromFragments,
+  panelText,
+  type EvaluatedPanel,
+} from "../render/panel-viewer.js";
+import { readPending } from "../var-system/types.js";
 import { webMotionFuncs } from "../render/web-motion.js";
 import { fittedRuns } from "../render/fitted-runs.js";
 import { segmentColorFuncs } from "../render/segment-color.js";
@@ -174,6 +188,7 @@ import { SEGMENT_TEMPLATE_FIELDS } from "../config/loader/plugins.js";
 import {
   barRoot,
   bandRoot,
+  decorationFor,
   descend,
   textOn,
   SHADES,
@@ -272,6 +287,9 @@ export interface CompiledConfig {
   // slots settle outside a draw by.
   readonly domains: SlotDomains;
   readonly runtime: ActionRuntime;
+  // Default PlacementSettings (with implied theme + declared segment settings)
+  // for evaluating a segment as an unplaced `view` text panel.
+  readonly panelSettings: (segName: string) => PlacementSettings;
   // [LAW:single-enforcer] Each store this compile draws from, with the parts it
   // keeps there. A store is drawn by one compile, and releases its parts with
   // its variables (VariableStore.dispose), so an entry here lives exactly as
@@ -1074,6 +1092,18 @@ export function compileDslConfig({
     }
   }
 
+  const unplacedSettings = new Map<string, PlacementSettings>();
+  const panelSettings = (segName: string): PlacementSettings => {
+    const cached = unplacedSettings.get(segName);
+    if (cached !== undefined) return cached;
+    const resolved = resolvePlacement({
+      kind: "segment",
+      name: segName,
+    }).settings;
+    unplacedSettings.set(segName, resolved);
+    return resolved;
+  };
+
   return {
     segments: compiled,
     roots,
@@ -1084,6 +1114,7 @@ export function compileDslConfig({
     layoutReadsInstant,
     domains: slotDomainsOf(config.styles),
     runtime: actionRuntime,
+    panelSettings,
     views: new WeakMap(),
   };
 }
@@ -1212,6 +1243,13 @@ export interface DrawnFrame {
   // turn what it reads moved (outside any draw), or `per-draw`, a rule that
   // reads the instant, evaluated by this frame. A decided slot is absent.
   readonly rules: ReadonlyMap<ExpressionSlot, "kept" | "per-draw">;
+  // Which `view` segment this frame evaluated (undefined when closed), even if
+  // its `when` was false or output was empty, so feed scene caching does not
+  // miss every tick while an open panel is hidden.
+  readonly viewingPanel?: string;
+  // Evaluated content of the open `view` segment text panel, when one is open
+  // and visible (`when` true, non-empty output).
+  readonly panel?: EvaluatedPanel;
 }
 
 // [LAW:types-are-the-program] What a render could not honour, by what failed:
@@ -1316,6 +1354,8 @@ export type DrawSelection = Pick<
   // menus wear before they close counts from. A caller with no such clock
   // never flashes.
   readonly idleSince?: Instant;
+  // Segment name open in the stand-in text panel (`PANEL_VIEWING`), if any.
+  readonly viewingPanel?: string;
 };
 
 export function drawDsl(
@@ -1619,6 +1659,116 @@ export function drawDsl(
     );
   }
   const lines = renderNode(root, SHOWN, barRoot(decor));
+  // [LAW:one-type-per-behavior] Evaluate an open `view` segment in this draw's
+  // palette, placement settings scope, and clock BEFORE reading
+  // `drawClock.heard()` so clock reads inside the panel bound `templateUntil`,
+  // `nextChange`, and `standIn`'s own deadline + pending set.
+  const panel = ((): EvaluatedPanel | undefined => {
+    const segName = selection.viewingPanel;
+    if (
+      segName === undefined ||
+      !Object.hasOwn(config.segments, segName) ||
+      !Object.hasOwn(compiled.segments, segName)
+    )
+      return undefined;
+    const seg = compiled.segments[segName]!;
+    const settings = compiled.panelSettings(segName);
+    const panelScope = placementScope(parts.scope, settings, settings);
+    const surface = palette.get("surface");
+    const defaultFg = textOn(palette, surface, drawnDepth);
+    const defaultStyle = new Style({
+      bgcolor: surface.hex,
+      color: defaultFg.hex,
+    });
+    const loading = () => ({
+      segment: segName,
+      content: [panelText(defaultStyle, "Loading…")],
+      style: defaultStyle,
+      copyText: "Loading…",
+      validUntil: Infinity,
+    });
+    const panelPending = new Set<string>();
+    const { value, reads } = timedAnswer(() => {
+      if (seg.when !== undefined) {
+        try {
+          if (!evaluateWhen(seg.when, panelScope)) return undefined;
+        } catch (err) {
+          const pending = readPending(err);
+          if (pending) {
+            panelPending.add(pending.variable);
+            return loading();
+          }
+          warn({
+            kind: "segment",
+            placement: segName,
+            message: `segment "${segName}": ${err instanceof Error ? err.message : String(err)}`,
+          });
+          return undefined;
+        }
+      }
+      const dealt = decorationFor(palette, barRoot(decor), drawnDepth);
+      const place = {
+        placement: { id: segName, preset, segment: segName },
+        palette,
+        disclosure: dealt.disclosure,
+        tint: surface,
+        text: defaultFg,
+      };
+      try {
+        const { style, fragments } = inSegment(
+          compiled.activeSegment,
+          place,
+          (active) => {
+            const resolved = resolveSegmentColors(
+              active,
+              drawnDepth,
+              seg.bg,
+              seg.fg,
+              panelScope,
+            );
+            return {
+              style: resolved,
+              fragments: seg.template.evaluate(panelScope),
+            };
+          },
+        );
+        const built = panelLinesFromFragments(fragments, style);
+        if (built === null) return undefined;
+        return {
+          segment: segName,
+          content: built.content,
+          style,
+          copyText: built.copyText,
+          validUntil: built.validUntil,
+        };
+      } catch (err) {
+        const pending = readPending(err);
+        if (pending) {
+          panelPending.add(pending.variable);
+          return loading();
+        }
+        warn({
+          kind: "segment",
+          placement: segName,
+          message: `segment "${segName}": ${err instanceof Error ? err.message : String(err)}`,
+        });
+        return undefined;
+      }
+    });
+    if (value !== undefined)
+      reads.validUntil = frameDeadline(reads.validUntil, value.validUntil);
+    hearClockReads(reads);
+    for (const variable of panelPending) pendingReads.add(variable);
+    if (value === undefined) return undefined;
+    return {
+      segment: value.segment,
+      content: value.content,
+      style: value.style,
+      copyText: value.copyText,
+      nextChange: frameDeadline(reads.instant ?? reads.validUntil),
+      pending: [...panelPending].sort(),
+    };
+  })();
   const { display } = selection;
   const trace = display?.traceRuns?.(config, segmentsUnder(root));
   // [LAW:one-source-of-truth] Pushed and local displays animate the
@@ -1841,5 +1991,7 @@ export function drawDsl(
     evaluated: parts.evaluated - evaluatedBefore,
     cellBreaks: rendered.reduce((sum, row) => sum + row.cellBreaks, 0),
     rules,
+    viewingPanel: selection.viewingPanel,
+    panel,
   };
 }

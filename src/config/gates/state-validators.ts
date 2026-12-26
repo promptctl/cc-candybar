@@ -21,6 +21,7 @@ import {
   installedThemesNote,
 } from "../../themes/policy";
 import type { ActionDecl } from "../action";
+import { PANEL_CLOSED, PANEL_VIEWING } from "../door";
 import { configOptionDomains } from "../edit-chrome";
 import { resolveOptionDomain, type ResolvedDomain } from "../option-domain";
 import type { DslConfig } from "../dsl-types";
@@ -104,6 +105,14 @@ function actionKeySpecs(
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
   config: DslConfig,
 ): KeySpecContribution[] {
+  if ("view" in a) {
+    return [
+      {
+        key: PANEL_VIEWING,
+        spec: { kind: "allow-list", allowed: [a.view, PANEL_CLOSED] },
+      },
+    ];
+  }
   if (!("set" in a)) return [];
   if ("to" in a) {
     return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];

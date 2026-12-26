@@ -494,6 +494,9 @@ export function withDroppedPlacements(
     ...placements.map((n) => n.name),
     ...inserted,
     ...Object.keys(config.segments),
+    ...Object.values(config.actions).flatMap((a) =>
+      "view" in a ? [a.view] : [],
+    ),
   ]);
   // A name a drop owns has no declaration but a stand-in (the drop removed
   // the plugin's own), so each layer derives it afresh.
@@ -899,6 +902,7 @@ function mapActionNames(
     out.removeSegment = f(out.removeSegment, "removeSegment");
   if ("insertSegment" in out)
     out.insertSegment = f(out.insertSegment, "insertSegment");
+  if ("view" in out) out.view = f(out.view, "view");
   if ("anchor" in out) out.anchor = f(out.anchor, "anchor");
   if ("persist" in out && out.persist.startsWith(seg))
     out.persist = seg + f(out.persist.slice(seg.length), "persist");

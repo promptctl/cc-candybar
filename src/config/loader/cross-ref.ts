@@ -1598,6 +1598,17 @@ export function validateDeclarations(
       }
     }
   }
+  // [LAW:types-are-the-program] A `view` action opens a declared segment in
+  // the stand-in text panel; an undeclared target is refused at load.
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    if (!("view" in a)) continue;
+    if (ownValue(cfg.segments, a.view) !== undefined) continue;
+    ctx.issues.push({
+      path: `actions.${name}.view`,
+      message: `actions.${name}: view "${a.view}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
+      line: findKeyLine(ctx.source, ["actions", name, "view"]),
+    });
+  }
   // [LAW:no-silent-failure] The variable that says why an action cannot act
   // is declared: an undeclared one would read as "can act" everywhere.
   for (const [name, a] of subjects(cfg.actions, subject)) {

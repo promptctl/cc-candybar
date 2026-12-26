@@ -5,6 +5,7 @@ import { Service } from "../../examples/plugins/service/app.mjs";
 import { defaultProject } from "../../examples/plugins/service/projects.mjs";
 import type { Display, Guide } from "../../site/guide-api";
 import { responseMs } from "../../src/render/response";
+import { ROW_MARK } from "../../src/render/row-marks";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { WASH_MS } from "../../src/window-app/motion";
 import { truecolorOf } from "../helpers/truecolor";
@@ -167,19 +168,19 @@ export async function adopted(guide: Guide) {
       () => (report(healthy), healthOf(healthy)),
       () => (healthy.probe(), report(healthy), healthOf(healthy)),
     ]);
-    // The kit's agent controls wait for an agent: with none, no Stop or
-    // Undo and usage that is only text. Once the repaired service's report
-    // carries a busy agent, Stop Qwen and usage that opens; once it carries
-    // an idle agent with an edit, Undo.
+    // The kit's agent controls wait for an agent: with none, no Stop or Undo,
+    // while Context already opens in Candybar's built-in text panel. Once the
+    // repaired service's report carries a busy agent, Stop Qwen appears; once
+    // it carries an idle agent with an edit, Undo appears.
     const [stop, undo] = ["■ Stop Qwen", "↶ Undo index.html"];
     for (const control of [stop, undo])
       if (shownOf(alone).includes(control)) throw Error(`With no agent, the kit's layout shows ${control}: ${shownOf(alone)}`);
-    if (usageLinks(alone).some(Boolean)) throw Error(`With no agent, the kit's layout opens usage: ${shownOf(alone)}`);
+    if (!usageLinks(alone).every(Boolean)) throw Error(`With no agent, the kit's layout leaves Context closed: ${shownOf(alone)}`);
     const agent = (busy: boolean, undo: boolean) =>
       guide.setData("service", JSON.stringify({ ...healthy.snapshot(), agent: { busy, beat: 1, undo, label: busy ? "Editing" : "Ready" } }));
     agent(true, false);
     const working = await drawing([stop, ...healthOf(healthy)], render);
-    if (!usageLinks(working).every(Boolean)) throw Error(`With a busy agent, the kit's layout leaves usage closed: ${shownOf(working)}`);
+    if (!usageLinks(working).every(Boolean)) throw Error(`With a busy agent, the kit's layout leaves Context closed: ${shownOf(working)}`);
     agent(false, true);
     await drawing([undo, ...healthOf(healthy)], render);
   } finally {
@@ -231,10 +232,21 @@ function valueOf(frame: Display) {
   if (!reading) throw Error(`The frame holds no /health reading: ${shownOf(frame)}`);
   return reading.value.trim();
 }
-const printedText = (frame: Display) => printedRuns(frame).map((run) => run.text).join("").trim();
+// The fragments of the /health reading in a frame, in printed order.
+function healthFragments(frame: Display) {
+  const parts = frame.fragments.flat().filter((part) => part.reading?.name === "plugins.service.health");
+  if (!parts.length) throw Error(`No fragment prints /health on ${shownOf(frame)}`);
+  return parts;
+}
+const printedText = (frame: Display) =>
+  healthFragments(frame)
+    .flatMap((part) => part.runs)
+    .map((run) => run.text.replaceAll(ROW_MARK, ""))
+    .join("")
+    .trim();
 
-// Which of the session's usage readings are controls: an agent's usage
-// opens its explanation, so its text is a link only where an agent reports.
+// Which of the session's Context readings are controls: the kit opens Context
+// in Candybar's stand-in text panel with or without an attached agent.
 function usageLinks(display: Display) {
   const usage = display.lines.flat().filter((cell) => /tokens|Context \d/.test(cell.runs.map((run) => run.text).join("")));
   if (!usage.length) throw Error(`The kit's layout shows no session usage: ${shownOf(display)}`);
@@ -244,9 +256,9 @@ function usageLinks(display: Display) {
 // What a frame prints of /health, run by run, with the colours each run is
 // printed in.
 function printedRuns(frame: Display) {
-  const cells = frame.lines.flat().filter((cell) => cell.runs.map((run) => run.text).join("").includes("/health"));
-  if (cells.length !== 1) throw Error(`${cells.length} cells print /health on ${shownOf(frame)}`);
-  return cells[0]!.runs.filter((run) => run.text.trim());
+  return healthFragments(frame)
+    .flatMap((part) => part.runs)
+    .filter((run) => run.text.replaceAll(ROW_MARK, "").trim());
 }
 
 // [LAW:verifiable-goals] Readable as a terminal prints it: every run of
