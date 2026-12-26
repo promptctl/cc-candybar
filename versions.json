@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1d62336801daeed6b2cee6a331714a0505e165b2",
-      "timestamp": "2026-12-26T12:16:43.740Z",
+      "sha": "4dfdf8ddabc629e576a3d639c7024a685d38817a",
+      "timestamp": "2026-12-26T12:24:05.882Z",
       "commits": [
         {
-          "sha": "1d62336801daeed6b2cee6a331714a0505e165b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T05:14:44-07:00",
-          "message": "feat(panel): generalize textPanel for config and plugin view actions (#1298)"
+          "sha": "4dfdf8ddabc629e576a3d639c7024a685d38817a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-26T12:20:36Z",
+          "message": "chore(release): set `package.json` to 1.346.0\n\n## [1.346.0](https://github.com/promptctl/cc-candybar/compare/v1.345.1...v1.346.0) (2026-12-26)\n\n### Features\n\n* **panel:** generalize textPanel for config and plugin view actions ([#1298](https://github.com/promptctl/cc-candybar/issues/1298)) ([1d62336](https://github.com/promptctl/cc-candybar/commit/1d62336801daeed6b2cee6a331714a0505e165b2))\n"
         }
       ]
     },
