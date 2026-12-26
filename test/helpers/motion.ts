@@ -1,6 +1,10 @@
 import type { MotionError } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
-import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
+import {
+  rectangle,
+  type Bounds,
+  type MaterialFit,
+} from "../../packages/motion/src/geometry";
 import { groups } from "../../packages/motion/src/groups";
 import { atTestEnd } from "./test-end";
 import { resolve, type Rule } from "../../packages/motion/src/rules";
@@ -9,11 +13,12 @@ import { resolve, type Rule } from "../../packages/motion/src/rules";
 // choose the accepted sample shared by all its rules. Each array stands for
 // one installation, so passing the same array again names the same owner.
 // Ownership itself is proven through real groups, not through this helper.
-export function fixedSettings<K>(groups: Iterable<readonly Rule<K>[]>) {
+export function fixedSettings<K>(groups: Iterable<ReadonlyArray<Rule<K>>>) {
   return resolve(
     Array.from(groups, (rules) => [rules, rules] as const),
     (input, path) => {
-      if (typeof input !== "number") throw new Error(`Expected a constant at ${path}`);
+      if (typeof input !== "number")
+        throw new Error(`Expected a constant at ${path}`);
       return input;
     },
   );
@@ -23,10 +28,28 @@ export function box(x: number, y: number, w: number, h = 18): Bounds {
   return { originPx: [x, y], sizePx: [w, h], triangles: rectangle(0, 0, w, h) };
 }
 
-export function fit<K extends string>(layout: Partial<Record<K, Bounds>>): MaterialFit<K, Bounds> {
+export function partIds<K, S extends Bounds>(
+  world: Dynamics<K, S>,
+  key: K,
+  now = 0,
+): readonly number[] {
+  const material = world
+    .sample(now, "explicit")
+    .materials.find((m) => m.key === key && m.id === undefined);
+  return material ? material.fragments.map((f) => f.partId) : [];
+}
+
+export function fit<K extends string>(
+  layout: Partial<Record<K, Bounds>>,
+): MaterialFit<K, Bounds> {
   return {
     kind: "refit",
-    members: new Map(Object.entries(layout).map(([key, sheet]) => [key as K, { status: "fitted", sheet: sheet as Bounds }] as const)),
+    members: new Map(
+      Object.entries(layout).map(
+        ([key, sheet]) =>
+          [key as K, { status: "fitted", sheet: sheet as Bounds }] as const,
+      ),
+    ),
   };
 }
 

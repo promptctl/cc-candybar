@@ -60,6 +60,10 @@ declare const caller: Pick<
     conductance: { set(n: number): void };
     sparks: import("../../packages/motion/src/index").Population;
   };
+  ruptureSupport(w: Setup<string>): {
+    strength: { set(n: number): void };
+    toughness: { set(n: number): void };
+  };
   movingStop(w: Setup<"job" | "stop">): {
     speed: { set(value: number): void };
     started: { emit(value: Impulse): void };
@@ -2573,6 +2577,263 @@ async function thermalRow(device: Device) {
   bar.remove();
 }
 
+async function fracturedRow(device: Device) {
+  const bar = host(600, 140),
+    panel = host(600, 168);
+  panel.className = "release";
+  const stripClock = handClock(0);
+  const stripCommits = signal<RichCommit<string>>({ state: "pending" });
+  const stripWorld = motion(
+    rich(bar, stripCommits, stripClock.clock),
+    device,
+    () => {},
+  );
+  let stripRevision = 0;
+  function renderStrip(
+    wallLabel: string,
+    beamLabel: string,
+    beamBg: string,
+    floorRowGap: number,
+    actions: string[],
+  ) {
+    const items = [
+      {
+        key: "wall",
+        content: new RichText(wallLabel, {
+          style: "bold #ffffff on #35415e",
+          end: "",
+        }),
+      },
+      {
+        key: "beam",
+        content: new RichText(beamLabel, {
+          style: `bold #fff1b8 on ${beamBg}`,
+          end: "",
+        }),
+      },
+      ...(floorRowGap > 1
+        ? [
+            {
+              key: "spacer",
+              content: new RichText(" ".repeat(22), {
+                style: "#151522 on #151522",
+                end: "",
+              }),
+            },
+          ]
+        : []),
+      {
+        key: "floor",
+        content: new RichText("Anvil Catch Floor     ", {
+          style: "bold #ffffff on #2a5d4f",
+          end: "",
+        }),
+      },
+    ];
+    const fit = FlexStrip.fit(items, {
+      maxWidth: 22,
+      colorSystem: ColorDepth.TRUECOLOR,
+      separator: SEPARATOR_STYLES.powerline,
+    });
+    stripCommits.set({
+      state: "ready",
+      revision: ++stripRevision,
+      selection: "fracture-row",
+      fit,
+      terminal: caller.DEFAULT_TERMINAL_THEME,
+      geometry: { cellPx: [10, 24], originPx: [20, 16] },
+      action: (k) =>
+        k === "spacer"
+          ? null
+          : {
+              generation: 1,
+              activate: () => actions.push(`${k}:${beamLabel}`),
+            },
+    });
+  }
+
+  const panelClock = handClock(0);
+  const ui = caller.panel(panel, device, panelClock.clock);
+
+  for (const entry of [
+    {
+      name: "RichJS",
+      world: stripWorld,
+      clock: stripClock,
+      root: bar,
+      draw(
+        beamLabel: string,
+        beamBg: string,
+        raised: boolean,
+        actions: string[],
+      ) {
+        renderStrip("Pin", beamLabel, beamBg, raised ? 1 : 2, actions);
+      },
+    },
+    {
+      name: "React",
+      world: ui.world,
+      clock: panelClock,
+      root: panel,
+      draw(
+        beamLabel: string,
+        _beamBg: string,
+        raised: boolean,
+        actions: string[],
+      ) {
+        // Wrap floor below row inside .release (600 px) without overflowing 600 px.
+        ui.render([
+          { id: "wall", label: "Pin", run: () => actions.push("wall") },
+          {
+            id: "beam",
+            label: beamLabel,
+            run: () => actions.push(`beam:${beamLabel}`),
+          },
+          ...(!raised
+            ? [{ id: "spacer", label: " ".repeat(50), run() {} }]
+            : []),
+          {
+            id: "floor",
+            label: "                  Anvil Catch Floor               ",
+            run: () => actions.push("floor"),
+          },
+        ]);
+      },
+    },
+  ]) {
+    const { name, world, clock, root, draw } = entry;
+    const actions: string[] = [];
+    const { strength } = caller.ruptureSupport(world);
+    // Start above threshold so sub-threshold strike flexes intact and remains clickable.
+    strength.set(320_000);
+    draw("Hot Span  ", "#b83228", false, actions);
+    await nextFrame();
+    await nextFrame();
+    clock.turn(0);
+
+    const history = world.record({ limit: 4 });
+    world.commit(api.strike("beam", point(0.5, 0.5), impulse(0, 0.002)));
+    clock.turn(16);
+    const intactFrame = frame(world);
+    check(
+      intactFrame.fractures.length === 0 &&
+        intactFrame.pieces.filter((p) => p.key === "beam").length === 1,
+      name + " ruptured prematurely above strength threshold",
+    );
+    const beamPose = part(world, "beam");
+    await click(
+      local(root, beamPose.centre[0] * 1000, beamPose.centre[1] * 1000),
+    );
+    clock.turn(0);
+    check(
+      actions.at(-1) === "beam:Hot Span  ",
+      name + " intact elastic support lost click action",
+    );
+
+    // Lower strength and deliver rupture strike under recorded commit so Undo can rewind it.
+    strength.set(24_000);
+    clock.turn(0);
+    const preStrikeKelvin = frame(world).thermal.bodies.find(
+      (b) => b.key === "beam",
+    )!.kelvin;
+    world.commit(api.strike("beam", point(0.55, 0.5), impulse(0, 0.048)));
+    clock.turn(0);
+    const splitInstant = frame(world);
+    check(
+      splitInstant.thermal.bodies.some(
+        (b) => b.key === "beam" && b.kelvin > preStrikeKelvin,
+      ),
+      name + " fracture dissipation did not heat severed pieces at rupture",
+    );
+    clock.turn(36);
+
+    const brokenFrame = frame(world);
+    const detached = brokenFrame.pieces.filter(
+      (p) => p.key === "beam" && p.status === "detached",
+    );
+    const hotBodies = brokenFrame.thermal.bodies.filter(
+      (b) => b.key === "beam" && b.status === "detached",
+    );
+    check(
+      detached.length >= 25 &&
+        hotBodies.length === detached.length &&
+        hotBodies.every((b) => b.kelvin > 300) &&
+        hotBodies.some((b) => b.kelvin > 520),
+      name +
+        " did not shatter into dozens of hot detached pieces: " +
+        detached.length,
+    );
+
+    // Change live label & ink color AFTER rupture and raise floor:
+    // detached fragments must keep rendering frozen retiring ink and ignore clicks.
+    const actionsBeforeChipClick = actions.length;
+    draw("New Green ", "#1b8a4b", true, actions);
+    await nextFrame();
+    clock.turn(24);
+
+    if (name === "RichJS") {
+      // Sample pixel on a detached chip: retiring ink is warm red (#b83228, R > G),
+      // never overwritten by the new green (#1b8a4b, G > R).
+      const sampleChip = frame(world)
+        .pieces.filter((p) => p.key === "beam" && p.status === "detached")
+        .sort((a, b) => b.mass - a.mass)[0]!;
+      const rgba = pixel(
+        root,
+        sampleChip.centre[0] * 1000,
+        sampleChip.centre[1] * 1000,
+      );
+      check(
+        rgba[3]! > 0 && rgba[0]! > rgba[1]!,
+        "RichJS detached fragment lost frozen retiring ink after refit: " +
+          Array.from(rgba),
+      );
+    }
+
+    const chipToClick = frame(world)
+      .pieces.filter((p) => p.key === "beam" && p.status === "detached")
+      .sort((a, b) => b.mass - a.mass)[0]!;
+    await click(
+      local(root, chipToClick.centre[0] * 1000, chipToClick.centre[1] * 1000),
+    );
+    clock.turn(0);
+    check(
+      actions.length === actionsBeforeChipClick,
+      name + " loose detached fragment triggered control click action",
+    );
+
+    // Advance so hot fragments hit the floor and warm it via conduction in both RichJS and React.
+    let floorWarmed = false;
+    for (let step = 0; step < 8; step++) {
+      clock.turn(30);
+      const fl = frame(world).thermal.bodies.find((b) => b.key === "floor");
+      if (fl && fl.kelvin > 300.01) floorWarmed = true;
+    }
+    check(
+      floorWarmed,
+      name + " landed hot fragments did not warm floor via conduction",
+    );
+
+    // Restore matching layout geometry and Undo the rupture strike back to intact clickable support.
+    draw("Hot Span  ", "#b83228", false, actions);
+    await nextFrame();
+    clock.turn(0);
+    history.undo();
+    clock.turn(0);
+    const rewound = frame(world);
+    check(
+      rewound.pieces.filter((p) => p.key === "beam").length === 1 &&
+        rewound.pieces.find((p) => p.key === "beam")!.status === "fitted",
+      name + " Undo did not rewind shattered fragments back to intact support",
+    );
+    history.dispose();
+  }
+
+  ui.dispose();
+  stripWorld.dispose();
+  panel.remove();
+  bar.remove();
+}
+
 export async function layouts(device: Device) {
   solidVane(device);
   await cutEdge(device);
@@ -2586,6 +2847,7 @@ export async function layouts(device: Device) {
   await packedRow(device);
   await combinedSystems(device);
   await thermalRow(device);
+  await fracturedRow(device);
   recordedCollision(device);
   await checkpointCollision(device);
   connectionHistory(device);

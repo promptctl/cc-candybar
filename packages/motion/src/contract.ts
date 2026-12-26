@@ -77,7 +77,7 @@ export type ActionAt<K> = (
 // Neither the renderer nor a consumer receives a handle into Rapier's heap.
 export interface Piece<K> {
   readonly key: K;
-  readonly status: "fitted" | "clipped" | "retiring";
+  readonly status: "fitted" | "clipped" | "retiring" | "detached";
   readonly interval: Vec;
   readonly centre: Vec;
   readonly size: Vec;
@@ -156,6 +156,39 @@ export interface Exchange<K> extends Balance {
   readonly key: K;
   readonly interval: Vec;
   readonly time: number;
+}
+
+export interface FractureState extends Transport {
+  /** Stored elastic or propagating stress-wave potential energy in joules. */
+  readonly elasticEnergy: number;
+}
+
+// [LAW:nothing-unseen] Expose each progressive fracture split's conserved
+// before/after mechanical state and single-budget energy partition across
+// bond damage, separation kinetic energy, and thermal heating.
+export interface Fracture<K> {
+  readonly key: K;
+  /** Simulation time of the split in seconds. */
+  readonly time: number;
+  /** Rupture initiation point in world metres. */
+  readonly origin: Vec;
+  /** Newly severed internal crack length in metres opened by this split. */
+  readonly crackLength: number;
+  /** Loose pieces newly detached in this split. */
+  readonly detachedCount: number;
+  /** Surviving remnants still carrying or arresting the crack front. */
+  readonly remnantCount: number;
+  /** Conserved pre-split and post-split quantities (angular momentum about split CoM). */
+  readonly before: FractureState;
+  readonly after: FractureState;
+  /** Inelastic contact dissipation work claimed into this split in joules. */
+  readonly contactWork: number;
+  /** Work spent once creating new fracture surfaces (`toughness * depth * crackLength`), in joules. */
+  readonly damageEnergy: number;
+  /** Remaining available internal work converted into fragment thermal energy, in joules. */
+  readonly heat: number;
+  /** Post-split relative kinetic energy above minimum rigid CoM + spin motion, in joules. */
+  readonly separationEnergy: number;
 }
 
 export interface MemberState<K> {
@@ -249,6 +282,8 @@ export interface Observation<K> {
   readonly touches: ReadonlyArray<SurfaceContact<K>>;
   /** Reshapes and material transfers since the previous sample, in order. */
   readonly exchanges: ReadonlyArray<Exchange<K>>;
+  /** Progressive material fracture splits since the previous sample, in order. */
+  readonly fractures: ReadonlyArray<Fracture<K>>;
   /** Signed work in joules by force drives since the previous sample. */
   readonly driveWork: number;
   readonly deformations: ReadonlyArray<Deformation<K>>;

@@ -40,6 +40,7 @@ import {
   type ControlPoint,
   type EnvironmentOptions,
   type Impulse,
+  type MaterialInput,
   type MaterialProperties,
   type PopulationOptions,
   type PopulationProperties,
@@ -115,6 +116,7 @@ export function sameMaterial(
     a?.elastic?.depth === b?.elastic?.depth &&
     a?.elastic?.drag === b?.elastic?.drag &&
     a?.elastic?.maxStrain === b?.elastic?.maxStrain &&
+    Boolean(a?.fracture) === Boolean(b?.fracture) &&
     a?.cuts.length === b?.cuts.length &&
     (a?.cuts ?? []).every((cut, i) => cut === b?.cuts[i])
   );
@@ -367,10 +369,10 @@ export function grab<K extends string>(key: K): Rule<K> {
 /** Areal density in kg/m². Cuts are increasing fractions of the control's width. */
 export function material<K extends string>(
   key: K,
-  settings: z.input<typeof sheet>,
+  settings: MaterialInput,
 ): Rule<K> {
   const name = `${key}.material`;
-  const { elastic, ...properties } = admit(sheet, settings, name);
+  const { elastic, fracture, ...properties } = admit(sheet, settings, name);
   if (!elastic)
     return rule([key], () => ({ kind: "material", key, settings: properties }));
   return rule([key], (read) => ({
@@ -382,6 +384,14 @@ export function material<K extends string>(
         ...elastic,
         modulus: read(elastic.modulus, name + ".elastic.modulus"),
       },
+      ...(fracture
+        ? {
+            fracture: {
+              strength: read(fracture.strength, name + ".fracture.strength"),
+              toughness: read(fracture.toughness, name + ".fracture.toughness"),
+            },
+          }
+        : {}),
     },
   }));
 }
@@ -562,6 +572,14 @@ export class RuleConflict extends MotionError {
   }
 }
 
+// [LAW:types-are-the-program] [LAW:parse-dont-validate] Bind each installed
+// population's optional thermal settings directly onto its claimed record so
+// an orphan thermal rule on an uninstalled population cannot be represented.
+export interface ClaimedPopulation {
+  readonly properties: PopulationProperties;
+  readonly thermal: ThermalSettings | undefined;
+}
+
 export interface Claims<K> {
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
@@ -571,8 +589,7 @@ export interface Claims<K> {
   readonly connections: Connections<K>;
   readonly ambient: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
-  readonly populations: ReadonlyMap<Population, PopulationProperties>;
-  readonly populationThermals: ReadonlyMap<Population, ThermalSettings>;
+  readonly populations: ReadonlyMap<Population, ClaimedPopulation>;
   readonly exchanges: readonly ExchangeRuleEntry[];
 }
 
@@ -600,8 +617,8 @@ export function resolve<K>(
   const kicks: Kicks<K> = new Map();
   let ambient: number | undefined;
   const thermals = new Map<K, ThermalSettings>();
-  const populations = new Map<Population, PopulationProperties>();
-  const populationThermals = new Map<Population, ThermalSettings>();
+  const rawPopulations = new Map<Population, PopulationProperties>();
+  const rawPopulationThermals = new Map<Population, ThermalSettings>();
   const exchanges: ExchangeRuleEntry[] = [];
   for (const [owner, rules] of groups) {
     for (const rule of rules) {
@@ -644,29 +661,15 @@ export function resolve<K>(
           grabs.add(choice.key);
           break;
         case "follow":
-          if (drives.has(choice.key))
-            throw conflictDrive(choice.key, drives.get(choice.key)!, "follow");
-          drives.set(choice.key, { kind: "follow" });
-          break;
         case "free":
-          if (drives.has(choice.key))
-            throw conflictDrive(choice.key, drives.get(choice.key)!, "free");
-          drives.set(choice.key, { kind: "free" });
-          break;
         case "drive":
-          if (drives.has(choice.key))
-            throw conflictDrive(choice.key, drives.get(choice.key)!, "drive");
-          drives.set(choice.key, {
-            kind: "drive",
-            x: choice.x,
-            y: choice.y,
-          });
+        case "hold": {
+          const prior = drives.get(choice.key);
+          if (prior) throw conflictDrive(choice.key, prior, choice.kind);
+          const { key, ...claimed } = choice;
+          drives.set(key, claimed);
           break;
-        case "hold":
-          if (drives.has(choice.key))
-            throw conflictDrive(choice.key, drives.get(choice.key)!, "hold");
-          drives.set(choice.key, { kind: "hold", speed: choice.speed });
-          break;
+        }
         case "solid":
           if (solids.has(choice.key))
             throw new RuleConflict(
@@ -689,9 +692,9 @@ export function resolve<K>(
           ambient = choice.kelvin;
           break;
         case "population":
-          if (populations.has(choice.handle))
+          if (rawPopulations.has(choice.handle))
             throw new RuleConflict("population", "Duplicate population");
-          populations.set(choice.handle, choice.properties);
+          rawPopulations.set(choice.handle, choice.properties);
           break;
         case "thermal":
           if (thermals.has(choice.key))
@@ -702,12 +705,12 @@ export function resolve<K>(
           thermals.set(choice.key, choice.settings);
           break;
         case "populationThermal":
-          if (populationThermals.has(choice.population))
+          if (rawPopulationThermals.has(choice.population))
             throw new RuleConflict(
               "population",
               "Duplicate thermal on population",
             );
-          populationThermals.set(choice.population, choice.settings);
+          rawPopulationThermals.set(choice.population, choice.settings);
           break;
         case "exchange":
           exchanges.push(choice.entry);
@@ -715,12 +718,19 @@ export function resolve<K>(
       }
     }
   }
-  for (const pop of populationThermals.keys()) {
-    if (!populations.has(pop))
+  for (const pop of rawPopulationThermals.keys()) {
+    if (!rawPopulations.has(pop))
       throw new RuleConflict(
         "population",
         "Thermal rule requires an installed population",
       );
+  }
+  const populations = new Map<Population, ClaimedPopulation>();
+  for (const [pop, properties] of rawPopulations) {
+    populations.set(pop, {
+      properties,
+      thermal: rawPopulationThermals.get(pop),
+    });
   }
   for (const [key, settings] of materials) {
     const claimed = drives.get(key);
@@ -736,7 +746,6 @@ export function resolve<K>(
     ambient: ambient ?? defaultAmbientKelvin,
     thermals,
     populations,
-    populationThermals,
     exchanges,
     kicks,
   };

@@ -17,8 +17,8 @@ import {
   type WebGLRenderer,
 } from "three";
 import {
-  faceAt,
   onFace,
+  type Cut,
   type MaterialPoint,
   type MaterialSample,
 } from "./geometry.js";
@@ -64,23 +64,40 @@ function pair(count: number) {
 // material face. Intersecting the same forward instanceMatrix triangles that
 // the shader draws avoids Matrix4.invert() rounding an exact cut edge to -1 ULP.
 class Layer<K> {
-  readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
+  mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
+  private capacity: number;
+  private readonly material: ShaderMaterial;
   private readonly ink: { value: CanvasTexture };
-  private readonly origin: InstancedBufferAttribute;
-  private readonly along: InstancedBufferAttribute;
-  private readonly across: InstancedBufferAttribute;
+  private origin: InstancedBufferAttribute;
+  private along: InstancedBufferAttribute;
+  private across: InstancedBufferAttribute;
   private readonly pieces: Vec[] = [];
-  private readonly sources: Array<number | readonly Triangle[]> = [];
+  private readonly partIds: number[] = [];
+  private readonly pieceIds: number[] = [];
+  private readonly interactives: boolean[] = [];
+  private readonly sources: number[] = [];
   private readonly faces: Triangle[] = [];
-  private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
+  private mapped: readonly Cut[] = [];
   private readonly pose = new Matrix4();
   private readonly face = new Matrix4();
   constructor(
+    readonly id: unknown,
     readonly key: K,
     canvas: HTMLCanvasElement,
     count: number,
   ) {
+    this.capacity = Math.max(1, count);
     this.ink = { value: textureFor(canvas) };
+    this.material = inscription(this.ink);
+    const built = this.allocateMesh(this.capacity);
+    this.origin = built.origin;
+    this.along = built.along;
+    this.across = built.across;
+    this.mesh = built.mesh;
+    this.mesh.count = count;
+  }
+
+  private allocateMesh(capacity: number) {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",
@@ -91,13 +108,32 @@ class Layer<K> {
       new Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2),
     );
     geometry.setIndex([0, 1, 2]);
-    this.origin = pair(count);
-    this.along = pair(count);
-    this.across = pair(count);
-    geometry.setAttribute("origin", this.origin);
-    geometry.setAttribute("along", this.along);
-    geometry.setAttribute("across", this.across);
-    this.mesh = new InstancedMesh(geometry, inscription(this.ink), count);
+    const origin = pair(capacity);
+    const along = pair(capacity);
+    const across = pair(capacity);
+    geometry.setAttribute("origin", origin);
+    geometry.setAttribute("along", along);
+    geometry.setAttribute("across", across);
+    const mesh = new InstancedMesh(geometry, this.material, capacity);
+    return { mesh, origin, along, across };
+  }
+
+  // [LAW:locality-or-seam] Grow instance buffer capacity across progressive
+  // fracture splits without disposing or re-uploading the CanvasTexture.
+  ensureCapacity(required: number, scene: Scene) {
+    if (required <= this.capacity) return;
+    const nextCapacity = Math.max(required, this.capacity * 2);
+    this.mesh.removeFromParent();
+    this.mesh.dispose();
+    this.mesh.geometry.dispose();
+    const built = this.allocateMesh(nextCapacity);
+    this.capacity = nextCapacity;
+    this.origin = built.origin;
+    this.along = built.along;
+    this.across = built.across;
+    this.mesh = built.mesh;
+    this.mapped = [];
+    scene.add(this.mesh);
   }
 
   // [LAW:locality-or-seam] Reuse the uploaded texture across live
@@ -118,18 +154,20 @@ class Layer<K> {
   update({ sheet, fragments }: Image<K>, depth: number) {
     this.inscribe(sheet.ink);
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
-    const remap = fragments.some(
-      ({ cut, surface }, index) =>
-        (surface?.original ?? cut) !== this.mapped[index],
-    );
+    const remap =
+      fragments.length !== this.mapped.length ||
+      fragments.some(({ cut }, index) => cut !== this.mapped[index]);
     let i = 0;
     for (const {
       pose,
       cut,
       pivotPx: [px, py],
+      partId,
+      pieceId,
       surface,
     } of fragments) {
       const [x, y] = pose.centre;
+      const interactive = pose.status === "fitted";
       if (surface) this.pose.identity().setPosition(0, 0, depth++);
       else
         this.pose
@@ -161,27 +199,33 @@ class Layer<K> {
           )
           .premultiply(this.pose);
         this.mesh.setMatrixAt(i, this.face);
+        this.partIds[i] = partId;
+        this.pieceIds[i] = pieceId;
+        this.interactives[i] = interactive;
         if (remap) {
           const [from, across, along] = cut.uv[j]!;
           this.origin.setXY(i, from[0], from[1]);
           this.along.setXY(i, along[0] - from[0], along[1] - from[1]);
           this.across.setXY(i, across[0] - from[0], across[1] - from[1]);
           this.pieces[i] = cut.interval;
-          this.sources[i] = surface?.original.uv ?? cut.faces[j]!;
+          this.sources[i] = cut.faces[j]!;
           this.faces[i] = [from, along, across];
         }
         i++;
       }
     }
+    this.mesh.count = i;
     if (remap) {
-      this.mapped = fragments.map((f) => f.surface?.original ?? f.cut);
+      this.mapped = fragments.map((f) => f.cut);
       this.origin.needsUpdate =
         this.along.needsUpdate =
         this.across.needsUpdate =
           true;
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.computeBoundingSphere();
+    if (i > 0) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+      this.mesh.computeBoundingSphere();
+    }
     return depth;
   }
 
@@ -220,13 +264,14 @@ class Layer<K> {
   // [LAW:one-source-of-truth] Interpolate on the winning material face.
   // Both the action and the grip keep that point across display sizes.
   point(i: number, u: number, v: number): MaterialPoint<K> {
-    const uv = onFace(this.faces[i]!, [u, v]);
-    const source = this.sources[i]!;
     return {
       key: this.key,
       piece: this.pieces[i]!,
-      face: typeof source === "number" ? source : faceAt(source, uv),
-      uv,
+      partId: this.partIds[i]!,
+      pieceId: this.pieceIds[i]!,
+      interactive: this.interactives[i]!,
+      face: this.sources[i]!,
+      uv: onFace(this.faces[i]!, [u, v]),
     };
   }
 
@@ -234,7 +279,7 @@ class Layer<K> {
     this.mesh.removeFromParent();
     this.mesh.dispose();
     this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    this.material.dispose();
     this.ink.value.dispose();
   }
 }
@@ -242,11 +287,11 @@ class Layer<K> {
 export class Drawing<K> {
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera();
-  private readonly layers = new Map<K, Layer<K>>();
+  private readonly layers = new Map<unknown, Layer<K>>();
   private readonly ray = new Raycaster();
 
   private remove(layer: Layer<K>) {
-    this.layers.delete(layer.key);
+    this.layers.delete(layer.id);
     layer.dispose();
   }
 
@@ -256,20 +301,21 @@ export class Drawing<K> {
     width: number,
     height: number,
   ) {
-    const visible = new Set(materials.map((m) => m.key));
+    const visible = new Set<unknown>(materials.map((m) => m.id ?? m.key));
     for (const layer of this.layers.values())
-      if (!visible.has(layer.key)) this.remove(layer);
+      if (!visible.has(layer.id)) this.remove(layer);
     let depth = 0;
     for (const material of materials) {
       const { key, sheet, fragments } = material;
+      const id: unknown = material.id ?? key;
       const count = fragments.reduce((n, f) => n + f.cut.triangles.length, 0);
-      let layer = this.layers.get(key);
-      if (layer?.mesh.count !== count) {
-        const next = new Layer<K>(key, sheet.ink, count);
-        if (layer) this.remove(layer);
-        this.layers.set(key, next);
-        this.scene.add(next.mesh);
-        layer = next;
+      let layer = this.layers.get(id);
+      if (!layer) {
+        layer = new Layer<K>(id, key, sheet.ink, count);
+        this.layers.set(id, layer);
+        this.scene.add(layer.mesh);
+      } else {
+        layer.ensureCapacity(count, this.scene);
       }
       depth = layer.update(material, depth);
     }

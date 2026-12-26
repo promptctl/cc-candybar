@@ -81,6 +81,7 @@ function installConsumer(site: string) {
     ["tow", "Cut a moving tow"],
     ["beam", "Bend a loaded strip"],
     ["heat", "Cool a heated control"],
+    ["rupture", "Break an overloaded support"],
   ] as const) {
     const source = example
       .split("## " + heading + "\n")[1]!
@@ -176,6 +177,10 @@ function installConsumer(site: string) {
       // @ts-expect-error Unconstructed Pair literal cannot forge rate-bounding proof.
       const forgedPair: Pair<Surface, Surface, Heat> = { a: null as never, b: null as never, maxSeconds: () => 1, commit() {} };
       void forgedPair;
+      // @ts-expect-error Fracture thresholds must be numeric or numeric readings.
+      material("job", { density: 1, cuts: [], elastic: { depth: 0.005, modulus: 50000, drag: 1, maxStrain: 0.1 }, fracture: { strength: "weak", toughness: 1 } });
+      // @ts-expect-error Fracture requires elastic material at compile time.
+      material("job", { density: 1, cuts: [], fracture: { strength: 40000, toughness: 1 } });
     }
     // @ts-expect-error A canvas alone does not prove device initialization.
     const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
@@ -191,6 +196,7 @@ function installConsumer(site: string) {
     export { tow } from "./tow";
     export { suspendLoad } from "./beam";
     export { heatRow } from "./heat";
+    export { ruptureSupport } from "./rupture";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";

@@ -45,9 +45,18 @@ interface MovingSurface {
   wake(): void;
 }
 
-interface Site<K> extends ContactSite<K> {
-  readonly surface: MovingSurface;
-}
+// [LAW:types-are-the-program] Couple rigid (body + collider) vs deformable
+// (soft) targets in the signature so callers cannot mismatch rootBody and soft.
+export type SolidTarget =
+  | {
+      readonly kind: "rigid";
+      readonly body: RigidBody;
+      readonly collider: Collider;
+    }
+  | { readonly kind: "soft"; readonly soft: SoftBody };
+
+type Site<K> = ContactSite<K> & { readonly surface: MovingSurface };
+type RigidSite<K> = Extract<Site<K>, { readonly kind: "rigid" }>;
 
 interface SweepBox {
   readonly handle: number;
@@ -81,9 +90,12 @@ function tiledBox(triangles: Cut["triangles"], at: (point: Vec) => Vector) {
   return [at([minX, minY]), at([maxX, maxY])] as const;
 }
 
-// [LAW:single-enforcer] Validate positive float32 area in translation-invariant
-// edge vectors before trusting vertices to Rapier's skipConvexHullComputation path.
-function polygon(pts: Float32Array) {
+// [LAW:single-enforcer] Validate positive float32 spoke area and strict
+// perimeter convexity in one place before trusting vertices to Rapier's
+// skipConvexHullComputation path.
+function tryPolygon(pts: Float32Array): ConvexPolygon | undefined {
+  const n = pts.length >> 1;
+  if (n < 3) return undefined;
   const x0 = pts[0]!,
     y0 = pts[1]!;
   let twice = 0;
@@ -93,12 +105,56 @@ function polygon(pts: Float32Array) {
     const bx = Math.fround(pts[i + 2]! - x0),
       by = Math.fround(pts[i + 3]! - y0);
     const cross = Math.fround(Math.fround(ax * by) - Math.fround(ay * bx));
-    if (!(cross > 0)) throw new MotionError("Cannot resolve a material face");
+    if (!(cross > 0)) return undefined;
     twice += cross;
   }
-  if (!(Math.fround(twice) > 0))
-    throw new MotionError("Cannot resolve a material face");
+  if (!(Math.fround(twice) > 0)) return undefined;
+  if (n > 3) {
+    for (let i = 0; i < n; i++) {
+      const prev = (i + n - 1) % n;
+      const next = (i + 1) % n;
+      const ax = Math.fround(pts[2 * i]! - pts[2 * prev]!);
+      const ay = Math.fround(pts[2 * i + 1]! - pts[2 * prev + 1]!);
+      const bx = Math.fround(pts[2 * next]! - pts[2 * i]!);
+      const by = Math.fround(pts[2 * next + 1]! - pts[2 * i + 1]!);
+      const turn = Math.fround(Math.fround(ax * by) - Math.fround(ay * bx));
+      if (!(turn > 0)) return undefined;
+    }
+  }
   return new ConvexPolygon(pts, true);
+}
+
+function polygon(pts: Float32Array): ConvexPolygon {
+  const poly = tryPolygon(pts);
+  if (!poly) throw new MotionError("Cannot resolve a material face");
+  return poly;
+}
+
+// [LAW:one-source-of-truth] Collapse a strictly convex triangle fan into one
+// native Parry ConvexPolygon when valid, falling back to compound otherwise.
+function convexFanPolygon(
+  triangles: Cut["triangles"],
+  at: (point: Vec) => Vector,
+): ConvexPolygon | undefined {
+  if (triangles.length < 2) return undefined;
+  const first = triangles[0]!;
+  const root = first[0];
+  const ring: Vec[] = [root, first[1], first[2]];
+  for (let i = 1; i < triangles.length; i++) {
+    const [a, b, c] = triangles[i]!;
+    const prev = ring.at(-1)!;
+    if (a[0] !== root[0] || a[1] !== root[1]) return undefined;
+    if (b[0] !== prev[0] || b[1] !== prev[1]) return undefined;
+    ring.push(c);
+  }
+  const n = ring.length;
+  const pts = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const p = at(ring[i]!);
+    pts[2 * i] = Math.fround(p.x);
+    pts[2 * i + 1] = Math.fround(p.y);
+  }
+  return tryPolygon(pts);
 }
 
 export function footprint(
@@ -109,6 +165,13 @@ export function footprint(
     const [x, y] = coordinates(p, sizePx, interval);
     return { x, y };
   };
+  const pointsOf = (pts: readonly Vec[]) =>
+    new Float32Array(
+      pts.flatMap((p) => {
+        const { x, y } = at(p);
+        return [x, y];
+      }),
+    );
   const box = tiledBox(triangles, at);
   if (box) {
     const [a, b] = box;
@@ -124,15 +187,11 @@ export function footprint(
 
   // A single triangle is already convex, so it needs neither a compound
   // wrapper nor full-vertex support projection.
-  if (triangles.length === 1) {
-    const points = new Float32Array(
-      triangles[0]!.flatMap((p) => {
-        const { x, y } = at(p);
-        return [x, y];
-      }),
-    );
-    return new ColliderDesc(polygon(points));
-  }
+  if (triangles.length === 1)
+    return new ColliderDesc(polygon(pointsOf(triangles[0]!)));
+
+  const fan = convexFanPolygon(triangles, at);
+  if (fan) return new ColliderDesc(fan);
 
   // Remove the internal diagonals of rectangular spans too. Across a small
   // gap Rapier can otherwise use a diagonal as a speculative contact normal.
@@ -150,16 +209,7 @@ export function footprint(
       );
       i++;
     } else {
-      shapes.push(
-        polygon(
-          new Float32Array(
-            face.flatMap((p) => {
-              const { x, y } = at(p);
-              return [x, y];
-            }),
-          ),
-        ),
-      );
+      shapes.push(polygon(pointsOf(face)));
     }
   }
   return ColliderDesc.compound(
@@ -217,7 +267,7 @@ function solveTravel(v0: number, accel: number, factor: number, gap: number) {
 }
 
 function flight<K>(
-  site: Site<K>,
+  site: RigidSite<K>,
   attached: boolean,
   gravity: Vector,
   factor: number,
@@ -509,7 +559,7 @@ function encounter<K>(
   for (const site of sites.values()) {
     // A deforming surface has no single flight. Its native mesh and
     // particle skin participate in Rapier's predictive contact solve.
-    if (site.soft) {
+    if (site.kind === "soft") {
       constrained.add(site.collider.handle);
       continue;
     }
@@ -564,7 +614,7 @@ function encounter<K>(
 
 export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
-  private readonly retuned = new Set<Site<K>>();
+  private readonly retuned = new Set<RigidSite<K>>();
   private readonly pendingOverlaps: Array<Site<K>> = [];
   private readonly balls = new Map<number, Ball>();
   private geometryVersion = 0;
@@ -588,9 +638,9 @@ export class Solids<K> {
   // updates and removal for both rigid and elastic pieces.
   expose(
     current: Solid | undefined,
+    partId: number,
     key: K,
-    body: RigidBody,
-    target: Collider | SoftBody,
+    target: SolidTarget,
     interval: Vec,
     surface: MovingSurface,
     properties?: ContactSurface | SavedSolid,
@@ -604,31 +654,38 @@ export class Solids<K> {
       return current;
     }
     current?.remove();
-    return this.add(key, body, target, interval, surface, properties);
+    return this.add(partId, key, target, interval, surface, properties);
   }
 
   private add(
+    partId: number,
     key: K,
-    body: RigidBody,
-    target: Collider | SoftBody,
+    target: SolidTarget,
     interval: Vec,
     surface: MovingSurface,
     properties: ContactSurface | SavedSolid,
   ): Solid {
     const { solver, sites, retuned, pendingOverlaps } = this;
-    const soft = "meshCollider" in target ? target : undefined;
     const collider =
-      "meshCollider" in target ? target.meshCollider(0)! : target;
-    const site: Site<K> = {
+      target.kind === "soft" ? target.soft.meshCollider(0)! : target.collider;
+    const base = {
       start: new ContactPose(),
+      partId,
       key,
       interval,
-      body,
       collider,
       surface,
-      soft,
-      skin: soft ? collider.contactSkin() : 0,
     };
+    const site: Site<K> =
+      target.kind === "soft"
+        ? {
+            ...base,
+            kind: "soft",
+            body: target.soft.rootBody(),
+            soft: target.soft,
+            skin: collider.contactSkin(),
+          }
+        : { ...base, kind: "rigid", body: target.body, skin: 0 };
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.
     // [LAW:no-ambient-temporal-coupling] A disabled collider stays on its
@@ -645,7 +702,7 @@ export class Solids<K> {
       collider.setFriction(next.friction);
       collider.setRestitution(next.restitution);
       solver.contactPairsWith(collider, (other) => {
-        if (!soft) retuned.add(site);
+        if (site.kind === "rigid") retuned.add(site);
         // Less static friction can release a settled load. A change
         // in rebound alone supplies no work to a resting pair.
         if (reducedGrip) {
@@ -655,7 +712,7 @@ export class Solids<K> {
       });
     };
     if ("retuned" in properties) {
-      if (properties.retuned && !soft) retuned.add(site);
+      if (properties.retuned && site.kind === "rigid") retuned.add(site);
     } else {
       applySurface(properties);
       collider.setCollisionGroups(0xffffffff);
@@ -667,7 +724,9 @@ export class Solids<K> {
       this.geometryVersion++;
     };
     return {
-      capture: () => ({ retuned: retuned.has(site) }),
+      capture: () => ({
+        retuned: site.kind === "rigid" && retuned.has(site),
+      }),
       wakeNeighbors,
       invalidate() {
         site.start.invalidate();
@@ -686,11 +745,24 @@ export class Solids<K> {
           wakeNeighbor(other);
         });
         if (paired) surface.wake();
-        retuned.delete(site);
+        if (site.kind === "rigid") retuned.delete(site);
         sites.delete(collider.handle);
         collider.setCollisionGroups(0);
         bumpGeometry();
       },
+    };
+  }
+
+  private siteBox(site: Site<K>, margin: number) {
+    const { mins, maxs } = site.collider.computeAabb();
+    const pad = site.skin + margin;
+    return {
+      site,
+      handle: site.collider.handle,
+      minX: mins.x - pad,
+      maxX: maxs.x + pad,
+      minY: mins.y - pad,
+      maxY: maxs.y + pad,
     };
   }
 
@@ -711,18 +783,7 @@ export class Solids<K> {
     const { sites, solver } = this;
     if (sites.size < 2) return;
     solver.propagateModifiedBodyPositionsToColliders();
-    const boxes = Array.from(sites.values(), (site) => {
-      const { mins, maxs } = site.collider.computeAabb();
-      const pad = site.skin + margin;
-      return {
-        site,
-        handle: site.collider.handle,
-        minX: mins.x - pad,
-        maxX: maxs.x + pad,
-        minY: mins.y - pad,
-        maxY: maxs.y + pad,
-      };
-    });
+    const boxes = Array.from(sites.values(), (s) => this.siteBox(s, margin));
     sweepBounds(boxes, (a, b) => {
       if (!allowPair(a.site, b.site)) return;
       const skin = a.site.skin + b.site.skin;
@@ -742,7 +803,9 @@ export class Solids<K> {
     const added = pendingOverlaps.splice(0);
     if (sites.size < 2) return;
     const sleeping = (s: Site<K>) =>
-      s.soft ? s.soft.isSleeping() : s.body.isDynamic() && s.body.isSleeping();
+      s.kind === "soft"
+        ? s.soft.isSleeping()
+        : s.body.isDynamic() && s.body.isSleeping();
     let anySleeping = false;
     for (const s of sites.values())
       if (sleeping(s)) {
@@ -793,8 +856,8 @@ export class Solids<K> {
 
   visitSolidTouches(
     visit: (
-      a: { readonly key: K; readonly interval: Vec },
-      b: { readonly key: K; readonly interval: Vec },
+      a: { readonly partId: number; readonly key: K; readonly interval: Vec },
+      b: { readonly partId: number; readonly key: K; readonly interval: Vec },
     ) => void,
   ) {
     this.sweepContacts(
@@ -817,7 +880,11 @@ export class Solids<K> {
       readonly radius: number;
     }>,
     visit: (
-      solid: { readonly key: K; readonly interval: Vec },
+      solid: {
+        readonly partId: number;
+        readonly key: K;
+        readonly interval: Vec;
+      },
       sampleId: number,
     ) => void,
   ) {
@@ -831,19 +898,8 @@ export class Solids<K> {
           readonly sample: (typeof samples)[number];
         });
     const boxes: Box[] = [];
-    for (const site of sites.values()) {
-      const { mins, maxs } = site.collider.computeAabb();
-      const pad = site.skin + resolution;
-      boxes.push({
-        kind: "site",
-        site,
-        handle: site.collider.handle,
-        minX: mins.x - pad,
-        maxX: maxs.x + pad,
-        minY: mins.y - pad,
-        maxY: maxs.y + pad,
-      });
-    }
+    for (const site of sites.values())
+      boxes.push({ kind: "site", ...this.siteBox(site, resolution) });
     for (const [index, sample] of samples.entries()) {
       const pad = sample.radius + resolution;
       boxes.push({
@@ -917,8 +973,8 @@ export class Solids<K> {
       this.retuned.delete(site);
     }
     solver.timestep = seconds;
-    const stepContacts = this.contacts.step(sites, time, seconds, hooks);
+    const patches = this.contacts.step(sites, time, seconds, hooks);
     this.geometryVersion++;
-    return { elapsed: seconds, contacts: stepContacts };
+    return { elapsed: seconds, patches };
   }
 }

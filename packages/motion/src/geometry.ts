@@ -31,6 +31,12 @@ export interface Touch {
 /** A point on one piece of a control's material. */
 export interface MaterialPoint<K> extends Touch {
   readonly key: K;
+  /** Unique solver portion identifier distinguishing 2D remnants and chips. */
+  readonly partId: number;
+  /** Admitted piece root identifier preserved on surviving attached remnants. */
+  readonly pieceId: number;
+  /** True only when the frontmost hit belongs to an operable fitted portion. */
+  readonly interactive: boolean;
 }
 
 export function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
@@ -90,7 +96,7 @@ function side(p: Vec, q: Vec, [px, py]: Vec) {
   return forward ? measured : -measured;
 }
 
-function indexAt(triangles: readonly Triangle[], point: Vec) {
+export function indexAt(triangles: readonly Triangle[], point: Vec) {
   return triangles.findIndex(
     ([a, b, c]) =>
       side(a, b, point) >= 0 &&
@@ -147,6 +153,86 @@ function clip(input: readonly Vec[], x: number, keepRight: boolean) {
   return out;
 }
 
+// [LAW:one-source-of-truth] Clip any convex or simple polygon against the
+// half-plane `nx * x + ny * y <= offset`, ordering shared edge crossings from
+// the lexicographically lesser endpoint so adjacent faces never open a crack.
+export function clipHalfPlane(
+  input: readonly Vec[],
+  nx: number,
+  ny: number,
+  offset: number,
+): Vec[] {
+  if (!input.length) return [];
+  const out: Vec[] = [];
+  let a = input.at(-1)!;
+  let da = nx * a[0] + ny * a[1] - offset;
+  for (const b of input) {
+    const db = nx * b[0] + ny * b[1] - offset;
+    if ((da < 0 && db > 0) || (db < 0 && da > 0)) {
+      const aFirst = a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+      const [p, q, dp, dq] = aFirst ? [a, b, da, db] : [b, a, db, da];
+      const denom = dp - dq;
+      const t = denom !== 0 ? dp / denom : 0.5;
+      out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+    }
+    if (db <= 0) out.push(b);
+    a = b;
+    da = db;
+  }
+  return out;
+}
+
+// [LAW:one-source-of-truth] Intersect any convex polygon with a positively
+// wound triangle by clipping against each edge oriented from its lesser
+// endpoint so adjacent faces share identical crossings.
+export function clipToTriangle(
+  input: readonly Vec[],
+  [a, b, c]: Triangle,
+): readonly Vec[] {
+  let cur = input;
+  for (const [e0, e1] of [
+    [a, b],
+    [b, c],
+    [c, a],
+  ] as const) {
+    const forward = e0[0] < e1[0] || (e0[0] === e1[0] && e0[1] < e1[1]);
+    const [p, q] = forward ? [e0, e1] : [e1, e0];
+    const nx = forward ? q[1] - p[1] : -(q[1] - p[1]);
+    const ny = forward ? -(q[0] - p[0]) : q[0] - p[0];
+    cur = clipHalfPlane(cur, nx, ny, nx * p[0] + ny * p[1]);
+    if (cur.length < 3) return [];
+  }
+  return cur;
+}
+
+export function polygonSignedArea(loop: readonly Vec[]): number {
+  if (loop.length < 3) return 0;
+  let twice = 0;
+  let a = loop.at(-1)!;
+  for (const b of loop) {
+    twice += a[0] * b[1] - a[1] * b[0];
+    a = b;
+  }
+  return twice / 2;
+}
+
+export function dedupePolygonLoop(raw: readonly Vec[], eps = 1e-6): Vec[] {
+  if (raw.length < 3) return [];
+  const out: Vec[] = [];
+  for (const pt of raw) {
+    const prev = out.at(-1);
+    if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > eps)
+      out.push(pt);
+  }
+  while (
+    out.length >= 2 &&
+    Math.hypot(out[0]![0] - out.at(-1)![0], out[0]![1] - out.at(-1)![1]) <= eps
+  ) {
+    out.pop();
+  }
+  return out.length >= 3 ? out : [];
+}
+
 export interface Cut {
   readonly interval: Vec;
   /** Coverage in sheet fractions, independent of its display size. */
@@ -163,14 +249,16 @@ export interface Fragment<K> {
   readonly cut: Cut;
   readonly pivotPx: Vec;
   readonly pose: Piece<K>;
+  readonly partId: number;
+  readonly pieceId: number;
   readonly surface?: {
     readonly worldPx: readonly Triangle[];
-    readonly original: Cut;
     readonly deformation: Deformation<K>;
   };
 }
 
 export interface MaterialSample<K, S extends Bounds> {
+  readonly id?: symbol;
   readonly key: K;
   readonly sheet: S;
   readonly fragments: Array<Fragment<K>>;
@@ -183,6 +271,49 @@ export function cutArea({ triangles }: Cut): number {
   for (const [a, b, c] of triangles)
     twicePx += (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   return twicePx / (2 * pixelsPerMetre * pixelsPerMetre);
+}
+
+// [LAW:one-source-of-truth] Sum exterior boundary length in metres by canceling
+// shared internal triangulation diagonals so newly opened crack length equals
+// half the perimeter gain across any split.
+export function cutPerimeter({ triangles }: Cut): number {
+  const quant = (v: number) => Math.round(v * 1e6);
+  const edgeMap = new Map<
+    string,
+    { count: number; ax: number; ay: number; bx: number; by: number }
+  >();
+  for (const [a, b, c] of triangles) {
+    for (const [p, q] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      const px = quant(p[0]),
+        py = quant(p[1]);
+      const qx = quant(q[0]),
+        qy = quant(q[1]);
+      if (px === qx && py === qy) continue;
+      const forward = px < qx || (px === qx && py < qy);
+      const id = forward
+        ? `${px},${py}:${qx},${qy}`
+        : `${qx},${qy}:${px},${py}`;
+      const existing = edgeMap.get(id);
+      if (existing) existing.count++;
+      else
+        edgeMap.set(id, {
+          count: 1,
+          ax: p[0],
+          ay: p[1],
+          bx: q[0],
+          by: q[1],
+        });
+    }
+  }
+  let lengthPx = 0;
+  for (const e of edgeMap.values()) {
+    if (e.count === 1) lengthPx += Math.hypot(e.bx - e.ax, e.by - e.ay);
+  }
+  return lengthPx / pixelsPerMetre;
 }
 
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {

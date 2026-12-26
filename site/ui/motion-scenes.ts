@@ -46,7 +46,13 @@ import { observe } from "@promptctl/motion/mobx";
 import type { Device } from "@promptctl/motion";
 import { mountBenchHost, type HostKind, type LayoutSpec } from "./motion-hosts";
 
-export const sceneIds = ["elastic", "joints", "impacts", "thermal"] as const;
+export const sceneIds = [
+  "elastic",
+  "joints",
+  "impacts",
+  "thermal",
+  "fracture",
+] as const;
 export type SceneId = (typeof sceneIds)[number];
 
 export type ParsedHash =
@@ -1737,11 +1743,392 @@ function createThermalScene(): SceneRuntime {
   };
 }
 
+function createFractureScene(): SceneRuntime {
+  const state = observable({
+    strengthKpa: 28,
+    toughness: 0.45,
+    strikeImpulseMNs: 46,
+  });
+  const strengthReading = observe(() => state.strengthKpa * 1000);
+  const toughnessReading = observe(() => state.toughness);
+
+  const knobs: readonly SceneKnob[] = [
+    {
+      kind: "slider",
+      id: "fracture-strength",
+      label: "Strength",
+      min: 12,
+      max: 240,
+      step: 4,
+      read: () => state.strengthKpa,
+      format: (v) => `${v} kPa`,
+      write: (v) =>
+        runInAction(() => {
+          state.strengthKpa = v;
+        }),
+    },
+    {
+      kind: "slider",
+      id: "fracture-toughness",
+      label: "Toughness",
+      min: 0.15,
+      max: 8,
+      step: 0.15,
+      read: () => state.toughness,
+      format: (v) => `${v.toFixed(2)} J/m²`,
+      write: (v) =>
+        runInAction(() => {
+          state.toughness = v;
+        }),
+    },
+    {
+      kind: "slider",
+      id: "fracture-impulse",
+      label: "Strike impulse",
+      min: 10,
+      max: 70,
+      step: 2,
+      read: () => state.strikeImpulseMNs,
+      format: (v) => `${v} mN·s`,
+      write: (v) =>
+        runInAction(() => {
+          state.strikeImpulseMNs = v;
+        }),
+    },
+  ];
+
+  type Key = "pinL" | "spanA" | "spanB" | "pinR" | "anvil";
+  const keys: readonly Key[] = ["pinL", "spanA", "spanB", "pinR", "anvil"];
+  const surface = { friction: 0.38, restitution: 0.12 };
+
+  return {
+    id: "fracture",
+    title: "Progressive Fracture & Hot Debris",
+    eyebrow: "P09 · Outward Rupture",
+    summary:
+      "Raise strength above the strike stress to watch both Powerline-joined supports flex intact, or lower it to rupture outward from the strike into irregular hot chunks and chips that clatter and cool on the movable anvil.",
+    notes: [
+      {
+        title: "Strength & Griffith Work",
+        body: "Below strength or fracture toughness, supports flex elastically with zero mass loss. Past threshold, a cohesive crack front sweeps outward from the strike site.",
+      },
+      {
+        title: "Conservation & Retiring Ink",
+        body: "Each split conserves mass, momentum, angular momentum, and single-budget energy across bond damage, heating, and separation while keeping frozen retiring ink.",
+      },
+    ],
+    knobs,
+    subscribeKnobs: (listener) =>
+      subscribeReadings([strengthReading, toughnessReading], listener),
+    mountRevision: () => "fracture-v1",
+    mountBench: bindBench<Key>((onError) => ({
+      keys,
+      setup(w) {
+        const end = (k: Key, u = 0.5) => ({ key: k, at: point(u, 0.5) });
+        w.use(
+          environment({ kelvin: 300 }),
+          hold("pinL"),
+          hold("pinR"),
+          free("spanA"),
+          grab("spanA"),
+          solid("spanA", surface),
+          material("spanA", {
+            density: 2,
+            cuts: [],
+            elastic: {
+              depth: 0.008,
+              modulus: 45_000,
+              drag: 4,
+              maxStrain: 0.16,
+            },
+            fracture: {
+              strength: strengthReading,
+              toughness: toughnessReading,
+            },
+          }),
+          thermal("spanA", {
+            specificHeat: 220,
+            kelvin: 520,
+            conductance: 0.6,
+            convection: 110,
+            emissivity: 0.75,
+          }),
+          weld(end("pinL"), end("spanA", 0)),
+          free("spanB"),
+          grab("spanB"),
+          solid("spanB", surface),
+          material("spanB", {
+            density: 2,
+            cuts: [],
+            elastic: {
+              depth: 0.008,
+              modulus: 45_000,
+              drag: 4,
+              maxStrain: 0.16,
+            },
+            fracture: {
+              strength: strengthReading,
+              toughness: toughnessReading,
+            },
+          }),
+          thermal("spanB", {
+            specificHeat: 220,
+            kelvin: 520,
+            conductance: 0.6,
+            convection: 110,
+            emissivity: 0.75,
+          }),
+          weld(end("spanB", 0.98), end("pinR")),
+          hold("anvil", { speed: 1.8 }),
+          solid("anvil", surface),
+          material("anvil", { density: 4, cuts: [] }),
+          thermal("anvil", {
+            specificHeat: 220,
+            kelvin: 300,
+            conductance: 0.6,
+            convection: 110,
+            emissivity: 0.7,
+          }),
+          conduction(contacts("spanA", "anvil"), 0.8),
+          conduction(contacts("spanB", "anvil"), 0.8),
+        );
+      },
+      connect(world, syncLayout, notify) {
+        let history: Recording | null = null;
+        let raisedFloor = false;
+        let resetSeq = 0;
+        let note = "Ready — strike a span or shatter both simultaneously";
+        const gen = { pinL: 0, spanA: 0, spanB: 0, pinR: 0, anvil: 0 };
+        let lastFrame: Frame<Key> | null = null;
+        let totalCrackM = 0;
+        let totalDamageJ = 0;
+        let totalFractureHeatJ = 0;
+
+        function layout(): LayoutSpec<Key> {
+          return {
+            selection: `fracture-bench-${resetSeq}`,
+            separator: "powerline",
+            rows: [
+              [
+                {
+                  key: "pinL",
+                  label: "Pin L",
+                  color: palette.sky,
+                  columns: 6,
+                  generation: gen.pinL,
+                },
+                {
+                  key: "spanA",
+                  label: "Span Alpha",
+                  color: palette.peach,
+                  columns: 12,
+                  generation: gen.spanA,
+                },
+                {
+                  key: "spanB",
+                  label: "Span Beta",
+                  color: palette.rose,
+                  columns: 12,
+                  generation: gen.spanB,
+                },
+                {
+                  key: "pinR",
+                  label: "Pin R",
+                  color: palette.sky,
+                  columns: 6,
+                  generation: gen.pinR,
+                },
+              ],
+              ...(raisedFloor ? [[]] : [[], []]),
+              [
+                {
+                  key: "anvil",
+                  label: raisedFloor
+                    ? "Anvil Catch Floor (High)"
+                    : "Anvil Catch Floor (Low)",
+                  color: palette.mint,
+                  columns: 38,
+                  generation: gen.anvil,
+                  pressed: raisedFloor,
+                },
+              ],
+            ],
+          };
+        }
+
+        function strikeSpan(target: "spanA" | "spanB", u: number) {
+          if (!lastFrame) return;
+          try {
+            const j = state.strikeImpulseMNs / 1000;
+            world.commit(strike(target, point(u, 0.5), impulse(0, j)));
+            note = `Struck ${target} at u=${u.toFixed(2)} (${state.strikeImpulseMNs} mN·s)`;
+            notify();
+          } catch (error) {
+            onError(error);
+          }
+        }
+
+        function shatterRow() {
+          if (!lastFrame) return;
+          try {
+            const j = state.strikeImpulseMNs / 1000;
+            world.commit(
+              strike("spanA", point(0.5, 0.5), impulse(-0.12 * j, j)),
+              strike("spanB", point(0.65, 0.5), impulse(0.12 * j, j)),
+            );
+            note = "Simultaneous row strike on Span Alpha & Span Beta";
+            notify();
+          } catch (error) {
+            onError(error);
+          }
+        }
+
+        function toggleFloor() {
+          raisedFloor = !raisedFloor;
+          gen.anvil += 1;
+          syncLayout(layout());
+          note = raisedFloor ? "Raised Anvil floor" : "Lowered Anvil floor";
+          notify();
+        }
+
+        function resetSpans() {
+          resetSeq += 1;
+          totalCrackM = 0;
+          totalDamageJ = 0;
+          totalFractureHeatJ = 0;
+          history?.dispose();
+          history = null;
+          syncLayout(layout());
+          note = "Admitted fresh intact spans";
+          notify();
+        }
+
+        function runUndo() {
+          if (!history) return;
+          try {
+            history.undo();
+            note = "Undid fracture strike";
+            notify();
+          } catch (error) {
+            onError(error);
+          }
+        }
+
+        syncLayout(layout());
+
+        return {
+          activate(key) {
+            if (key === "spanA") strikeSpan("spanA", 0.5);
+            else if (key === "spanB") strikeSpan("spanB", 0.78);
+            else if (key === "anvil") toggleFloor();
+          },
+          onFrame(frame) {
+            if (!history) {
+              try {
+                history = world.record({ limit: 8 });
+              } catch (error) {
+                onError(error);
+              }
+            }
+            lastFrame = frame;
+            for (const f of frame.fractures) {
+              totalCrackM += f.crackLength;
+              totalDamageJ += f.damageEnergy;
+              totalFractureHeatJ += f.heat;
+            }
+          },
+          snapshot(): BenchSnapshot {
+            const detachedCount =
+              lastFrame?.pieces.filter((p) => p.status === "detached").length ??
+              0;
+            const peakK = lastFrame?.thermal.bodies.reduce(
+              (m, b) =>
+                (b.key === "spanA" || b.key === "spanB") && b.kelvin > m
+                  ? b.kelvin
+                  : m,
+              0,
+            );
+            const anvilK = lastFrame?.thermal.bodies.find(
+              (b) => b.key === "anvil",
+            )?.kelvin;
+            return {
+              status: `${note} · strength ${state.strengthKpa} kPa`,
+              actions: [
+                {
+                  id: "strike-centre",
+                  label: "Strike centre",
+                  tone: "accent",
+                  disabled: !lastFrame,
+                  run: () => strikeSpan("spanA", 0.5),
+                },
+                {
+                  id: "strike-offcentre",
+                  label: "Strike off-centre",
+                  disabled: !lastFrame,
+                  run: () => strikeSpan("spanB", 0.78),
+                },
+                {
+                  id: "shatter-row",
+                  label: "Shatter row",
+                  disabled: !lastFrame,
+                  run: shatterRow,
+                },
+                {
+                  id: "toggle-floor",
+                  label: raisedFloor ? "Lower floor" : "Raise floor",
+                  pressed: raisedFloor,
+                  run: toggleFloor,
+                },
+                {
+                  id: "reset-spans",
+                  label: "Fresh spans",
+                  run: resetSpans,
+                },
+                {
+                  id: "undo",
+                  label: "Undo",
+                  disabled: !history?.canUndo,
+                  run: runUndo,
+                },
+              ],
+              metrics: [
+                {
+                  label: "Detached",
+                  value: `${detachedCount} pieces`,
+                },
+                {
+                  label: "Crack opened",
+                  value: `${(totalCrackM * 1000).toFixed(1)} mm`,
+                },
+                {
+                  label: "Peak / Anvil",
+                  value:
+                    peakK && anvilK
+                      ? `${peakK.toFixed(1)} K / ${anvilK.toFixed(1)} K`
+                      : "—",
+                },
+                {
+                  label: "Damage / Heat",
+                  value: `${(totalDamageJ * 1000).toFixed(2)} / ${(totalFractureHeatJ * 1000).toFixed(2)} mJ`,
+                },
+              ],
+            };
+          },
+          dispose() {
+            history?.dispose();
+          },
+        };
+      },
+    })),
+  };
+}
+
 export function createScenes(): Readonly<Record<SceneId, SceneRuntime>> {
   return {
     elastic: createElasticScene(),
     joints: createJointsScene(),
     impacts: createImpactsScene(),
     thermal: createThermalScene(),
+    fracture: createFractureScene(),
   };
 }
