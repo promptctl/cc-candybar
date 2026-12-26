@@ -162,6 +162,29 @@ describe("P08 · thermal capacity, contact conduction, cooling, radiation, and s
     expect(bodyTemp(obs, "strip").kelvin).toBeGreaterThan(300);
   });
 
+  test("neither endpoint snaps across the activation threshold of an idle exchange", () => {
+    const run = (reverse: boolean) => {
+      const w = rig<"a" | "b">();
+      w.rules.use(
+        environment({ kelvin: 300 }),
+        solid("a", contactFace),
+        solid("b", contactFace),
+        thermal("a", { kelvin: 300.00005, specificHeat: 400, convection: 20 }),
+        thermal("b", { kelvin: 300.00004, specificHeat: 400, convection: 20 }),
+        exchange(reverse ? contacts("b", "a") : contacts("a", "b"), (a, b) => ({
+          watts: Math.min(a.kelvin, b.kelvin) <= 300 ? (reverse ? -1 : 1) : 0,
+          wattsPerKelvin: 0,
+        })),
+      );
+      w.fit({ a: box(0, 0, 40, 20), b: box(40, 0, 40, 20) });
+      w.sample(0);
+      return w.sample(9).thermal.bodies.map((body) => body.kelvin);
+    };
+    const forward = run(false);
+    expect(run(true)).toEqual(forward);
+    expect(Math.min(...forward)).toBeGreaterThan(300);
+  });
+
   test("a custom step cap applies only to its connected surfaces", () => {
     const w = rig<"a" | "b" | "c" | "d">();
     const base = contacts("a", "b");

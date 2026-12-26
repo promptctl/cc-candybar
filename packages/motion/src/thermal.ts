@@ -1404,13 +1404,12 @@ export class Thermal<K> {
       addEdge(edge.slotA, edge.slotB, rate.watts, rate.wattsPerKelvin, false);
     });
 
-    const customEntries: Array<{
-      slotA: number;
-      slotB: number;
+    interface CustomEntry {
       pair: Pair<unknown, unknown, Heat>;
       law: Response<unknown, unknown, unknown>;
       rate: Heat;
-    }> = [];
+    }
+    const entriesBySlot = new Map<number, CustomEntry[]>();
     const shouldEvaluateCustomPostStep =
       this.exchangeRules.length > 0 &&
       (!fromAcceptedStep || Boolean(customOutcome?.nearSteadyState));
@@ -1423,13 +1422,19 @@ export class Thermal<K> {
           const sA = this.slotOfNodeId.get(link.a.id);
           const sB = this.slotOfNodeId.get(link.b.id);
           if (sA === undefined || sB === undefined) return;
-          customEntries.push({
-            slotA: sA,
-            slotB: sB,
+          const entry = {
             pair: pair as Pair<unknown, unknown, Heat>,
             law,
             rate: checked,
-          });
+          };
+          // A dormant law need not connect the two components. Either
+          // component's equilibrium snap could activate it.
+          for (const slot of [sA, sB]) {
+            if (activeSlots[slot]!.kind === "boundary") continue;
+            const entries = entriesBySlot.get(slot);
+            if (entries) entries.push(entry);
+            else entriesBySlot.set(slot, [entry]);
+          }
           addEdge(sA, sB, checked.watts, checked.wattsPerKelvin, true);
         }, this.scope);
       }
@@ -1453,16 +1458,6 @@ export class Thermal<K> {
       }
     }
 
-    const entriesBySlot = new Map<number, typeof customEntries>();
-    for (const entry of customEntries) {
-      const slot =
-        activeSlots[entry.slotA]!.kind === "boundary"
-          ? entry.slotB
-          : entry.slotA;
-      const entries = entriesBySlot.get(slot);
-      if (entries) entries.push(entry);
-      else entriesBySlot.set(slot, [entry]);
-    }
     const inspectCustomIsothermal = (
       componentSlots: readonly number[],
       targetKelvin: number,
@@ -1473,24 +1468,25 @@ export class Thermal<K> {
       let allSurfaceLawsVanish = true;
       let hasOpaquePayload = false;
       let opaqueNearZero = true;
+      const incident = new Set<CustomEntry>();
       for (const slot of componentSlots)
-        for (const entry of entriesBySlot.get(slot) ?? []) {
-          const { a, b } = entry.pair;
-          if (isThermalSurface(a) && isThermalSurface(b)) {
-            const probeA: Surface = { ...a, kelvin: targetKelvin };
-            const probeB: Surface = { ...b, kelvin: targetKelvin };
-            const atEq = validateHeat(entry.law(probeA, probeB));
-            if (Math.abs(atEq.watts) > 1e-12) allSurfaceLawsVanish = false;
-          } else {
-            hasOpaquePayload = true;
-            const effDist =
-              entry.rate.wattsPerKelvin > 0
-                ? Math.abs(entry.rate.watts) / entry.rate.wattsPerKelvin
-                : Math.abs(entry.rate.watts);
-            if (effDist > 2 * equilibriumKelvinTolerance)
-              opaqueNearZero = false;
-          }
+        for (const entry of entriesBySlot.get(slot) ?? []) incident.add(entry);
+      for (const entry of incident) {
+        const { a, b } = entry.pair;
+        if (isThermalSurface(a) && isThermalSurface(b)) {
+          const probeA: Surface = { ...a, kelvin: targetKelvin };
+          const probeB: Surface = { ...b, kelvin: targetKelvin };
+          const atEq = validateHeat(entry.law(probeA, probeB));
+          if (Math.abs(atEq.watts) > 1e-12) allSurfaceLawsVanish = false;
+        } else {
+          hasOpaquePayload = true;
+          const effDist =
+            entry.rate.wattsPerKelvin > 0
+              ? Math.abs(entry.rate.watts) / entry.rate.wattsPerKelvin
+              : Math.abs(entry.rate.watts);
+          if (effDist > 2 * equilibriumKelvinTolerance) opaqueNearZero = false;
         }
+      }
       return {
         canSnapIsothermal: allSurfaceLawsVanish && opaqueNearZero,
         canSettleDriven: !allSurfaceLawsVanish || hasOpaquePayload,
