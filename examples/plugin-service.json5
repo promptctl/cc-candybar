@@ -15,5 +15,6 @@
       { seg: "plugins.service.agent", when: '{{ hasKey .plugins.service.data "agent" }}' },
       "window",
       { seg: "activity", when: '{{ not (hasKey .plugins.service.data "agent") }}' }] },
+    { h: ["plugins.service.panel"] },
   ] },
 }

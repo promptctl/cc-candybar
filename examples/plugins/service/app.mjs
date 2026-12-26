@@ -67,6 +67,17 @@ export function tests(app) {
 
 export const pollMs = 2000;
 
+// [LAW:effects-at-boundaries] Panel text is rendered inside Candybar
+// templates, which decode SGR/OSC-8 and emit raw control chars into Juiced
+// xterm. Strip escape sequences and normalize control chars at this boundary.
+export function plainPanel(text) {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\t/g, "  ")
+    .replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g, "")
+    .replace(/[\p{Cc}]/gu, (c) => (c === "\n" ? c : " "));
+}
+
 // [LAW:decomposition] Only an actual request advances the counters. A new
 // process owns its own log and probe history. Stopping leaves evidence intact.
 export class Service {
@@ -74,7 +85,10 @@ export class Service {
   constructor(project, html, styles, failure = "") {
     this.app = start(project, html, styles, failure);
     this.state = this.app.errors.length ? "failed" : "running";
+    /** @type {"" | "server" | "logs" | "results" | "test" | "probe"} */
     this.detail = "";
+    /** @type {{ line: string, summary: string } | null} */
+    this.lastProbe = null;
     this.results = tests(this.app);
     this.probes = 0;
     this.failures = 0;
@@ -121,7 +135,20 @@ export class Service {
 
   probe() {
     const result = this.get(health);
-    return result ? result.status + " " + result.body : "No response · server " + this.state;
+    if (!result) {
+      const summary = "No response · server " + this.state;
+      this.lastProbe = { line: summary, summary };
+      return summary;
+    }
+    const notes = [
+      this.app.warnings.length && this.app.warnings.length + " warn",
+      this.app.errors.length && this.app.errors.length + " err",
+    ].filter(Boolean);
+    const status = result.status === 200 ? "ready" : "degraded";
+    const summary = result.status + " " + status + (notes.length ? " · " + notes.join(" · ") : "");
+    const line = result.status + " " + result.body;
+    this.lastProbe = { line, summary };
+    return line;
   }
 
   /** @param {string} name */
@@ -129,27 +156,72 @@ export class Service {
     switch (name) {
       case "server":
         this.detail = this.detail === "server" ? "" : "server";
-        return [
-          "Server " + this.state,
-          ...(this.state === "running" ? [] : this.app.logs),
-          "Routes",
-          this.endpoints(),
-          "Recent requests",
-          this.recent(),
-        ].join("\n");
+        return this.detail
+          ? [
+              "Server " + this.state,
+              ...(this.state === "running" ? [] : this.app.logs),
+              "Routes",
+              this.endpoints(),
+              "Recent requests",
+              this.recent(),
+            ].join("\n")
+          : "";
       case "results":
-        this.detail = this.detail === "tests" ? "" : "tests";
-        return "Latest test results\n" + this.report();
+        this.detail = this.detail === "results" || this.detail === "test" ? "" : "results";
+        return this.detail ? this.panel() : "";
       case "test":
-        this.detail = "";
-        return "Test · index.html\n" + this.check();
-      case "probe":
-        return "GET /health\n" + this.probe();
+        this.check();
+        this.detail = "test";
+        return this.panel();
+      case "probe": {
+        const line = this.probe();
+        this.detail = "probe";
+        return "GET /health\n" + line;
+      }
       case "logs":
-        return "startup.log\n" + this.app.logs.join("\n");
+        this.detail = this.detail === "logs" ? "" : "logs";
+        return this.detail ? this.panel() : "";
+      case "close":
+        this.detail = "";
+        return "";
       default:
         throw new Error("Unknown Afterglow action " + name);
     }
+  }
+
+  // [LAW:one-source-of-truth] Detail rows displayed inside Candybar derive
+  // directly from the open reading's live state, never from a terminal log.
+  panel() {
+    let raw = "";
+    switch (this.detail) {
+      case "server":
+        raw = [
+          "Server " + this.state,
+          ...(this.state === "running" ? [] : this.app.logs),
+          "Routes  " + this.app.routes.map((path) => "GET " + path).join(" · "),
+          "Recent  " +
+            (this.access.length
+              ? this.access
+                  .slice(-4)
+                  .map(({ line, count }) => (count === 1 ? line : line + " × " + count))
+                  .join(" · ")
+              : "No requests yet."),
+        ].join("\n");
+        break;
+      case "logs":
+        raw = "startup.log\n" + this.app.logs.join("\n");
+        break;
+      case "results":
+        raw = "Latest test results\n" + this.report();
+        break;
+      case "test":
+        raw = "Test · index.html\n" + this.report();
+        break;
+      case "probe":
+        raw = this.lastProbe ? "GET /health  " + this.lastProbe.summary : "";
+        break;
+    }
+    return plainPanel(raw);
   }
 
   snapshot() {
@@ -157,6 +229,7 @@ export class Service {
     return {
       state: this.state,
       detail: this.detail,
+      panel: this.panel(),
       warnings: this.app.warnings.length,
       errors: this.app.errors.length,
       status: this.status,
@@ -170,7 +243,7 @@ export class Service {
 
 // [LAW:single-enforcer] The browser and the standalone supervisor agree
 // on which actions replace the process. Each supplies its saved files.
-export const projectActions = ["server", "start", "restart", "stop", "probe", "logs", "results", "test"];
+export const projectActions = ["server", "start", "restart", "stop", "probe", "logs", "results", "test", "close"];
 
 /** @param {Service} service @param {string} name @param {() => Service} boot */
 export function operate(service, name, boot) {
@@ -178,6 +251,7 @@ export function operate(service, name, boot) {
   if (name === "start" || name === "restart") {
     if (running !== (name === "restart")) throw new Error("Server is " + service.state);
     const next = boot();
+    if (next.state === "failed") next.detail = "logs";
     return { service: next, refresh: true, output: next.app.logs.join("\n") };
   }
   if (name === "stop") {
