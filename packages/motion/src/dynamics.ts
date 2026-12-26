@@ -52,7 +52,7 @@ import {
 import { Grips, type Grip, type GripHost, type SavedGrip } from "./grip.js";
 import {
   Joints,
-  hasAttachment,
+  Clamps,
   wakeJoined,
   type EndpointReach,
   type ResolvedEndpoint,
@@ -201,6 +201,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   readonly partId: number;
   readonly pieceId: number;
   readonly body: RigidBody;
+  readonly clamps = new Clamps();
   private collider!: Collider;
   private shape: Cut;
   mass: number;
@@ -380,8 +381,9 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   retire() {
-    wakeJoined(this.solver, this.body, this.solid);
+    wakeJoined(this.solver, this, this.solid);
     this.solid?.remove();
+    this.clamps.clear(this.solver);
     this.solver.removeRigidBody(this.body);
   }
 
@@ -390,7 +392,12 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       this.solid,
       this.partId,
       key,
-      { kind: "rigid", body: this.body, collider: this.collider },
+      {
+        kind: "rigid",
+        body: this.body,
+        collider: this.collider,
+        held: () => this.held,
+      },
       this.shape.interval,
       this,
       surface,
@@ -460,6 +467,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     return {
       kind: "rigid",
       partId: this.partId,
+      clamps: this.clamps,
       ...this.frame(uv),
     };
   }
@@ -540,7 +548,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       // its collider onto a sleeping neighbor absent from pre-move contact pairs.
       if (placed.x !== was.x || placed.y !== was.y) {
         this.solid?.repositioned();
-        wakeJoined(this.solver, this.body);
+        wakeJoined(this.solver, this);
       }
     }
   }
@@ -568,7 +576,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       // wake prior neighbors, attached loads, and newly overlapped sleepers.
       if (moved) {
         this.solid?.repositioned();
-        wakeJoined(this.solver, this.body, this.solid);
+        wakeJoined(this.solver, this, this.solid);
       }
       return;
     }
@@ -576,7 +584,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.pin = { goal: to, travel };
     this.body.setLinvel(prescribed(travel), false);
     this.body.wakeUp();
-    wakeJoined(this.solver, this.body, this.solid);
+    wakeJoined(this.solver, this, this.solid);
   }
 
   /** The instant on the physical timeline when the current trip ends. */
@@ -626,14 +634,15 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     if (drive.kind === "drive")
       body.addForce({ x: drive.x, y: drive.y }, false);
     this.solid?.invalidate();
-    if (wake) wakeJoined(this.solver, this.body, this.solid);
+    if (wake) wakeJoined(this.solver, this, this.solid);
   }
 
   /** A joint bears this body, so it may rest wherever its loads balance. */
   get held() {
-    // [LAW:one-source-of-truth] Query Rapier directly for any attached
-    // impulse joint (including grips) or soft-body particle clamp.
-    return hasAttachment(this.solver, this.body);
+    return (
+      this.clamps.held ||
+      this.solver.impulseJoints.hasJointsAttachedToRigidBody(this.body.handle)
+    );
   }
 
   // Rapier wakes the rest of a dynamic island in the solve. The host
@@ -2788,7 +2797,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.exchanges = [];
     this.fractures = [];
     this.thermal.dispose();
-    this.solids.contacts.dispose();
+    this.solids.dispose();
     this.solver.free();
   }
 }

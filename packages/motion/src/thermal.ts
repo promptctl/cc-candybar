@@ -10,6 +10,8 @@ import {
 } from "./contract.js";
 import {
   ExchangeScratch,
+  directRate,
+  type DirectEdge,
   createExchangeScope,
   createThermalEndpoint,
   integrateThermalStep,
@@ -1178,47 +1180,33 @@ export class Thermal<K> {
     }
   }
 
-  private collectDirectSlotEdges(
-    visit: (slotA: number, slotB: number, watts: number, slope: number) => void,
-  ) {
-    const ambientT = this.ambient;
-    const ambientT4 = ambientT ** 4;
-    const envSlot = this.convectionBoundary.slot;
-    const radSlot = this.radiationBoundary.slot;
-
-    const stageAmbient = (
-      slot: number,
-      kelvin: number,
-      settings: ThermalSettings,
-      area: number,
-    ) => {
-      if (area <= 0) return;
-      if (settings.convection > 0) {
-        const g = settings.convection * area;
-        visit(slot, envSlot, g * (ambientT - kelvin), g);
-      }
-      if (settings.emissivity > 0) {
-        const coef = settings.emissivity * stefanBoltzmann * area;
-        const peak = kelvin >= ambientT ? kelvin : ambientT;
-        visit(
-          slot,
-          radSlot,
-          coef * (ambientT4 - kelvin ** 4),
-          4 * coef * peak ** 3,
-        );
-      }
-    };
-
+  private collectDirectSlotEdges(visit: (edge: DirectEdge) => void) {
     const settingsOf = (n: BodyNode<K> | SampleNode<K>) =>
       n.kind === "body" ? n.settings : n.equipped.settings;
 
+    let conductive = 0;
     for (const node of this.activeSlots) {
       if (node.kind === "boundary") continue;
+      const settings = settingsOf(node);
+      if (settings.conductance > 0) conductive++;
       const area =
         node.kind === "body" ? node.area : node.batch.properties.area;
-      stageAmbient(node.slot, node.kelvin, settingsOf(node), area);
+      if (area > 0 && settings.convection > 0)
+        visit({
+          slotA: node.slot,
+          slotB: this.convectionBoundary.slot,
+          coefficient: settings.convection * area,
+        });
+      if (area > 0 && settings.emissivity > 0)
+        visit({
+          slotA: node.slot,
+          slotB: this.radiationBoundary.slot,
+          coefficient: settings.emissivity * stefanBoltzmann * area,
+          radiation: true,
+        });
     }
 
+    if (conductive < 2) return;
     const touches = this.resolveTouches();
     for (let i = 0; i < touches.length; i++) {
       const [idA, idB] = touches[i]!;
@@ -1229,7 +1217,7 @@ export class Thermal<K> {
         settingsOf(a).conductance,
         settingsOf(b).conductance,
       );
-      if (g > 0) visit(a.slot, b.slot, g * (b.kelvin - a.kelvin), g);
+      if (g > 0) visit({ slotA: a.slot, slotB: b.slot, coefficient: g });
     }
   }
 
@@ -1240,7 +1228,7 @@ export class Thermal<K> {
       pairs.sample((pair) => {
         visit({
           pair: pair as Pair<unknown, unknown, Heat>,
-          rawRate: law(pair.a, pair.b),
+          law,
         });
       }, this.scope);
     }
@@ -1411,9 +1399,10 @@ export class Thermal<K> {
       }
     };
 
-    this.collectDirectSlotEdges((sA, sB, watts, slope) =>
-      addEdge(sA, sB, watts, slope, false),
-    );
+    this.collectDirectSlotEdges((edge) => {
+      const rate = directRate(edge, activeSlots);
+      addEdge(edge.slotA, edge.slotB, rate.watts, rate.wattsPerKelvin, false);
+    });
 
     const customEntries: Array<{
       slotA: number;
@@ -1464,8 +1453,18 @@ export class Thermal<K> {
       }
     }
 
+    const entriesBySlot = new Map<number, typeof customEntries>();
+    for (const entry of customEntries) {
+      const slot =
+        activeSlots[entry.slotA]!.kind === "boundary"
+          ? entry.slotB
+          : entry.slotA;
+      const entries = entriesBySlot.get(slot);
+      if (entries) entries.push(entry);
+      else entriesBySlot.set(slot, [entry]);
+    }
     const inspectCustomIsothermal = (
-      componentSlots: ReadonlySet<number>,
+      componentSlots: readonly number[],
       targetKelvin: number,
     ): {
       readonly canSnapIsothermal: boolean;
@@ -1474,27 +1473,24 @@ export class Thermal<K> {
       let allSurfaceLawsVanish = true;
       let hasOpaquePayload = false;
       let opaqueNearZero = true;
-      for (const entry of customEntries) {
-        if (
-          !componentSlots.has(entry.slotA) &&
-          !componentSlots.has(entry.slotB)
-        )
-          continue;
-        const { a, b } = entry.pair;
-        if (isThermalSurface(a) && isThermalSurface(b)) {
-          const probeA: Surface = { ...a, kelvin: targetKelvin };
-          const probeB: Surface = { ...b, kelvin: targetKelvin };
-          const atEq = validateHeat(entry.law(probeA, probeB));
-          if (Math.abs(atEq.watts) > 1e-12) allSurfaceLawsVanish = false;
-        } else {
-          hasOpaquePayload = true;
-          const effDist =
-            entry.rate.wattsPerKelvin > 0
-              ? Math.abs(entry.rate.watts) / entry.rate.wattsPerKelvin
-              : Math.abs(entry.rate.watts);
-          if (effDist > 2 * equilibriumKelvinTolerance) opaqueNearZero = false;
+      for (const slot of componentSlots)
+        for (const entry of entriesBySlot.get(slot) ?? []) {
+          const { a, b } = entry.pair;
+          if (isThermalSurface(a) && isThermalSurface(b)) {
+            const probeA: Surface = { ...a, kelvin: targetKelvin };
+            const probeB: Surface = { ...b, kelvin: targetKelvin };
+            const atEq = validateHeat(entry.law(probeA, probeB));
+            if (Math.abs(atEq.watts) > 1e-12) allSurfaceLawsVanish = false;
+          } else {
+            hasOpaquePayload = true;
+            const effDist =
+              entry.rate.wattsPerKelvin > 0
+                ? Math.abs(entry.rate.watts) / entry.rate.wattsPerKelvin
+                : Math.abs(entry.rate.watts);
+            if (effDist > 2 * equilibriumKelvinTolerance)
+              opaqueNearZero = false;
+          }
         }
-      }
       return {
         canSnapIsothermal: allSurfaceLawsVanish && opaqueNearZero,
         canSettleDriven: !allSurfaceLawsVanish || hasOpaquePayload,
@@ -1521,24 +1517,23 @@ export class Thermal<K> {
     };
 
     const visited = new Uint8Array(slotCount);
+    const treeVisited = new Uint8Array(slotCount);
+    const parentSlot = new Int32Array(slotCount).fill(-1);
+    const residual = new Float64Array(slotCount);
     let anyActiveIsland = false;
 
     for (let rootSlot = 0; rootSlot < slotCount; rootSlot++) {
       const rootNode = activeSlots[rootSlot]!;
       if (rootNode.kind === "boundary" || visited[rootSlot]) continue;
 
-      const componentSlots: number[] = [];
-      const componentSet = new Set<number>();
-      const queue: number[] = [rootSlot];
+      const componentSlots: number[] = [rootSlot];
       visited[rootSlot] = 1;
-      while (queue.length) {
-        const cur = queue.shift()!;
-        componentSlots.push(cur);
-        componentSet.add(cur);
+      for (let head = 0; head < componentSlots.length; head++) {
+        const cur = componentSlots[head]!;
         for (const nb of adj[cur]!) {
           if (visited[nb]) continue;
           visited[nb] = 1;
-          queue.push(nb);
+          componentSlots.push(nb);
         }
       }
 
@@ -1579,7 +1574,7 @@ export class Thermal<K> {
           equilibriumKelvinTolerance,
       );
       const customCheck = islandHasCustom
-        ? inspectCustomIsothermal(componentSet, targetKelvin)
+        ? inspectCustomIsothermal(componentSlots, targetKelvin)
         : undefined;
 
       if (withinTarget && (!customCheck || customCheck.canSnapIsothermal)) {
@@ -1587,9 +1582,7 @@ export class Thermal<K> {
           // Multi-source BFS rooted at ambient-coupled slots (or the first
           // isolated slot) discharges every member's residual along spanning
           // tree edges without creating or destroying enthalpy.
-          const treeVisited = new Uint8Array(slotCount);
           const treeOrder: number[] = [];
-          const parentSlot = new Int32Array(slotCount).fill(-1);
           const roots = coupledToAmbient
             ? componentSlots.filter((s) => envSlope[s]! + radSlope[s]! > 0)
             : [componentSlots[0]!];
@@ -1600,13 +1593,12 @@ export class Thermal<K> {
           for (let head = 0; head < treeOrder.length; head++) {
             const cur = treeOrder[head]!;
             for (const nb of adj[cur]!) {
-              if (treeVisited[nb] || !componentSet.has(nb)) continue;
+              if (treeVisited[nb]) continue;
               treeVisited[nb] = 1;
               parentSlot[nb] = cur;
               treeOrder.push(nb);
             }
           }
-          const residual = new Float64Array(slotCount);
           for (const s of componentSlots) {
             const n = this.requireFiniteSlot(s);
             residual[s] = n.capacity * (targetKelvin - n.kelvin);
