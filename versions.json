@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1293",
+      "ref": "refs/pull/1293/merge",
+      "sha": "08b93377ab766f1b99c760fb976cb5369fed5433",
+      "timestamp": "2026-12-26T03:30:20.129Z",
+      "commits": [
+        {
+          "sha": "08b93377ab766f1b99c760fb976cb5369fed5433",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T20:28:29-07:00",
+          "message": "Merge 40f296bb441b0a72472e85ba936e193ac2e893e4 into 27b7734170a331112f14d086efe64524d1b42786\n"
+        },
+        {
+          "sha": "40f296bb441b0a72472e85ba936e193ac2e893e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T20:28:09-07:00",
+          "message": "fix(site): pace Qwen WebGPU prefill for WebKit and show model context only\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "27b7734170a331112f14d086efe64524d1b42786",
