@@ -1,3 +1,9 @@
+## [1.346.1](https://github.com/promptctl/cc-candybar/compare/v1.346.0...v1.346.1) (2026-12-26)
+
+### Bug Fixes
+
+* **motion:** restore native Rapier queries and isolate thermal contact work ([#1297](https://github.com/promptctl/cc-candybar/issues/1297)) ([63f4ba2](https://github.com/promptctl/cc-candybar/commit/63f4ba2795da9b0c0176404153e2060d714e8147))
+
 ## [1.346.0](https://github.com/promptctl/cc-candybar/compare/v1.345.1...v1.346.0) (2026-12-26)
 
 ### Features
