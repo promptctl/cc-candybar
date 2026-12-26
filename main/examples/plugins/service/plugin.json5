@@ -14,6 +14,7 @@
     results: { run: ["node", "control.mjs", "results"] },
     test: { run: ["node", "control.mjs", "test"] },
     logs: { run: ["node", "control.mjs", "logs"] },
+    close: { run: ["node", "control.mjs", "close"] },
   },
   segments: {
     server: {
@@ -29,7 +30,7 @@
         {{- if and .warnings .errors }}{{ $result = printf "%v warn · %v err" .warnings .errors }}\
         {{- else if .warnings }}{{ $result = printf "%v warn" .warnings }}\
         {{- else if .errors }}{{ $result = printf "%v err" .errors }}{{ end -}}\
-        {{- action "self.logs" (printf "Boot · %s ↗" $result) }}{{ end }}',
+        {{- action "self.logs" (printf "Boot · %s %s" $result (ternary "▾" "▸" (eq .detail "logs"))) }}{{ end }}',
       bg: '{{ if .self.data.errors }}error{{ else if .self.data.warnings }}warning{{ else }}{{ tint }}{{ end }}',
     },
     health: {
@@ -39,7 +40,7 @@
     },
     tests: {
       description: "Unit tests for the served source",
-      template: '{{ with .self.data }}{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}{{ action "self.results" (printf "Tests · %v pass · %v fail %s" .passed .failed (ternary "▾" "▸" (eq .detail "tests"))) }}{{ if eq .detail "tests" }}  {{ action "self.test" "↻ Run tests" }}{{ end }}{{ end }}',
+      template: '{{ with .self.data }}{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}{{ $open := or (eq .detail "results") (eq .detail "test") }}{{ action "self.results" (printf "Tests · %v pass · %v fail %s" .passed .failed (ternary "▾" "▸" $open)) }}{{ if $open }}  {{ action "self.test" "↻ Run tests" }}{{ end }}{{ end }}',
       bg: '{{ if .self.data.failed }}error{{ else }}{{ tint }}{{ end }}',
     },
     agent: {
@@ -51,6 +52,12 @@
         {{- if hasKey . "fraction" }}{{ webMeter .fraction 1 }}{{ if $terminal }}{{ gauge .fraction 1 8 "█" "░" }} {{ end }}\
         {{- else if .busy }}{{ webFlow .beat }}{{ if $animate }}{{ rendererSpinner }} {{ end }}{{ end }}\
         {{- action "self.tool" .label }}{{ if .busy }}  {{ action "self.stopQwen" "■ Stop Qwen" }}{{ else if .undo }}  {{ action "self.undo" "↶ Undo index.html" }}{{ end }}{{ end }}',
+    },
+    panel: {
+      description: "Details opened from a service reading",
+      when: '{{ with .self.data }}{{ and (hasKey . "panel") (ne .panel "") }}{{ else }}false{{ end }}',
+      template: '{{ with .self.data }}{{ action "self.close" "✕" }}  {{ .panel }}{{ end }}',
+      bg: "surface",
     },
   },
 }

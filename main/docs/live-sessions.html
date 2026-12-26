@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=cf41522f7f10">
+  <link rel="stylesheet" href="../style.css?v=32cd98421e07">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -51,7 +51,7 @@
 <li>To compare color motion without waiting for the model, choose <strong>look → effect → wheel</strong>. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.</li>
 </ol>
 <p>To change the effect, use <strong>🍫 → 🎨 look → switch</strong> and choose <strong>Shatter &amp; Assemble</strong> or <strong>Off</strong>. Open <strong>startup</strong> to preview the terminal entrances. <a href="./interaction-authoring.html#choose-an-entrance-and-a-switch">Try the settings and a clickable recovery</a>.</p>
-<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
+<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Opened evidence appears inside Candybar itself — never in the terminal session log — with <code>✕</code> to close it. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -182,7 +182,7 @@
 <li>Edit <code>plugins/service/index.html</code> locally. Select <strong>Server</strong> and <strong>Restart</strong> to load your save and run checks. <code>project.json</code> names the project whose checks run, and <a href="../examples/plugins/service/projects.mjs">projects.mjs</a> defines each one. Stop server leaves the supervisor available for the next start. Ctrl+C in the supervisor terminal ends the monitor.</li>
 </ol>
 <h3 id="how-the-actions-work"><a href="#how-the-actions-work">How the actions work</a></h3><p>The <a href="../examples/plugins/service/app.mjs">app</a> owns the readings and the project operations. The plugin reads <code>service.json</code> and declares named <a href="./interaction-authoring.html">run actions</a>. For example, the startup template uses <code>action &quot;self.logs&quot;</code>. In a terminal, that runs <code>node control.mjs logs</code> in the plugin directory. The client sends the operation to the supervisor over a local socket. The supervisor prints the log and updates the snapshot. HTTP serves the project pages and health endpoint.</p>
-<p>In the browser the guide binds the same action name, <code>plugins.service.logs</code>, to the open project. It writes the result to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the usage explanation come from the browser session. The installed bar gets its model, activity and usage from your agent.</p>
+<p>In the browser the guide binds the same action name, <code>plugins.service.logs</code>, to the open project. Opened details appear inside Candybar&#39;s own detail row rather than writing to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the context readout come from the browser session. The installed bar gets its model, activity and context from your agent.</p>
 <p>For your own project, publish the <a href="../examples/plugins/service/service.json">readings</a> and replace the control program with your commands. Keep the counter lifetime tied to the process and update the snapshot after each action. See <a href="./segment-authoring.html#a-segment-another-program-ships-plugins">authoring a plugin</a>.</p>
 <h2 id="follow-a-local-claude-code-session"><a href="#follow-a-local-claude-code-session">Follow a local Claude Code session</a></h2><ol>
 <li>Start Claude Code and send a prompt so it has a transcript.</li>

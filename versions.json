@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1295",
-      "ref": "refs/pull/1295/merge",
-      "sha": "0fb0e8f55f1249957319e5a549d6e10d63fdc26f",
-      "timestamp": "2026-12-26T06:45:46.362Z",
-      "commits": [
-        {
-          "sha": "0fb0e8f55f1249957319e5a549d6e10d63fdc26f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T06:44:07Z",
-          "message": "Merge 042d3712aa937a8ab68378548e61d6a6651eea5e into cf41522f7f104e1a80d88d03b639ee49b6e2d2c6\n"
-        },
-        {
-          "sha": "042d3712aa937a8ab68378548e61d6a6651eea5e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T23:37:45-07:00",
-          "message": "fix(site): keep /health Candybar detail panel on one concise line\n"
-        },
-        {
-          "sha": "7446a4626df64434f193e5f5bd12340609a6f176",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T23:26:42-07:00",
-          "message": "fix(site): show statusline button details inside Candybar instead of terminal log\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "cf41522f7f104e1a80d88d03b639ee49b6e2d2c6",
-      "timestamp": "2026-12-26T06:01:16.692Z",
+      "sha": "32cd98421e0722893ad40c8e991648f184bd2e3f",
+      "timestamp": "2026-12-26T06:50:46.229Z",
       "commits": [
         {
-          "sha": "cf41522f7f104e1a80d88d03b639ee49b6e2d2c6",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-26T05:58:07Z",
-          "message": "chore(release): set `package.json` to 1.345.0\n\n## [1.345.0](https://github.com/promptctl/cc-candybar/compare/v1.344.1...v1.345.0) (2026-12-26)\n\n### Features\n\n* **motion:** break loaded elastic supports into moving fragments ([#1294](https://github.com/promptctl/cc-candybar/issues/1294)) ([9df6a33](https://github.com/promptctl/cc-candybar/commit/9df6a33da381c616943571468c0dc08872662c10))\n"
+          "sha": "32cd98421e0722893ad40c8e991648f184bd2e3f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T23:48:36-07:00",
+          "message": "fix(site): show statusline button details inside Candybar instead of terminal log (#1295)\n\n* fix(site): show statusline button details inside Candybar instead of terminal log\n\n* fix(site): keep /health Candybar detail panel on one concise line"
         }
       ]
     },
