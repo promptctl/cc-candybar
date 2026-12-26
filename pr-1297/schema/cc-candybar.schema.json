@@ -1610,6 +1610,33 @@
           {
             "type": "object",
             "properties": {
+              "view": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "view"
+            ],
+            "additionalProperties": false,
+            "description": "Open a declared segment in Candybar's scrollable multiline text panel"
+          },
+          {
+            "type": "object",
+            "properties": {
               "reset": {
                 "type": "string",
                 "minLength": 1,

@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1297",
+      "ref": "refs/pull/1297/merge",
+      "sha": "8bfc9ddd59631c09b52773ce09179fbcc50b905e",
+      "timestamp": "2026-12-26T14:31:48.601Z",
+      "commits": [
+        {
+          "sha": "8bfc9ddd59631c09b52773ce09179fbcc50b905e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T14:29:34Z",
+          "message": "Merge 289aa0e8dcfdb60665f656235777bde265985e38 into 4dfdf8ddabc629e576a3d639c7024a685d38817a\n"
+        },
+        {
+          "sha": "289aa0e8dcfdb60665f656235777bde265985e38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T07:29:23-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-native-queries\n"
+        },
+        {
+          "sha": "7e567fbfaf0074635cbd8a6e95b257798a0ca4c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T01:02:11-07:00",
+          "message": "Use native Rapier queries and isolate contact, clamp and thermal work\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4dfdf8ddabc629e576a3d639c7024a685d38817a",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-26T12:20:36Z",
           "message": "chore(release): set `package.json` to 1.346.0\n\n## [1.346.0](https://github.com/promptctl/cc-candybar/compare/v1.345.1...v1.346.0) (2026-12-26)\n\n### Features\n\n* **panel:** generalize textPanel for config and plugin view actions ([#1298](https://github.com/promptctl/cc-candybar/issues/1298)) ([1d62336](https://github.com/promptctl/cc-candybar/commit/1d62336801daeed6b2cee6a331714a0505e165b2))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1297",
-      "ref": "refs/pull/1297/merge",
-      "sha": "a1d05d9c7f88e6a4b170e44293b1736442f53054",
-      "timestamp": "2026-12-26T08:04:44.318Z",
-      "commits": [
-        {
-          "sha": "a1d05d9c7f88e6a4b170e44293b1736442f53054",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T01:02:27-07:00",
-          "message": "Merge 7e567fbfaf0074635cbd8a6e95b257798a0ca4c9 into bd8a3db01d2b8d785b76a092c8772f32135a671c\n"
-        },
-        {
-          "sha": "7e567fbfaf0074635cbd8a6e95b257798a0ca4c9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T01:02:11-07:00",
-          "message": "Use native Rapier queries and isolate contact, clamp and thermal work\n"
         }
       ]
     },

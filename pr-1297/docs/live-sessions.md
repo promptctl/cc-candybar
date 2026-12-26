@@ -35,17 +35,16 @@ To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Opened evidence appears inside Candybar itself — never in the terminal session log — with `✕` to close it. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Inline controls stay right inside each segment, while multiline evidence opens inside Candybar's scrollable text panel — never in the terminal session log — with `✕` to close and `⧉ copy` to copy. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
-| Server | Recent requests and routes. Consecutive identical responses to the same request share a line with a count, so background probes leave room for other traffic. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server. |
-| Boot | The startup log. Boot shows warning and error counts when present, or **Clean** after a successful start with neither. Each start replaces the log and begins a new probe history. |
-| /health | A new request with its status and body, or an offline message. It counts once alongside the automatic probes. |
-| Tests | The last individual results. Select **Run tests** in the expanded reading for a fresh run against the saved file. |
-| Activity | Select the reading to see the sequence of tools and the latest result. A check marks a returned call, even when tests fail. **Stop Qwen** ends the whole turn and discards an unfinished draft. Completed saves stay in place. |
-| Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
-| Context | The model's current context usage and remaining room in its 16,384-token window. Opening this reading uses no tokens. |
+| Server | Expands inline controls (**Restart** and **Stop server** when running, **Start server** when stopped or failed) plus **Routes** to open routes and recent requests in Candybar's text panel. |
+| Boot | Opens the startup log in Candybar's text panel. Boot shows warning and error counts when present, or **Clean** after a successful start with neither. Each start replaces the log and begins a new probe history. |
+| /health | Select the reading to probe and open the full JSON response in Candybar's text panel, or select **↻** to re-probe inline. |
+| Tests | Expands **↻ Run tests** inline plus **Results** to open individual test results in Candybar's text panel. |
+| Activity | Select the reading to open the full sequence of tools and the latest result in Candybar's scrollable text panel. **Stop Qwen** and **Undo index.html** run inline on the segment. |
+| Context | Opens the model's current context usage and remaining room in its 16,384-token window inside Candybar's text panel. Opening this reading uses no tokens. |
 
 Planning, choosing an action, writing an edit and replying each use a separate model call. The context reading shows the model's current prompt context against its 16,384-token window and ignores short planning or follow-up checks. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
 
