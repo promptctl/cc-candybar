@@ -599,10 +599,22 @@ function encounter<K>(
 // A soft collider is a boundary. Use its actual filled cells for geometric
 // queries. A single convex ring can be queried as one solid, with no internal
 // cell seams. Multiple rings, reversals and folds retain the triangulation.
-function filled(soft: SoftBody): Shape {
-  const xy = soft.particlePositions(),
-    edges = soft.meshIndices(0);
-  const mesh = () => new TriMesh(xy, soft.cells());
+function filled(soft: SoftBody, xy: Float32Array): Shape {
+  const cells = soft.cells();
+  const mesh = () => new TriMesh(xy, cells);
+  // A folded cell can extend outside a still-convex perimeter. The hull
+  // would bridge empty space between the fold and the rest of the sheet.
+  for (let i = 0; i < cells.length; i += 3) {
+    const a = 2 * cells[i]!,
+      b = 2 * cells[i + 1]!,
+      c = 2 * cells[i + 2]!;
+    const abX = xy[b]! - xy[a]!,
+      abY = xy[b + 1]! - xy[a + 1]!;
+    const acX = xy[c]! - xy[a]!,
+      acY = xy[c + 1]! - xy[a + 1]!;
+    if (abX * acY <= abY * acX) return mesh();
+  }
+  const edges = soft.meshIndices(0);
   const next = new Int32Array(xy.length / 2).fill(-1);
   for (let i = 0; i < edges.length; i += 2) {
     const a = edges[i]!;
@@ -646,10 +658,36 @@ class FilledQueries {
   private readonly origin = VectorOps.intoRaw(zero);
   private readonly rotation = RotationOps.intoRaw(0);
 
+  private readonly positions = new Map<SoftBody, Float32Array>();
+
+  // Rapier's collider AABB covers the skin, while filled queries include
+  // every cell. Use the same bulk position read for bounds and narrow phase.
+  private vertices(soft: SoftBody) {
+    let xy = this.positions.get(soft);
+    if (!xy) {
+      xy = soft.particlePositions();
+      this.positions.set(soft, xy);
+    }
+    return xy;
+  }
+
+  bounds(soft: SoftBody) {
+    const xy = this.vertices(soft);
+    const mins = { x: Infinity, y: Infinity },
+      maxs = { x: -Infinity, y: -Infinity };
+    for (let i = 0; i < xy.length; i += 2) {
+      mins.x = Math.min(mins.x, xy[i]!);
+      mins.y = Math.min(mins.y, xy[i + 1]!);
+      maxs.x = Math.max(maxs.x, xy[i]!);
+      maxs.y = Math.max(maxs.y, xy[i + 1]!);
+    }
+    return { mins, maxs };
+  }
+
   private shape(soft: SoftBody) {
     let shape = this.shapes.get(soft);
     if (!shape) {
-      shape = filled(soft).intoRaw();
+      shape = filled(soft, this.vertices(soft)).intoRaw();
       this.shapes.set(soft, shape);
     }
     return shape;
@@ -711,9 +749,10 @@ export class Solids<K> {
   private readonly pendingOverlaps: Array<Site<K>> = [];
   private pose?: {
     boxes: Array<SiteBox<K>>;
-    queries?: FilledQueries;
+
     pairs?: Array<Touch<K>>;
   };
+  private softQueries?: FilledQueries;
   private geometryVersion = 0;
   readonly contacts: Contacts<K>;
 
@@ -849,7 +888,10 @@ export class Solids<K> {
   }
 
   private siteBox(site: Site<K>, margin: number) {
-    const { mins, maxs } = site.collider.computeAabb();
+    const { mins, maxs } =
+      site.kind === "soft"
+        ? this.queries().bounds(site.soft)
+        : site.collider.computeAabb();
     const pad = site.skin + margin;
     return {
       site,
@@ -863,7 +905,8 @@ export class Solids<K> {
 
   private invalidatePose() {
     this.geometryVersion++;
-    this.pose?.queries?.free();
+    this.softQueries?.free();
+    this.softQueries = undefined;
     this.pose = undefined;
   }
 
@@ -885,7 +928,7 @@ export class Solids<K> {
   }
 
   private queries() {
-    return (this.currentPose().queries ??= new FilledQueries());
+    return (this.softQueries ??= new FilledQueries());
   }
 
   private touching(): ReadonlyArray<Touch<K>> {

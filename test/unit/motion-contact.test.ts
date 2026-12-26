@@ -1,11 +1,12 @@
 import type { Contact } from "../../packages/motion/src/contract";
+import { Solids } from "../../packages/motion/src/solids";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import {
   rectangle,
   type Bounds,
   type MaterialFit,
 } from "../../packages/motion/src/geometry";
-import { ready } from "../../packages/motion/src/ready";
+import { rapier, ready } from "../../packages/motion/src/ready";
 import {
   drive,
   follow,
@@ -15,7 +16,6 @@ import {
   material,
   rail,
   solid,
-  spring,
   weld,
   type Rule,
 } from "../../packages/motion/src/rules";
@@ -36,6 +36,41 @@ afterAll(() => {
 
 const elastic = { friction: 0, restitution: 1 };
 const mass = 0.048 * 0.018; // 48 × 18 CSS px at 1 kg/m²
+
+test("a folded cell touches an external sample without filling the empty space beside it", () => {
+  const solver = new rapier.World({ x: 0, y: 0 });
+  const solids = new Solids<string>(solver);
+  atTestEnd("folded sheet", () => {
+    solids.dispose();
+    solver.free();
+  });
+  const sheet = solver.createSoftBody(
+    rapier.SoftBodyDesc.grid(
+      { x: 0, y: 0 },
+      { x: 0.04, y: 0.02 },
+      9,
+      3,
+    ).setPinnedParticles(Array.from({ length: 27 }, (_, i) => i)),
+  );
+  // Fold the middle particle beyond the otherwise rectangular perimeter.
+  sheet.setParticlePosition(13, { x: 0, y: -0.06 });
+  solver.step();
+  solids.expose(
+    undefined,
+    1,
+    "strip",
+    { kind: "soft", soft: sheet },
+    [0, 1],
+    { radius: 0.1, wake() {} },
+    { retuned: false },
+  );
+  const hits: number[] = [];
+  solids.visitSampleTouches(
+    [0, 0.015].map((x, id) => ({ id, x, y: -0.03, radius: 0.0001 })),
+    (_, id) => hits.push(id),
+  );
+  expect(hits).toEqual([0]);
+});
 
 function box(x: number, y = 0, w = 48, h = 18): Bounds {
   return { originPx: [x, y], sizePx: [w, h], triangles: rectangle(0, 0, w, h) };

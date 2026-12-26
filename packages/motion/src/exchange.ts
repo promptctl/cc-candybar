@@ -633,7 +633,8 @@ export function integrateThermalStep(
     active.length = keep;
     keep = 0;
     for (const edge of direct)
-      if (remaining[edge.slotA]! > 0) direct[keep++] = edge;
+      if (remaining[endpoint(edge.slotA, edge.slotB)]! > 0)
+        direct[keep++] = edge;
     direct.length = keep;
   }
   return edges.length ? { edges, nearSteadyState } : undefined;
