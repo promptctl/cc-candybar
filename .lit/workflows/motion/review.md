@@ -12,6 +12,8 @@ states: [review]
 4. Can users still read and act on current information during interruption and resize?
 5. Does the combined scene do only necessary work, including when idle, and wake correctly?
 
+For Rapier bindings, apply the Rapier policy in `AGENTS.md`. Compare the JavaScript result with the existing upstream operation. Check API conventions, tests and the cost to existing callers. Reject avoidable scans, allocations and extra queries.
+
 Check prior results first. Use the global law review for each new implementation. If Lit omitted it, run `/laws:law-review <pr> <pass>` once in a fresh context. Count passes across agents and commits. `NO MAJOR FINDINGS` or no accepted majors ends review of this work, even after edits or handoff. Otherwise re-review only substantial fixes to accepted majors that need independent verification.
 
 Fix concrete bugs in the change even if the fix adds code. Judge the finding separately from its proposed remedy. On passes 1–2, accept other findings only for clear design, simplicity or usability gains worth the cost. From pass 3, bug fixes only. Batch fixes and recheck affected behavior.

@@ -18,9 +18,9 @@
 
 ## Rapier
 
-**Do not open Rapier pull requests.** Keep changes in [our fork](https://github.com/brandon-fryslie/rapier), even when they only add bindings.
+**Use Rapier as it exists upstream.** Use the JavaScript API first. The only Rapier development in scope is exposing existing upstream functionality to JavaScript through [our fork](https://github.com/brandon-fryslie/rapier). Identify the native operation or data at the upstream revision the fork builds on. If it is missing, stop the binding work and report the gap. Do not change the engine or implement missing behavior inside a binding.
 
-When Rapier seems to lack a capability, follow [Investigating Rapier bindings](design-docs/motion/rapier-bindings.md) before implementing physics in Candybar. Trace the installed package through WebAssembly to Rust and fix the gap at the layer that owns it.
+Follow the [binding guide](design-docs/motion/rapier-bindings.md). Meet upstream standards for API design, performance and tests. Preserve native semantics, spatial pruning and the cost of existing calls. **Do not open Rapier pull requests.**
 
 <!-- BEGIN LIT INTEGRATION -->
 
