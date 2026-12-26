@@ -224,6 +224,8 @@ export async function afterglow() {
     const terminals = lab.querySelectorAll(".xterm");
     if (terminals.length !== 1 || terminals[0] !== terminal || lab.querySelector(".launch")) throw fail("The session was replaced " + context);
     if (!terminal.querySelector(".xterm-rows")!.textContent!.includes(draft)) throw fail("The draft was lost " + context);
+    if (terminal.querySelector(".xterm-rows")!.textContent!.includes("GET /health"))
+      throw fail("Clicking /health printed into the terminal " + context);
   }
 
   // A minimized window answers a press only on its title strip: where its
@@ -251,6 +253,11 @@ export async function afterglow() {
   }
 
   await operable("after launch");
+  await until("the /health detail panel inside Candybar", () =>
+    (shell.querySelector(":scope > .grid-links")?.textContent ?? "").includes("GET /health"));
+  await clicked("closing the /health detail panel", (control) => control.getAttribute("aria-label") === "✕");
+  await until("the /health detail panel to close", () =>
+    !(shell.querySelector(":scope > .grid-links")?.textContent ?? "").includes("GET /health"));
   // The bar moves under a press: between the aim and the click the page
   // scrolls the terminal's row above the bar under the aim, as a wrap moves
   // the bar, so the click reaches no bar action and the phase must aim again.

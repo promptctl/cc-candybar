@@ -1,6 +1,6 @@
 import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
-import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
+import { Service, pollMs, projectActions, operate, plainPanel } from "../../examples/plugins/service/app.mjs";
 import { parsePage } from "../../examples/plugins/service/html.mjs";
 import { savedProject } from "../../examples/plugins/service/projects.mjs";
 import { qwenContext, type Observation, type QwenModel } from "../activity";
@@ -17,8 +17,10 @@ import type { Agent } from "./shell";
 class Usage {
   private tokens = 0;
   record(event: Observation) {
-    if (event.kind !== "response" || !event.usage || event.auxiliary) return;
+    if (event.kind !== "response" || !event.usage || event.auxiliary) return false;
+    if (this.tokens === event.usage.input_tokens) return false;
     this.tokens = event.usage.input_tokens;
+    return true;
   }
   explain() {
     const n = (value: number) => value.toLocaleString("en-US");
@@ -157,6 +159,32 @@ export function openSession(
   let choice: QwenModel | undefined;
   let shell: Shell | undefined;
   let unbind: (() => void) | undefined;
+  // [LAW:one-source-of-truth] Candybar displays its own opened details inside
+  // the bar's panel row rather than printing into the terminal session log.
+  let panel: { kind: "usage" } | { kind: "tool" } | { kind: "notice"; text: string } | undefined;
+
+  function clipLines(text: string, limit = 8) {
+    const lines = text.split("\n");
+    return lines.length <= limit ? text : [...lines.slice(0, limit), "… (+" + (lines.length - limit) + " lines)"].join("\n");
+  }
+  function panelBody() {
+    if (!panel) return "";
+    switch (panel.kind) {
+      case "usage":
+        return plainPanel(usage.explain());
+      case "tool": {
+        const shown = trail.length > 1 ? trail.slice(-4) : [];
+        const offset = shown.length ? trail.length - shown.length : 0;
+        const calls = [
+          ...(offset > 0 ? ["… (" + offset + " earlier " + (offset === 1 ? "step" : "steps") + ")"] : []),
+          ...shown.map((line, i) => (offset + i + 1) + " · " + line),
+        ];
+        return plainPanel([...calls, clipLines(activity().body, 8)].join("\n"));
+      }
+      case "notice":
+        return plainPanel(clipLines(panel.text, 8));
+    }
+  }
 
   function display() {
     if (!closed)
@@ -170,11 +198,14 @@ export function openSession(
       });
   }
   function publish() {
-    if (!closed)
+    if (!closed) {
+      const snapshot = service.snapshot();
+      const body = panelBody();
       guide.setData(
         "service",
         JSON.stringify({
-          ...service.snapshot(),
+          ...snapshot,
+          ...(body ? { panel: body } : {}),
           agent: {
             busy: !!progress,
             fraction,
@@ -185,6 +216,7 @@ export function openSession(
           },
         }),
       );
+    }
   }
   function working(state: string, reading?: Parameters<Progress>[1]) {
     const portion = reading?.kind === "loading" ? reading.fraction : undefined;
@@ -264,12 +296,22 @@ export function openSession(
   function canUndo() {
     return previous !== undefined && !progress;
   }
-  function commit(html: string, prior: string | undefined) {
+  function commit(html: string, prior: string | undefined, announce?: (summary: string) => string) {
+    const detail = service.detail;
     service = launch(guide, files, html);
+    const summary = "index.html · server " + service.state + "\n" + service.report();
+    if (announce) {
+      service.detail = "";
+      panel = { kind: "notice", text: announce(summary) };
+    } else {
+      if (detail === "server" || detail === "logs" || detail === "results" || detail === "test")
+        service.detail = detail === "test" ? "results" : detail;
+      if (panel?.kind === "notice") panel = undefined;
+    }
     previous = prior;
     draft = undefined;
     navigate("/");
-    return "index.html · server " + service.state + "\n" + service.report();
+    return summary;
   }
   // [LAW:single-enforcer] Only a model's proposed edit crosses this boundary.
   // Undo restores a previously saved file, which can predate this acceptance rule.
@@ -360,8 +402,9 @@ export function openSession(
           },
           record(event) {
             if (closed) return;
-            usage.record(event);
+            const changed = usage.record(event);
             guide.record([event]);
+            if (changed && panel?.kind === "usage") publish();
           },
           now: Date.now,
           id: crypto.randomUUID(),
@@ -424,6 +467,8 @@ export function openSession(
     attach(mount: (agent: Agent) => Shell) {
       const console = mount({ offer: (message) => offer(message, console.write), interrupt });
       shell = console;
+      // [LAW:single-enforcer] Every Candybar click updates Candybar's own
+      // readings and detail panel — never writing into the terminal log.
       const actions = new Map<string, () => void>();
       for (const name of projectActions) {
         actions.set("plugins.service." + name, () => {
@@ -432,24 +477,28 @@ export function openSession(
             name,
             () => new Service(service.app.project, service.app.html, service.app.styles),
           );
+          panel = undefined;
           service = result.service;
           if (result.refresh) navigate("/");
           else publish();
-          remember(result.output);
-          console.write(result.output, "note");
+          if (result.output) remember(result.output);
         });
       }
-      actions.set("plugins.service.usage", () => console.write(usage.explain(), "note"));
+      actions.set("plugins.service.usage", () => {
+        service.detail = "";
+        panel = panel?.kind === "usage" ? undefined : { kind: "usage" };
+        publish();
+      });
       actions.set("plugins.service.tool", () => {
-        const calls = trail.length > 1 ? trail.map((line, i) => (i + 1) + " · " + line) : [];
-        console.write([...calls, activity().body].join("\n"), "note");
+        service.detail = "";
+        panel = panel?.kind === "tool" ? undefined : { kind: "tool" };
+        publish();
       });
       actions.set("plugins.service.stopQwen", interrupt);
       actions.set("plugins.service.undo", () => {
         if (!canUndo()) return;
-        const message = "Restored " + commit(previous!, undefined);
+        const message = "Restored " + commit(previous!, undefined, (summary) => "Restored " + summary);
         remember(message);
-        console.write(message, "note");
       });
       unbind = guide.bindActions(actions);
       const { title, brief, request } = service.app.project;

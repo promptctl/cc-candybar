@@ -35,7 +35,7 @@ To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Opened evidence appears inside Candybar itself — never in the terminal session log — with `✕` to close it. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
@@ -157,7 +157,7 @@ node plugins/service/serve.mjs
 
 The [app](../examples/plugins/service/app.mjs) owns the readings and the project operations. The plugin reads `service.json` and declares named [run actions](./interaction-authoring.md). For example, the startup template uses `action "self.logs"`. In a terminal, that runs `node control.mjs logs` in the plugin directory. The client sends the operation to the supervisor over a local socket. The supervisor prints the log and updates the snapshot. HTTP serves the project pages and health endpoint.
 
-In the browser the guide binds the same action name, `plugins.service.logs`, to the open project. It writes the result to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the usage explanation come from the browser session. The installed bar gets its model, activity and usage from your agent.
+In the browser the guide binds the same action name, `plugins.service.logs`, to the open project. Opened details appear inside Candybar's own detail row rather than writing to xterm. Browser buttons never execute a command on your machine. Qwen activity, interruption, undo and the context readout come from the browser session. The installed bar gets its model, activity and context from your agent.
 
 For your own project, publish the [readings](../examples/plugins/service/service.json) and replace the control program with your commands. Keep the counter lifetime tied to the process and update the snapshot after each action. See [authoring a plugin](./segment-authoring.md#a-segment-another-program-ships-plugins).
 
