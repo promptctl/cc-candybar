@@ -114,12 +114,14 @@ export function parseFrame<Link>(wire: WireFrame<Link>): Frame<Link> {
 }
 
 // [LAW:one-source-of-truth] Rows drawn in `frame`'s place: the diagnostics
-// viewer, or the handoff line. Only the replacement's own deadline can wake
-// it. The underlying bar may move again when the reader closes the viewer.
+// viewer, an authored `view` text panel, or the handoff line. Only the
+// replacement's own deadline and pending reads wake or mark it. The underlying
+// bar may move again when the reader closes the viewer.
 export function standIn(
   frame: Frame,
   rows: readonly Row[],
   nextChange = Infinity,
+  pending: readonly string[] = [],
 ): Frame {
   return {
     depth: frame.depth,
@@ -130,7 +132,7 @@ export function standIn(
       : frame.motion === "still"
         ? "still"
         : "can-move",
-    pending: [],
+    pending,
   };
 }
 

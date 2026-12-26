@@ -144,6 +144,13 @@ function describeAction(url:string,text:string,session:string) {
   if(isBarLink(url)){
     const effects=effectsOf(url);
     if(effects.length===1 && effects[0]!.verb===VERB_RUN) return "Run "+effects[0]!.args[1];
+    if(effects.some((e)=>e.verb===VERB_RUN))
+      return effects
+        .map(({verb,args})=>
+          verb===VERB_RUN
+            ? `Run ${args[1] ?? ""}`.trim()
+            : [verb,...args.map((a)=>a===session?"<session>":a)].join(" "))
+        .join(" ; ");
   }
   return describeLink({url,text},session);
 }

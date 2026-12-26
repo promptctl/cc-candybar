@@ -336,11 +336,7 @@ test("the exported supervisor keeps controls and startup evidence when its port 
       assert.equal(failed.state,"failed");
       assert.equal(failed.errors,1);
       assert.equal(failed.probes,0);
-      assert.equal(failed.detail,"logs");
-      assert.match(failed.panel,/EADDRINUSE/);
-      await control("close");
-      assert.equal(read().detail,"");
-      assert.equal(read().panel,"");
+      assert.match(failed.views.logs,/EADDRINUSE/);
       await control("logs");
       assert.match(await waitFor(/^ERROR/),/EADDRINUSE/);
       await new Promise(resolve=>conflict.close(resolve));
@@ -351,14 +347,13 @@ test("the exported supervisor keeps controls and startup evidence when its port 
       assert.equal(probe.status,503);
       assert.match(probe.headers.get("content-type"),/^application[/]json/);
       await control("server");
-      assert.match(read().panel,/Server running/);
+      assert.match(read().views.server,/Server running/);
       await waitFor(/^GET .*check=1.*503$/);
       const stopped=once(child,"close");
       child.kill();
       await stopped;
       assert.equal(read().state,"stopped");
       assert.equal(read().detail,"");
-      assert.equal(read().panel,"");
     } finally {
       if(conflict.listening) conflict.close();
       if(child.exitCode===null && child.signalCode===null) {
@@ -444,6 +439,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("Context");
     assert.match(text(await until("0 / 16,384 tokens")),/✕.*Context  0 \\/ 16,384 tokens/);
     assert.equal(output.length,loggedBefore,"Candybar clicks never write to the terminal");
+    await activate("✕");
     await activate("Idle");
     assert.match(text(await until("No tools")),/✕.*No tools/);
     assert.equal(output.length,loggedBefore);
@@ -530,11 +526,18 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     const logBeforeClicks=output.length;
     await activate("Editing");
     assert.match(text(await until("Edit index.html")),/✕.*Edit index\\.html.*pending/);
+    await activate("✕");
+    await until("Tests ·");
     await activate("Tests ·");
     await activate("Run tests");
+    await activate("Results");
     assert.match(text(await until("Test · index.html")),/✕.*Test · index\\.html.*FAIL  Ticket link/s);
+    await activate("✕");
+    await until(frame=>!text(frame).includes("Test · index.html"),"closing test results panel");
     await activate("/health");
-    assert.match(text(await until("degraded")),/✕.*GET \\/health.*503 .*degraded/s);
+    assert.match(text(await until("degraded")),/✕.*GET \\/health.*503.*degraded/s);
+    await activate("✕");
+    await until("Context");
     await activate("Context");
     const ctxPanel=text(await until("43 / 16,384 tokens"));
     assert.match(ctxPanel,/✕.*Context  43 \\/ 16,384 tokens/);
@@ -764,17 +767,30 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(priorResults,monitored.results);
     const beforeManual=output.length;
     await action("Tests ·");
+    await action("Results");
     assert.match(text(await until("Latest test results")),/Latest test results.*FAIL  Ticket link/s);
+    await action("✕");
+    await until("Run tests");
     await action("Run tests");
+    await action("Results");
     assert.match(text(await until("Test · index.html")),/Test · index\\.html.*FAIL  Ticket link/s);
+    await action("✕");
+    await until("/health");
     const before=monitored.snapshot();
     assert.match(monitored.control("probe"),/503 .*degraded/);
     assert.equal(monitored.probes,before.probes+1);
     assert.equal(monitored.failures,before.failures+1);
     await action("/health");
-    assert.match(text(await until("degraded")),/GET \\/health.*503 .*degraded/s);
+    const healthPanel=text(await until("degraded"));
+    assert.match(healthPanel,/GET \\/health.*503.*"status": "degraded"/s);
+    assert.match(healthPanel,/copy/);
+    await action("✕");
+    await until("Server running");
     await action("Server running");
+    await action("Routes");
     assert.match(text(await until("GET /book → 404")),/Routes.*GET \\/tickets.*Recent.*GET \\/book → 404/s);
+    await action("✕");
+    await until("Restart");
     await action("Restart");
     assert.equal(view.page.body,original);
     await action("Server running");
@@ -783,6 +799,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await until("/health offline");
     await action("/health");
     assert.match(text(await until("No response · server stopped")),/No response · server stopped/);
+    await action("✕");
+    await until("Server stopped");
     await action("Server stopped");
     await action("Start server");
     assert.equal(view.page.body,original);
@@ -799,19 +817,21 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const beforeBrokenClicks=output.length;
     await action("/health");
     assert.match(text(await until("No response · server failed")),/No response · server failed/);
-    await action("Server failed");
-    assert.match(text(await until("ERROR")),/ERROR/);
-    await action("Start server");
-    assert.match(text(await until("startup.log")),/startup\\.log.*Startup aborted/s);
     await action("✕");
-    await until(frame=>!text(frame).includes("startup.log"),"closing startup.log panel");
+    await until("Server failed");
+    await action("Server failed");
+    await action("Routes");
+    assert.match(text(await until("ERROR")),/ERROR/);
+    await action("✕");
+    await until("Start server");
+    await action("Start server");
     const logs=await action("Boot");
-    assert.match(text(await until("startup.log")),/startup\\.log.*ERROR/s);
+    assert.match(text(await until("startup.log")),/startup\\.log.*ERROR.*Startup aborted/s);
+    await action("✕");
+    await until("Undo index.html");
     await action("Undo index.html");
     assert.equal(view.previous,undefined);
-    assert.match(text(await until("Restored index.html")),/Restored index\\.html.*FAIL/s);
     assert.equal(output.length,beforeBrokenClicks,"server/boot/undo clicks stay inside Candybar");
-    await action("✕");
     assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
     assert.equal(view.page.body,original);
     const restored=text(await until("/health 503"));
@@ -827,11 +847,17 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.deepEqual(signals(green),{server:"running",boot:"0/0",tests:"4/0",health:"running/200"});
     const beforeGreenClicks=output.length;
     await action("/health");
-    assert.match(text(await until("ready")),/200 .*ready/);
+    assert.match(text(await until("ready")),/200.*"status": "ready"/s);
+    await action("✕");
+    await until("Tests ·");
     await action("Tests ·");
+    await action("Results");
     const greenTests=text(await until("Latest test results"));
     assert.doesNotMatch(greenTests,/FAIL/);
+    await action("✕");
+    await until("Run tests");
     await action("Run tests");
+    await action("Results");
     const ranTests=text(await until("Test · index.html"));
     assert.equal(ranTests.split("PASS").length-1,4);
     await action("✕");
@@ -839,8 +865,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const settled=text(await until("Context 100/16,384"));
     assert.doesNotMatch(settled,/\\btokens\\b/);
     await action("Context");
-    assert.match(text(await until("16,284 remaining")),/Context  100 \\/ 16,384 tokens \\(1% used, 16,284 remaining\\)/);
+    assert.match(text(await until("99% remaining")),/Context  100 \\/ 16,384 tokens \\(99% remaining\\)/);
     await action("✕");
+    await until("Boot");
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
     assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
@@ -853,15 +880,16 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const bootPanel=text(await until("startup.log"));
     assert.match(bootPanel,/INFO.*Listening/);
     assert.doesNotMatch(bootPanel,/WARN|ERROR/);
+    await action("✕");
+    await until("✓ Edit");
     await action("✓ Edit");
     const editPanel=text(await until("Saved index.html"));
     assert.match(editPanel,/1 · Read startup\\.log · warn.*2 · Read routes · returned.*3 · Edit index\\.html · returned/s);
     assert.match(editPanel,/Edit index\\.html.*returned.*Saved index\\.html/s);
     assert.equal(output.length,beforeGreenClicks,"inspecting health/tests/context/boot/activity never writes to xterm");
-    await action("Undo index.html");
-    await until("Restored index.html");
     await action("✕");
-    await until(frame=>!text(frame).includes("Restored index.html"),"closing Undo panel");
+    await until("Undo index.html");
+    await action("Undo index.html");
     assert.deepEqual(signals(await until("/health 503")),failing);
     proposed=original.replace("<h1>Afterglow</h1>","");
     await run("Remove the event name","EDIT");
@@ -891,7 +919,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(evidence.target,"tests");
     assert.equal(evidence.result,"fail");
     assert.equal(motion(failedTool,"Tests ·").signal.name,evidence.target);
-    await action("/health");
+    await action("↻");
     assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"manual checks don't originate calls");
     // How many probes the /health reading has counted.
     const probed=frame=>Number(text(frame).match(/[0-9]+\\/([0-9]+) failed/)[1]);
@@ -903,6 +931,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("✓ Test");
     assert.match(text(await until("Test index.html")),/Test index\\.html.*returned.*FAIL  Ticket link/s);
     await action("✕");
+    await until("✓ Test");
     // Each tool that names a destination names one a reading on the bar
     // signals, so its path has somewhere to land.
     const traced=frame=>frame.fragments.flat().map(part=>part.reading?.motion?.trace).filter(Boolean);
@@ -916,11 +945,18 @@ test("the project serves the saved editor, probes before xterm loads and exports
     };
     await run("Read the file","SOURCE");
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
+    const savedRows = size.rows;
+    size.rows = 22;
     await action("✓ Read");
-    const readPanel=text(await until("Afterglow"));
-    assert.match(readPanel,/Read index\\.html.*returned.*Afterglow/s);
-    assert.doesNotMatch(readPanel,/earlier step/);
+    const readPanel=text(await until("<!doctype html>"));
+    assert.match(readPanel,/Read index\\.html.*returned.*<!doctype html>/s);
+    assert.doesNotMatch(readPanel,/Get tickets/);
+    // Scroll down inside the bounded textPanel to verify full unclipped HTML.
+    await action("▼");
+    assert.match(text(await until("Get tickets")),/Get tickets/);
     await action("✕");
+    size.rows = savedRows;
+    await until("✓ Read");
     for (const [action,target] of [["HEALTH","health"],["LOGS","boot"],["ROUTES","server"],["ACCESS","server"]])
       await called(action,target);
     // An interrupted call and a failed edit each replace the last call's
@@ -962,14 +998,13 @@ test("the project serves the saved editor, probes before xterm loads and exports
 
     // [LAW:effects-at-boundaries] Control chars and ANSI/OSC-8 sequences are
     // stripped before entering Candybar's panel text, and empty service data
-    // must not emit a blank panel row.
+    // emits no blank panel rows.
     assert.equal(plainPanel("a\\t\\x1b[31mred\\x1b[0m\\x1b]8;;https://bad\\x07link\\x1b]8;;\\x07\\r\\nb\\x00c"),"a  redlink\\nb c");
     const dirty=new Service(boxOffice,original,"");
     dirty.get("/\\x1b[31mboom\\t\\r\\n");
-    dirty.control("server");
-    const dirtyPanel=dirty.snapshot().panel;
-    assert.doesNotMatch(dirtyPanel,/[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f]/);
-    assert.match(dirtyPanel,/boom/);
+    const dirtyServer=dirty.snapshot().views.server;
+    assert.doesNotMatch(dirtyServer,/[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f]/);
+    assert.match(dirtyServer,/boom/);
     guide.setData("service","{}");
     const emptyFrame=await until(frame=>!text(frame).includes("Server running") && !text(frame).includes("✕"),"empty service data");
     assert.equal(emptyFrame.lines.every(row=>row.some(cell=>cell.runs.some(run=>run.text.trim()))),true,"empty service data renders no blank panel row");
@@ -1069,19 +1104,22 @@ test("a chosen project keeps its brief, checks and art through Qwen's edit, undo
       const beforeProjectClicks=output.length;
       await action("Undo index.html");
       assert.equal(view.source,project.home);
-      const undoPanel=text(await until("Restored index.html"));
-      assert.match(undoPanel,/Restored index\\.html/);
-      assert.ok(checks.some(name=>undoPanel.includes("FAIL  "+name)),undoPanel);
+      await until(/Tests · [0-9]+ pass · [1-9][0-9]* fail/);
       await action("Server running");
       await action("Restart");
       await action("Boot");
       const restartedLogs=text(await until("startup.log"));
       for (const line of new Service(project,project.home,project.styles).app.logs)
         assert.ok(restartedLogs.includes(line),line+" in "+restartedLogs);
+      await action("✕");
+      await until("Tests ·");
       await action("Tests ·");
       await action("Run tests");
+      await action("Results");
       const testPanel=text(await until("Test · index.html"));
       for (const name of checks) assert.match(testPanel,new RegExp("(PASS|FAIL)  "+name));
+      await action("✕");
+      await until("Tests ·");
       assert.equal(output.length,beforeProjectClicks,"project bar clicks stay inside Candybar");
 
       const kit=unzipSync(new Uint8Array(guide.download().bytes));

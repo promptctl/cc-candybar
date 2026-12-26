@@ -33,7 +33,11 @@ import type { LayerIdentities } from "../config/config-snapshot.js";
 // parseEffects never reads it, so it is advisory: only a mac proves a link.
 
 import { DISCLOSURE_CLOSED, DISCLOSURE_OPEN } from "../config/disclosure.js";
-import { DIAGNOSTICS_CLOSED } from "../config/door.js";
+import {
+  DIAGNOSTICS_CLOSED,
+  PANEL_CLOSED,
+  PANEL_VIEWING,
+} from "../config/door.js";
 import { REPO_ANSWERS, type RepoAnswer } from "../config/loader/repo-gate.js";
 import type { LayerRole } from "../config/layer-role.js";
 import { sessionKeyKind } from "../config/session-key.js";
@@ -225,6 +229,8 @@ export function repoAnswerFields(
 // refused loudly.
 export const VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
 export const VERB_COPY_DIAGNOSTIC = "copy-diagnostic";
+export const VERB_SCROLL_PANEL = "scroll-panel";
+export const VERB_COPY_PANEL = "copy-panel";
 
 // [LAW:types-are-the-program] What a `run` link carries of the draw's
 // evaluation: the argv, program first, and the variables laid over the
@@ -332,8 +338,11 @@ function sayRing(action: string, raw: string): string {
 // message's identity, which no reader can use, so its write says what it does.
 function sayWrite(key: string, value: string): string {
   const { kind } = sessionKeyKind(key);
-  if (kind === "viewer")
+  if (kind === "viewer") {
+    if (key === PANEL_VIEWING)
+      return value === PANEL_CLOSED ? "close panel" : `open ${value}`;
     return `${value === DIAGNOSTICS_CLOSED ? "close" : "open"} diagnostics`;
+  }
   const set = `set ${key} to ${value}`;
   if (kind !== "menu" && kind !== "edit") return set;
   const menu = menuOfKey(key);
@@ -438,6 +447,8 @@ const SAYS = {
   ],
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")],
+  [VERB_SCROLL_PANEL]: () => [said("scroll panel")],
+  [VERB_COPY_PANEL]: () => [said("copy panel")],
 } satisfies Record<string, (args: readonly string[]) => Said[]>;
 
 // [LAW:types-are-the-program] A verb the table does not say is no effect, so a
@@ -677,6 +688,8 @@ export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_REPO_CONFIG,
   VERB_COPY_DIAGNOSTIC,
   VERB_SCROLL_DIAGNOSTIC,
+  VERB_COPY_PANEL,
+  VERB_SCROLL_PANEL,
 ]);
 
 // [LAW:types-are-the-program] Only copy and open carry no session of their own.
