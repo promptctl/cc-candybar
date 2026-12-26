@@ -87,7 +87,8 @@ export class Service {
     this.state = this.app.errors.length ? "failed" : "running";
     /** @type {"" | "server" | "logs" | "results" | "test" | "probe"} */
     this.detail = "";
-    this.lastProbe = "";
+    /** @type {{ line: string, summary: string } | null} */
+    this.lastProbe = null;
     this.results = tests(this.app);
     this.probes = 0;
     this.failures = 0;
@@ -134,7 +135,20 @@ export class Service {
 
   probe() {
     const result = this.get(health);
-    return result ? result.status + " " + result.body : "No response · server " + this.state;
+    if (!result) {
+      const summary = "No response · server " + this.state;
+      this.lastProbe = { line: summary, summary };
+      return summary;
+    }
+    const notes = [
+      this.app.warnings.length && this.app.warnings.length + " warn",
+      this.app.errors.length && this.app.errors.length + " err",
+    ].filter(Boolean);
+    const status = result.status === 200 ? "ready" : "degraded";
+    const summary = result.status + " " + status + (notes.length ? " · " + notes.join(" · ") : "");
+    const line = result.status + " " + result.body;
+    this.lastProbe = { line, summary };
+    return line;
   }
 
   /** @param {string} name */
@@ -159,10 +173,11 @@ export class Service {
         this.check();
         this.detail = "test";
         return this.panel();
-      case "probe":
-        this.lastProbe = this.probe();
+      case "probe": {
+        const line = this.probe();
         this.detail = "probe";
-        return this.panel();
+        return "GET /health\n" + line;
+      }
       case "logs":
         this.detail = this.detail === "logs" ? "" : "logs";
         return this.detail ? this.panel() : "";
@@ -203,7 +218,7 @@ export class Service {
         raw = "Test · index.html\n" + this.report();
         break;
       case "probe":
-        raw = this.lastProbe ? "GET /health\n" + this.lastProbe : "";
+        raw = this.lastProbe ? "GET /health  " + this.lastProbe.summary : "";
         break;
     }
     return plainPanel(raw);
