@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1298",
+      "ref": "refs/pull/1298/merge",
+      "sha": "dea08c16cc4848151bfaef00c382ba49b7b8ba20",
+      "timestamp": "2026-12-26T12:12:04.463Z",
+      "commits": [
+        {
+          "sha": "dea08c16cc4848151bfaef00c382ba49b7b8ba20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T05:10:11-07:00",
+          "message": "Merge 66c2f3be5c71d326fb67e87979093768e3c897a6 into bd8a3db01d2b8d785b76a092c8772f32135a671c\n"
+        },
+        {
+          "sha": "66c2f3be5c71d326fb67e87979093768e3c897a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T05:09:58-07:00",
+          "message": "feat(panel): generalize textPanel for config and plugin view actions\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1297",
       "ref": "refs/pull/1297/merge",
       "sha": "a1d05d9c7f88e6a4b170e44293b1736442f53054",
