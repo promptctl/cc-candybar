@@ -66,9 +66,10 @@ export class LiveSession {
       };
       if (event.kind === "response") {
         if (this.source === "claude" && event.model) this.model = event.model;
-        if (this.source === "qwen" && event.usage) {
-          // [LAW:one-source-of-truth] The context meter reports the latest
-          // request. Generated tokens contribute to the session total.
+        if (this.source === "qwen" && event.usage && !event.auxiliary) {
+          // [LAW:one-source-of-truth] The context meter reports the model's
+          // current context usage. Short internal classifiers omit workspace
+          // context and do not overwrite the context reading.
           const percent = (100 * event.usage.input_tokens) / qwenContext;
           this.context = {
             context_window_size: qwenContext,

@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1293",
-      "ref": "refs/pull/1293/merge",
-      "sha": "dd28e98c612011fdec19109d319d4e7edba68fc4",
-      "timestamp": "2026-12-26T03:51:39.679Z",
-      "commits": [
-        {
-          "sha": "dd28e98c612011fdec19109d319d4e7edba68fc4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T20:49:47-07:00",
-          "message": "Merge 9b2ae620c87e5167a462574c1453330a210d06bc into 27b7734170a331112f14d086efe64524d1b42786\n"
-        },
-        {
-          "sha": "9b2ae620c87e5167a462574c1453330a210d06bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T20:43:32-07:00",
-          "message": "chore(ci): remove unused AI code review workflow\n"
-        },
-        {
-          "sha": "c8afa45d999d305dd2033c939362a8fd0bcc4d80",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T20:28:09-07:00",
-          "message": "fix(site): pace Qwen WebGPU prefill for WebKit and show model context only\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "27b7734170a331112f14d086efe64524d1b42786",
-      "timestamp": "2026-12-25T21:38:05.029Z",
+      "sha": "f87f4c070339182e70103709d48774dbf6c13c30",
+      "timestamp": "2026-12-26T03:58:22.078Z",
       "commits": [
         {
-          "sha": "27b7734170a331112f14d086efe64524d1b42786",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-25T21:34:37Z",
-          "message": "chore(release): set `package.json` to 1.344.0\n\n## [1.344.0](https://github.com/promptctl/cc-candybar/compare/v1.343.0...v1.344.0) (2026-12-25)\n\n### Features\n\n* **motion:** exchange heat across touching materials and environment ([#1292](https://github.com/promptctl/cc-candybar/issues/1292)) ([d171541](https://github.com/promptctl/cc-candybar/commit/d17154122d36c07d3e8b55f8c5e0120b0a8aaeff))\n"
+          "sha": "f87f4c070339182e70103709d48774dbf6c13c30",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T20:55:38-07:00",
+          "message": "fix(site): pace Qwen WebGPU prefill for WebKit and show model context only (#1293)\n\n* fix(site): pace Qwen WebGPU prefill for WebKit and show model context only\n\n* chore(ci): remove unused AI code review workflow"
         }
       ]
     },
