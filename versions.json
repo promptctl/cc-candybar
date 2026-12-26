@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1299",
-      "ref": "refs/pull/1299/merge",
-      "sha": "101aea7f28c3547d5936e3078e21549ad0f27a43",
-      "timestamp": "2026-12-26T15:11:58.562Z",
-      "commits": [
-        {
-          "sha": "101aea7f28c3547d5936e3078e21549ad0f27a43",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T15:10:01Z",
-          "message": "Merge 37ad90cbec176417e4b3fd995f9477fa9f923206 into 1557ae0662f3fef63116ca555739ac3d8f557306\n"
-        },
-        {
-          "sha": "37ad90cbec176417e4b3fd995f9477fa9f923206",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T08:02:56-07:00",
-          "message": "feat(panel): show triggering segment or candybar row above view panels\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1557ae0662f3fef63116ca555739ac3d8f557306",
-      "timestamp": "2026-12-26T15:03:28.545Z",
+      "sha": "2c85be1c37d8c6946ead83e1374caf4d185cb194",
+      "timestamp": "2026-12-26T15:17:44.508Z",
       "commits": [
         {
-          "sha": "1557ae0662f3fef63116ca555739ac3d8f557306",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-26T15:00:35Z",
-          "message": "chore(release): set `package.json` to 1.346.1\n\n## [1.346.1](https://github.com/promptctl/cc-candybar/compare/v1.346.0...v1.346.1) (2026-12-26)\n\n### Bug Fixes\n\n* **motion:** restore native Rapier queries and isolate thermal contact work ([#1297](https://github.com/promptctl/cc-candybar/issues/1297)) ([63f4ba2](https://github.com/promptctl/cc-candybar/commit/63f4ba2795da9b0c0176404153e2060d714e8147))\n"
+          "sha": "2c85be1c37d8c6946ead83e1374caf4d185cb194",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T08:15:43-07:00",
+          "message": "feat(panel): show triggering segment or candybar row above view panels (#1299)"
         }
       ]
     },
