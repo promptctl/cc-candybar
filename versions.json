@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1296",
-      "ref": "refs/pull/1296/merge",
-      "sha": "a728e8ede1be92a7a19ab878a7c0bd39881a256b",
-      "timestamp": "2026-12-26T07:24:53.477Z",
-      "commits": [
-        {
-          "sha": "a728e8ede1be92a7a19ab878a7c0bd39881a256b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T00:22:55-07:00",
-          "message": "Merge 89e6705e2c7ddd95a33a010d0b6f111ad8228cd5 into f5f3730d1b379db95b20b5fe09b0450a8390f897\n"
-        },
-        {
-          "sha": "89e6705e2c7ddd95a33a010d0b6f111ad8228cd5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T00:22:33-07:00",
-          "message": "docs: remove CLAUDE.md and its Rust port guidance dependency\n"
-        },
-        {
-          "sha": "1d452f80369a47a0ec791b400285b561cf9ef1ed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T00:22:32-07:00",
-          "message": "docs(motion): limit Rapier work to efficient bindings for existing functionality\n"
-        },
-        {
-          "sha": "dba334034458b6b5f0fa07bd7bfd6c6e44a01be7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T00:09:07-07:00",
-          "message": "docs: use the GitHub CLI for repository operations\n"
-        },
-        {
-          "sha": "14453d2ba477f4a0d1d0925b5b29692031671a01",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T00:08:38-07:00",
-          "message": "docs(motion): keep Rapier changes in our fork and prohibit Rapier PRs\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f5f3730d1b379db95b20b5fe09b0450a8390f897",
-      "timestamp": "2026-12-26T06:57:25.456Z",
+      "sha": "bd8a3db01d2b8d785b76a092c8772f32135a671c",
+      "timestamp": "2026-12-26T07:28:38.680Z",
       "commits": [
         {
-          "sha": "f5f3730d1b379db95b20b5fe09b0450a8390f897",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-26T06:53:51Z",
-          "message": "chore(release): set `package.json` to 1.345.1\n\n## [1.345.1](https://github.com/promptctl/cc-candybar/compare/v1.345.0...v1.345.1) (2026-12-26)\n\n### Bug Fixes\n\n* **site:** show statusline button details inside Candybar instead of terminal log ([#1295](https://github.com/promptctl/cc-candybar/issues/1295)) ([32cd984](https://github.com/promptctl/cc-candybar/commit/32cd98421e0722893ad40c8e991648f184bd2e3f))\n"
+          "sha": "bd8a3db01d2b8d785b76a092c8772f32135a671c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T00:26:47-07:00",
+          "message": "docs: restrict Rapier work to bindings and consolidate agent guidance (#1296)\n\n* docs(motion): keep Rapier changes in our fork and prohibit Rapier PRs\n\n* docs: use the GitHub CLI for repository operations\n\n* docs(motion): limit Rapier work to efficient bindings for existing functionality\n\n* docs: remove CLAUDE.md and its Rust port guidance dependency"
         }
       ]
     },
