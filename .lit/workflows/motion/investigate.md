@@ -12,6 +12,8 @@ At each of the three checks, go back to the cause of any failure, fix it and che
 
 Investigate within this ticket. For tuning and integration, focus on what changed in this use.
 
+For a proposed Rapier binding, follow `design-docs/motion/rapier-bindings.md`. Which upstream operation or data already provides the result? What work and allocation does the JavaScript call add? Reject plans that require new engine behavior or hide it in a wrapper.
+
 1. What should the user see and be able to do?
 2. Which physical relationships predict what changes and what stays fixed when one input varies?
 3. Where does existing work succeed or fail?

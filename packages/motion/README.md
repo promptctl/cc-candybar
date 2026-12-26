@@ -341,7 +341,7 @@ A `drive` supplies a total force in newtons across all particles. A whole-strip 
 
 For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration.
 
-For two deformable meshes, the [Rapier fork](https://github.com/dimforge/rapier/pull/1115) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair. `frame.touches` lists solid portions in actual geometric contact at the current sample—including resting, pinned, sleeping, and deformable-to-deformable pairs that emit no solver impulse—while excluding predictive impulses across a positive gap.
+For two deformable meshes, the [Rapier fork](https://github.com/brandon-fryslie/rapier) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair. `frame.touches` lists solid portions in actual geometric contact at the current sample—including resting, pinned, sleeping, and deformable-to-deformable pairs that emit no solver impulse—while excluding predictive impulses across a positive gap.
 
 ## Cool a heated control
 

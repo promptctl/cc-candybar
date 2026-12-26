@@ -15,7 +15,7 @@ The code you build keeps reminding you of the destination and never of these.
 
 - **Behaviour-preserving.** Same socket path (`/tmp/cc-candybar-$UID/socket`), same wire format and protocol version, same config files and resolution order, same rendered bytes for the same payload. A feature change or a TS bug fix is a separate ticket on the TS daemon FIRST, then ported. It is never smuggled into the port.
 - **Permissive licences only.** MIT, Apache-2.0, BSD, Zlib, MIT/Apache dual. Before adding any crate, read the licence from the crates.io licence field and record it beside the dependency. GPL, LGPL, MPL, AGPL, and unlicensed are refused — no "it's only a build dep", no exception.
-- **The laws carry over verbatim.** Every `[LAW:…]` in CLAUDE.md is cited inline in Rust exactly as in TS: `// [LAW:one-source-of-truth] reason`, or `// [LAW:…] exception: reason`. A ported module that dropped its law markers is not ported.
+- **The laws carry over verbatim.** Preserve each TypeScript `[LAW:…]` marker in the corresponding Rust code. Keep the reason for the rule or exception alongside it.
 - **The TS daemon keeps shipping through phase 3**, fixes and releases as before. Nothing in `src/` is deleted or degraded during phases 0–3.
 - **No parallel renderer, ever.** At cutover the TS daemon is deleted, not kept as a fallback. Two renderers is what every law in this repo exists to prevent.
 - **Phase N+1 does not start until phase N's exit criterion is met and recorded in `Sequencing`.** A phase you feel is done but have not written down is not done.
