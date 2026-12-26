@@ -1,5 +1,6 @@
 import {
   EventQueue,
+  SolverFlags,
   type Collider,
   type PhysicsHooks,
   type RigidBody,
@@ -116,6 +117,10 @@ export class ContactPose {
   private capturedStep = 0;
   private motion: PoseMotion = { kind: "fixed" };
 
+  get wasActive() {
+    return this.moving;
+  }
+
   invalidate() {
     this.valid = false;
   }
@@ -231,8 +236,13 @@ export class ContactPose {
   }
 }
 
-// [LAW:no-ambient-temporal-coupling] Sleeping pairs can retain old
-// impulses. Only sample the manifolds of a live solve.
+// [LAW:no-ambient-temporal-coupling] Filter-enabled colliders require a hook
+// even on intervals where every pair participates in the solve.
+const acceptAll: PhysicsHooks = {
+  filterContactPair: () => SolverFlags.COMPUTE_IMPULSE,
+  filterIntersectionPair: () => true,
+};
+
 export class Contacts<K> {
   private readonly events = new EventQueue(true);
   private pending: Array<Contact<K>>;
@@ -262,26 +272,43 @@ export class Contacts<K> {
     }
     const patches: SolvedContactPatch[] = [];
     for (const site of sites.values()) site.start.capture(site, stepId);
-    this.solver.step(this.events, hooks);
-    this.events.drainContactForceEvents((event) => {
-      const first = sites.get(event.collider1())!;
-      const second = sites.get(event.collider2())!;
-      this.solver.contactPair(
-        first.collider,
-        second.collider,
-        (manifold, flipped) => {
-          this.record(
-            flipped ? second : first,
-            flipped ? first : second,
-            manifold,
-            stepId,
-            time,
-            duration,
-            patches,
-          );
-        },
+    this.solver.step(this.events, hooks ?? acceptAll);
+    const read = (a: ContactSite<K>, b: ContactSite<K>) =>
+      this.solver.contactPair(a.collider, b.collider, (manifold, flipped) =>
+        this.record(
+          flipped ? b : a,
+          flipped ? a : b,
+          manifold,
+          stepId,
+          time,
+          duration,
+          patches,
+        ),
       );
+
+    this.events.drainContactForceEvents((event) => {
+      const a = sites.get(event.collider1())!;
+      const b = sites.get(event.collider2())!;
+      if (a.kind === "rigid" && b.kind === "rigid") read(a, b);
     });
+    // [LAW:one-source-of-truth] Upstream emits no force event for deformable
+    // contacts. Read the solved rigid–soft manifolds through their adjacency.
+    // Sleeping pairs can retain old impulses. Two soft bodies have no
+    // positioned manifold to report as a patch.
+    for (const site of sites.values()) {
+      if (site.kind !== "soft") continue;
+      this.solver.contactPairsWith(site.collider, (other) => {
+        const peer = sites.get(other.handle);
+        if (
+          peer?.kind === "rigid" &&
+          (site.start.wasActive ||
+            peer.start.wasActive ||
+            active(site) ||
+            active(peer))
+        )
+          read(site, peer);
+      });
+    }
     return patches;
   }
 
