@@ -1,3 +1,9 @@
+## [1.346.0](https://github.com/promptctl/cc-candybar/compare/v1.345.1...v1.346.0) (2026-12-26)
+
+### Features
+
+* **panel:** generalize textPanel for config and plugin view actions ([#1298](https://github.com/promptctl/cc-candybar/issues/1298)) ([1d62336](https://github.com/promptctl/cc-candybar/commit/1d62336801daeed6b2cee6a331714a0505e165b2))
+
 ## [1.345.1](https://github.com/promptctl/cc-candybar/compare/v1.345.0...v1.345.1) (2026-12-26)
 
 ### Bug Fixes
