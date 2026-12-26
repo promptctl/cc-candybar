@@ -135,7 +135,12 @@ import {
 } from "../render/diagnostics.js";
 import { statuslineBound } from "../render/statusline-geometry.js";
 import { agentOf } from "../agents/registry.js";
-import { DIAGNOSTICS_VIEWING } from "../config/door.js";
+import { DIAGNOSTICS_VIEWING, PANEL_VIEWING } from "../config/door.js";
+import {
+  panelCopyKey,
+  segmentPanel,
+  viewedPanel,
+} from "../render/panel-viewer.js";
 import { debugTools } from "../config/debug-segments.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
@@ -986,6 +991,21 @@ export function drawRender(
   // deal also needs this draw's monotonic tick after a wall correction.
   const retain = shown?.usesDealClock ? false : retainScene;
   const prior = retain ? layout?.feedScene : undefined;
+  // [LAW:single-enforcer] Diagnostics take precedence over authored `view`
+  // panels, and an open `view` panel stays open only while the active config's
+  // state gate still admits it — removing a `view` action on reload closes it.
+  const viewing = viewedIndex(
+    sessionState.get(sessionId, DIAGNOSTICS_VIEWING),
+    diagnostics,
+  );
+  const rawPanel = viewedPanel(sessionState.get(sessionId, PANEL_VIEWING));
+  const openPanel =
+    viewing === null &&
+    rawPanel &&
+    state.config.gates.state.validate(PANEL_VIEWING, rawPanel.segment).ok
+      ? rawPanel
+      : null;
+  const requestedPanel = openPanel?.segment;
   const sampled =
     prior &&
     prior.inputs === retainScene &&
@@ -994,6 +1014,7 @@ export function drawRender(
     prior.drawn.memory.record.source.width === width &&
     prior.drawn.memory.record.source.revision ===
       view.registry.stateRevision() &&
+    prior.drawn.viewingPanel === requestedPanel &&
     wornBy(prior.drawn.memory.motion) === held.lastFrame() &&
     prior.fitsProjection(projected)
       ? sampleFeedScene(prior, at, idle, effective.menuTimeout)
@@ -1033,6 +1054,7 @@ export function drawRender(
         effects,
         record: layout?.record,
         idleSince: idleSince ?? undefined,
+        viewingPanel: requestedPanel,
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
@@ -1070,11 +1092,11 @@ export function drawRender(
     rules,
   } = result;
   // [LAW:one-source-of-truth] What each copy click this frame mints copies,
-  // read back when the click runs (the copy-diagnostic verb): the list this
-  // renderer last delivered, never text carried in the link. Recorded when
-  // the frame reaches its client, so a draw that throws, or an answer that
-  // never arrives, leaves the shown frame's copies.
-  const copies = diagnosticCopies(diagnostics);
+  // read back when the click runs (the copy-diagnostic / copy-panel verbs):
+  // the list this renderer last delivered, never text carried in the link.
+  // Recorded when the frame reaches its client, so a draw that throws, or an
+  // answer that never arrives, leaves the shown frame's copies.
+  const copies = new Map(diagnosticCopies(diagnostics));
   // [LAW:single-enforcer] The one place the click mode picks the links a frame
   // shows: a cell is drawn once, so no cell reads the mode
   // (src/render/click-mode-frame.ts).
@@ -1098,12 +1120,9 @@ export function drawRender(
     colorCompatibility: frame.depth,
   };
   // [LAW:dataflow-not-control-flow] The viewer, while open, takes the body's
-  // place: open only while the message it was opened on is in this list.
-  const viewing = viewedIndex(
-    sessionState.get(sessionId, DIAGNOSTICS_VIEWING),
-    diagnostics,
-  );
-  const panel =
+  // place: diagnostics first, else any open `view` segment panel whose content
+  // is currently visible.
+  const diagnostic =
     viewing &&
     diagnosticPanel(
       diagnostics,
@@ -1113,7 +1132,33 @@ export function drawRender(
       geometry,
       readings,
     );
-  const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
+  const textView =
+    !diagnostic && openPanel && result.panel
+      ? segmentPanel({
+          segment: result.panel.segment,
+          content: result.panel.content,
+          style: result.panel.style,
+          scroll: openPanel.scroll,
+          sessionId,
+          by: drawing.by,
+          geometry,
+          time: readings,
+        })
+      : null;
+  if (textView && result.panel) {
+    copies.set(panelCopyKey(result.panel.segment), result.panel.copyText);
+  }
+  const panel = diagnostic || textView;
+  const live = diagnostic
+    ? standIn(frame, diagnostic.rows, diagnostic.nextChange)
+    : textView && result.panel
+      ? standIn(
+          frame,
+          rowsInClickMode(textView.rows, mode),
+          frameDeadline(textView.nextChange, result.panel.nextChange),
+          result.panel.pending,
+        )
+      : frame;
   const renderer = visibleAnimationRenderer(drawnBy, drawing, feeds);
   const preview =
     renderer && !panel
@@ -1222,11 +1267,13 @@ export function drawRender(
     // its renderer's record (`new`) or matched it (`kept`).
     diag: String(diagnostics.length),
     warnRecord: warningsNew ? "new" : "kept",
-    // The message the viewer showed in the body's place, `-` while closed.
+    // The message or text panel the viewer showed in the body's place, `-` while closed.
     viewer:
-      viewing === null
-        ? "-"
-        : `${viewing.index}/${diagnostics.length}@${panel!.top.line + 1}+${panel!.top.offset}`,
+      viewing !== null
+        ? `${viewing.index}/${diagnostics.length}@${panel!.top.line + 1}+${panel!.top.offset}`
+        : textView !== null && result.panel
+          ? `${result.panel.segment}@${textView.top.line + 1}+${textView.top.offset}`
+          : "-",
   });
   // Some values age outside the template clock. Reproject them at the same
   // boundaries as a full draw, even when no host input arrives.

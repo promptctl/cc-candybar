@@ -116,6 +116,7 @@ import {
 } from "./option-ring.js";
 import { HOVER, type GestureName } from "../click/gesture.js";
 import { HOVER_REGION } from "../config/click-mode.js";
+import { PANEL_VIEWING } from "../config/door.js";
 import {
   actionTarget,
   type DrawnAction,
@@ -220,6 +221,7 @@ type CompiledActionShape =
     }
   | { readonly kind: "copy"; readonly text: Template<RichText> }
   | { readonly kind: "open"; readonly target: Template<RichText> }
+  | { readonly kind: "view"; readonly segment: string }
   // [LAW:one-source-of-truth] `persist`'s twin of the set-* kinds above,
   // MINUS set-int (a page cursor is never persisted — see action.ts). Carries
   // the SAME shapes for the SAME reason: a persistent write is gated and
@@ -591,6 +593,7 @@ const VERB_NEEDS: Readonly<
   "layout-op-option": [],
   "layout-op": [],
   open: [],
+  view: [],
   "persist-bounded": [],
   "persist-cycle": [],
   "persist-literal": [],
@@ -790,6 +793,9 @@ function compileAction(
       kind: "open",
       target: parseActionTemplate(parse, action.open, name),
     };
+  }
+  if ("view" in action) {
+    return { kind: "view", segment: action.view };
   }
   if ("reset" in action) {
     return { kind: "reset", key: action.reset, layer: action.layer };
@@ -1312,6 +1318,16 @@ function actionEffects(
           {
             verb: VERB_OPEN_VSCODE,
             args: [evaluatePlain(c.target, buildScope(store))],
+          },
+        ],
+        active: false,
+      };
+    case "view":
+      return {
+        effects: [
+          {
+            verb: VERB_SET_STATE,
+            args: [sessionId, PANEL_VIEWING, c.segment],
           },
         ],
         active: false,

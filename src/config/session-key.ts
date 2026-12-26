@@ -16,7 +16,7 @@ import {
 import { isPlacementSetting } from "./placement-identity.js";
 import { SESSION_KEY_TO_SETTING } from "./setting-projections.js";
 import { CONFIRM_KEY_SUFFIX } from "./confirm-step.js";
-import { DIAGNOSTICS_VIEWING } from "./door.js";
+import { DIAGNOSTICS_VIEWING, PANEL_VIEWING } from "./door.js";
 import { CLICK_MODE_KEY, HOVER_KEY } from "./click-mode.js";
 
 // [LAW:one-source-of-truth] These are persisted spellings. A shared pick
@@ -71,7 +71,8 @@ export function sessionKeyKind(key: string): SessionKeyKind {
   // menu namespaces are told before the confirm suffix is.
   if (isMenuStateKey(key)) return { kind: "menu" };
   if (key.endsWith(CONFIRM_KEY_SUFFIX)) return { kind: "confirm" };
-  if (key === DIAGNOSTICS_VIEWING) return { kind: "viewer" };
+  if (key === DIAGNOSTICS_VIEWING || key === PANEL_VIEWING)
+    return { kind: "viewer" };
   if (
     key === CLICK_ERROR_KEY ||
     isPreviewKey(key) ||

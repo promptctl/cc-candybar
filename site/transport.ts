@@ -13,7 +13,14 @@ import {
   keyedEnvironment,
   plainEnvironment,
 } from "../src/daemon/foundations/session-env";
-import { VERB_COPY, VERB_RUN } from "../src/click/wire";
+import {
+  URL_SCHEME,
+  VERB_COPY,
+  VERB_COPY_DIAGNOSTIC,
+  VERB_COPY_PANEL,
+  VERB_DISPATCH,
+  VERB_RUN,
+} from "../src/click/wire";
 import { daemonWorld } from "../src/host";
 import {
   effectsOf,
@@ -28,7 +35,10 @@ import { ephemeralSessionFile } from "../src/daemon/session-state-file";
 import { ephemeralSessionStorage } from "../src/daemon/session-stores";
 import { DEFAULT_RENDERER_NAME } from "../src/daemon/foundations/renderer-name";
 import {
+  ACTS_ON_DESKTOP,
   PROTOCOL_VERSION,
+  URL_FRAME_KIND,
+  URL_FRAME_VERSION,
   type ClickRequest,
   type PointerRequest,
   type ReaderRenderRequest,
@@ -160,7 +170,8 @@ function preview(configDir = CLAUDE_DIR) {
     feed?.close();
     feed = undefined;
   }
-  const publish = publishingFrames(linkSignerOver(adapters.linkKey));
+  const signer = linkSignerOver(adapters.linkKey);
+  const publish = publishingFrames(signer);
   // [LAW:effects-at-boundaries] The window lives here. Consume its declaration
   // locally so the daemon never starts a second process or places a desktop panel.
   const renderer = inProcessRenderer(core => ({
@@ -238,7 +249,7 @@ function preview(configDir = CLAUDE_DIR) {
       if (surface.terminal) return feed?.hover(action);
       notify();
     },
-    publish, animation: (id: Parameters<SwitchChoice>[0]) => animation(id), read: (...args: Parameters<WindowReader>) => read(...args),
+    publish, signer, animation: (id: Parameters<SwitchChoice>[0]) => animation(id), read: (...args: Parameters<WindowReader>) => read(...args),
     submitted: undefined as {key:string; width: number; ready:Promise<void>} | undefined,
   };
 }
@@ -450,33 +461,131 @@ function copy(text: string): Promise<string | null> {
   );
 }
 
-// A click carrying a verb that acts on the machine (HOST_VERBS) is never sent
-// to the daemon, as on any bar driven outside a real session. A click that only
-// copies is the page's own to do: its clipboard.
-async function activate(url: string): Promise<string | null> {
-  const effects = effectsOf(url);
-  // [LAW:effects-at-boundaries] Match a single named action to a capability
-  // of this session. The page never executes a command line from a link.
-  const [effect] = effects;
-  if (effects.length === 1 && effect?.verb === VERB_RUN) {
-    const [session,name] = effect.args;
-    const run = session && name && live?.action(session,name);
-    if (run) {
-      run();
-      return null;
+// Rewrite a verified dispatch link by omitting only the `e` entries handled
+// locally in the browser, preserving `does`, `animate`, `from.*`, and every
+// remaining effect verbatim.
+function withoutHandledEffects(
+  href: string,
+  handledIndices: ReadonlySet<number>,
+): string {
+  const prefix = `${URL_SCHEME}://${VERB_DISPATCH}/`;
+  const params = new URLSearchParams(href.slice(prefix.length));
+  const kept = new URLSearchParams();
+  let index = 0;
+  for (const [key, value] of params) {
+    if (key === "e") {
+      if (!handledIndices.has(index)) kept.append(key, value);
+      index++;
+    } else {
+      kept.append(key, value);
     }
   }
-  const host = effects.filter((e) => HOST_VERBS.has(e.verb));
+  return `${prefix}${kept.toString()}`;
+}
+
+// A click carrying a verb that acts on the machine (HOST_VERBS) is never sent
+// to the daemon, as on any bar driven outside a real session. Copies use the
+// page's own clipboard, and bound local `run` actions execute in-browser while
+// any sibling daemon effects (e.g. `do: [run, view]`) still reach the daemon.
+async function activate(url: string): Promise<string | null> {
+  // [LAW:single-enforcer] Verify the link's HMAC before running any bound
+  // local capability, writing to the clipboard, or re-signing sibling effects.
+  const opened = current.signer.openLink(url);
+  if (opened.kind === "failed") return opened.reason;
+  const effects = effectsOf(url);
+  // [LAW:effects-at-boundaries] Match named `run` actions to capabilities bound
+  // by this session; the page never executes a command line from a link.
+  const localRuns: Array<() => void> = [];
+  const handledIndices = new Set<number>();
+  const remaining: typeof effects = [];
+  effects.forEach((effect, index) => {
+    if (effect.verb === VERB_RUN) {
+      const [session, name] = effect.args;
+      const run = session && name && live?.action(session, name);
+      if (run) {
+        localRuns.push(run);
+        handledIndices.add(index);
+        return;
+      }
+    }
+    remaining.push(effect);
+  });
+  const targetUrlForRemaining = () =>
+    handledIndices.size === 0
+      ? url
+      : current.signer.signLink(
+          withoutHandledEffects(opened.value.href, handledIndices),
+          opened.value.source,
+        );
+  const host = remaining.filter((e) => HOST_VERBS.has(e.verb));
   if (host.length > 0) {
-    const copiesOnly = effects.every((e) => e.verb === VERB_COPY);
-    const refused = copiesOnly
-      ? await copy(effects.map((e) => e.args.join("/")).join("\n"))
-      : `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
-    return refused;
+    if (remaining.every((e) => e.verb === VERB_COPY)) {
+      for (const run of localRuns) run();
+      return await copy(remaining.map((e) => e.args.join("/")).join("\n"));
+    }
+    if (
+      remaining.every(
+        (e) => e.verb === VERB_COPY_PANEL || e.verb === VERB_COPY_DIAGNOSTIC,
+      )
+    ) {
+      for (const run of localRuns) run();
+      try {
+        const handled = await current.daemon.handle(
+          {
+            kind: "url",
+            frame: {
+              kind: URL_FRAME_KIND,
+              urlV: URL_FRAME_VERSION,
+              url: targetUrlForRemaining(),
+              actsOn: ACTS_ON_DESKTOP,
+            },
+          },
+          () => false,
+          current.daemon.stats.accept(),
+          () => false,
+        );
+        if (handled.kind === "url" && handled.told.when === "landed") {
+          const { resp, settled } = await handled.told.land();
+          settled(TAKEN);
+          if (!resp.ok) return `${resp.error} (${resp.code})`;
+          const texts =
+            "desktopActs" in resp && resp.desktopActs
+              ? resp.desktopActs
+                  .filter((act) => act.kind === "copy")
+                  .map((act) => act.text)
+              : [];
+          const desktopError =
+            "desktopError" in resp && resp.desktopError
+              ? resp.desktopError
+              : null;
+          if (texts.length > 0) {
+            const copyError = await copy(texts.join("\n"));
+            return copyError ?? desktopError;
+          }
+          return desktopError;
+        }
+        if (handled.kind === "url" && handled.told.when === "at-once") {
+          await handled.told.land();
+          return handled.told.verdict.ok
+            ? null
+            : `${handled.told.verdict.error} (${handled.told.verdict.code})`;
+        }
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    }
+    return `not sent: on a real machine this ${host.map((e) => HOST_VERBS.get(e.verb)).join(", ")}`;
   }
+  for (const run of localRuns) run();
+  if (remaining.length === 0) return null;
   let refused: string | null = null;
   try {
-    await daemon({ v: PROTOCOL_VERSION, kind: "click", url });
+    await daemon({
+      v: PROTOCOL_VERSION,
+      kind: "click",
+      url: targetUrlForRemaining(),
+    });
   } catch (e) {
     refused = e instanceof Error ? e.message : String(e);
   }

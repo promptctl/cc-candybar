@@ -46,3 +46,11 @@ export const SETTINGS_REF = openDisclosureRef(SETTINGS_ANCHOR);
 export const DIAGNOSTICS_VIEWING = `${SETTINGS_NS}diagnostics`;
 // What the viewer's ✕ writes: no message has it as its key.
 export const DIAGNOSTICS_CLOSED = "0";
+
+// [LAW:one-source-of-truth] The session key a config- or plugin-declared text
+// panel is open under, written by any `view` action (whose gate admits only
+// declared `view` segment names plus `PANEL_CLOSED`) and by the panel's ✕.
+// [LAW:types-are-the-program] `:` passes `clickValue` and is forbidden in
+// `layoutComponent` segment names, so no segment can collide with closed.
+export const PANEL_VIEWING = `${SETTINGS_NS}panel`;
+export const PANEL_CLOSED = ":";

@@ -46,7 +46,7 @@ const server = createServer((req, res) => {
         "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
     })
     .end(result.body);
-  if (path === "/health" || service.detail === "server") publish();
+  publish();
 });
 let port = 0;
 // [LAW:effects-at-boundaries] A boot is successful once HTTP is bound.
@@ -76,9 +76,6 @@ let service = await listen(boot());
 async function command(name) {
   const result = operate(service, name, boot);
   service = result.refresh ? await listen(result.service) : result.service;
-  // [LAW:single-enforcer] A bind failure on start/restart opens startup.log
-  // inside Candybar, matching operate()'s failed-start rule.
-  if (result.refresh && service.state === "failed") service.detail = "logs";
   publish();
   if (result.refresh && service.state !== "stopped") announce();
   else if (result.output) console.log(result.output);

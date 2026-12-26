@@ -74,6 +74,7 @@ export type ActionKey =
   | "persist"
   | "copy"
   | "open"
+  | "view"
   | "reset"
   | "undo"
   | "redo"
@@ -312,6 +313,10 @@ type ActionArm =
     } & Writes)
   | { readonly copy: string }
   | { readonly open: string }
+  // [LAW:one-type-per-behavior] Open a declared segment in Candybar's bounded,
+  // scrollable multiline text panel (reusing the same `textPanel` stand-in
+  // viewer diagnostics uses). The target segment is proved declared at load.
+  | { readonly view: string }
   | ({ readonly reset: string } & Writes)
   | { readonly undo: true }
   | { readonly redo: true }

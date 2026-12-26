@@ -34,6 +34,51 @@ export const MANUAL_SCROLL: PanelScroll = {
   since: null,
 };
 
+// [LAW:one-source-of-truth] One scroll-state codec for every text-panel viewer
+// (diagnostics and authored/plugin text panels alike). Opening writes the bare
+// key; scrolling appends position and clock; reopening starts fresh.
+export function encodePanelScroll(key: string, scroll: PanelScroll): string {
+  return [
+    key,
+    scroll.anchor.line,
+    scroll.anchor.offset,
+    scroll.pages,
+    scroll.speed,
+    scroll.since ?? "off",
+  ].join(":");
+}
+
+export function decodePanelScroll(
+  raw: string | null,
+  validKey: (key: string) => boolean = (key) => key.length > 0,
+): { key: string; scroll: PanelScroll } | null {
+  const match =
+    /^([^:]+)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
+      raw ?? "",
+    );
+  if (!match) return null;
+  const [, key, line, offset, pages, speed, since] = match;
+  if (!validKey(key!)) return null;
+  if (line === undefined) return { key: key!, scroll: MANUAL_SCROLL };
+  const top = { line: Number(line), offset: Number(offset) };
+  if (
+    !Number.isSafeInteger(top.line) ||
+    !Number.isSafeInteger(top.offset) ||
+    !Number.isSafeInteger(Number(pages)) ||
+    (since !== "off" && !Number.isFinite(Number(since)))
+  )
+    return null;
+  return {
+    key: key!,
+    scroll: {
+      anchor: top,
+      pages: Number(pages),
+      speed: speed === "2" ? 2 : 1,
+      since: since === "off" ? null : Number(since),
+    },
+  };
+}
+
 export interface PanelMove extends PanelLocation {
   readonly speed: ScrollSpeed;
   readonly auto: boolean;

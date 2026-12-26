@@ -1,8 +1,17 @@
 import { runInAction } from "mobx";
 import { agentOf } from "../../agents/registry.js";
 import { candybarCommandOf } from "../../package-layout.js";
-import { scrollKey, scrollOf } from "../../render/diagnostics.js";
-import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
+import { scrollOf } from "../../render/diagnostics.js";
+import {
+  PANEL_COPY_PREFIX,
+  panelCopyKey,
+  viewedPanel,
+} from "../../render/panel-viewer.js";
+import {
+  encodePanelScroll,
+  type decodePanelScroll,
+} from "../../render/text-panel.js";
+import { DIAGNOSTICS_VIEWING, PANEL_VIEWING } from "../../config/door.js";
 import {
   heldAside,
   routedWrites,
@@ -200,6 +209,8 @@ import {
   VERB_LAUNCH,
   VERB_COPY_DIAGNOSTIC,
   VERB_SCROLL_DIAGNOSTIC,
+  VERB_COPY_PANEL,
+  VERB_SCROLL_PANEL,
   type AdmittedClick,
   type StateWriteEffect,
   type ClickStep,
@@ -431,8 +442,15 @@ function requireDrawer(by: string): Drawing["by"] {
 // never a clipboard silently left as it was.
 const copyDiagnostic: VerbHandler = (args, ctx) => {
   const [by = "", key = ""] = args;
+  const drawer = requireDrawer(by);
+  if (args.length !== 2)
+    throw new BadVerbArgs("invalid diagnostic copy control");
   const sid = ctx.session;
-  const text = ctx.diagnosticCopy(sid, requireDrawer(by), key);
+  // [LAW:types-are-the-program] Panel copies live in a distinct prefixed
+  // namespace and are never readable through copy-diagnostic.
+  const text = key.startsWith(PANEL_COPY_PREFIX)
+    ? undefined
+    : ctx.diagnosticCopy(sid, drawer, key);
   if (text === undefined)
     throw new BadVerbArgs(
       `that message is no longer listed in session ${sid}'s diagnostics — open the indicator beside the settings door again and copy from there`,
@@ -440,24 +458,71 @@ const copyDiagnostic: VerbHandler = (args, ctx) => {
   ask(ctx, { kind: "copy", session: sid, text });
 };
 
-const scrollDiagnostic: VerbHandler = (args, ctx) => {
+const copyPanel: VerbHandler = (args, ctx) => {
+  if (args.length !== 2) throw new BadVerbArgs("invalid panel copy control");
+  const [by = "", segment = ""] = args;
+  const sid = ctx.session;
+  const drawer = requireDrawer(by);
+  const open = viewedPanel(ctx.sessionState.get(sid, PANEL_VIEWING));
+  if (
+    open?.segment !== segment ||
+    !sessionConfig(ctx).gates.state.validate(PANEL_VIEWING, segment).ok
+  )
+    throw new BadVerbArgs(
+      `panel "${segment}" is no longer open in session ${sid} — open it again and copy from there`,
+    );
+  const text = ctx.diagnosticCopy(sid, drawer, panelCopyKey(segment));
+  if (text === undefined)
+    throw new BadVerbArgs(
+      `panel "${segment}" is no longer open in session ${sid} — open it again and copy from there`,
+    );
+  ask(ctx, { kind: "copy", session: sid, text });
+};
+
+// [LAW:one-type-per-behavior] Diagnostics and authored text panels share the
+// same scroll-state codec and click validation, differing only in session key
+// and key parser.
+function scrollViewer(
+  sessionKey: string,
+  subject: string,
+  parse: (raw: string | null) => ReturnType<typeof decodePanelScroll>,
+  args: readonly string[],
+  ctx: ClickContext,
+): void {
   const [key, line, offset, pages, speed, auto] = args;
   if (args.length !== 6 || (auto !== "on" && auto !== "off"))
-    throw new BadVerbArgs("invalid diagnostic scroll control");
-  const state = scrollOf([key, line, offset, pages, speed, "off"].join(":"));
-  if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
-  const current = scrollOf(
-    ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING),
-  );
+    throw new BadVerbArgs(`invalid ${subject} scroll control`);
+  const state = parse([key, line, offset, pages, speed, "off"].join(":"));
+  if (!state) throw new BadVerbArgs(`invalid ${subject} scroll position`);
+  const current = parse(ctx.sessionState.get(ctx.session, sessionKey));
   if (current?.key !== state.key)
-    throw new BadVerbArgs("that diagnostic is no longer open");
+    throw new BadVerbArgs(`that ${subject} is no longer open`);
   ctx.sessionState.set(
     ctx.session,
-    DIAGNOSTICS_VIEWING,
-    scrollKey(state.key, {
+    sessionKey,
+    encodePanelScroll(state.key, {
       ...state.scroll,
       since: auto === "on" ? ctx.tick() : null,
     }),
+  );
+}
+
+const scrollDiagnostic: VerbHandler = (args, ctx) =>
+  scrollViewer(DIAGNOSTICS_VIEWING, "diagnostic", scrollOf, args, ctx);
+
+const scrollPanel: VerbHandler = (args, ctx) => {
+  const gate = sessionConfig(ctx).gates.state;
+  return scrollViewer(
+    PANEL_VIEWING,
+    "panel",
+    (raw) => {
+      const open = viewedPanel(raw);
+      return open && gate.validate(PANEL_VIEWING, open.segment).ok
+        ? { key: open.segment, scroll: open.scroll }
+        : null;
+    },
+    args,
+    ctx,
   );
 };
 
@@ -2123,6 +2188,8 @@ const SESSION_HANDLERS: Record<
   [VERB_LAUNCH]: launch,
   [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
   [VERB_SCROLL_DIAGNOSTIC]: scrollDiagnostic,
+  [VERB_COPY_PANEL]: copyPanel,
+  [VERB_SCROLL_PANEL]: scrollPanel,
 };
 
 // A failure as the bar reports it: under its step's verb. A run of state writes

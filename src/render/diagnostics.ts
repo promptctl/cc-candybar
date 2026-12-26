@@ -21,12 +21,18 @@ import { DIAGNOSTICS_CLOSED, DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { type Drawing } from "../config/lanes.js";
 import { RENDERER_GLYPH } from "../config/glyph-library.js";
 import {
-  MANUAL_SCROLL,
-  textPanel,
+  encodePanelScroll,
+  decodePanelScroll,
   type PanelScroll,
-  type PanelMove,
   type TextPosition,
 } from "./text-panel.js";
+import {
+  panelText,
+  renderStandInPanel,
+  viewerDrawnRows,
+  viewerOptions,
+  type PanelGeometry,
+} from "./panel-viewer.js";
 import type { Readings } from "../utils/instant.js";
 import { sanitizeText } from "./diagnostic-text.js";
 import {
@@ -43,12 +49,7 @@ import {
   type DrawnLink,
 } from "./drawn-link.js";
 import { styleWithLink } from "./link-style.js";
-import {
-  drawStripCells,
-  WIDEST_GLYPH_COLS,
-  type BuildLineOptions,
-  type ColorCompatibility,
-} from "./strip.js";
+import { WIDEST_GLYPH_COLS, type BuildLineOptions } from "./strip.js";
 
 // [LAW:types-are-the-program] The four things a reader is told: something
 // is broken (red), something wants attention because it is going wrong
@@ -310,45 +311,15 @@ export interface ViewerPosition {
 
 // The generic open/close action writes a single numeric key. A scroll click
 // writes this same key with its position and clock; reopening starts fresh.
-export function scrollKey(key: string, scroll: PanelScroll): string {
-  return [
-    key,
-    scroll.anchor.line,
-    scroll.anchor.offset,
-    scroll.pages,
-    scroll.speed,
-    scroll.since ?? "off",
-  ].join(":");
-}
+const isDiagnosticKey = (key: string): boolean =>
+  /^[1-9]\d*$/u.test(key) && Number.isSafeInteger(Number(key));
+
+export const scrollKey = encodePanelScroll;
 
 export function scrollOf(
   raw: string | null,
 ): { key: string; scroll: PanelScroll } | null {
-  const match =
-    /^([1-9]\d*)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
-      raw ?? "",
-    );
-  if (!match) return null;
-  const [, key, line, offset, pages, speed, since] = match;
-  if (!Number.isSafeInteger(Number(key))) return null;
-  if (line === undefined) return { key: key!, scroll: MANUAL_SCROLL };
-  const top = { line: Number(line), offset: Number(offset) };
-  if (
-    !Number.isSafeInteger(top.line) ||
-    !Number.isSafeInteger(top.offset) ||
-    !Number.isSafeInteger(Number(pages)) ||
-    (since !== "off" && !Number.isFinite(Number(since)))
-  )
-    return null;
-  return {
-    key: key!,
-    scroll: {
-      anchor: top,
-      pages: Number(pages),
-      speed: speed === "2" ? 2 : 1,
-      since: since === "off" ? null : Number(since),
-    },
-  };
+  return decodePanelScroll(raw, isDiagnosticKey);
 }
 
 // [LAW:one-source-of-truth] What the door's indicator reads (the `diagnostics`
@@ -406,13 +377,7 @@ export function viewerRowCap(bound: number): number {
   return Math.min(MAX_VIEWER_ROWS, bound);
 }
 
-export interface DiagnosticGeometry {
-  // Cells per row: the width of a statusline row, which the bar renders at.
-  readonly width: number;
-  // The most rows the viewer may draw, toolbar included (viewerRowCap).
-  readonly rows: number;
-  readonly colorCompatibility: ColorCompatibility;
-}
+export type DiagnosticGeometry = PanelGeometry;
 
 // The host owns diagnostic identity, links and severity; scrolling and the
 // space reserved for the gutter and toolbar belong to the text panel.
@@ -430,28 +395,7 @@ export function diagnosticPanel(
   const colors = colorsOf(shown.severity);
   const style = new Style({ bgcolor: colors.bg, color: colors.fg });
   const text = (s: string, link?: DrawnLink | null) =>
-    new RichText(s, {
-      end: "",
-      style: link ? styleWithLink(style, link) : style,
-    });
-  const control = (move: PanelMove, says: string) =>
-    actionTarget(
-      [
-        {
-          verb: VERB_SCROLL_DIAGNOSTIC,
-          args: [
-            sessionId,
-            key,
-            String(move.anchor.line),
-            String(move.anchor.offset),
-            String(move.pages),
-            String(move.speed),
-            move.auto ? "on" : "off",
-          ],
-        },
-      ],
-      says,
-    );
+    panelText(style, s, link);
   const content = shown.lines.map((line) => {
     const row = text("").toBuilder();
     line.forEach((span, j) => {
@@ -460,22 +404,18 @@ export function diagnosticPanel(
     });
     return row.finish();
   });
-  const panel = textPanel(content, {
-    background: text(""),
-    width: geometry.width,
-    maxLines: geometry.rows,
-    scroll,
-    tick: time.tick,
+  return renderStandInPanel({
+    content,
+    style,
     leading: text("")
       .append(text("✕", viewerLink(sessionId, DIAGNOSTICS_CLOSED)))
       .append(" " + shown.severity.glyph + " "),
-    button: (label, to, says) =>
-      to
-        ? text(label, control(to, says))
-        : new RichText(label, {
-            end: "",
-            style: style.add(new Style({ dim: true })),
-          }),
+    scrollVerb: VERB_SCROLL_DIAGNOSTIC,
+    key,
+    scroll,
+    sessionId,
+    geometry,
+    time,
     extraControls: (compact) => {
       const buttons: RichText[] = [];
       if (index > 1)
@@ -507,12 +447,6 @@ export function diagnosticPanel(
       return buttons;
     },
   });
-  const options = viewerOptions(geometry);
-  return {
-    top: panel.top,
-    rows: panel.rows.flatMap((row) => drawnRows([row], options)),
-    nextChange: time.at + panel.nextIn,
-  };
 }
 
 // [LAW:single-enforcer] The statusline's handoff line (src/renderer/lane-handoff.ts)
@@ -555,34 +489,8 @@ function viewerLink(
   );
 }
 
-// The viewer's own fixed shape: a plain joiner with NO separator (each word
-// cell carries its own trailing space so the band's background is continuous —
-// the joiner's separator would render unstyled), no intra-cell padding, and
-// wrapping always on: a message exists to be read, so the bar's `autoWrap`
-// policy does not reach it. Width and colour depth are the render's own.
-function viewerOptions(geometry: DiagnosticGeometry): BuildLineOptions {
-  return {
-    endcaps: "plain",
-    separator: "",
-    width: geometry.width,
-    wrap: true,
-    padding: 0,
-    colorCompatibility: geometry.colorCompatibility,
-  };
-}
-
 const cell = (word: string, style: Style): RichText =>
   new RichText(`${word} `, { style, end: "", overflow: "ignore" });
-
-// A strip's drawn lines, each a row of the viewer.
-const drawnRows = (
-  cells: readonly RichText[],
-  opts: BuildLineOptions,
-): readonly Row[] =>
-  drawStripCells(cells, opts).lines.map((runs) => ({
-    kind: "diagnostic",
-    runs,
-  }));
 
 // Continuation lines (a validator emits one issue per line) indent under the
 // glyph; wrapped continuations of a single line start at column 0, which is
@@ -616,6 +524,6 @@ function channelRows(
         .map((w) => cell(w, styled(span.link))),
     );
     const after = i === 0 ? trailing : [];
-    return drawnRows([prefix, ...cells, ...after], opts);
+    return viewerDrawnRows([prefix, ...cells, ...after], opts);
   });
 }

@@ -777,6 +777,14 @@ const registry = {
   persist: writes("persist"),
   copy: sole(arm("copy", { copy: text }, (p) => p)),
   open: sole(arm("open", { open: text }, (p) => p)),
+  view: sole(
+    arm(
+      "view",
+      { view: wireField(layoutComponent, "view segment") },
+      (p) => p,
+      "Open a declared segment in Candybar's scrollable multiline text panel",
+    ),
+  ),
   reset: sole(
     arm("reset", { reset: wireField(clickValue, "reset key") }, (p) => p),
   ),

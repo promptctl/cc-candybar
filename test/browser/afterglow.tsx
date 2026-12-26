@@ -53,6 +53,7 @@ export async function afterglow() {
   await until(`${chosen.title}'s brief in the terminal`, () => opening().includes("INBOX · " + chosen.title));
   const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".agent-shell > .grid-links button:enabled"));
   const isHealth = (control: Element) => control.textContent!.includes("/health");
+  const isProbe = (control: Element) => control.getAttribute("aria-label") === "↻";
   const health = () => controls().find(isHealth);
   await until("the /health control after launch", () => !!health());
 
@@ -219,8 +220,8 @@ export async function afterglow() {
       miss = now;
       return !now;
     });
-    await clicked(`a click on /health ${context}`, isHealth);
-    await entered(`Enter on /health ${context}`, isHealth);
+    await clicked(`a click on /health ↻ ${context}`, isProbe);
+    await entered(`Enter on /health ↻ ${context}`, isProbe);
     const terminals = lab.querySelectorAll(".xterm");
     if (terminals.length !== 1 || terminals[0] !== terminal || lab.querySelector(".launch")) throw fail("The session was replaced " + context);
     if (!terminal.querySelector(".xterm-rows")!.textContent!.includes(draft)) throw fail("The draft was lost " + context);
@@ -253,22 +254,26 @@ export async function afterglow() {
   }
 
   await operable("after launch");
-  await until("the /health detail panel inside Candybar", () =>
-    (shell.querySelector(":scope > .grid-links")?.textContent ?? "").includes("GET /health"));
-  await clicked("closing the /health detail panel", (control) => control.getAttribute("aria-label") === "✕");
-  await until("the /health detail panel to close", () =>
-    !(shell.querySelector(":scope > .grid-links")?.textContent ?? "").includes("GET /health"));
+  await clicked("opening the /health text panel", isHealth);
+  await until("the /health textPanel inside Candybar", () => {
+    const shown = shell.querySelector(":scope > .grid-links")?.textContent ?? "";
+    return shown.includes("GET /health") && shown.includes("copy") && shown.includes("✕");
+  });
+  if (terminal.querySelector(".xterm-rows")!.textContent!.includes("GET /health"))
+    throw fail("Opening /health text panel printed into the terminal");
+  await clicked("closing the /health text panel", (control) => control.getAttribute("aria-label") === "✕");
+  await until("the bar to return after closing the text panel", () => !!health());
   // The bar moves under a press: between the aim and the click the page
   // scrolls the terminal's row above the bar under the aim, as a wrap moves
   // the bar, so the click reaches no bar action and the phase must aim again.
-  const moved = await clicked("a click on /health as the page scrolls under it", isHealth, () => {
+  const moved = await clicked("a click on /health ↻ as the page scrolls under it", isProbe, () => {
     const row = screen().height / rows().length;
     const lift = centre(health()!).y - (shell.querySelector(":scope > .grid-links")!.getBoundingClientRect().top - row / 2);
     const before = scrollY;
     scrollBy({ top: -lift, behavior: "instant" });
     if (Math.abs(before - scrollY - lift) > 1) throw fail(`The page could not scroll ${Math.round(lift)} px under the press`);
   });
-  if (!moved) throw fail("A scroll under the press left /health on its aim");
+  if (!moved) throw fail("A scroll under the press left /health ↻ on its aim");
   const stoplight = (colour: string) => lab.querySelector<HTMLButtonElement>(".stoplight." + colour)!;
 
   // The tutorial's three cards, the second with its map over the workspace.
