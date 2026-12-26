@@ -1,3 +1,9 @@
+## [1.345.1](https://github.com/promptctl/cc-candybar/compare/v1.345.0...v1.345.1) (2026-12-26)
+
+### Bug Fixes
+
+* **site:** show statusline button details inside Candybar instead of terminal log ([#1295](https://github.com/promptctl/cc-candybar/issues/1295)) ([32cd984](https://github.com/promptctl/cc-candybar/commit/32cd98421e0722893ad40c8e991648f184bd2e3f))
+
 ## [1.345.0](https://github.com/promptctl/cc-candybar/compare/v1.344.1...v1.345.0) (2026-12-26)
 
 ### Features
