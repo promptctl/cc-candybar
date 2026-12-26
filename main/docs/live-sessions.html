@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=bd8a3db01d2b">
+  <link rel="stylesheet" href="../style.css?v=1d62336801da">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -51,7 +51,7 @@
 <li>To compare color motion without waiting for the model, choose <strong>look → effect → wheel</strong>. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.</li>
 </ol>
 <p>To change the effect, use <strong>🍫 → 🎨 look → switch</strong> and choose <strong>Shatter &amp; Assemble</strong> or <strong>Off</strong>. Open <strong>startup</strong> to preview the terminal entrances. <a href="./interaction-authoring.html#choose-an-entrance-and-a-switch">Try the settings and a clickable recovery</a>.</p>
-<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Opened evidence appears inside Candybar itself — never in the terminal session log — with <code>✕</code> to close it. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
+<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Inline controls stay right inside each segment, while multiline evidence opens inside Candybar&#39;s scrollable text panel — never in the terminal session log — with <code>✕</code> to close and <code>⧉ copy</code> to copy. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -61,31 +61,27 @@
 </thead>
 <tbody><tr>
 <td>Server</td>
-<td>Recent requests and routes. Consecutive identical responses to the same request share a line with a count, so background probes leave room for other traffic. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server.</td>
+<td>Expands inline controls (<strong>Restart</strong> and <strong>Stop server</strong> when running, <strong>Start server</strong> when stopped or failed) plus <strong>Routes</strong> to open routes and recent requests in Candybar&#39;s text panel.</td>
 </tr>
 <tr>
 <td>Boot</td>
-<td>The startup log. Boot shows warning and error counts when present, or <strong>Clean</strong> after a successful start with neither. Each start replaces the log and begins a new probe history.</td>
+<td>Opens the startup log in Candybar&#39;s text panel. Boot shows warning and error counts when present, or <strong>Clean</strong> after a successful start with neither. Each start replaces the log and begins a new probe history.</td>
 </tr>
 <tr>
 <td>/health</td>
-<td>A new request with its status and body, or an offline message. It counts once alongside the automatic probes.</td>
+<td>Select the reading to probe and open the full JSON response in Candybar&#39;s text panel, or select <strong>↻</strong> to re-probe inline.</td>
 </tr>
 <tr>
 <td>Tests</td>
-<td>The last individual results. Select <strong>Run tests</strong> in the expanded reading for a fresh run against the saved file.</td>
+<td>Expands <strong>↻ Run tests</strong> inline plus <strong>Results</strong> to open individual test results in Candybar&#39;s text panel.</td>
 </tr>
 <tr>
 <td>Activity</td>
-<td>Select the reading to see the sequence of tools and the latest result. A check marks a returned call, even when tests fail. <strong>Stop Qwen</strong> ends the whole turn and discards an unfinished draft. Completed saves stay in place.</td>
-</tr>
-<tr>
-<td>Undo index.html</td>
-<td>Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings.</td>
+<td>Select the reading to open the full sequence of tools and the latest result in Candybar&#39;s scrollable text panel. <strong>Stop Qwen</strong> and <strong>Undo index.html</strong> run inline on the segment.</td>
 </tr>
 <tr>
 <td>Context</td>
-<td>The model&#39;s current context usage and remaining room in its 16,384-token window. Opening this reading uses no tokens.</td>
+<td>Opens the model&#39;s current context usage and remaining room in its 16,384-token window inside Candybar&#39;s text panel. Opening this reading uses no tokens.</td>
 </tr>
 </tbody></table>
 </div><p>Planning, choosing an action, writing an edit and replying each use a separate model call. The context reading shows the model&#39;s current prompt context against its 16,384-token window and ignores short planning or follow-up checks. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.</p>
