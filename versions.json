@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9df6a33da381c616943571468c0dc08872662c10",
-      "timestamp": "2026-12-26T05:53:17.689Z",
+      "sha": "cf41522f7f104e1a80d88d03b639ee49b6e2d2c6",
+      "timestamp": "2026-12-26T06:01:16.692Z",
       "commits": [
         {
-          "sha": "9df6a33da381c616943571468c0dc08872662c10",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T22:51:38-07:00",
-          "message": "feat(motion): break loaded elastic supports into moving fragments (#1294)\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "cf41522f7f104e1a80d88d03b639ee49b6e2d2c6",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-26T05:58:07Z",
+          "message": "chore(release): set `package.json` to 1.345.0\n\n## [1.345.0](https://github.com/promptctl/cc-candybar/compare/v1.344.1...v1.345.0) (2026-12-26)\n\n### Features\n\n* **motion:** break loaded elastic supports into moving fragments ([#1294](https://github.com/promptctl/cc-candybar/issues/1294)) ([9df6a33](https://github.com/promptctl/cc-candybar/commit/9df6a33da381c616943571468c0dc08872662c10))\n"
         }
       ]
     },
