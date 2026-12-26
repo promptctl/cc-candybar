@@ -466,7 +466,7 @@ const copyPanel: VerbHandler = (args, ctx) => {
   const open = viewedPanel(ctx.sessionState.get(sid, PANEL_VIEWING));
   if (
     open?.segment !== segment ||
-    !sessionConfig(ctx).gates.state.validate(PANEL_VIEWING, segment).ok
+    !sessionConfig(ctx).gates.state.validate(PANEL_VIEWING, open.key).ok
   )
     throw new BadVerbArgs(
       `panel "${segment}" is no longer open in session ${sid} — open it again and copy from there`,
@@ -490,7 +490,11 @@ function scrollViewer(
   ctx: ClickContext,
 ): void {
   const [key, line, offset, pages, speed, auto] = args;
-  if (args.length !== 6 || (auto !== "on" && auto !== "off"))
+  if (
+    args.length !== 6 ||
+    (auto !== "on" && auto !== "off") ||
+    [line, offset, pages, speed].some((field) => field!.includes(":"))
+  )
     throw new BadVerbArgs(`invalid ${subject} scroll control`);
   const state = parse([key, line, offset, pages, speed, "off"].join(":"));
   if (!state) throw new BadVerbArgs(`invalid ${subject} scroll position`);
@@ -517,8 +521,8 @@ const scrollPanel: VerbHandler = (args, ctx) => {
     "panel",
     (raw) => {
       const open = viewedPanel(raw);
-      return open && gate.validate(PANEL_VIEWING, open.segment).ok
-        ? { key: open.segment, scroll: open.scroll }
+      return open && gate.validate(PANEL_VIEWING, open.key).ok
+        ? { key: open.key, scroll: open.scroll }
         : null;
     },
     args,

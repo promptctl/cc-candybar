@@ -37,6 +37,7 @@ import {
   DIAGNOSTICS_CLOSED,
   PANEL_CLOSED,
   PANEL_VIEWING,
+  parsePanelTarget,
 } from "../config/door.js";
 import { REPO_ANSWERS, type RepoAnswer } from "../config/loader/repo-gate.js";
 import type { LayerRole } from "../config/layer-role.js";
@@ -339,8 +340,11 @@ function sayRing(action: string, raw: string): string {
 function sayWrite(key: string, value: string): string {
   const { kind } = sessionKeyKind(key);
   if (kind === "viewer") {
-    if (key === PANEL_VIEWING)
-      return value === PANEL_CLOSED ? "close panel" : `open ${value}`;
+    if (key === PANEL_VIEWING) {
+      if (value === PANEL_CLOSED) return "close panel";
+      const target = parsePanelTarget(value);
+      return `open ${target ? target.segment : value}`;
+    }
     return `${value === DIAGNOSTICS_CLOSED ? "close" : "open"} diagnostics`;
   }
   const set = `set ${key} to ${value}`;

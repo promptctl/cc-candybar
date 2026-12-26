@@ -12,7 +12,11 @@ import {
 import { stateGateOf } from "../../src/config/gates/state-validators";
 import { withDroppedPlacements } from "../../src/config/loader/plugins";
 import { valueReadsOf } from "../../src/config/loader/value-reads";
-import { PANEL_CLOSED, PANEL_VIEWING } from "../../src/config/door";
+import {
+  encodePanelTarget,
+  PANEL_CLOSED,
+  PANEL_VIEWING,
+} from "../../src/config/door";
 import { effectsOf, HOST_VERBS } from "../../src/click/read";
 import {
   effectsUrl,
@@ -101,11 +105,21 @@ describe("general-purpose textPanel `view` actions", () => {
       ok: true,
       value: "notesPanel",
     });
+    expect(gate.validate(PANEL_VIEWING, "notesPanel:trigger")).toEqual({
+      ok: true,
+      value: "notesPanel:trigger",
+    });
     expect(gate.validate(PANEL_VIEWING, PANEL_CLOSED)).toEqual({
       ok: true,
       value: PANEL_CLOSED,
     });
+    expect(gate.validate(PANEL_VIEWING, "notesPanel:").ok).toBe(false);
+    expect(gate.validate(PANEL_VIEWING, "notesPanel:a:b").ok).toBe(false);
+    expect(gate.validate(PANEL_VIEWING, "notesPanel:notAPlacement").ok).toBe(
+      false,
+    );
     expect(gate.validate(PANEL_VIEWING, "model").ok).toBe(false);
+    expect(gate.validate(PANEL_VIEWING, "model:trigger").ok).toBe(false);
   });
 
   test("view action does not cause false dependency cycles or projection tainting on triggers", () => {
@@ -218,21 +232,30 @@ describe("general-purpose textPanel `view` actions", () => {
     ).toBeNull();
   });
 
-  test("drawDsl evaluates viewed segment with default .settings and propagates clock nextChange through standIn", () => {
+  test("drawDsl evaluates viewed segment with default .settings, propagates clock nextChange, and renders triggering segment or door row header", () => {
     const cfg = parseAndValidate(
       "<panel-settings-clock>",
       `{
-        actions: { openInfo: { view: "infoPanel" } },
+        actions: {
+          openInfo: { view: "infoPanel" },
+          openSecond: { view: "secondPanel" },
+        },
         segments: {
           trigger: { template: '{{ action "openInfo" "Info" }}' },
+          sibling: { template: 'SiblingOnly' },
+          hiddenTrigger: { when: 'false', template: '{{ action "openInfo" "Hidden" }}' },
           infoPanel: {
             settings: {
               heading: { label: "Heading", domain: ["Status", "Detail"], default: "Status" },
             },
-            template: '{{ .settings.heading }} {{ date "15:04:05" now }}',
+            template: '{{ .settings.heading }} {{ date "15:04:05" now }} {{ action "openSecond" "Next" }}',
           },
+          secondPanel: { template: 'Second body' },
         },
-        root: { h: ["trigger"] },
+        root: { v: [
+          { h: ["candybar.menu", "sibling"] },
+          { h: ["trigger", "hiddenTrigger"] },
+        ] },
       }`,
       undefined,
       DEFAULT_DSL_CONFIG,
@@ -263,6 +286,39 @@ describe("general-purpose textPanel `view` actions", () => {
       selections: () => selections,
     });
     const at = instantOf(new Date(Date.UTC(2026, 9, 25, 12, 0, 0)));
+    const drawOpts = {
+      endcaps: "plain" as const,
+      colorCompatibility: "truecolor" as const,
+      wrap: true,
+      padding: 1,
+      width: 100,
+    };
+
+    // Clicking a `view` action rendered in a bar segment carries that placement ID.
+    const barOnly = drawDsl(
+      cfg,
+      compiled,
+      store,
+      registry,
+      inForceInputs(selection),
+      at,
+      drawOpts,
+      selection,
+    );
+    const barLinks = barOnly.frame.rows.flatMap((row) =>
+      row.runs.flatMap((run) =>
+        run.link ? [{ text: run.text.trim(), url: hrefOfDrawnLink(run.link) }] : [],
+      ),
+    );
+    const infoLink = barLinks.find((l) => l.text === "Info")!;
+    expect(effectsOf(infoLink.url)[0]!.args).toEqual([
+      TEST_SESSION,
+      PANEL_VIEWING,
+      "infoPanel:trigger",
+    ]);
+
+    // Triggered from a segment: header shows ONLY that triggering segment, and
+    // a nested `view` link inside the panel preserves the real bar trigger.
     const drawn = drawDsl(
       cfg,
       compiled,
@@ -270,20 +326,23 @@ describe("general-purpose textPanel `view` actions", () => {
       registry,
       inForceInputs(selection),
       at,
-      {
-        endcaps: "plain",
-        colorCompatibility: "truecolor",
-        wrap: true,
-        padding: 1,
-        width: 100,
-      },
-      { ...selection, viewingPanel: "infoPanel" },
+      drawOpts,
+      { ...selection, viewingPanel: { segment: "infoPanel", trigger: "trigger" } },
     );
     expect(drawn.warnings).toEqual([]);
     expect(drawn.panel).toBeDefined();
-    expect(drawn.panel!.copyText).toBe("Status 12:00:00");
+    expect(drawn.panel!.copyText).toBe("Status 12:00:00 Next");
+    const triggerHeader = drawn.panel!.headerRows
+      .map((r) => plainOf(r.runs))
+      .join("\n");
+    expect(triggerHeader).toContain("Info");
+    expect(triggerHeader).not.toContain("SiblingOnly");
+
+    // Nested `view` link rendered inside `infoPanel` carries the real bar
+    // trigger (`trigger`), never the unplaced `infoPanel` segment name.
     const rendered = segmentPanel({
       segment: drawn.panel!.segment,
+      trigger: "trigger",
       content: drawn.panel!.content,
       style: drawn.panel!.style,
       scroll: MANUAL_SCROLL,
@@ -292,13 +351,72 @@ describe("general-purpose textPanel `view` actions", () => {
       geometry: { width: 80, rows: 4, colorCompatibility: "truecolor" },
       time: { at, tick: 0 as Tick },
     });
+    const nestedNext = panelLinksOf(rendered).find((l) => l.text === "Next")!;
+    expect(effectsOf(nestedNext.url)[0]!.args).toEqual([
+      TEST_SESSION,
+      PANEL_VIEWING,
+      "secondPanel:trigger",
+    ]);
+
+    // Not attached to a segment (trigger: null) or when the triggering
+    // placement is currently hidden: header falls back to the candybar.menu row,
+    // and nested `view` links stay detached (`secondPanel`).
+    for (const fallbackTrigger of [null, "hiddenTrigger"] as const) {
+      const fallbackDrawn = drawDsl(
+        cfg,
+        compiled,
+        store,
+        registry,
+        inForceInputs(selection),
+        at,
+        drawOpts,
+        {
+          ...selection,
+          viewingPanel: { segment: "infoPanel", trigger: fallbackTrigger },
+        },
+      );
+      const doorHeader = fallbackDrawn.panel!.headerRows
+        .map((r) => plainOf(r.runs))
+        .join("\n");
+      expect(doorHeader).toContain("🍫");
+      expect(doorHeader).toContain("SiblingOnly");
+      expect(doorHeader).not.toContain("Info");
+      if (fallbackTrigger === null) {
+        const detachedRendered = segmentPanel({
+          segment: fallbackDrawn.panel!.segment,
+          trigger: null,
+          content: fallbackDrawn.panel!.content,
+          style: fallbackDrawn.panel!.style,
+          scroll: MANUAL_SCROLL,
+          sessionId: sid,
+          by: "request",
+          geometry: { width: 80, rows: 4, colorCompatibility: "truecolor" },
+          time: { at, tick: 0 as Tick },
+        });
+        const detachedNext = panelLinksOf(detachedRendered).find(
+          (l) => l.text === "Next",
+        )!;
+        expect(effectsOf(detachedNext.url)[0]!.args).toEqual([
+          TEST_SESSION,
+          PANEL_VIEWING,
+          "secondPanel",
+        ]);
+      }
+    }
+
     const deadline = frameDeadline(
       rendered.nextChange,
       drawn.panel!.nextChange,
+      drawn.panel!.headerNextChange,
     );
     expect(Number.isFinite(deadline)).toBe(true);
     expect(deadline).toBe(at);
-    const stood = standIn(drawn.frame, rendered.rows, deadline, ["asyncSource"]);
+    const stood = standIn(
+      drawn.frame,
+      [...drawn.panel!.headerRows, ...rendered.rows],
+      deadline,
+      ["asyncSource"],
+    );
     expect(stood.nextChange).toBe(deadline);
     expect(stood.pending).toEqual(["asyncSource"]);
     registry.dispose();
@@ -338,7 +456,7 @@ describe("general-purpose textPanel `view` actions", () => {
 
     const state = new SessionState();
     state.take(sid, null, null);
-    state.set(sid, PANEL_VIEWING, "logBody");
+    state.set(sid, PANEL_VIEWING, encodePanelTarget("logBody", "trigger"));
     const tick = 10;
     recordRender(state, sid);
 
@@ -361,6 +479,7 @@ describe("general-purpose textPanel `view` actions", () => {
       if (!open) return null;
       return segmentPanel({
         segment: open.segment,
+        trigger: open.trigger,
         content,
         style,
         scroll: open.scroll,
@@ -392,6 +511,7 @@ describe("general-purpose textPanel `view` actions", () => {
     expect(effectsOf(down.url)[0]!.verb).toBe(VERB_SCROLL_PANEL);
     const downResult = await clickActing(down.url, ctx);
     expect(downResult).toEqual([]);
+    expect(viewedPanel(state.get(sid, PANEL_VIEWING))?.trigger).toBe("trigger");
     const paged = draw()!;
     expect(panelTextOf(paged)).toContain("entry 5");
     expect(panelTextOf(paged)).toContain("entry 8");

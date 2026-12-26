@@ -766,31 +766,43 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.match(monitored.control("results"),/FAIL  Ticket link/);
     assert.equal(priorResults,monitored.results);
     const beforeManual=output.length;
+    const closePanel=async()=>{
+      await action("✕");
+      await until(frame=>!text(frame).includes("✕"),"closing text panel");
+    };
     await action("Tests ·");
     await action("Results");
-    assert.match(text(await until("Latest test results")),/Latest test results.*FAIL  Ticket link/s);
-    await action("✕");
-    await until("Run tests");
+    assert.match(text(await until("Latest test results")),/Tests ·.*Latest test results.*FAIL  Ticket link/s);
+    await closePanel();
     await action("Run tests");
     await action("Results");
     assert.match(text(await until("Test · index.html")),/Test · index\\.html.*FAIL  Ticket link/s);
-    await action("✕");
+    await closePanel();
     await until("/health");
     const before=monitored.snapshot();
     assert.match(monitored.control("probe"),/503 .*degraded/);
     assert.equal(monitored.probes,before.probes+1);
     assert.equal(monitored.failures,before.failures+1);
     await action("/health");
-    const healthPanel=text(await until("degraded"));
-    assert.match(healthPanel,/GET \\/health.*503.*"status": "degraded"/s);
+    const healthFrame=await until("degraded");
+    const healthPanel=text(healthFrame);
+    assert.match(healthPanel,/\\/health 503.*↻.*✕.*GET \\/health.*503.*"status": "degraded"/s);
+    assert.doesNotMatch(healthPanel,/Boot ·/);
     assert.match(healthPanel,/copy/);
-    await action("✕");
+    // Inline ↻ in the triggering segment header stays operable while the panel is open.
+    const probesOpen=Number(healthPanel.match(/[0-9]+\\/([0-9]+) failed/)[1]);
+    await action("↻");
+    const reprobed=text(await until(frame=>{
+      const m=text(frame).match(/[0-9]+\\/([0-9]+) failed/);
+      return m && Number(m[1])>probesOpen && text(frame).includes("degraded");
+    },"reprobing /health from header while panel stays open"));
+    assert.match(reprobed,/GET \\/health/);
+    await closePanel();
     await until("Server running");
     await action("Server running");
     await action("Routes");
-    assert.match(text(await until("GET /book → 404")),/Routes.*GET \\/tickets.*Recent.*GET \\/book → 404/s);
-    await action("✕");
-    await until("Restart");
+    assert.match(text(await until("GET /book → 404")),/Server running.*Routes.*GET \\/tickets.*Recent.*GET \\/book → 404/s);
+    await closePanel();
     await action("Restart");
     assert.equal(view.page.body,original);
     await action("Server running");
@@ -799,7 +811,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await until("/health offline");
     await action("/health");
     assert.match(text(await until("No response · server stopped")),/No response · server stopped/);
-    await action("✕");
+    await closePanel();
     await until("Server stopped");
     await action("Server stopped");
     await action("Start server");
@@ -817,17 +829,16 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const beforeBrokenClicks=output.length;
     await action("/health");
     assert.match(text(await until("No response · server failed")),/No response · server failed/);
-    await action("✕");
+    await closePanel();
     await until("Server failed");
     await action("Server failed");
     await action("Routes");
     assert.match(text(await until("ERROR")),/ERROR/);
-    await action("✕");
-    await until("Start server");
+    await closePanel();
     await action("Start server");
     const logs=await action("Boot");
     assert.match(text(await until("startup.log")),/startup\\.log.*ERROR.*Startup aborted/s);
-    await action("✕");
+    await closePanel();
     await until("Undo index.html");
     await action("Undo index.html");
     assert.equal(view.previous,undefined);
@@ -848,25 +859,24 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const beforeGreenClicks=output.length;
     await action("/health");
     assert.match(text(await until("ready")),/200.*"status": "ready"/s);
-    await action("✕");
+    await closePanel();
     await until("Tests ·");
     await action("Tests ·");
     await action("Results");
     const greenTests=text(await until("Latest test results"));
     assert.doesNotMatch(greenTests,/FAIL/);
-    await action("✕");
-    await until("Run tests");
+    await closePanel();
     await action("Run tests");
     await action("Results");
     const ranTests=text(await until("Test · index.html"));
     assert.equal(ranTests.split("PASS").length-1,4);
-    await action("✕");
+    await closePanel();
     await until("✓ Edit");
     const settled=text(await until("Context 100/16,384"));
     assert.doesNotMatch(settled,/\\btokens\\b/);
     await action("Context");
     assert.match(text(await until("99% remaining")),/Context  100 \\/ 16,384 tokens \\(99% remaining\\)/);
-    await action("✕");
+    await closePanel();
     await until("Boot");
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
@@ -880,14 +890,14 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const bootPanel=text(await until("startup.log"));
     assert.match(bootPanel,/INFO.*Listening/);
     assert.doesNotMatch(bootPanel,/WARN|ERROR/);
-    await action("✕");
+    await closePanel();
     await until("✓ Edit");
     await action("✓ Edit");
     const editPanel=text(await until("Saved index.html"));
     assert.match(editPanel,/1 · Read startup\\.log · warn.*2 · Read routes · returned.*3 · Edit index\\.html · returned/s);
     assert.match(editPanel,/Edit index\\.html.*returned.*Saved index\\.html/s);
     assert.equal(output.length,beforeGreenClicks,"inspecting health/tests/context/boot/activity never writes to xterm");
-    await action("✕");
+    await closePanel();
     await until("Undo index.html");
     await action("Undo index.html");
     assert.deepEqual(signals(await until("/health 503")),failing);
@@ -911,7 +921,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.doesNotMatch(afterClassify,/Context 62\\/16,384/);
     await action("Context");
     assert.match(text(await until("100 / 16,384 tokens")),/Context  100 \\/ 16,384 tokens/);
-    await action("✕");
+    await closePanel();
     classifyInput=100;
     await run("Check the site","TEST");
     const failedTool=await until("✓ Test · fail");
@@ -930,7 +940,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"a chat reply originates no call");
     await action("✓ Test");
     assert.match(text(await until("Test index.html")),/Test index\\.html.*returned.*FAIL  Ticket link/s);
-    await action("✕");
+    await closePanel();
     await until("✓ Test");
     // Each tool that names a destination names one a reading on the bar
     // signals, so its path has somewhere to land.
@@ -951,10 +961,14 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const readPanel=text(await until("<!doctype html>"));
     assert.match(readPanel,/Read index\\.html.*returned.*<!doctype html>/s);
     assert.doesNotMatch(readPanel,/Get tickets/);
-    // Scroll down inside the bounded textPanel to verify full unclipped HTML.
+    // Scroll down inside the bounded textPanel (header + 5 panel rows at rows=22)
+    // to verify full unclipped HTML across multiple pages while the header stays pinned.
     await action("▼");
-    assert.match(text(await until("Get tickets")),/Get tickets/);
-    await action("✕");
+    await until("<h1>Afterglow</h1>");
+    await action("▼");
+    const page3=text(await until("Get tickets"));
+    assert.match(page3,/✓ Read index\\.html.*Get tickets/s);
+    await closePanel();
     size.rows = savedRows;
     await until("✓ Read");
     for (const [action,target] of [["HEALTH","health"],["LOGS","boot"],["ROUTES","server"],["ACCESS","server"]])

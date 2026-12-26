@@ -365,6 +365,7 @@ export class ViewParts {
       get shownSettings() {
         return presentation.get()?.settings;
       },
+      activeSegment: source.activeSegment,
       store,
       registry,
       get width() {

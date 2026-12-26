@@ -21,10 +21,12 @@ import {
   installedThemesNote,
 } from "../../themes/policy";
 import type { ActionDecl } from "../action";
-import { PANEL_CLOSED, PANEL_VIEWING } from "../door";
+import { PANEL_CLOSED, PANEL_VIEWING, parsePanelTarget } from "../door";
 import { configOptionDomains } from "../edit-chrome";
 import { resolveOptionDomain, type ResolvedDomain } from "../option-domain";
 import type { DslConfig } from "../dsl-types";
+import { placementIds } from "../dsl-types";
+import { presetNames, presetRoot } from "../presets";
 import { keyDomain, memberDomainOf, settingTable } from "../setting-table";
 import {
   ActionTableConflict,
@@ -105,14 +107,7 @@ function actionKeySpecs(
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
   config: DslConfig,
 ): KeySpecContribution[] {
-  if ("view" in a) {
-    return [
-      {
-        key: PANEL_VIEWING,
-        spec: { kind: "allow-list", allowed: [a.view, PANEL_CLOSED] },
-      },
-    ];
-  }
+  if ("view" in a) return [];
   if (!("set" in a)) return [];
   if ("to" in a) {
     return [{ key: a.set, spec: { kind: "allow-list", allowed: [a.to] } }];
@@ -161,16 +156,53 @@ function dropBaselineAllowLists(
   );
 }
 
+// [LAW:one-source-of-truth] One domain for `PANEL_VIEWING` across all `view`
+// actions: admits `PANEL_CLOSED`, any declared `view` segment, or that segment
+// paired with a placement ID declared in this config (`"<segment>:<trigger>"`).
+function panelViewContribution(config: DslConfig): KeySpecContribution[] {
+  const views = new Set(
+    Object.values(config.actions).flatMap((a) => ("view" in a ? [a.view] : [])),
+  );
+  if (views.size === 0) return [];
+  const placements = new Set(
+    presetNames(config.presets).flatMap((preset) =>
+      placementIds(presetRoot(config, preset).node),
+    ),
+  );
+  const list = [...views].join(", ");
+  return [
+    {
+      key: PANEL_VIEWING,
+      spec: {
+        kind: "domain",
+        domain: {
+          parse: (raw) => {
+            if (raw === PANEL_CLOSED) return raw;
+            const parsed = parsePanelTarget(raw);
+            return parsed !== null &&
+              views.has(parsed.segment) &&
+              (parsed.trigger === null || placements.has(parsed.trigger))
+              ? raw
+              : null;
+          },
+          description: `one of ${list} (optionally ":<trigger>") or "${PANEL_CLOSED}"`,
+        },
+      },
+    },
+  ];
+}
+
 // [LAW:one-source-of-truth] The writable-key surface a config's `set` actions
 // need, DERIVED from the action table — the same declarations the
 // `{{ action }}` fn realizes a click from are the gate the wire enforces.
 function actionContributions(config: DslConfig): KeySpecContribution[] {
   const perConfigDomains = configOptionDomains(config);
-  return dropBaselineAllowLists(
-    Object.values(config.actions).flatMap((a) =>
+  return dropBaselineAllowLists([
+    ...panelViewContribution(config),
+    ...Object.values(config.actions).flatMap((a) =>
       actionKeySpecs(a, perConfigDomains, config),
     ),
-  );
+  ]);
 }
 
 // [LAW:single-enforcer] The SOLE derivation: what a config contributes to its
