@@ -148,6 +148,10 @@ async function visit() {
       document.querySelector<HTMLButtonElement>('#strip [data-action="undo"]')
         ?.disabled === false,
   );
+  await until("frame rate and peak interval during fracture", () => {
+    const graph = document.querySelector("#strip .frame-graph")?.textContent;
+    return healthy() && /\d FPS/.test(graph ?? "") && /\d ms peak/.test(graph ?? "");
+  });
 
   return "verified playground benches";
 }

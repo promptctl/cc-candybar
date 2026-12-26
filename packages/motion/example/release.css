@@ -56,7 +56,9 @@ section {
 .live { display: flex; flex-direction: column; padding: 18px 22px; min-width: 0 }
 .number { font: 13px var(--mono); color: var(--lilac) }
 h2 { margin: 0; letter-spacing: -.025em; font-size: 18px }
-.activity { margin-left: auto; font: 12px var(--mono); color: var(--mint) }
+.session { flex-wrap: wrap }
+.frame-graph { display: flex; margin-left: auto }
+.activity { font: 12px var(--mono); color: var(--mint) }
 .activity::before { content: "●"; margin-right: 6px }
 .stage { position: relative; width: 100%; margin: auto 0; touch-action: none }
 .strip { height: 48px }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { three, type Device } from "@promptctl/motion";
+import { frameGraph } from "../../packages/motion/example/frame-graph";
 import { PACKAGE_VERSION } from "../../src/version";
 import type { HostKind } from "./motion-hosts";
 import {
@@ -83,6 +84,7 @@ function BenchCard({
   onError: (error: unknown) => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const graphRef = useRef<HTMLSpanElement>(null);
   const [runNumber, setRunNumber] = useState(0);
   const [activity, setActivity] = useState("Starting");
   const [snapshot, setSnapshot] = useState<BenchSnapshot>({
@@ -93,13 +95,15 @@ function BenchCard({
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return;
+    if (!stage || !graphRef.current) return;
     const refresh = () => setSnapshot(mounted.snapshot());
     const mounted = scene.mountBench(kind, stage, device, refresh, onError);
+    const graph = frameGraph(graphRef.current);
     refresh();
 
     const unsubscribe = mounted.world.presentation.subscribe(() => {
       const view = mounted.world.presentation.get();
+      graph.present(view);
       if (view.state === "current") {
         setActivity(view.activity === "idle" ? "At rest" : "Moving");
         mounted.onFrame(view.frame);
@@ -112,6 +116,7 @@ function BenchCard({
 
     return () => {
       unsubscribe();
+      graph.dispose();
       mounted.dispose();
     };
   }, [kind, device, scene, mountKey, runNumber, onError]);
@@ -138,6 +143,7 @@ function BenchCard({
           <span className="activity" data-activity={activity}>
             {activity}
           </span>
+          <span className="frame-graph" ref={graphRef} />
         </div>
         <div
           className={`stage ${kind}`}

@@ -9,6 +9,7 @@ import {
 import { observe } from "@promptctl/motion/mobx";
 import { mountHost, type Command, type Label } from "./hosts";
 import { controls, forecast } from "./rehearsal";
+import { frameGraph } from "./frame-graph";
 
 function chart(
   section: HTMLElement,
@@ -65,6 +66,7 @@ function experiment(
     const input = controls(speed);
     const host = mountHost(kind, stage, device, input.setup, activate);
     const { world } = host;
+    const graph = frameGraph(section.querySelector<HTMLElement>(".frame-graph")!);
     let launched = false;
     let savedPulses = 0;
     let label: Label = "Launch";
@@ -154,6 +156,7 @@ function experiment(
 
     const unsubscribe = world.presentation.subscribe(() => {
       const view = world.presentation.get();
+      graph.present(view);
       compare.disabled = !sample(view);
       if (view.state === "current") {
         const state = view.activity === "idle" ? "At rest" : "Moving";
@@ -173,6 +176,7 @@ function experiment(
     status();
     return () => {
       unsubscribe();
+      graph.dispose();
       history?.dispose();
       host.dispose();
     };

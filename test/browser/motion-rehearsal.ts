@@ -33,6 +33,8 @@ async function exercise() {
   button("panel", "checks").click();
   button("panel", "gate").click();
   await until("the closed gate", () => ready("panel") && !!status("panel")?.includes("1 pulse · Gate closed"));
+  await until("the installed example reports React frame rate", () =>
+    healthy() && /\d FPS/.test(document.querySelector("#panel .frame-graph")?.textContent ?? ""));
   button("panel", "launch").click();
   requireState(status("panel")?.includes("Undo unavailable"), "Rewound into an incompatible fit");
   panel.style.width = "";
