@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f87f4c070339182e70103709d48774dbf6c13c30",
-      "timestamp": "2026-12-26T03:58:22.078Z",
+      "sha": "82c16fe8c206d35d6a1db917c650ad205fb49b57",
+      "timestamp": "2026-12-26T04:04:03.706Z",
       "commits": [
         {
-          "sha": "f87f4c070339182e70103709d48774dbf6c13c30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-25T20:55:38-07:00",
-          "message": "fix(site): pace Qwen WebGPU prefill for WebKit and show model context only (#1293)\n\n* fix(site): pace Qwen WebGPU prefill for WebKit and show model context only\n\n* chore(ci): remove unused AI code review workflow"
+          "sha": "82c16fe8c206d35d6a1db917c650ad205fb49b57",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-26T04:00:51Z",
+          "message": "chore(release): set `package.json` to 1.344.1\n\n## [1.344.1](https://github.com/promptctl/cc-candybar/compare/v1.344.0...v1.344.1) (2026-12-26)\n\n### Bug Fixes\n\n* **site:** pace Qwen WebGPU prefill for WebKit and show model context only ([#1293](https://github.com/promptctl/cc-candybar/issues/1293)) ([f87f4c0](https://github.com/promptctl/cc-candybar/commit/f87f4c070339182e70103709d48774dbf6c13c30))\n"
         }
       ]
     },
