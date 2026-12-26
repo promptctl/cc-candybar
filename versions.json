@@ -4,15 +4,22 @@
     {
       "version": "pr-1297",
       "ref": "refs/pull/1297/merge",
-      "sha": "8bfc9ddd59631c09b52773ce09179fbcc50b905e",
-      "timestamp": "2026-12-26T14:31:48.601Z",
+      "sha": "8afadf027fb8166988f7cf30bf5cf00e3d849025",
+      "timestamp": "2026-12-26T14:45:50.413Z",
       "commits": [
         {
-          "sha": "8bfc9ddd59631c09b52773ce09179fbcc50b905e",
+          "sha": "8afadf027fb8166988f7cf30bf5cf00e3d849025",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T14:29:34Z",
-          "message": "Merge 289aa0e8dcfdb60665f656235777bde265985e38 into 4dfdf8ddabc629e576a3d639c7024a685d38817a\n"
+          "timestamp": "2026-12-26T14:44:02Z",
+          "message": "Merge 7644c26b5e956d5f60973b738b77b4a75393e387 into 4dfdf8ddabc629e576a3d639c7024a685d38817a\n"
+        },
+        {
+          "sha": "7644c26b5e956d5f60973b738b77b4a75393e387",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T07:43:50-07:00",
+          "message": "fix(motion): check dormant heat laws from either endpoint before settling\n"
         },
         {
           "sha": "289aa0e8dcfdb60665f656235777bde265985e38",
