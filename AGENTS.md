@@ -6,6 +6,10 @@
 
 **Our primary goal is simplification.** Something is simple when you can understand or change any one part correctly without knowing the rest. To apply it, take a part and ask what someone would need to know to change it safely that the part itself doesn't tell them, such as who calls it, what has to run first, or how something else works inside. Each answer is a hidden dependency: remove the need for it, make it an explicit and enforced part of the contract, or, if the two things always change together, make them one part. Apply this at every level, from a function to a whole system, because splitting something up only makes it simpler if the pieces no longer need to know about each other.
 
+## GitHub
+
+**Use the GitHub CLI (`gh`) for all GitHub operations.** Use `gh api` for REST or GraphQL requests. Avoid the GitHub connector.
+
 ## Code reviews
 
 **You own the review decision.** Fix concrete bugs in the change, even when the fix adds code. Judge the diagnosis and remedy separately. On passes 1–2, accept other findings only for clear gains in design, simplicity or user experience worth the time, risk and upkeep. Reject unrelated work, speculation and polish. **Pass 3 onward is bug fixes only.**
