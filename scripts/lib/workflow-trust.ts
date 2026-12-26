@@ -300,14 +300,11 @@ interface Switch {
 // action named in neither is not known to leave the cache alone.
 const LEAVES_THE_CACHE_ALONE: ReadonlySet<string> = new Set([
   "actions/checkout@v4",
-  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
   "actions/download-artifact@v4",
   "actions/upload-artifact@v4",
-  "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
   "actions/cache/save@v4",
   "actions/attest-build-provenance@v4",
   "brandon-fryslie/gh-pages-multiplexer@v1",
-  "promptctl/copirate-code-review-agent@v1",
 ]);
 const SWITCHED: ReadonlyMap<string, Switch> = new Map([
   ["actions/setup-node@v4", { input: "cache", byDefault: "", off: "", restores: "the package manager's store" }],

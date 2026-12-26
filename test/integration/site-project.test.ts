@@ -429,7 +429,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.doesNotMatch(text(picker),/native statusline|tmux pane|needs an attached/);
     await activate("✖");
     await activate("Context");
-    assert.match(output.at(-1),/No usage reported.*16,384/);
+    assert.match(output.at(-1),/Context  0 \\/ 16,384 tokens/);
     await activate("Idle");
     assert.match(output.at(-1),/No tools/);
     assert.equal(workers.length,0);
@@ -517,8 +517,9 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(output.at(-1),/FAIL  Ticket link/);
     await activate("/health");
     assert.match(output.at(-1),/503 .*degraded/);
-    await activate("tokens");
-    assert.match(output.at(-1),/43 . 16,384.*100 tokens.*86 input . 14 output/s);
+    await activate("Context");
+    assert.match(output.at(-1),/Context  43 \\/ 16,384 tokens/);
+    assert.doesNotMatch(output.at(-1),/Session total/);
     const zip=unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
@@ -545,10 +546,11 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await follow;
     assert.equal(output.at(-1),"Interrupted");
     assert.equal(view.source,first);
-    const idle=text(await until("100 tokens"));
+    const idle=text(await until("Context 43/16,384"));
     assert.doesNotMatch(idle,/✓ Edit/);
+    assert.doesNotMatch(idle,/\\btokens\\b/);
     await activate("Context");
-    assert.match(output.at(-1),/100 tokens/);
+    assert.match(output.at(-1),/Context  43 \\/ 16,384 tokens/);
     const rejected=run("Edit that does not produce HTML");
     const next=workers.at(-1);
     await next.advance(${changePlan});
@@ -560,8 +562,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await next.advance("CHAT");
     next.done("The file is unchanged.");
     await rejected;
-    await activate("350 tokens");
-    assert.match(output.at(-1),/43 . 16,384.*350 tokens.*7 reported calls.*301 input . 49 output/s);
+    await activate("Context");
+    assert.match(output.at(-1),/Context  43 \\/ 16,384 tokens/);
     assert.equal(workers.length,4);
     // A worker that reports an error, while generating and then while
     // loading again, leaves a failed reading without light, apart from an
@@ -605,7 +607,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.source,first);
     assert.equal(view.loaded,true);
     await activate("Context");
-    assert.match(output.at(-1),/350 tokens/);
+    assert.match(output.at(-1),/Context  43 \\/ 16,384 tokens/);
     const changed=text(await until(qwenModels[0].name));
     assert.ok(changed.includes(qwenModels[0].name));
     const chat=run("Explain the ticket");
@@ -653,7 +655,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const original=files["index.html"];
     const boxOffice=savedProject(files["project.json"]);
     const repaired=original.replace('/book','./tickets?seat=4#pay');
-    let proposed, view, run, actions;
+    let proposed, view, run, actions, classifyInput=100;
     // While hold is set, an edit waits for Stop, as a worker generating one
     // does. A Stop with no edit waiting stops nothing.
     let hold=false, generating;
@@ -672,7 +674,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
         }
         const content=request.grammar ? actions.shift() : request.document ? proposed : "Checked.";
         assert.ok(content,"unexpected inference");
-        return {type:"done",content,input:100,output:5};
+        const input=request.system.startsWith("Classify") ? classifyInput : 100;
+        return {type:"done",content,input,output:5};
       },
     }));
     assert.equal(view.page.body,original);
@@ -692,7 +695,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     // [LAW:behavior-not-structure] At the large-font width, Tests and
     // Context must fit beside the readings they describe.
     size.width = 96;
-    const fitted = await until("0 tokens");
+    const fitted = await until("Context 0/16,384");
     size.width = 120;
     assert.match(text(fitted),/WebKit/);
     assert.doesNotMatch(text(fitted),/polled/);
@@ -700,7 +703,8 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(fitted.lines.length, 2, text(fitted));
     const rows = fitted.lines.map(line => text({ lines: [line] }));
     assert.match(rows[0], /Server running.*Boot · 1 warn.*Tests · 2 pass · 2 fail/);
-    assert.match(rows[1], /health 503.*0 tokens.*Context 0/);
+    assert.match(rows[1], /health 503.*Context 0\\/16,384/);
+    assert.doesNotMatch(rows[1], /\\btokens\\b/);
     await until(/503 · (?!1\\/1 )([0-9]+)\\/\\1 failed/);
     assert.deepEqual(signals(await draw()),failing);
     const brokenZip = unzipSync(new Uint8Array(guide.download().bytes));
@@ -791,9 +795,10 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Run tests");
     assert.equal(output.at(-1).split("PASS").length-1,4);
     await until("✓ Edit");
-    assert.match(text(await until("1,260 tokens")),/100\\/16,384/);
+    const settled=text(await until("Context 100/16,384"));
+    assert.doesNotMatch(settled,/\\btokens\\b/);
     await action("Context");
-    assert.match(output.at(-1),/100 . 16,384.*1,260 tokens.*12 reported calls.*1,200 input . 60 output/s);
+    assert.match(output.at(-1),/Context  100 \\/ 16,384 tokens \\(1% used, 16,284 remaining\\)/);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
     assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
@@ -819,9 +824,18 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(partial.tests,"2/2");
     assert.equal(partial.health,"running/503");
     assert.equal(partial.boot,"1/0");
+    // Short planning and follow-up classifier calls omit workspace context and
+    // must not overwrite the context meter with ~62 tokens.
+    classifyInput=62;
     proposed=original;
     await run("Restore the initial site","EDIT");
     await until("Boot · 1 warn");
+    const afterClassify=text(await draw());
+    assert.match(afterClassify,/Context 100\\/16,384/);
+    assert.doesNotMatch(afterClassify,/Context 62\\/16,384/);
+    await action("Context");
+    assert.match(output.at(-1),/Context  100 \\/ 16,384 tokens/);
+    classifyInput=100;
     await run("Check the site","TEST");
     const failedTool=await until("✓ Test · fail");
     const evidence=motion(failedTool,"✓ Test").trace;

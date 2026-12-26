@@ -2,6 +2,7 @@ import { CreateMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
 import { qwenContext } from "../activity";
 import { stageOf } from "../load-stage";
 import { watchDeviceLoss } from "./device-loss";
+import { paceEnginePrefill } from "./prefill-pace";
 import type { Report } from "../repair";
 import type { WorkerRequest } from "./engine";
 import { diagnosticMessage } from "../../src/utils/describe-value";
@@ -36,16 +37,20 @@ function loading(text: string, progress: number) {
 }
 
 async function run(request: WorkerRequest) {
-  engine ??= await CreateMLCEngine(
-    request.model,
-    {
-      // [LAW:effects-at-boundaries] Chrome's Cache API can reject the
-      // 318 MB first shard of 4B. WebLLM can store the same shards as files.
-      appConfig: { ...prebuiltAppConfig, cacheBackend: "opfs", opfsAccessMode: "auto" },
-      initProgressCallback: ({ text, progress }) => loading(text, progress),
-    },
-    { context_window_size: qwenContext },
-  );
+  if (!engine) {
+    const created = await CreateMLCEngine(
+      request.model,
+      {
+        // [LAW:effects-at-boundaries] Chrome's Cache API can reject the
+        // 318 MB first shard of 4B. WebLLM can store the same shards as files.
+        appConfig: { ...prebuiltAppConfig, cacheBackend: "opfs", opfsAccessMode: "auto" },
+        initProgressCallback: ({ text, progress }) => loading(text, progress),
+      },
+      { context_window_size: qwenContext },
+    );
+    paceEnginePrefill(created, request.model);
+    engine = created;
+  }
   if ("type" in request) return emit({ type: "ready" });
   const { system, user, max, grammar, document } = request;
   const stream = await engine.chat.completions.create({

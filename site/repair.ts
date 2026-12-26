@@ -80,7 +80,7 @@ async function planTurn(message: string, session: Session, infer: Inference) {
     max: 48,
   });
   session.signal.throwIfAborted();
-  report(session, session.id, "plan", result);
+  report(session, session.id, "plan", result, { auxiliary: true });
   const answers = result.content.split("\n");
   const required = new Set<Action>();
   for (const [index, { action, question }] of objectives.entries()) {
@@ -226,8 +226,9 @@ function report(
   id: string,
   part: "plan" | "select" | "edit" | "review" | "answer",
   result: Completion,
-  tool?: string,
+  options: { tool?: string; auxiliary?: boolean } = {},
 ) {
+  const { tool, auxiliary } = options;
   const key = id + "-" + part;
   session.record({
     at: session.now(),
@@ -240,6 +241,7 @@ function report(
       cache_creation_input_tokens: 0,
       cache_read_input_tokens: 0,
     },
+    ...(auxiliary ? { auxiliary: true } : {}),
     calls: tool ? [{ id, name: tool.split(" ")[0]! }] : [],
     stop: tool ? "tool_use" : part === "answer" ? "end_turn" : undefined,
   });
@@ -373,22 +375,25 @@ export async function turn(message: string, session: Session, infer: Inference) 
         "\nComplete the remaining changes. Keep the working parts."
       : context() + (pending.length ? "\nStill required: " + pending.join(", ") : "");
     const lines = sourceLines(session.source).length;
-    const choice = await infer(progress ? followUp(progress) : choose(user, available, lines));
+    // [LAW:single-enforcer] Follow-up classification omits workspace context;
+    // propagate that scope to every outcome branch of this call.
+    const auxiliary = progress !== undefined;
+    const choice = await infer(auxiliary ? followUp(progress) : choose(user, available, lines));
     signal.throwIfAborted();
     const next = decision(choice, available, lines);
     if (next instanceof Error) {
-      report(session, id, "select", choice);
+      report(session, id, "select", choice, { auxiliary });
       throw next;
     }
     const { action } = next;
     if (action === "CHAT") {
-      report(session, id, progress ? "answer" : "select", choice);
+      report(session, id, auxiliary ? "answer" : "select", choice, { auxiliary });
       finalReply = progress;
       ending = "answered";
       break;
     }
     if (progress) session.output(progress, "CHAT");
-    report(session, id, "select", choice, tools[action].call);
+    report(session, id, "select", choice, { tool: tools[action].call, auxiliary });
     const range = next.action === "EDIT" ? next.range : undefined;
     const tool = tools[action].call + (range ? " · lines " + range.first + "-" + range.last : "");
     session.output(tool, { id, state: "pending", action });

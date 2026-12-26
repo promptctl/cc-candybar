@@ -25,6 +25,8 @@ export type Observation = { at: number } & (
       kind: "response";
       model?: string;
       usage?: UsageCounts;
+      /** Short internal classifier call that omits workspace context. */
+      auxiliary?: boolean;
       message?: string;
       request?: string;
       stop?: string;

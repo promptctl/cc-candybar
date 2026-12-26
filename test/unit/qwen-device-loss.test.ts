@@ -2,7 +2,7 @@ import { lossReport, watchDeviceLoss, type DeviceLoss } from "../../site/ui/devi
 
 test("a device the browser loses is reported in its words", () => {
   expect(lossReport({ message: "GPU memory exhausted" })).toBe(
-    "Qwen lost its GPU device.\nThe browser reported: GPU memory exhausted\nThe GPU may be out of memory.",
+    "Qwen lost its GPU device.\nThe browser reported: GPU memory exhausted\nThe GPU may be out of memory, or the browser reset a long GPU command.",
   );
 });
 

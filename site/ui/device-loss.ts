@@ -12,7 +12,7 @@ export function lossReport({ message }: DeviceLoss) {
   return [
     "Qwen lost its GPU device.",
     "The browser reported: " + (message || "no details."),
-    "The GPU may be out of memory.",
+    "The GPU may be out of memory, or the browser reset a long GPU command.",
   ].join("\n");
 }
 

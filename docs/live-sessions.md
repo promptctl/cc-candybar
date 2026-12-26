@@ -45,13 +45,13 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 | Tests | The last individual results. Select **Run tests** in the expanded reading for a fresh run against the saved file. |
 | Activity | Select the reading to see the sequence of tools and the latest result. A check marks a returned call, even when tests fail. **Stop Qwen** ends the whole turn and discards an unfinished draft. Completed saves stay in place. |
 | Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
-| Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
+| Context | The model's current context usage and remaining room in its 16,384-token window. Opening this reading uses no tokens. |
 
-Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
+Planning, choosing an action, writing an edit and replying each use a separate model call. The context reading shows the model's current prompt context against its 16,384-token window and ignores short planning or follow-up checks. After 12 actions, or when an action gets the same result as the one before it, the harness says why it stopped and asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
 
 ## Use the terminal
 
-Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU runs out, the terminal says Qwen lost its GPU device. Send a message to retry, or choose another model. A smaller model needs less GPU memory. Start with **0.8B** for the smallest download.
+Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. If the GPU device is lost, the terminal says Qwen lost its GPU device. Send a message to retry, or choose another model. A smaller model needs less GPU memory. Start with **0.8B** for the smallest download.
 
 | Input | Action |
 |---|---|
