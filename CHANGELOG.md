@@ -1,3 +1,9 @@
+## [1.344.1](https://github.com/promptctl/cc-candybar/compare/v1.344.0...v1.344.1) (2026-12-26)
+
+### Bug Fixes
+
+* **site:** pace Qwen WebGPU prefill for WebKit and show model context only ([#1293](https://github.com/promptctl/cc-candybar/issues/1293)) ([f87f4c0](https://github.com/promptctl/cc-candybar/commit/f87f4c070339182e70103709d48774dbf6c13c30))
+
 ## [1.344.0](https://github.com/promptctl/cc-candybar/compare/v1.343.0...v1.344.0) (2026-12-25)
 
 ### Features
