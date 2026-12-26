@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1294",
+      "ref": "refs/pull/1294/merge",
+      "sha": "6ce18e520cdf750d5294adc14a0ed1571d842d19",
+      "timestamp": "2026-12-26T05:49:20.251Z",
+      "commits": [
+        {
+          "sha": "6ce18e520cdf750d5294adc14a0ed1571d842d19",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T22:47:20-07:00",
+          "message": "Merge dbaf8224356ffb80ab4431d4db6ca3213003784e into 82c16fe8c206d35d6a1db917c650ad205fb49b57\n"
+        },
+        {
+          "sha": "dbaf8224356ffb80ab4431d4db6ca3213003784e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-25T22:47:07-07:00",
+          "message": "feat(motion): break loaded elastic supports into moving fragments\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "82c16fe8c206d35d6a1db917c650ad205fb49b57",
