@@ -67,15 +67,40 @@ test("the bundled Qwen worker uses registered model IDs and streams tools and HT
     export async function CreateMLCEngine(model) {
       // WebLLM requests its own device, as the real engine does.
       await new GPUAdapter().requestDevice();
+      let synced = 0;
+      const attached = new Set();
+      const pipeline = {
+        prefillChunkSize: 1024,
+        device: { async sync() { synced++; } },
+        tvm: { detachFromCurrentScope(v) { attached.delete(v); return v; } },
+        async forwardPrefill() {
+          const out = await this.embedAndForward([Array.from({ length: 300 }, (_, i) => i)], 300);
+          this.tvm.detachFromCurrentScope(out);
+          out.dispose();
+        },
+        async embedAndForward() {
+          const logits = { dispose() {} };
+          attached.add(logits);
+          return logits;
+        },
+      };
       async function* create({ extra_body, response_format }) {
         if (extra_body?.enable_thinking !== false) throw new Error("Thinking must be disabled");
+        await pipeline.forwardPrefill();
+        if (synced < 2) throw new Error("Expected paced prefill syncs, got " + synced);
+        if (attached.size !== 0) throw new Error("Expected intermediate logits disposed, left " + attached.size);
+        synced = 0;
         const parts = response_format?.type === "grammar"
           ? ["<think>\\n\\n</think>\\n\\nEDIT"]
           : ["<p>", model + "</p>"];
         for (const content of parts) yield { choices: [{ delta: { content } }] };
         yield { choices: [], usage: { prompt_tokens: 7, completion_tokens: parts.length } };
       }
-      return { chat: { completions: { create } } };
+      return {
+        reload: async () => {},
+        loadedModelIdToPipeline: new Map([[model, pipeline]]),
+        chat: { completions: { create } },
+      };
     }
   `);
   await probed(`

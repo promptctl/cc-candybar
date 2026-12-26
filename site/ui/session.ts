@@ -10,40 +10,31 @@ import type { openConsole } from "./console";
 import type { Engine, Progress } from "./engine";
 import type { Agent } from "./shell";
 
-// [LAW:one-source-of-truth] Count the reports that reach the transcript,
-// including the selector and a rejected edit. Never estimate streamed work.
+// [LAW:one-source-of-truth] Reflects the same model context usage as the bar's
+// Context meter (full-context calls only, never cumulative totals).
+// [LAW:dataflow-not-control-flow] Unreported context starts at 0 and formats
+// through the same calculation as any active reading.
 class Usage {
-  private calls = 0;
-  private input = 0;
-  private output = 0;
-  private last = 0;
+  private tokens = 0;
   record(event: Observation) {
-    if (event.kind !== "response" || !event.usage) return;
-    this.last = event.usage.input_tokens;
-    this.calls++;
-    this.input += this.last;
-    this.output += event.usage.output_tokens;
+    if (event.kind !== "response" || !event.usage || event.auxiliary) return;
+    this.tokens = event.usage.input_tokens;
   }
   explain() {
     const n = (value: number) => value.toLocaleString("en-US");
-    const capacity = n(qwenContext);
-    if (!this.calls)
-      return (
-        "No usage reported yet. Qwen has a " +
-        capacity +
-        " token context window. Counts update after each model call."
-      );
+    const percent = Math.min(100, Math.max(0, Math.round((100 * this.tokens) / qwenContext)));
+    const remaining = Math.max(0, qwenContext - this.tokens);
     return [
-      "Latest input   " + n(this.last) + " / " + capacity + " context tokens",
-      "Session total  " +
-        n(this.input + this.output) +
-        " tokens · " +
-        this.calls +
-        " reported call" +
-        (this.calls === 1 ? "" : "s"),
-      "               " + n(this.input) + " input + " + n(this.output) + " output",
-      "Each call counts its own instructions, request and any history, source or tool results it receives.",
-      "Planning, action choices, edits and the final reply count separately. Rejected edits count too. Unreported work is excluded.",
+      "Context  " +
+        n(this.tokens) +
+        " / " +
+        n(qwenContext) +
+        " tokens (" +
+        percent +
+        "% used, " +
+        n(remaining) +
+        " remaining)",
+      "Current model context: instructions, project brief, recent history, tool results and index.html.",
     ].join("\n");
   }
 }

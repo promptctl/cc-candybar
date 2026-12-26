@@ -464,3 +464,16 @@ test.each([
     ]);
   },
 );
+
+test("planning and follow-up classifier calls mark auxiliary while full-context calls carry workspace context", async () => {
+  const { run, events, files } = fixture("EDIT");
+  files.push("<h1>Summer</h1>\n");
+  await run("Rename to Autumn", async ({ grammar, document }) => {
+    if (document) return answer("<h1>Autumn</h1>\n");
+    if (!grammar) return answer("Renamed.");
+    return answer(files.length === 1 ? "EDIT" : "CHAT");
+  });
+  const responses = events.filter((event) => event.kind === "response");
+  // Order: plan (aux), choose EDIT (full), edit (full), review (full), followUp CHAT (aux)
+  expect(responses.map((event) => Boolean(event.auxiliary))).toEqual([true, false, false, false, true]);
+});
