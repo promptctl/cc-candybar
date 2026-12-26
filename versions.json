@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1295",
+      "ref": "refs/pull/1295/merge",
+      "sha": "e75751641df61fd6b3060caf83dc118fd139c244",
+      "timestamp": "2026-12-26T06:28:52.503Z",
+      "commits": [
+        {
+          "sha": "e75751641df61fd6b3060caf83dc118fd139c244",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T23:26:55-07:00",
+          "message": "Merge 3bf1df72af881a70805eeddc844d551373ef4732 into cf41522f7f104e1a80d88d03b639ee49b6e2d2c6\n"
+        },
+        {
+          "sha": "3bf1df72af881a70805eeddc844d551373ef4732",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-25T23:26:42-07:00",
+          "message": "fix(site): show statusline button details inside Candybar instead of terminal log\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "cf41522f7f104e1a80d88d03b639ee49b6e2d2c6",
