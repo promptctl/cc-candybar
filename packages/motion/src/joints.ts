@@ -29,7 +29,7 @@ export interface JointAnchor {
 export type ResolvedEndpoint = JointAnchor & {
   readonly partId: number;
 } & (
-    | { readonly kind: "rigid" }
+    | { readonly kind: "rigid"; readonly clamps: Clamps }
     | {
         readonly kind: "elastic";
         readonly soft: SoftBody;
@@ -56,6 +56,7 @@ interface SavedJoint {
 interface Clamp {
   readonly strip: SoftBody;
   readonly support: RigidBody;
+  readonly clamps: Clamps;
   readonly particles: readonly number[];
 }
 
@@ -67,9 +68,11 @@ type ResolvedLink =
       readonly anchors: readonly [JointAnchor, JointAnchor];
     };
 
+type Mounted = { readonly kind: "clamp" } & Clamp;
+
 type Attachment =
   | { readonly kind: "joint"; readonly joint: ImpulseJoint }
-  | ({ readonly kind: "clamp" } & Clamp);
+  | Mounted;
 
 const planBrand = Symbol("jointPlan");
 export interface JointPlan {
@@ -108,6 +111,7 @@ function clamping(
     strip: elastic.soft,
     particles: elastic.clampParticles,
     support: support.body,
+    clamps: support.clamps,
   };
 }
 
@@ -216,22 +220,13 @@ function sameJointSettings(joint: ImpulseJoint, prior: Joint, next: Joint) {
   }
 }
 
-function isClampLive({ strip, support, particles }: Clamp) {
-  if (!strip.isValid() || !support.isValid() || !particles.length) return false;
-  const count = strip.numAttachments();
-  return particles.every((particle) => {
-    for (let i = 0; i < count; i++) {
-      if (
-        strip.attachmentParticle(i) === particle &&
-        strip.attachmentBody(i)?.handle === support.handle
-      )
-        return true;
-    }
-    return false;
-  });
+function isClampLive(link: Mounted) {
+  return (
+    link.clamps.has(link) && link.strip.isValid() && link.support.isValid()
+  );
 }
 
-function sameClamp(a: Clamp, b: Clamp) {
+function sameClamp(a: Mounted, b: Clamp) {
   return (
     a.strip.handle === b.strip.handle &&
     a.support.handle === b.support.handle &&
@@ -253,18 +248,45 @@ function sameAttachment(link: Attachment, prior: Joint, next: ResolvedLink) {
   );
 }
 
-function detachAttachment(solver: World, link: Attachment) {
-  if (link.kind === "clamp") {
-    if (!link.strip.isValid()) return;
-    let removed = false;
-    for (const id of link.particles)
-      removed = link.strip.detachParticle(id) || removed;
-    if (removed) {
-      solver.wakeUpSoftBody(link.strip, true);
-      if (link.support.isValid()) wakeBody(solver, link.support);
-    }
-    return;
+// [LAW:single-enforcer] A support owns the release of its clamps, including
+// when it leaves the world before the next joint reconciliation. A restored
+// world already has the native attachments, so only adopt their ownership.
+export class Clamps {
+  private readonly mounted = new Set<Mounted>();
+
+  has(link: Mounted) {
+    return this.mounted.has(link);
   }
+
+  get held() {
+    return this.mounted.size !== 0;
+  }
+
+  adopt(clamp: Clamp): Mounted {
+    const link: Mounted = { kind: "clamp", ...clamp };
+    this.mounted.add(link);
+    return link;
+  }
+
+  wake(solver: World) {
+    for (const { strip } of this.mounted)
+      if (strip.isValid()) solver.wakeUpSoftBody(strip, true);
+  }
+
+  release(solver: World, link: Mounted) {
+    if (!this.mounted.delete(link) || !link.strip.isValid()) return;
+    for (const id of link.particles) link.strip.detachParticle(id);
+    solver.wakeUpSoftBody(link.strip, true);
+    wakeBody(solver, link.support);
+  }
+
+  clear(solver: World) {
+    for (const link of this.mounted) this.release(solver, link);
+  }
+}
+
+function detachAttachment(solver: World, link: Attachment) {
+  if (link.kind === "clamp") return link.clamps.release(solver, link);
   if (!link.joint.isValid()) return;
   wakeBody(solver, link.joint.body1());
   wakeBody(solver, link.joint.body2());
@@ -283,7 +305,7 @@ function syncAttachment(
       next.clamp.strip.attachParticle(id, next.clamp.support);
     solver.wakeUpSoftBody(next.clamp.strip, true);
     wakeBody(solver, next.clamp.support);
-    return { kind: "clamp", ...next.clamp };
+    return next.clamp.clamps.adopt(next.clamp);
   }
   const [a, b] = next.anchors;
   const rule = next.joint;
@@ -393,6 +415,7 @@ export class Joints<K> {
     resolveEndpoint: (anchor: Anchor<K>) => EndpointReach,
   ) {
     this.installed = connections;
+    const attachments = new Map<SoftBody, Map<number, number>>();
     const bind = (owner: Owner, pair: string, link: Attachment) => {
       const owned = this.links.get(owner) ?? new Map<string, Attachment>();
       owned.set(pair, link);
@@ -416,9 +439,23 @@ export class Joints<K> {
         if (a.kind !== "attached" || b.kind !== "attached") continue;
         const clamp = clamping("weld", a.endpoint, b.endpoint);
         if (!clamp) continue;
-        if (!isClampLive(clamp))
+        let byParticle = attachments.get(clamp.strip);
+        if (!byParticle) {
+          byParticle = new Map();
+          attachments.set(clamp.strip, byParticle);
+          for (let i = 0, n = clamp.strip.numAttachments(); i < n; i++) {
+            const support = clamp.strip.attachmentBody(i);
+            if (support)
+              byParticle.set(clamp.strip.attachmentParticle(i), support.handle);
+          }
+        }
+        if (
+          !clamp.particles.every(
+            (id) => byParticle.get(id) === clamp.support.handle,
+          )
+        )
           throw new MotionError(`A saved connection lost clamp ${pair}`);
-        bind(owner, pair, { kind: "clamp", ...clamp });
+        bind(owner, pair, clamp.clamps.adopt(clamp));
       }
     }
   }
@@ -575,15 +612,6 @@ export class Joints<K> {
   }
 }
 
-// [LAW:one-source-of-truth] Rapier's impulse-joint and soft-body sets own
-// whether any joint, grip, or clamp currently bears a rigid body.
-export function hasAttachment(solver: World, body: RigidBody) {
-  return (
-    solver.impulseJoints.hasJointsAttachedToRigidBody(body.handle) ||
-    solver.softBodies.hasAttachmentsToRigidBody(body.handle)
-  );
-}
-
 function wakeBody(solver: World, body: RigidBody) {
   const soft = body.softBody();
   if (soft !== null) solver.wakeUpSoftBody(solver.getSoftBody(soft)!, true);
@@ -602,12 +630,11 @@ function wakeJointPartners(solver: World, bodyHandle: number) {
   );
 }
 
-// [LAW:one-source-of-truth] One wake propagation traverses Rapier's live
-// attachments directly, waking the body, its contacting neighbors, and every
-// direct dynamic partner without a parallel link set in Motion.
+// Wake direct partners through Rapier's joint adjacency and the clamps
+// owned by this support. No unrelated soft body needs inspection.
 export function wakeJoined(
   solver: World,
-  target: RigidBody | SoftBody,
+  target: { readonly body: RigidBody; readonly clamps: Clamps } | SoftBody,
   solid?: { wakeNeighbors(): void },
 ) {
   const hasJoints = solver.impulseJoints.len() > 0;
@@ -626,17 +653,8 @@ export function wakeJoined(
     }
     return;
   }
-  wakeBody(solver, target);
+  wakeBody(solver, target.body);
   solid?.wakeNeighbors();
-  if (hasJoints) wakeJointPartners(solver, target.handle);
-  if (solver.softBodies.hasAttachmentsToRigidBody(target.handle)) {
-    solver.forEachSoftBody((soft) => {
-      for (let i = 0, n = soft.numAttachments(); i < n; i++) {
-        if (soft.attachmentBody(i)?.handle === target.handle) {
-          solver.wakeUpSoftBody(soft, true);
-          break;
-        }
-      }
-    });
-  }
+  if (hasJoints) wakeJointPartners(solver, target.body.handle);
+  target.clamps.wake(solver);
 }

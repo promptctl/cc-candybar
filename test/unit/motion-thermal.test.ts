@@ -97,6 +97,105 @@ function participantTag<K extends string>(p: ThermalParticipant<K>): string {
 }
 
 describe("P08 · thermal capacity, contact conduction, cooling, radiation, and shared exchange ledger", () => {
+  test("unconnected cooling rates cannot change another sample's temperatures or commits", () => {
+    const run = (other: number) => {
+      const w = rig<"unused">();
+      const props = { mass: 1e-6, area: 1e-4, radius: 0.0005 };
+      const a = population(props),
+        b = population(props);
+      w.rules.use(
+        environment({ kelvin: 300 }),
+        a,
+        b,
+        thermal(a, { kelvin: 900, specificHeat: 100, convection: 48 }),
+        thermal(b, { kelvin: 900, specificHeat: 100, convection: other }),
+      );
+      w.solver.deposit(0, a, [{ at: [0, 0] }], { from: "torch" });
+      if (other)
+        w.solver.deposit(0, b, [{ at: [0.3, 0.3] }], {
+          from: "torch",
+        });
+      w.sample(0);
+      return [9, 17, 26].map((ms) => {
+        const obs = w.sample(ms);
+        const batch = samples(obs, a);
+        const transfers = obs.thermal.transfers.filter((t) =>
+          [t.a, t.b].some(
+            (p) => p.kind === "sample" && p.population === batch.id,
+          ),
+        );
+        expect(transfers).toHaveLength(1);
+        return {
+          kelvin: [...batch.kelvin],
+          joules: transfers[0]!.joules,
+          commits: transfers[0]!.commits,
+        };
+      });
+    };
+    expect(run(480)).toEqual(run(0));
+  });
+
+  test("an elastic surface conducts to an enclosed sample but leaves a separated sample alone", () => {
+    const w = rig<"strip">();
+    const sparks = population({ mass: 1e-6, area: 1e-4, radius: 0.0005 });
+    w.rules.use(
+      free("strip"),
+      material("strip", {
+        density: 1,
+        cuts: [],
+        elastic: { depth: 0.005, modulus: 120000, drag: 28, maxStrain: 0.25 },
+      }),
+      solid("strip", contactFace),
+      thermal("strip", { kelvin: 300, specificHeat: 400, conductance: 0.001 }),
+      sparks,
+      thermal(sparks, { kelvin: 900, specificHeat: 100, conductance: 0.001 }),
+    );
+    w.fit({ strip: box(0, 0, 40, 20) });
+    w.solver.deposit(0, sparks, [{ at: [0.02, 0.01] }, { at: [0.02, 0.025] }], {
+      from: "torch",
+    });
+    w.sample(0);
+    const obs = w.sample(9);
+    const [inside, outside] = samples(obs, sparks).kelvin;
+    expect(inside).toBeLessThan(900);
+    expect(outside).toBe(900);
+    expect(bodyTemp(obs, "strip").kelvin).toBeGreaterThan(300);
+  });
+
+  test("a custom step cap applies only to its connected surfaces", () => {
+    const w = rig<"a" | "b" | "c" | "d">();
+    const base = contacts("a", "b");
+    const capped: Pairs<"a" | "b", Surface, Surface, Heat> = {
+      keys: base.keys,
+      sample(visit, scope) {
+        base.sample(
+          (pair) => visit({ ...pair, maxSeconds: () => 0.002 }),
+          scope,
+        );
+      },
+    };
+    w.rules.use(
+      ...(["a", "b", "c", "d"] as const).flatMap((key) => [
+        solid(key, contactFace),
+        thermal(key, {
+          specificHeat: 500,
+          kelvin: key === "a" || key === "c" ? 500 : 300,
+        }),
+      ]),
+      conduction(capped, 3),
+      conduction(contacts("c", "d"), 3),
+    );
+    w.fit({
+      a: box(0, 0, 40, 20),
+      b: box(40, 0, 40, 20),
+      c: box(0, 80, 40, 20),
+      d: box(40, 80, 40, 20),
+    });
+    w.sample(0);
+    const obs = w.sample(9);
+    expect(obs.thermal.transfers.map((t) => t.commits).sort()).toEqual([1, 5]);
+  });
+
   test("a real-size UI control row and a 360-sample batch evolve via conduction, convection, and radiation to equilibrium without overshoot", () => {
     const w = rig<"hot" | "mid" | "cold">();
     const sparks = population({ mass: 8e-7, area: 1e-4, radius: 0.0005 });

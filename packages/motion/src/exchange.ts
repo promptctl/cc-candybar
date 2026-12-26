@@ -71,6 +71,7 @@ export interface Pair<A, B, T> {
 
 export interface Pairs<K, A, B, T> {
   readonly keys: readonly K[];
+  /** Resampled during exchange. A new link may only join participants at the same simulated time. */
   sample(visit: (pair: Pair<A, B, T>) => void, scope: ExchangeScope): void;
 }
 
@@ -330,7 +331,29 @@ export interface ActiveSlotView {
 
 export interface CustomPairProposal {
   readonly pair: Pair<unknown, unknown, Heat>;
-  readonly rawRate: unknown;
+  readonly law: Response<unknown, unknown, unknown>;
+}
+
+export interface DirectEdge {
+  readonly slotA: number;
+  readonly slotB: number;
+  readonly coefficient: number;
+  readonly radiation?: boolean;
+}
+
+export function directRate(
+  edge: DirectEdge,
+  slots: readonly ActiveSlotView[],
+): Heat {
+  const a = slots[edge.slotA]!.kelvin,
+    b = slots[edge.slotB]!.kelvin;
+  const g = edge.coefficient;
+  return edge.radiation
+    ? {
+        watts: g * (b ** 4 - a ** 4),
+        wattsPerKelvin: 4 * g * Math.max(a, b) ** 3,
+      }
+    : { watts: g * (b - a), wattsPerKelvin: g };
 }
 
 interface StagedCustomPair {
@@ -347,6 +370,9 @@ export interface CustomStepOutcome {
 }
 
 export class ExchangeScratch {
+  remaining = new Float64Array(16);
+  limit = new Float64Array(16);
+  deltaBySlot = new Float64Array(16);
   slopeBySlot = new Float64Array(16);
   netWattsBySlot = new Float64Array(16);
   isFiniteSlot = new Uint8Array(16);
@@ -354,9 +380,7 @@ export class ExchangeScratch {
   compActive = new Uint8Array(16);
   inbox: number[][] = Array.from({ length: 16 }, () => []);
   touchedSlots: number[] = [];
-  directSlotA: number[] = [];
-  directSlotB: number[] = [];
-  directWatts: number[] = [];
+
   stepSlotA: number[] = [];
   stepSlotB: number[] = [];
   stepJoules: number[] = [];
@@ -365,6 +389,9 @@ export class ExchangeScratch {
     if (slotCount <= this.slopeBySlot.length) return;
     let next = this.slopeBySlot.length;
     while (next < slotCount) next *= 2;
+    this.remaining = new Float64Array(next);
+    this.limit = new Float64Array(next);
+    this.deltaBySlot = new Float64Array(next);
     this.slopeBySlot = new Float64Array(next);
     this.netWattsBySlot = new Float64Array(next);
     this.isFiniteSlot = new Uint8Array(next);
@@ -390,9 +417,7 @@ export function integrateThermalStep(
   slots: readonly ActiveSlotView[],
   slotOfNodeId: ReadonlyMap<number, number>,
   scratch: ExchangeScratch,
-  collectDirectEdges: (
-    visit: (slotA: number, slotB: number, watts: number, slope: number) => void,
-  ) => void,
+  collectDirectEdges: (visit: (edge: DirectEdge) => void) => void,
   collectCustomPairs: (visit: (proposal: CustomPairProposal) => void) => void,
   applyAccepted: (
     touchedSlots: readonly number[],
@@ -400,12 +425,14 @@ export function integrateThermalStep(
     transferSlotA: readonly number[],
     transferSlotB: readonly number[],
     transferJoules: readonly number[],
-    elapsed: number,
   ) => void,
 ): CustomStepOutcome | undefined {
   const count = slots.length;
   scratch.ensureCapacity(count);
   const {
+    remaining,
+    limit,
+    deltaBySlot,
     slopeBySlot,
     netWattsBySlot,
     isFiniteSlot,
@@ -413,165 +440,114 @@ export function integrateThermalStep(
     compActive,
     inbox,
     touchedSlots,
-    directSlotA,
-    directSlotB,
-    directWatts,
     stepSlotA,
     stepSlotB,
     stepJoules,
   } = scratch;
 
+  remaining.fill(duration, 0, count);
+  const active: number[] = [];
   for (let s = 0; s < count; s++) {
     isFiniteSlot[s] = Number.isFinite(slots[s]!.capacity) ? 1 : 0;
+    if (isFiniteSlot[s]) active.push(s);
   }
-  const deltaBySlot = new Float64Array(count);
 
-  let remaining = duration;
+  // The geometry and material coefficients stay fixed over this interval.
+  // Temperatures, radiation slopes and user-provided pairs may change.
+  const direct: DirectEdge[] = [];
+  collectDirectEdges((edge) => direct.push(edge));
+  const root = (s: number): number => {
+    while (parentSlot[s] !== s) {
+      parentSlot[s] = parentSlot[parentSlot[s]!]!;
+      s = parentSlot[s]!;
+    }
+    return s;
+  };
+  const endpoint = (a: number, b: number) => (isFiniteSlot[a] ? a : b);
+  const edges: Array<readonly [number, number]> = [];
+  let nearSteadyState = false;
   let substeps = 0;
-  let lastCustomOutcome: CustomStepOutcome | undefined;
-
-  while (remaining > stepFloor) {
+  const watts: number[] = [];
+  while (active.length && duration > stepFloor) {
     if (++substeps > maxSubsteps)
       throw new MotionError(
         "Coupled exchange rate exceeds explicit step limit",
       );
-    slopeBySlot.fill(0, 0, count);
-    netWattsBySlot.fill(0, 0, count);
-    for (let s = 0; s < count; s++) {
+    for (const s of active) {
       parentSlot[s] = s;
       compActive[s] = 0;
+      slopeBySlot[s] = netWattsBySlot[s] = 0;
+      limit[s] = remaining[s]!;
     }
-    directSlotA.length = 0;
-    directSlotB.length = 0;
-    directWatts.length = 0;
-    stepSlotA.length = 0;
-    stepSlotB.length = 0;
-    stepJoules.length = 0;
+    stepSlotA.length = stepSlotB.length = stepJoules.length = 0;
 
-    const findRoot = (s: number): number => {
-      let cur = s;
-      while (parentSlot[cur]! !== cur) {
-        parentSlot[cur] = parentSlot[parentSlot[cur]!]!;
-        cur = parentSlot[cur]!;
-      }
-      return cur;
+    // Finite participants must advance together. An infinite reservoir has
+    // no evolving state and cannot transmit a timestep constraint.
+    const stage = (a: number, b: number, rate: Heat) => {
+      if (a === b) return;
+      if (isFiniteSlot[a] && isFiniteSlot[b]) parentSlot[root(b)] = root(a);
+      if (rate.watts !== 0) compActive[endpoint(a, b)] = 1;
+      slopeBySlot[a]! += rate.wattsPerKelvin;
+      slopeBySlot[b]! += rate.wattsPerKelvin;
+      netWattsBySlot[a]! += rate.watts;
+      netWattsBySlot[b]! -= rate.watts;
     };
-    const recordComponentEdge = (
-      slotA: number,
-      slotB: number,
-      watts: number,
-      slope: number,
-    ) => {
+    watts.length = 0;
+    for (const edge of direct) {
+      const rate = directRate(edge, slots);
+      stage(edge.slotA, edge.slotB, rate);
+      watts.push(rate.watts);
+    }
+    const stagedCustom: StagedCustomPair[] = [];
+    collectCustomPairs(({ pair, law }) => {
+      const link = requireHeatLink(scope, pair);
+      const slotA = slotOfNodeId.get(link.a.id),
+        slotB = slotOfNodeId.get(link.b.id);
+      if (slotA === undefined || slotB === undefined)
+        throw new MotionError(
+          "Thermal pair references a retired or unregistered endpoint",
+        );
+      if (!isFiniteSlot[slotA] && !isFiniteSlot[slotB]) return;
       if (
         isFiniteSlot[slotA] &&
         isFiniteSlot[slotB] &&
-        (watts !== 0 || slope > 0)
-      ) {
-        const rA = findRoot(slotA);
-        const rB = findRoot(slotB);
-        if (rA !== rB) parentSlot[rB] = rA;
-      }
-      if (watts !== 0) {
-        if (isFiniteSlot[slotA]) compActive[slotA] = 1;
-        if (isFiniteSlot[slotB]) compActive[slotB] = 1;
-      }
-    };
-
-    const stagedCustom: StagedCustomPair[] = [];
-    let maxRate = 0;
-    let pairCap = remaining;
-    let hasNonZeroWatts = false;
-
-    collectDirectEdges((slotA, slotB, watts, slope) => {
-      if (slotA === slotB || (watts === 0 && slope === 0)) return;
-      if (watts !== 0) hasNonZeroWatts = true;
-      recordComponentEdge(slotA, slotB, watts, slope);
-      directSlotA.push(slotA);
-      directSlotB.push(slotB);
-      directWatts.push(watts);
-      slopeBySlot[slotA]! += slope;
-      slopeBySlot[slotB]! += slope;
-      netWattsBySlot[slotA]! += watts;
-      netWattsBySlot[slotB]! -= watts;
-    });
-
-    collectCustomPairs(({ pair, rawRate }) => {
-      const checked = validateHeat(rawRate);
-      const link = requireHeatLink(scope, pair);
-      const slotA = slotOfNodeId.get(link.a.id);
-      const slotB = slotOfNodeId.get(link.b.id);
-      if (slotA === undefined || slotB === undefined)
+        remaining[slotA] !== remaining[slotB]
+      )
         throw new MotionError(
-          "Thermal pair references an retired or unregistered endpoint",
+          "A thermal pair cannot join endpoints at different substep times",
         );
-      const limit = pair.maxSeconds(checked);
-      if (!((Number.isFinite(limit) && limit > 0) || limit === Infinity))
-        throw new MotionError(
-          "Pair.maxSeconds must return a positive duration or Infinity",
-        );
-      if (limit < pairCap) pairCap = limit;
-      stagedCustom.push({ pair, link, slotA, slotB, rate: checked });
-      if (slotA === slotB) return;
-      if (checked.watts !== 0) hasNonZeroWatts = true;
-      recordComponentEdge(slotA, slotB, checked.watts, checked.wattsPerKelvin);
-      slopeBySlot[slotA]! += checked.wattsPerKelvin;
-      slopeBySlot[slotB]! += checked.wattsPerKelvin;
-      netWattsBySlot[slotA]! += checked.watts;
-      netWattsBySlot[slotB]! -= checked.watts;
+      if (remaining[endpoint(slotA, slotB)]! <= stepFloor) return;
+      const rate = validateHeat(law(pair.a, pair.b));
+      stage(slotA, slotB, rate);
+      stagedCustom.push({ pair, link, slotA, slotB, rate });
     });
-
-    if (stagedCustom.length > 0) {
-      const slotResidual = (s: number) =>
-        !isFiniteSlot[s]
-          ? 0
-          : slopeBySlot[s]! > 0
-            ? Math.abs(netWattsBySlot[s]!) / slopeBySlot[s]!
-            : Math.abs(netWattsBySlot[s]!) === 0
-              ? 0
-              : Infinity;
-      let nearSteadyState = false;
-      const edges: Array<readonly [number, number]> = [];
-      for (const item of stagedCustom) {
-        edges.push([item.slotA, item.slotB]);
-        if (
-          Math.max(slotResidual(item.slotA), slotResidual(item.slotB)) <= 1e-2
-        )
-          nearSteadyState = true;
-      }
-      lastCustomOutcome = { edges, nearSteadyState };
-    } else {
-      lastCustomOutcome = undefined;
-    }
-
-    if (!hasNonZeroWatts && !stagedCustom.length) break;
-
-    for (let s = 0; s < count; s++) {
-      if (compActive[s]) compActive[findRoot(s)] = 1;
-    }
-
-    // [LAW:composability] Bound explicit step duration strictly over finite
-    // connected components with nonzero heat flux so an already-equilibrated
-    // stiff contact island never subdivides an unrelated cooling island's step.
-    for (let s = 0; s < count; s++) {
-      if (!isFiniteSlot[s]) continue;
+    for (const s of active) if (compActive[s]) compActive[root(s)] = 1;
+    for (const s of active) {
+      const r = root(s);
+      if (!compActive[r]) continue;
       const node = slots[s]!;
       if (!(node.capacity > 0 && node.kelvin > 0))
         throw new MotionError(
           "Thermal endpoint requires positive capacity and kelvin",
         );
-      if (!compActive[findRoot(s)]) continue;
-      const invCap = 1 / node.capacity;
-      const condRate = slopeBySlot[s]! * invCap;
-      const drainRate =
-        (Math.max(0, -netWattsBySlot[s]!) * invCap) / node.kelvin;
-      const localRate = condRate >= drainRate ? condRate : drainRate;
-      if (localRate > maxRate) maxRate = localRate;
+      const rate =
+        Math.max(slopeBySlot[s]!, -netWattsBySlot[s]! / node.kelvin) /
+        node.capacity;
+      if (rate > 0) limit[r] = Math.min(limit[r]!, stabilitySafety / rate);
     }
-
-    const stabilityCap = maxRate > 0 ? stabilitySafety / maxRate : remaining;
-    const elapsed = Math.min(remaining, pairCap, stabilityCap);
-    if (!(elapsed > 0 && Number.isFinite(elapsed)))
-      throw new MotionError("Exchange sub-step collapsed to zero duration");
+    const elapsedFor = (a: number, b: number) => limit[root(endpoint(a, b))]!;
+    for (const { pair, slotA, slotB, rate } of stagedCustom) {
+      const cap = pair.maxSeconds(rate);
+      if (typeof cap !== "number" || !(cap > 0))
+        throw new MotionError(
+          "Pair.maxSeconds must return a positive duration or Infinity",
+        );
+      const r = root(endpoint(slotA, slotB));
+      limit[r] = Math.min(limit[r]!, cap);
+    }
+    for (const s of active)
+      if (!(limit[root(s)]! > 0))
+        throw new MotionError("Exchange sub-step collapsed to zero duration");
 
     touchedSlots.length = 0;
     const pushTerm = (slot: number, joules: number) => {
@@ -581,20 +557,25 @@ export function integrateThermalStep(
       list.push(joules);
     };
 
-    for (let i = 0; i < directSlotA.length; i++) {
-      const watts = directWatts[i]!;
-      const joules = watts * elapsed;
+    for (let i = 0; i < direct.length; i++) {
+      const { slotA: a, slotB: b } = direct[i]!;
+      const joules = watts[i]! * elapsedFor(a, b);
       if (joules === 0) continue;
-      const sA = directSlotA[i]!,
-        sB = directSlotB[i]!;
-      pushTerm(sA, joules);
-      pushTerm(sB, -joules);
-      stepSlotA.push(sA);
-      stepSlotB.push(sB);
+      pushTerm(a, joules);
+      pushTerm(b, -joules);
+      stepSlotA.push(a);
+      stepSlotB.push(b);
       stepJoules.push(joules);
     }
-
+    const nearlySettled = (s: number) =>
+      !isFiniteSlot[s] ||
+      Math.abs(netWattsBySlot[s]!) <= 1e-2 * slopeBySlot[s]!;
     for (const { pair, link, slotA, slotB, rate } of stagedCustom) {
+      const elapsed = elapsedFor(slotA, slotB);
+      if (remaining[endpoint(slotA, slotB)]! - elapsed <= stepFloor) {
+        edges.push([slotA, slotB]);
+        nearSteadyState ||= nearlySettled(slotA) && nearlySettled(slotB);
+      }
       let called = false;
       const ledger: Ledger = {
         heat(a, b, committedRate, seconds) {
@@ -642,15 +623,18 @@ export function integrateThermalStep(
       terms.length = 0;
       deltaBySlot[slot] = sum;
     }
-    applyAccepted(
-      touchedSlots,
-      deltaBySlot,
-      stepSlotA,
-      stepSlotB,
-      stepJoules,
-      elapsed,
-    );
-    remaining -= elapsed;
+    applyAccepted(touchedSlots, deltaBySlot, stepSlotA, stepSlotB, stepJoules);
+    let keep = 0;
+    for (const s of active) {
+      remaining[s]! -= limit[root(s)]!;
+      if (remaining[s]! > stepFloor) active[keep++] = s;
+      else remaining[s] = 0;
+    }
+    active.length = keep;
+    keep = 0;
+    for (const edge of direct)
+      if (remaining[edge.slotA]! > 0) direct[keep++] = edge;
+    direct.length = keep;
   }
-  return lastCustomOutcome;
+  return edges.length ? { edges, nearSteadyState } : undefined;
 }

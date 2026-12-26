@@ -1524,7 +1524,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   placeTeleport((360 * 1000) / 120, 48, 16);
   expect(teleport.moving).toBe(true);
 
-  // 7. Native Rapier 2D oriented-polyline contacts preserve horizontal/vertical soft-soft normals,
+  // 7. Filled soft-body contacts preserve horizontal/vertical soft-soft normals,
   // overhanging soft-rigid shelf normals, and exact enclosed exit separation (-6.6 mm).
   type NativeSoftKey =
     | "strip"
@@ -1586,7 +1586,10 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   const hSoft = pairTouch("softA", "softB");
   expect(hSoft.normal[0]).toBeCloseTo(1, 4);
   expect(hSoft.point[0]).toBeCloseTo(0.1385, 4);
-  expect(hSoft.point[1]).toBeCloseTo(0.006, 4);
+  // Every facing pair along the shared [1, 11] mm span is equally close.
+  // Parry may choose either endpoint as its witness.
+  expect(hSoft.point[1]).toBeGreaterThanOrEqual(Math.fround(0.001));
+  expect(hSoft.point[1]).toBeLessThanOrEqual(Math.fround(0.011));
   const vSoft = pairTouch("softA", "softC");
   expect(vSoft.normal[1]).toBeCloseTo(1, 4);
 
