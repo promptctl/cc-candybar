@@ -3,6 +3,7 @@
 // lives inside the door (src/config/loader/edit-mode.ts), so both name one
 // door [LAW:one-way-deps].
 
+import { layoutComponent } from "../click/wire-value.js";
 import { CLICK_MODE_KEY } from "./click-mode.js";
 import { DISCLOSURE_OPEN, openDisclosureRef } from "./disclosure.js";
 import { SETTINGS_NS } from "./reserved-names.js";
@@ -54,3 +55,50 @@ export const DIAGNOSTICS_CLOSED = "0";
 // `layoutComponent` segment names, so no segment can collide with closed.
 export const PANEL_VIEWING = `${SETTINGS_NS}panel`;
 export const PANEL_CLOSED = ":";
+
+// [LAW:one-source-of-truth] One wire target codec for `PANEL_VIEWING`: a bare
+// segment name (`"<segment>"`) or a segment paired with the placement ID that
+// triggered it (`"<segment>:<trigger>"`). Because `layoutComponent` forbids `:`,
+// neither component can contain the separator and `PANEL_CLOSED` (`":"`) parses
+// as null (closed) by construction.
+export interface PanelTarget {
+  readonly segment: string;
+  readonly trigger: string | null;
+}
+
+// [LAW:no-silent-failure] Refuse malformed components loudly rather than
+// silently dropping an invalid trigger or emitting an unparseable target.
+export function encodePanelTarget(
+  segment: string,
+  trigger?: string | null,
+): string {
+  if (layoutComponent.parse(segment) === null) {
+    throw new Error(
+      `encodePanelTarget: invalid panel segment ${JSON.stringify(segment)} (${layoutComponent.rule})`,
+    );
+  }
+  if (trigger === undefined || trigger === null) return segment;
+  if (layoutComponent.parse(trigger) === null) {
+    throw new Error(
+      `encodePanelTarget: invalid panel trigger ${JSON.stringify(trigger)} (${layoutComponent.rule})`,
+    );
+  }
+  return `${segment}:${trigger}`;
+}
+
+export function parsePanelTarget(raw: string): PanelTarget | null {
+  if (raw === PANEL_CLOSED) return null;
+  const parts = raw.split(":");
+  if (parts.length === 1) {
+    return layoutComponent.parse(parts[0]) !== null
+      ? { segment: parts[0]!, trigger: null }
+      : null;
+  }
+  if (parts.length === 2) {
+    return layoutComponent.parse(parts[0]) !== null &&
+      layoutComponent.parse(parts[1]) !== null
+      ? { segment: parts[0]!, trigger: parts[1]! }
+      : null;
+  }
+  return null;
+}

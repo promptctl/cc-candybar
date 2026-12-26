@@ -255,14 +255,26 @@ export async function afterglow() {
 
   await operable("after launch");
   await clicked("opening the /health text panel", isHealth);
-  await until("the /health textPanel inside Candybar", () => {
+  await until("the /health triggering segment above its textPanel inside Candybar", () => {
     const shown = shell.querySelector(":scope > .grid-links")?.textContent ?? "";
-    return shown.includes("GET /health") && shown.includes("copy") && shown.includes("✕");
+    return (
+      shown.includes("/health") &&
+      shown.includes("↻") &&
+      !shown.includes("Boot ·") &&
+      shown.includes("GET /health") &&
+      shown.includes("copy") &&
+      shown.includes("✕")
+    );
   });
+  // Triggering segment's inline ↻ stays operable above the open textPanel.
+  await clicked("probing /health from the header above its text panel", isProbe);
   if (terminal.querySelector(".xterm-rows")!.textContent!.includes("GET /health"))
     throw fail("Opening /health text panel printed into the terminal");
   await clicked("closing the /health text panel", (control) => control.getAttribute("aria-label") === "✕");
-  await until("the bar to return after closing the text panel", () => !!health());
+  await until("the full bar to return after closing the text panel", () => {
+    const shown = shell.querySelector(":scope > .grid-links")?.textContent ?? "";
+    return !shown.includes("GET /health") && shown.includes("Boot ·") && !!health();
+  });
   // The bar moves under a press: between the aim and the click the page
   // scrolls the terminal's row above the bar under the aim, as a wrap moves
   // the bar, so the click reaches no bar action and the phase must aim again.

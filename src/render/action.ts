@@ -116,7 +116,8 @@ import {
 } from "./option-ring.js";
 import { HOVER, type GestureName } from "../click/gesture.js";
 import { HOVER_REGION } from "../config/click-mode.js";
-import { PANEL_VIEWING } from "../config/door.js";
+import { encodePanelTarget, PANEL_VIEWING } from "../config/door.js";
+import type { ActiveSegmentRef } from "./active-segment.js";
 import {
   actionTarget,
   type DrawnAction,
@@ -408,6 +409,9 @@ export interface RenderBinding {
   readonly ruleSeeds?: Readonly<Record<string, string>>;
   readonly settingsAnimation?: boolean;
   readonly layerIds?: LayerIdentities;
+  // [LAW:one-source-of-truth] The segment currently evaluating during this
+  // draw, read by `view` actions so the panel remembers which placement opened it.
+  readonly activeSegment: ActiveSegmentRef;
   // [LAW:one-source-of-truth] The store the render reads every variable from —
   // so an action reads the current values the bar shows.
   readonly store: VariableStore;
@@ -1322,16 +1326,22 @@ function actionEffects(
         ],
         active: false,
       };
-    case "view":
+    case "view": {
+      const trigger = binding.activeSegment.current?.panelTrigger ?? null;
       return {
         effects: [
           {
             verb: VERB_SET_STATE,
-            args: [sessionId, PANEL_VIEWING, c.segment],
+            args: [
+              sessionId,
+              PANEL_VIEWING,
+              encodePanelTarget(c.segment, trigger),
+            ],
           },
         ],
         active: false,
       };
+    }
     // [LAW:one-source-of-truth] The persist-* arms mirror set-*'s realization
     // verbatim (same literal/option/cycle/bounded semantics), only the wire
     // verb differs (VERB_SET_CONFIG/VERB_STEP_CONFIG instead of

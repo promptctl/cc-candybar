@@ -11,8 +11,12 @@ import {
   VERB_SET_STATE,
   type VERB_SCROLL_DIAGNOSTIC,
 } from "../click/wire.js";
-import { layoutComponent } from "../click/wire-value.js";
-import { PANEL_CLOSED, PANEL_VIEWING } from "../config/door.js";
+import {
+  encodePanelTarget,
+  PANEL_CLOSED,
+  PANEL_VIEWING,
+  parsePanelTarget,
+} from "../config/door.js";
 import type { Drawing } from "../config/lanes.js";
 import { fragmentsToCells } from "../template-engine/cells.js";
 import type { Readings } from "../utils/instant.js";
@@ -158,18 +162,28 @@ export function renderStandInPanel(o: StandInPanelOptions): RenderedPanel {
   };
 }
 
-// [LAW:dataflow-not-control-flow] Decodes the open text-panel segment name
-// and scroll state from `PANEL_VIEWING`; null while closed or invalid.
-// [LAW:one-source-of-truth] Validates segment names with the same
-// `layoutComponent` grammar the config loader enforces on `view` actions.
-export function viewedPanel(
-  raw: string | null,
-): { segment: string; scroll: PanelScroll } | null {
-  const state = decodePanelScroll(
-    raw,
-    (key) => key !== PANEL_CLOSED && layoutComponent.parse(key) !== null,
-  );
-  return state ? { segment: state.key, scroll: state.scroll } : null;
+// [LAW:dataflow-not-control-flow] Decodes the open text-panel key, segment
+// name, optional triggering placement ID, and scroll state from `PANEL_VIEWING`;
+// null while closed or invalid.
+// [LAW:one-source-of-truth] Uses `parsePanelTarget` (`src/config/door.ts`),
+// the same codec enforced by the `PANEL_VIEWING` state gate, and retains the
+// canonical `key` so callers never round-trip re-encode it.
+export function viewedPanel(raw: string | null): {
+  readonly key: string;
+  readonly segment: string;
+  readonly trigger: string | null;
+  readonly scroll: PanelScroll;
+} | null {
+  const state = decodePanelScroll(raw, (key) => parsePanelTarget(key) !== null);
+  const target = state ? parsePanelTarget(state.key) : null;
+  return state && target
+    ? {
+        key: state.key,
+        segment: target.segment,
+        trigger: target.trigger,
+        scroll: state.scroll,
+      }
+    : null;
 }
 
 export interface EvaluatedPanel {
@@ -179,6 +193,12 @@ export interface EvaluatedPanel {
   readonly copyText: string;
   readonly nextChange: number;
   readonly pending: readonly string[];
+  // Bar context row(s) drawn above the text panel: the triggering segment, or
+  // the bar row containing the candybar button when not attached to a segment.
+  readonly headerRows: readonly Row[];
+  // Soonest clock/span deadline of `headerRows` alone, kept separate so callers
+  // omit it if tiny terminals drop `headerRows` to preserve the panel itself.
+  readonly headerNextChange: number;
 }
 
 // [LAW:one-source-of-truth] Clipboard text neutralizes the same C0/C1 and bidi
@@ -237,6 +257,7 @@ export function panelLinesFromFragments(
 
 export function segmentPanel(o: {
   readonly segment: string;
+  readonly trigger?: string | null;
   readonly content: readonly RichText[];
   readonly style: Style;
   readonly scroll: PanelScroll;
@@ -265,7 +286,7 @@ export function segmentPanel(o: {
       .append(panelText(o.style, "✕", closeLink))
       .append("  "),
     scrollVerb: VERB_SCROLL_PANEL,
-    key: o.segment,
+    key: encodePanelTarget(o.segment, o.trigger),
     scroll: o.scroll,
     sessionId: o.sessionId,
     geometry: o.geometry,

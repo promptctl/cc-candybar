@@ -88,6 +88,12 @@ export interface ActiveSegment {
    * new RichText, so anything riding the glyph outside its type is lost there.
    */
   readonly drops: Drop[];
+  /**
+   * The real bar/disclosure placement ID that owns any `view` action evaluated
+   * here, or `null` when detached (e.g. an unplaced `view` panel evaluating a
+   * link to another `view` panel). Defaults to `placement.id` for real placements.
+   */
+  readonly panelTrigger: string | null;
 }
 
 /**
@@ -131,6 +137,7 @@ export function openSegment(
   disclosure: Disclosure,
   tint: ColorRgba,
   text: ColorRgba,
+  panelTrigger: string | null = placement.id,
 ): ActiveSegment {
   const active: ActiveSegment = {
     placement,
@@ -140,13 +147,19 @@ export function openSegment(
     text,
     bg: undefined,
     drops: [],
+    panelTrigger,
   };
   ref.current = active;
   return active;
 }
 
 /** What a segment's record says of it before any of its templates run. */
-export type SegmentPlace = Omit<ActiveSegment, "bg" | "drops">;
+export type SegmentPlace = Omit<
+  ActiveSegment,
+  "bg" | "drops" | "panelTrigger"
+> & {
+  readonly panelTrigger?: string | null;
+};
 
 /**
  * Run `run` with a fresh record for `place` published, and put back whatever
@@ -170,6 +183,9 @@ export function inSegment<T>(
         place.disclosure,
         place.tint,
         place.text,
+        place.panelTrigger === undefined
+          ? place.placement.id
+          : place.panelTrigger,
       ),
     ),
   );

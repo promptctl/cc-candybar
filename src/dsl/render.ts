@@ -84,8 +84,14 @@ import {
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
 import { frameDeadline } from "../render/frame-deadline.js";
-import type { Frame } from "../render/frame.js";
 import {
+  encodePanelTarget,
+  SETTINGS_ANCHOR,
+  type PanelTarget,
+} from "../config/door.js";
+import type { Frame, Row } from "../render/frame.js";
+import {
+  STILL,
   wornBy,
   type MenuFlash,
   type MotionLeft,
@@ -1354,8 +1360,9 @@ export type DrawSelection = Pick<
   // menus wear before they close counts from. A caller with no such clock
   // never flashes.
   readonly idleSince?: Instant;
-  // Segment name open in the stand-in text panel (`PANEL_VIEWING`), if any.
-  readonly viewingPanel?: string;
+  // Segment and optional triggering placement open in the text panel
+  // (`PANEL_VIEWING`), if any.
+  readonly viewingPanel?: PanelTarget;
 };
 
 export function drawDsl(
@@ -1380,6 +1387,10 @@ export function drawDsl(
   // The settings of each placement the walk draws.
   const drawnSlots: PlacementRow[] = [];
   const segmentCells = new Map<string, readonly LaidCell[]>();
+  const inlineSegments = new Map<
+    string,
+    { readonly lines: RenderedLines; readonly kind: "bar" | "menu" }
+  >();
   // [LAW:one-source-of-truth] The session's animation clock, read once at the
   // render's instant: its templates' `frames` run through this timeline, and
   // the effects below through the same one, at the speed of the renderer
@@ -1578,6 +1589,7 @@ export function drawDsl(
       padding: drawOpts.padding,
       region,
       segments: segmentCells,
+      inlineSegments,
       brokenPlacement: (placement, message) =>
         warn({
           kind: "segment",
@@ -1663,8 +1675,10 @@ export function drawDsl(
   // palette, placement settings scope, and clock BEFORE reading
   // `drawClock.heard()` so clock reads inside the panel bound `templateUntil`,
   // `nextChange`, and `standIn`'s own deadline + pending set.
-  const panel = ((): EvaluatedPanel | undefined => {
-    const segName = selection.viewingPanel;
+  const evaluatedPanel = (():
+    | Omit<EvaluatedPanel, "headerRows" | "headerNextChange">
+    | undefined => {
+    const segName = selection.viewingPanel?.segment;
     if (
       segName === undefined ||
       !Object.hasOwn(config.segments, segName) ||
@@ -1713,6 +1727,10 @@ export function drawDsl(
         disclosure: dealt.disclosure,
         tint: surface,
         text: defaultFg,
+        // [LAW:one-source-of-truth] Keep the real bar trigger (or null when
+        // detached) so a `view` link rendered inside an open panel never mints
+        // an unplaced `segName` that the wire gate rejects.
+        panelTrigger: selection.viewingPanel?.trigger ?? null,
       };
       try {
         const { style, fragments } = inSegment(
@@ -1835,12 +1853,100 @@ export function drawDsl(
       });
   }
   const left = motion.memory();
+  // [LAW:one-type-per-behavior] Both header modes (triggering segment's live
+  // inline rows, or the live cells of the bar row containing the candybar
+  // button) render through one STILL + fittedRuns strip path, excluding
+  // dissolving ghosts, dropped menu grids, and disclosure leads, and never
+  // dragging bar-effect animation cadences into `sampleFeedScene`.
+  const drawHeaderLines = (
+    headerLines: ReadonlyArray<{
+      readonly cells: readonly LaidCell[];
+      readonly kind: RowKind;
+    }>,
+  ): { readonly rows: readonly Row[]; readonly nextChange: number } => {
+    const drawnHeader = headerLines.map(({ cells, kind }) => {
+      const row = fittedRow(cells, drawOpts);
+      const items = row.owners.map((owner, i) => ({
+        owner,
+        placement: cells[row.origins[i]!]!.placement,
+      }));
+      const drawn = drawPreparedStrip(
+        row.strip,
+        drawOpts,
+        STILL,
+        false,
+        at,
+        fittedPaint ? fittedRuns(items, clock, transitions, trace) : undefined,
+      );
+      return {
+        rows: drawn.lines.map((runs) => ({ kind, runs })),
+        nextChange: drawn.nextChange,
+      };
+    });
+    return {
+      rows: drawnHeader.flatMap((row) => row.rows),
+      nextChange: frameDeadline(...drawnHeader.map((row) => row.nextChange)),
+    };
+  };
+  const panelHeader = ((): {
+    readonly rows: readonly Row[];
+    readonly nextChange: number;
+  } => {
+    if (evaluatedPanel === undefined) return { rows: [], nextChange: Infinity };
+    const trigger = selection.viewingPanel?.trigger ?? null;
+    const triggered =
+      trigger !== null ? inlineSegments.get(trigger) : undefined;
+    if (triggered !== undefined) {
+      return drawHeaderLines(
+        triggered.lines.map((line) => ({
+          // Clear sibling-constrained pendingWidths so an isolated header
+          // segment fits to the full header width.
+          cells: line.cells.map((cell) =>
+            cell.pendingWidths === undefined
+              ? cell
+              : { ...cell, pendingWidths: undefined },
+          ),
+          kind: triggered.kind,
+        })),
+      );
+    }
+    const doorLine = lines.find((line) =>
+      line.cells.some(
+        (cell) =>
+          cell.placement.segment === SETTINGS_ANCHOR &&
+          left.passages?.get(cell.placement.id)?.name !== "dissolve",
+      ),
+    );
+    if (doorLine !== undefined) {
+      const liveCells = doorLine.cells.filter(
+        (cell) => left.passages?.get(cell.placement.id)?.name !== "dissolve",
+      );
+      if (liveCells.length > 0) {
+        return drawHeaderLines([
+          {
+            cells: liveCells,
+            kind: doorLine.band === "deeper" ? "menu" : "bar",
+          },
+        ]);
+      }
+    }
+    return { rows: [], nextChange: Infinity };
+  })();
+  const panel: EvaluatedPanel | undefined =
+    evaluatedPanel === undefined
+      ? undefined
+      : {
+          ...evaluatedPanel,
+          headerRows: panelHeader.rows,
+          headerNextChange: panelHeader.nextChange,
+        };
   // [LAW:no-ambient-temporal-coupling] An effect may outlive the text
   // it was placed on. Re-enter the template walk when that text expires.
   const until =
     retain && !left.passages?.size && rendered.some((row) => row.resample)
       ? Math.min(
           templateUntil,
+          panelHeader.rows.length > 0 ? panelHeader.nextChange : Infinity,
           ...rendered.map((row) => row.layoutUntil?.() ?? row.nextChange),
         )
       : at;
@@ -1991,7 +2097,13 @@ export function drawDsl(
     evaluated: parts.evaluated - evaluatedBefore,
     cellBreaks: rendered.reduce((sum, row) => sum + row.cellBreaks, 0),
     rules,
-    viewingPanel: selection.viewingPanel,
+    viewingPanel:
+      selection.viewingPanel === undefined
+        ? undefined
+        : encodePanelTarget(
+            selection.viewingPanel.segment,
+            selection.viewingPanel.trigger,
+          ),
     panel,
   };
 }

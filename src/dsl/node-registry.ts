@@ -335,6 +335,12 @@ export interface NodeRenderCtx {
   // Each rendered segment's cells, by placement id, as the draw returns them
   // (`DrawnFrame.segments`).
   readonly segments: Map<string, readonly LaidCell[]>;
+  // Each live placement's own inline rows before `motion.placed`, dropped
+  // menus, or disclosure leads, used as the header above a `view` textPanel.
+  readonly inlineSegments: Map<
+    string,
+    { readonly lines: RenderedLines; readonly kind: "bar" | "menu" }
+  >;
   // [LAW:no-silent-failure] A placement that could not draw: its ⚠ cell shows
   // one line of the message, and this reports the whole of it as the draw's
   // `segment` warning in the bar's diagnostics.
@@ -1031,6 +1037,13 @@ function drawSegment(
     }));
 
     const laidLines = [...stays, ...dropLines];
+
+    if (inlineLines.length > 0) {
+      ctx.inlineSegments.set(node.placement.id, {
+        lines: inlineLines,
+        kind: ctx.region.kind === "band" ? "menu" : "bar",
+      });
+    }
 
     // The sink holds THIS segment's cells — the inline row(s) it left
     // where it sits, the menu bands it dropped, and the lead of each row of

@@ -1002,10 +1002,12 @@ export function drawRender(
   const openPanel =
     viewing === null &&
     rawPanel &&
-    state.config.gates.state.validate(PANEL_VIEWING, rawPanel.segment).ok
+    state.config.gates.state.validate(PANEL_VIEWING, rawPanel.key).ok
       ? rawPanel
       : null;
-  const requestedPanel = openPanel?.segment;
+  const requestedPanel = openPanel
+    ? { segment: openPanel.segment, trigger: openPanel.trigger }
+    : undefined;
   const sampled =
     prior &&
     prior.inputs === retainScene &&
@@ -1014,7 +1016,7 @@ export function drawRender(
     prior.drawn.memory.record.source.width === width &&
     prior.drawn.memory.record.source.revision ===
       view.registry.stateRevision() &&
-    prior.drawn.viewingPanel === requestedPanel &&
+    prior.drawn.viewingPanel === openPanel?.key &&
     wornBy(prior.drawn.memory.motion) === held.lastFrame() &&
     prior.fitsProjection(projected)
       ? sampleFeedScene(prior, at, idle, effective.menuTimeout)
@@ -1132,16 +1134,30 @@ export function drawRender(
       geometry,
       readings,
     );
+  // [LAW:one-source-of-truth] Keep the combined header + textPanel height
+  // within the same `viewerRowCap` budget as a stand-in viewer. If the terminal
+  // has no room past the header, yield the budget to the panel so ✕ stays shown.
+  const panelHeaderRows =
+    !diagnostic &&
+    openPanel &&
+    result.panel &&
+    result.panel.headerRows.length < rows
+      ? result.panel.headerRows
+      : [];
   const textView =
     !diagnostic && openPanel && result.panel
       ? segmentPanel({
           segment: result.panel.segment,
+          trigger: openPanel.trigger,
           content: result.panel.content,
           style: result.panel.style,
           scroll: openPanel.scroll,
           sessionId,
           by: drawing.by,
-          geometry,
+          geometry: {
+            ...geometry,
+            rows: rows - panelHeaderRows.length,
+          },
           time: readings,
         })
       : null;
@@ -1154,8 +1170,14 @@ export function drawRender(
     : textView && result.panel
       ? standIn(
           frame,
-          rowsInClickMode(textView.rows, mode),
-          frameDeadline(textView.nextChange, result.panel.nextChange),
+          rowsInClickMode([...panelHeaderRows, ...textView.rows], mode),
+          frameDeadline(
+            textView.nextChange,
+            result.panel.nextChange,
+            panelHeaderRows.length > 0
+              ? result.panel.headerNextChange
+              : Infinity,
+          ),
           result.panel.pending,
         )
       : frame;

@@ -48,18 +48,20 @@ export function encodePanelScroll(key: string, scroll: PanelScroll): string {
   ].join(":");
 }
 
+const PANEL_SCROLL_SUFFIX = /:(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?)$/u;
+
 export function decodePanelScroll(
   raw: string | null,
   validKey: (key: string) => boolean = (key) => key.length > 0,
 ): { key: string; scroll: PanelScroll } | null {
-  const match =
-    /^([^:]+)(?::(\d+):(\d+):(-?\d+):([12]):(off|\d+(?:\.\d+)?))?$/u.exec(
-      raw ?? "",
-    );
-  if (!match) return null;
-  const [, key, line, offset, pages, speed, since] = match;
-  if (!validKey(key!)) return null;
-  if (line === undefined) return { key: key!, scroll: MANUAL_SCROLL };
+  if (!raw) return null;
+  const suffix = PANEL_SCROLL_SUFFIX.exec(raw);
+  if (!suffix) {
+    return validKey(raw) ? { key: raw, scroll: MANUAL_SCROLL } : null;
+  }
+  const key = raw.slice(0, suffix.index);
+  if (!validKey(key)) return null;
+  const [, line, offset, pages, speed, since] = suffix;
   const top = { line: Number(line), offset: Number(offset) };
   if (
     !Number.isSafeInteger(top.line) ||
@@ -69,7 +71,7 @@ export function decodePanelScroll(
   )
     return null;
   return {
-    key: key!,
+    key,
     scroll: {
       anchor: top,
       pages: Number(pages),
