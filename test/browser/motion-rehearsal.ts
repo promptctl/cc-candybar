@@ -23,6 +23,19 @@ async function exercise() {
     const wait = parseFloat(document.querySelector(`#${id} .baseline`)!.textContent!);
     requireState(peak > wait && wait === 0, `Missing impact prediction for ${id}`);
   }
+  // The stage is dark, so a dark filler would look just like empty space.
+  const canvas = document.querySelector<HTMLCanvasElement>("#strip canvas[data-motion-view]")!;
+  const area = canvas.getBoundingClientRect();
+  const checks = button("strip", "checks").getBoundingClientRect();
+  const gate = button("strip", "gate").getBoundingClientRect();
+  const gap = { x: (checks.right + gate.left) / 2, y: checks.top + checks.height / 2 };
+  const alpha = (x: number) => canvas.getContext("2d")!.getImageData(
+    (x - area.left) * canvas.width / area.width, (gap.y - area.top) * canvas.height / area.height, 1, 1,
+  ).data[3]!;
+  requireState(alpha(checks.left + checks.width / 2) > 0 && alpha(gate.left + gate.width / 2) > 0 && alpha(gap.x) === 0,
+    "Expected a transparent opening between Checks and Gate");
+  await click(gap);
+  requireState(status("strip") === "Ready · 0 pulses · Gate open", "The open gap activated a control");
   await click(centre(button("panel", "launch")));
   await until("the React launch", () => ready("panel") && button("panel", "launch").textContent === "Undo");
   requireState(button("strip", "launch").textContent === "Launch", "A launch crossed layouts");
