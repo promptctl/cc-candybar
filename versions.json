@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "375d6f56b8db2292df66028647a4c2b7c934645b",
-      "timestamp": "2026-12-27T14:15:48.747Z",
+      "sha": "7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04",
+      "timestamp": "2026-12-27T14:23:05.670Z",
       "commits": [
         {
-          "sha": "375d6f56b8db2292df66028647a4c2b7c934645b",
+          "sha": "7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:13:27-07:00",
-          "message": "fix(webkit): keep large Shatter previews within the memory budget (#1322)\n\nScale the grain size of compressed stock with the row height and export loose material below the full bar. Cover replay, mass export, seating and idle for 48 labels with joiners."
+          "timestamp": "2026-12-27T07:20:39-07:00",
+          "message": "feat(webkit): bundle JetBrainsMono Nerd Font Mono for Candybar text (#1321)\n\n* feat(webkit): bundle JetBrainsMono Nerd Font Mono for Candybar text and animations\n\n* fix(webkit): keep Motion button typography supported and report paint failures in the page probe\n\n* fix(previews): share the bundled faces with offline theme comparisons and hosted Motion demos\n\n* fix(previews): embed the stylesheet from esbuild output files"
         }
       ]
     },
