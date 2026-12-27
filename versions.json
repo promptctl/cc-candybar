@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1312",
+      "ref": "refs/pull/1312/merge",
+      "sha": "8faf3841ce84db06b87e0d43ade1dd475bc9258e",
+      "timestamp": "2026-12-27T05:55:38.819Z",
+      "commits": [
+        {
+          "sha": "8faf3841ce84db06b87e0d43ade1dd475bc9258e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:52:23-07:00",
+          "message": "Merge 4f31e5f33a9f16e6fea282902cf6e7a0009656d3 into e585dc02518b23287c4158fba9597533a70e142c\n"
+        },
+        {
+          "sha": "4f31e5f33a9f16e6fea282902cf6e7a0009656d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:52:12-07:00",
+          "message": "test(motion): exercise a live two-row switch and queued badge through the installed API\n"
+        },
+        {
+          "sha": "8757e32396a6bb9a5b8fe59f826ba0e60feb46b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:47:20-07:00",
+          "message": "feat(motion): hand off live drawings on solved fracture and thermal milestones\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1311",
       "ref": "refs/pull/1311/merge",
       "sha": "61928edac5b0a10836d61e342d09d1f0485859a9",
