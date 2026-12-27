@@ -1,3 +1,4 @@
+export type { AirSample } from "./air.js";
 export {
   MotionError,
   signal,
@@ -16,6 +17,8 @@ export {
   type Transport,
   type Frame,
   type Observation,
+  type ParticleBatch,
+  type GasExchange,
   type MemberState,
   type Piece,
   type Presentation,
@@ -61,6 +64,9 @@ export {
   type DepositOptions,
   type DepositSampleInput,
   type EnvironmentOptions,
+  type AirOptions,
+  type FanOptions,
+  type WindOptions,
   type FractureOptions,
   type HeatOptions,
   type Impulse,
@@ -75,6 +81,9 @@ export {
   drive,
   elevation,
   environment,
+  wind,
+  air,
+  fan,
   follow,
   free,
   grab,

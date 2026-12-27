@@ -82,6 +82,7 @@ function installConsumer(site: string) {
     ["beam", "Bend a loaded strip"],
     ["heat", "Cool a heated control"],
     ["light", "Light neighboring controls"],
+    ["air", "Launch particles in a current"],
     ["rupture", "Break an overloaded support"],
   ] as const) {
     const source = example
@@ -193,6 +194,7 @@ function installConsumer(site: string) {
     export { suspendLoad } from "./beam";
     export { heatRow } from "./heat";
     export { lightRow } from "./light";
+    export { nozzle } from "./air";
     export { ruptureSupport } from "./rupture";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };

@@ -1,5 +1,9 @@
 import {
   BufferGeometry,
+  CircleGeometry,
+  MeshBasicMaterial,
+  Color,
+  Matrix4,
   CanvasTexture,
   Float32BufferAttribute,
   InstancedBufferAttribute,
@@ -25,7 +29,7 @@ import {
 } from "./geometry.js";
 import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
 import { inscription, Lighting } from "./lighting.js";
-import type { Vec } from "./contract.js";
+import type { Vec, ParticleBatch } from "./contract.js";
 
 export type Image<K> = MaterialSample<K, Sheet>;
 
@@ -344,13 +348,66 @@ export class Drawing<K> {
     layer.dispose();
   }
 
+  private grains?: InstancedMesh<CircleGeometry, MeshBasicMaterial> | undefined;
+  private dropGrains() {
+    if (!this.grains) return;
+    this.scene.remove(this.grains);
+    this.grains.geometry.dispose();
+    this.grains.material.dispose();
+    this.grains.dispose();
+    this.grains = undefined;
+  }
+
+  private drawGrains(batches: readonly ParticleBatch[]) {
+    let count = 0;
+    for (const b of batches) count += b.angles.length;
+    if (!count) {
+      this.dropGrains();
+      return;
+    }
+    const capacity = this.grains?.instanceMatrix.count ?? 0;
+    if (!this.grains || count > capacity) {
+      this.dropGrains();
+      this.grains = new InstancedMesh(
+        new CircleGeometry(1, 16),
+        new MeshBasicMaterial(),
+        Math.max(count, capacity * 2),
+      );
+      this.grains.frustumCulled = false;
+      this.scene.add(this.grains);
+    }
+    const mesh = this.grains,
+      color = new Color(),
+      matrix = new Matrix4();
+    let n = 0;
+    for (const { positions, radius, color: ink } of batches) {
+      const r = radius * pixelsPerMetre;
+      color.setHex(ink);
+      matrix.makeScale(r, r, 1);
+      for (let i = 0; i < positions.length; i += 2) {
+        matrix.setPosition(
+          positions[i]! * pixelsPerMetre,
+          -positions[i + 1]! * pixelsPerMetre,
+          -0.5,
+        );
+        mesh.setMatrixAt(n, matrix);
+        mesh.setColorAt(n++, color);
+      }
+    }
+    mesh.count = n;
+    upload(mesh.instanceMatrix, n);
+    upload(mesh.instanceColor!, n);
+  }
+
   render(
     renderer: WebGLRenderer,
     materials: ReadonlyArray<Image<K>>,
     width: number,
     height: number,
     zoom: number,
+    particles: readonly ParticleBatch[],
   ) {
+    this.drawGrains(particles);
     const visible = new Set<unknown>(materials.map((m) => m.id ?? m.key));
     for (const layer of this.layers.values())
       if (!visible.has(layer.id)) this.remove(layer);
@@ -437,6 +494,7 @@ export class Drawing<K> {
     return best && best.layer.point(best.face, best.u, best.v);
   }
   dispose() {
+    this.dropGrains();
     for (const layer of this.layers.values()) this.remove(layer);
     this.lighting.dispose();
   }
