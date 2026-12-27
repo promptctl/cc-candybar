@@ -1119,11 +1119,13 @@ describe("P09 fracture material laws and progressive rupture", () => {
         debrisHitFloor = true;
     }
     expect(debrisHitFloor).toBe(true);
-    const debris = landedObs.thermal.bodies.filter(
+    const landedChips = landedObs.thermal.bodies.filter(
       (b) => b.status === "detached",
     );
-    expect(debris.length).toBeGreaterThan(20);
-    expect(debris.every((b) => b.key === "beam" && b.kelvin >= 520)).toBe(true);
+    expect(landedChips.length).toBeGreaterThan(20);
+    expect(landedChips.every((b) => b.key === "beam" && b.kelvin >= 520)).toBe(
+      true,
+    );
     expect(
       landedObs.thermal.bodies.find(
         (b) => b.key === "beam" && b.status === "fitted",
