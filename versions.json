@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1303",
+      "ref": "refs/pull/1303/merge",
+      "sha": "05e05c5f79aa65359c17760e4b9227f4569e7f15",
+      "timestamp": "2026-12-27T04:43:33.193Z",
+      "commits": [
+        {
+          "sha": "05e05c5f79aa65359c17760e4b9227f4569e7f15",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:40:57-07:00",
+          "message": "Merge fe265387fd4cf5ea651877849afe0e10a9d5cf10 into b37eb4f8f194cc62f6467821872d584e9b0d22e4\n"
+        },
+        {
+          "sha": "fe265387fd4cf5ea651877849afe0e10a9d5cf10",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:40:40-07:00",
+          "message": "docs(motion): pin the optional Salva and Rapier build\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b37eb4f8f194cc62f6467821872d584e9b0d22e4",
