@@ -271,10 +271,7 @@ export class Surface<K> {
       h = area ? Math.round(area.height * area.scale) : 0;
     if (!area || !w || !h)
       throw new MotionError("The presentation surface has no area");
-    if (empty) {
-      this.drawing.dispose();
-      return null;
-    }
+    if (empty) return null;
     const limit = renderer.capabilities.maxTextureSize;
     if (
       materials.some(

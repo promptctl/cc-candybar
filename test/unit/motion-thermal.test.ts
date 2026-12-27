@@ -30,7 +30,7 @@ import {
   thermal,
   weld,
 } from "../../packages/motion/src/rules";
-import { impulse, point } from "../../packages/motion/src/values";
+import { impulse, point, kelvin } from "../../packages/motion/src/values";
 import { box, fixedSettings, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
@@ -1121,7 +1121,7 @@ test.each([true, false])(
     if (heated) equip();
     const items = Array.from({ length: 1001 }, (_, i) => ({
       at: [i, -i] as const,
-      kelvin: 300 + i,
+      kelvin: kelvin.parse(300 + i),
     }));
     const source = { from: "jet" };
     const copies = jest.spyOn(Float64Array.prototype, "set");

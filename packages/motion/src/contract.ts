@@ -1,3 +1,4 @@
+import type { AirSample } from "./air.js";
 export type Vec = readonly [number, number];
 export type Stop = () => void;
 
@@ -271,10 +272,10 @@ export interface ParticleBatch {
   readonly radius: number;
   readonly color: number;
   /** Packed x,y coordinates in metres, in surviving launch order. */
-  readonly positions: ReadonlyArray<number>;
-  readonly velocities: ReadonlyArray<number>;
-  readonly angles: ReadonlyArray<number>;
-  readonly spins: ReadonlyArray<number>;
+  readonly positions: readonly number[];
+  readonly velocities: readonly number[];
+  readonly angles: readonly number[];
+  readonly spins: readonly number[];
   readonly sleeping: number;
 }
 
@@ -294,8 +295,8 @@ export interface GasExchange {
 }
 
 export interface Observation<K> {
-  readonly air?: import("./air.js").AirSample | undefined;
-  readonly particles: ReadonlyArray<ParticleBatch>;
+  readonly air?: AirSample | undefined;
+  readonly particles: readonly ParticleBatch[];
   readonly gas: GasExchange;
   /** Layout order includes first admissions that have never had geometry. */
   readonly members: ReadonlyArray<MemberState<K>>;

@@ -1,11 +1,6 @@
 import type { AirGrid } from "./air.js";
-import {
-  ParticleWorld,
-  Swarm,
-  Drag,
-  balance,
-  type SavedParticle,
-} from "./particles.js";
+import type { ParticleWorld } from "./particles.js";
+import { Swarm, Drag, balance, type SavedParticle } from "./particles.js";
 import type { Wind } from "./values.js";
 import type { ContactLossTicket } from "./contacts.js";
 import {
@@ -199,8 +194,8 @@ export class Thermal<K> {
     private readonly world: ParticleWorld<K>,
     saved?: SavedThermalState<K>,
   ) {
-    if (saved) this.gas = { ...saved.gas };
     if (saved) {
+      this.gas = { ...saved.gas };
       this.nextBatchOrdinal = saved.nextBatchOrdinal;
       for (const [key, transfer] of saved.transfers)
         this.pendingTransfers.set(key, transfer);

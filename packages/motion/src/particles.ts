@@ -95,29 +95,41 @@ export class Drag {
   apply(
     body: RigidBody,
     p: Vector,
-    gas: Wind,
+    wind: Wind,
+    air: AirGrid | undefined,
     area: number,
     seconds: number,
     out: Balance,
   ) {
+    const site = air?.at(p.x, p.y);
+    const gas = site ?? wind;
+    if (body.isSleeping()) {
+      if (!site || Math.hypot(gas.x, gas.y) < 0.0001 || !area) return 0;
+      body.wakeUp();
+    }
     const v = body.velocityAtPoint(p, this.velocity);
     const dx = gas.x - v.x,
       dy = gas.y - v.y;
     const k = 0.5 * gas.density * area * Math.hypot(dx, dy) * seconds;
     if (!k) return 0;
-    // Exact integral of quadratic drag against a constant reservoir.
-    const scale = k / (1 + k * body.invMass());
+    // Exact relative-speed decay for the two participating masses.
+    const gasInverse = site?.inverseMass(dx, dy) ?? 0;
+    const inverse = body.invMass() + gasInverse;
+    const scale = k / (1 + k * inverse);
     const j = this.impulse;
     j.x = dx * scale;
     j.y = dy * scale;
     body.applyImpulseAtPoint(j, p, false);
-    const supplied = j.x * gas.x + j.y * gas.y;
-    const loss =
-      j.x * dx + j.y * dy - 0.5 * (j.x * j.x + j.y * j.y) * body.invMass();
-    out.x -= j.x;
-    out.y -= j.y;
-    out.moment -= p.x * j.y - p.y * j.x;
-    out.work += supplied;
+    const supplied =
+      j.x * gas.x + j.y * gas.y - 0.5 * (j.x * j.x + j.y * j.y) * gasInverse;
+    const loss = j.x * dx + j.y * dy - 0.5 * (j.x * j.x + j.y * j.y) * inverse;
+    if (site && air) air.react(site, p, j, supplied);
+    else {
+      out.x -= j.x;
+      out.y -= j.y;
+      out.moment -= p.x * j.y - p.y * j.x;
+      out.work += supplied;
+    }
     out.dissipated += loss;
     return loss;
   }
@@ -151,12 +163,7 @@ export class Swarm {
   ) {
     const { body } = this.items[i]!;
     const p = body.translation(this.p);
-    const gas = air?.at(p.x, p.y) ?? wind;
-    if (body.isSleeping()) {
-      if (!air || Math.hypot(gas.x, gas.y) < 0.0001) return 0;
-      body.wakeUp();
-    }
-    return law.apply(body, p, gas, area * this.flight.drag, dt, out);
+    return law.apply(body, p, wind, air, area * this.flight.drag, dt, out);
   }
   // Stable compaction keeps thermal samples and kinematics in launch order.
   collect(

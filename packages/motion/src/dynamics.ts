@@ -1985,6 +1985,20 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (arrested || replaced.length) this.syncTopology(replaced);
   }
 
+  private boundaries() {
+    if (this.air) {
+      this.air.begin();
+      for (const entry of this.entries.values()) {
+        if (entry.status === "unmeasured" || entry.matter.kind === "elastic")
+          continue;
+        for (const rigid of rigidPortions(entry.matter))
+          rigid.displace(this.air);
+      }
+      for (const shard of this.detachedShards) shard.piece.displace(this.air);
+    }
+    return this.air;
+  }
+
   private integrate(start: number, interval: number) {
     const elapsed = interval / unitsPerSecond;
     if (!this.moving) {
@@ -2016,15 +2030,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const beforePowers = sources.length
       ? sources.map((s) => s.readPower())
       : undefined;
-    if (this.air) {
-      this.air.drive(this.claims.air!.fans, elapsed);
-      for (const entry of this.entries.values()) {
-        if (entry.status === "unmeasured" || entry.matter.kind === "elastic")
-          continue;
-        for (const rigid of rigidPortions(entry.matter))
-          rigid.displace(this.air);
-      }
-      for (const shard of this.detachedShards) shard.piece.displace(this.air);
+    const air = this.boundaries();
+    if (air) {
+      air.drive(this.claims.air!.fans, elapsed);
     }
     this.thermal.advanceParticles(elapsed, this.claims.wind, this.air);
     this.air?.advance(elapsed);
@@ -2774,7 +2782,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         elasticWork,
         driveWork,
         dampingLoss,
-        air: this.air?.sample(),
+        air: this.boundaries()?.sample(),
         ...this.thermal.takeParticles(),
         thermal: this.thermal.takeSummary(),
         simulatedSeconds: this.simulated / unitsPerSecond,

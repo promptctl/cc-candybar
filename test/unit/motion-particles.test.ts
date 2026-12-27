@@ -1,3 +1,4 @@
+import { kelvin } from "../../packages/motion/src/values";
 import { ready } from "../../packages/motion/src/ready";
 import {
   population,
@@ -71,8 +72,8 @@ test("matched gas does no work and fast export retains enthalpy of survivors", (
     0,
     p,
     [
-      { at: [0.99, 0.01], velocity: [20, 0], kelvin: 600 },
-      { at: [0.1, 0.01], velocity: [20, 0], kelvin: 400 },
+      { at: [0.99, 0.01], velocity: [20, 0], kelvin: kelvin.parse(600) },
+      { at: [0.1, 0.01], velocity: [20, 0], kelvin: kelvin.parse(400) },
     ],
     source,
   );
@@ -114,4 +115,29 @@ test("motion along the inclusive export boundary stays in the batch", () => {
   w.rules.use(p);
   w.solver.deposit(0, p, [{ at: [0.1, 0.1] }], source);
   expect(w.sample(9).gas.exported).toBe(0);
+});
+
+test("full contact grains collide while scene-only grains cross outside the fitted controls", () => {
+  function run(contacts: "all" | "scene") {
+    const w = rig<"bar">(),
+      p = population({
+        mass: 0.001,
+        area: 0.0001,
+        flight: { ...flight, contacts, restitution: 1, drag: 0 },
+      });
+    w.rules.use(p, hold("bar"), solid("bar", { friction: 0, restitution: 0 }));
+    w.fit({ bar: box(0, 0, 10, 10) });
+    w.solver.deposit(
+      0,
+      p,
+      [
+        { at: [0.2, 0.3], velocity: [0.5, 0] },
+        { at: [0.22, 0.3], velocity: [-0.5, 0] },
+      ],
+      source,
+    );
+    return w.sample(50).particles[0]!.velocities[0]!;
+  }
+  expect(run("all")).toBeLessThan(0);
+  expect(run("scene")).toBeGreaterThan(0);
 });
