@@ -1,3 +1,9 @@
+## [1.348.2](https://github.com/promptctl/cc-candybar/compare/v1.348.1...v1.348.2) (2026-12-27)
+
+### Bug Fixes
+
+* **window:** follow the live footer below echoed statusline rows ([#1301](https://github.com/promptctl/cc-candybar/issues/1301)) ([4d369c6](https://github.com/promptctl/cc-candybar/commit/4d369c6a6cb7eff784a2715d5411366fe68c083a))
+
 ## [1.348.1](https://github.com/promptctl/cc-candybar/compare/v1.348.0...v1.348.1) (2026-12-27)
 
 ### Bug Fixes
