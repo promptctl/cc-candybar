@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1300",
+      "ref": "refs/pull/1300/merge",
+      "sha": "0496d5addf68d08dae837ea538d826bd0e1ba6c4",
+      "timestamp": "2026-12-27T02:23:18.135Z",
+      "commits": [
+        {
+          "sha": "0496d5addf68d08dae837ea538d826bd0e1ba6c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:21:06-07:00",
+          "message": "Merge ce899c259fa63ffb81c2dec947dffd437874b7a9 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+        },
+        {
+          "sha": "ce899c259fa63ffb81c2dec947dffd437874b7a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:20:43-07:00",
+          "message": "fix(site): wait for fitted spans before preparing strikes after a mode switch\n"
+        },
+        {
+          "sha": "b72c509812d3e0c774fdcd5ba11e6714251ffc5e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:19:48-07:00",
+          "message": "perf(motion): index fracture geometry and make debris contacts selectable\n\nKeep continuous collision detection against the scene. Use Rapier groups for optional scene-only debris. Warm the solver and known cuts at setup, apply input on the next presentation, and measure cold launches and ten-row workloads in headless Chrome.\n"
+        },
+        {
+          "sha": "caf76c6a1f656d43a426b4b56cd68dea0f72d4fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T16:53:19-07:00",
+          "message": "perf(motion)!: use Rapier for collisions and cool fragments independently\n\nRemove the impact predictor, solver filters and per-collision world steps. Use Rapier's native spatial queries for observations between solves. Pack only visible material into Three.js buffers and reuse geometry when cutting debris.\n\nRemove pairwise conduction, custom exchange and their public types. Integrate independent cooling and sum ambient losses without allocating per-spark transfer records. Update both hosts, the packaged examples and regression tests.\n"
+        },
+        {
+          "sha": "b5400420d2553015d3fe2c247a889bf862676e11",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T15:35:35-07:00",
+          "message": "feat(site): graph frame rate and peak frame latency in motion demos\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "33545ab33177f57fae45c35e6e3effbd2c327e57",
