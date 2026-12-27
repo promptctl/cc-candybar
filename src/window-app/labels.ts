@@ -1,15 +1,14 @@
 import type { ColorRange } from "@promptctl/motion";
 import { cellLen, graphemes } from "@promptctl/rich-js";
 import { partOf } from "../render/part.js";
-import { runColors, type PanelRun } from "../render/picture.js";
+import { isUnderlined, runColors, type PanelRun } from "../render/picture.js";
 
 interface Label {
   readonly identity: string;
-  readonly first: PanelRun;
+  readonly runs: [PanelRun, ...PanelRun[]];
   readonly index: number;
   readonly offset: number;
   text: string;
-  colors: ColorRange[];
 }
 
 function identity(run: PanelRun, row: number) {
@@ -23,9 +22,14 @@ function identity(run: PanelRun, row: number) {
   ]);
 }
 
-function colors(
+type Defaults = Pick<CSSStyleDeclaration, "color" | "backgroundColor">;
+
+export function colors(
   run: PanelRun,
-  defaults: Pick<CSSStyleDeclaration, "color" | "backgroundColor">,
+  defaults: Defaults = {
+    color: "CanvasText",
+    backgroundColor: "Canvas",
+  },
 ) {
   const { color, backgroundColor } = runColors(run, {
     foreground: defaults.color,
@@ -43,8 +47,19 @@ function colors(
           defaults.backgroundColor +
           ")"
         : color,
-    decoration: run.underlineColor,
+    decoration: isUnderlined(run) ? run.underlineColor : undefined,
   };
+}
+
+export function ranges(
+  runs: readonly PanelRun[],
+  defaults: Defaults,
+): ColorRange[] {
+  let end = 0;
+  return runs.map((run) => {
+    end += run.text.length;
+    return { end, ...colors(run, defaults) };
+  });
 }
 
 // [LAW:one-source-of-truth] Color boundaries belong to the ink. Only a
@@ -54,7 +69,6 @@ export function labels(
   row: number,
   runs: readonly PanelRun[],
   original: readonly PanelRun[],
-  defaults: Pick<CSSStyleDeclaration, "color" | "backgroundColor">,
   terminal: boolean,
 ) {
   const result: Label[] = [];
@@ -78,16 +92,16 @@ export function labels(
       }
       label = {
         identity: key,
-        first: run,
+        runs: [run],
         index,
         offset,
-        text: "",
-        colors: [],
+        text: run.text,
       };
       result.push(label);
+    } else {
+      label.text += run.text;
+      label.runs.push(run);
     }
-    label.text += run.text;
-    label.colors.push({ end: label.text.length, ...colors(run, defaults) });
     if (runs !== original) offset += cellLen(run.text);
   }
   return result;
@@ -108,20 +122,22 @@ export function hitRun(
   if (end >= width) return index;
   const rect = button.getBoundingClientRect();
   const range = button.ownerDocument.createRange();
-  range.setStart(button.firstChild!, 0);
-  let cells = 0,
+  const x = rect.left + u * rect.width;
+  let start = 0,
+    cells = 0,
     utf16 = 0;
   for (const glyph of graphemes(label.text)) {
-    if (cells >= end) {
-      range.setEnd(button.firstChild!, utf16);
-      if (range.getBoundingClientRect().right > rect.left + u * rect.width)
-        break;
-      index++;
-      if (!original[index + 1]) break;
-      end += cellLen(original[index]!.text);
-    }
     cells += cellLen(glyph);
     utf16 += glyph.length;
+    if (cells < end && cells < width) continue;
+    range.setStart(button.firstChild!, start);
+    range.setEnd(button.firstChild!, utf16);
+    for (const box of range.getClientRects())
+      if (box.left <= x && x < box.right) return index;
+    if (!original[index + 1]) break;
+    start = utf16;
+    index++;
+    end += cellLen(original[index]!.text);
   }
-  return index;
+  return label.index;
 }

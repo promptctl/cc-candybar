@@ -62,6 +62,50 @@ async function exercise() {
   clock.turn(16);
   const links = [5, 33].map((x) => at(x, 11)?.at.run);
 
+  function pixel(x: number, y: number) {
+    const canvas = motionLayerOf(bar);
+    const scale = canvas.width / bar.getBoundingClientRect().width;
+    return canvas.getContext("2d")!.getImageData(x * scale, y * scale, 1, 1)
+      .data;
+  }
+  const colorAt = (x: number) => {
+    const [red, , blue, alpha] = pixel(x, 2);
+    if (alpha !== 255) throw Error("A transparent hole opened in the menu");
+    return red! > blue! ? "red" : "blue";
+  };
+  // The first logical Hebrew link is on the right. Its paint and
+  // activation have to agree even when a label changes direction.
+  panel.show([
+    {
+      runs: [
+        { ...link("אב"), bg: "#ff0000" },
+        { ...link("גד"), bg: "#0000ff" },
+      ],
+    },
+  ]);
+  clock.turn(16);
+  const width = bar.querySelector("button")!.getBoundingClientRect().width;
+  const rtl = [width - 3, 3].map((x) => [at(x, 11)?.at.run, colorAt(x)]);
+  const concealed = (text: string): PanelRun => ({
+    ...link(text),
+    attrs: ["conceal", "strike"],
+    underline: "single",
+    underlineColor: "#ff0000",
+  });
+  bar.style.colorScheme = "light";
+  panel.show([{ runs: [concealed("AB"), concealed("CD")] }]);
+  clock.turn(16);
+  const light = pixel(25, 2)[0]!;
+  bar.style.colorScheme = "dark";
+  panel.refit();
+  clock.turn(16);
+  const dark = pixel(25, 2)[0]!;
+  const themeChanged = light > dark;
+  for (let y = 1; y < 21; y++) {
+    const [red, green] = pixel(25, y);
+    if (red !== green) throw Error("A concealed decoration is visible");
+  }
+
   const menu = row("menu", label, "shatter");
   const body = row("bar", "Candy Sample", "piece");
   const original = [menu, body];
@@ -75,7 +119,7 @@ async function exercise() {
   const split = row("menu", label, "shatter", true);
   const replay = row("menu", "Replay", "replay");
   const changed = [menu, replay, body];
-  const colors = new Set<string>();
+
   // [LAW:behavior-not-structure] Admit a menu at the former bar index
   // during assembly. Exercise both sampled ink and a newly fitted view.
   for (let frame = 0; frame < 50; frame++) {
@@ -97,20 +141,15 @@ async function exercise() {
       throw Error(
         "A live menu control moved or lost its action on frame " + frame,
       );
-    const canvas = motionLayerOf(bar);
-    const scale = canvas.width / bar.getBoundingClientRect().width;
-    const [red, , blue, alpha] = canvas
-      .getContext("2d")!
-      .getImageData(14 * scale, 2 * scale, 1, 1).data;
-    if (alpha !== 255) throw Error("A transparent hole opened in the menu");
-    colors.add(red! > blue! ? "red" : "blue");
+    if (colorAt(14) !== (paint ? "blue" : "red"))
+      throw Error("The second glyph kept stale paint on frame " + frame);
   }
   const idle = panel.idle() && at(50, 55)?.action === "piece";
   panel.dispose();
   return JSON.stringify({
     links,
-    split: split.runs.length,
-    colors: [...colors].sort().reverse(),
+    rtl,
+    themeChanged,
     moved,
     idle,
   });

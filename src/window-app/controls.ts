@@ -24,10 +24,10 @@ import {
 } from "@promptctl/motion";
 import { cellLen } from "@promptctl/rich-js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
-import type { PanelRow } from "../render/picture.js";
+import type { PanelRow, PanelRun } from "../render/picture.js";
 import { motionOf } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
-import { labels, hitRun } from "./labels.js";
+import { labels, hitRun, colors, ranges } from "./labels.js";
 import { styleOf } from "./rows.js";
 
 let shared: Promise<Device> | undefined;
@@ -99,6 +99,8 @@ export function controls(
       button: HTMLButtonElement;
       stop: Stop;
       target: (u: number) => Control;
+      runs: readonly PanelRun[];
+      lettering?: Ink;
       role: PanelRow["role"];
       row: number;
     }
@@ -114,7 +116,6 @@ export function controls(
       elevation(key, 1 / pixelsPerMetre),
     ]),
   );
-  let ink = new Map<string, ButtonPaint>();
   const lights = new Map<
     string,
     {
@@ -241,17 +242,16 @@ export function controls(
     // material below its last row has finished falling through the scene.
     bottom.set(bar.getBoundingClientRect().height / pixelsPerMetre);
     waiting = true;
-    const paint = blinking.size ? new Map(ink) : ink;
-    if (blinking.size)
-      for (const [key, item] of ink) {
-        if (
-          "ranges" in item &&
-          nodes.get(key)?.button.classList.contains("blank")
-        ) {
-          if (item.lettering) paint.set(key, item.lettering);
-          else paint.delete(key);
-        }
-      }
+    // Resolve system colors again on an appearance change, including
+    // when there is no new renderer frame to supply another sample.
+    const { color, backgroundColor } = win.getComputedStyle(bar);
+    const defaults = { color, backgroundColor };
+    const paint = new Map<string, ButtonPaint>();
+    for (const [key, { button, runs, lettering }] of nodes) {
+      if (runs.length > 1 && !button.classList.contains("blank"))
+        paint.set(key, { ranges: ranges(runs, defaults), lettering });
+      else if (lettering) paint.set(key, lettering);
+    }
     layout.commit(String(selection), paint);
     if (waiting && world.presentation.get().state === "current") publish();
   }
@@ -289,7 +289,6 @@ export function controls(
               ? scramble({ seed: effect.seed, seconds: 0.55 })
               : undefined;
       }
-      ink = new Map();
       const excluded = new Set<string>();
       const occurrences = new Map<string, number>();
       const participates = (role: PanelRow["role"], row: number) =>
@@ -300,7 +299,6 @@ export function controls(
       if (start && effect?.barRows)
         for (const [key, node] of nodes)
           if (!participates(node.role, node.row)) excluded.add(key);
-      const { color, backgroundColor } = win.getComputedStyle(bar);
       const moving = new Set<string>();
       const active = new Set<string>();
       const next = new Map<string, FittedWebMotion>();
@@ -333,14 +331,9 @@ export function controls(
           : "";
         const base = original[y]?.runs ?? [];
         const preview = participates(role, y);
-        labels(
-          y,
-          runs,
-          base,
-          { color, backgroundColor },
-          !!terminalWidth,
-        ).forEach((label, x) => {
-          const { first: run, index, text, colors, identity } = label;
+        labels(y, runs, base, !!terminalWidth).forEach((label, x) => {
+          const { index, text, identity } = label;
+          const [run] = label.runs;
           const owner = base[index];
           const scope = role + "/" + identity;
           const occurrence = occurrences.get(scope) ?? 0;
@@ -401,6 +394,8 @@ export function controls(
             stop: priorNode?.stop ?? layout.bind(key, button),
             row: y,
             role,
+            runs: label.runs,
+            lettering: preview ? letters : undefined,
             target: (u) => {
               const run = hitRun(button, u, label, base);
               return {
@@ -427,7 +422,7 @@ export function controls(
             (run.attrs.includes("blink") || run.attrs.includes("rapidBlink"))
           )
             blinking.set(button, run.attrs.includes("rapidBlink") ? 300 : 600);
-          const first = colors[0]!;
+          const first = colors(run);
           const style = styleOf(run);
           Object.assign(button.style, style, {
             backgroundColor: first.background,
@@ -436,9 +431,6 @@ export function controls(
             textDecorationColor: style.textDecorationColor ?? "",
             width: terminalWidth ? cellLen(text) * terminalWidth + "px" : "",
           });
-          const lettering = preview ? letters : undefined;
-          if (colors.length > 1) ink.set(key, { ranges: colors, lettering });
-          else if (lettering) ink.set(key, lettering);
         });
       });
       for (const [key, item] of nodes)

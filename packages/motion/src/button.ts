@@ -120,8 +120,10 @@ export function inscribeButton(
   paint?: ButtonPaint,
 ): ButtonInk {
   const { content, ...description } = text(node, style);
-  const ranges = paint && "ranges" in paint ? paint.ranges : undefined;
-  const run = paint && "ranges" in paint ? paint.lettering : paint;
+  const { ranges, lettering: run } =
+    paint && "ranges" in paint
+      ? paint
+      : { ranges: undefined, lettering: paint };
   const signature = JSON.stringify([sizePx, description, ranges]);
   if (previous?.signature === signature && previous.lettering?.run === run)
     return previous;
@@ -143,70 +145,48 @@ export function inscribeButton(
   )
     throw new MotionError("The button requires an opaque background");
   const range = doc.createRange();
-  function measure(start: number, end: number) {
-    range.setStart(content, start);
-    range.setEnd(content, end);
-    const {
-      originPx: [x, y],
-      sizePx: [width, height],
-    } = host.measure(range.getBoundingClientRect());
-    return { left: x - originPx[0], top: y - originPx[1], width, height };
-  }
-  ctx.font = font;
-  // [LAW:one-source-of-truth] Check shaping across the whole line. A
-  // change of color never asks the browser to lay out a shorter label.
-  function lineBox(line: string, start: number) {
-    const box = measure(start, start + line.length);
-    if (Math.abs(ctx!.measureText(line).width - box.width) > 0.75)
-      throw new MotionError(
-        "Canvas and the button disagree about the line width",
-      );
-    return box;
-  }
-  const lines = [];
+  // [LAW:one-source-of-truth] Shape the complete line once. A logical
+  // range can occupy several rectangles, in either visual direction.
+  // Hard stops color that same line without changing glyph advances.
+  let textColor: string | CanvasGradient = foreground;
+  let lineColor: string | CanvasGradient = description.lineColor;
   if (ranges) {
     if (label.includes("\n") || ranges.at(-1)?.end !== label.length)
       throw new MotionError("Color ranges must cover one button line");
-    lineBox(label, 0);
+    const spans = [];
     let start = 0;
-    let edge = 0;
     for (const color of ranges) {
-      const { end } = color;
-      if (!Number.isInteger(end) || end <= start || end > label.length)
+      if (
+        !Number.isInteger(color.end) ||
+        color.end <= start ||
+        color.end > label.length
+      )
         throw new MotionError("Expected consecutive button color ranges");
-      const box = measure(start, end);
-      // Snap adjacent backgrounds to one raster edge, including padding.
-      const right =
-        end === label.length
-          ? w
-          : (Math.round(((box.left + box.width) * ink.width) / w) * w) /
-            ink.width;
-      ctx.fillStyle = color.background;
-      ctx.fillRect(edge, 0, right - edge, h);
-      lines.push({
-        ...box,
-        start,
-        line: label.slice(start, end),
-        foreground: color.foreground,
-        lineColor: color.decoration ?? color.foreground,
-        row: 0,
-      });
-      start = end;
-      edge = right;
+      range.setStart(content, start);
+      range.setEnd(content, color.end);
+      for (const rect of range.getClientRects()) {
+        if (!rect.width) continue;
+        const left = host.measure(rect).originPx[0] - originPx[0];
+        spans.push({ left, color });
+      }
+      start = color.end;
     }
-  } else {
-    let start = 0;
-    for (const [row, line] of label.split("\n").entries()) {
-      if (line)
-        lines.push({
-          ...lineBox(line, start),
-          start,
-          line,
-          foreground,
-          lineColor: description.lineColor,
-          row,
-        });
-      start += line.length + 1;
+    spans.sort((a, b) => a.left - b.left);
+    textColor = ctx.createLinearGradient(0, 0, w, 0);
+    lineColor = ctx.createLinearGradient(0, 0, w, 0);
+    for (const [i, { color, left }] of spans.entries()) {
+      const from = i ? Math.round((left * ink.width) / w) : 0;
+      const to =
+        i + 1 < spans.length
+          ? Math.round((spans[i + 1]!.left * ink.width) / w)
+          : ink.width;
+      ctx.fillStyle = color.background;
+      ctx.fillRect((from * w) / ink.width, 0, ((to - from) * w) / ink.width, h);
+      for (const edge of [from, to]) {
+        const at = Math.min(1, Math.max(0, edge / ink.width));
+        textColor.addColorStop(at, color.foreground);
+        lineColor.addColorStop(at, color.decoration ?? color.foreground);
+      }
     }
   }
   if (focus) {
@@ -232,70 +212,82 @@ export function inscribeButton(
     } else ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
   }
   const paper = run && copyCanvas(ink).canvas;
+  ctx.font = font;
   ctx.textBaseline = "middle";
+  ctx.fillStyle = textColor;
+  // [LAW:one-source-of-truth] Range gives each line's measured origin and
+  // width after layout. Decline ink that cannot reproduce the line.
   const slots: GlyphSlot[] = [];
-  let col = 0;
-  for (const {
-    row,
-    line,
-    start,
-    left,
-    top,
-    width,
-    height,
-    foreground,
-    lineColor,
-  } of lines) {
-    if (!ranges) col = 0;
-    ctx.fillStyle = foreground;
-    ctx.fillText(line, left, top + height / 2);
-    for (const mark of description.lines) {
-      if (mark === "none") continue;
-      const baseline =
-        top +
-        (mark === "underline"
-          ? height * 0.85
-          : mark === "overline"
-            ? 1
-            : height / 2);
-      ctx.save();
-      ctx.strokeStyle = lineColor;
-      if (description.lineStyle === "dotted") ctx.setLineDash([1, 1]);
-      if (description.lineStyle === "dashed") ctx.setLineDash([3, 2]);
-      ctx.beginPath();
-      ctx.moveTo(left, baseline);
-      if (description.lineStyle === "wavy") {
-        for (let i = 1; i <= width; i++)
-          ctx.lineTo(left + i, baseline + Math.sin((i * Math.PI) / 3));
-      } else ctx.lineTo(left + width, baseline);
-      if (description.lineStyle === "double") {
-        ctx.moveTo(left, baseline + 2);
-        ctx.lineTo(left + width, baseline + 2);
+  let start = 0;
+  for (const [row, line] of label.split("\n").entries()) {
+    if (line) {
+      range.setStart(content, start);
+      range.setEnd(content, start + line.length);
+      const {
+        originPx: [x, y],
+        sizePx: [width, height],
+      } = host.measure(range.getBoundingClientRect());
+      if (Math.abs(ctx.measureText(line).width - width) > 0.75)
+        throw new MotionError(
+          "Canvas and the button disagree about the line width",
+        );
+      ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
+      for (const mark of description.lines) {
+        if (mark === "none") continue;
+        const left = x - originPx[0];
+        const top = y - originPx[1];
+        const baseline =
+          top +
+          (mark === "underline"
+            ? height * 0.85
+            : mark === "overline"
+              ? 1
+              : height / 2);
+        ctx.save();
+        ctx.strokeStyle = lineColor;
+        if (description.lineStyle === "dotted") ctx.setLineDash([1, 1]);
+        if (description.lineStyle === "dashed") ctx.setLineDash([3, 2]);
+        ctx.beginPath();
+        ctx.moveTo(left, baseline);
+        if (description.lineStyle === "wavy") {
+          for (let i = 1; i <= width; i++)
+            ctx.lineTo(left + i, baseline + Math.sin((i * Math.PI) / 3));
+        } else ctx.lineTo(left + width, baseline);
+        if (description.lineStyle === "double") {
+          ctx.moveTo(left, baseline + 2);
+          ctx.lineTo(left + width, baseline + 2);
+        }
+        ctx.stroke();
+        ctx.restore();
       }
-      ctx.stroke();
-      ctx.restore();
-    }
-    if (run) {
-      // A terminal advance describes the replacement string. The browser
-      // alone knows the pixel advance in this particular button font.
-      let offset = start;
-      for (const glyph of graphemes(line)) {
-        const box = measure(offset, offset + glyph.length);
-        offset += glyph.length;
-        slots.push({
-          glyph,
-          row,
-          col,
-          x: box.left,
-          y: top,
-          width: box.width,
-          height,
-          font,
-          foreground,
-        });
-        col += cellLen(glyph);
+      if (run) {
+        // A terminal advance describes the replacement string. The browser
+        // alone knows the pixel advance in this particular button font.
+        let color = 0,
+          offset = start,
+          col = 0;
+        for (const glyph of graphemes(line)) {
+          while (ranges && offset >= ranges[color]!.end) color++;
+          range.setStart(content, offset);
+          offset += glyph.length;
+          range.setEnd(content, offset);
+          const box = host.measure(range.getBoundingClientRect());
+          slots.push({
+            glyph,
+            row,
+            col,
+            x: box.originPx[0] - originPx[0],
+            y: y - originPx[1],
+            width: box.sizePx[0],
+            height,
+            font,
+            foreground: ranges?.[color]?.foreground ?? foreground,
+          });
+          col += cellLen(glyph);
+        }
       }
     }
+    start += line.length + 1;
   }
 
   return {
