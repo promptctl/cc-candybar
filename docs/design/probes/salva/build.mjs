@@ -24,5 +24,10 @@ await writeFile(
   html.replace("<!--bundle-->", () => `<script>${app}</script>`),
 );
 if (process.argv.includes("--check")) {
-  await writeFile("dist/check.js", await bundle("check.ts"));
+  const worker = await bundle("worker.ts");
+  await writeFile(
+    "dist/check.js",
+    `window.workerSource=${JSON.stringify(worker)};
+` + (await bundle("check.ts")),
+  );
 }

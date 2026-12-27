@@ -1,3 +1,9 @@
+import { continuations, branches } from "./continuation";
+declare global {
+  interface Window {
+    workerSource: string;
+  }
+}
 import { rapier as R } from "../../../../packages/motion/src/ready";
 import { frameGraph } from "../../../../packages/motion/example/frame-graph";
 import {
@@ -10,7 +16,7 @@ import {
   halfStage,
   top,
   dt,
-  type Tank,
+  Tank,
   type Load,
 } from "./tank";
 import { view } from "./view";
@@ -76,35 +82,6 @@ function translated(mode: "static" | "dynamic") {
   return error;
 }
 
-function rebuild(t: Tank) {
-  const { pipeline, id, radius } = t.liquid!;
-  function copy(prime: boolean) {
-    const w = R.World.restoreSnapshot(t.world.takeSnapshot());
-    const p = new R.FluidsPipeline(w, radius, 2);
-    if (prime) p.step();
-    w.forEachCollider((c) => p.couple(c));
-    const f = p.addFluid(new Float32Array(), density, {
-      fluid: 0.5,
-      boundary: 1,
-    });
-    p.addParticles(f, pipeline.positions(id), pipeline.velocities(id));
-    p.step();
-    w.step();
-    const result = p.positions(f);
-    p.free();
-    w.free();
-    return result;
-  }
-  const cold = copy(false),
-    warm = copy(true);
-  t.step();
-  const expected = t.positions()!;
-  return {
-    cold: difference(cold, expected),
-    primed: difference(warm, expected),
-  };
-}
-
 function throwTank() {
   const t = tank(initial);
   check(t.grab(0, 0.5), "missed the vessel");
@@ -141,7 +118,7 @@ function interventions() {
     "cut lost the swing",
   );
   for (let i = 0; i < 70; i++) moving.step();
-  const resume = rebuild(moving);
+
   let retreat = Math.abs(moving.vessel.linvel().x);
   while (!moving.idle && moving.tick < 1500) {
     moving.step();
@@ -201,7 +178,7 @@ function interventions() {
       miss.peak < 0.55,
     "depth and displacement controls",
   );
-  return { rest, retreat, spray, returned, light, heavy, miss, resume };
+  return { rest, retreat, spray, returned, light, heavy, miss };
 }
 
 async function profile(load: Load) {
@@ -215,6 +192,9 @@ async function profile(load: Load) {
     Math.abs(count * pipeline.particleVolume(id) - area) < 1e-6,
     "wrong fill",
   );
+  const before = performance.now();
+  await painter.prepare(t);
+  const prepare = performance.now() - before;
   pipeline.setTiming(true);
   const rows: number[][] = [];
   let impact = 0;
@@ -232,7 +212,13 @@ async function profile(load: Load) {
       gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
     }
     const a = performance.now();
-    t.step();
+    let boundary = 0,
+      solver = 0;
+    t.step((p) => {
+      const times = p.timings();
+      boundary += times.boundary;
+      solver += times.solver;
+    });
     const b = performance.now();
     const xy = t.positions()!;
     const c = performance.now();
@@ -240,12 +226,12 @@ async function profile(load: Load) {
     graph.frame(t.tick);
     const d = performance.now();
     if (timer) gl.endQuery(timer.TIME_ELAPSED_EXT);
-    const times = pipeline.timings();
+
     rows.push([
       d - a,
       b - a,
-      1000 * times.boundary,
-      1000 * times.solver,
+      1000 * boundary,
+      1000 * solver,
       c - b,
       d - c,
       now - last,
@@ -265,8 +251,17 @@ async function profile(load: Load) {
     Math.floor(0.95 * busy.length)
   ];
   while (!t.idle && t.tick < 2400) t.step();
+  check(t.idle, load + " failed to settle");
+  const resting = Tank.open(t.capture());
+  resting.step();
+  check(resting.idle && resting.tick === t.tick, "rest did work after restore");
+  resting.driveVessel("shake");
+  resting.step();
+  check(resting.tick === t.tick + 1, "restored water failed to wake");
+  resting.dispose();
   const result = {
     count,
+    prepare,
     idleTick: t.idle ? t.tick : null,
     impact,
     start: rows[0]![0],
@@ -284,9 +279,12 @@ async function profile(load: Load) {
 
 async function run() {
   await ready();
+  branches();
+  const continued = await continuations(window.workerSource);
   const controls = interventions();
   return {
     controls,
+    continued,
     throwRest: throwTank(),
     static: translated("static"),
     dynamic: translated("dynamic"),
