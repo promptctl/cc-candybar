@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1306",
+      "ref": "refs/pull/1306/merge",
+      "sha": "7feb4986cda146b93dd69f31ff7d959206ef801d",
+      "timestamp": "2026-12-27T05:01:30.290Z",
+      "commits": [
+        {
+          "sha": "7feb4986cda146b93dd69f31ff7d959206ef801d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:58:59-07:00",
+          "message": "Merge d211d40572012a0531d6fdb1fb989a7077429889 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
+        },
+        {
+          "sha": "d211d40572012a0531d6fdb1fb989a7077429889",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:49:16-07:00",
+          "message": "Return drag and wall reactions at the sampled air endpoints with linear and angular balance\n"
+        },
+        {
+          "sha": "9fe1ecebcd1c6f0a16661af0d82aed7493a92d7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:39:43-07:00",
+          "message": "Enforce moving walls on transport faces and publish quiet field changes\n"
+        },
+        {
+          "sha": "0a16e086e23b1192f9d2cb606b6d31e3cc386c30",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:37:39-07:00",
+          "message": "Carry fan currents and moving rigid boundaries through a restorable SI air field\n"
+        },
+        {
+          "sha": "484f569a9796e4f7145d514434535eef9246575b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:35:18-07:00",
+          "message": "Compare particle export bounds at Rapier precision and index only incident grains\n"
+        },
+        {
+          "sha": "358e37d94994f6e5755d1d1f61da5b2384b1b0b8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:34:17-07:00",
+          "message": "Launch batched CCD particles through prescribed wind and render shared samples\n"
+        },
+        {
+          "sha": "d9d7cdab39667dba58ef8f77cae4b432eb618a67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:29:23-07:00",
+          "message": "Grow streaming sample buffers geometrically while exposing only live ranges\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1305",
       "ref": "refs/pull/1305/merge",
       "sha": "b56c5ebe5161ed84e5f9204f2bc55ae02cfa51f3",
