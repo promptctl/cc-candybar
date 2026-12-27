@@ -11,7 +11,7 @@ interface Motion {
   readonly spin: number;
 }
 
-function transport(
+export function transport(
   { mass, inertia }: Distribution,
   { velocity: [x, y], spin }: Motion,
 ): Transport {

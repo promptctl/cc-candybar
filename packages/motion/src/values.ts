@@ -240,6 +240,14 @@ export const defaultMaterial: MaterialProperties = baseObject.parse({
 });
 
 const endpoint = z.string().check(z.trim(), z.minLength(1));
+export const gathering = z.strictObject({
+  supply: z.union([
+    z.literal("recover"),
+    z.readonly(z.strictObject({ from: endpoint, offset: vector })),
+  ]),
+});
+export type GatherOptions = z.input<typeof gathering>;
+export type MaterialSupply = z.output<typeof gathering>["supply"];
 export const defaultAmbientKelvin = 293.15;
 export const kelvin = positive.brand<"Kelvin">();
 

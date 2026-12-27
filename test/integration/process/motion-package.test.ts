@@ -82,6 +82,7 @@ function installConsumer(site: string) {
     ["beam", "Bend a loaded strip"],
     ["heat", "Cool a heated control"],
     ["rupture", "Break an overloaded support"],
+    ["assembly", "Gather material on a live control"],
   ] as const) {
     const source = example
       .split("## " + heading + "\n")[1]!
@@ -192,6 +193,7 @@ function installConsumer(site: string) {
     export { suspendLoad } from "./beam";
     export { heatRow } from "./heat";
     export { ruptureSupport } from "./rupture";
+    export { badge } from "./assembly";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";

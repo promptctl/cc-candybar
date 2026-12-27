@@ -112,6 +112,9 @@ type PoseMotion =
 // Rapier's world-space solver contacts have already moved when step returns.
 // Recover both material points from their local witnesses at the starting poses.
 export class ContactPose {
+  // [LAW:one-source-of-truth] Keep the signed work of all impulses on this
+  // part, even predictive ones that create no dissipative loss ticket.
+  work = 0;
   private readonly origin = { x: 0, y: 0 };
   private angle = 0;
   private valid = false;
@@ -131,6 +134,7 @@ export class ContactPose {
   // stepId; sleeping or fixed sites reuse their settled pose only across
   // consecutive captured steps without intervening wake or imperative edits.
   capture(site: ContactSite<unknown>, stepId: number) {
+    this.work = 0;
     const wasMoving = this.moving;
     this.moving = active(site);
     const settled =
@@ -364,6 +368,8 @@ export class Contacts<K> {
         slip: nx * (q.vy - p.vy) - ny * (q.vx - p.vx),
       });
       const loss = -(p.endpoint.work + q.endpoint.work);
+      a.start.work += p.endpoint.work;
+      b.start.work += q.endpoint.work;
       if (separation > touchResolution || !(loss > 0)) continue;
       losses.push({
         point,
