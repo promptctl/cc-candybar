@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1305",
+      "ref": "refs/pull/1305/merge",
+      "sha": "aff6e7e0521b0ea1edfcf89ee769de8c129bbdc5",
+      "timestamp": "2026-12-27T05:09:38.220Z",
+      "commits": [
+        {
+          "sha": "aff6e7e0521b0ea1edfcf89ee769de8c129bbdc5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:06:13Z",
+          "message": "Merge 36bdce5bdc4b108e154a35d9f712abb4a2954ac5 into e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e\n"
+        },
+        {
+          "sha": "36bdce5bdc4b108e154a35d9f712abb4a2954ac5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:02:44-07:00",
+          "message": "fix(motion): carry quick throws through release and contain fast spray\n"
+        },
+        {
+          "sha": "905d139e285dc6503541cee80401105fa8f59249",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:57:37-07:00",
+          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e",
@@ -35,35 +64,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1305",
-      "ref": "refs/pull/1305/merge",
-      "sha": "b796df38d07387c54ecb03b88f1d572bfda3f580",
-      "timestamp": "2026-12-27T05:06:40.496Z",
-      "commits": [
-        {
-          "sha": "b796df38d07387c54ecb03b88f1d572bfda3f580",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:02:55Z",
-          "message": "Merge 8ed2855c60e118123f4ee97123962b2d34c5eaa7 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
-        },
-        {
-          "sha": "8ed2855c60e118123f4ee97123962b2d34c5eaa7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:02:44-07:00",
-          "message": "fix(motion): carry quick throws through release and contain fast spray\n"
-        },
-        {
-          "sha": "5e20115a3e60f5391c2a95df01c441dc15c2f472",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:57:37-07:00",
-          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank\n"
         }
       ]
     },
