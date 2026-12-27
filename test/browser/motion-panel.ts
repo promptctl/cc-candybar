@@ -88,7 +88,7 @@ async function measure() {
       runs: [
         plain,
         { ...label, text: "4" },
-        { ...label, text: "3", bg: "#00ff00" },
+        { ...label, text: "3", fg: "#ffffff", bg: "#00ff00" },
       ],
     },
   ];
