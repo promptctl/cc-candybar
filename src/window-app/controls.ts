@@ -1,5 +1,6 @@
 import {
   elements,
+  elevation,
   displayClock,
   debris,
   pixelsPerMetre,
@@ -16,14 +17,17 @@ import {
   lamp,
   signal,
   type Device,
+  type DisplayClock,
   type Stop,
   type Ink,
+  type ButtonPaint,
 } from "@promptctl/motion";
 import { cellLen } from "@promptctl/rich-js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import type { PanelRow } from "../render/picture.js";
 import { motionOf } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
+import { labels, hitRun } from "./labels.js";
 import { styleOf } from "./rows.js";
 
 let shared: Promise<Device> | undefined;
@@ -64,6 +68,7 @@ export function controls(
   gpu: Device,
   accepted: () => void,
   failed: (error: Error) => void,
+  display: DisplayClock = bar.ownerDocument.defaultView!,
 ) {
   const doc = bar.ownerDocument;
   const source = doc.createElement("div");
@@ -71,7 +76,7 @@ export function controls(
   bar.append(source);
   const win = doc.defaultView!;
   const reduced = win.matchMedia("(prefers-reduced-motion: reduce)");
-  const clock = displayClock(win);
+  const clock = displayClock(display);
   // Rebase before changing preview rate so the solver never sees time jump.
   let origin = clock.performance.now(),
     date = origin,
@@ -90,11 +95,26 @@ export function controls(
   world.use(debris({ bottom }));
   const nodes = new Map<
     string,
-    { button: HTMLButtonElement; stop: Stop; target: Control }
+    {
+      button: HTMLButtonElement;
+      stop: Stop;
+      target: (u: number) => Control;
+      role: PanelRow["role"];
+      row: number;
+    }
   >();
   let selection = 0;
   let end: Stop | undefined;
-  let ink: Map<string, Ink> | undefined;
+  const exclusions = signal<ReadonlySet<string>>(new Set());
+  // The old bar can still be flying through a newly opened menu. Put
+  // controls one pixel above it for both rendering and hit testing.
+  world.select(exclusions, (keys) =>
+    [...keys].flatMap((key) => [
+      instant(key),
+      elevation(key, 1 / pixelsPerMetre),
+    ]),
+  );
+  let ink = new Map<string, ButtonPaint>();
   const lights = new Map<
     string,
     {
@@ -221,7 +241,18 @@ export function controls(
     // material below its last row has finished falling through the scene.
     bottom.set(bar.getBoundingClientRect().height / pixelsPerMetre);
     waiting = true;
-    layout.commit(String(selection), ink);
+    const paint = blinking.size ? new Map(ink) : ink;
+    if (blinking.size)
+      for (const [key, item] of ink) {
+        if (
+          "ranges" in item &&
+          nodes.get(key)?.button.classList.contains("blank")
+        ) {
+          if (item.lettering) paint.set(key, item.lettering);
+          else paint.delete(key);
+        }
+      }
+    layout.commit(String(selection), paint);
     if (waiting && world.presentation.get().state === "current") publish();
   }
   function transition(id: string) {
@@ -258,8 +289,18 @@ export function controls(
               ? scramble({ seed: effect.seed, seconds: 0.55 })
               : undefined;
       }
-      ink = undefined;
-      const excluded: string[] = [];
+      ink = new Map();
+      const excluded = new Set<string>();
+      const occurrences = new Map<string, number>();
+      const participates = (role: PanelRow["role"], row: number) =>
+        !effect?.barRows ||
+        (role ? role === "bar" : effect.barRows.includes(row));
+      // Departures belong to the previous fit. A menu may close or move
+      // in the very update that starts a bar-only transition.
+      if (start && effect?.barRows)
+        for (const [key, node] of nodes)
+          if (!participates(node.role, node.row)) excluded.add(key);
+      const { color, backgroundColor } = win.getComputedStyle(bar);
       const moving = new Set<string>();
       const active = new Set<string>();
       const next = new Map<string, FittedWebMotion>();
@@ -279,7 +320,7 @@ export function controls(
           )
             traces.add(reading.trace.target);
         }
-      rows.forEach(({ runs }, y) => {
+      rows.forEach(({ runs, role }, y) => {
         let row = source.children.item(y) as HTMLElement | null;
         if (!row) {
           row = doc.createElement("div");
@@ -290,31 +331,26 @@ export function controls(
         row.style.paddingLeft = terminalWidth
           ? CLAUDE_STATUSLINE_INSET * terminalWidth + "px"
           : "";
-        const base = original[y]?.runs;
-        let index = 0,
-          offset = 0;
-        runs.forEach((run, x) => {
-          // Samples may split one control into several differently styled runs.
-          if (rows === original) index = x;
-          else {
-            while (base && index < base.length) {
-              const width = cellLen(base[index]!.text);
-              if (offset < width) break;
-              offset -= width;
-              index++;
-            }
-            offset += cellLen(run.text);
-          }
-          const owner = base?.[index];
-          if (!run.text) return;
-          const key = y + "/" + x;
+        const base = original[y]?.runs ?? [];
+        const preview = participates(role, y);
+        labels(
+          y,
+          runs,
+          base,
+          { color, backgroundColor },
+          !!terminalWidth,
+        ).forEach((label, x) => {
+          const { first: run, index, text, colors, identity } = label;
+          const owner = base[index];
+          const scope = role + "/" + identity;
+          const occurrence = occurrences.get(scope) ?? 0;
+          occurrences.set(scope, occurrence + 1);
+          const key = scope + "/" + occurrence;
+          if (!preview) excluded.add(key);
           const reading = owner && motionOf(owner);
           const prior = reading && readings.get(reading.key);
           const changed =
             reading && prior?.signal && revealSignal(prior.signal, reading);
-          const preview =
-            effect && (!effect.barRows || effect.barRows.includes(y));
-          if (effect?.barRows && !preview) excluded.push(key);
           const response = changed && reading.signal?.on;
           const effects =
             response &&
@@ -325,7 +361,7 @@ export function controls(
           const flash =
             !reduced.matches &&
             !!(
-              (start && preview && effect.id === "flash") ||
+              (start && preview && effect?.id === "flash") ||
               (changed &&
                 (!effects ||
                   effects.includes("flash") ||
@@ -351,32 +387,37 @@ export function controls(
           }
           if (
             !reduced.matches &&
-            ((start && preview && effect.id === "recoil") ||
+            ((start && preview && effect?.id === "recoil") ||
               effects?.includes("recoil"))
           )
             pushes.push(key);
-          const target = {
-            at: { row: y, run: index },
-            action: owner?.action ?? null,
-            clickable: !!owner?.clickable,
-          };
-          let bound = nodes.get(key);
-          if (!bound) {
-            const button = doc.createElement("button");
-            row.append(button);
-            bound = { button, stop: layout.bind(key, button), target };
-            nodes.set(key, bound);
-          }
+          const priorNode = nodes.get(key);
+          const button = priorNode?.button ?? doc.createElement("button");
+          const sibling = row.children.item(x);
+          if (sibling !== button) row.insertBefore(button, sibling);
+          const action = owner?.action;
+          nodes.set(key, {
+            button,
+            stop: priorNode?.stop ?? layout.bind(key, button),
+            row: y,
+            role,
+            target: (u) => {
+              const run = hitRun(button, u, label, base);
+              return {
+                at: { row: y, run },
+                action: base[run]?.action ?? null,
+                clickable: !!base[run]?.clickable,
+              };
+            },
+          });
           keep.add(key);
-          bound.target = target;
-          const { button } = bound;
-          if (button.textContent !== run.text) button.textContent = run.text;
-          if (button.disabled === target.clickable)
-            button.disabled = !target.clickable;
+          if (button.textContent !== text) button.textContent = text;
+          if (button.disabled === !!owner?.clickable)
+            button.disabled = !owner?.clickable;
           if (button.dataset.run !== String(index))
             button.dataset.run = String(index);
-          if (button.dataset.action !== target.action) {
-            if (target.action) button.dataset.action = target.action;
+          if (button.dataset.action !== action) {
+            if (action) button.dataset.action = action;
             else if (button.dataset.action) delete button.dataset.action;
           }
           const attrs = run.attrs.join(" ");
@@ -386,20 +427,18 @@ export function controls(
             (run.attrs.includes("blink") || run.attrs.includes("rapidBlink"))
           )
             blinking.set(button, run.attrs.includes("rapidBlink") ? 300 : 600);
+          const first = colors[0]!;
           const style = styleOf(run);
           Object.assign(button.style, style, {
-            backgroundColor:
-              style.backgroundColor === "transparent"
-                ? "Canvas"
-                : style.backgroundColor,
-            color: run.attrs.includes("dim")
-              ? "color-mix(in srgb, " + style.color + " 65%, Canvas)"
-              : style.color,
-            width: terminalWidth
-              ? cellLen(run.text) * terminalWidth + "px"
-              : "",
+            backgroundColor: first.background,
+            color: first.foreground,
+            textDecorationStyle: style.textDecorationStyle ?? "",
+            textDecorationColor: style.textDecorationColor ?? "",
+            width: terminalWidth ? cellLen(text) * terminalWidth + "px" : "",
           });
-          if (letters && preview) (ink ??= new Map()).set(key, letters);
+          const lettering = preview ? letters : undefined;
+          if (colors.length > 1) ink.set(key, { ranges: colors, lettering });
+          else if (lettering) ink.set(key, lettering);
         });
       });
       for (const [key, item] of nodes)
@@ -419,9 +458,17 @@ export function controls(
       readings = next;
       const change = start && effect && transition(effect.id);
       if (change) {
-        end = world.use(change, ...excluded.map(instant));
+        end = world.use(change);
         selection++;
       }
+      // [LAW:single-enforcer] The active roster governs every admission,
+      // including new controls fitted after the preview began.
+      const before = exclusions.get();
+      if (
+        before.size !== excluded.size ||
+        [...excluded].some((key) => !before.has(key))
+      )
+        exclusions.set(excluded);
       blink();
       if (rows.length) {
         recoilPending = pushes.length > 0;
@@ -443,7 +490,9 @@ export function controls(
     hit(x: number, y: number) {
       if (world.presentation.get().state !== "current") return;
       const hit = world.hit(x, y);
-      return hit?.interactive ? nodes.get(hit.key)?.target : undefined;
+      return hit?.interactive
+        ? nodes.get(hit.key)?.target(hit.uv[0])
+        : undefined;
     },
     idle: () => {
       const p = world.presentation.get();

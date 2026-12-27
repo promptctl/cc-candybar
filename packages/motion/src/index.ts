@@ -51,6 +51,7 @@ export {
   type Ink,
   type ScrambleOptions,
 } from "./ink.js";
+export type { ButtonPaint, ColorRange } from "./button.js";
 export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";

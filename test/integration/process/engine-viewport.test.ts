@@ -51,29 +51,44 @@ interface Report {
 // ratio. The probe's resize changes the viewport's height only, so a width change
 // is not probed here. The engine runs for real in a child window of headless
 // Chrome, and the probe counts its canvas requests.
+function runPanel(probe: string) {
+  const site = testDir("ccb-engine-viewport-");
+  buildSync({
+    entryPoints: [path.resolve("test/browser/" + probe + ".ts")],
+    bundle: true,
+    outfile: path.join(site, "probe.js"),
+    tsconfig: path.resolve("tsconfig.browser.json"),
+    // The panel's production bundle defines the same.
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+  copyFileSync(
+    path.resolve("src/window-app/panel.css"),
+    path.join(site, "panel.css"),
+  );
+  cpSync(path.resolve("scripts/bar-web/fonts"), site, { recursive: true });
+  return runChrome(site, {
+    html: () =>
+      '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden"><script src="probe.js"></script>',
+    webgl: true,
+    query: "",
+    size: { width: 360, height: 240 },
+  });
+}
+
 describeChrome("The window page's engine", () => {
+  test("Shatter settles during continuing paint changes and leaves live menus clickable", async () => {
+    const result = JSON.parse(await runPanel("shatter-preview"));
+    expect(result).toEqual({
+      links: [0, 1],
+      split: 18,
+      colors: ["red", "blue"],
+      moved: true,
+      idle: true,
+    });
+  }, 30_000);
+
   test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, content changes reach Motion, the Motion surface follows the bar through switches, and each move to another display ratio repaints the bar at that ratio", async () => {
-    const site = testDir("ccb-engine-viewport-");
-    buildSync({
-      entryPoints: [path.resolve("test/browser/engine-viewport.ts")],
-      bundle: true,
-      outfile: path.join(site, "probe.js"),
-      tsconfig: path.resolve("tsconfig.browser.json"),
-      // The panel's production bundle defines the same.
-      define: { "process.env.NODE_ENV": '"production"' },
-    });
-    copyFileSync(
-      path.resolve("src/window-app/panel.css"),
-      path.join(site, "panel.css"),
-    );
-    cpSync(path.resolve("scripts/bar-web/fonts"), site, { recursive: true });
-    const landed = await runChrome(site, {
-      html: () =>
-        '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden"><script src="probe.js"></script>',
-      webgl: true,
-      query: "",
-      size: { width: 360, height: 240 },
-    });
+    const landed = await runPanel("engine-viewport");
     const report: Report = JSON.parse(landed);
     expect(report.initial).toEqual(["motion"]);
     expect(report.warnings).toEqual([]);

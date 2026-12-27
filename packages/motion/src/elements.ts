@@ -1,5 +1,4 @@
-import type { Ink } from "./ink.js";
-import { inscribeButton, type ButtonInk } from "./button.js";
+import { inscribeButton, type ButtonInk, type ButtonPaint } from "./button.js";
 import { displayClock } from "./scheduler.js";
 import {
   MotionError,
@@ -26,7 +25,7 @@ export interface Elements<K> extends Layout<K> {
   /** Return this stop from a React 19 callback ref. */
   bind(key: K, button: HTMLButtonElement, action?: ActionIdentity): Stop;
   /** Publish after all refs and the host layout have committed. */
-  commit(selection: string | null, ink?: ReadonlyMap<K, Ink>): void;
+  commit(selection: string | null, ink?: ReadonlyMap<K, ButtonPaint>): void;
 }
 
 interface Button {
@@ -47,7 +46,7 @@ function drawButton(
   view: Window,
   record: Button,
   isBound: () => boolean,
-  run?: Ink,
+  paint?: ButtonPaint,
 ): Placement | null {
   const { node, action } = record;
   const style = view.getComputedStyle(node);
@@ -63,7 +62,7 @@ function drawButton(
     originPx,
     sizePx,
     record.drawing,
-    run,
+    paint,
   );
   const { ink, lettering } = record.drawing;
   const generation = node.matches(":disabled") ? null : action.get();
@@ -99,7 +98,7 @@ export function elements<K extends string>(
   const feed = signal<LayoutCommit<K>>({ state: "pending" });
   const buttons = new Map<K, Button>();
   let selection: string | null | undefined;
-  let ink: ReadonlyMap<K, Ink> | undefined;
+  let ink: ReadonlyMap<K, ButtonPaint> | undefined;
   let revision = 0;
   let attempt = 0;
   let previous: ReturnType<typeof prepare> | undefined;
