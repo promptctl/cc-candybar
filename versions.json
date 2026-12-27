@@ -4,15 +4,22 @@
     {
       "version": "pr-1318",
       "ref": "refs/pull/1318/merge",
-      "sha": "59fe5bde413f53a836047399de8cdf3eee08b488",
-      "timestamp": "2026-12-27T12:59:18.760Z",
+      "sha": "7fd76f8a04de6b296187fc6b9e4e9dc51f064b9a",
+      "timestamp": "2026-12-27T13:05:59.565Z",
       "commits": [
         {
-          "sha": "59fe5bde413f53a836047399de8cdf3eee08b488",
+          "sha": "7fd76f8a04de6b296187fc6b9e4e9dc51f064b9a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T12:57:14Z",
-          "message": "Merge e7b5183ccfeae4d03a5dbfd0d7397799f4308c7b into a750383b92b14c35baf198b6688586b1e86f65a0\n"
+          "timestamp": "2026-12-27T06:03:38-07:00",
+          "message": "Merge 56ee6a2e8a624871bbaef73f214c59f370e5c882 into a750383b92b14c35baf198b6688586b1e86f65a0\n"
+        },
+        {
+          "sha": "56ee6a2e8a624871bbaef73f214c59f370e5c882",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:03:27-07:00",
+          "message": "test(menu): exercise disclosures and edits without freezing the shipped layout\n"
         },
         {
           "sha": "e7b5183ccfeae4d03a5dbfd0d7397799f4308c7b",
