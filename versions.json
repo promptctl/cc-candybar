@@ -4,15 +4,22 @@
     {
       "version": "pr-1301",
       "ref": "refs/pull/1301/merge",
-      "sha": "5de8acb00c7c3fd3e0c66b923e85f2d51719a20f",
-      "timestamp": "2026-12-27T03:58:57.951Z",
+      "sha": "79fce782fc49bae937107176cfc337466bab4cfe",
+      "timestamp": "2026-12-27T04:02:33.900Z",
       "commits": [
         {
-          "sha": "5de8acb00c7c3fd3e0c66b923e85f2d51719a20f",
+          "sha": "79fce782fc49bae937107176cfc337466bab4cfe",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T20:57:04-07:00",
-          "message": "Merge 34221850ed8cb78b07a0116d936b6ea882d16ad2 into 0347992c72a9200d812303b62181a3e756abc3ca\n"
+          "timestamp": "2026-12-26T21:00:41-07:00",
+          "message": "Merge ef821066f321c80e408a4b30399c5f9646449d79 into 0347992c72a9200d812303b62181a3e756abc3ca\n"
+        },
+        {
+          "sha": "ef821066f321c80e408a4b30399c5f9646449d79",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:00:31-07:00",
+          "message": "fix(window): require a full marked span and re-place height changes\n"
         },
         {
           "sha": "34221850ed8cb78b07a0116d936b6ea882d16ad2",
