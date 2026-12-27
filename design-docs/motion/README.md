@@ -2,6 +2,26 @@
 
 **[Try the motion package](../../packages/motion/README.md)** to move an existing RichJS control. The [proposed production API](production-api.md) and [type-checked examples](production-api.md#check-the-examples) describe the wider design.
 
+## Measure the 120 Hz fracture budget
+
+Run the [headless Chrome benchmark](../../test/integration/process/motion-fracture.bench.ts) on an otherwise idle machine. Set `CHROME_BIN` if Chrome is outside its usual location.
+
+```sh
+pnpm exec jest --config jest.process.config.js --runInBand --reporters=default --testMatch '**/motion-fracture.bench.ts'
+```
+
+Prefix the command with `MOTION_FRACTURE_CONTACTS=all` to include collisions between loose fragments. The default matches the playground’s **Scene only** setting. The library defaults to full collisions. Both modes keep continuous detection against the scene.
+
+Add `MOTION_FRACTURE_STRESS=10` for 240 turns with ten simultaneous real rows on the same device. Each row runs its own world. At this viewport the minimum counts are 2,610 detached pieces in RichJS and 2,370 in React. This measures the cost of scaling the whole workload. Packing ten times as many chips into one span also changes contact density. For that separate experiment in a scratch build of [the tessellator](../../packages/motion/src/fracture.ts), multiply the seed target by 11, divide the minimum seed spacing by √11 and the minimum cell area by 11. Count actual pieces after merging small cells. Keep the sheet, impact, floor and time step unchanged.
+
+Each fresh page opens both hosts and clicks **Shatter row** on one. The benchmark measures 552 turns at one simulation tick per turn. `readyMs` measures navigation until both actions are enabled. `firstDebrisMs` runs from the click through the first turn with detached pieces.
+
+Compare the first second and subsequent turns against **8.33 ms**. The first combined cost includes the synchronous click (`clickMs`) and both hosts’ work through the canvas copies. The struck host’s own timings overlap the combined cost.
+
+These are main-thread costs. Browser scheduling, GPU completion and physical display cadence require separate measurements. The run rejects a missed simulation tick or a failed rupture. Wall times are reported for comparison and never gate CI.
+
+When comparing launches, also try a strike after the page has sat idle. In Chrome, a cold page could beat a warm one. With `--js-flags=--trace-deopt --trace-wasm-compilation-times`, the first new collider type showed a wrong call target followed by an 11.5 ms synchronous recompile of Rapier’s step. [Device preparation](../../packages/motion/src/ready.ts) runs the first step with mixed shapes in a restored world because a commit opens a snapshot before applying input. Check both the live and restored paths if the binding changes.
+
 ## What Crosswind taught us
 
 - **[If we designed the motion API again](api-retrospective.md)** looks back from the author’s side of a working transfer station. It asks how to cut one relationship without disturbing the others.

@@ -31,7 +31,8 @@ button:disabled{cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:4px}
 #meter:focus-visible{outline-offset:-2px}
 .transport{border-top:1px solid var(--edge);gap:14px;padding:13px 18px}
-svg{width:19px;height:19px;display:block}
+button svg{width:19px;height:19px;display:block}
+.frame-graph{display:flex;margin-left:auto}
 #play,#replay{min-width:32px}
 #play{fill:currentColor}
 #strike{white-space:nowrap;width:136px;border-radius:9px;font-weight:700;background:var(--accent);color:#1e1412;padding:0 19px;min-height:44px}

@@ -110,8 +110,8 @@ function installConsumer(site: string) {
       };
     }
     import {
-      conduction, contacts, deposit, events, heat, hold, impulse, kick, material, point, solid, thermal,
-      type ControlPoint, type Heat, type Impulse, type Layout, type Pair, type Rule, type Setup, type Surface, type Vec, type World,
+      deposit, events, heat, hold, impulse, kick, material, point, solid, thermal,
+      type ControlPoint, type Impulse, type Layout, type Rule, type Setup, type Vec, type World,
     } from "@promptctl/motion";
     import { observe } from "@promptctl/motion/mobx";
     import { observable } from "mobx";
@@ -166,17 +166,12 @@ function installConsumer(site: string) {
       kicks.emit([0.001, 0]);
       // @ts-expect-error Foreign key rejected on thermal rule.
       setup.use(thermal("other", { specificHeat: 400 }));
-      // @ts-expect-error Foreign key rejected on contacts pair source.
-      setup.use(conduction(contacts("job", "other"), 2));
       // @ts-expect-error Foreign key rejected on heat operation.
       world.commit(heat("other", { kelvin: 500 }));
       // @ts-expect-error Heat operation accepts either joules or kelvin, not both.
       heat("job", { joules: 10, kelvin: 400 });
       // @ts-expect-error Deposit requires a Population rule handle.
       deposit(follow("job"), [{ at: [0, 0] }]);
-      // @ts-expect-error Unconstructed Pair literal cannot forge rate-bounding proof.
-      const forgedPair: Pair<Surface, Surface, Heat> = { a: null as never, b: null as never, maxSeconds: () => 1, commit() {} };
-      void forgedPair;
       // @ts-expect-error Fracture thresholds must be numeric or numeric readings.
       material("job", { density: 1, cuts: [], elastic: { depth: 0.005, modulus: 50000, drag: 1, maxStrain: 0.1 }, fracture: { strength: "weak", toughness: 1 } });
       // @ts-expect-error Fracture requires elastic material at compile time.

@@ -1,14 +1,13 @@
 import {
   EventQueue,
-  SolverFlags,
   type Collider,
-  type PhysicsHooks,
   type RigidBody,
   type SoftBody,
   type TempContactManifold,
   type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
+import { DissipationBudget } from "./thermal.js";
 import {
   MotionError,
   type Contact,
@@ -69,17 +68,20 @@ export type ContactSite<K> = Pick<ContactEndpoint<K>, "key" | "interval"> & {
     | { readonly kind: "soft"; readonly soft: SoftBody }
   );
 
-export interface SolvedContactPatch {
+// Tolerance for observing geometric touch in metres.
+export const touchResolution = 2e-6;
+
+// A real contact can dissipate work once, shared by fracture and heating.
+export interface ContactLossTicket {
   readonly partA: number;
   readonly edgeA: number;
   readonly partB: number;
   readonly edgeB: number;
   readonly point: Vec;
-  readonly separation: number;
   readonly duration: number;
   readonly normalImpulse: number;
   readonly tangentImpulse: number;
-  readonly loss: number;
+  readonly budget: DissipationBudget;
 }
 
 export function active(site: ContactSite<unknown>) {
@@ -236,13 +238,6 @@ export class ContactPose {
   }
 }
 
-// [LAW:no-ambient-temporal-coupling] Filter-enabled colliders require a hook
-// even on intervals where every pair participates in the solve.
-const acceptAll: PhysicsHooks = {
-  filterContactPair: () => SolverFlags.COMPUTE_IMPULSE,
-  filterIntersectionPair: () => true,
-};
-
 export class Contacts<K> {
   private readonly events = new EventQueue(true);
   private pending: Array<Contact<K>>;
@@ -263,16 +258,17 @@ export class Contacts<K> {
     sites: ReadonlyMap<number, ContactSite<K>>,
     time: number,
     duration: number,
-    hooks?: PhysicsHooks,
-  ): readonly SolvedContactPatch[] {
+  ): readonly ContactLossTicket[] {
     const stepId = ++this.stepId;
     if (sites.size < 2) {
       this.solver.step();
       return [];
     }
-    const patches: SolvedContactPatch[] = [];
+    const losses: ContactLossTicket[] = [];
+    // Record witnesses in the same pose Rapier will use after a refit.
+    this.solver.propagateModifiedBodyPositionsToColliders();
     for (const site of sites.values()) site.start.capture(site, stepId);
-    this.solver.step(this.events, hooks ?? acceptAll);
+    this.solver.step(this.events);
     const read = (a: ContactSite<K>, b: ContactSite<K>) =>
       this.solver.contactPair(a.collider, b.collider, (manifold, flipped) =>
         this.record(
@@ -282,7 +278,7 @@ export class Contacts<K> {
           stepId,
           time,
           duration,
-          patches,
+          losses,
         ),
       );
 
@@ -309,7 +305,7 @@ export class Contacts<K> {
           read(site, peer);
       });
     }
-    return patches;
+    return losses;
   }
 
   private record(
@@ -319,7 +315,7 @@ export class Contacts<K> {
     stepId: number,
     time: number,
     duration: number,
-    patches: SolvedContactPatch[],
+    losses: ContactLossTicket[],
   ) {
     const { x: nx, y: ny } = manifold.normal();
     const skinA = a.skin,
@@ -352,28 +348,31 @@ export class Contacts<K> {
         (p.x + q.x + nx * (skinA - skinB)) / 2,
         (p.y + q.y + ny * (skinA - skinB)) / 2,
       ];
-      const shared = {
+      const separation = manifold.contactDist(i) - skinA - skinB;
+      this.pending.push({
         point,
-        separation: manifold.contactDist(i) - skinA - skinB,
+        separation,
         duration,
         normalImpulse,
         tangentImpulse,
-      };
-      this.pending.push({
-        ...shared,
         a: p.endpoint,
         b: q.endpoint,
         time,
         normal: [nx, ny],
         slip: nx * (q.vy - p.vy) - ny * (q.vx - p.vx),
       });
-      patches.push({
-        ...shared,
+      const loss = -(p.endpoint.work + q.endpoint.work);
+      if (separation > touchResolution || !(loss > 0)) continue;
+      losses.push({
+        point,
+        duration,
+        normalImpulse,
+        tangentImpulse,
         partA: a.partId,
         edgeA,
         partB: b.partId,
         edgeB,
-        loss: Math.max(0, -(p.endpoint.work + q.endpoint.work)),
+        budget: new DissipationBudget(loss),
       });
     }
   }

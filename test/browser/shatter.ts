@@ -120,6 +120,9 @@ async function visit() {
   await until("the restored reading becomes actionable", () => !meter.disabled);
   if (!pixels(end + 3.35).every((value, i) => value === last[i]))
     throw Error("Rendering did not recover");
+  input("play").click();
+  await until("Shatter reports playback latency", () =>
+    /\d ms peak/.test(document.querySelector(".frame-graph")?.textContent ?? ""));
   return "reassembled";
 }
 

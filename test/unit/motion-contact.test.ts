@@ -1,7 +1,12 @@
 import type { Contact } from "../../packages/motion/src/contract";
-import { Solids } from "../../packages/motion/src/solids";
+import {
+  detachedSurface,
+  footprint,
+  Solids,
+} from "../../packages/motion/src/solids";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import {
+  cut,
   rectangle,
   type Bounds,
   type MaterialFit,
@@ -14,6 +19,7 @@ import {
   grab,
   hold,
   material,
+  observeTouches,
   rail,
   solid,
   weld,
@@ -23,7 +29,7 @@ import {
   impulse as makeImpulse,
   point,
 } from "../../packages/motion/src/values";
-import { fixedSettings as resolve } from "../helpers/motion";
+import { fixedSettings as resolve, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {
@@ -37,7 +43,7 @@ afterAll(() => {
 const elastic = { friction: 0, restitution: 1 };
 const mass = 0.048 * 0.018; // 48 × 18 CSS px at 1 kg/m²
 
-test("a folded cell touches an external sample without filling the empty space beside it", () => {
+test("a folded cell touches a probe without filling the empty space beside it", () => {
   const solver = new rapier.World({ x: 0, y: 0 });
   const solids = new Solids<string>(solver);
   atTestEnd("folded sheet", () => {
@@ -61,15 +67,30 @@ test("a folded cell touches an external sample without filling the empty space b
     "strip",
     { kind: "soft", soft: sheet },
     [0, 1],
-    { radius: 0.1, wake() {} },
+    { wake() {} },
     { retuned: false },
   );
-  const hits: number[] = [];
-  solids.visitSampleTouches(
-    [0, 0.015].map((x, id) => ({ id, x, y: -0.03, radius: 0.0001 })),
-    (_, id) => hits.push(id),
-  );
-  expect(hits).toEqual([0]);
+  for (const [i, x] of [0, 0.015].entries()) {
+    const body = solver.createRigidBody(
+      rapier.RigidBodyDesc.fixed().setTranslation(x, -0.03),
+    );
+    const collider = solver.createCollider(
+      rapier.ColliderDesc.ball(0.0001),
+      body,
+    );
+    solids.expose(
+      undefined,
+      i + 2,
+      "probe" + i,
+      { kind: "rigid", body, collider },
+      [0, 1],
+      { wake() {} },
+      { retuned: false },
+    );
+  }
+  expect(solids.touches().map((t) => [t.a.key, t.b.key])).toEqual([
+    ["strip", "probe0"],
+  ]);
 });
 
 function box(x: number, y = 0, w = 48, h = 18): Bounds {
@@ -107,7 +128,7 @@ function work(contacts: ReadonlyArray<Contact<string>>, key: string) {
     .reduce((sum, end) => sum + end.work, 0);
 }
 
-// [LAW:verifiable-goals] Count dated solves and measure transferred momentum,
+// [LAW:verifiable-goals] Count Rapier steps and measure transferred momentum,
 // independent of machine speed. A dense burst used to keep taking tiny
 // steps without ever finishing the first frame in a useful time.
 test("a packed burst advances the whole tick without losing momentum or its rollback point", () => {
@@ -130,12 +151,16 @@ test("a packed burst advances the whole tick without losing momentum or its roll
   const saved = world.capture();
   const step = (scene: Dynamics<string>) =>
     scene.sample(1000 / 120, "explicit").observation;
+  const solves = jest.spyOn(rapier.World.prototype, "step");
+  atTestEnd("Rapier step counter", () => solves.mockRestore());
   const impact = step(world);
+  expect(solves).toHaveBeenCalledTimes(1);
   expect(impact.simulatedSeconds).toBeCloseTo(1 / 120, 10);
   expect(impact.contacts.length).toBeGreaterThan(0);
-  expect(new Set(impact.contacts.map((c) => c.time)).size).toBeLessThanOrEqual(
-    5,
-  );
+  for (const contact of impact.contacts) {
+    expect(contact.time).toBe(0);
+    expect(contact.duration).toBe(impact.simulatedSeconds);
+  }
   expect(
     impact.pieces.reduce((sum, p) => sum + p.mass * p.velocity[0], 0),
   ).toBeCloseTo((count / 2) * push[0], 7);
@@ -144,6 +169,55 @@ test("a packed burst advances the whole tick without losing momentum or its roll
   const next = step(other);
   expect(next.pieces).toEqual(impact.pieces);
   expect(next.contacts).toEqual(impact.contacts);
+});
+
+test("scene-only debris clears its siblings but hits a thin pinned floor, including after restore", () => {
+  const w = rig<"beam" | "floor">();
+  const surface = { friction: 0.35, restitution: 0.1 };
+  w.rules.use(
+    free("beam"),
+    solid("beam", { ...surface, fragmentContacts: "scene" }),
+    material("beam", {
+      density: 2,
+      cuts: [],
+      elastic: { depth: 0.008, modulus: 40_000, drag: 0, maxStrain: 0.15 },
+      fracture: { strength: 26_000, toughness: 0.4 },
+    }),
+    hold("floor"),
+    solid("floor", surface),
+    material("floor", { density: 4, cuts: [] }),
+  );
+  w.fit({ beam: box(40, 20, 120, 24), floor: box(-3000, 120, 6000, 2) });
+  w.sample(0);
+  w.solver.kick(0, "beam", point(0.5, 0.5), makeImpulse(0, 0.052));
+  const initial = w.sample(0);
+  expect(
+    initial.pieces.filter((p) => p.status === "detached").length,
+  ).toBeGreaterThan(0);
+  const replay = w.solver.capture().open();
+  atTestEnd("restored fragments", () => replay.dispose());
+  let hits = 0;
+  let previous = initial;
+  for (let tick = 1; tick <= 25; tick++) {
+    const time = (tick * 1000) / 120;
+    const frame = w.sample(time);
+    const restored = replay.sample(time, "explicit").observation;
+    expect(restored.contacts).toEqual(frame.contacts);
+    const chips = frame.pieces.filter((p) => p.key === "beam");
+    expect(Math.max(...chips.map((p) => p.centre[1]))).toBeLessThan(0.122);
+    // Contacts describe the solve before this tick's rupture. A remnant
+    // which broke at the end of the tick was still solid during that solve.
+    if (
+      previous.pieces.every((p) => p.key !== "beam" || p.status === "detached")
+    ) {
+      expect(
+        frame.contacts.every((c) => c.a.key === "floor" || c.b.key === "floor"),
+      ).toBe(true);
+      hits += frame.contacts.length;
+    }
+    previous = frame;
+  }
+  expect(hits).toBeGreaterThan(0);
 });
 
 test("a split sheet glides across a subpixel gap without transferring momentum", () => {
@@ -184,7 +258,7 @@ test("a throw clears a free neighbour by 3 px without a contact or an impulse", 
 });
 
 test.each([0, 0.3, 1])(
-  "closing 3 px at 1 m/s dates the hit at 3 ms and accounts for momentum once at restitution %s",
+  "a 3 px gap closes before Rapier transfers momentum once at restitution %s",
   (restitution) => {
     const world = mounted(
       { a: box(0), b: box(51) },
@@ -193,12 +267,15 @@ test.each([0, 0.3, 1])(
       free("b"),
     );
     world.push(0, ["a"], makeImpulse(mass, 0));
-    const { contacts, pieces, simulatedSeconds } = world.sample(9).observation;
-    expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
+    const flight = world.sample(9).observation;
+    expect(flight.contacts).toEqual([]);
+    const { contacts, pieces, simulatedSeconds } = world.sample(17).observation;
+    expect(contacts[0]!.time).toBe(flight.simulatedSeconds);
     for (const c of contacts) {
       expect(c.duration).toBeGreaterThan(0);
       expect(c.time + c.duration).toBeLessThanOrEqual(simulatedSeconds + 1e-8);
-      expect(c.point[0]).toBeCloseTo(0.051, 4);
+      // The contact point is the midpoint of the two pre-solve witnesses.
+      expect(c.point[0] + c.separation / 2).toBeCloseTo(0.051, 6);
       expect(c.normal[0]).toBeCloseTo(c.a.key === "a" ? 1 : -1, 4);
       expect(c.normalImpulse).toBeGreaterThan(0);
     }
@@ -218,7 +295,7 @@ test.each([0, 0.3, 1])(
     );
     expect(pieces[1]!.velocity[0]).toBeCloseTo(impulse / mass, 4);
     expect(pieces[0]!.velocity[0]).toBeCloseTo(1 - impulse / mass, 4);
-    expect(world.sample(9).observation.contacts).toEqual([]);
+    expect(world.sample(17).observation.contacts).toEqual([]);
   },
 );
 
@@ -234,7 +311,8 @@ test.each([1, 3])(
     );
     const m = mass * scale ** 2;
     world.push(0, ["a"], makeImpulse(m, 0));
-    const { contacts, pieces } = world.sample(9).observation;
+    const centre = world.sample(9).observation.pieces[1]!.centre;
+    const { contacts, pieces } = world.sample(17).observation;
     // [LAW:behavior-not-structure] In free fall the common vertical velocity
     // drops out. Each endpoint's work is its own change in kinetic energy.
     for (const p of pieces) {
@@ -248,10 +326,10 @@ test.each([1, 3])(
     }
     const b = pieces[1]!;
     const angularImpulse = contacts.reduce(
-      (sum, c) => sum + (0.021 * scale - c.point[1]) * c.normalImpulse,
+      (sum, c) => sum + (centre[1] - c.point[1]) * c.normalImpulse,
       0,
     );
-    expect(angularImpulse / (b.inertia * b.spin)).toBeCloseTo(1, 1);
+    expect(angularImpulse / (b.inertia * b.spin)).toBeCloseTo(1, 4);
   },
 );
 
@@ -299,7 +377,7 @@ test("moving a stop into a throw supplies work, withdrawing its surface leaves t
   }
   const fixed = flight().sample(25).observation;
   const first = fixed.contacts[0]!;
-  expect(first.time).toBeCloseTo(0.012, 4);
+  expect(first.time).toBe(2 / 120);
   expect(first.a.key === "stop" ? first.a : first.b).toMatchObject({
     key: "stop",
     interval: [0, 0.5],
@@ -312,10 +390,9 @@ test("moving a stop into a throw supplies work, withdrawing its surface leaves t
   const moving = flight();
   moving.fit(4, fit({ a: box(0), stop: box(40) }));
   const hit = moving.sample(25).observation;
-  expect(hit.contacts[0]!.time).toBeCloseTo(0.008, 4);
-  // The relative approach has doubled. Transform the outgoing
-  // velocity from the moving stop's frame back to the world.
-  expect(hit.pieces[0]!.velocity[0]).toBeCloseTo(2 * rebound - 1, 3);
+  expect(hit.contacts[0]!.time).toBe(1 / 120);
+  // Compare the fraction of approach speed recovered in the stop's frame.
+  expect((hit.pieces[0]!.velocity[0] + 1) / 2).toBeCloseTo(rebound, 3);
   expect(hit.pieces[1]!.centre[0]).toBeCloseTo(0.052, 5);
   expect(hit.pieces[1]!.velocity[0]).toBe(0);
   expect(work(hit.contacts, "stop") / mass).toBeCloseTo(
@@ -347,8 +424,8 @@ test("restoring a removed pin preserves the previous hit, next impact and remain
       free("departing"),
     );
     world.push(0, ["a"], makeImpulse(mass, 0));
-    // The first hit at 3 ms is waiting for paint. The refit at 4 ms
-    // splits a tick and starts the incoming stop and a retirement clock.
+    // The refit splits a tick and starts the incoming stop and a
+    // retirement clock. The following solve is still waiting for paint.
     world.fit(4, fit({ ...row, stop: box(90) }));
     world.elapse(10);
     return world;
@@ -367,7 +444,7 @@ test("restoring a removed pin preserves the previous hit, next impact and remain
   atTestEnd("the restored solver", () => restored.dispose());
   const before = restored.sample(1010).observation;
   expect(before).toEqual(control.sample(10).observation);
-  expect(before.contacts[0]!.time).toBeCloseTo(0.003, 4);
+  expect(before.contacts[0]!.time).toBe(0.004);
   expect(before.pieces.find((p) => p.key === "stop")!.velocity[0]).toBeCloseTo(
     -1,
   );
@@ -416,7 +493,7 @@ test.each([1, 3])(
   },
 );
 
-test("a slow frame orders the whole rebound, including the receiver's flight inside the first tick", () => {
+test("a slow frame orders the rebound by solver interval", () => {
   const world = mounted(
     { left: box(-68), a: box(0), b: box(48), right: box(99) },
     elastic,
@@ -428,7 +505,7 @@ test("a slow frame orders the whole rebound, including the receiver's flight ins
   const first = (key: string) =>
     contacts.find((c) => c.a.key === key || c.b.key === key)!.time;
   expect(first("b")).toBeCloseTo(0, 4);
-  expect(first("right")).toBeCloseTo(0.003, 3);
+  expect(first("right")).toBe(1 / 120);
   expect(first("left")).toBeGreaterThan(0.02);
   const times = contacts.map((c) => c.time);
   expect(times).toEqual([...times].sort((a, b) => a - b));
@@ -441,9 +518,11 @@ test("the nearer side of a gap recedes as the throw approaches the other span of
   };
   const world = mounted({ a: box(17), spans }, elastic, free("a"));
   world.push(0, ["a"], makeImpulse(mass, 0));
-  const { contacts, pieces } = world.sample(9).observation;
-  expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
-  expect(contacts[0]!.point[0]).toBeCloseTo(0.068, 4);
+  const { contacts, pieces } = world.sample(25).observation;
+  expect(contacts[0]!.point[0] + contacts[0]!.separation / 2).toBeCloseTo(
+    0.068,
+    5,
+  );
   expect(pieces[0]!.velocity[0]).toBeLessThan(0);
 });
 
@@ -459,18 +538,22 @@ test("a spinning corner can cross a 3 px gap with no relative translation", () =
     (world.sample(0).observation.pieces[0]!.inertia * spin) / 0.024;
   world.kick(0, "a", point(0.25, 0.5), makeImpulse(0, -impulse));
   world.kick(0, "a", point(0.75, 0.5), makeImpulse(0, impulse));
-  const { contacts, pieces } = world.sample(9).observation;
-  // The corner reaches 12 mm below the centre while both centres fall together.
-  const angle = Math.asin(12 / Math.hypot(24, 9)) - Math.atan2(9, 24);
-  expect(contacts[0]!.time).toBeCloseTo(angle / spin, 4);
-  expect(contacts[0]!.point[0]).toBeGreaterThan(0.044);
+  const start = world.sample(9).observation.pieces[0]!;
+  const { contacts, pieces, simulatedSeconds } = world.sample(17).observation;
+  expect(contacts[0]!.time).toBe(1 / 120);
+  const cornerX =
+    start.centre[0] +
+    0.024 * Math.cos(start.angle) -
+    0.009 * Math.sin(start.angle);
+  expect(contacts[0]!.point[0]).toBeCloseTo(cornerX, 6);
   expect(pieces[0]!.spin).toBeLessThan(spin);
   expect(pieces[1]!.spin).toBeGreaterThan(0);
   const energy = pieces.reduce(
     (sum, p) =>
       sum +
       p.inertia * p.spin ** 2 +
-      p.mass * (p.velocity[0] ** 2 + (p.velocity[1] - 9.81 / 120) ** 2),
+      p.mass *
+        (p.velocity[0] ** 2 + (p.velocity[1] - 9.81 * simulatedSeconds) ** 2),
     0,
   );
   expect(energy / (pieces[0]!.inertia * spin ** 2)).toBeCloseTo(1, 4);
@@ -714,9 +797,9 @@ test("an input before paint retains a solved hit, clipping withdraws the next ob
   const clipped = fit(sheets);
   const members = new Map(clipped.members);
   members.set("stop", { status: "clipped" });
-  world.fit(5, { kind: "refit", members });
+  world.fit(10, { kind: "refit", members });
   const { pieces, contacts } = world.sample(25).observation;
-  expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
+  expect(contacts[0]!.time).toBe(1 / 120);
   expect(contacts.every((c) => c.a.key !== "stop" && c.b.key !== "stop")).toBe(
     true,
   );
@@ -731,7 +814,8 @@ test("a floor bears the weight, falls silent at rest and wakes its load on remov
     free("load"),
   );
   const landing = world.sample(100).observation;
-  expect(landing.contacts[0]!.point[1]).toBeCloseTo(0.021, 4);
+  const first = landing.contacts[0]!;
+  expect(first.point[1] + first.separation / 2).toBeCloseTo(0.021, 6);
   const support = world.sample(200).observation;
   const impulse = support.contacts.reduce((sum, c) => sum + c.normalImpulse, 0);
   expect(impulse / (mass * 9.81 * 0.1)).toBeCloseTo(1, 1);
@@ -863,7 +947,7 @@ test("a pinned triangle keeps its acquired offset when the speed changes during 
   expect(arrived.velocity).toEqual([0, 0]);
 });
 
-test.each([5, 10])(
+test.each([10, 17])(
   "replacing the fit at %d ms publishes the earlier strike once",
   (now) => {
     const world = mounted(
@@ -876,12 +960,56 @@ test.each([5, 10])(
     world.fit(now, { ...fit({ next: box(0) }), kind: "replace" });
     const { pieces, contacts } = world.sample(now).observation;
     expect(pieces.map((p) => p.key)).toEqual(["next"]);
-    expect(contacts[0]?.time).toBeCloseTo(0.003, 4);
+    expect(contacts[0]?.time).toBe(1 / 120);
     const impulse = contacts.reduce((sum, c) => sum + c.normalImpulse, 0);
     expect(impulse / mass).toBeCloseTo(0.5, 4);
     expect(world.sample(now).observation.contacts).toEqual([]);
   },
 );
+
+test("two convex faces preserve the open V of a four-triangle Powerline piece", () => {
+  const sheet: Bounds = {
+    originPx: [0, 0],
+    sizePx: [20, 18],
+    triangles: [
+      [
+        [0, 0],
+        [12, 0],
+        [20, 9],
+      ],
+      [
+        [0, 0],
+        [20, 9],
+        [8, 9],
+      ],
+      [
+        [8, 9],
+        [20, 9],
+        [12, 18],
+      ],
+      [
+        [8, 9],
+        [12, 18],
+        [0, 18],
+      ],
+    ],
+  };
+  const desc = footprint(cut(sheet, [])[0]!, sheet);
+  expect(desc.shape).toMatchObject({
+    shapes: [
+      expect.any(rapier.ConvexPolygon),
+      expect.any(rapier.ConvexPolygon),
+    ],
+  });
+  const solver = new rapier.World({ x: 0, y: 0 });
+  atTestEnd("the Powerline contact shape", () => solver.free());
+  const collider = solver.createCollider(desc);
+  // At x = 4 px, the upper and lower wings are solid but the middle is empty.
+  const hits = [2, 9, 16].map((y) =>
+    collider.containsPoint({ x: -0.006, y: (y - 9) / 1000 }),
+  );
+  expect(hits).toEqual([true, false, true]);
+});
 
 test("a notched piece preserves its empty space, off-centre spin and late contact restore", () => {
   // L-notch: [0..24 x 0..18] + [24..48 x 9..18], notch open at [24..48 x 0..9].
@@ -916,10 +1044,11 @@ test("a notched piece preserves its empty space, off-centre spin and late contac
     );
     scene.push(0, ["shot"], makeImpulse(-0.006 * 0.006, 0));
   }
-  const live = world.sample(30).observation;
-  expect(restored.sample(30).observation).toEqual(live);
+  const live = world.sample(34).observation;
+  expect(restored.sample(34).observation).toEqual(live);
   // The shot enters the notch past x=48 and hits the inner wall at x=24 above CoM (y=10.5).
-  expect(live.contacts[0]!.point[0]).toBeCloseTo(0.024, 4);
+  const first = live.contacts[0]!;
+  expect(first.point[0] - first.separation / 2).toBeCloseTo(0.024, 5);
   expect(live.pieces.find((p) => p.key === "notch")!.spin).toBeLessThan(-1);
   expect(
     live.pieces.find((p) => p.key === "shot")!.velocity[0],
@@ -1010,10 +1139,91 @@ test("enabling solid on overlapping sleeping bodies wakes both sides", () => {
   expect(pieces[1]!.centre[0]).toBeGreaterThan(0.06);
 });
 
+test("overlapping scene-only fragments remain asleep until ordinary material touches them", () => {
+  const solver = new rapier.World({ x: 0, y: 0 });
+  const solids = new Solids<string>(solver);
+  atTestEnd("sleeping fragments", () => {
+    solids.dispose();
+    solver.free();
+  });
+  const surface = resolve([
+    [solid("chip", { ...elastic, fragmentContacts: "scene" })],
+  ]).solids.get("chip")!;
+  const wake = jest.fn();
+  function add(id: number, detached: boolean) {
+    const body = solver.createRigidBody(rapier.RigidBodyDesc.dynamic());
+    const collider = solver.createCollider(
+      rapier.ColliderDesc.ball(0.01),
+      body,
+    );
+    solids.expose(
+      undefined,
+      id,
+      "chip",
+      { kind: "rigid", body, collider },
+      [0, 1],
+      { wake },
+      detached ? detachedSurface(surface) : surface,
+    );
+    body.sleep();
+  }
+  add(1, true);
+  add(2, true);
+  solids.wakeOverlaps();
+  expect(wake).not.toHaveBeenCalled();
+  expect(solids.touches()).toHaveLength(1);
+  add(3, false);
+  solids.wakeOverlaps();
+  expect(wake).toHaveBeenCalled();
+});
+
+test("a distant sleeper adds no pair scan or contact tests to a dense edit", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("distant sleeper", () => world.dispose());
+  const sleeper = [follow("load"), solid("load", elastic)];
+  const keys = Array.from({ length: 32 }, (_, i) => "tile" + i);
+  world.configure(0, resolve([sleeper]));
+  world.fit(
+    0,
+    fit({
+      load: box(500),
+      ...Object.fromEntries(keys.map((key) => [key, box(0)])),
+    }),
+  );
+  expect(world.moving).toBe(false);
+  // [LAW:verifiable-goals] Distinguish an empty spatial query from enumerating
+  // the whole burst, even if every candidate is rejected before narrow phase.
+  const pairs = jest.spyOn(rapier.Bvh.prototype, "intersectingPairs");
+  const contacts = jest.spyOn(rapier.Collider.prototype, "contactCollider");
+  atTestEnd("overlap query counters", () => {
+    pairs.mockRestore();
+    contacts.mockRestore();
+  });
+  world.configure(
+    0,
+    resolve([sleeper, keys.map((key) => solid(key, elastic))]),
+  );
+  expect(world.moving).toBe(false);
+  expect(pairs).not.toHaveBeenCalled();
+  expect(contacts).not.toHaveBeenCalled();
+});
+
+test("enabling a sleeping solid inside an unchanged fixed body wakes it", () => {
+  const world = new Dynamics<string>();
+  atTestEnd("new solid against a wall", () => world.dispose());
+  const existing = [follow("load"), solid("wall", elastic)];
+  world.configure(0, resolve([existing]));
+  world.fit(0, fit({ load: box(0), wall: box(36) }));
+  expect(world.moving).toBe(false);
+  world.configure(0, resolve([existing, [solid("load", elastic)]]));
+  expect(world.moving).toBe(true);
+  expect(world.sample(12).observation.pieces[0]!.centre[0]).toBeLessThan(0.024);
+});
+
 // [LAW:behavior-not-structure] A notched compound rotates around its true
 // off-centre inertia rather than its bounding box, and an open notch sweeps
 // past an interior neighbor without phantom contact.
-test("a spinning notched piece dates impact around its off-centre mass and clears its open notch", () => {
+test("a spinning notched piece transfers spin around its off-centre mass and clears its open notch", () => {
   const lShape = (x: number, y = 0): Bounds => ({
     originPx: [x, y],
     sizePx: [48, 18],
@@ -1031,12 +1241,9 @@ test("a spinning notched piece dates impact around its off-centre mass and clear
   hitWorld.kick(0, "notch", point(0.25, 0.75), makeImpulse(0, -couple));
   hitWorld.kick(0, "notch", point(0.75, 0.75), makeImpulse(0, couple));
   const saved = hitWorld.capture();
-  const hit = hitWorld.sample(9).observation;
+  const hit = hitWorld.sample(17).observation;
   const { contacts, pieces, simulatedSeconds } = hit;
-  // The L-shape's CoM sits at (20, 10.5) px, so the (48, 18) px tip has arm (28, 7.5) px
-  // and crosses the 10.5 px vertical separation to y = 21 px as both bodies fall together.
-  const angle = Math.asin(10.5 / Math.hypot(28, 7.5)) - Math.atan2(7.5, 28);
-  expect(contacts[0]!.time).toBeCloseTo(angle / spin, 4);
+  expect(contacts[0]!.time).toBe(1 / 120);
   expect(contacts[0]!.point[0]).toBeGreaterThan(0.044);
   expect(pieces[0]!.spin).toBeLessThan(spin);
   expect(pieces[1]!.spin).toBeGreaterThan(0);
@@ -1066,7 +1273,7 @@ test("a spinning notched piece dates impact around its off-centre mass and clear
   ).toBeCloseTo((finalEnergy - initialEnergy) / initialEnergy, 3);
   const restored = saved.open();
   atTestEnd("the restored spinning notch", () => restored.dispose());
-  expect(restored.sample(9).observation).toEqual(hit);
+  expect(restored.sample(17).observation).toEqual(hit);
 
   // A probe seated inside the [24..48 x 0..9] cutout stays untouched as the shelf swings away.
   const missWorld = mounted(
@@ -1078,7 +1285,7 @@ test("a spinning notched piece dates impact around its off-centre mass and clear
   const missCouple = (notchInertia * 25) / 0.024;
   missWorld.kick(0, "notch", point(0.25, 0.75), makeImpulse(0, -missCouple));
   missWorld.kick(0, "notch", point(0.75, 0.75), makeImpulse(0, missCouple));
-  const miss = missWorld.sample(9).observation;
+  const miss = missWorld.sample(17).observation;
   expect(miss.contacts).toEqual([]);
   const probe = miss.pieces.find((p) => p.key === "probe")!;
   expect(probe.velocity[0]).toBe(0);
@@ -1107,7 +1314,7 @@ test("two simultaneously translating and spinning sheets collide mid-flight only
         world.kick(0, key, point(0.75, 0.5), makeImpulse(0, couple));
       }
     }
-    return { inertia, observation: world.sample(9).observation };
+    return { inertia, observation: world.sample(17).observation };
   }
   // Neither translation across the 1 px vertical clearance nor in-place spin reaches the other sheet.
   expect(launch(true, false).observation.contacts).toEqual([]);
@@ -1115,24 +1322,25 @@ test("two simultaneously translating and spinning sheets collide mid-flight only
 
   const { inertia, observation } = launch(true, true);
   const { contacts, pieces, simulatedSeconds } = observation;
-  // Equal clockwise spin keeps both boxes parallel; they meet when rotated width projection reaches 48 mm.
-  let expectedTime = 0.003;
-  for (let i = 0; i < 6; i++) {
-    const theta = spin * expectedTime,
-      dx = 0.054 - 2 * speed * expectedTime;
-    const f = dx * Math.cos(theta) + 0.019 * Math.sin(theta) - 0.048;
-    const df =
-      -2 * speed * Math.cos(theta) +
-      spin * (-dx * Math.sin(theta) + 0.019 * Math.cos(theta));
-    expectedTime -= f / df;
-  }
   expect(contacts.length).toBeGreaterThan(0);
-  expect(contacts[0]!.time).toBeCloseTo(expectedTime, 4);
+  expect(contacts[0]!.time).toBe(1 / 120);
   expect(contacts[0]!.duration).toBeGreaterThan(0);
-  expect(pieces[0]!.velocity[0]).toBeLessThan(0);
-  expect(pieces[1]!.velocity[0]).toBeGreaterThan(0);
-  expect(pieces[0]!.spin).toBeGreaterThan(spin);
-  expect(pieces[1]!.spin).toBeGreaterThan(spin);
+  // This is a glancing impact. Each body must receive the impulse along
+  // Rapier's solved normal, with a moment about its own centre.
+  for (const [i, piece] of pieces.entries()) {
+    const j = contacts.reduce(
+      (total, c) =>
+        total +
+        (c.b.key === piece.key ? 1 : -1) * c.normalImpulse * c.normal[0],
+      0,
+    );
+    expect(Math.abs(j)).toBeGreaterThan(0);
+    expect(piece.velocity[0]).toBeCloseTo(
+      (i === 0 ? speed : -speed) + j / mass,
+      5,
+    );
+    expect(piece.spin).not.toBeCloseTo(spin);
+  }
   expect(
     pieces.reduce((sum, p) => sum + p.mass * p.velocity[0], 0),
   ).toBeCloseTo(0, 7);
@@ -1159,7 +1367,7 @@ test("two simultaneously translating and spinning sheets collide mid-flight only
   ).toBeCloseTo((finalEnergy - initialEnergy) / initialEnergy, 2);
 });
 
-test("a spinning corner landing on a dyadic fraction of the tick still splits and dates the hit", () => {
+test("a spinning corner landing partway through a tick transfers spin without subdividing the solve", () => {
   const spin = 40;
   const targetTime = 1 / 120 / 4;
   const topY =
@@ -1174,13 +1382,13 @@ test("a spinning corner landing on a dyadic fraction of the tick still splits an
     (world.sample(0).observation.pieces[0]!.inertia * spin) / 0.024;
   world.kick(0, "a", point(0.25, 0.5), makeImpulse(0, -couple));
   world.kick(0, "a", point(0.75, 0.5), makeImpulse(0, couple));
-  const { contacts, pieces } = world.sample(9).observation;
+  const { contacts, pieces } = world.sample(17).observation;
   expect(contacts.length).toBeGreaterThan(0);
-  expect(contacts[0]!.time).toBeCloseTo(targetTime, 4);
+  expect(contacts[0]!.duration).toBe(1 / 120);
   expect(pieces[1]!.spin).toBeGreaterThan(0);
 });
 
-test("a receding sheet reversed by a continuous drive dates its mid-tick strike", () => {
+test("a receding sheet reversed by a continuous drive loads the stop in the same solve", () => {
   const accel = 80,
     v0 = -0.2,
     gap = 0.0005;
@@ -1191,16 +1399,13 @@ test("a receding sheet reversed by a continuous drive dates its mid-tick strike"
   );
   world.push(0, ["a"], makeImpulse(mass * v0, 0));
   const { contacts, pieces } = world.sample(9).observation;
-  const expectedTime =
-    (-v0 + Math.sqrt(v0 * v0 + 4 * (5 / 8) * accel * gap)) /
-    (2 * (5 / 8) * accel);
   expect(contacts.length).toBeGreaterThan(0);
-  expect(contacts[0]!.time).toBeCloseTo(expectedTime, 3);
-  expect(contacts[0]!.time).toBeLessThan(0.0075);
+  expect(contacts[0]!.time).toBe(0);
+  expect(contacts[0]!.separation).toBeCloseTo(gap, 6);
   expect(pieces[0]!.centre[0]).toBeLessThanOrEqual(0.024 + gap + 1e-4);
 });
 
-test("a tilted sheet accelerating rotationally from rest under follow torque splits the tick at impact", () => {
+test("a tilted sheet accelerating from rest under follow torque loads the stop in the first solve", () => {
   const world = mounted({ a: box(0, 0) }, elastic, follow("a"));
   const inertia = world.sample(0).observation.pieces[0]!.inertia;
   const startCouple = (inertia * 70) / 0.024;
@@ -1224,8 +1429,40 @@ test("a tilted sheet accelerating rotationally from rest under follow torque spl
   );
   const { contacts } = world.sample(12 + 1000 / 120, "explicit").observation;
   expect(contacts.length).toBeGreaterThan(0);
-  expect(contacts[0]!.time).toBeGreaterThan(0.012);
-  expect(contacts[0]!.time).toBeLessThan(0.0195);
+  expect(contacts[0]!.time).toBe(0.012);
+  expect(contacts[0]!.duration).toBe(1 / 120);
+});
+
+test("only active observers pay for touch queries and changing observers refreshes an idle world", () => {
+  const w = rig<"a" | "b">();
+  w.rules.use(solid("a", elastic));
+  const removeB = w.rules.use(solid("b", elastic));
+  w.fit({ a: box(0), b: box(48) });
+  // [LAW:verifiable-goals] Count native pair searches, independent of machine speed.
+  const searches = jest.spyOn(rapier.Bvh.prototype, "intersectingPairs");
+  atTestEnd("native pair search counter", () => searches.mockRestore());
+  expect(w.sample(0).touches).toBeUndefined();
+  expect(searches).not.toHaveBeenCalled();
+
+  const first = w.rules.use(observeTouches());
+  expect(w.changes.at(-1)).toBe(true);
+  const second = w.rules.use(observeTouches());
+  first();
+  const observed = w.sample(10);
+  expect(observed.touches).toHaveLength(1);
+  expect(observed.contacts).toEqual([]);
+  expect(w.solver.active).toBe(false);
+  expect(searches).toHaveBeenCalledTimes(1);
+
+  removeB();
+  expect(w.changes.at(-1)).toBe(true);
+  expect(w.sample(10).touches).toEqual([]);
+  second();
+  expect(w.changes.at(-1)).toBe(true);
+  w.rules.use(solid("b", elastic));
+  expect(w.sample(20).touches).toBeUndefined();
+  expect(searches).toHaveBeenCalledTimes(1);
+  expect(observed.touches).toHaveLength(1);
 });
 
 test("dated Observation.touches distinguishes sustained, sleeping, compound-notch, and soft-interior contact from predictive gap impulses", () => {
@@ -1244,6 +1481,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
     0,
     resolve([
       [
+        observeTouches(),
         hold("guide"),
         rail(
           { key: "guide", at: point(0.5, 0.5) },
@@ -1279,10 +1517,10 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   expect(seatedObs.contacts).toEqual([]);
   expect(seatedObs.touches).toHaveLength(1);
   expect(
-    [seatedObs.touches[0]!.a.key, seatedObs.touches[0]!.b.key].sort(),
+    [seatedObs.touches![0]!.a.key, seatedObs.touches![0]!.b.key].sort(),
   ).toEqual(["car", "stop"]);
-  expect(seatedObs.touches[0]!.separation).toBeLessThanOrEqual(2e-6);
-  expect(seatedObs.touches[0]!.point[0]).toBeCloseTo(0.0492, 3);
+  expect(seatedObs.touches![0]!.separation).toBeLessThanOrEqual(2e-6);
+  expect(seatedObs.touches![0]!.point[0]).toBeCloseTo(0.0492, 3);
 
   // Separating stop across a 2 mm gap clears geometric touch at that sample.
   railWorld.fit((181 * 1000) / 120, {
@@ -1304,6 +1542,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   const stackRules = (topSolid: boolean) =>
     resolve([
       [
+        observeTouches(),
         free("top"),
         free("mid"),
         hold("shelf"),
@@ -1327,15 +1566,15 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   expect(stack.moving).toBe(false);
   const stackObs = stack.sample((241 * 1000) / 120, "explicit").observation;
   expect(stackObs.contacts).toEqual([]);
-  const pairKeys = stackObs.touches
-    .map((t) => [t.a.key, t.b.key].sort().join(":"))
+  const pairKeys = stackObs
+    .touches!.map((t) => [t.a.key, t.b.key].sort().join(":"))
     .sort();
   expect(pairKeys).toEqual(["mid:shelf", "mid:top"]);
   stack.configure((241 * 1000) / 120, stackRules(false));
   expect(
     stack
       .sample((241 * 1000) / 120, "explicit")
-      .observation.touches.map((t) => [t.a.key, t.b.key].sort().join(":")),
+      .observation.touches!.map((t) => [t.a.key, t.b.key].sort().join(":")),
   ).toEqual(["mid:shelf"]);
 
   // 3. A stretched elastic beam asleep beyond its undeformed half-diagonal wakes and reports touch
@@ -1346,6 +1585,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   const cantileverRules = (anvilSolid: boolean) =>
     resolve<Cantilever>([
       [
+        observeTouches(),
         hold("pin"),
         free("beam"),
         drive("tip", { x: 0.03, y: 0.045 }),
@@ -1381,7 +1621,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   expect(
     cantilever
       .sample((240 * 1000) / 120, "explicit")
-      .observation.touches.some(
+      .observation.touches!.some(
         (t) => [t.a.key, t.b.key].sort().join(":") === "anvil:beam",
       ),
   ).toBe(true);
@@ -1397,7 +1637,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   atTestEnd("the compound notch touch solver", () => notchWorld.dispose());
   notchWorld.configure(
     0,
-    resolve([[solid("notch", dull), solid("probe", dull)]]),
+    resolve([[observeTouches(), solid("notch", dull), solid("probe", dull)]]),
   );
   notchWorld.fit(0, {
     kind: "refit",
@@ -1414,7 +1654,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
       ["probe", { status: "fitted", sheet: box(30, 3, 6, 6) }],
     ]),
   });
-  const shelfTouches = notchWorld.sample(0, "explicit").observation.touches;
+  const shelfTouches = notchWorld.sample(0, "explicit").observation.touches!;
   expect(shelfTouches).toHaveLength(1);
   expect(shelfTouches[0]!.point[1]).toBeCloseTo(0.009, 4);
   expect(shelfTouches[0]!.separation).toBeLessThanOrEqual(2e-6);
@@ -1427,6 +1667,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   const interiorRules = (pegSolid: boolean) =>
     resolve<SoftInterior>([
       [
+        observeTouches(),
         hold("anchor"),
         free("strip"),
         material("strip", softSheet),
@@ -1457,7 +1698,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   });
   // Read outward normal from strip -> probe at t=0 (exact rectangular rest grid).
   interior.configure(0, interiorRules(true));
-  const atZero = interior.sample(0, "explicit").observation.touches;
+  const atZero = interior.sample(0, "explicit").observation.touches!;
   const normalFromStrip = (peer: SoftInterior) => {
     const hit = atZero.find(
       (t) =>
@@ -1574,6 +1815,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
     0,
     resolve<NativeSoftKey>([
       [
+        observeTouches(),
         free("strip"),
         material("strip", softSheet),
         solid("strip", dull),
@@ -1602,7 +1844,7 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
       ["softC", { status: "fitted", sheet: box(102, 9, 36, 12) }],
     ]),
   });
-  const nativeTouches = nativeSoft.sample(0, "explicit").observation.touches;
+  const nativeTouches = nativeSoft.sample(0, "explicit").observation.touches!;
   const pairTouch = (x: NativeSoftKey, y: NativeSoftKey) => {
     const t = nativeTouches.find(
       (c) =>
@@ -1676,9 +1918,10 @@ test("dated Observation.touches distinguishes sustained, sleeping, compound-notc
   });
   singleMove.push(tStrike, ["b"], makeImpulse(-mass * 2, 0));
   const strikeObs = singleMove.sample(
-    tStrike + 1000 / 120,
+    tStrike + 2000 / 120,
     "explicit",
   ).observation;
   expect(strikeObs.contacts.length).toBeGreaterThan(0);
-  expect(strikeObs.contacts[0]!.point[0]).toBeCloseTo(1.048, 2);
+  const strike = strikeObs.contacts[0]!;
+  expect(strike.point[0] - strike.separation / 2).toBeCloseTo(1.048, 5);
 });

@@ -8,18 +8,9 @@ import {
   type Vec,
 } from "./contract.js";
 import { connect, type Stream } from "./events.js";
-import {
-  lookupPopulationSamples,
-  lookupTouchReader,
-  type ExchangeRuleEntry,
-  type Heat,
-  type Pairs,
-  type Response,
-  type Surface,
-} from "./exchange.js";
+import { lookupPopulationSamples } from "./thermal.js";
 import {
   admit,
-  conductanceSetting,
   defaultAmbientKelvin,
   environmentSchema,
   force,
@@ -103,7 +94,11 @@ export function sameSurface(
   a: ContactSurface | undefined,
   b: ContactSurface | undefined,
 ) {
-  return a?.friction === b?.friction && a?.restitution === b?.restitution;
+  return (
+    a?.friction === b?.friction &&
+    a?.restitution === b?.restitution &&
+    a?.fragmentContacts === b?.fragmentContacts
+  );
 }
 
 /** The one definition of equal material. */
@@ -151,6 +146,7 @@ export function isPopulation(value: unknown): value is Population {
 type Choice<K> =
   | { kind: "material"; key: K; settings: MaterialProperties }
   | { kind: "solid"; key: K; settings: ContactSurface }
+  | { kind: "observeTouches" }
   | ({ key: K } & Drive)
   | { kind: "grab"; key: K }
   | { kind: "kick"; key: K; source: Stream<Impulse> }
@@ -163,8 +159,7 @@ type Choice<K> =
       kind: "populationThermal";
       population: Population;
       settings: ThermalSettings;
-    }
-  | { kind: "exchange"; entry: ExchangeRuleEntry };
+    };
 
 // [LAW:parse-dont-validate] [LAW:types-are-the-program] A rule packages a
 // checked definition covariant in K, so key-free world rules (Rule<never>)
@@ -350,15 +345,25 @@ export function solid<K extends string>(
   key: K,
   settings: ContactProperties,
 ): Rule<K> {
-  const { friction, restitution } = admit(surface, settings, `${key}.solid`);
+  const { friction, restitution, fragmentContacts } = admit(
+    surface,
+    settings,
+    `${key}.solid`,
+  );
   return rule([key], (read) => ({
     kind: "solid",
     key,
     settings: {
+      fragmentContacts,
       friction: read(friction, `${key}.solid.friction`),
       restitution: read(restitution, `${key}.solid.restitution`),
     },
   }));
+}
+
+/** Include geometric contact between solids in each frame while installed. */
+export function observeTouches(): Rule<never> {
+  return rule([], () => ({ kind: "observeTouches" }));
 }
 
 /** Permit a pointer to pull the moving material at its hit point. */
@@ -440,7 +445,7 @@ export function samples<K>(
   return lookupPopulationSamples(observation.thermal, target);
 }
 
-/** Give a control or sample population thermal capacity, temperature, and surface coupling. */
+/** Give a control or sample population heat capacity, temperature, and cooling properties. */
 export function thermal<K extends string>(
   key: K,
   settings: ThermalOptions,
@@ -459,7 +464,6 @@ export function thermal<K extends string>(
   const evaluateSettings = (read: ReadSetting): ThermalSettings => ({
     specificHeat: parsed.specificHeat,
     kelvin: parsed.kelvin,
-    conductance: read(parsed.conductance, `${name}.conductance`),
     convection: read(parsed.convection, `${name}.convection`),
     emissivity: read(parsed.emissivity, `${name}.emissivity`),
   });
@@ -477,90 +481,6 @@ export function thermal<K extends string>(
     key: target,
     settings: evaluateSettings(read),
   }));
-}
-
-/** Geometric surface touch pairs between thermal-equipped controls and samples. */
-export function contacts(): Pairs<never, Surface, Surface, Heat>;
-export function contacts<K extends string>(
-  key: K,
-): Pairs<K, Surface, Surface, Heat>;
-export function contacts<K extends string>(
-  a: K,
-  b: K,
-): Pairs<K, Surface, Surface, Heat>;
-export function contacts<K extends string>(
-  ...keys: readonly K[]
-): Pairs<K, Surface, Surface, Heat> {
-  if (keys.length > 2 || keys.some((k) => typeof k !== "string"))
-    throw new MotionError("contacts accepts zero, one, or two placement keys");
-  const frozenKeys = Object.freeze([...keys]);
-  const pairs: Pairs<K, Surface, Surface, Heat> = {
-    keys: frozenKeys,
-    sample(visit, scope) {
-      lookupTouchReader(scope).visitContactPairs(frozenKeys, visit);
-    },
-  };
-  return Object.freeze(pairs);
-}
-
-function requirePairsSource<K, A, B, T>(
-  pairs: Pairs<K, A, B, T>,
-  callerName: string,
-): readonly K[] {
-  if (
-    !pairs ||
-    !Array.isArray(pairs.keys) ||
-    typeof pairs.sample !== "function"
-  )
-    throw new MotionError(`Expected a Pairs source for ${callerName}`);
-  return Object.freeze([...pairs.keys]);
-}
-
-/** Couple sampled pairs through a physical exchange law on the shared ledger. */
-export function exchange<K, A, B, T>(
-  pairs: Pairs<K, A, B, T>,
-  law: Response<A, B, T>,
-): Rule<K> {
-  const keys = requirePairsSource(pairs, "exchange");
-  if (typeof law !== "function")
-    throw new MotionError("Expected a response law function for exchange");
-  const entry: ExchangeRuleEntry = {
-    kind: "exchange",
-    pairs: pairs as unknown as Pairs<string, unknown, unknown, unknown>,
-    law: law as Response<unknown, unknown, unknown>,
-  };
-  return rule(keys, () => ({ kind: "exchange", entry }));
-}
-
-/** Conduct heat across touching thermal surfaces with conductance in W/K. */
-export function conduction<K>(
-  touchPairs: Pairs<K, Surface, Surface, Heat>,
-  conductance: number | Reading<number>,
-): Rule<K> {
-  const keys = requirePairsSource(touchPairs, "conduction");
-  const parsed = admit(conductanceSetting, conductance, "conduction");
-  const untypedPairs = touchPairs as unknown as Pairs<
-    string,
-    unknown,
-    unknown,
-    unknown
-  >;
-  return rule(keys, (read) => {
-    const g = read(parsed, "conduction.conductance");
-    const law: Response<Surface, Surface, Heat> = (a, b) => ({
-      watts: g * (b.kelvin - a.kelvin),
-      wattsPerKelvin: g,
-    });
-    return {
-      kind: "exchange",
-      entry: {
-        kind: "conduction",
-        pairs: untypedPairs,
-        conductance: g,
-        law: law as Response<unknown, unknown, unknown>,
-      },
-    };
-  });
 }
 
 export class RuleConflict extends MotionError {
@@ -584,13 +504,13 @@ export interface Claims<K> {
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
   readonly solids: ReadonlyMap<K, ContactSurface>;
+  readonly observeTouches: boolean;
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
   readonly ambient: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
   readonly populations: ReadonlyMap<Population, ClaimedPopulation>;
-  readonly exchanges: readonly ExchangeRuleEntry[];
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -611,6 +531,7 @@ export function resolve<K>(
   const offsets = new Map<K, Vec>();
   const drives = new Map<K, Drive>();
   const solids = new Map<K, ContactSurface>();
+  let observeTouches = false;
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
   const connections = new Map<Owner, Map<string, Connection<K>>>();
@@ -619,7 +540,6 @@ export function resolve<K>(
   const thermals = new Map<K, ThermalSettings>();
   const rawPopulations = new Map<Population, PopulationProperties>();
   const rawPopulationThermals = new Map<Population, ThermalSettings>();
-  const exchanges: ExchangeRuleEntry[] = [];
   for (const [owner, rules] of groups) {
     for (const rule of rules) {
       const { evaluate } = rule[definition];
@@ -670,6 +590,10 @@ export function resolve<K>(
           drives.set(key, claimed);
           break;
         }
+        case "observeTouches":
+          // [LAW:composability] One query serves every observer in this roster.
+          observeTouches = true;
+          break;
         case "solid":
           if (solids.has(choice.key))
             throw new RuleConflict(
@@ -712,9 +636,6 @@ export function resolve<K>(
             );
           rawPopulationThermals.set(choice.population, choice.settings);
           break;
-        case "exchange":
-          exchanges.push(choice.entry);
-          break;
       }
     }
   }
@@ -740,13 +661,13 @@ export function resolve<K>(
     offsets,
     drives,
     solids,
+    observeTouches,
     grabs,
     materials,
     connections,
     ambient: ambient ?? defaultAmbientKelvin,
     thermals,
     populations,
-    exchanges,
     kicks,
   };
 }

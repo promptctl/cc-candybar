@@ -38,6 +38,7 @@ export function motion<K extends string>(
   const time = timeline(clock.performance);
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
+  const inputs = new Set<() => void>();
   let session: Session<K> = { state: "pending" };
   let dynamics: Dynamics<K, Sheet>;
   let main: Viewport<K>;
@@ -89,7 +90,10 @@ export function motion<K extends string>(
   function accept(fit: Fit<K>) {
     try {
       update((now) => dynamics.fit(now, fit));
-      if (fit.kind !== "refit") changes.reset();
+      if (fit.kind !== "refit") {
+        inputs.clear();
+        changes.reset();
+      }
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
       // rejection before installation leaves the previous supports intact.
@@ -105,6 +109,7 @@ export function motion<K extends string>(
 
   function reject(revision: number | null, error: MotionError) {
     loop.cancel();
+    inputs.clear();
     session = { state: "failed", revision, error };
     publish((view) => view.reject(revision, error));
     device.report({ kind: "fault", root, revision, error });
@@ -130,6 +135,29 @@ export function motion<K extends string>(
   }
 
   function draw() {
+    if (!inputs.size) return sampleFrame();
+    // [LAW:no-ambient-temporal-coupling] A commit replaces the solver.
+    // Resolve the active stage after input, at the very same physical date.
+    time.batch(() => {
+      for (const run of [...inputs]) {
+        if (session.state !== "active" || dynamics.suspended) return;
+        if (!inputs.delete(run)) continue;
+        try {
+          run();
+        } catch (error) {
+          device.report({
+            kind: "fault",
+            root,
+            revision: revision(),
+            error: failure("Cannot apply frame input", error),
+          });
+        }
+      }
+      if (session.state === "active" && !dynamics.suspended) sampleFrame();
+    });
+  }
+
+  function sampleFrame() {
     const stage = session;
     if (stage.state !== "active") return;
     const { fit } = stage;
@@ -348,6 +376,7 @@ export function motion<K extends string>(
   function dispose() {
     if (session.state === "disposed") return;
     session = { state: "disposed" };
+    inputs.clear();
     runAll(cleanup.splice(0).reverse());
   }
   try {
@@ -388,6 +417,14 @@ export function motion<K extends string>(
     batch(commands) {
       open();
       time.batch(commands);
+    },
+    beforeFrame(commands) {
+      if (active().fit.kind === "retired")
+        throw new MotionError("Frame input requires a live layout");
+      const run = () => commands();
+      inputs.add(run);
+      wake();
+      return () => inputs.delete(run);
     },
     suspend() {
       open();

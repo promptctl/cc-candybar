@@ -5,6 +5,7 @@ import { normalGravity } from "./matter";
 import { referenceSeed } from "./sequence";
 import { playback, status, type Example, type Handoff } from "./playback";
 import { seedIndex } from "../../../src/utils/seed";
+import { frameGraph } from "../../../packages/motion/example/frame-graph";
 
 const button = (name: string) => document.querySelector<HTMLButtonElement>("#" + name)!;
 const field = (name: string) => document.querySelector<HTMLInputElement>("#" + name)!;
@@ -43,6 +44,7 @@ async function start() {
   }
   let art = fit();
   const display = scene(canvas, Math.max(art.source.extent, art.next.extent));
+  const graph = frameGraph(document.querySelector<HTMLElement>(".frame-graph")!);
   const chooser = document.querySelector<HTMLSelectElement>("#handoff")!;
   const effectInputs = ["shatter", "energy", "assemble", "duration"].map(field);
   function showEffect(input: HTMLInputElement) {
@@ -125,6 +127,7 @@ async function start() {
     play.setAttribute("aria-label", label);
     document.getElementById("symbol")!.setAttribute("d", playing ? "M4 3h4v14H4ZM12 3h4v14h-4Z" : "M5 2L18 10 5 18Z");
     cancelAnimationFrame(request);
+    graph.pause();
     if (playing && !lost && !document.hidden) {
       last = performance.now();
       request = requestAnimationFrame(frame);
@@ -134,6 +137,7 @@ async function start() {
     at += Math.max(0, now - last) / 1000 * speed.valueAsNumber;
     last = now;
     render();
+    graph.frame();
     if (!player.idle) request = requestAnimationFrame(frame);
     else transport(false);
   }
@@ -263,6 +267,7 @@ async function start() {
     if (event.persisted) return;
     cancelAnimationFrame(request);
     observer.disconnect();
+    graph.dispose();
     display.dispose();
   });
   at = Number(atText);

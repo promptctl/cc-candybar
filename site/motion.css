@@ -180,6 +180,7 @@
 
 .motion .bench-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-bottom: 12px;
@@ -196,8 +197,11 @@
   color: #f7f5ff;
 }
 
-.motion .activity {
+.motion .frame-graph {
   margin-left: auto;
+}
+
+.motion .activity {
   font: 600 12px var(--mono);
   color: #63e5c3;
 }

@@ -35,6 +35,12 @@ async function visit() {
     !!document.querySelector("#strip .stage[data-motion-presented]") &&
     !!document.querySelector("#panel .stage[data-motion-presented]");
 
+  function metric(host: string, label: string) {
+    const names = document.querySelectorAll(`#${host} .metrics dt`);
+    const name = Array.from(names).find((item) => item.textContent === label);
+    return name?.nextElementSibling?.textContent ?? "";
+  }
+
   async function stagePoint(host: "strip" | "panel", command: string) {
     const btn = document.querySelector<HTMLButtonElement>(
       `#${host} [data-command="${command}"]`,
@@ -95,7 +101,7 @@ async function visit() {
     () => healthy() && undo()?.disabled === true,
   );
 
-  // 4. Switch to thermal, pulse heat and deposit hot samples across RichJS and React.
+  // 4. Pulse both finishes in RichJS and strike the polished plate in React.
   document.querySelector<HTMLButtonElement>('[data-scene="thermal"]')!.click();
   const readHash = () => location.hash;
   check(
@@ -108,23 +114,52 @@ async function visit() {
       presented() &&
       document.querySelector<HTMLButtonElement>(
         '#strip [data-action="pulse-heat"]',
+      )?.disabled === false &&
+      document.querySelector<HTMLButtonElement>(
+        '#panel [data-action="strike-plate"]',
       )?.disabled === false,
   );
   document
     .querySelector<HTMLButtonElement>('#strip [data-action="pulse-heat"]')!
     .click();
   document
+    .querySelector<HTMLButtonElement>('#panel [data-action="strike-plate"]')!
+    .click();
+  await until("matte cools faster after the same heat pulse", () => {
+    const [matte = NaN, polished = NaN] = metric("strip", "Matte / Polished")
+      .split(" / ")
+      .map(parseFloat);
+    return (
+      healthy() &&
+      matte > 680 &&
+      polished > matte &&
+      parseFloat(metric("strip", "Net radiation")) > 0
+    );
+  });
+  await until(
+    "the hammer converts mechanical energy to heat",
+    () => healthy() && parseFloat(metric("panel", "Mechanical heat")) > 0,
+  );
+  document
     .querySelector<HTMLButtonElement>('#strip [data-action="drop-samples"]')!
     .click();
   await until(
-    "thermal commit enables Undo",
+    "the deposit adds a batch and enables Undo",
     () =>
       healthy() &&
-      document.querySelector<HTMLButtonElement>('#strip [data-action="undo"]')
-        ?.disabled === false,
+      metric("strip", "Samples").startsWith("24 @") &&
+      undo()?.disabled === false,
+  );
+  undo()!.click();
+  await until(
+    "Undo removes the deposit and leaves the heat pulse in history",
+    () =>
+      healthy() &&
+      metric("strip", "Samples") === "0" &&
+      undo()?.disabled === false,
   );
 
-  // 5. Switch to fracture, shatter a span into hot fragments, and verify Undo.
+  // 5. Switch to fracture, shatter a span and verify Undo.
   document.querySelector<HTMLButtonElement>('[data-scene="fracture"]')!.click();
   check(
     readHash() === "#scene=fracture",
@@ -147,6 +182,94 @@ async function visit() {
       healthy() &&
       document.querySelector<HTMLButtonElement>('#strip [data-action="undo"]')
         ?.disabled === false,
+  );
+  await until("frame rate and peak interval during fracture", () => {
+    const graph = document.querySelector("#strip .frame-graph")?.textContent;
+    return (
+      healthy() && /\d FPS/.test(graph ?? "") && /\d ms peak/.test(graph ?? "")
+    );
+  });
+
+  // Force both activations into the same browser turn. Undo must take the
+  // pending Beta strike, leaving Alpha broken and available in history.
+  const strikeButton = (action: string) =>
+    document.querySelector<HTMLButtonElement>(
+      `#strip [data-action="${action}"]`,
+    )!;
+  await until(
+    "only Beta is intact",
+    () =>
+      healthy() &&
+      strikeButton("strike-centre").disabled &&
+      !strikeButton("strike-offcentre").disabled,
+  );
+  strikeButton("strike-offcentre").click();
+  undo()!.click();
+  await nextFrame();
+  await until(
+    "Undo cancelled the pending strike",
+    () =>
+      healthy() &&
+      document
+        .querySelector("#strip .status-line")!
+        .textContent!.includes("Cancelled pending strike") &&
+      strikeButton("strike-centre").disabled &&
+      !strikeButton("strike-offcentre").disabled &&
+      !undo()!.disabled,
+  );
+
+  // Cooling is an independent choice. Each change starts both hosts from
+  // intact material, without carrying a previous run's temperatures or Undo.
+  const heat = document.querySelector<HTMLSelectElement>("#fracture-heat")!;
+  check(
+    heat.value === "cooling",
+    "Fracture should start with individual cooling",
+  );
+  const fresh = (withHeat: boolean) =>
+    presented() &&
+    ["strip", "panel"].every(
+      (id) =>
+        metric(id, "Detached") === "0 pieces" &&
+        metric(id, "Peak / Anvil").includes(" K / ") === withHeat &&
+        document.querySelector<HTMLButtonElement>(
+          `#${id} [data-action="undo"]`,
+        )!.disabled,
+    );
+  const collisions =
+    document.querySelector<HTMLSelectElement>("#fracture-contacts")!;
+  check(
+    collisions.value === "scene",
+    "Expected scene-only collisions at launch",
+  );
+  collisions.value = "all";
+  collisions.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("full contact restarts both hosts with cooling", () =>
+    fresh(true),
+  );
+  const shatter = document.querySelector<HTMLButtonElement>(
+    '#panel [data-action="shatter-row"]',
+  )!;
+  shatter.click();
+  shatter.click();
+  await until(
+    "full contact shatters the React row and retires the strike targets",
+    () =>
+      healthy() &&
+      shatter.disabled &&
+      parseInt(metric("panel", "Detached"), 10) > 0,
+  );
+  collisions.value = "scene";
+  collisions.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("scene-only contacts reset both hosts", () => fresh(true));
+  heat.value = "off";
+  heat.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("fracture alone starts without temperature readings", () =>
+    fresh(false),
+  );
+  heat.value = "cooling";
+  heat.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("individual cooling restores both temperature readings", () =>
+    fresh(true),
   );
 
   return "verified playground benches";

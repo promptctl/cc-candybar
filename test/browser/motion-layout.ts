@@ -57,7 +57,6 @@ declare const caller: Pick<
   };
   heatRow(w: Setup<string>): {
     ambient: { set(n: number): void };
-    conductance: { set(n: number): void };
     sparks: import("../../packages/motion/src/index").Population;
   };
   ruptureSupport(w: Setup<string>): {
@@ -1643,6 +1642,10 @@ async function bindingChanges(device: Device) {
       moving.velocity[0] > 0,
     "Restoring a panel reset momentum",
   );
+  let replayed = false;
+  world.beforeFrame(() => {
+    replayed = true;
+  });
   button.style.textDecoration = "underline";
   layout.commit("controls");
   check(
@@ -1650,9 +1653,19 @@ async function bindingChanges(device: Device) {
       !root.hasAttribute("data-motion-presented"),
     "Unsupported text decoration was hidden",
   );
+  let refused = false;
+  try {
+    world.beforeFrame(() => {
+      replayed = true;
+    });
+  } catch (error) {
+    refused = error instanceof caller.api.MotionError;
+  }
+  check(refused, "A failed layout accepted frame input");
   button.style.textDecoration = "";
   layout.commit("controls");
   clock.turn(0);
+  check(!replayed, "Frame input escaped from a rejected layout");
   check(
     part(world, "send").velocity[0] === moving.velocity[0],
     "A rejected drawing destroyed momentum",
@@ -2217,11 +2230,12 @@ async function combinedSystems(device: Device) {
     const surface = { friction: 0.25, restitution: 0 };
     const end = (key: string, u = 0.5, v = 0.5) => ({ key, at: point(u, v) });
     const hasTouch = (pair: string) =>
-      frame(world).touches.some(
+      frame(world).touches!.some(
         (t) =>
           [t.a.key, t.b.key].sort().join(":") === pair && t.separation <= 2e-6,
       );
     const removeRules = world.use(
+      api.observeTouches(),
       api.hold("guide", { speed: 0.3 }),
       api.rail(end("guide"), end("carrier"), { axis: "x" }),
       api.rail(end("guide"), end("load"), { axis: "x" }),
@@ -2453,33 +2467,13 @@ async function thermalRow(device: Device) {
   ]) {
     const actions: string[] = [];
     const { ambient, sparks } = caller.heatRow(world);
-    // Keep plate adjacent to heater in both RichJS (touching via Powerline join) and React (flex buttons).
-    // Give plate a moving hold pin so we can close any CSS gap and test stationary touching conduction.
-    const pin = world.use(api.hold("plate", { speed: 0.4 }));
     render([job("heater", "Heater", actions), job("plate", "Plate", actions)]);
     await nextFrame();
     await nextFrame();
     clock.turn(0);
 
-    // Ensure heater and plate touch geometrically in both layouts (React flex buttons may start flush or adjacent).
     const heaterPiece = part(world, "heater");
     const platePiece = part(world, "plate");
-    const gap =
-      platePiece.centre[0] -
-      platePiece.size[0] / 2 -
-      (heaterPiece.centre[0] + heaterPiece.size[0] / 2);
-    if (gap > 1e-6) {
-      // Overlap via a bridging sample and verify conduction when touching.
-      world.commit(
-        api.replace(
-          pin,
-          api.follow("plate"),
-          api.drive("plate", { x: -0.02, y: 0 }),
-        ),
-      );
-      for (let i = 0; i < 12; i++) clock.turn(30);
-    }
-
     world.commit(
       api.deposit(sparks, [
         { at: heaterPiece.centre, kelvin: 920 },
@@ -2492,26 +2486,17 @@ async function thermalRow(device: Device) {
     const heaterMid = mid.thermal.bodies.find((b) => b.key === "heater")!;
     const plateMid = mid.thermal.bodies.find((b) => b.key === "plate")!;
     const sparkBatch = api.samples(mid, sparks);
-    const hasBodySampleTransfer = mid.thermal.transfers.some(
-      (t) =>
-        ((t.a.kind === "body" && t.b.kind === "sample") ||
-          (t.a.kind === "sample" && t.b.kind === "body")) &&
-        Math.abs(t.joules) > 0,
-    );
-    const hasBodyBodyTransfer = mid.thermal.transfers.some(
-      (t) =>
-        t.a.kind === "body" && t.b.kind === "body" && Math.abs(t.joules) > 0,
-    );
     check(
       heaterMid.kelvin < 620 &&
-        plateMid.kelvin > 300.5 &&
+        heaterMid.kelvin > 300 &&
+        plateMid.kelvin === 300 &&
         sparkBatch.count === 2 &&
-        hasBodySampleTransfer &&
-        hasBodyBodyTransfer &&
+        sparkBatch.kelvin[0]! < 920 &&
+        sparkBatch.kelvin[1]! < 880 &&
+        sparkBatch.kelvin.every((k) => k > 300) &&
         mid.thermal.emittedJoules > 0 &&
         mid.thermal.environmentJoules < 0,
-      name +
-        " did not conduct, convect, and radiate across controls and samples",
+      name + " did not cool the heater and sparks independently of the plate",
     );
 
     // Current ink remains clickable while stationary thermal cooling runs.
@@ -2736,9 +2721,25 @@ async function fracturedRow(device: Device) {
     const preStrikeKelvin = frame(world).thermal.bodies.find(
       (b) => b.key === "beam",
     )!.kelvin;
-    world.commit(api.strike("beam", point(0.55, 0.5), impulse(0, 0.048)));
+    const strike = api.strike("beam", point(0.55, 0.5), impulse(0, 0.048));
+    const initial = world.checkpoint();
+    const rehearsal = initial.fork();
+    initial.dispose();
+    rehearsal.commit(strike);
+    const prepared = rehearsal.advance(0);
+    rehearsal.dispose();
+    check(
+      prepared.fractures.length > 0 && frame(world).fractures.length === 0,
+      name + " forked strike affected the live beam",
+    );
+    world.commit(strike);
     clock.turn(0);
     const splitInstant = frame(world);
+    check(
+      splitInstant.fractures[0]?.crackLength ===
+        prepared.fractures[0]!.crackLength,
+      name + " changed the cut between the fork and the same live input",
+    );
     check(
       splitInstant.thermal.bodies.some(
         (b) => b.key === "beam" && b.kelvin > preStrikeKelvin,
@@ -2748,6 +2749,13 @@ async function fracturedRow(device: Device) {
     clock.turn(36);
 
     const brokenFrame = frame(world);
+    const hitFloor = () =>
+      frame(world).contacts.some(
+        ({ a, b }) =>
+          (a.key === "floor" && b.key === "beam") ||
+          (a.key === "beam" && b.key === "floor"),
+      );
+    let landed = hitFloor();
     const detached = brokenFrame.pieces.filter(
       (p) => p.key === "beam" && p.status === "detached",
     );
@@ -2770,6 +2778,7 @@ async function fracturedRow(device: Device) {
     draw("New Green ", "#1b8a4b", true, actions);
     await nextFrame();
     clock.turn(24);
+    landed ||= hitFloor();
 
     if (name === "RichJS") {
       // Sample pixel on a detached chip: retiring ink is warm red (#b83228, R > G),
@@ -2801,16 +2810,16 @@ async function fracturedRow(device: Device) {
       name + " loose detached fragment triggered control click action",
     );
 
-    // Advance so hot fragments hit the floor and warm it via conduction in both RichJS and React.
-    let floorWarmed = false;
+    // Impacts can deposit mechanical energy. The fragments also keep
+    // cooling in air after the original control has been relabeled.
     for (let step = 0; step < 8; step++) {
       clock.turn(30);
-      const fl = frame(world).thermal.bodies.find((b) => b.key === "floor");
-      if (fl && fl.kelvin > 300.01) floorWarmed = true;
+      landed ||= hitFloor();
     }
+    check(landed, name + " detached fragments missed the floor");
     check(
-      floorWarmed,
-      name + " landed hot fragments did not warm floor via conduction",
+      frame(world).thermal.emittedJoules > 0,
+      name + " debris stopped radiating after the refit",
     );
 
     // Restore matching layout geometry and Undo the rupture strike back to intact clickable support.
@@ -2824,6 +2833,34 @@ async function fracturedRow(device: Device) {
       rewound.pieces.filter((p) => p.key === "beam").length === 1 &&
         rewound.pieces.find((p) => p.key === "beam")!.status === "fitted",
       name + " Undo did not rewind shattered fragments back to intact support",
+    );
+    // Reuse the cut after rollback, now as input to a later frame.
+    const runs: string[] = [];
+    const release = world.suspend();
+    world.beforeFrame(() => {
+      runs.push("strike");
+      world.commit(strike);
+      world.beforeFrame(() => runs.push("following"));
+    });
+    const cancel = world.beforeFrame(() => runs.push("cancelled"));
+    cancel();
+    clock.turn(16);
+    check(!runs.length, name + " sampled input while suspended");
+    release();
+    clock.turn(1000 / 120);
+    const first = frame(world);
+    check(
+      runs.join() === "strike" &&
+        first.fractures.length > 0 &&
+        first.fractures.every(
+          (f) => Math.abs(f.time - first.simulatedSeconds) < 1e-9,
+        ),
+      name + " advanced past the impact before its first presentation",
+    );
+    clock.turn(1000 / 120);
+    check(
+      runs.join() === "strike,following",
+      name + " repeated or lost frame input",
     );
     history.dispose();
   }

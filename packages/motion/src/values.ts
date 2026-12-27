@@ -252,12 +252,6 @@ export const populationSchema = z.readonly(
   z.strictObject({
     mass: positive.brand<"Kilograms">(),
     area: positive.brand<"SquareMetres">(),
-    radius: z._default(
-      solverNumber
-        .check(z.gte(0, "Radius must be nonnegative"))
-        .brand<"Metres">(),
-      0 as number & z.$brand<"Metres">,
-    ),
   }),
 );
 export type PopulationProperties = z.output<typeof populationSchema>;
@@ -266,16 +260,10 @@ export type PopulationOptions = z.input<typeof populationSchema>;
 const nonnegativeFinite = finite.check(
   z.gte(0, "Expected a nonnegative value"),
 );
-export const conductanceValue = nonnegativeFinite.brand<"WattsPerKelvin">();
-export const conductanceSetting = setting(conductanceValue);
 
 export const thermalSchema = z.strictObject({
   specificHeat: positive.brand<"JoulesPerKgKelvin">(),
   kelvin: z.optional(kelvin),
-  conductance: z._default(
-    conductanceSetting,
-    0 as number & z.$brand<"WattsPerKelvin">,
-  ),
   convection: z._default(
     setting(nonnegativeFinite.brand<"WattsPerSquareMetreKelvin">()),
     0 as number & z.$brand<"WattsPerSquareMetreKelvin">,
@@ -295,7 +283,6 @@ export const thermalSchema = z.strictObject({
 export interface ThermalSettings {
   readonly specificHeat: number;
   readonly kelvin: number | undefined;
-  readonly conductance: number;
   readonly convection: number;
   readonly emissivity: number;
 }
@@ -360,6 +347,7 @@ export type Transfer = z.output<typeof transferSchema>;
 export type TransferOptions = z.input<typeof transferSchema>;
 
 export const surface = z.strictObject({
+  fragmentContacts: z._default(z.enum(["all", "scene"]), "all"),
   friction: setting(
     z
       .number({ error: "Friction must be finite" })
@@ -379,7 +367,7 @@ export const surface = z.strictObject({
 export type ContactSurface = {
   readonly [P in keyof typeof surface.shape]: Extract<
     z.output<typeof surface>[P],
-    number
+    number | string
   >;
 };
 export type ContactProperties = z.input<typeof surface>;

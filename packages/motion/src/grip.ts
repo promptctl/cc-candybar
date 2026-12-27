@@ -25,7 +25,7 @@ export interface GripHost {
 interface Point {
   readonly uv: Vec;
   host: GripHost;
-  pull?: { target: Vector; joint: SpringImpulseJoint };
+  pull?: SpringImpulseJoint;
 }
 
 // [LAW:one-source-of-truth] The UI persists only the normalized material point,
@@ -67,12 +67,7 @@ export class Grips {
           joint.handle !== handle
         )
           throw new MotionError("A saved grip lost its joint");
-        const anchor = joint.anchor2();
-        this.points.set(id, {
-          uv,
-          host,
-          pull: { target: { x: anchor.x, y: anchor.y }, joint },
-        });
+        this.points.set(id, { uv, host, pull: joint });
       }
   }
 
@@ -80,7 +75,7 @@ export class Grips {
     const saved: SavedGrip[] = [];
     for (const [id, { host, pull, uv }] of this.points)
       if (pull)
-        saved.push({ id, partId: host.partId, uv, handle: pull.joint.handle });
+        saved.push({ id, partId: host.partId, uv, handle: pull.handle });
     return saved.length ? saved : undefined;
   }
 
@@ -145,26 +140,16 @@ export class Grips {
         const target = { x: Math.fround(x), y: Math.fround(y) };
         if (!Number.isFinite(target.x) || !Number.isFinite(target.y))
           throw new MotionError("Expected a finite grip target");
-        if (
-          point.pull?.target.x === target.x &&
-          point.pull.target.y === target.y
-        )
-          return false;
+        const anchor = point.pull?.anchor2();
+        if (anchor?.x === target.x && anchor.y === target.y) return false;
         change(now);
         if (!isLive()) return false;
         if (!point.host.dynamic) {
           this.remove(id, point);
           return false;
         }
-        if (point.pull) {
-          point.pull.target = target;
-          point.pull.joint.setAnchor2(target);
-        } else {
-          point.pull = {
-            target,
-            joint: this.spring(point.host, point.uv, target),
-          };
-        }
+        if (point.pull) point.pull.setAnchor2(target);
+        else point.pull = this.spring(point.host, point.uv, target);
         point.host.wake();
         return true;
       },
@@ -182,7 +167,7 @@ export class Grips {
   private remove(id: symbol, point: Point) {
     this.points.delete(id);
     if (!point.pull) return false;
-    this.solver.removeImpulseJoint(point.pull.joint, false);
+    this.solver.removeImpulseJoint(point.pull, false);
     point.pull = undefined;
     point.host.wake();
     return true;
@@ -212,14 +197,14 @@ export class Grips {
         body,
         local: [x, y],
       } = nextHost.frame(point.uv);
-      if (point.pull.joint.body1().handle !== body.handle) {
-        const { target } = point.pull;
-        this.solver.removeImpulseJoint(point.pull.joint, false);
-        point.pull = { target, joint: this.spring(nextHost, point.uv, target) };
+      if (point.pull.body1().handle !== body.handle) {
+        const target = point.pull.anchor2();
+        this.solver.removeImpulseJoint(point.pull, false);
+        point.pull = this.spring(nextHost, point.uv, target);
       } else {
         const mass = body.mass();
-        point.pull.joint.setAnchor1({ x, y });
-        point.pull.joint.configureMotorPosition(
+        point.pull.setAnchor1({ x, y });
+        point.pull.configureMotorPosition(
           0,
           mass * frequency ** 2,
           mass * damping,

@@ -218,8 +218,11 @@ importers:
   packages/motion:
     dependencies:
       '@dimforge/rapier2d-compat':
-        specifier: npm:@promptctl/rapier2d-compat@0.21.0-promptctl.8
-        version: '@promptctl/rapier2d-compat@0.21.0-promptctl.8'
+        specifier: npm:@promptctl/rapier2d-compat@0.21.0-promptctl.9
+        version: '@promptctl/rapier2d-compat@0.21.0-promptctl.9'
+      delaunator:
+        specifier: 5.1.0
+        version: 5.1.0
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -1180,8 +1183,8 @@ packages:
     resolution: {integrity: sha512-6BFOlpHbseSsEJ432ikHVZLGg+blLFsSDJMR6+biEJoKshVRw+YR9loW3wu62tCtmHLnPw6jsSo4Kr3g6m6BwA==}
     engines: {node: '>=20.19.0'}
 
-  '@promptctl/rapier2d-compat@0.21.0-promptctl.8':
-    resolution: {integrity: sha512-7AiiKRzd2uIO9Il6zLDz3m9V00RPj5+gMIFg54Zy5ssUXUJel73hAoFDGYmE413/JUhXmd8LxhKIqlszZMnz4A==}
+  '@promptctl/rapier2d-compat@0.21.0-promptctl.9':
+    resolution: {integrity: sha512-ZlWqndWxzX1juipYJIpUHizoRflVsKANcXAspSpVCoEY6uRhu0gEG95PIUT3IkbTCwpNYXEydfqSf4GSNbGTSw==}
 
   '@promptctl/rich-js@0.37.0':
     resolution: {integrity: sha512-aSzoiOf3prPr/aj1Ni4TmbvSCOaywhBVUiqlS0zDYexVkt6Q0p2k/lDcG9YCwPVd9FUMHfYZpvPhaundsF+Dzw==}
@@ -1984,6 +1987,9 @@ packages:
 
   defu@6.1.7:
     resolution: {integrity: sha512-7z22QmUWiQ/2d0KkdYmANbRUVABpZ9SNYyH5vx6PZ+nE5bcC0l7uFvEfHlyld/HcGBFTL536ClDt3DEcSlEJAQ==}
+
+  delaunator@5.1.0:
+    resolution: {integrity: sha512-AGrQ4QSgssa1NGmWmLPqN5NY2KajF5MqxetNEO+o0n3ZwZZeTmt7bBnvzHWrmkZFxGgr4HdyFgelzgi06otLuQ==}
 
   detect-newline@3.1.0:
     resolution: {integrity: sha512-TLz+x/vEXm/Y7P7wn1EJFNLxYpUD4TgMosxY6fAVJUnJMbupHBOncxyWUG9OpTaH9EBD7uFI5LfEgmMOc54DsA==}
@@ -3309,6 +3315,9 @@ packages:
 
   resolve-pkg-maps@1.0.0:
     resolution: {integrity: sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw==}
+
+  robust-predicates@3.0.3:
+    resolution: {integrity: sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==}
 
   rolldown-plugin-dts@0.23.2:
     resolution: {integrity: sha512-PbSqLawLgZBGcOGT3yqWBGn4cX+wh2nt5FuBGdcMHyOhoukmjbhYAl8NT9sE4U38Cm9tqLOIQeOrvzeayM0DLQ==}
@@ -4817,7 +4826,7 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rapier2d-compat@0.21.0-promptctl.8': {}
+  '@promptctl/rapier2d-compat@0.21.0-promptctl.9': {}
 
   '@promptctl/rich-js@0.37.0(@promptctl/go-template-js@0.17.0)(mobx@7.0.6)':
     dependencies:
@@ -5610,6 +5619,10 @@ snapshots:
   deepmerge@4.3.1: {}
 
   defu@6.1.7: {}
+
+  delaunator@5.1.0:
+    dependencies:
+      robust-predicates: 3.0.3
 
   detect-newline@3.1.0: {}
 
@@ -7015,6 +7028,8 @@ snapshots:
   resolve-from@5.0.0: {}
 
   resolve-pkg-maps@1.0.0: {}
+
+  robust-predicates@3.0.3: {}
 
   rolldown-plugin-dts@0.23.2(rolldown@1.0.0-rc.17)(typescript@5.9.3):
     dependencies:

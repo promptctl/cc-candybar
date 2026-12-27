@@ -115,7 +115,7 @@ Friction is nonnegative. Restitution is Rapier's coefficient from 0 to 1. Start 
 
 Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. `time` dates the start of the solve. `separation` is the signed gap between the witnesses in metres at that instant. A positive gap identifies an impulse applied in anticipation of contact. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
 
-Free flight can split a continuous interval at up to four impact times. Rapier resolves further contacts together for the rest of that interval. For grips and springs, the solver computes contact and joint loads together, including bodies pulled from rest. Its normal predictive range here is 1.6 mm. Fast movement can reach a surface before an impulse appears in the next solve. Use the solved impulse and interval for effects that react to contact.
+Rapier handles collision detection and resolves contact and joint loads together once per simulation interval. A tick can still split at an input change or when a moving pin arrives. The normal predictive range here is 1.6 mm. A fast body can reach a surface before Rapier reports an impulse in a later solve. Use the solved impulse and its interval for effects that react to contact. The exact instant of impact can fall between solves.
 
 ## Change the load on a moving control
 
@@ -218,6 +218,8 @@ Pass an observable settings object. Keep the stop returned by `feed.connect(worl
 Use `observe(() => store.generation)` with `elements.bind` when a button changes meaning. Increment that counter on every semantic change. Switching Send to Inspect and back in one MobX action cancels a held press even if the user only sees Send. For RichJS, capture that counter alongside the label when building the commit. Read live state on activation.
 
 Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A rigid control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Initial density and cuts are set at admission. Each piece keeps its mass through resize. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
+
+Use `world.beforeFrame(() => world.commit(hit))` when the display should show the instant of impact. Motion advances the previous state to the next sample, applies the edit there and paints the break. The debris travels on the following tick. Schedule input on a live layout and call the returned function to cancel. A refit preserves the queue and suspension holds it until resume. Rejection, replacement, retirement or disposal cancels it. Callbacks added during input run on a later frame. A plain `world.commit(hit)` still takes effect immediately.
 
 `world.batch(() => { feed.complete(); feed.complete(); })` dates both events at one instant in that world. Another world uses its own clock. The solver admits up to 100 ms after a stall. Call `const resume = world.suspend()` to pause explicitly, then `resume()` when the view returns. The last resume releases the pause. Kicks during a pause or without an available moving target are reported as skipped. They never replay. A frame reports cumulative `simulatedSeconds` and `omittedSeconds` for motion. Sleeping creates no simulation debt.
 
@@ -341,45 +343,54 @@ A `drive` supplies a total force in newtons across all particles. A whole-strip 
 
 For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration.
 
-For two deformable meshes, the [Rapier fork](https://github.com/brandon-fryslie/rapier) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair. `frame.touches` lists solid portions in actual geometric contact at the current sample—including resting, pinned, sleeping, and deformable-to-deformable pairs that emit no solver impulse—while excluding predictive impulses across a positive gap.
+For two deformable meshes, the [Rapier fork](https://github.com/brandon-fryslie/rapier) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair.
+
+Use `const stop = world.use(observeTouches())` to query which solids touch at each sample. Import `observeTouches` from `@promptctl/motion`. The resulting `frame.touches` array includes resting, pinned, sleeping, and deformable-to-deformable pairs, even when no impulse was emitted. It excludes predictions across a gap. An empty array means no solids touch. Call `stop()` when finished. With no observers installed, Motion skips the extra query and `frame.touches` is `undefined`. Solving collisions and reporting impulses in `frame.contacts` work either way.
 
 ## Cool a heated control
 
-Give touching controls thermal capacity and surface properties to exchange heat across geometric contact, cool convectively to the ambient environment, and emit Stefan-Boltzmann thermal radiation on the physical timeline.
+Show a heater cooling after a pulse. A nearby plate gives you an ambient reference. Each control and spark cools independently through convection and thermal radiation, even when their shapes touch.
 
 ```ts
 import {
-  conduction, contacts, environment, population, signal, solid, thermal, type Setup,
+  deposit, environment, heat, population, signal, thermal, type Population, type Setup, type World,
 } from "@promptctl/motion";
 
 export function heatRow(w: Setup<"heater" | "plate">) {
   const ambient = signal(300);
-  const conductance = signal(3.2);
-  const sparks = population({ mass: 1.5e-6, area: 1.2e-4, radius: 0.001 });
-  const surface = { friction: 0.3, restitution: 0 };
+  const sparks = population({ mass: 1.5e-6, area: 1.2e-4 });
+  const metal = { specificHeat: 140, convection: 160, emissivity: 0.75 };
   w.use(
     environment({ kelvin: ambient }),
     sparks,
-    thermal(sparks, { specificHeat: 140, kelvin: 900, conductance: 0.2, convection: 150, emissivity: 0.8 }),
-    solid("heater", surface),
-    solid("plate", surface),
-    thermal("heater", { specificHeat: 140, kelvin: 620, conductance: 1.8, convection: 160, emissivity: 0.75 }),
-    thermal("plate", { specificHeat: 140, kelvin: 300, conductance: 1.8, convection: 160, emissivity: 0.75 }),
-    conduction(contacts("heater", "plate"), conductance),
+    thermal(sparks, { specificHeat: 140, kelvin: 900, convection: 150, emissivity: 0.8 }),
+    thermal("heater", { ...metal, kelvin: 620 }),
+    thermal("plate", { ...metal, kelvin: 300 }),
   );
-  return { ambient, conductance, sparks };
+  return { ambient, sparks };
+}
+
+export function pulse(world: World<"heater" | "plate">, sparks: Population) {
+  world.commit(
+    heat("heater", { kelvin: 680 }),
+    deposit(sparks, [{ at: [0.04, 0.01], kelvin: 950 }]),
+  );
 }
 ```
 
-`specificHeat` is in J/(kg·K), temperatures are in kelvin (`> 0`), `conductance` is in W/K, `convection` is in W/(m²·K), and `emissivity` is in `[0, 1]`. Each portion’s heat capacity is `mass * specificHeat`, and its exposed area follows its physical material footprint. Inelastic contact impacts, elastic particle drag, damped joints, and `transfer` mixing convert dissipated mechanical energy into thermal energy once on equipped controls. Use `world.commit(heat("heater", { kelvin: 680 }))` or `{ joules: 0.4 }` to heat attached material, and `world.commit(deposit(sparks, [{ at: [0.04, 0.01], kelvin: 950 }]))` to add batched samples. Read `frame.thermal` and `samples(frame, sparks)` on completed observations. Cooling continues on the 120 Hz timeline after rigid bodies sleep, wakes touching neighbors thermally, and stops scheduling frames once coupled islands reach equilibrium without overshoot.
+`specificHeat` is in J/(kg·K), temperatures are in kelvin (`> 0`), `convection` is in W/(m²·K), and `emissivity` is in `[0, 1]`. Each portion’s heat capacity is `mass * specificHeat`, and its exposed area follows its physical material footprint. Use `heat("heater", { joules: 0.4 })` to add energy instead of setting a temperature.
+
+Read `frame.thermal.bodies` and `samples(frame, sparks)` on completed observations. Impacts, elastic particle drag, damped joints and `transfer` mixing can still heat the affected material through mechanical energy loss. Cooling continues after rigid bodies sleep and stops scheduling frames at equilibrium. `frame.thermal.transfers` records discrete energy changes by target and source. For net energy added since the last frame, sum those signed joules and add `environmentJoules - emittedJoules`.
 
 ## Break an overloaded support
 
 Add `fracture: { strength, toughness }` alongside `elastic` on `material` so local stress and available internal work decide whether a loaded support flexes intact or ruptures outward from an impact into irregular hot fragments.
 
+By default, fragments collide with each other and can pile up. For a dense spray, use `solid("span", { friction: 0.38, restitution: 0.12, fragmentContacts: "scene" })`. Detached pieces with this setting pass through one another while still hitting intact material and pieces using the default `"all"`. Each fragment keeps the setting it had when it became visible. Rapier handles filtering and continuous detection. An explicit `observeTouches()` still reports geometric touch independently of collision response.
+
 ```ts
 import {
-  conduction, contacts, environment, free, hold, material, point, signal, solid, thermal, weld, type Setup,
+  environment, free, hold, material, point, signal, solid, thermal, weld, type Setup,
 } from "@promptctl/motion";
 
 export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
@@ -398,13 +409,12 @@ export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
       elastic: { depth: 0.008, modulus: 45000, drag: 4, maxStrain: 0.16 },
       fracture: { strength, toughness },
     }),
-    thermal("beam", { specificHeat: 220, kelvin: 540, conductance: 0.6, convection: 120, emissivity: 0.75 }),
+    thermal("beam", { specificHeat: 220, kelvin: 540, convection: 120, emissivity: 0.75 }),
     weld(end("wall"), end("beam", 0)),
     hold("floor", { speed: 2.5 }),
     solid("floor", surface),
     material("floor", { density: 4, cuts: [] }),
-    thermal("floor", { specificHeat: 220, kelvin: 300, conductance: 0.6, convection: 120, emissivity: 0.7 }),
-    conduction(contacts("beam", "floor"), 0.8),
+    thermal("floor", { specificHeat: 220, kelvin: 300, convection: 120, emissivity: 0.7 }),
   );
   return { strength, toughness };
 }
@@ -413,6 +423,8 @@ export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
 `strength` is failure stress in pascals (`N/m²`) and `toughness` is Griffith fracture surface energy in `J/m²`. Both accept numbers or live `Reading<number>` inputs. Below either threshold, the support flexes elastically without losing mass—including non-rectangular connected footprints with RichJS Powerline arrows and notches. When local strain, strike shock, or contact patch stress and available internal work exceed the thresholds, the support parts progressively outward from the impact into dozens to hundreds of irregular polygonal pieces combining heavy chunks with small chips over its actual fitted area.
 
 Severed pieces appear in `frame.pieces` and `frame.thermal.bodies` with `status: "detached"`. They keep the retiring ink of the region they came from across subsequent label updates or layout removals, depth-occlude controls behind them without activating actions or grips, retain their thermal energy plus fracture dissipation heat, and collide genuinely with live moving surfaces. Surviving outer remnants bearing a joint stay `fitted` until the cohesive front reaches their anchor or the joint is removed. Read `frame.fractures` once per sample for each progressive split’s `origin`, `crackLength`, `detachedCount`, `remnantCount`, conserved `before` and `after` states, claimed `contactWork`, `damageEnergy`, `heat`, and `separationEnergy`.
+
+For a predictable strike location, a [checkpoint fork](../../site/ui/motion-scenes.ts) can exercise the impact while the scene loads. Each intact sheet retains the last two cut patterns used at exact material coordinates. A later strike checks current stress and available work before using the geometry. The fork owns its poses, velocities and heat. Dispose the fork and checkpoint when preparation finishes. This trades setup time for lower first-input latency.
 
 ## Refit a strip and inspect it at a second scale
 

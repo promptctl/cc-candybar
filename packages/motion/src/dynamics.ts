@@ -1,6 +1,6 @@
+import type { ContactLossTicket } from "./contacts.js";
 import {
   ActiveEvents,
-  ActiveHooks,
   RigidBodyDesc,
   RigidBodyType,
   World as Solver,
@@ -22,7 +22,6 @@ import {
   contains,
   coordinates,
   cut,
-  cutArea,
   indexAt,
   pixelsPerMetre,
   pointPx,
@@ -35,14 +34,12 @@ import {
   type Member,
   type Retired,
 } from "./geometry.js";
-import { sameExchangeRule } from "./exchange.js";
 import { stiffness } from "./lattice.js";
 import { Elastic, type SavedElastic } from "./elastic.js";
 import {
   evaluateInitiation,
   executeSplit,
   remnantDeformation,
-  type ContactLossTicket,
   type SpawnedRigidHandle,
   type SplitCarrier,
   type SplitRemnant,
@@ -70,8 +67,9 @@ import {
 } from "./rules.js";
 import {
   Solids,
+  detachedSurface,
   footprint,
-  touchResolution,
+  type ExposedSurface,
   type SavedSolid,
   type Solid,
 } from "./solids.js";
@@ -101,17 +99,11 @@ import {
   type Transfer,
 } from "./values.js";
 
-// Contact prediction and Rapier must see the same gravity before and
-// after the native world passes through a float32 snapshot.
+// Match gravity before and after a float32 snapshot.
 const gravity = Math.fround(9.81);
 const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
 const tick = unitsPerSecond / 120;
-const tickPrecision = 1e-12;
-// Bound the number of dated impacts in a continuous interval. A cascade
-// of touching fragments can keep presenting more almost-zero flight times.
-// Rapier resolves any remaining contacts together in the final solve.
-const maxImpactSplits = 4;
 // [LAW:no-ambient-temporal-coupling] Admit at most twelve full ticks after a stalled
 // display. Expose the gap separately from simulated time.
 const displayLimit = 12 * tick;
@@ -205,6 +197,9 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   private collider!: Collider;
   private shape: Cut;
   mass: number;
+  area!: number;
+  inertia!: number;
+  private localCentre!: Vector;
   private pivotPxValue: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
@@ -230,8 +225,6 @@ class Rigid implements SpawnedRigidHandle, GripHost {
           pieceId: number;
           shape: Cut;
           mass: number;
-          centre: Vec;
-          angle: number;
           body: RigidBodyDesc;
         },
   ) {
@@ -250,17 +243,14 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       this.target(bounds);
       return;
     }
-    const { shape } = initial;
     try {
-      this.geometry(bounds, shape);
-      if ("centre" in initial) {
-        this.mass = this.fitMass(bounds, { mass: initial.mass });
-        this.target(bounds);
-        this.body.setRotation(initial.angle, false);
-        this.moveCentre({ x: initial.centre[0], y: initial.centre[1] });
-      } else {
-        this.mass = this.fitMass(bounds, initial);
-        this.target(bounds);
+      this.geometry(bounds, initial.shape, initial);
+      this.measure(bounds);
+      this.mass =
+        "mass" in initial ? initial.mass : initial.density * this.area;
+      this.target(bounds);
+      // Split children take their pose together after mass reconciliation.
+      if ("offset" in initial) {
         this.seat();
         const [dx, dy] = initial.offset ?? [0, 0];
         if (dx || dy)
@@ -286,9 +276,17 @@ class Rigid implements SpawnedRigidHandle, GripHost {
 
   // [LAW:one-source-of-truth] One Rapier collider owns both mass
   // properties and contact geometry for each rigid piece.
-  private geometry(bounds: Bounds, shape: Cut) {
+  private geometry(
+    bounds: Bounds,
+    shape: Cut,
+    matter: { density: number } | { mass: number },
+  ) {
     const { body, solver } = this;
     const desc = footprint(shape, bounds);
+    // Rapier computes the body's mass properties when the collider joins
+    // it. Supply the material then, avoiding a second fit for every shard.
+    if ("mass" in matter) desc.setMass(matter.mass);
+    else desc.setDensity(matter.density);
     this.solid?.remove();
     this.solid = undefined;
     if (this.collider) solver.removeCollider(this.collider, false);
@@ -296,45 +294,29 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.collider = solver.createCollider(
       desc
         .setCollisionGroups(0)
-        .setActiveHooks(ActiveHooks.FILTER_CONTACT_PAIRS)
         .setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS),
       body,
     );
   }
 
-  // [LAW:one-source-of-truth] Density determines the amount on admission.
-  // Subsequent fits derive density from that amount, so float32 roundoff in
-  // Rapier cannot accumulate as a source of matter.
-  private fitMass(
-    bounds: Bounds,
-    matter: { density: number } | { mass: number },
-  ) {
-    const { body, collider } = this;
-    const area = collider.volume();
-    const mass = "mass" in matter ? matter.mass : matter.density * area;
-    const density = Math.fround(mass / area);
-    if (!(density > 0 && Number.isFinite(density)))
-      throw new MotionError("Cannot represent this mass on the fitted area");
-    collider.setDensity(density);
-    body.recomputeMassPropertiesFromColliders();
-    for (const value of [body.mass(), body.principalInertia()])
-      if (!(value > 0 && Number.isFinite(value)))
-        throw new MotionError("Cannot represent the fitted mass and inertia");
-    this.measure(bounds);
-    return mass;
-  }
-
   private measure(bounds: Bounds) {
     const { body, shape } = this;
+    // [LAW:one-source-of-truth] The collider's local properties change only
+    // on admission, replacement or a mass edit, never with the world pose.
+    this.area = this.collider.volume();
+    this.inertia = body.principalInertia();
+    this.localCentre = body.localCom();
+    for (const value of [body.mass(), this.inertia])
+      if (!(value > 0 && Number.isFinite(value)))
+        throw new MotionError("Cannot represent the fitted mass and inertia");
     const [w, h] = bounds.sizePx,
       [a, b] = shape.interval;
     this.sizePx = bounds.sizePx;
     let minY = Infinity,
       maxY = -Infinity;
-    const local = body.localCom();
     this.pivotPxValue = [
-      ((a + b) * w) / 2 + local.x * pixelsPerMetre,
-      h / 2 + local.y * pixelsPerMetre,
+      ((a + b) * w) / 2 + this.localCentre.x * pixelsPerMetre,
+      h / 2 + this.localCentre.y * pixelsPerMetre,
     ];
     this.radius = 0;
     for (const face of shape.triangles)
@@ -359,9 +341,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   private moveCentre({ x, y }: { x: number; y: number }) {
-    const { body } = this;
-    const local = body.localCom(),
-      angle = body.rotation(),
+    const { body, localCentre: local } = this;
+    const angle = body.rotation(),
       c = Math.cos(angle),
       s = Math.sin(angle);
     body.setTranslation(
@@ -387,7 +368,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.solver.removeRigidBody(this.body);
   }
 
-  expose<K>(solids: Solids<K>, key: K, surface?: ContactSurface | SavedSolid) {
+  expose<K>(solids: Solids<K>, key: K, surface?: ExposedSurface | SavedSolid) {
     this.solid = solids.expose(
       this.solid,
       this.partId,
@@ -396,7 +377,6 @@ class Rigid implements SpawnedRigidHandle, GripHost {
         kind: "rigid",
         body: this.body,
         collider: this.collider,
-        held: () => this.held,
       },
       this.shape.interval,
       this,
@@ -404,16 +384,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     );
   }
 
-  get area(): number {
-    return cutArea(this.shape);
-  }
-
   get pivotPx(): Vec {
     return this.pivotPxValue;
-  }
-
-  get inertia(): number {
-    return this.body.principalInertia();
   }
 
   get centre(): Vec {
@@ -430,6 +402,11 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     return [v.x, v.y];
   }
 
+  velocityAtPoint([x, y]: Vec): Vec {
+    const v = this.body.velocityAtPoint({ x, y });
+    return [v.x, v.y];
+  }
+
   get spin(): number {
     return this.body.angvel();
   }
@@ -441,11 +418,16 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     return this.centre;
   }
 
-  setKinematics(velocity: Vec, spin: number) {
-    this.body.setLinvel({ x: velocity[0], y: velocity[1] }, true);
+  setKinematics([vx, vy]: Vec, angular: number) {
+    // [LAW:one-source-of-truth] Rapier accepts these dynamic shards' velocities
+    // as float32. Budget the exact values sent, including any recoil correction.
+    const x = Math.fround(vx),
+      y = Math.fround(vy),
+      spin = Math.fround(angular);
+    this.body.setLinvel({ x, y }, true);
     this.body.setAngvel(spin, true);
     this.solid?.invalidate();
-    return { velocity: this.velocity, spin: this.spin };
+    return { velocity: [x, y] as const, spin };
   }
 
   get interval() {
@@ -477,7 +459,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     const { x, y } = body.linvel();
     return {
       mass: this.mass,
-      inertia: body.principalInertia(),
+      inertia: this.inertia,
       velocity: [x, y] as const,
       spin: body.angvel(),
     };
@@ -489,13 +471,19 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     const { body } = this;
     const before = this.motion();
     const centre = body.worldCom();
+    if ("shape" in change) this.geometry(bounds, change.shape, this);
+    else {
+      this.collider.setMass(change.mass);
+      this.mass = change.mass;
+    }
+    // Rapier defers mass updates on removal and edits until its next step.
+    // A live refit needs the new centre and inertia for this same transfer.
+    body.recomputeMassPropertiesFromColliders();
+    this.measure(bounds);
     if ("shape" in change) {
-      this.geometry(bounds, change.shape);
-      this.fitMass(bounds, this);
       if (this.dynamic) this.moveCentre(centre);
       this.retarget(change.prior, bounds, change.drive, now);
     } else {
-      this.mass = this.fitMass(bounds, change);
       this.moveCentre(centre);
       this.target(bounds);
     }
@@ -727,8 +715,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   // [LAW:one-source-of-truth] Read the retained force Rapier actually
-  // integrates and measure work over the accepted displacement, including
-  // a step shortened by contact.
+  // integrates and measure work over the accepted displacement.
   drive() {
     return driveStep(
       this.body.userForce(),
@@ -752,10 +739,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       },
       !this.held && !this.solid,
     );
-    body.addTorque(
-      -body.principalInertia() * frequency ** 2 * body.rotation(),
-      false,
-    );
+    body.addTorque(-this.inertia * frequency ** 2 * body.rotation(), false);
   }
 
   settle() {
@@ -780,6 +764,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     return {
       cut: this.shape,
       pivotPx: this.pivotPxValue,
+      radius: this.radius,
       partId: this.partId,
       pieceId: this.pieceId,
       pose: {
@@ -882,13 +867,10 @@ type SavedEntry<S extends Bounds> =
 // immutable DetachedShard value with its own frozen retiring ink, contact
 // surface, and thermal settings, eliminating mutable batch merging in physics
 // while sample() derives one Three.js draw layer per unique (key, sheet).
-type ShardExposure<S extends Bounds> =
-  | { readonly state: "clipped"; readonly sheet: S }
-  | {
-      readonly state: "visible";
-      readonly sheet: S;
-      readonly solidSurface: ContactSurface | undefined;
-    };
+interface ShardExposure<S extends Bounds> {
+  readonly state: "clipped" | "visible";
+  readonly sheet: S;
+}
 
 interface DetachedShard<K, S extends Bounds, R = Rigid> {
   readonly key: K;
@@ -974,7 +956,6 @@ function sameThermalSettings(
   return (
     a?.specificHeat === b?.specificHeat &&
     a?.kelvin === b?.kelvin &&
-    a?.conductance === b?.conductance &&
     a?.convection === b?.convection &&
     a?.emissivity === b?.emissivity
   );
@@ -990,10 +971,6 @@ function sameThermalClaims<K>(a: Claims<K>, b: Claims<K>): boolean {
     const other = b.populations.get(pop);
     if (!other || !sameThermalSettings(claimed.thermal, other.thermal))
       return false;
-  }
-  if (a.exchanges.length !== b.exchanges.length) return false;
-  for (let i = 0; i < a.exchanges.length; i++) {
-    if (!sameExchangeRule(a.exchanges[i]!, b.exchanges[i]!)) return false;
   }
   return true;
 }
@@ -1025,13 +1002,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     offsets: new Map(),
     drives: new Map(),
     solids: new Map(),
+    observeTouches: false,
     grabs: new Set(),
     materials: new Map(),
     connections: new Map(),
     ambient: defaultAmbientKelvin,
     thermals: new Map(),
     populations: new Map(),
-    exchanges: [],
   };
   private pauses = 0;
 
@@ -1053,7 +1030,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.nextPartId = saved?.nextPartId ?? 1;
     this.solids = new Solids<K>(this.solver, saved?.pending);
     this.joints = new Joints<K>(this.solver);
-    this.thermal = new Thermal<K>(this.solids, saved?.thermal);
+    this.thermal = new Thermal<K>(saved?.thermal);
     this.exchanges = saved?.exchanges.slice() ?? [];
     this.fractures = saved?.fractures.slice() ?? [];
     this.elasticWork = saved?.elasticWork ?? 0;
@@ -1110,7 +1087,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       for (const p of matterPortions(entry.matter)) {
         out.push({
           partId: p.partId,
-          admission: entry.admission,
           key,
           status: entry.status,
           interval: p.interval,
@@ -1120,10 +1096,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
     }
     for (const shard of this.detachedShards) {
+      if (!shard.thermalSettings) continue;
       const frag = shard.piece;
       out.push({
         partId: frag.partId,
-        admission: shard.admission,
         key: shard.key,
         status: "detached",
         interval: frag.interval,
@@ -1307,11 +1283,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // the live post-advance topology.
     let hasEntryChanges = false;
     let driveChanged = false;
+    // [LAW:no-ambient-temporal-coupling] Changing observations needs a frame
+    // even at rest, without splitting a physics tick or waking a body.
+    let touchesChanged = this.claims.observeTouches !== next.observeTouches;
     for (const [key, entry] of this.liveEntriesAt(cutoff)) {
       const diff = this.diffEntry(key, entry, next);
       if (!diff) continue;
       hasEntryChanges = true;
       if (diff.driveToApply) driveChanged = true;
+      if (diff.surfaceChange && next.observeTouches) touchesChanged = true;
     }
 
     const preJoints = this.joints.plan(
@@ -1387,6 +1367,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return (
       released ||
       driveChanged ||
+      touchesChanged ||
       thermalChanged ||
       rupturedOnRetune ||
       progressed ||
@@ -1557,9 +1538,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
-  // [LAW:one-source-of-truth] A pin arrives at an instant of the integer
-  // timeline, so split the interval there. Contacts subdivide only within
-  // a segment, in seconds.
+  // [LAW:one-source-of-truth] A pin arrival changes prescribed motion.
+  // Rapier owns every collision within each resulting interval.
   private step(interval: number) {
     const end = this.simulated + interval;
     while (this.simulated < end) {
@@ -1600,35 +1580,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return sources;
   }
 
-  private spawnFracturePiece(
-    key: K,
-    parentPieceId: number,
-    visible: boolean,
-    sheet: Bounds,
-    cutShape: Cut,
-    mass: number,
-    centre: Vec,
-    angle: number,
-    isRemnant: boolean,
-  ): Rigid {
-    const partId = this.nextPartId++;
-    const piece = new Rigid(this.solver, sheet, {
-      partId,
-      pieceId: isRemnant ? parentPieceId : partId,
-      shape: cutShape,
-      mass,
-      centre,
-      angle,
-      body: RigidBodyDesc.dynamic().setCcdEnabled(true),
-    });
-    piece.expose(
-      this.solids,
-      key,
-      visible ? this.claims.solids.get(key) : undefined,
-    );
-    return piece;
-  }
-
   private shardLayerId(key: K, sheet: S): symbol {
     let byKey = this.shardLayers.get(sheet);
     if (!byKey) {
@@ -1654,14 +1605,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     pieces: readonly Rigid[],
   ) {
     if (!pieces.length) return;
-    const solidSurface = visible ? this.claims.solids.get(key) : undefined;
-    const exposure: ShardExposure<S> = visible
-      ? { state: "visible", sheet, solidSurface }
-      : { state: "clipped", sheet };
+    const solidSurface = visible
+      ? detachedSurface(this.claims.solids.get(key))
+      : undefined;
+    const exposure: ShardExposure<S> = {
+      state: visible ? "visible" : "clipped",
+      sheet,
+    };
     const thermalSettings = this.claims.thermals.get(key);
     for (const piece of pieces) {
       piece.driveWith(unconstrained, false);
-      piece.expose(this.solids, key, visible ? solidSurface : undefined);
+      piece.expose(this.solids, key, solidSurface);
       this.detachedShards.push({
         key,
         admission: entry.admission,
@@ -1677,6 +1631,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     admission: symbol,
     solidSurface: ContactSurface | undefined,
   ) {
+    const surface = detachedSurface(solidSurface);
     this.detachedShards = this.detachedShards.map((shard) => {
       if (
         shard.key !== key ||
@@ -1684,13 +1639,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         shard.exposure.state !== "clipped"
       )
         return shard;
-      shard.piece.expose(this.solids, key, solidSurface);
+      shard.piece.expose(this.solids, key, surface);
       return {
         ...shard,
         exposure: {
           state: "visible",
           sheet: shard.exposure.sheet,
-          solidSurface,
         },
       };
     });
@@ -1781,24 +1735,25 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       fractureLaw,
       carrier,
       contactTickets,
-      spawnRigid: (c, m, ctr, ang, isRemnant) => {
-        const spawned = this.spawnFracturePiece(
-          key,
-          parent.pieceId,
-          visible,
-          ruptureSheet,
-          c,
-          m,
-          ctr,
-          ang,
-          isRemnant,
-        );
-        if (isRemnant && ruptureSheet !== entry.sheet)
-          spawned.rebindSheetFaces(entry.sheet);
-        return spawned;
+      spawnRigid: (shape, mass, isRemnant) => {
+        const partId = this.nextPartId++;
+        return new Rigid(this.solver, ruptureSheet, {
+          partId,
+          pieceId: isRemnant ? parent.pieceId : partId,
+          shape,
+          mass,
+          body: RigidBodyDesc.dynamic().setCcdEnabled(true),
+        });
       },
     });
     if (!result) return undefined;
+    // Register only accepted children. releaseShards exposes detached pieces
+    // with the surface they keep after the parent changes or disappears.
+    const changedShape = refit(ruptureSheet, entry.sheet) === "shape";
+    for (const { rigid } of result.remnants) {
+      if (changedShape) rigid.rebindSheetFaces(entry.sheet);
+      if (visible) rigid.expose(this.solids, key, this.claims.solids.get(key));
+    }
     partReplacements?.set(parent.partId, result.childPartIds);
     this.thermal.splitPortion(
       parent.partId,
@@ -1827,12 +1782,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (!elastic || !fracture) return false;
 
     const ruptureSheet = strip.admittedSheet;
-    const ruptureShape = strip.admittedShape;
     const candidate = evaluateInitiation(
       String(key),
       strip,
-      ruptureSheet,
-      ruptureShape,
       elastic,
       fracture,
       strike,
@@ -1848,13 +1800,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       fracture,
       timeSeconds,
       candidate.coreRadius,
-      {
-        kind: "elastic",
-        strip,
-        cells: candidate.cells,
-        shape: ruptureShape,
-        originWorld: candidate.originWorld,
-      },
+      candidate,
       candidate.tickets,
       partReplacements,
     );
@@ -1889,6 +1835,24 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     partReplacements: Map<number, readonly number[]>,
   ): boolean {
     let topologyChanged = false;
+
+    // Index only material that can still break. A contact between two
+    // breakable parts references one budget from both adjacency lists.
+    const incident = new Map<number, ContactLossTicket[]>();
+    for (const entry of this.entries.values()) {
+      if (entry.status !== "fitted" && entry.status !== "clipped") continue;
+      if (!entry.properties.fracture) continue;
+      const { matter } = entry;
+      if (matter.kind === "elastic") incident.set(matter.strip.partId, []);
+      if (matter.kind === "fractured")
+        for (const rem of matter.remnants)
+          if (rem.state === "propagating") incident.set(rem.rigid.partId, []);
+    }
+    if (incident.size)
+      for (const ticket of contactTickets) {
+        incident.get(ticket.partA)?.push(ticket);
+        incident.get(ticket.partB)?.push(ticket);
+      }
 
     for (const [key, entry] of this.entries) {
       if (
@@ -1932,7 +1896,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           timeSeconds,
           frontRadius,
           { kind: "remnant", remnant: rem, epicentrePx: fractured.epicentrePx },
-          contactTickets,
+          incident.get(rem.rigid.partId) ?? [],
           partReplacements,
         );
         if (!res) {
@@ -1966,13 +1930,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       this.joints.sync(this.claims.connections, (a) => this.endpoint(a));
     if (this.releaseUnanchoredRemnants()) topologyChanged = true;
 
-    for (const key of [...this.entries.keys()]) {
+    for (const [key, entry] of this.entries) {
+      if (entry.status !== "fitted" && entry.status !== "clipped") continue;
+      if (entry.matter.kind !== "elastic") continue;
       if (
         this.tryInitiateRupture(
           key,
           timeSeconds,
           undefined,
-          contactTickets,
+          incident.get(entry.matter.strip.partId),
           partReplacements,
         )
       )
@@ -1984,89 +1950,60 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private integrate(start: number, interval: number) {
-    let remaining = interval / unitsPerSecond;
-    let time = start / unitsPerSecond;
-    let splits = 0;
-    while (remaining > tickPrecision) {
-      if (!this.moving) {
-        if (this.thermal.active) this.thermal.step(remaining);
-        break;
+    const elapsed = interval / unitsPerSecond;
+    if (!this.moving) {
+      if (this.thermal.active) this.thermal.step(elapsed);
+      return;
+    }
+    const time = start / unitsPerSecond;
+    const work: Array<(elapsed: number) => number> = [];
+    this.driven((entry, drive) => {
+      if (drive.kind === "follow" && entry.matter.kind !== "elastic") {
+        for (const body of rigidPortions(entry.matter)) body.follow();
       }
-      const work: Array<(elapsed: number) => number> = [];
-      this.driven((entry, drive) => {
-        if (drive.kind === "follow" && entry.matter.kind !== "elastic") {
-          for (const body of rigidPortions(entry.matter)) body.follow();
-        }
-        if (drive.kind === "drive") {
-          if (entry.matter.kind === "elastic") {
-            const sample = entry.matter.strip.drive(drive);
-            if (sample) work.push(sample);
-          } else {
-            const rigids = rigidPortions(entry.matter);
-            if (totalMass(rigids) > 0) {
-              for (const body of rigids) {
-                const sample = body.drive();
-                if (sample) work.push(sample);
-              }
+      if (drive.kind === "drive") {
+        if (entry.matter.kind === "elastic") {
+          const sample = entry.matter.strip.drive(drive);
+          if (sample) work.push(sample);
+        } else {
+          const rigids = rigidPortions(entry.matter);
+          if (totalMass(rigids) > 0) {
+            for (const body of rigids) {
+              const sample = body.drive();
+              if (sample) work.push(sample);
             }
           }
         }
-      });
-      const sources = this.dampingSources();
-      const beforePowers = sources.length
-        ? sources.map((s) => s.readPower())
-        : undefined;
-      const { elapsed, patches } = this.solids.step(
-        time,
-        remaining,
-        splits++ < maxImpactSplits,
-      );
-      for (const cost of work) this.driveWork += cost(elapsed);
-      if (beforePowers) {
-        for (const [index, source] of sources.entries()) {
-          const loss =
-            ((beforePowers[index]! + source.readPower()) * elapsed) / 2;
-          this.dampingLoss += loss;
-          if (loss > 0)
-            this.thermal.convertDissipation(
-              source.kind,
-              source.participantGroups,
-              new DissipationBudget(loss),
-            );
-        }
       }
-      const contactTickets: ContactLossTicket[] = [];
-      for (const patch of patches) {
-        if (patch.separation > touchResolution || !(patch.loss > 0)) continue;
-        contactTickets.push({
-          patch,
-          budget: new DissipationBudget(patch.loss),
-        });
+    });
+    const sources = this.dampingSources();
+    const beforePowers = sources.length
+      ? sources.map((s) => s.readPower())
+      : undefined;
+    const contactTickets = this.solids.step(time, elapsed);
+    for (const cost of work) this.driveWork += cost(elapsed);
+    if (beforePowers) {
+      for (const [index, source] of sources.entries()) {
+        const loss =
+          ((beforePowers[index]! + source.readPower()) * elapsed) / 2;
+        this.dampingLoss += loss;
+        if (loss > 0)
+          this.thermal.convertDissipation(
+            source.kind,
+            source.participantGroups,
+            new DissipationBudget(loss),
+          );
       }
-      const timeAfterStep = time + elapsed;
-      const partReplacements = new Map<number, readonly number[]>();
-      this.advanceFractures(timeAfterStep, contactTickets, partReplacements);
-      for (const ticket of contactTickets) {
-        const sideA = partReplacements.get(ticket.patch.partA) ?? [
-          ticket.patch.partA,
-        ];
-        const sideB = partReplacements.get(ticket.patch.partB) ?? [
-          ticket.patch.partB,
-        ];
-        this.thermal.convertDissipation(
-          "contact",
-          [sideA, sideB],
-          ticket.budget,
-        );
-      }
-      this.thermal.step(elapsed);
-      time = timeAfterStep;
-      remaining -= elapsed;
-      this.driven((entry, drive) => {
-        if (drive.kind === "follow" && entry.matter.kind !== "elastic")
-          for (const body of rigidPortions(entry.matter)) body.settle();
-      });
     }
+    const timeAfterStep = time + elapsed;
+    const partReplacements = new Map<number, readonly number[]>();
+    this.advanceFractures(timeAfterStep, contactTickets, partReplacements);
+    this.thermal.convertContacts(contactTickets, partReplacements);
+    this.thermal.step(elapsed);
+    this.driven((entry, drive) => {
+      if (drive.kind === "follow" && entry.matter.kind !== "elastic")
+        for (const body of rigidPortions(entry.matter)) body.settle();
+    });
   }
 
   // [LAW:no-ambient-temporal-coupling] Split a tick at a change of physical
@@ -2574,8 +2511,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.change(now);
     if (removed === "all") entry.grips.clear();
     // [LAW:one-source-of-truth] Proportional transfer leaves each portion's
-    // mass share invariant, and fitMass preserves Rapier's retained userForce.
-    const nextAdmission = removed === "all" ? admission : entry.admission;
+    // mass share invariant.
     for (const p of pieces) {
       const beforeMass = p.mass;
       const share = beforeMass / total;
@@ -2589,7 +2525,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       });
       this.thermal.applyMassTransfer(
         p.partId,
-        nextAdmission,
         key,
         beforeMass,
         afterMass,
@@ -2602,8 +2537,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       );
     }
     entry.grips.reconcile(pieces);
-    if (removed === "all")
-      this.entries.set(key, { ...entry, admission: nextAdmission });
+    if (removed === "all") this.entries.set(key, { ...entry, admission });
   }
 
   heat(now: number, key: K, input: HeatOptions) {
@@ -2778,7 +2712,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         contacts: this.solids.contacts.take(),
         // [LAW:nothing-unseen] [LAW:no-ambient-temporal-coupling] Sample
         // sustained geometric surface contacts at the advanced simulation date.
-        touches: this.solids.touches(),
+        touches: this.claims.observeTouches ? this.solids.touches() : undefined,
         exchanges,
         fractures,
         deformations,

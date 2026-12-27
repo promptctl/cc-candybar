@@ -245,17 +245,24 @@ export interface Cut {
 
 // [LAW:one-way-deps] Keep sampled piece geometry below both portions and
 // Three.js drawing so neither imports the solver loop.
-export interface Fragment<K> {
+// [LAW:types-are-the-program] Only rigid pieces stay within their measured
+// radius (metres) as they rotate about the centre of mass.
+export type Fragment<K> = {
   readonly cut: Cut;
   readonly pivotPx: Vec;
   readonly pose: Piece<K>;
   readonly partId: number;
   readonly pieceId: number;
-  readonly surface?: {
-    readonly worldPx: readonly Triangle[];
-    readonly deformation: Deformation<K>;
-  };
-}
+} & (
+  | { readonly radius: number; readonly surface?: never }
+  | {
+      readonly radius?: never;
+      readonly surface: {
+        readonly worldPx: readonly Triangle[];
+        readonly deformation: Deformation<K>;
+      };
+    }
+);
 
 export interface MaterialSample<K, S extends Bounds> {
   readonly id?: symbol;
@@ -271,49 +278,6 @@ export function cutArea({ triangles }: Cut): number {
   for (const [a, b, c] of triangles)
     twicePx += (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   return twicePx / (2 * pixelsPerMetre * pixelsPerMetre);
-}
-
-// [LAW:one-source-of-truth] Sum exterior boundary length in metres by canceling
-// shared internal triangulation diagonals so newly opened crack length equals
-// half the perimeter gain across any split.
-export function cutPerimeter({ triangles }: Cut): number {
-  const quant = (v: number) => Math.round(v * 1e6);
-  const edgeMap = new Map<
-    string,
-    { count: number; ax: number; ay: number; bx: number; by: number }
-  >();
-  for (const [a, b, c] of triangles) {
-    for (const [p, q] of [
-      [a, b],
-      [b, c],
-      [c, a],
-    ] as const) {
-      const px = quant(p[0]),
-        py = quant(p[1]);
-      const qx = quant(q[0]),
-        qy = quant(q[1]);
-      if (px === qx && py === qy) continue;
-      const forward = px < qx || (px === qx && py < qy);
-      const id = forward
-        ? `${px},${py}:${qx},${qy}`
-        : `${qx},${qy}:${px},${py}`;
-      const existing = edgeMap.get(id);
-      if (existing) existing.count++;
-      else
-        edgeMap.set(id, {
-          count: 1,
-          ax: p[0],
-          ay: p[1],
-          bx: q[0],
-          by: q[1],
-        });
-    }
-  }
-  let lengthPx = 0;
-  for (const e of edgeMap.values()) {
-    if (e.count === 1) lengthPx += Math.hypot(e.bx - e.ax, e.by - e.ay);
-  }
-  return lengthPx / pixelsPerMetre;
 }
 
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
