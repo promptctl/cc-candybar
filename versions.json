@@ -4,15 +4,22 @@
     {
       "version": "pr-1300",
       "ref": "refs/pull/1300/merge",
-      "sha": "bbf07c6279f25580026d96b2ad952b980d8d0c67",
-      "timestamp": "2026-12-27T02:32:00.616Z",
+      "sha": "76b153da1af05c557470873f4adb200ec2dccc6d",
+      "timestamp": "2026-12-27T02:37:21.605Z",
       "commits": [
         {
-          "sha": "bbf07c6279f25580026d96b2ad952b980d8d0c67",
+          "sha": "76b153da1af05c557470873f4adb200ec2dccc6d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T02:30:11Z",
-          "message": "Merge 9c3e80ff5528968faa3268fac8af63347a75bbd7 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+          "timestamp": "2026-12-26T19:34:40-07:00",
+          "message": "Merge ff7ff651f48dabac6c120c630d49eb77071318a1 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+        },
+        {
+          "sha": "ff7ff651f48dabac6c120c630d49eb77071318a1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:34:30-07:00",
+          "message": "fix(motion): scope wake queries to eligible solids and undo queued hits first\n\nExclude scene-only debris before spatial queries for another such sleeper. Keep geometric observation independent. Enable the thermal commands only when their bodies exist and cancel an unpresented strike before changing history.\n"
         },
         {
           "sha": "9c3e80ff5528968faa3268fac8af63347a75bbd7",
