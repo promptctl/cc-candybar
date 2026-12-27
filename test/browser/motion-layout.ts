@@ -110,7 +110,7 @@ function part(view: View<string>, key: string) {
   return piece;
 }
 
-function host(width = 600, height = 120) {
+export function host(width = 600, height = 120) {
   const root = document.body.appendChild(document.createElement("div"));
   root.style.cssText =
     "position:relative;width:" + width + "px;height:" + height + "px";
@@ -159,7 +159,7 @@ export function settle(clock: ReturnType<typeof handClock>, what: string) {
   check(!clock.pending(), what + " kept requesting frames");
 }
 
-function pixel(root: HTMLElement, x: number, y: number) {
+export function pixel(root: HTMLElement, x: number, y: number) {
   const canvas = root.querySelector("canvas")!;
   return canvas
     .getContext("2d")!

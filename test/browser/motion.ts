@@ -1,3 +1,4 @@
+import { illumination } from "./motion-light";
 import { cutCells } from "./motion-cells";
 import { behaviors } from "./motion-inputs";
 import { frame, hold, layouts, settle } from "./motion-layout";
@@ -320,6 +321,7 @@ async function visit() {
   compareFlights(root, device);
   cutCells();
   await layouts(device);
+  await illumination(device);
   behaviors(device, reports);
   const { world, commits, turn, clock, pixels, attach } = setup(root, device);
   refuses(attach);
