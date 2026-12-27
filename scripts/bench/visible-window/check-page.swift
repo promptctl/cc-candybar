@@ -71,14 +71,18 @@ final class Check: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 if (pictures.size !== 6) throw Error('Missing or duplicate glyphs in ' + pen.font);
             }
         }
+        let failure;
+        console.error = (...args) => { failure = args.join(' '); };
         for (const revision of [1, 2]) {
             window.present({ kind: 'frame', revision, rows: [{ runs: [
                 { text: 'door ', clickable: false, attrs: [] },
                 { text: 'wheel ' + revision, clickable: true, action: 'wheel', attrs: ['reverse', 'bold'],
                   fg: '#ff0000', bg: '#00ff00', underline: 'curly' }
             ] }] });
-            while(document.querySelector('main').dataset.presented !== String(revision))
+            while(document.querySelector('main').dataset.presented !== String(revision)) {
+                if (failure) throw Error(failure);
                 await new Promise(resolve => setTimeout(resolve,10));
+            }
             const target = document.querySelector('button:enabled');
             if (revision === 1) checkFonts(target);
             const {x,y,width,height}=target.getBoundingClientRect();
