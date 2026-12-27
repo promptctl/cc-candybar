@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1317",
+      "ref": "refs/pull/1317/merge",
+      "sha": "e052813a05bd3be01ebed560b67a9a46715c9a5d",
+      "timestamp": "2026-12-27T12:17:31.070Z",
+      "commits": [
+        {
+          "sha": "e052813a05bd3be01ebed560b67a9a46715c9a5d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:15:18-07:00",
+          "message": "Merge b4aaa8c4d6babd0a809f947144d28387d2b89356 into 70252da1a708f6c70bf523b2f987ab28083328cc\n"
+        },
+        {
+          "sha": "b4aaa8c4d6babd0a809f947144d28387d2b89356",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:15:07-07:00",
+          "message": "fix(daemon): exit on install changes and let the next client start the recorded build\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c2c92c29b139801f5edd8fd5586d75d23a5a3d3b",
