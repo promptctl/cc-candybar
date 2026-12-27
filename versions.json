@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c8f4a102800b87031ea3f205d52bb5a48ba8364f",
+      "timestamp": "2026-12-27T05:36:57.221Z",
+      "commits": [
+        {
+          "sha": "c8f4a102800b87031ea3f205d52bb5a48ba8364f",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T05:33:40Z",
+          "message": "chore(release): set `package.json` to 1.349.0\n\n## [1.349.0](https://github.com/promptctl/cc-candybar/compare/v1.348.2...v1.349.0) (2026-12-27)\n\n### Features\n\n* **motion:** exercise two-way liquid coupling in a 42% tank ([#1305](https://github.com/promptctl/cc-candybar/issues/1305)) ([1c95f5f](https://github.com/promptctl/cc-candybar/commit/1c95f5fe96389929f891b9300ab6fad668a23597))\n* **motion:** gather and seat material at moving destinations ([#1304](https://github.com/promptctl/cc-candybar/issues/1304)) ([12b1e7c](https://github.com/promptctl/cc-candybar/commit/12b1e7cdc5f148c322a360c61ea00adeaea51680))\n* **motion:** launch streaming particles and exchange momentum through shared air ([#1306](https://github.com/promptctl/cc-candybar/issues/1306)) ([e5e9a32](https://github.com/promptctl/cc-candybar/commit/e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1309",
       "ref": "refs/pull/1309/merge",
       "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
@@ -127,21 +142,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "12b1e7cdc5f148c322a360c61ea00adeaea51680",
-      "timestamp": "2026-12-27T05:28:54.438Z",
-      "commits": [
-        {
-          "sha": "12b1e7cdc5f148c322a360c61ea00adeaea51680",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:26:31-07:00",
-          "message": "feat(motion): gather and seat material at moving destinations (#1304)\n\n* feat(motion): gather loose or supplied material at live fitted seats\n\nGive each cut a damped approach and a Rapier lock after contact and local clearance. Carry the original chip, heat and pending work through world edits and gate the current action on seated coverage.\n\ncandybar-physical-motion-hmcb.7fa\n\n* fix(motion): reserve seats and refit arriving chips to live action faces\n\nKeep a locked footprint through contact jitter. Recheck clearance after clipping, project late fracture releases from their physical geometry, and preflight weld and supply claims. Account for each contact step once.\n\n* chore(motion): use the project array syntax for seat sites\n\n* fix(motion): distinguish receiving ends and retire remnant face mappings on recovery"
         }
       ]
     },
