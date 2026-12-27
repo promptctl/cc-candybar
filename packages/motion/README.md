@@ -81,6 +81,25 @@ If you previously passed two arrays to `world.impulse`, import `point` and `impu
 
 The RichJS adapter accepts multiple keyed controls and rows, with opaque monospace text, colour, bold, italic and reverse video. It divides Powerline arrows and plain separators between their owners without adding an action. Use explicit foreground and background colours or pass the host’s `terminal` colours in the commit. An unsupported style or separator produces a failed presentation and reveals the original controls. Correct it with a newer revision. Check `world.presentation.get()` or subscribe to changes. A stale presentation restores the original button for pointer and keyboard input. Its `previous` field keeps the last committed observation. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault, including a container that temporarily had no area. Both adapters use `displayClock(window)` by default. It follows visibility changes and uses a timer when a hidden document owns a visible panel. Pass a custom frame clock as the third argument to `rich` or second to `elements`. Frame timings measure CPU work for simulation since the previous sample, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.
 
+## Resolve live lettering
+
+In the release rehearsal, press **Scramble Checks**, then **Launch**. The letters resolve on the moving control. The same effect works on a cut through a wide glyph.
+
+Create a run once per change. Pass it with the fitted reading. Keep that value as new readings arrive or the layout wraps. A fresh run starts at the next accepted fit. Omit the entry to show the fitted text immediately.
+
+```ts
+import { scramble, type RichCommit } from "@promptctl/motion";
+
+export function resolveJob() {
+  const ink = new Map([["job" as const, scramble({ seconds: 0.8, speed: 2, seed: 7 })]]);
+  return (fit: Extract<RichCommit<"job">, { state: "ready" }>) => ({ ...fit, ink });
+}
+```
+
+Use the same map as the second argument to `layout.commit("jobs", ink)` for DOM buttons. Each key and world has its own start time. The defaults are one second, speed 1 and seed 0. Speed 2 plays 0.8 seconds of ink in 0.4 seconds of accepted world time. Suspension pauses the effect. Physical speed, contact timing and heat are independent of lettering.
+
+`scrambleOut` takes the same options and ends with blank lettering. Both effects keep the background and joins. A retiring control or detached fragment keeps its impression at release. Only a resolved, presented control accepts a new pointer action. Keyboard access stays with the native control.
+
 ## Catch a moving button
 
 Drag **Build** by one end while calling `update("Build 42", 96, 1)`. The end follows your pointer while the layout spring pulls the button toward its new position. Release it in motion, then catch it on the way back. Try the same pull through the centre to see how the point of contact changes the spin.
