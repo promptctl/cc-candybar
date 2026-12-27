@@ -1,11 +1,18 @@
 import { display } from "../../../../packages/motion/src/display";
 import {
-  PhysicalTime,
-  unitsPerSecond,
-  unitsPerMs,
-} from "../../../../packages/motion/src/time";
+  Playback,
+  type SavedPlayback,
+} from "../../../../packages/motion/src/playback";
 import { frameGraph } from "../../../../packages/motion/example/frame-graph";
-import { initial, ready, tank, type Setup } from "./tank";
+import {
+  initial,
+  ready,
+  tank,
+  hz,
+  Tank,
+  type TankState,
+  type Setup,
+} from "./tank";
 import { view } from "./view";
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -15,65 +22,68 @@ async function start() {
   const canvas = document.querySelector("canvas")!;
   const painter = view(canvas),
     graph = frameGraph(byId("graph"));
-  let setup = initial,
-    t = tank(setup);
+  const first = tank(initial);
+  await painter.prepare(first);
+  const play = (t: Tank) => new Playback(t, Tank.open, hz, performance.now());
+  let playback = play(first);
   let held: number | undefined;
-  let clock = new PhysicalTime(performance.now()),
-    last = 0,
-    paused = false;
+  let saved: SavedPlayback<TankState> | undefined;
   const animation = display(window, frame);
   const cut = document.querySelector<HTMLButtonElement>("#cut")!;
   const pause = byId("pause");
-  const period = unitsPerSecond / 120;
-  function advance(now = performance.now()) {
-    if (!paused && !t.idle) {
-      const current = clock.at(now);
-      // Discard time outside the active display interval on a suspended tab.
-      last = Math.max(last, current - 8 * period);
-      while (current - last >= period && !t.idle) {
-        t.step();
-        last += period;
-      }
-    }
+  const save = document.querySelector<HTMLButtonElement>("#save")!;
+  const restore = document.querySelector<HTMLButtonElement>("#restore")!;
+  function advance() {
+    playback.advance(performance.now());
   }
   function frame() {
     advance();
-    const xy = t.positions();
-    painter.draw(t, xy, setup.density < 1000);
-    const label = paused ? "Paused" : t.idle ? "Resting" : "Running";
+    const t = playback.current;
+    painter.draw(t, t.positions(), t.setup.density < 1000);
+    const label = playback.status;
     if (state.textContent !== label) state.textContent = label;
     graph.frame(t.tick);
-    if (!paused && !t.idle) animation.schedule();
+    if (label === "Running") animation.schedule();
     else graph.pause();
   }
-  function wake() {
-    last = 0;
-    clock = new PhysicalTime(performance.now());
-    paused = false;
-    pause.textContent = "Pause";
-    cut.disabled = !t.joint;
+  function refresh() {
+    pause.textContent = playback.status === "Paused" ? "Resume" : "Pause";
+    cut.disabled = !playback.current.joint;
     animation.schedule();
+  }
+  function wake() {
+    playback.resume(performance.now());
+    refresh();
   }
   function release() {
     if (held === undefined) return;
     advance();
     const pointer = held;
     held = undefined;
-    t.release();
+    playback.current.release();
+    save.disabled = false;
     if (canvas.hasPointerCapture(pointer))
       canvas.releasePointerCapture(pointer);
+  }
+  function showSetup() {
+    graph.pause();
+    const t = playback.current;
+    byId("count").textContent = t.liquid
+      ? (t.positions()!.length / 2).toLocaleString("en-US") + " particles"
+      : "Rigid ballast";
+    for (const name of ["load", "density"] as const) {
+      document.querySelector<HTMLInputElement>(
+        `input[name="${name}"][value="${t.setup[name]}"]`,
+      )!.checked = true;
+    }
+    refresh();
   }
   function reset(next: Setup) {
     const fresh = tank(next);
     release();
-    t.dispose();
-    t = fresh;
-    setup = next;
-    graph.pause();
-    byId("count").textContent = t.liquid
-      ? (t.positions()!.length / 2).toLocaleString("en-US") + " particles"
-      : "Rigid ballast";
-    wake();
+    playback.current.dispose();
+    playback = play(fresh);
+    showSetup();
   }
   const events = new AbortController();
   const options = { signal: events.signal };
@@ -82,25 +92,40 @@ async function start() {
   for (const id of ["shake", "turn"] as const)
     on(id, () => {
       release();
-      t.driveVessel(id);
+      advance();
+      playback.current.driveVessel(id);
       wake();
     });
   on("cut", () => {
-    t.cut();
+    advance();
+    playback.edit((draft) => draft.cut());
     wake();
   });
   for (const payload of ["drop", "miss"] as const)
-    on(payload, () => reset({ ...setup, payload }));
-  on("reset", () => reset({ ...setup, payload: "tag" }));
+    on(payload, () => reset({ ...playback.current.setup, payload }));
+  on("reset", () => reset({ ...playback.current.setup, payload: "tag" }));
+  on("save", () => {
+    saved = playback.capture(performance.now());
+    byId("saved").textContent =
+      "· " + (saved.state.tick / hz).toFixed(2) + " s";
+    restore.disabled = false;
+  });
+  on("restore", () => {
+    if (!saved) return;
+    release();
+    const next = Playback.restore(saved, Tank.open, hz, performance.now());
+    playback.current.dispose();
+    playback = next;
+    showSetup();
+  });
   on("pause", () => {
-    if (paused) {
+    if (playback.status === "Paused") {
       wake();
       return;
     }
     release();
-    paused = true;
-    pause.textContent = "Resume";
-    animation.schedule();
+    playback.pause(performance.now());
+    refresh();
   });
   const selector = (name: string) =>
     document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)!
@@ -123,7 +148,8 @@ async function start() {
       if (held !== undefined || e.button !== 0) return;
       advance();
       const { x, y } = painter.locate(e);
-      if (!t.grab(x, y)) return;
+      if (!playback.current.grab(x, y)) return;
+      save.disabled = true;
       held = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       wake();
@@ -136,7 +162,7 @@ async function start() {
       if (e.pointerId !== held) return;
       const { x, y } = painter.locate(e);
       advance();
-      t.move(x, y);
+      playback.current.move(x, y);
     },
     options,
   );
@@ -154,15 +180,18 @@ async function start() {
     );
   const resize = new ResizeObserver(() => animation.schedule());
   resize.observe(canvas);
+  let resumeVisible = false;
   document.addEventListener(
     "visibilitychange",
     () => {
       if (document.hidden) {
         animation.cancel();
         release();
+        resumeVisible = playback.status === "Running";
+        if (resumeVisible) playback.pause(performance.now());
       } else {
-        clock = new PhysicalTime(performance.now(), last / unitsPerMs);
-        animation.schedule();
+        if (resumeVisible) wake();
+        else refresh();
       }
     },
     options,
@@ -175,14 +204,15 @@ async function start() {
       resize.disconnect();
       animation.cancel();
       release();
-      t.dispose();
+      playback.current.dispose();
       painter.dispose();
       graph.dispose();
     },
     options,
   );
-  document.querySelector("fieldset")!.disabled = false;
-  wake();
+  for (const controls of document.querySelectorAll("fieldset[disabled]"))
+    (controls as HTMLFieldSetElement).disabled = false;
+  showSetup();
 }
 start().catch((error) => {
   state.textContent = "Unavailable";
