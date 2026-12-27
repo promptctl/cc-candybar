@@ -1,3 +1,9 @@
+## [1.353.2](https://github.com/promptctl/cc-candybar/compare/v1.353.1...v1.353.2) (2026-12-27)
+
+### Bug Fixes
+
+* **settings:** show options for the selected renderer and use a portable About icon ([#1318](https://github.com/promptctl/cc-candybar/issues/1318)) ([c5535da](https://github.com/promptctl/cc-candybar/commit/c5535dad633d723fd9f07a4284782d6521c9f7e2))
+
 ## [1.353.1](https://github.com/promptctl/cc-candybar/compare/v1.353.0...v1.353.1) (2026-12-27)
 
 ### Bug Fixes
