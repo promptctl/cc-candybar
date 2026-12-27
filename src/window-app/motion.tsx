@@ -269,10 +269,9 @@ function uncover(ctx: CanvasRenderingContext2D, glyphs: readonly Glyphs[]) {
   ctx.restore();
 }
 
-type Surface = "page" | "panel";
 function mount(
   canvas: HTMLCanvasElement,
-  surface: Surface,
+
   clock: AnimationClock,
 ) {
   const doc = canvas.ownerDocument;
@@ -301,8 +300,7 @@ function mount(
   let lit = false;
   function draw(now: number) {
     cancel();
-    const paused =
-      clock.document.visibilityState === "hidden" && surface === "page";
+    const paused = clock.document.visibilityState === "hidden";
     ctx.save();
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -469,7 +467,6 @@ function mount(
     masks = new Map();
     layout();
   };
-  // The child panel keeps a fixed size as rows change scale.
   doc.fonts.addEventListener("loadingdone", loaded);
   media.addEventListener("change", layout);
   doc.addEventListener("visibilitychange", layout);
@@ -515,11 +512,6 @@ function mount(
                   : 0,
         });
       }
-      if (surface === "panel") {
-        resize.disconnect();
-        resize.observe(host);
-        for (const row of host.querySelectorAll(".row")) resize.observe(row);
-      }
       observed = true;
       tracks = next;
       layout();
@@ -536,29 +528,22 @@ function mount(
   };
 }
 
-// [LAW:types-are-the-program] A frozen panel keeps the bitmap that the
-// handoff copies. Its observers and animation end at the freeze.
-type MotionSource =
-  | { surface: "page"; lifetime?: AbortSignal }
-  | { surface: "panel"; phase: "live" | "frozen" };
-
-// [LAW:one-source-of-truth] The layer draws on the display clock of the
-// window its canvas is in, as it observes, measures and listens there: a
-// panel's canvas is in a child window. Only a test hands in a clock, one it
-// turns by hand in that same window.
+interface MotionSource {
+  surface: "page";
+  lifetime?: AbortSignal;
+}
 export function MotionLayer(
   props: MotionSource & { runs: readonly PanelRun[]; clock?: AnimationClock },
 ) {
   const { runs, surface, clock } = props;
-  const lifetime = props.surface === "page" ? props.lifetime : props.phase;
+  const lifetime = props.lifetime;
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<ReturnType<typeof mount> | null>(null);
   const active = runs.some((run) => motionOf(run));
   useLayoutEffect(() => {
-    if (!active || lifetime === "frozen") return;
+    if (!active) return;
     const mounted = mount(
       canvas.current!,
-      surface,
       clock ?? canvas.current!.ownerDocument.defaultView!,
     );
     layer.current = mounted;

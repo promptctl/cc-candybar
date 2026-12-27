@@ -1,9 +1,7 @@
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
 import { changesTo, serveViews } from "../../src/window-app/renderer-link.js";
-import { graphical } from "../../src/window-app/impact.js";
-import { viewportOf } from "../../src/window-app/geometry.js";
+import { partKey } from "../../src/render/part.js";
 import type { PanelRow } from "../../src/render/picture.js";
-import type { CanvasDocument } from "../../src/window-app/paint.js";
 import type {
   RendererBridge,
   RendererPage,
@@ -14,16 +12,8 @@ import type {
 } from "../../src/bar-window/page-engine.js";
 import { land, nextFrame, until } from "./runner";
 
-// The window page's engine, run as the panel runs it. The engine binds to a
-// renderer, the renderer attaches a child window, and the engine paints the bar
-// into that window. Four borders are faked, and only these: the bridge, the
-// native message transport, the child's named CSS canvases, which WebKit provides
-// and Chrome does not, and the display's ratio with the resolution query that
-// reports its change. The engine's own listeners, remeasure and handoff run as
-// shipped. Collect paint warnings at the renderer and local transport errors
-// at the console.
-// [LAW:locality-or-seam] The fake is exactly the engine's four borders.
-
+// The production renderer and Motion run in a related document. The fixture
+// supplies native transport, viewport dimensions and resolution changes.
 const WIDTH = 320;
 // [LAW:one-source-of-truth] The terminal's cell sizes every row, so the bar's
 // own box is its rows at this height. Only its rows and its width move what
@@ -77,7 +67,8 @@ function viewOf(current: readonly PanelRow[]): PanelView {
   return {
     ...paint,
     sampledAt: performance.timeOrigin + performance.now(),
-    transitions: false,
+    transitions: true,
+    switchAnimation: "shatter",
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
     target: () => undefined,
@@ -138,11 +129,13 @@ async function measure(): Promise<string> {
   );
   // Holders, so the engine's callbacks fill them and narrowing does not hide that.
   const seen: { page?: RendererPage } = {};
+  let preview: PanelView["preview"];
+  let choice: "letters" | "shatter" = "shatter";
   const engine: WindowEngine = {
     receive() {},
     paintFailed: (_, { line }) => warnings.push(line),
     height: () => rows.length,
-    view: () => viewOf(rows),
+    view: () => ({ ...viewOf(rows), preview, switchAnimation: choice }),
   };
   // [LAW:effects-at-boundaries] Loop the two owners' messages through the
   // production link, so viewport changes race the same asynchronous replies.
@@ -177,19 +170,22 @@ async function measure(): Promise<string> {
   const child = need(frame.contentWindow, "child window");
   const doc = child.document;
 
-  // [LAW:single-enforcer] Every named canvas the engine asks the child for lands
-  // here, so each request is counted once and the palette's layers are named.
-  // The canvases are real, so the palette paints into them.
   const requests: string[] = [];
-  const named = new Map<string, HTMLCanvasElement>();
-  (doc as CanvasDocument).getCSSCanvasContext = (type, name, width, height) => {
-    requests.push(name);
-    const canvas = named.get(name) ?? doc.createElement("canvas");
-    named.set(name, canvas);
-    canvas.width = width;
-    canvas.height = height;
-    return canvas.getContext(type);
-  };
+  const proto = (child as Window & typeof globalThis).CanvasRenderingContext2D
+    .prototype;
+  const draw = proto.drawImage;
+  proto.drawImage = function (
+    this: CanvasRenderingContext2D,
+    ...args: Parameters<typeof draw>
+  ) {
+    if (this.canvas.hasAttribute("data-motion-view")) requests.push("motion");
+    draw.apply(this, args);
+  } as typeof draw;
+  const surface = () =>
+    need(
+      doc.querySelector<HTMLCanvasElement>("canvas[data-motion-view]"),
+      "Motion view",
+    );
 
   // [LAW:locality-or-seam] The display's ratio is the child's border: its device
   // pixel ratio, and the resolution query the engine arms for it. Headless Chrome
@@ -246,28 +242,20 @@ async function measure(): Promise<string> {
     "the bar to take the cell's line height",
     () => bar.style.lineHeight === `${CELL}px`,
   );
-  // The panel is on screen. Its state change installs the palette, which asks for
-  // its two named layers. A late load of the sheet or of the fonts measures again and
-  // asks once more, so the page has settled when its requests hold still for two
-  // rendering updates.
+  await panel.ready();
   panel.update({
     ...source,
     kind: "panelState",
     state: "ready",
     reason: "on screen",
   });
-  let held = -1;
-  let still = 0;
-  await until("the palette's two named layers to settle", () => {
-    if (
-      !requests.includes("candybar-ink") ||
-      !requests.includes("candybar-paper")
-    )
-      return false;
-    still = requests.length === held ? still + 1 : 0;
-    held = requests.length;
-    return still >= 2;
-  });
+  const ctx = surface().getContext("2d")!;
+  if (
+    !ctx
+      .getImageData(0, 0, surface().width, CELL)
+      .data.some((v, i) => i % 4 === 3 && v)
+  )
+    throw Error("Empty Motion image");
   const initial = [...requests];
 
   const box = (): [number, number] => [bar.clientWidth, bar.clientHeight];
@@ -291,15 +279,7 @@ async function measure(): Promise<string> {
   // [LAW:one-source-of-truth] A switch's copy is measured from the viewport and
   // must stand where the bar shows, so both are read from the same origin here.
   const placed = (): Placement => {
-    const viewport = viewportOf(child);
-    const shown = graphical(bar, rows, viewport);
-    if ("unmeasured" in shown) throw Error(shown.unmeasured);
-    const stage = doc.createElement("div");
-    stage.className = "handoff";
-    stage.append(shown.element);
-    doc.body.append(stage);
-    const copy = shown.element.getBoundingClientRect();
-    stage.remove();
+    const copy = surface().getBoundingClientRect();
     const real = bar.getBoundingClientRect();
     return { copy: [copy.left, copy.top], bar: [real.left, real.top] };
   };
@@ -384,7 +364,7 @@ async function measure(): Promise<string> {
   // [LAW:dataflow-not-control-flow] Each move runs the same steps; only the ratio it
   // moves to differs. The second move repaints only if the first re-armed the query.
   const inkSize = (): [number, number] => {
-    const canvas = need(named.get("candybar-ink"), "ink canvas");
+    const canvas = surface();
     return [canvas.width, canvas.height];
   };
   const inkBefore = inkSize();
@@ -411,23 +391,18 @@ async function measure(): Promise<string> {
   // A cell change moves the rows under the pointer, which has not moved, so the control
   // now under it is reported again. The pointer first rests on a control the page shows
   // now, since the scroll and the resize moved the first point off every control.
-  const resting = Array.from(
-    doc.querySelectorAll<HTMLElement>("[data-run][data-action]"),
-  ).find((run) => {
-    const { left, top, width, height } = run.getBoundingClientRect();
-    return (
-      doc
-        .elementFromPoint(left + width / 2, top + height / 2)
-        ?.closest("[data-run]") === run
-    );
-  });
+  const resting = doc.querySelector("[data-action]");
   const rest = pointAt(need(resting, "a control the page shows"));
   bar.dispatchEvent(new PointerEvent("pointermove", rest));
   const hoverBefore = reports().at(-1) ?? null;
-  const underPointer = (): string | null =>
-    doc
-      .elementFromPoint(rest.clientX, rest.clientY)
-      ?.closest<HTMLElement>("[data-run]")?.dataset.action ?? null;
+  const underPointer = () =>
+    Array.from(doc.querySelectorAll<HTMLElement>("[data-action]")).find(
+      (node) => {
+        const bounds = node.getBoundingClientRect();
+        return bounds.top <= rest.clientY && bounds.bottom > rest.clientY;
+      },
+    )?.dataset.action ?? null;
+  const beforeMetrics = requests.length;
   panel.update({
     ...source,
     kind: "panelMetrics",
@@ -435,7 +410,7 @@ async function measure(): Promise<string> {
   });
   await until(
     "the bar to take the doubled cell height",
-    () => bar.style.lineHeight === `${CELL * 2}px`,
+    () => requests.length > beforeMetrics,
   );
   const hover = {
     before: hoverBefore,
@@ -456,12 +431,122 @@ async function measure(): Promise<string> {
   rows = [line("returned", "replacement"), ...rows, line("last")];
   changed(SESSION);
   await showing;
+  await until("return presentation", () => reports().at(-1) === "replacement");
   const returned = {
     spare,
     hover: reports().at(-1) ?? null,
     text: rowRun(0).textContent,
   };
 
+  const terminal = {
+    kind: "frame" as const,
+    revision: 33,
+    rows: [line("Terminal", "terminal")],
+  };
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: { direction: "hold", seed: 7 },
+  });
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: { direction: "juiced", seed: 7, frame: terminal },
+  });
+  await until(
+    "first accepted terminal image",
+    () =>
+      told.some((e) => e.kind === "presented" && e.revision === 33) ||
+      warnings.length > 0,
+  );
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: {
+      direction: "juiced",
+      seed: 7,
+      frame: { ...terminal, revision: 34, rows: [line("Updated", "terminal")] },
+    },
+  });
+  await until(
+    "Motion departure",
+    () =>
+      told.some((e) => e.kind === "handoffEnded" && e.seed === 7) ||
+      warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  if (!told.some((e) => e.kind === "presented" && e.revision === 33))
+    throw Error("Missing accepted terminal revision");
+  bar.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      ...pointAt(rowRun(0)),
+      ctrlKey: true,
+      button: 2,
+    }),
+  );
+  if (
+    !told.some(
+      (e) =>
+        e.kind === "press" && e.revision === 34 && e.ctrl && e.button === 2,
+    )
+  )
+    throw Error("Missing terminal chord");
+  await state("covered");
+  choice = "letters";
+  rows = [line("Lamp", "lamp")];
+  Object.assign(rows[0]!.runs[0]!, {
+    [partKey]: {
+      kind: "body",
+      key: "lamp",
+      motion: { transitions: true, light: { kind: "fill", fraction: 0.5 } },
+    },
+  });
+  changed(SESSION);
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: { direction: "web", seed: 8, frame: terminal },
+  });
+  await state("ready");
+  await until(
+    "letters return",
+    () =>
+      told.some((e) => e.kind === "handoffEnded" && e.seed === 8) ||
+      warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  if (rowRun(0).textContent !== "Lamp")
+    throw Error("Web control did not return");
+  rows = [line("Preview", "menu"), line("Test", "bar")];
+  changed(SESSION);
+  await until(
+    "preview menu",
+    () => reports().at(-1) === "menu" || rowRun(0).textContent === "Preview",
+  );
+  await nextFrame();
+  const beforePreview = requests.length;
+  preview = { id: "backspaceOut", seed: 9, rate: 0.5, barRows: [1] };
+  changed(SESSION);
+  await until(
+    "preview animation",
+    () => requests.length >= beforePreview + 3 || warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
+  if (reports().at(-1) !== "menu") throw Error("Preview moved its own menu");
+  const beforeReplay = requests.length;
+  preview = { id: "shatter", seed: 9, rate: 1, barRows: [1] };
+  changed(SESSION);
+  await until(
+    "a different preview with the same session seed",
+    () => requests.length >= beforeReplay + 4 || warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
+  if (reports().at(-1) !== "menu") throw Error("Shatter hid the preview menu");
+  panel.dispose();
+  if (bar.querySelector("[data-motion-view]"))
+    throw Error("Motion view leaked");
   return JSON.stringify({
     initial,
     warnings,

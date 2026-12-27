@@ -41,13 +41,12 @@ export { contactStress } from "./contacts.js";
 // declarations. Consumers do not need Three.js declarations to use motion.
 export const three: (report: (event: Report) => void) => Promise<Device> =
   createDevice;
-export { rectangle, type MaterialPoint } from "./geometry.js";
-export { sheets, type SheetCommit } from "./sheets.js";
-export type { Sheet, Layout, Stamp } from "./layout.js";
+export type { Layout, Stamp } from "./layout.js";
 export { displayClock, displayWake, type DisplayClock } from "./scheduler.js";
 export { motion } from "./motion.js";
 export {
   scramble,
+  backspace,
   scrambleOut,
   type Ink,
   type ScrambleOptions,
@@ -111,6 +110,7 @@ export {
   grab,
   hold,
   initial,
+  instant,
   kick,
   lamp,
   material,

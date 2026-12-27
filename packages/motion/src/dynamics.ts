@@ -1262,6 +1262,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   private claims: Claims<K> = {
     lamps: new Map(),
+    instant: new Set(),
     elevations: new Map(),
     gatherings: new Map(),
     offsets: new Map(),
@@ -2149,7 +2150,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           return false;
         });
       }
-      if (!press) {
+      if (!press || this.claims.instant.has(key)) {
         if (matter.kind === "fractured")
           this.releaseRemnants(key, entry, matter);
         retireMatter(this.solver, matter);
@@ -3243,7 +3244,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   ): Matter {
     if (this.selection === "departed")
       return { kind: "assembly", arrivals: [] };
-    if (this.destination) {
+    if (this.destination && !this.claims.instant.has(key)) {
       claimDelivery(this.claims, key);
       return {
         kind: "assembly",

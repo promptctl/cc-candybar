@@ -17,7 +17,7 @@ declare global {
             message:
               | PanelEvent
               | PanelInput
-              | Extract<PeerEvent, { kind: "contentHeight" }>,
+              | Extract<PeerEvent, { kind: "contentHeight" | "panelLost" }>,
           ): void;
         };
         readonly panel: { postMessage(message: PanelEvent): void };

@@ -52,7 +52,7 @@ interface Report {
 // is not probed here. The engine runs for real in a child window of headless
 // Chrome, and the probe counts its canvas requests.
 describeChrome("The window page's engine", () => {
-  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, a change to the bar's rows repaints it, a switch's copy stands where the bar shows, and each move to another display ratio repaints the bar at that ratio", async () => {
+  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, content changes reach Motion, the Motion surface follows the bar through switches, and each move to another display ratio repaints the bar at that ratio", async () => {
     const site = testDir("ccb-engine-viewport-");
     buildSync({
       entryPoints: [path.resolve("test/browser/engine-viewport.ts")],
@@ -66,18 +66,19 @@ describeChrome("The window page's engine", () => {
       path.resolve("src/window-app/panel.css"),
       path.join(site, "panel.css"),
     );
+    copyFileSync(
+      path.resolve("scripts/bar-web/rich-powerline.woff2"),
+      path.join(site, "rich-powerline.woff2"),
+    );
     const landed = await runChrome(site, {
       html: () =>
         '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden"><script src="probe.js"></script>',
+      webgl: true,
       query: "",
       size: { width: 360, height: 240 },
     });
     const report: Report = JSON.parse(landed);
-    // The counts mean something only if the palette's install asked for both of
-    // its named layers and painted without a warning.
-    expect(report.initial).toEqual(
-      expect.arrayContaining(["candybar-ink", "candybar-paper"]),
-    );
+    expect(report.initial).toEqual(["motion"]);
     expect(report.warnings).toEqual([]);
     expect(report.hovered.at(-1)).toBe("first");
     // A scroll asks for no canvas, and reports the control now under the pointer.
@@ -125,59 +126,4 @@ describeChrome("The window page's engine", () => {
       text: "returned",
     });
   }, 30_000);
-});
-
-describeChrome("Motion panel", () => {
-  test("fitted controls follow the accepted material across samples, scrolling and refits", async () => {
-    const site = testDir("ccb-motion-panel-");
-    buildSync({
-      entryPoints: [path.resolve("test/browser/motion-panel.ts")],
-      bundle: true,
-      outfile: path.join(site, "probe.js"),
-      tsconfig: path.resolve("tsconfig.browser.json"),
-      define: { "process.env.NODE_ENV": '"production"' },
-    });
-    copyFileSync(
-      path.resolve("src/window-app/panel.css"),
-      path.join(site, "panel.css"),
-    );
-    copyFileSync(
-      path.resolve("scripts/bar-web/rich-powerline.woff2"),
-      path.join(site, "rich-powerline.woff2"),
-    );
-    const result = await runChrome(site, {
-      html: () => '<!doctype html><body><script src="probe.js"></script>',
-      query: "",
-      webgl: true,
-      size: { width: 360, height: 240 },
-    });
-    expect(JSON.parse(result)).toEqual({
-      before: [255, 0, 0],
-      seam: [
-        [255, 0, 0],
-        [0, 68, 255],
-      ],
-      inert: true,
-      hover: "meter",
-      action: "reading",
-      presses: [
-        {
-          kind: "press",
-          revision: 7,
-          at: { row: 1, run: 1 },
-          button: 2,
-          ctrl: true,
-          shift: false,
-          alt: true,
-        },
-      ],
-      after: [0, 255, 0],
-      numeral: true,
-      stale: false,
-      idle: true,
-      reused: true,
-      disposed: true,
-      faults: [],
-    });
-  });
 });

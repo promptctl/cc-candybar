@@ -13,12 +13,21 @@ describeChrome("The panel's page", () => {
     buildSync({
       entryPoints: [path.resolve("test/browser/panel-viewport.ts")],
       bundle: true,
+      tsconfig: path.resolve("tsconfig.browser.json"),
       outfile: path.join(site, "probe.js"),
     });
-    copyFileSync(path.resolve("src/window-app/panel.css"), path.join(site, "panel.css"));
+    copyFileSync(
+      path.resolve("src/window-app/panel.css"),
+      path.join(site, "panel.css"),
+    );
+    copyFileSync(
+      path.resolve("scripts/bar-web/rich-powerline.woff2"),
+      path.join(site, "rich-powerline.woff2"),
+    );
     const landed = await runChrome(site, {
       html: () =>
         '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><body><main></main><script src="probe.js"></script>',
+      webgl: true,
       query: "",
       size: { width: 320, height: 160 },
     });

@@ -1,5 +1,6 @@
 import {
   EASES,
+  backspace as removeLetters,
   scramble as resolve,
   scrambleOut as erase,
   type GlyphCell,
@@ -44,6 +45,15 @@ function run(direction: Ink["direction"], options: ScrambleOptions): Ink {
 
 export function scramble(options: ScrambleOptions = {}): Ink {
   return run("in", options);
+}
+
+export function backspace(options: Omit<ScrambleOptions, "seed"> = {}): Ink {
+  const { seconds = 1, speed = 1 } = admit(settings, options, "Backspace");
+  return Object.freeze({
+    [effect]: removeLetters({ seconds, ease: EASES.linear }),
+    direction: "out",
+    speed,
+  });
 }
 
 export function scrambleOut(options: ScrambleOptions = {}): Ink {

@@ -1,8 +1,5 @@
-import { bodyOf } from "../render/part.js";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { glyphs } from "./paint.js";
 import { cssColors, isUnderlined, type PanelRun } from "../render/picture.js";
-import type { PanelPaint } from "../bar-window/page-engine.js";
 
 export function styleOf(run: PanelRun): CSSProperties {
   const { attrs } = run;
@@ -56,67 +53,4 @@ export function useKeys(signatures: string[]): readonly number[] {
     committed.current = current;
   });
   return current.map((item) => item.key);
-}
-
-function runIdentity(run: PanelRun): string {
-  return run.action ? "action/" + run.action : "text/" + run.text;
-}
-function Row({
-  row,
-  y,
-  paintable,
-}: {
-  row: PanelPaint["rows"][number];
-  y: number;
-  paintable: boolean;
-}) {
-  const keys = useKeys(row.runs.map(runIdentity));
-  return (
-    <div className="row" data-row={y}>
-      {row.runs.map((run, x) => (
-        <span
-          key={keys[x]}
-          data-run={x}
-          data-motion={bodyOf(run)}
-          data-action={run.action}
-          role={run.clickable ? "button" : undefined}
-          className={run.attrs.join(" ")}
-          style={styleOf(run)}
-        >
-          {paintable ? (
-            <span className="paint-ink">
-              {glyphs(run.text).map(({ text, emoji, offset }) => (
-                <span
-                  className={emoji ? "paint-glyph paint-emoji" : "paint-glyph"}
-                  key={offset}
-                >
-                  {text}
-                </span>
-              ))}
-            </span>
-          ) : (
-            run.text
-          )}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-export function FrameRows({
-  rows,
-  paintable = false,
-}: Pick<PanelPaint, "rows"> & { paintable?: boolean }) {
-  const keys = useKeys(
-    rows.map((row) => {
-      if (row.role === "bar") return "bar";
-      const anchor =
-        row.runs.find((run) => /[\p{Letter}\p{Number}]/u.test(run.text)) ??
-        row.runs.find((run) => run.action);
-      return (row.role ?? "row") + "/" + (anchor ? runIdentity(anchor) : "");
-    }),
-  );
-  return rows.map((row, y) => (
-    <Row key={keys[y]} row={row} y={y} paintable={paintable} />
-  ));
 }
