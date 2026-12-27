@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1314",
+      "ref": "refs/pull/1314/merge",
+      "sha": "b97bf12482b78c84132a2eee9e90e0bc1a0753f3",
+      "timestamp": "2026-12-27T07:21:48.917Z",
+      "commits": [
+        {
+          "sha": "b97bf12482b78c84132a2eee9e90e0bc1a0753f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:19:31-07:00",
+          "message": "Merge 403aba3e011286fa14e252bcf967de4ba6de19fd into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+        },
+        {
+          "sha": "403aba3e011286fa14e252bcf967de4ba6de19fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:19:17-07:00",
+          "message": "Format the panel event handlers\n"
+        },
+        {
+          "sha": "6bcc9189ee21b5c8d40b65e4fe3c11b32d8391b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:18:44-07:00",
+          "message": "feat(webkit): present installed panels exclusively through Motion\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "94c50b45365caf169a076bbe7660da18ebf28156",
