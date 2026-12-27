@@ -4,15 +4,22 @@
     {
       "version": "pr-1323",
       "ref": "refs/pull/1323/merge",
-      "sha": "8e8d257822757180d75268ac6b53d4eaa18071dc",
-      "timestamp": "2026-12-27T22:55:33.660Z",
+      "sha": "806b8ed9b8d3418ab6202e7eaa2510c510a0fc7a",
+      "timestamp": "2026-12-27T22:58:03.685Z",
       "commits": [
         {
-          "sha": "8e8d257822757180d75268ac6b53d4eaa18071dc",
+          "sha": "806b8ed9b8d3418ab6202e7eaa2510c510a0fc7a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T15:52:23-07:00",
-          "message": "Merge 3fab8f2fb8163aa0183553af247feff0e8ed88cf into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+          "timestamp": "2026-12-27T22:53:00Z",
+          "message": "Merge cc8ce186668f55f8a5c15cf0857375dd79e47f30 into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+        },
+        {
+          "sha": "cc8ce186668f55f8a5c15cf0857375dd79e47f30",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:52:49-07:00",
+          "message": "style(motion): use the project array syntax for measured spans\n"
         },
         {
           "sha": "3fab8f2fb8163aa0183553af247feff0e8ed88cf",
