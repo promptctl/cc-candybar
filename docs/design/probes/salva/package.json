@@ -1,0 +1,16 @@
+{
+  "name": "salva-tank",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "test": "tsc -p tsconfig.json && node build.mjs --check && node verify.mjs"
+  },
+  "dependencies": {
+    "@promptctl/rapier2d-salva-compat": "https://github.com/promptctl/rapier/releases/download/salva-0.21.0-2/promptctl-rapier2d-salva-compat-0.21.0-salva.2.tgz"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

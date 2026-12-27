@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Liquid glass · CandyMotion</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f6f5ef;
+      color: #162c33;
+      margin: 0;
+      font:
+        15px/1.45 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    }
+    main {
+      max-width: 1190px;
+      margin: auto;
+      padding: 4vh 3vw 30px;
+    }
+    header,
+    .row,
+    footer,
+    .caps,
+    .strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid #c5c9bf;
+      padding-bottom: 14px;
+    }
+    b {
+      font-size: 18px;
+      letter-spacing: -0.7px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .mark {
+      background: #17363b;
+      border-radius: 9px;
+      width: 32px;
+      height: 32px;
+      padding: 6px;
+    }
+    small,
+    .caps,
+    .strip,
+    legend,
+    .value,
+    footer {
+      font:
+        600 11px/1.4 ui-monospace,
+        Menlo,
+        monospace;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+    h1 {
+      font-size: clamp(40px, 5vw, 66px);
+      line-height: 1;
+      margin: 28px 0 10px;
+      letter-spacing: -0.065em;
+      font-weight: 650;
+    }
+    p {
+      margin: 0;
+      color: #54676b;
+    }
+    #help {
+      margin-bottom: 24px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 287px;
+      gap: 28px;
+      align-items: start;
+    }
+    .stage {
+      position: relative;
+      border-radius: 17px;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 48%, #224960, #0b202d 85%);
+      box-shadow: 0 10px 22px #12333c14;
+    }
+    .stage:before {
+      content: "";
+      position: absolute;
+      inset: 0 0 60px;
+      opacity: 0.22;
+      background-size: 5% 8.88%;
+      background-image: radial-gradient(#85c8d4 1px, transparent 1.1px);
+      background-position: center;
+      pointer-events: none;
+    }
+    canvas {
+      position: relative;
+      display: block;
+      width: 100%;
+      touch-action: none;
+      cursor: grab;
+      height: 420px;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .caps,
+    .strip,
+    .scale {
+      position: absolute;
+      pointer-events: none;
+      color: #afc7cf;
+      inset: 19px 21px auto;
+    }
+    .scale {
+      top: auto;
+      bottom: 78px;
+      font:
+        12px ui-monospace,
+        monospace;
+      letter-spacing: 0.5px;
+      color: #9ec5d0;
+    }
+    .scale:before {
+      content: "";
+      display: inline-block;
+      width: 4.95%;
+      border: solid currentColor;
+      border-width: 0 1px 1px;
+      height: 5px;
+      margin-right: 6px;
+    }
+    .strip {
+      inset: auto 0 0;
+      height: 60px;
+      border-top: 1px solid #3b5964;
+      padding: 0 21px;
+      background: #061b251f;
+    }
+    #state {
+      color: #82f6d7;
+    }
+    #state:before {
+      display: inline-block;
+      content: "";
+      background: currentColor;
+      border-radius: 50%;
+      width: 7px;
+      height: 7px;
+      margin-right: 7px;
+    }
+    .under {
+      padding: 14px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      color: #42575d;
+    }
+    #graph {
+      background: #112837;
+      padding: 8px 10px 5px 0;
+      border-radius: 10px;
+    }
+    #graph svg {
+      display: block;
+    }
+    fieldset {
+      padding: 0;
+      border: 0;
+      margin: 0;
+      min-width: 0;
+    }
+    legend {
+      color: #607573;
+      margin-bottom: 9px;
+    }
+    .group {
+      padding-bottom: 19px;
+      margin-bottom: 19px;
+      border-bottom: 1px solid #cdd3c9;
+    }
+    button,
+    label {
+      font:
+        600 14px -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+      cursor: pointer;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      color: inherit;
+      min-height: 42px;
+    }
+    button {
+      background: transparent;
+      border: 1px solid #b7c1bb;
+      width: 100%;
+    }
+    button:hover {
+      background: #e2e9df;
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    button:focus-visible,
+    label:focus-within {
+      outline: 3px solid #287cb7;
+      outline-offset: 3px;
+    }
+    .row {
+      gap: 8px;
+    }
+    .row + .row,
+    button + .row {
+      margin-top: 9px;
+    }
+    .choices {
+      display: flex;
+      padding: 4px;
+      gap: 3px;
+      background: #e4e7de;
+      border-radius: 11px;
+    }
+    label {
+      flex: 1;
+      position: relative;
+      min-height: 35px;
+      font-size: 13px;
+    }
+    label:has(:checked) {
+      background: white;
+      box-shadow: 0 2px 3px #26372c17;
+    }
+    input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    #cut {
+      min-height: 48px;
+      background: #ff925a;
+      border-color: #ff925a;
+      color: #321c12;
+      font-size: 15px;
+    }
+    #cut:hover {
+      background: #ffab75;
+    }
+    .note {
+      font-size: 13px;
+      margin-top: 9px;
+    }
+    footer {
+      margin-top: 15px;
+      border-top: 1px solid #c5c9bf;
+      color: #617275;
+      padding-top: 15px;
+      letter-spacing: 0.7px;
+    }
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 9px;
+      }
+      main {
+        padding: 18px 4vw;
+      }
+      .group {
+        margin-bottom: 12px;
+        padding-bottom: 12px;
+      }
+      h1 {
+        margin-top: 22px;
+      }
+      .under {
+        font-size: 13px;
+      }
+      #help {
+        margin-bottom: 15px;
+      }
+      .caps,
+      .strip {
+        font-size: 9px;
+      }
+      .caps {
+        inset: 10px 12px auto;
+      }
+      .strip {
+        padding: 0 12px;
+      }
+      .scale {
+        display: none;
+      }
+      footer {
+        font-size: 9px;
+      }
+      .under .value {
+        letter-spacing: 0;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b
+        ><svg
+          viewBox="0 0 24 24"
+          class="mark"
+          fill="none"
+          stroke="#83ffda"
+          stroke-width="3"
+        >
+          <path d="M1 9 Q6 2 12 9 T23 9M1 16 Q6 9 12 16 T23 16" /></svg
+        >CandyMotion</b
+      ><small>Fluid study &nbsp; / &nbsp; v0.2</small>
+    </header>
+    <h1>Liquid glass</h1>
+    <p id="help">
+      Drag the tank to throw it. Pull a corner to turn it, or cut the tag
+      mid-swing.
+    </p>
+    <div class="grid">
+      <section>
+        <div class="stage">
+          <canvas
+            aria-label="Tank and statusline views of the same simulation"
+          ></canvas>
+          <div class="caps">
+            <span>Panel</span><span id="state" role="status">Loading</span>
+          </div>
+          <div class="scale">0.2 m</div>
+          <div class="strip">
+            <span>Statusline</span><span>42% initial</span>
+          </div>
+        </div>
+        <div class="under">
+          <span class="value" id="count">210 particles</span>
+          <div id="graph"></div>
+        </div>
+      </section>
+      <form>
+        <fieldset disabled>
+          <fieldset class="group">
+            <legend>Tank motion</legend>
+            <div class="row">
+              <button type="button" id="shake">↔ &nbsp;Shake</button
+              ><button type="button" id="turn">↶ &nbsp;Tilt</button>
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Payload density</legend>
+            <div class="choices">
+              <label
+                ><input type="radio" name="density" value="400" />Light ·
+                0.4×</label
+              ><label
+                ><input type="radio" name="density" value="1750" checked />Heavy
+                · 1.75×</label
+              >
+            </div>
+            <p class="note">
+              Relative to water. Keep the same size and change the mass.
+            </p>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Release</legend>
+            <button type="button" id="cut">✂ &nbsp; Cut tag</button>
+            <div class="row">
+              <button type="button" id="drop">Drop inside</button
+              ><button type="button" id="miss">Drop outside</button>
+            </div>
+            <p class="note">Each drop starts with a fresh tank.</p>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Contents</legend>
+            <div class="choices">
+              <label
+                ><input
+                  type="radio"
+                  name="load"
+                  value="water"
+                  checked
+                />Water</label
+              ><label
+                ><input type="radio" name="load" value="dense" />10×
+                count</label
+              ><label
+                ><input
+                  type="radio"
+                  name="load"
+                  value="ballast"
+                />Ballast</label
+              >
+            </div>
+            <p class="note">
+              Same mass at both resolutions and with the solid insert.
+            </p>
+          </fieldset>
+          <div class="row">
+            <button type="button" id="pause">Pause</button
+            ><button type="button" id="reset">Reset tag</button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+    <footer>
+      <span>Salva + Rapier 2D</span
+      ><span>1.80 × 1.00 m &nbsp; / &nbsp; 120 Hz physics</span>
+    </footer>
+  </main>
+  <!--bundle-->
+</html>
