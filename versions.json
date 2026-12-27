@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "70b2c470496cf0dbd9d22be1fb8c6458c1c4a68c",
-      "timestamp": "2026-12-27T13:45:58.751Z",
-      "commits": [
-        {
-          "sha": "70b2c470496cf0dbd9d22be1fb8c6458c1c4a68c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T13:43:12Z",
-          "message": "chore(release): set `package.json` to 1.353.3\n\n## [1.353.3](https://github.com/promptctl/cc-candybar/compare/v1.353.2...v1.353.3) (2026-12-27)\n\n### Bug Fixes\n\n* **webkit:** keep the attached panel when focus leaves the terminal ([#1319](https://github.com/promptctl/cc-candybar/issues/1319)) ([f845380](https://github.com/promptctl/cc-candybar/commit/f8453802395c0e6f57b0f0d745fdd803889e5854))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1320",
       "ref": "refs/pull/1320/merge",
-      "sha": "c09afb4baeb65b534bb66b2ef96b9ed7a43b6dc4",
-      "timestamp": "2026-12-27T13:45:46.472Z",
+      "sha": "24274ab6c5d535fad29356a731da4dd89ac97faa",
+      "timestamp": "2026-12-27T13:49:26.294Z",
       "commits": [
         {
-          "sha": "c09afb4baeb65b534bb66b2ef96b9ed7a43b6dc4",
+          "sha": "24274ab6c5d535fad29356a731da4dd89ac97faa",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T13:42:52Z",
-          "message": "Merge 74848ae08444974bf84e451b3c024cd14d3c2687 into f8453802395c0e6f57b0f0d745fdd803889e5854\n"
+          "timestamp": "2026-12-27T13:44:16Z",
+          "message": "Merge 15974acd7a917f60c6188025ea094c7599e72a73 into 70b2c470496cf0dbd9d22be1fb8c6458c1c4a68c\n"
+        },
+        {
+          "sha": "15974acd7a917f60c6188025ea094c7599e72a73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:44:13-07:00",
+          "message": "Merge branch 'main' into fix/keep-covered-panel"
         },
         {
           "sha": "74848ae08444974bf84e451b3c024cd14d3c2687",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T06:39:32-07:00",
           "message": "fix(webkit): keep the panel and document mounted behind other apps\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "70b2c470496cf0dbd9d22be1fb8c6458c1c4a68c",
+      "timestamp": "2026-12-27T13:45:58.751Z",
+      "commits": [
+        {
+          "sha": "70b2c470496cf0dbd9d22be1fb8c6458c1c4a68c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T13:43:12Z",
+          "message": "chore(release): set `package.json` to 1.353.3\n\n## [1.353.3](https://github.com/promptctl/cc-candybar/compare/v1.353.2...v1.353.3) (2026-12-27)\n\n### Bug Fixes\n\n* **webkit:** keep the attached panel when focus leaves the terminal ([#1319](https://github.com/promptctl/cc-candybar/issues/1319)) ([f845380](https://github.com/promptctl/cc-candybar/commit/f8453802395c0e6f57b0f0d745fdd803889e5854))\n"
         }
       ]
     },
