@@ -271,6 +271,23 @@ async function visit() {
   await until("individual cooling restores both temperature readings", () =>
     fresh(true),
   );
+  heat.value = "hot";
+  heat.dispatchEvent(new Event("change", { bubbles: true }));
+  await nextFrame();
+  await until("fresh targets for a hot strike", () => fresh(true));
+  strikeButton("shatter-row").click();
+  await until(
+    "hot fragments appear on the strip",
+    () =>
+      healthy() &&
+      parseInt(metric("strip", "Detached"), 10) > 0 &&
+      parseFloat(metric("strip", "Peak / Anvil")) > 1500,
+  );
+  undo()!.click();
+  await until(
+    "undo withdraws the heat and the rupture together",
+    () => fresh(true) && parseFloat(metric("strip", "Peak / Anvil")) < 600,
+  );
 
   return "verified playground benches";
 }
