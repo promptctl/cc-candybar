@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1313",
+      "ref": "refs/pull/1313/merge",
+      "sha": "886ce17d7a6fa67e70a7d113e8c2e79b006ede90",
+      "timestamp": "2026-12-27T06:10:54.868Z",
+      "commits": [
+        {
+          "sha": "886ce17d7a6fa67e70a7d113e8c2e79b006ede90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:06:30-07:00",
+          "message": "Merge 725ecc0c76a21a76f3eb8f23b012cc4ae9a05bc7 into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
+        },
+        {
+          "sha": "725ecc0c76a21a76f3eb8f23b012cc4ae9a05bc7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:58:40-07:00",
+          "message": "feat(motion): resolve live glyphs on moving and cut material\n\nSample RichJS transitions on accepted world time, share impressions across pieces, and freeze separated material at its release. Keep unresolved readings out of pointer actions.\n\ncandybar-physical-motion-hmcb.bu5\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1309",
       "ref": "refs/pull/1309/merge",
       "sha": "c2cd707861780c433c663a3844244d3f54065612",
