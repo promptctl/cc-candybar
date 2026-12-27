@@ -1,0 +1,12 @@
+{
+  "extends": "../../../../tsconfig.browser.json",
+  "compilerOptions": {
+    "paths": {
+      "@dimforge/rapier2d-compat": [
+        "./node_modules/@promptctl/rapier2d-salva-compat/dist/rapier.d.ts"
+      ],
+      "@promptctl/motion": ["../../../../packages/motion/src/index.ts"]
+    }
+  },
+  "include": ["*.ts"]
+}
