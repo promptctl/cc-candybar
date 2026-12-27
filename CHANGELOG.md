@@ -1,3 +1,9 @@
+## [1.353.0](https://github.com/promptctl/cc-candybar/compare/v1.352.1...v1.353.0) (2026-12-27)
+
+### Features
+
+* **webkit:** render installed panels through Motion elements ([#1316](https://github.com/promptctl/cc-candybar/issues/1316)) ([92d6739](https://github.com/promptctl/cc-candybar/commit/92d67395f1452b5543e6a4aefcdf09e8d0d20526))
+
 ## [1.352.1](https://github.com/promptctl/cc-candybar/compare/v1.352.0...v1.352.1) (2026-12-27)
 
 ### Bug Fixes
