@@ -6,6 +6,9 @@ import {
   initial,
   area,
   density,
+  floor,
+  halfStage,
+  top,
   dt,
   type Tank,
   type Load,
@@ -100,6 +103,32 @@ function rebuild(t: Tank) {
     cold: difference(cold, expected),
     primed: difference(warm, expected),
   };
+}
+
+function throwTank() {
+  const t = tank(initial);
+  check(t.grab(0, 0.5), "missed the vessel");
+  for (let i = 1; i <= 12; i++) {
+    t.move((1.6 * i) / 12, 0.5 + i / 12);
+    t.step();
+  }
+  t.release();
+  check(t.vessel.linvel().x > 1, "release lost momentum");
+  while (!t.idle && t.tick < 2400) {
+    t.step();
+    const xy = t.positions()!;
+    for (let j = 0; j < xy.length; j += 2) {
+      const x = xy[j]!,
+        y = xy[j + 1]!;
+      check(
+        Math.abs(x) < halfStage + 0.1 && y > floor - 0.1 && y < top + 0.1,
+        "escaped tray",
+      );
+    }
+  }
+  check(t.idle, "throw did not settle");
+  t.dispose();
+  return t.tick;
 }
 
 function interventions() {
@@ -235,8 +264,10 @@ async function profile(load: Load) {
   const p95 = busy.map((r) => r[0]!).sort((a, b) => a - b)[
     Math.floor(0.95 * busy.length)
   ];
+  while (!t.idle && t.tick < 2400) t.step();
   const result = {
     count,
+    idleTick: t.idle ? t.tick : null,
     impact,
     start: rows[0]![0],
     first: rows[impact],
@@ -256,6 +287,7 @@ async function run() {
   const controls = interventions();
   return {
     controls,
+    throwRest: throwTank(),
     static: translated("static"),
     dynamic: translated("dynamic"),
     water: await profile("water"),

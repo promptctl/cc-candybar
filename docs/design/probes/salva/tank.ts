@@ -63,10 +63,19 @@ export function tank(setup: Setup) {
     const collider = world.createCollider(shape, body);
     liquid?.pipeline.couple(collider);
   }
-  box(origin, 0, floor - 0.2, 2 * halfStage + 0.4, 0.4);
-  box(origin, 0, top + 0.1, 2 * halfStage + 0.4, 0.2);
+  // Dynamic sampling projects to the closest face. Overlap the corners
+  // and leave depth for fast spray between successive predictions.
+  const depth = 0.6;
+  box(origin, 0, floor - depth / 2, 2 * (halfStage + depth), depth);
+  box(origin, 0, top + depth / 2, 2 * (halfStage + depth), depth);
   for (const sign of [-1, 1]) {
-    box(origin, sign * (halfStage + 0.1), top / 2, 0.2, top + 1);
+    box(
+      origin,
+      sign * (halfStage + depth / 2),
+      (top + floor) / 2,
+      depth,
+      top - floor + 2 * depth,
+    );
     box(vessel, (sign * (width + wall)) / 2, height / 2, wall, height);
   }
   box(vessel, 0, -wall / 2, width + 2 * wall, wall);
@@ -116,12 +125,14 @@ export function tank(setup: Setup) {
   return new Tank(world, origin, vessel, body, joint, liquid);
 }
 
-type Drive = {
-  kind: "shake" | "turn";
-  start: number;
-  center: Vec;
-  pulls: Grip[];
-};
+type Drive =
+  | { kind: "hand"; grip: Grip; position: Vec; target: Vec }
+  | {
+      kind: "shake" | "turn";
+      start: number;
+      center: Vec;
+      pulls: Grip[];
+    };
 export class Tank {
   readonly grips: Grips;
   private host: GripHost;
@@ -206,14 +217,23 @@ export class Tank {
     this.release();
     const grip = this.pull([local.x, local.y]);
     grip.move(this.tick * dt * 1000, [x, y]);
-    return grip;
+    this.drive = { kind: "hand", grip, position: [x, y], target: [x, y] };
+    return true;
+  }
+  move(x: number, y: number) {
+    if (this.drive?.kind === "hand") {
+      this.drive.target = [
+        Math.min(halfStage, Math.max(-halfStage, x)),
+        Math.min(top, Math.max(floor, y)),
+      ];
+    }
   }
   release() {
     this.grips.clear();
     this.drive = undefined;
     this.wake();
   }
-  driveVessel(kind: Drive["kind"]) {
+  driveVessel(kind: "shake" | "turn") {
     this.release();
     const p = this.vessel.worldPoint({ x: 0, y: height / 2 });
     this.drive = {
@@ -226,6 +246,17 @@ export class Tank {
   private steer() {
     const drive = this.drive;
     if (!drive) return;
+    if (drive.kind === "hand") {
+      // A pointer can cross the whole panel in one event. Limit the hand
+      // to 4 m/s, leaving the spring and free flight to Rapier.
+      const [x, y] = drive.position;
+      const dx = drive.target[0] - x,
+        dy = drive.target[1] - y;
+      const scale = Math.min(1, (4 * dt) / Math.hypot(dx, dy));
+      drive.position = [x + dx * scale, y + dy * scale];
+      drive.grip.move(this.tick * dt * 1000, drive.position);
+      return;
+    }
     const t = (this.tick - drive.start) * dt;
     if (t >= 1) {
       this.release();

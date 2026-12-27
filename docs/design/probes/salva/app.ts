@@ -4,7 +4,6 @@ import {
   unitsPerSecond,
   unitsPerMs,
 } from "../../../../packages/motion/src/time";
-import type { Grip } from "../../../../packages/motion/src/grip";
 import { frameGraph } from "../../../../packages/motion/example/frame-graph";
 import { initial, ready, tank, type Setup } from "./tank";
 import { view } from "./view";
@@ -18,7 +17,7 @@ async function start() {
     graph = frameGraph(byId("graph"));
   let setup = initial,
     t = tank(setup);
-  let held: { pointer: number; grip: Grip } | undefined;
+  let held: number | undefined;
   let clock = new PhysicalTime(performance.now()),
     last = 0,
     paused = false;
@@ -26,8 +25,7 @@ async function start() {
   const cut = document.querySelector<HTMLButtonElement>("#cut")!;
   const pause = byId("pause");
   const period = unitsPerSecond / 120;
-  function frame() {
-    const now = performance.now();
+  function advance(now = performance.now()) {
     if (!paused && !t.idle) {
       const current = clock.at(now);
       // Discard time outside the active display interval on a suspended tab.
@@ -37,6 +35,9 @@ async function start() {
         last += period;
       }
     }
+  }
+  function frame() {
+    advance();
     const xy = t.positions();
     painter.draw(t, xy, setup.density < 1000);
     const label = paused ? "Paused" : t.idle ? "Resting" : "Running";
@@ -54,10 +55,11 @@ async function start() {
     animation.schedule();
   }
   function release() {
-    if (!held) return;
-    const { grip, pointer } = held;
+    if (held === undefined) return;
+    advance();
+    const pointer = held;
     held = undefined;
-    grip.release(performance.now());
+    t.release();
     if (canvas.hasPointerCapture(pointer))
       canvas.releasePointerCapture(pointer);
   }
@@ -118,11 +120,11 @@ async function start() {
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (held || e.button !== 0) return;
+      if (held !== undefined || e.button !== 0) return;
+      advance();
       const { x, y } = painter.locate(e);
-      const grip = t.grab(x, y);
-      if (!grip) return;
-      held = { pointer: e.pointerId, grip };
+      if (!t.grab(x, y)) return;
+      held = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       wake();
     },
@@ -131,9 +133,10 @@ async function start() {
   canvas.addEventListener(
     "pointermove",
     (e) => {
-      if (e.pointerId !== held?.pointer) return;
+      if (e.pointerId !== held) return;
       const { x, y } = painter.locate(e);
-      held.grip.move(performance.now(), [x, y]);
+      advance();
+      t.move(x, y);
     },
     options,
   );
@@ -145,7 +148,7 @@ async function start() {
     canvas.addEventListener(
       name,
       (e) => {
-        if (e.pointerId === held?.pointer) release();
+        if (e.pointerId === held) release();
       },
       options,
     );
