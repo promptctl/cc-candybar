@@ -1,5 +1,5 @@
 // Opt-in benchmark. See design-docs/motion/README.md.
-import { build } from "esbuild";
+import { driveBenches } from "../../helpers/motion-benches";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { runChrome } from "../../helpers/chrome-replay";
@@ -15,32 +15,7 @@ test("measure a cold Shatter row in each Motion playground host", async () => {
     throw Error("Expected MOTION_FRACTURE_CONTACTS=scene or all");
   const site = testDir("motion-fracture-");
   buildSite([site]);
-  // [LAW:locality-or-seam] Supply the playground's optional display clock
-  // at the host boundary. The page, controls, scene and renderer are real.
-  await build({
-    entryPoints: ["site/ui/motion.tsx"],
-    outfile: path.join(site, "motion-player.js"),
-    tsconfig: "tsconfig.browser.json",
-    bundle: true,
-    format: "esm",
-    target: "es2022",
-    minify: true,
-    define: {
-      global: "globalThis",
-      "process.env.NODE_ENV": '"production"',
-      __PACKAGE_VERSION__: '"benchmark"',
-    },
-    plugins: [
-      {
-        name: "fracture-clock",
-        setup(b) {
-          b.onResolve({ filter: /^\.\/motion-hosts$/ }, () => ({
-            path: path.resolve("test/browser/motion-fracture.ts"),
-          }));
-        },
-      },
-    ],
-  });
+  await driveBenches(site, "motion-fracture");
   for (const host of ["strip", "panel"]) {
     const report = await runChrome(site, {
       html: () => readFileSync(path.join(site, "motion.html"), "utf8"),

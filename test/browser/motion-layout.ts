@@ -2583,10 +2583,10 @@ async function fracturedRow(device: Device) {
     wallLabel: string,
     beamLabel: string,
     beamBg: string,
-    floorRowGap: number,
+    raised: boolean,
     actions: string[],
   ) {
-    const items = [
+    const top = [
       {
         key: "wall",
         content: new RichText(wallLabel, {
@@ -2601,17 +2601,8 @@ async function fracturedRow(device: Device) {
           end: "",
         }),
       },
-      ...(floorRowGap > 1
-        ? [
-            {
-              key: "spacer",
-              content: new RichText(" ".repeat(22), {
-                style: "#151522 on #151522",
-                end: "",
-              }),
-            },
-          ]
-        : []),
+    ];
+    const floor = [
       {
         key: "floor",
         content: new RichText("Anvil Catch Floor     ", {
@@ -2620,8 +2611,7 @@ async function fracturedRow(device: Device) {
         }),
       },
     ];
-    const fit = FlexStrip.fit(items, {
-      maxWidth: 22,
+    const fit = FlexStrip.fitRows(raised ? [top, floor] : [top, [], floor], {
       colorSystem: ColorDepth.TRUECOLOR,
       separator: SEPARATOR_STYLES.powerline,
     });
@@ -2632,13 +2622,10 @@ async function fracturedRow(device: Device) {
       fit,
       terminal: caller.DEFAULT_TERMINAL_THEME,
       geometry: { cellPx: [10, 24], originPx: [20, 16] },
-      action: (k) =>
-        k === "spacer"
-          ? null
-          : {
-              generation: 1,
-              activate: () => actions.push(`${k}:${beamLabel}`),
-            },
+      action: (k) => ({
+        generation: 1,
+        activate: () => actions.push(`${k}:${beamLabel}`),
+      }),
     });
   }
 
@@ -2657,7 +2644,7 @@ async function fracturedRow(device: Device) {
         raised: boolean,
         actions: string[],
       ) {
-        renderStrip("Pin", beamLabel, beamBg, raised ? 1 : 2, actions);
+        renderStrip("Pin", beamLabel, beamBg, raised, actions);
       },
     },
     {
@@ -2671,7 +2658,8 @@ async function fracturedRow(device: Device) {
         raised: boolean,
         actions: string[],
       ) {
-        // Wrap floor below row inside .release (600 px) without overflowing 600 px.
+        const jobs = panel.querySelector<HTMLElement>(":scope > div")!;
+        jobs.style.rowGap = raised ? "0" : "40px";
         ui.render([
           { id: "wall", label: "Pin", run: () => actions.push("wall") },
           {
@@ -2679,9 +2667,6 @@ async function fracturedRow(device: Device) {
             label: beamLabel,
             run: () => actions.push(`beam:${beamLabel}`),
           },
-          ...(!raised
-            ? [{ id: "spacer", label: " ".repeat(50), run() {} }]
-            : []),
           {
             id: "floor",
             label: "                  Anvil Catch Floor               ",

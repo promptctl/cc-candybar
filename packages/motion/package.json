@@ -21,7 +21,7 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "@promptctl/rich-js": "^0.37.0",
+    "@promptctl/rich-js": "^0.38.0",
     "mobx": "^7.0.3"
   },
   "peerDependenciesMeta": {
@@ -34,7 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@promptctl/rich-js": "^0.37.0",
+    "@promptctl/rich-js": "^0.38.0",
     "@types/three": "0.187.0",
     "mobx": "^7.0.6",
     "typescript": "^5.0.0"
