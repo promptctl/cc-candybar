@@ -1,3 +1,4 @@
+import type { AirGrid } from "./air.js";
 import {
   ParticleWorld,
   Swarm,
@@ -763,7 +764,11 @@ export class Thermal<K> {
   wakeParticles() {
     for (const batch of this.batches.values()) batch.swarm?.wake();
   }
-  advanceParticles(dt: number, wind: Wind = { density: 1.2, x: 0, y: 0 }) {
+  advanceParticles(
+    dt: number,
+    wind: Wind = { density: 1.2, x: 0, y: 0 },
+    air?: AirGrid,
+  ) {
     for (const batch of this.batches.values()) {
       if (!batch.swarm) continue;
       let loss = 0;
@@ -775,6 +780,7 @@ export class Thermal<K> {
           batch.properties.area,
           dt,
           this.gas,
+          air,
         );
         loss += heat;
         if (batch.thermal.kind === "equipped") this.warm(batch, i, heat);

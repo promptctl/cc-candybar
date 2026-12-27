@@ -294,6 +294,7 @@ export interface GasExchange {
 }
 
 export interface Observation<K> {
+  readonly air?: import("./air.js").AirSample | undefined;
   readonly particles: ReadonlyArray<ParticleBatch>;
   readonly gas: GasExchange;
   /** Layout order includes first admissions that have never had geometry. */

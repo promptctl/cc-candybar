@@ -1,0 +1,381 @@
+import type { RigidBody, Vector } from "@dimforge/rapier2d-compat";
+import { coordinates, type Cut } from "./geometry.js";
+import { MotionError, type Vec } from "./contract.js";
+import type { AirSettings, Atmosphere, Fan, Wind } from "./values.js";
+
+export function sameAir(a?: Atmosphere, b?: Atmosphere) {
+  return (
+    a === b ||
+    !!(
+      a &&
+      b &&
+      a.grid === b.grid &&
+      a.fans.length === b.fans.length &&
+      a.fans.every((f, i) => {
+        const g = b.fans[i]!;
+        return f.at === g.at && f.x === g.x && f.y === g.y;
+      })
+    )
+  );
+}
+
+class Cells {
+  readonly mass: Float64Array;
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  constructor(readonly grid: AirSettings) {
+    const n = grid.columns * grid.rows;
+    this.mass = new Float64Array(n).fill(
+      grid.density * grid.depth * grid.spacing ** 2,
+    );
+    this.x = new Float64Array(n);
+    this.y = new Float64Array(n);
+  }
+  copy(other: Cells) {
+    this.mass.set(other.mass);
+    this.x.set(other.x);
+    this.y.set(other.y);
+    return this;
+  }
+}
+
+// [LAW:one-source-of-truth] Extend the cell centres one interval into the
+// ambient reservoir. Bilinear weights then reproduce both coordinates even
+// within half a cell of an edge, where clamping would shift the lever arm.
+class Stencil {
+  private readonly indices = new Int32Array(4);
+  private readonly weights = new Float64Array(4);
+  x = 0;
+  y = 0;
+  density = 0;
+  inverseMass = 0;
+  locate(c: Cells, x: number, y: number) {
+    const { spacing: h, columns: w, rows: r, density, depth } = c.grid;
+    if (x < 0 || y < 0 || x >= w * h || y >= r * h) return;
+    const u = x / h - 0.5,
+      v = y / h - 0.5,
+      i = Math.floor(u),
+      j = Math.floor(v),
+      a = u - i,
+      b = v - j;
+    this.x = this.y = this.density = this.inverseMass = 0;
+    for (let k = 0; k < 4; k++) {
+      const col = i + (k & 1),
+        row = j + (k >> 1);
+      const weight = (k & 1 ? a : 1 - a) * (k & 2 ? b : 1 - b);
+      this.weights[k] = weight;
+      if (col < 0 || row < 0 || col >= w || row >= r) {
+        this.indices[k] = -1;
+        this.density += weight * density;
+        continue;
+      }
+      const n = row * w + col,
+        m = c.mass[n]!;
+      this.indices[k] = n;
+      this.x += (weight * c.x[n]!) / m;
+      this.y += (weight * c.y[n]!) / m;
+      this.density += (weight * m) / (depth * h * h);
+      this.inverseMass += (weight * weight) / m;
+    }
+    return this;
+  }
+  add(c: Cells, x: number, y: number) {
+    for (let k = 0; k < 4; k++) {
+      const i = this.indices[k]!;
+      if (i < 0) continue;
+      c.x[i]! += x * this.weights[k]!;
+      c.y[i]! += y * this.weights[k]!;
+    }
+  }
+}
+
+interface Patch {
+  local: Vector;
+  nx: number;
+  ny: number;
+}
+// Cancel interior triangle edges before sampling the physical perimeter.
+export function perimeter(shape: Cut, size: Vec, spacing: number) {
+  const edges = new Map<string, [Vec, Vec]>();
+  for (const [a, b, c] of shape.triangles) {
+    for (const [p, q] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      const key =
+        p[0] < q[0] || (p[0] === q[0] && p[1] < q[1])
+          ? `${p}:${q}`
+          : `${q}:${p}`;
+      if (!edges.delete(key)) edges.set(key, [p, q]);
+    }
+  }
+  const patches: Patch[] = [];
+  for (const [p, q] of edges.values()) {
+    const [x, y] = coordinates(p, size, shape.interval),
+      [u, v] = coordinates(q, size, shape.interval);
+    const dx = u - x,
+      dy = v - y,
+      length = Math.hypot(dx, dy),
+      count = Math.ceil(length / spacing);
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      patches.push({
+        local: { x: x + t * dx, y: y + t * dy },
+        nx: dy / length,
+        ny: -dx / length,
+      });
+    }
+  }
+  return patches;
+}
+
+function totals() {
+  return {
+    fanX: 0,
+    fanY: 0,
+    fanMoment: 0,
+    fanWork: 0,
+    supportX: 0,
+    supportY: 0,
+    supportMoment: 0,
+    supportWork: 0,
+    exportedMass: 0,
+    exportedX: 0,
+    exportedY: 0,
+    exportedMoment: 0,
+    steps: 0,
+  };
+}
+interface State {
+  cells: Cells;
+  quiet: boolean;
+  balance: ReturnType<typeof totals>;
+}
+export interface AirSample
+  extends Readonly<ReturnType<typeof totals>>, AirSettings {
+  readonly mass: number;
+  readonly x: number;
+  readonly y: number;
+  readonly moment: number;
+  at(point: Vec): Wind | undefined;
+}
+
+export class AirGrid {
+  private cells: Cells;
+  private next: Cells;
+  private readonly probe = new Stencil();
+  private readonly point = { x: 0, y: 0 };
+  private readonly speed = { x: 0, y: 0 };
+  private quiet = true;
+  private balance = totals();
+  constructor(
+    readonly grid: AirSettings,
+    saved?: State,
+  ) {
+    this.cells = new Cells(grid);
+    this.next = new Cells(grid);
+    if (saved) {
+      this.cells.copy(saved.cells);
+      this.balance = { ...saved.balance };
+      this.quiet = saved.quiet;
+    }
+  }
+  get byteLength() {
+    return this.cells.mass.byteLength * 3;
+  }
+  capture(): State {
+    return {
+      cells: new Cells(this.grid).copy(this.cells),
+      balance: { ...this.balance },
+      quiet: this.quiet,
+    };
+  }
+  active(fans: readonly Fan[]) {
+    return (
+      !this.quiet ||
+      fans.some(
+        (f) =>
+          (f.x !== 0 || f.y !== 0) && this.at(f.at[0], f.at[1]) !== undefined,
+      )
+    );
+  }
+  at(x: number, y: number) {
+    return this.probe.locate(this.cells, x, y);
+  }
+  drive(fans: readonly Fan[], seconds: number) {
+    const out = this.balance;
+    for (const {
+      at: [x, y],
+      x: fx,
+      y: fy,
+    } of fans) {
+      const site = this.at(x, y);
+      if (!site) continue;
+      const jx = fx * seconds,
+        jy = fy * seconds;
+      out.fanX += jx;
+      out.fanY += jy;
+      out.fanMoment += x * jy - y * jx;
+      out.fanWork +=
+        jx * site.x +
+        jy * site.y +
+        0.5 * (jx * jx + jy * jy) * site.inverseMass;
+      site.add(this.cells, jx, jy);
+    }
+  }
+  // Project relative normal velocity to zero with a local pressure impulse.
+  // Tangential motion remains free (slip boundary).
+  impose(body: RigidBody, patches: readonly Patch[]) {
+    const angle = body.rotation(),
+      cos = Math.cos(angle),
+      sin = Math.sin(angle),
+      out = this.balance;
+    for (const patch of patches) {
+      const p = body.worldPoint(patch.local, this.point);
+      const site = this.at(p.x, p.y);
+      if (!site) continue;
+      const v = body.velocityAtPoint(p, this.speed);
+      const nx = cos * patch.nx - sin * patch.ny,
+        ny = sin * patch.nx + cos * patch.ny;
+      const j = ((v.x - site.x) * nx + (v.y - site.y) * ny) / site.inverseMass;
+      const x = j * nx,
+        y = j * ny;
+      site.add(this.cells, x, y);
+      out.supportX += x;
+      out.supportY += y;
+      out.supportMoment += p.x * y - p.y * x;
+      out.supportWork += v.x * x + v.y * y;
+    }
+  }
+
+  // [LAW:single-enforcer] One Rusanov flux per face. Use a common signal
+  // speed so transverse diffusion telescopes across each complete row/column.
+  private transport(dt: number, speed: number) {
+    const old = this.cells,
+      next = this.next.copy(old),
+      out = this.balance;
+    const {
+      columns: w,
+      rows: r,
+      spacing: h,
+      soundSpeed: c,
+      density,
+      depth,
+    } = this.grid;
+    const ambient = density * h * h * depth,
+      half = dt / (2 * h);
+    function face(
+      a: number,
+      b: number,
+      horizontal: boolean,
+      gx: number,
+      gy: number,
+    ) {
+      const ma = a < 0 ? ambient : old.mass[a]!,
+        mb = b < 0 ? ambient : old.mass[b]!;
+      const ax = old.x[a] ?? 0,
+        ay = old.y[a] ?? 0,
+        bx = old.x[b] ?? 0,
+        by = old.y[b] ?? 0;
+      const pa = horizontal ? ax : ay,
+        pb = horizontal ? bx : by,
+        u = pa / ma,
+        v = pb / mb;
+      const pressure = c * c * (ma + mb - 2 * ambient);
+      const dm = half * (pa + pb + speed * (ma - mb));
+      const dx =
+        half *
+        (u * ax + v * bx + speed * (ax - bx) + (horizontal ? pressure : 0));
+      const dy =
+        half *
+        (u * ay + v * by + speed * (ay - by) + (horizontal ? 0 : pressure));
+      if (a >= 0) {
+        next.mass[a]! -= dm;
+        next.x[a]! -= dx;
+        next.y[a]! -= dy;
+      }
+      if (b >= 0) {
+        next.mass[b]! += dm;
+        next.x[b]! += dx;
+        next.y[b]! += dy;
+      }
+      if (a < 0 || b < 0) {
+        const sign = a < 0 ? -1 : 1;
+        out.exportedMass += sign * dm;
+        out.exportedX += sign * dx;
+        out.exportedY += sign * dy;
+        out.exportedMoment += sign * h * (gx * dy - gy * dx);
+      }
+    }
+    for (let j = 0; j < r; j++) {
+      const start = j * w;
+      face(-1, start, true, -0.5, j + 0.5);
+      for (let i = start; i < start + w - 1; i++) face(i, i + 1, true, 0, 0);
+      face(start + w - 1, -1, true, w + 0.5, j + 0.5);
+    }
+    for (let i = 0; i < w; i++) {
+      face(-1, i, false, i + 0.5, -0.5);
+      for (let j = i; j < w * (r - 1); j += w) face(j, j + w, false, 0, 0);
+      face(i + w * (r - 1), -1, false, i + 0.5, r + 0.5);
+    }
+    this.cells = next;
+    this.next = old;
+    out.steps++;
+  }
+  advance(seconds: number) {
+    const { spacing: h, soundSpeed: c, density, depth } = this.grid;
+    const ambient = density * h * h * depth;
+    for (;;) {
+      let fastest = 0,
+        pressure = 0;
+      const { mass, x, y } = this.cells;
+      for (let i = 0; i < mass.length; i++) {
+        const m = mass[i]!;
+        if (!(m > 0)) throw new MotionError("Nonpositive air mass");
+        fastest = Math.max(fastest, Math.abs(x[i]!) / m, Math.abs(y[i]!) / m);
+        pressure = Math.max(pressure, Math.abs(m - ambient) / ambient);
+      }
+      if (!Number.isFinite(fastest))
+        throw new MotionError("Nonfinite air velocity");
+      if (seconds <= 0) {
+        this.quiet = fastest < 0.0001 && pressure * c < 0.0001;
+        return;
+      }
+      const speed = c + fastest,
+        dt = Math.min(seconds, (0.45 * h) / speed);
+      this.transport(dt, speed);
+      seconds -= dt;
+    }
+  }
+  sample(): AirSample {
+    const { cells, balance } = this.capture(),
+      { columns: w, spacing: h } = this.grid;
+    this.balance = totals();
+    let mass = 0,
+      x = 0,
+      y = 0,
+      moment = 0;
+    for (let i = 0; i < cells.mass.length; i++) {
+      mass += cells.mass[i]!;
+      x += cells.x[i]!;
+      y += cells.y[i]!;
+      moment +=
+        h *
+        (((i % w) + 0.5) * cells.y[i]! -
+          (Math.floor(i / w) + 0.5) * cells.x[i]!);
+    }
+    return {
+      ...this.grid,
+      ...balance,
+      mass,
+      x,
+      y,
+      moment,
+      at([u, v]) {
+        const s = new Stencil().locate(cells, u, v);
+        return s && { x: s.x, y: s.y, density: s.density };
+      },
+    };
+  }
+}

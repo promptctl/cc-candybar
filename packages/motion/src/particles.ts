@@ -1,3 +1,4 @@
+import type { AirGrid } from "./air.js";
 import {
   ActiveEvents,
   ColliderDesc,
@@ -146,18 +147,16 @@ export class Swarm {
     area: number,
     dt: number,
     out: Balance,
+    air?: AirGrid,
   ) {
     const { body } = this.items[i]!;
-    return body.isSleeping()
-      ? 0
-      : law.apply(
-          body,
-          body.translation(this.p),
-          wind,
-          area * this.flight.drag,
-          dt,
-          out,
-        );
+    const p = body.translation(this.p);
+    const gas = air?.at(p.x, p.y) ?? wind;
+    if (body.isSleeping()) {
+      if (!air || Math.hypot(gas.x, gas.y) < 0.0001) return 0;
+      body.wakeUp();
+    }
+    return law.apply(body, p, gas, area * this.flight.drag, dt, out);
   }
   // Stable compaction keeps thermal samples and kinematics in launch order.
   collect(

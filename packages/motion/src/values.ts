@@ -248,6 +248,30 @@ export const environmentSchema = z.strictObject({
 });
 export type EnvironmentOptions = z.input<typeof environmentSchema>;
 
+export const airSchema = z.readonly(
+  z.strictObject({
+    columns: z.int().check(z.positive()),
+    rows: z.int().check(z.positive()),
+    spacing: magnitude,
+    depth: z._default(magnitude, 0.16),
+    density: z._default(magnitude, 1.2),
+    soundSpeed: z._default(magnitude, 2.5),
+  }),
+);
+export type AirOptions = z.input<typeof airSchema>;
+export type AirSettings = z.output<typeof airSchema>;
+export const fanSchema = z.strictObject({ at: vector, ...force.shape });
+export type FanOptions = z.input<typeof fanSchema>;
+export interface Fan {
+  readonly at: Vec;
+  readonly x: number;
+  readonly y: number;
+}
+export interface Atmosphere {
+  readonly grid: AirSettings;
+  readonly fans: readonly Fan[];
+}
+
 export const windSchema = z.strictObject({
   ...force.shape,
   density: z._default(magnitude, 1.2),

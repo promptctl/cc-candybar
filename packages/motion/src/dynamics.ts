@@ -1,3 +1,4 @@
+import { AirGrid, sameAir, perimeter } from "./air.js";
 import { ParticleWorld } from "./particles.js";
 import type { ContactLossTicket } from "./contacts.js";
 import {
@@ -206,6 +207,19 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   private sizePx: Vec = [0, 0];
   radius = 0;
   private solid?: Solid;
+  private patches?:
+    | { spacing: number; points: ReturnType<typeof perimeter> }
+    | undefined;
+  displace(field: AirGrid) {
+    if (!this.solid) return;
+    const { spacing } = field.grid;
+    if (this.patches?.spacing !== spacing)
+      this.patches = {
+        spacing,
+        points: perimeter(this.shape, this.sizePx, spacing),
+      };
+    field.impose(this.body, this.patches.points);
+  }
   private pin?: Pin;
   constructor(
     private readonly solver: Solver,
@@ -300,6 +314,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   private measure(bounds: Bounds) {
+    this.patches = undefined;
     const { body, shape } = this;
     // [LAW:one-source-of-truth] The collider's local properties change only
     // on admission, replacement or a mass edit, never with the world pose.
@@ -987,6 +1002,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly solids: Solids<K>;
   private readonly joints: Joints<K>;
   private readonly thermal: Thermal<K>;
+  private air: AirGrid | undefined;
   private readonly origin: RigidBody;
   private nextPartId: number;
   private entries = new Map<K, Entry<S>>();
@@ -1142,6 +1158,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       elasticWork: this.elasticWork,
       driveWork: this.driveWork,
       dampingLoss: this.dampingLoss,
+      air: this.air?.capture(),
       thermal: this.thermal.capture(),
     };
     const thermalBytes = this.thermal.byteLength;
@@ -1157,11 +1174,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       pauses,
     } = this;
     return Object.freeze({
-      byteLength: saved.bytes.byteLength + thermalBytes,
+      byteLength:
+        saved.bytes.byteLength + thermalBytes + (this.air?.byteLength ?? 0),
       open(now?: number) {
         const next = new Dynamics<K, S>(saved);
         try {
           next.claims = claims;
+          if (claims.air) next.air = new AirGrid(claims.air.grid, saved.air);
           // [LAW:no-ambient-temporal-coupling] An edit keeps the live clock.
           // A restore anchors it at the saved instant. Both still owe the
           // solver the interval since its last display or input.
@@ -1312,7 +1331,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       next.connections,
       (a) => this.endpoint(a),
     );
+    const airChanged = !sameAir(this.claims.air, next.air);
     const windChanged =
+      airChanged ||
       this.claims.wind?.x !== next.wind?.x ||
       this.claims.wind?.y !== next.wind?.y ||
       this.claims.wind?.density !== next.wind?.density;
@@ -1373,6 +1394,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
     }
 
+    if (this.claims.air?.grid !== next.air?.grid)
+      this.air = next.air ? new AirGrid(next.air.grid) : undefined;
     this.claims = next;
     if (windChanged) this.thermal.wakeParticles();
     let thermalChanged = this.syncTopology();
@@ -1456,7 +1479,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   get moving() {
-    if (this.thermal.moving) return true;
+    if (this.air?.active(this.claims.air!.fans) || this.thermal.moving)
+      return true;
     for (const entry of this.entries.values()) {
       if (entry.status === "unmeasured") continue;
       if (
@@ -1996,7 +2020,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const beforePowers = sources.length
       ? sources.map((s) => s.readPower())
       : undefined;
-    this.thermal.advanceParticles(elapsed, this.claims.wind);
+    if (this.air) {
+      this.air.drive(this.claims.air!.fans, elapsed);
+      for (const entry of this.entries.values()) {
+        if (entry.status === "unmeasured" || entry.matter.kind === "elastic")
+          continue;
+        for (const rigid of rigidPortions(entry.matter))
+          rigid.displace(this.air);
+      }
+      for (const shard of this.detachedShards) shard.piece.displace(this.air);
+    }
+    this.thermal.advanceParticles(elapsed, this.claims.wind, this.air);
+    this.air?.advance(elapsed);
     const contactTickets = this.solids.step(time, elapsed);
     for (const cost of work) this.driveWork += cost(elapsed);
     if (beforePowers) {
@@ -2743,6 +2778,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         elasticWork,
         driveWork,
         dampingLoss,
+        air: this.air?.sample(),
         ...this.thermal.takeParticles(),
         thermal: this.thermal.takeSummary(),
         simulatedSeconds: this.simulated / unitsPerSecond,
