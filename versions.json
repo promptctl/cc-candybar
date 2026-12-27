@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "f29933988d3ff334ddbab9abd70c59e32b82397e",
-      "timestamp": "2026-12-27T06:43:09.220Z",
-      "commits": [
-        {
-          "sha": "f29933988d3ff334ddbab9abd70c59e32b82397e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:41:03-07:00",
-          "message": "feat(motion): chain Shatter and Assemble at physical milestones (#1312)\n\n* feat(motion): hand off live drawings on solved fracture and thermal milestones\n\n* test(motion): exercise a live two-row switch and queued badge through the installed API\n\n* fix(motion): preserve interrupted stock, retiring constraints and immediate seat events\n\n* fix(motion): end retired loads and keep withdrawn flights independent of admission"
-        }
-      ]
-    },
-    {
       "version": "pr-1308",
       "ref": "refs/pull/1308/merge",
-      "sha": "63e018ef28e21cdb36260617b88433ff6eeec86f",
-      "timestamp": "2026-12-27T06:38:19.475Z",
+      "sha": "b2b547f5c0dd6fb748a98acf4a41f665f9dddd66",
+      "timestamp": "2026-12-27T06:44:58.151Z",
       "commits": [
         {
-          "sha": "63e018ef28e21cdb36260617b88433ff6eeec86f",
+          "sha": "b2b547f5c0dd6fb748a98acf4a41f665f9dddd66",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:35:50Z",
-          "message": "Merge be478a410137b2a083c431337aae56ec35d8689b into ba7cc50d306e8130054ed7006dfe252cfaa88040\n"
+          "timestamp": "2026-12-27T06:43:20Z",
+          "message": "Merge f0ee33e9aee81355ff0d71c79b3a68cca067c012 into f29933988d3ff334ddbab9abd70c59e32b82397e\n"
+        },
+        {
+          "sha": "f0ee33e9aee81355ff0d71c79b3a68cca067c012",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:43:17-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
         },
         {
           "sha": "be478a410137b2a083c431337aae56ec35d8689b",
@@ -112,6 +104,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f29933988d3ff334ddbab9abd70c59e32b82397e",
+      "timestamp": "2026-12-27T06:43:09.220Z",
+      "commits": [
+        {
+          "sha": "f29933988d3ff334ddbab9abd70c59e32b82397e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:41:03-07:00",
+          "message": "feat(motion): chain Shatter and Assemble at physical milestones (#1312)\n\n* feat(motion): hand off live drawings on solved fracture and thermal milestones\n\n* test(motion): exercise a live two-row switch and queued badge through the installed API\n\n* fix(motion): preserve interrupted stock, retiring constraints and immediate seat events\n\n* fix(motion): end retired loads and keep withdrawn flights independent of admission"
         }
       ]
     },
