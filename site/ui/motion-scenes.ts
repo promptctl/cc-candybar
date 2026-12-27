@@ -1534,11 +1534,13 @@ function createThermalScene(): SceneRuntime {
                   generation: 0,
                 },
                 {
+                  // [LAW:verifiable-goals] Strike in contact. Across a gap
+                  // Rapier can arrest the hammer with a predictive impulse,
+                  // which correctly transfers no contact heat.
                   key: "polished",
                   label: "Polished",
                   color: palette.mint,
                   columns: 10,
-                  offsetColumns: 1,
                   generation: 0,
                 },
               ],
@@ -1591,7 +1593,7 @@ function createThermalScene(): SceneRuntime {
                   impulse(1.6 * hammer.mass, 0),
                 ),
               );
-              note = "Launched the hammer toward the polished plate";
+              note = "Struck the polished plate";
               notify();
             } catch (error) {
               onError(error);
