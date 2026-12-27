@@ -1,3 +1,16 @@
+## [1.351.0](https://github.com/promptctl/cc-candybar/compare/v1.350.0...v1.351.0) (2026-12-27)
+
+### Features
+
+* **motion:** chain Shatter and Assemble at physical milestones ([#1312](https://github.com/promptctl/cc-candybar/issues/1312)) ([f299339](https://github.com/promptctl/cc-candybar/commit/f29933988d3ff334ddbab9abd70c59e32b82397e))
+* **motion:** resolve live glyphs on moving and cut material ([#1313](https://github.com/promptctl/cc-candybar/issues/1313)) ([6f6118a](https://github.com/promptctl/cc-candybar/commit/6f6118a9bb66e0038482894592e07cb682aeb5f2))
+* **motion:** restore a coupled splash across fresh runtimes ([#1309](https://github.com/promptctl/cc-candybar/issues/1309)) ([8e243f5](https://github.com/promptctl/cc-candybar/commit/8e243f5fcbffaa298f6ecff9bb7ee566c9520093))
+* **site:** tune and save seeded Shatter transitions ([#1311](https://github.com/promptctl/cc-candybar/issues/1311)) ([ba7cc50](https://github.com/promptctl/cc-candybar/commit/ba7cc50d306e8130054ed7006dfe252cfaa88040))
+
+### Bug Fixes
+
+* **motion:** leave gaps between RichJS controls clear of material ([#1310](https://github.com/promptctl/cc-candybar/issues/1310)) ([eb24acc](https://github.com/promptctl/cc-candybar/commit/eb24acc6c66af0f1da5e7887b118cfabda723bb9))
+
 ## [1.350.0](https://github.com/promptctl/cc-candybar/compare/v1.349.0...v1.350.0) (2026-12-27)
 
 ### Features
