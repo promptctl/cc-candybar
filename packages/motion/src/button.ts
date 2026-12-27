@@ -148,7 +148,7 @@ export function inscribeButton(
   // [LAW:one-source-of-truth] Measure each run on the complete label.
   // Glyphs can overhang their box, so the ink belongs to the glyph that
   // drew it, even at a boundary between two colors.
-  const spans: { left: number; color: ColorRange; text?: string }[] = [];
+  const spans: Array<{ left: number; color: ColorRange; text?: string }> = [];
   let lineColor: string | CanvasGradient = description.lineColor;
   if (ranges) {
     if (label.includes("\n") || ranges.at(-1)?.end !== label.length)
