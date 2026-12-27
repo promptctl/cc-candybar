@@ -538,6 +538,32 @@ The fitted drawing acts as a planar adhesive backing. Two damped springs align e
 
 Read `frame.exchanges` for the mass delivered from the named source once at admission. `frame.captureWork` reports net work in joules during approach, including damping and the support carrying the weight. It measures the change in kinetic and gravitational potential energy less work done by solid contacts. It can be negative when the drive brakes fast debris.
 
+## Switch drawings at a fracture milestone
+
+Install one transition on the world. Publish a different selection when the host commits the new drawing. Its first ready fit appears immediately. Starting with a null selection instead lets the first drawing assemble.
+
+```ts
+import { afterAssembly, assemble, chain, shatter, type World } from "@promptctl/motion";
+
+export function switchDrawings(world: World<string>) {
+  const exit = shatter({ front: "left-to-right", speed: 0.18 });
+  const enter = assemble({ supply: "new", offset: [-0.025, 0.055] });
+  const transition = world.use(chain(exit, "lastBreak", enter));
+  return {
+    retireWhenSeated() { world.commit(afterAssembly(exit)); },
+    dispose: transition,
+  };
+}
+```
+
+Each row starts at the left. Releasing material at the tip presses the next support. Speed scales crack propagation alone. A press on rigid stock applies opposing pressure (8,000 Pa by default). An elastic strip takes a local impulse through its material impedance. Insufficient pressure or fracture work can stop a row. Use `world.use(shatter())` alone for an exit with instant replacement as space clears, or `world.use(assemble())` for an entrance alone. A null destination runs just the exit.
+
+Choose `"firstOpening"` to supply the first clear cut, `"lastBreak"` for the final support starting to break, or `"cold"` for the departure’s last hot material to cool. Every cut still needs space at supply and at seating. Stock offsets are in metres. Use `material` to divide an incoming control into multiple cuts. Detached matter can cross the new drawing. The default press uses cooling stock and scene-only fragment contact. Explicit `thermal` and `solid` rules set the material response, so an insulated hot exit can keep a cold gate closed.
+
+Layout delivery owns a receiving key’s stock and offset. Remove keyed `gather` and `initial` rules before admitting that key through a transition. As with other stock, arriving cuts are rigid. A later press uses the configured thickness, modulus and fracture law when present.
+
+For a badge sequence, start from null, commit the badge and call `retireWhenSeated()`. Keep publishing live readings under its selection. The exit takes its imprint when seating finishes. Subscribe with `world.milestones.listen(event => …)` to observe `"retirement"`, openings, breaks and cooling once per world. Match `event.departure` from retirement to its `"cold"` occurrence before publishing the next pair of badges. The returned function ends the subscription. Each event carries `time` in physical seconds and also appears in the frame’s `milestones`. Changing selection supersedes pending delivery and queued exits. A seated portion can break again and withdrawn material keeps its motion. The newly assembled label answers its current action once all its cuts seat.
+
 ## Refit a strip and inspect it at a second scale
 
 Use `FlexStrip.fit` to wrap at a width or `FlexStrip.fitRows` to choose the rows. In `fitRows`, an empty row leaves vertical space. An entry with `spaceBefore: 3` opens a three-cell gap between the exposed caps, as in the [launch example](example/hosts.tsx). These gaps have no material or actions, so fragments remain visible as they pass through.

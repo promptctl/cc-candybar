@@ -1,10 +1,12 @@
 import { emission } from "./edit.js";
+import { events } from "./events.js";
 import { bind, type Fit } from "./admission.js";
 import {
   MotionError,
   failure,
   runAll,
   type Camera,
+  type Milestone,
   type Stop,
 } from "./contract.js";
 import { SharedDevice } from "./device.js";
@@ -37,6 +39,7 @@ export function motion<K extends string>(
   const device = requested;
   const { measure } = device;
   const { root, clock } = layout;
+  const milestones = events<Milestone>();
   const time = timeline(clock.performance);
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
@@ -203,6 +206,14 @@ export function motion<K extends string>(
       )
         present(view, completed);
     });
+    // [LAW:no-ambient-temporal-coupling] A listener may commit a new
+    // reading. The entire solved batch still belongs to the sample.
+    if (completed.frame.milestones.length)
+      runAll(
+        completed.frame.milestones.map((event) => () => {
+          if (session.state !== "disposed") milestones.emit(event);
+        }),
+      );
   }
 
   function active() {
@@ -422,6 +433,7 @@ export function motion<K extends string>(
   }
   return {
     ...changes.editor,
+    milestones,
     presentation: main.presentation,
     hit: main.hit,
     view: attach,

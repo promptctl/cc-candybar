@@ -1,0 +1,418 @@
+import {
+  MotionError,
+  type Observation,
+} from "../../packages/motion/src/contract";
+import { type Bounds } from "../../packages/motion/src/geometry";
+import { Dynamics } from "../../packages/motion/src/dynamics";
+import { unitsPerSecond } from "../../packages/motion/src/time";
+import {
+  assemble,
+  chain,
+  material,
+  shatter,
+  thermal,
+  pressOf,
+  drive,
+  free,
+  initial,
+  gather,
+  hold,
+  solid,
+} from "../../packages/motion/src/rules";
+import { point, impulse } from "../../packages/motion/src/values";
+import { ready } from "../../packages/motion/src/ready";
+import { box, fit, fixedSettings, rig } from "../helpers/motion";
+import { atTestEnd } from "../helpers/test-end";
+
+beforeAll(() => {
+  jest.useFakeTimers();
+  return ready();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+const replace = (layout: Record<string, Bounds>) => ({
+  ...fit(layout),
+  kind: "replace" as const,
+});
+const rows = {
+  b: box(116, 20, 92, 24),
+  d: box(0, 60, 180, 24),
+  e: box(180, 60, 148, 24),
+  a: box(0, 20, 116, 24),
+  c: box(208, 20, 120, 24),
+};
+const incoming = {
+  a: box(0, 20, 54, 24),
+  z: box(54, 20, 244, 24),
+  y: box(0, 60, 250, 24),
+};
+const stock = (o: Observation<string>) => o.exchanges.filter((x) => x.incoming);
+const when = (o: Observation<string>, kind: string) =>
+  o.milestones.find((m) => m.kind === kind)!.time;
+const starts = (o: Observation<string>, key: string) =>
+  o.fractures.find((f) => f.key === key)!.time;
+
+it("presses row heads together, then supplies the clear left face on the last strike in both histories", () => {
+  const w = rig<string>();
+  w.rules.use(chain(shatter({ speed: 0.18 }), "lastBreak", assemble()));
+  w.solver.fit(0, replace(rows));
+  expect(w.sample(0).pieces.map((p) => p.status)).toEqual(
+    Array(5).fill("fitted"),
+  );
+  w.solver.fit(0, replace(incoming));
+  const head = w.sample(30);
+  expect(new Set(head.fractures.map((f) => f.key))).toEqual(
+    new Set(["a", "d"]),
+  );
+  expect(starts(head, "a")).toBe(starts(head, "d"));
+  expect(stock(head)).toEqual([]);
+  const fork = w.solver.capture().open();
+  atTestEnd("the advancing front", () => fork.dispose());
+  for (const sample of [
+    w.sample(320),
+    fork.sample(320, "explicit").observation,
+  ]) {
+    const last = when(sample, "lastBreak");
+    expect(starts(sample, "b")).toBeLessThan(starts(sample, "c"));
+    expect(last).toBe(Math.max(starts(sample, "c"), starts(sample, "e")));
+    expect(when(sample, "firstOpening")).toBeLessThan(last);
+    const [left, ...rest] = stock(sample);
+    expect(left).toMatchObject({ key: "a", time: last });
+    expect(rest.map((e) => e.key).sort()).toEqual(["y", "z"]);
+    expect(rest.every((e) => e.time > last)).toBe(true);
+  }
+  const done = w.sample(1600);
+  expect(when(done, "cold")).toBeGreaterThan(0.32);
+  expect(done.pieces.map((p) => p.key)).toEqual(["a", "z", "y"]);
+  expect(done.pieces.every((p) => p.status === "fitted")).toBe(true);
+  expect(w.solver.active).toBe(false);
+  w.solver.fit(1600, fit({ ...incoming, a: box(0, 98, 90) }));
+  const refit = w.sample(2600);
+  expect(stock(refit)).toEqual([]);
+  expect(refit.pieces.find((p) => p.key === "a")).toMatchObject({
+    status: "fitted",
+  });
+  expect(refit.pieces.find((p) => p.key === "a")!.centre[1]).toBeCloseTo(
+    0.107,
+    4,
+  );
+});
+
+it("front speed changes tip passage while the first released chip and unobstructed delivery fly independently", () => {
+  function run(speed: number) {
+    const w = rig<string>();
+    w.rules.use(chain(shatter({ speed }), "firstOpening", assemble()));
+    w.solver.fit(0, replace({ a: rows.a, b: rows.b }));
+    w.solver.fit(0, replace({ clear: box(400, 80, 80) }));
+    const start = w.sample(0);
+    expect(stock(start)[0]?.time).toBe(when(start, "firstOpening"));
+    const released = start.pieces.find(
+      (p) => p.status === "detached" && p.key === "a",
+    )!;
+    const moving = w.sample(25);
+    const chip = moving.pieces.find(
+      (p) => p.key === "a" && p.mass === released.mass,
+    )!;
+    expect(chip.velocity[1] - released.velocity[1]).toBeCloseTo(
+      9.81 * 0.025,
+      4,
+    );
+    const later = w.sample(400);
+    return {
+      chip,
+      delivery: moving.pieces.find((p) => p.key === "clear"),
+      last: when(later, "lastBreak"),
+    };
+  }
+  const slow = run(0.08),
+    fast = run(0.26);
+  expect(slow.last).toBeGreaterThan(fast.last);
+  expect(slow.chip).toEqual(fast.chip);
+  expect(slow.delivery).toEqual(fast.delivery);
+});
+
+it("an insufficient strike cannot pass a tip, release a blocked same-key face or report a break", () => {
+  const w = rig<string>();
+  w.rules.use(chain(shatter({ pressure: 100 }), "firstOpening", assemble()));
+  w.solver.fit(0, replace({ left: rows.a, b: rows.b }));
+  w.solver.fit(0, replace({ b: box(130, 22, 50) }));
+  const wait = w.sample(1500);
+  expect(stock(wait)).toEqual([]);
+  expect(wait.milestones.map((m) => m.kind)).toEqual(["retirement"]);
+  expect(wait.fractures).toEqual([]);
+  expect(w.solver.active).toBe(false);
+  w.solver.fit(1500, fit({ b: box(300, 22, 50) }));
+  const free = w.sample(1500);
+  expect(stock(free)[0]?.time).toBe(when(free, "firstOpening"));
+  w.solver.fit(1540, fit({ b: box(120, 22, 50) }));
+  const blocked = w.sample(2100);
+  expect(blocked.pieces.some((p) => p.status === "fitted")).toBe(false);
+  w.solver.fit(2100, fit({ b: box(120, 60, 50) }));
+  expect(
+    w.sample(3000).pieces.filter((p) => p.status === "fitted"),
+  ).toHaveLength(1);
+});
+
+it("cold follows the owning heat including an empty support set, ignoring an older insulated exit", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(shatter(), "cold", assemble()),
+    thermal("old", { kelvin: 490, specificHeat: 10 }),
+    thermal("warm", { kelvin: 380, specificHeat: 1, convection: 30 }),
+  );
+  w.solver.fit(0, replace({ old: box(0, 0, 90) }));
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ warm: box(100, 0, 90) }));
+  const delivered = w.sample(50);
+  const flight = delivered.pieces.find((p) => p.key === "warm")!;
+  expect(flight.status).toBe("detached");
+  w.solver.fit(50, replace({ fresh: box(220, 0, 90) }));
+  const now = w.sample(50);
+  expect(now.pieces.find((p) => p.key === "warm")).toEqual(flight);
+  expect(when(now, "lastBreak")).toBe(when(now, "retirement"));
+  expect(stock(now)).toEqual([]);
+  const later = w.sample(1000);
+  expect(stock(later)[0]?.time).toBe(when(later, "cold"));
+  expect(later.milestones[0]?.departure).toBe(now.milestones[0]?.departure);
+  expect(
+    later.thermal.bodies.some((b) => b.key === "old" && b.kelvin > 480),
+  ).toBe(true);
+  expect(later.pieces.find((p) => p.key === "fresh")?.status).toBe("fitted");
+});
+
+it("withdraws a partial badge, cancelling pending supply and its queued exit without inventing mass", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(shatter({ speed: 0.045 }), "firstOpening", assemble()),
+    material("badge", { density: 1, cuts: [0.33, 0.66] }),
+  );
+  w.solver.fit(
+    0,
+    replace({ left: box(110, 20, 110, 24), right: box(220, 20, 110, 24) }),
+  );
+  w.solver.fit(0, replace({ badge: box(0, 20, 330, 24) }));
+  w.solver.afterAssembly(0, pressOf(shatter()));
+  const seated = w.sample(350);
+  const badge = seated.pieces.filter((p) => p.key === "badge");
+  expect(badge.map((p) => p.status)).toEqual(["fitted", "detached"]);
+  w.solver.fit(350, replace({ current: box(0, 70, 130) }));
+  const change = w.sample(350);
+  expect(change.pieces).toContainEqual(badge[1]);
+  const fracture = change.fractures.find((f) => f.key === "badge")!;
+  expect(fracture.before.mass).toBeCloseTo(badge[0]!.mass, 8);
+  expect(fracture.before.elasticEnergy).toBeGreaterThan(0);
+  expect(change.driveWork).toBeCloseTo(fracture.before.elasticEnergy, 7);
+  expect(stock(change).map((e) => e.key)).toEqual(["current"]);
+  const final = w.sample(2300);
+  expect(stock(final)).toEqual([]);
+  expect(final.milestones.some((e) => e.kind === "retirement")).toBe(false);
+  expect(final.pieces.map((p) => p.key)).toEqual(["current"]);
+});
+
+it("takes the live reading at actual retirement and keeps the same imprint on late splits", () => {
+  const w = rig<string>();
+  w.rules.use(assemble());
+  const reading = (n: number) => ({ ...box(0, 10, 160), reading: n });
+  const latest = reading(2944);
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ notice: reading(1204) }));
+  w.solver.afterAssembly(25, pressOf(shatter({ speed: 0.06 })));
+  w.solver.fit(90, fit({ notice: latest }));
+  const waiting = w.solver.sample(110, "explicit");
+  expect(waiting.materials[0]!.sheet).toBe(latest);
+  expect(waiting.observation.milestones).toEqual([]);
+  const retired = w.solver.sample(350, "explicit");
+  expect(when(retired.observation, "retirement")).toBeGreaterThan(0.11);
+  w.solver.fit(350, fit({ notice: reading(3379) }));
+  const chips = w.solver.sample(440, "explicit");
+  expect(chips.observation.fractures.length).toBeGreaterThan(0);
+  const visible = chips.materials.filter((m) => m.fragments.length);
+  expect(visible.length).toBeGreaterThan(0);
+  for (const m of visible) expect(m.sheet).toBe(latest);
+});
+
+it("imprints changing glyphs once when a restored display owes the seating step", () => {
+  const solver = new Dynamics<
+    string,
+    Bounds & { reading?: number; frozenAt?: number }
+  >(undefined, {
+    fit: (sheet) => sheet,
+    freeze: (sheet, instant) => ({ ...sheet, frozenAt: instant }),
+  });
+  atTestEnd("the changing badge", () => solver.dispose());
+  solver.configure(0, fixedSettings<string>([[assemble()]]));
+  const notice = (reading: number) => ({ ...box(0, 10, 160), reading });
+  solver.fit(0, { kind: "retired" });
+  solver.fit(0, replace({ notice: notice(2944) }));
+  solver.afterAssembly(0, pressOf(shatter({ speed: 0.06 })));
+  // Place a checkpoint just after retirement with the last display before it.
+  const forecast = solver.capture().open();
+  atTestEnd("the seating forecast", () => forecast.dispose());
+  const retirement = when(
+    forecast.sample(500, "explicit").observation,
+    "retirement",
+  );
+  solver.sample(retirement * 1000 - 20, "explicit");
+  const restored = solver.capture(retirement * 1000 + 5).open(1000);
+  atTestEnd("the restored badge", () => restored.dispose());
+  restored.reconcile(fit({ notice: notice(3379) }));
+  const { materials, observation } = restored.sample(1100, "explicit");
+  expect(when(observation, "retirement")).toBe(retirement);
+  expect(observation.fractures.length).toBeGreaterThan(1);
+  const imprints = new Set(
+    materials.filter((m) => m.fragments.length).map((m) => m.sheet),
+  );
+  expect(imprints.size).toBe(1);
+  expect([...imprints][0]).toMatchObject({
+    reading: 2944,
+    frozenAt: Math.round(retirement * unitsPerSecond),
+  });
+});
+
+it("keeps one-sided changes usable and rejects malformed authored choices before touching the world", () => {
+  expect(() => shatter({ speed: 0 })).toThrow(MotionError);
+  expect(() => chain(shatter(), "late" as "cold", assemble())).toThrow(
+    MotionError,
+  );
+  const w = rig<string>();
+  const stop = w.rules.use(assemble());
+  w.solver.fit(0, replace({ a: rows.a }));
+  w.solver.fit(0, replace({ b: rows.b }));
+  expect(w.sample(0).pieces.map((p) => p.status)).toEqual(["detached"]);
+  w.sample(1200);
+  stop();
+  w.rules.use(shatter());
+  w.solver.fit(1200, replace({ c: rows.c }));
+  const leaving = w.sample(1200);
+  expect(leaving.pieces.find((p) => p.key === "c")?.status).toBe("fitted");
+  expect(leaving.fractures[0]?.key).toBe("b");
+  w.solver.fit(1220, { kind: "retired" });
+  expect(w.sample(1220).pieces.length).toBeGreaterThan(0);
+  expect(w.sample(2600).pieces).toEqual([]);
+  expect(w.solver.active).toBe(false);
+});
+
+it("withdraws standalone stock and keeps its heat out of the next cold gate", () => {
+  const w = rig<string>();
+  const remove = w.rules.use(assemble());
+  w.rules.use(thermal("hot", { kelvin: 540, specificHeat: 10 }));
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ hot: rows.a }));
+  const inFlight = w.sample(50).pieces[0]!;
+  w.solver.fit(50, replace({ b: rows.b }));
+  const next = w.sample(50);
+  expect(next.pieces).toContainEqual(inFlight);
+  expect(next.thermal.bodies[0]!.kelvin).toBe(540);
+  w.sample(800);
+  remove();
+  w.rules.use(chain(shatter(), "cold", assemble()));
+  w.solver.fit(800, replace({ c: rows.c }));
+  const last = w.sample(1900);
+  expect(stock(last)[0]?.time).toBe(when(last, "cold"));
+  expect(last.pieces.some((p) => p.key === "hot")).toBe(true);
+  expect(last.pieces.find((p) => p.key === "c")?.status).toBe("fitted");
+});
+
+it("allows ordinary driven admissions while a withdrawn flight coasts", () => {
+  const w = rig<string>();
+  const remove = w.rules.use(assemble());
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ badge: rows.a }));
+  const badge = w.sample(50).pieces[0]!;
+  remove();
+  w.rules.use(free("load"), initial("load", { offset: [0.06, 0] }));
+  w.solver.fit(50, replace({ load: box(0, 0, 40) }));
+  const arrival = w.sample(50);
+  expect(arrival.pieces).toContainEqual(badge);
+  const load = arrival.pieces.find((p) => p.key === "load")!;
+  expect(load.centre[0]).toBeCloseTo(0.08, 6);
+  expect(
+    w.sample(100).pieces.find((p) => p.key === "load")!.centre[1],
+  ).toBeGreaterThan(load.centre[1]);
+});
+
+it("keeps a seat reserved across surface removal and a reused key", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(
+      shatter({ pressure: 100 }),
+      "firstOpening",
+      assemble({ offset: [0, 0] }),
+    ),
+  );
+  const remove = w.rules.use(solid("a", { friction: 0.3, restitution: 0.1 }));
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ a: rows.a }));
+  expect(w.sample(0).pieces[0]?.status).toBe("fitted");
+  remove();
+  w.solver.fit(0, replace({ a: rows.a }));
+  const waiting = w.sample(120);
+  expect(stock(waiting)).toEqual([]);
+  expect(waiting.pieces.map((p) => p.status)).toEqual(["retiring"]);
+});
+
+it("finishes a moving pin's trip after its key leaves the live drawing", () => {
+  const w = rig<string>();
+  w.rules.use(hold("a", { speed: 1 }), shatter({ pressure: 100 }));
+  w.fit({ a: box(0, 0, 40) });
+  w.fit({ a: box(100, 0, 40) });
+  w.solver.fit(50, { kind: "retired" });
+  const end = w.sample(500);
+  expect(end.pieces[0]!.centre[0]).toBeCloseTo(0.12, 5);
+  expect(end.pieces[0]!.velocity).toEqual([0, 0]);
+  expect(w.solver.active).toBe(false);
+});
+
+it("retires at the refit that lets the final waiting cut lock immediately", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(
+      shatter({ pressure: 100 }),
+      "firstOpening",
+      assemble({ offset: [0, 0] }),
+    ),
+    solid("badge", { friction: 0.2, restitution: 0 }),
+  );
+  w.fit({ wall: rows.a });
+  w.solver.fit(0, replace({ badge: rows.a }));
+  w.sample(0);
+  expect(() => w.rules.use(gather("badge", { supply: "recover" }))).toThrow(
+    /owns the supply/,
+  );
+  w.solver.afterAssembly(0, pressOf(shatter()));
+  w.solver.fit(0, fit({ badge: rows.c }));
+  const released = w.sample(0);
+  expect(when(released, "retirement")).toBe(when(released, "firstOpening"));
+  expect(released.fractures[0]?.key).toBe("badge");
+  expect(released.pieces.some((p) => p.status === "fitted")).toBe(false);
+});
+
+it("withdraws the drive from an ongoing fracture and exports the remnants at arrest", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(shatter(), "cold", assemble()),
+    drive("bar", { x: 0.08, y: 0 }),
+    material("bar", {
+      density: 2,
+      cuts: [],
+      elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
+      fracture: { strength: 25000, toughness: 780 },
+    }),
+  );
+  w.fit({ bar: box(10, 20, 140, 24) });
+  w.solver.kick(0, "bar", point(0.5, 0.5), impulse(0, 0.045));
+  expect(w.sample(0).fractures.length).toBeGreaterThan(0);
+  w.solver.fit(0, replace({ new: rows.a }));
+  const stopped = w.sample(100);
+  expect(stopped.pieces.some((p) => p.status === "retiring")).toBe(false);
+  const momentum = stopped.pieces.reduce(
+    (sum, p) => sum + p.mass * p.velocity[0],
+    0,
+  );
+  expect(momentum).toBeCloseTo(0, 6);
+  const done = w.sample(2600);
+  expect(stock(done)[0]?.time).toBe(when(done, "cold"));
+  expect(done.pieces.map((p) => p.key)).toEqual(["new"]);
+});

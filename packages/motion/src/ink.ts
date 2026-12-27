@@ -108,9 +108,7 @@ export interface Sheet extends Bounds {
   readonly lettering?: Lettering;
 }
 
-export type Image<K> = MaterialSample<K, Sheet> & {
-  readonly unresolved?: true;
-};
+export type Image<K> = MaterialSample<K, Sheet>;
 
 export interface Lettering {
   readonly run: Ink;
@@ -222,7 +220,7 @@ export function presentInk<K>(materials: Array<Image<K>>, now: number) {
     const sampled = impression(material.sheet, now);
     if (!sampled || sampled.state === "resolved") continue;
     running ||= sampled.state === "running";
-    materials[i] = { ...material, sheet: sampled.sheet, unresolved: true };
+    materials[i] = { ...material, sheet: sampled.sheet, legible: false };
   }
   return running;
 }

@@ -29,6 +29,14 @@ import {
   force,
   lampSchema,
   gathering,
+  press,
+  stock,
+  trigger,
+  type Press,
+  type Stock,
+  type Trigger,
+  type ShatterOptions,
+  type AssembleOptions,
   pin,
   placement,
   populationSchema,
@@ -169,6 +177,7 @@ export function isPopulation(value: unknown): value is Population {
 type Choice<K> =
   | { kind: "lamp"; key: K; lamp: Lamp }
   | { kind: "elevation"; key: K; metres: number }
+  | { kind: "transition"; change: Transition }
   | { kind: "gather"; key: K; supply: MaterialSupply }
   | { kind: "material"; key: K; settings: MaterialProperties }
   | { kind: "solid"; key: K; settings: ContactSurface }
@@ -209,6 +218,55 @@ function rule<K>(
   evaluate: (read: ReadSetting) => Choice<K>,
 ): Rule<K> {
   return { [definition]: { keys, evaluate } };
+}
+
+export type Transition =
+  | { readonly exit: Press; readonly enter?: undefined }
+  | { readonly exit?: undefined; readonly enter: Stock }
+  | { readonly exit: Press; readonly gate: Trigger; readonly enter: Stock };
+
+const departing = Symbol("shatter");
+const arriving = Symbol("assemble");
+export interface Shatter extends Rule<never> {
+  readonly [departing]: Press;
+}
+export interface Assemble extends Rule<never> {
+  readonly [arriving]: Stock;
+}
+
+function transition(change: Transition) {
+  return rule<never>([], () => ({ kind: "transition", change }));
+}
+
+/** Press each fitted row from left to right on a selection change. */
+export function shatter(options: ShatterOptions = {}): Shatter {
+  const exit = admit(press, options, "Shatter");
+  return { ...transition({ exit }), [departing]: exit };
+}
+
+export function pressOf(exit: Shatter) {
+  if (!exit?.[departing]) throw new MotionError("Expected shatter()");
+  return exit[departing];
+}
+
+/** Supply newly admitted cuts, in metres relative to their destinations. */
+export function assemble(options: AssembleOptions = {}): Assemble {
+  const { from, offset } = admit(stock, options, "Assemble");
+  const enter = Object.freeze({ from, offset });
+  return { ...transition({ enter }), [arriving]: enter };
+}
+
+export function chain(
+  exit: Shatter,
+  gate: Trigger,
+  enter: Assemble,
+): Rule<never> {
+  if (!enter?.[arriving]) throw new MotionError("Expected assemble()");
+  return transition({
+    exit: pressOf(exit),
+    gate: admit(trigger, gate, "Chain"),
+    enter: enter[arriving],
+  });
 }
 
 function connectPoints<K extends string>(
@@ -602,6 +660,7 @@ export interface Claims<K> {
   readonly lamps: ReadonlyMap<K, readonly Lamp[]>;
   readonly elevations: ReadonlyMap<K, number>;
   readonly gatherings: ReadonlyMap<K, MaterialSupply>;
+  readonly transition?: Transition | undefined;
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
   readonly solids: ReadonlyMap<K, ContactSurface>;
@@ -658,6 +717,7 @@ export function resolve<K>(
   const lamps = new Map<K, Lamp[]>();
   const elevations = new Map<K, number>();
   const gatherings = new Map<K, MaterialSupply>();
+  let change: Transition | undefined;
   const drives = new Map<K, Drive>();
   const solids = new Map<K, ContactSurface>();
   let observeTouches = false;
@@ -690,6 +750,11 @@ export function resolve<K>(
               `Duplicate elevation on ${choice.key}`,
             );
           elevations.set(choice.key, choice.metres);
+          break;
+        case "transition":
+          if (change)
+            throw new RuleConflict("layout", "Duplicate layout transition");
+          change = choice.change;
           break;
         case "gather":
           if (gatherings.has(choice.key))
@@ -848,6 +913,7 @@ export function resolve<K>(
     lamps,
     elevations,
     gatherings,
+    transition: change,
     offsets,
     drives,
     solids,

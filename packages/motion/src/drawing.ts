@@ -68,7 +68,7 @@ class Layer<K> {
   private readonly partIds: number[] = [];
   private readonly pieceIds: number[] = [];
   private readonly fitted: boolean[] = [];
-  private resolved = true;
+  private legible = true;
   private readonly sources: number[] = [];
   private readonly faces: Triangle[] = [];
   private mapped: readonly Cut[] = [];
@@ -156,12 +156,12 @@ class Layer<K> {
   }
 
   update(
-    { sheet, fragments, elevation, unresolved }: Image<K>,
+    { sheet, fragments, elevation, legible = true }: Image<K>,
     inView: readonly number[],
     depth: number,
   ) {
     this.inscribe(sheet.ink);
-    this.resolved = !unresolved;
+    this.legible = legible;
     const z = Math.fround(elevation * pixelsPerMetre);
     this.mesh.castShadow = z > 0;
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
@@ -324,7 +324,7 @@ class Layer<K> {
       piece: this.pieces[i]!,
       partId: this.partIds[i]!,
       pieceId: this.pieceIds[i]!,
-      interactive: this.resolved && this.fitted[i]!,
+      interactive: this.legible && this.fitted[i]!,
       face: this.sources[i]!,
       uv: onFace(this.faces[i]!, [u, v]),
     };

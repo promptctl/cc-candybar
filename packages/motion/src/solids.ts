@@ -33,7 +33,9 @@ import type { ContactSurface } from "./values.js";
 // Rapier stores group membership in the upper half and the accepted groups
 // in the lower half. Scene-only debris belongs to group 1 and excludes it.
 const debrisGroups = 0x0001fffe;
-type FragmentRole = "loose" | { readonly backing: number };
+type FragmentRole =
+  | "loose"
+  | { readonly backing: number; readonly admission: symbol };
 export type ExposedSurface = ContactSurface & {
   readonly fragment?: FragmentRole;
 };
@@ -131,7 +133,7 @@ function tryPolygon(pts: Float32Array): ConvexPolygon | undefined {
       const bx = Math.fround(pts[2 * next]! - pts[2 * i]!);
       const by = Math.fround(pts[2 * next + 1]! - pts[2 * i + 1]!);
       const turn = Math.fround(Math.fround(ax * by) - Math.fround(ay * bx));
-      if (!(turn > 0)) return undefined;
+      if (!(turn > 0) || collinear(ax, ay, bx, by)) return undefined;
     }
   }
   return new ConvexPolygon(pts, true);
@@ -141,6 +143,53 @@ function polygon(pts: Float32Array): ConvexPolygon {
   const poly = tryPolygon(pts);
   if (!poly) throw new MotionError("Cannot resolve a material face");
   return poly;
+}
+
+// Parry ConvexPolygon::from_convex_polyline removes a corner when
+// adjacent normals agree to sqrt(f32::EPSILON). On a triangle that loses
+// the entire shape. Match the float32 edge normalization and dot product
+// in Parry, including rounding at the threshold. Rotation preserves the dot.
+const f32 = Math.fround;
+const parallel = f32(1 - f32(Math.sqrt(2 ** -23)));
+function inverseLength(x: number, y: number) {
+  const squared = f32(f32(x * x) + f32(y * y));
+  return f32(1 / f32(Math.sqrt(squared)));
+}
+function collinear(ax: number, ay: number, bx: number, by: number) {
+  if (ax * bx + ay * by <= 0) return false;
+  const a = inverseLength(ax, ay);
+  const b = inverseLength(bx, by);
+  const x = f32(f32(ax * a) * f32(bx * b));
+  const y = f32(f32(ay * a) * f32(by * b));
+  return f32(x + y) > parallel;
+}
+
+function appendFace(shapes: ConvexPolygon[], pts: Float32Array) {
+  for (let i = 0; i < 6; i += 2) {
+    const j = (i + 2) % 6,
+      k = (i + 4) % 6;
+    const ax = pts[i]!,
+      ay = pts[i + 1]!,
+      bx = pts[j]!,
+      by = pts[j + 1]!,
+      cx = pts[k]!,
+      cy = pts[k + 1]!;
+    if (!collinear(f32(bx - ax), f32(by - ay), f32(cx - bx), f32(cy - by)))
+      continue;
+    // The altitude from the obtuse vertex divides the same face into
+    // two right triangles. Keep polygon mass properties for both.
+    const dx = cx - ax,
+      dy = cy - ay;
+    const u = ((bx - ax) * dx + (by - ay) * dy) / (dx * dx + dy * dy);
+    const x = ax + u * dx,
+      y = ay + u * dy;
+    shapes.push(
+      polygon(new Float32Array([ax, ay, bx, by, x, y])),
+      polygon(new Float32Array([x, y, bx, by, cx, cy])),
+    );
+    return;
+  }
+  shapes.push(polygon(pts));
 }
 
 // Each clipped cell can contribute several triangle fans. Only triangles
@@ -226,7 +275,7 @@ export function footprint(
       );
       i++;
     } else {
-      shapes.push(polygon(pointsOf(face)));
+      appendFace(shapes, pointsOf(face));
     }
   }
   if (shapes.length === 1) return new ColliderDesc(shapes[0]!);
@@ -287,12 +336,26 @@ function filled(soft: SoftBody, xy: Float32Array): Shape {
   return a === start && turns === 1 ? new ConvexPolygon(xy, false) : mesh();
 }
 
-interface Touch<K> {
-  a: Site<K>;
-  b: Site<K>;
+type Geometry = {
+  readonly partId: number;
+  readonly skin: number;
+  readonly collider: Collider;
+} & (
+  | { readonly kind: "rigid" }
+  | { readonly kind: "soft"; readonly soft: SoftBody }
+);
+type Face<K> = Geometry & {
+  readonly key: K | null;
+  readonly fragment: FragmentRole | undefined;
+};
+
+interface ContactPair<T> {
+  a: T;
+  b: T;
   separation: number;
   contact: ShapeContact;
 }
+type Touch<K> = ContactPair<Site<K>>;
 
 function sleeping(site: Site<unknown>) {
   return site.kind === "soft"
@@ -300,7 +363,7 @@ function sleeping(site: Site<unknown>) {
     : site.body.isDynamic() && site.body.isSleeping();
 }
 
-function bounds(sites: ReadonlyArray<Site<unknown>>) {
+function bounds(sites: readonly Geometry[]) {
   const boxes = new Float32Array(4 * sites.length);
   for (const [i, site] of sites.entries()) {
     const { mins, maxs } =
@@ -332,7 +395,7 @@ class FilledQueries {
     return shape;
   }
 
-  contact<K>(solver: World, a: Site<K>, b: SoftBody, margin: number) {
+  contact(solver: World, a: Geometry, b: SoftBody, margin: number) {
     const { origin, rotation } = this;
     const shape = this.shape(b);
     const hit =
@@ -515,12 +578,12 @@ export class Solids<K> {
   // [LAW:single-enforcer] Loose matter can collide but reserves no layout
   // space. Query the intended footprint, including against other seats
   // accepted in this same solve, in stable admission order.
-  clearSeats<T extends { collider: Collider; backing: Collider }>(
+  clearSeats<T extends { key: K; admission: symbol; backing: Collider }>(
     candidates: T[],
   ): T[] {
     // A lock can have a residual rotation even at rest. Reserve the exact
     // backing: a pair of coincident cuboids can report zero depth otherwise.
-    const sites: Array<Site<K>> = [];
+    const sites: Array<Face<K>> = [];
     for (const site of this.sites.values()) {
       if (site.fragment === "loose") continue;
       sites.push(
@@ -533,12 +596,12 @@ export class Solids<K> {
       );
     }
     const occupied = sites.length;
-    for (const { collider, backing } of candidates) {
-      const piece = this.sites.get(collider.handle)!;
+    for (const { key, admission, backing } of candidates) {
       sites.push({
-        ...piece,
+        key,
+        partId: -1 - sites.length,
         kind: "rigid",
-        fragment: { backing: backing.handle },
+        fragment: { backing: backing.handle, admission },
         collider: backing,
         skin: 0,
       });
@@ -555,7 +618,13 @@ export class Solids<K> {
           // [LAW:one-source-of-truth] Seats of one support partition its
           // sheet by construction. Native compound contacts can report
           // penetration along shared internal edges of those exact cuts.
-          if (other.fragment && other.key === seat.key) continue;
+          if (
+            other.fragment &&
+            other.fragment !== "loose" &&
+            other.key === seat.key &&
+            other.fragment.admission === candidates[i]!.admission
+          )
+            continue;
           const gap = touch(seat, other)?.separation;
           if (gap !== undefined && gap < -touchResolution) return false;
         }
@@ -572,11 +641,11 @@ export class Solids<K> {
 
   // The world's broad phase describes the last step. Index current geometry,
   // including filled sheets and edits made before a step.
-  private query<T>(
-    sites: ReadonlyArray<Site<K>>,
+  private query<T, G extends Geometry>(
+    sites: readonly G[],
     visit: (
       index: Bvh,
-      touch: (first: Site<K>, second: Site<K>) => Touch<K> | undefined,
+      touch: (first: G, second: G) => ContactPair<G> | undefined,
     ) => T,
   ): T {
     this.solver.propagateModifiedBodyPositionsToColliders();
