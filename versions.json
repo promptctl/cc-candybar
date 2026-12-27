@@ -4,15 +4,22 @@
     {
       "version": "pr-1315",
       "ref": "refs/pull/1315/merge",
-      "sha": "58fb96825e2225210b8b27194a50ee3d321f67e8",
-      "timestamp": "2026-12-27T07:44:41.489Z",
+      "sha": "33542cef9a58d7af4e21dc4b4a8da95ac43006df",
+      "timestamp": "2026-12-27T07:46:42.715Z",
       "commits": [
         {
-          "sha": "58fb96825e2225210b8b27194a50ee3d321f67e8",
+          "sha": "33542cef9a58d7af4e21dc4b4a8da95ac43006df",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:42:34Z",
-          "message": "Merge 484fcdea45dff03df741396581938cefa05e6c95 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+          "timestamp": "2026-12-27T00:43:36-07:00",
+          "message": "Merge 01a27fcc3632170b886efd6d553af768f26d8ec9 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+        },
+        {
+          "sha": "01a27fcc3632170b886efd6d553af768f26d8ec9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:43:26-07:00",
+          "message": "test(motion): avoid shadowing the debris rule in the grip release case\n"
         },
         {
           "sha": "484fcdea45dff03df741396581938cefa05e6c95",
