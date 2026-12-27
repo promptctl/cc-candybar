@@ -2,7 +2,7 @@
 
 Give a fitted RichJS control a physical response to a changing target. The application still owns its label, action, focus and layout. A device can serve several mounts. Each mount sleeps between changes and advances on its host clock.
 
-From the Candybar checkout, run `pnpm --dir packages/motion pack --pack-destination /tmp`. In a separate browser project install that archive and `@promptctl/rich-js@^0.37.0`. Bundle as browser ESM. Device creation needs WebGL 2 and WebAssembly.
+From the Candybar checkout, run `pnpm --dir packages/motion pack --pack-destination /tmp`. In a separate browser project, install that archive and a version of `@promptctl/rich-js` in the range listed under [Motion’s peer dependencies](package.json). Bundle as browser ESM. Device creation needs WebGL 2 and WebAssembly.
 
 ## Rehearse a release
 
