@@ -1,3 +1,9 @@
+## [1.348.0](https://github.com/promptctl/cc-candybar/compare/v1.347.0...v1.348.0) (2026-12-27)
+
+### Features
+
+* **motion:** accelerate fracture and let the playground compare fragment collisions ([804d044](https://github.com/promptctl/cc-candybar/commit/804d0448f129dbd073d9b92ae1ef41cd2c06d664)), closes [#1300](https://github.com/promptctl/cc-candybar/issues/1300)
+
 ## [1.347.0](https://github.com/promptctl/cc-candybar/compare/v1.346.1...v1.347.0) (2026-12-26)
 
 ### Features
