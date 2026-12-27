@@ -19,14 +19,12 @@ import { createRoot } from "react-dom/client";
 
 const commands = ["launch", "checks", "gate"] as const;
 export type Command = (typeof commands)[number];
-export type Key = Command | "space";
 export type Label = "Launch" | "Undo" | "Redo";
 type Activate = (key: Command) => void;
 const colors = {
   launch: "#63e5c3",
   checks: "#bea6ff",
   gate: "#ffb37b",
-  space: "#19192b",
 };
 const initial = {
   labels: { launch: "Launch", checks: "Checks", gate: "Gate" },
@@ -41,7 +39,7 @@ function panel(
   activate: Activate,
   clock?: Clock,
 ) {
-  const layout = elements<Key>(root, clock);
+  const layout = elements<Command>(root, clock);
   const app = createRoot(row);
   const generation = {
     launch: signal(0),
@@ -92,7 +90,7 @@ function strip(
   activate: Activate,
   clock?: Clock,
 ) {
-  const commits = signal<RichCommit<Key>>({ state: "pending" });
+  const commits = signal<RichCommit<Command>>({ state: "pending" });
   const layout = rich(root, commits, clock);
   function button(key: Command) {
     const node = row.appendChild(document.createElement("button"));
@@ -116,37 +114,25 @@ function strip(
     height = root.clientHeight;
     const cell = Math.min(10, Math.max(1, width / 34));
     const line = Math.round(cell * 2.6);
-    const keys: Key[] = state.tight
-      ? [...commands]
-      : ["launch", "checks", "space", "gate"];
-    const fitted = FlexStrip.fit(
-      keys.map((key) => {
-        const focused =
-          key !== "space" && buttons[key].matches(":focus-visible");
-        const style = `bold ${colors.space} on ${focused ? "#ffffff" : colors[key]}`;
-        const label = key === "space" ? "   " : state.labels[key];
-        const text = new RichText(label, { style, end: "" });
-        return {
-          key,
-          content: key === "space" ? text : text.align("center", 8),
-        };
-      }),
-      {
-        separator: SEPARATOR_STYLES.powerline,
-        maxWidth: 34,
-        colorSystem: ColorDepth.TRUECOLOR,
-      },
-    );
-    const columns = fitted.lines[0]!.at(-1)!.end;
-    // [LAW:one-source-of-truth] The fitted spans position the native controls
-    // too. Keep the blank background behind Checks as it travels through it.
-    const space = fitted.spansByKey.get("space");
-    const spansByKey = space
-      ? new Map([["space", space] as const, ...fitted.spansByKey])
-      : fitted.spansByKey;
+    const controls = commands.map((key) => {
+      const focused = buttons[key].matches(":focus-visible");
+      const style = `bold #19192b on ${focused ? "#ffffff" : colors[key]}`;
+      const text = new RichText(state.labels[key], { style, end: "" });
+      return {
+        key,
+        content: text.align("center", 8),
+        spaceBefore: key === "gate" && !state.tight ? 3 : 0,
+      };
+    });
+    const fit = FlexStrip.fitRows([controls], {
+      separator: SEPARATOR_STYLES.powerline,
+      colorSystem: ColorDepth.TRUECOLOR,
+    });
+    // [LAW:one-source-of-truth] The fitted spans position the native controls too.
+    const columns = fit.lines[0]!.at(-1)!.end;
     const x = (width - columns * cell) / 2;
     for (const key of commands) {
-      const { start, end } = spansByKey.get(key)![0]!;
+      const { start, end } = fit.spansByKey.get(key)![0]!;
       const style = buttons[key].style;
       style.left = `${x + start * cell}px`;
       style.width = `${(end - start) * cell}px`;
@@ -157,19 +143,16 @@ function strip(
       state: "ready",
       revision: ++revision,
       selection: "release",
-      fit: { ...fitted, spansByKey },
+      fit,
       geometry: { cellPx: [cell, line], originPx: [x, (height - line) / 2] },
-      action: (key) =>
-        key === "space"
-          ? null
-          : {
-              generation: generation[key],
-              activate() {
-                const node = buttons[key];
-                node.click();
-                node.focus({ preventScroll: true });
-              },
-            },
+      action: (key) => ({
+        generation: generation[key],
+        activate() {
+          const node = buttons[key];
+          node.click();
+          node.focus({ preventScroll: true });
+        },
+      }),
     });
   }
   const resize = new ResizeObserver(() => {
@@ -199,7 +182,7 @@ export function mountHost(
   kind: "strip" | "panel",
   root: HTMLElement,
   device: Device,
-  setup: (s: Setup<Key>) => void,
+  setup: (s: Setup<Command>) => void,
   activate: Activate,
   clock?: Clock,
 ) {

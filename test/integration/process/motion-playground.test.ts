@@ -1,3 +1,4 @@
+import { driveBenches } from "../../helpers/motion-benches";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -25,5 +26,19 @@ describeChrome("Published motion playground", () => {
       webgl: true,
     });
     expect(landed).toBe("verified playground benches");
+  }, 60_000);
+
+  test("empty rows leave falling chips visible at both floor heights", async () => {
+    const site = testDir("ccb-motion-spacing-");
+    buildSite([site]);
+    await driveBenches(site, "motion-spacing");
+    expect(
+      await runChrome(site, {
+        html: () => readFileSync(path.join(site, "motion.html"), "utf8"),
+        query: "#scene=fracture",
+        size: { width: 1210, height: 850 },
+        webgl: true,
+      }),
+    ).toBe("verified fracture spacing");
   }, 60_000);
 });

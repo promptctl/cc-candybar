@@ -2,7 +2,7 @@ import { displayClock } from "./scheduler.js";
 import {
   ColorSpec,
   type TerminalColors,
-  Segment,
+  type Segment,
   cellLen,
   graphemes,
   type FlexStripFit,
@@ -196,7 +196,6 @@ function sheet<K extends string>(
   key: K,
   patches: Patch[],
   host: Fitted<K>,
-  rows: Segment[][],
 ): Placement {
   const {
     fit,
@@ -280,9 +279,6 @@ function sheet<K extends string>(
     const cells = new Map<number, Region>();
     actions.set(row, cells);
     for (let col = start; col < end; col++) {
-      const owner = fit.partAt(Segment.anchorAt(rows, col, row));
-      if (owner?.kind !== "body" || owner.key !== key)
-        throw new MotionError("A body lost its fitted anchor");
       const binding = action(key, row, col);
       if (!binding) continue;
       const next = binding.generation;
@@ -330,13 +326,12 @@ function prepare<K extends string>(doc: Document, host: Fitted<K>) {
     !originPx.every(Number.isFinite)
   )
     throw new MotionError("Invalid cell size or origin");
-  const rows = fit.lines.map((line) => line.map((run) => run.segment));
   const placements = new Map<K, Member<Placement>>();
   for (const [key, patches] of partition(fit))
     placements.set(
       key,
       patches.length
-        ? { status: "fitted", sheet: sheet(doc, key, patches, host, rows) }
+        ? { status: "fitted", sheet: sheet(doc, key, patches, host) }
         : { status: "clipped" },
     );
   return placements;
