@@ -4,15 +4,22 @@
     {
       "version": "pr-1300",
       "ref": "refs/pull/1300/merge",
-      "sha": "0496d5addf68d08dae837ea538d826bd0e1ba6c4",
-      "timestamp": "2026-12-27T02:23:18.135Z",
+      "sha": "bbf07c6279f25580026d96b2ad952b980d8d0c67",
+      "timestamp": "2026-12-27T02:32:00.616Z",
       "commits": [
         {
-          "sha": "0496d5addf68d08dae837ea538d826bd0e1ba6c4",
+          "sha": "bbf07c6279f25580026d96b2ad952b980d8d0c67",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:21:06-07:00",
-          "message": "Merge ce899c259fa63ffb81c2dec947dffd437874b7a9 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+          "timestamp": "2026-12-27T02:30:11Z",
+          "message": "Merge 9c3e80ff5528968faa3268fac8af63347a75bbd7 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+        },
+        {
+          "sha": "9c3e80ff5528968faa3268fac8af63347a75bbd7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:29:59-07:00",
+          "message": "fix(motion): keep the original fracture law and cancel orphaned frame input\n\nUse the original core radius and wave speed limit. Reject input without a live layout and drop callbacks that lost their selection. Retire the preset strikes once their target ruptures and test rapid clicks and fit rejection.\n"
         },
         {
           "sha": "ce899c259fa63ffb81c2dec947dffd437874b7a9",
