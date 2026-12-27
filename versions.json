@@ -4,15 +4,22 @@
     {
       "version": "pr-1318",
       "ref": "refs/pull/1318/merge",
-      "sha": "d5ba679a7d634e2fb2e503d1676ebfedb3337679",
-      "timestamp": "2026-12-27T12:54:59.888Z",
+      "sha": "59fe5bde413f53a836047399de8cdf3eee08b488",
+      "timestamp": "2026-12-27T12:59:18.760Z",
       "commits": [
         {
-          "sha": "d5ba679a7d634e2fb2e503d1676ebfedb3337679",
+          "sha": "59fe5bde413f53a836047399de8cdf3eee08b488",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:52:24-07:00",
-          "message": "Merge b11d146f5aa30945e6e9dd2841f2ddf42d6b13d3 into a750383b92b14c35baf198b6688586b1e86f65a0\n"
+          "timestamp": "2026-12-27T12:57:14Z",
+          "message": "Merge e7b5183ccfeae4d03a5dbfd0d7397799f4308c7b into a750383b92b14c35baf198b6688586b1e86f65a0\n"
+        },
+        {
+          "sha": "e7b5183ccfeae4d03a5dbfd0d7397799f4308c7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:56:22-07:00",
+          "message": "test(site): check each renderer’s options in the live demo\n"
         },
         {
           "sha": "b11d146f5aa30945e6e9dd2841f2ddf42d6b13d3",
