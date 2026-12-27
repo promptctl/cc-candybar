@@ -3,6 +3,7 @@ import type { ParticleWorld } from "./particles.js";
 import { Swarm, Drag, balance, type SavedParticle } from "./particles.js";
 import type { Wind } from "./values.js";
 import type { ContactLossTicket } from "./contacts.js";
+import type { Radiation } from "./geometry.js";
 import {
   MotionError,
   type Piece,
@@ -997,6 +998,18 @@ export class Thermal<K> {
           seconds,
         );
     }
+  }
+
+  // [LAW:one-source-of-truth] A camera can revisit this sample after a
+  // later edit. Copy the radiating state, never the mutable node or ledger.
+  radiation(partId: number): Radiation | undefined {
+    const node = this.bodyByPart.get(partId);
+    if (!node?.settings.emissivity) return;
+    return {
+      kelvin: node.kelvin,
+      emissivity: node.settings.emissivity,
+      area: node.area,
+    };
   }
 
   takeSummary(): ThermalSummary<K> {

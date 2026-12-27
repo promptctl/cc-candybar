@@ -12,7 +12,7 @@ import {
   OrthographicCamera,
   Raycaster,
   Scene,
-  ShaderMaterial,
+  type ShaderMaterial,
   Triangle as ThreeTriangle,
   Vector2,
   Vector3,
@@ -20,12 +20,15 @@ import {
   type WebGLRenderer,
 } from "three";
 import {
+  covers,
   onFace,
   type Cut,
+  type Lamp,
   type MaterialPoint,
   type MaterialSample,
 } from "./geometry.js";
 import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
+import { inscription, Lighting } from "./lighting.js";
 import type { Vec, ParticleBatch } from "./contract.js";
 
 export type Image<K> = MaterialSample<K, Sheet>;
@@ -35,28 +38,6 @@ function textureFor(ink: HTMLCanvasElement) {
   texture.generateMipmaps = false;
   texture.minFilter = LinearFilter;
   return texture;
-}
-
-// Both canvases use sRGB. Keep one inscription per moving control, even
-// when the texture crosses a hinge or a physical cut through a glyph.
-function inscription(ink: { value: CanvasTexture }) {
-  return new ShaderMaterial({
-    uniforms: { ink },
-    vertexShader: `
-      attribute vec2 origin;
-      attribute vec2 along;
-      attribute vec2 across;
-      varying vec2 at;
-      void main() {
-        vec2 point = origin + uv.x * along + uv.y * across;
-        at = vec2(point.x,1.0-point.y);
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      uniform sampler2D ink;
-      varying vec2 at;
-      void main() { gl_FragColor=texture2D(ink,at); }`,
-  });
 }
 
 function pair(count: number) {
@@ -80,6 +61,7 @@ class Layer<K> {
   private capacity: number;
   private readonly material: ShaderMaterial;
   private readonly ink: { value: CanvasTexture };
+  private emission: InstancedBufferAttribute;
   private origin: InstancedBufferAttribute;
   private along: InstancedBufferAttribute;
   private across: InstancedBufferAttribute;
@@ -96,11 +78,13 @@ class Layer<K> {
     readonly key: K,
     canvas: HTMLCanvasElement,
     count: number,
+    private readonly lighting: Lighting,
   ) {
     this.capacity = Math.max(1, count);
     this.ink = { value: textureFor(canvas) };
-    this.material = inscription(this.ink);
+    this.material = inscription(this.ink, lighting);
     const built = this.allocateMesh(this.capacity);
+    this.emission = built.emission;
     this.origin = built.origin;
     this.along = built.along;
     this.across = built.across;
@@ -119,6 +103,11 @@ class Layer<K> {
       new Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2),
     );
     geometry.setIndex([0, 1, 2]);
+    const emission = new InstancedBufferAttribute(
+      new Float32Array(4 * capacity),
+      4,
+    );
+    geometry.setAttribute("emission", emission);
     const origin = pair(capacity);
     const along = pair(capacity);
     const across = pair(capacity);
@@ -128,7 +117,8 @@ class Layer<K> {
     const mesh = new InstancedMesh(geometry, this.material, capacity);
     // Drawing culls individual pieces before packing their instances.
     mesh.frustumCulled = false;
-    return { mesh, origin, along, across };
+    mesh.receiveShadow = true;
+    return { mesh, origin, along, across, emission };
   }
 
   // [LAW:locality-or-seam] Grow instance buffer capacity across progressive
@@ -141,6 +131,7 @@ class Layer<K> {
     this.mesh.geometry.dispose();
     const built = this.allocateMesh(nextCapacity);
     this.capacity = nextCapacity;
+    this.emission = built.emission;
     this.origin = built.origin;
     this.along = built.along;
     this.across = built.across;
@@ -165,16 +156,20 @@ class Layer<K> {
   }
 
   update(
-    { sheet, fragments }: Image<K>,
+    { sheet, fragments, elevation }: Image<K>,
     inView: readonly number[],
     depth: number,
   ) {
     this.inscribe(sheet.ink);
+    const z = Math.fround(elevation * pixelsPerMetre);
+    this.mesh.castShadow = z > 0;
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
     const remap =
       inView.length !== this.mapped.length ||
       inView.some((n, index) => fragments[n]!.cut !== this.mapped[index]);
     const matrices = this.mesh.instanceMatrix.array;
+    let moved = remap,
+      relit = remap;
     let i = 0;
     for (const n of inView) {
       const {
@@ -185,8 +180,9 @@ class Layer<K> {
         pieceId,
         surface,
       } = fragments[n]!;
-      const z = depth + n;
+      const order = depth + n;
       const [x, y] = pose.centre;
+      const glow = this.lighting.local.emit(fragments[n]!, z, order);
       const interactive = pose.status === "fitted";
       // Elastic vertices already carry the world pose. Reflect physical Y
       // in both the rigid rotation and the face basis.
@@ -206,13 +202,35 @@ class Layer<K> {
         // [LAW:one-source-of-truth] Three initializes each instance to identity.
         // Write just the two edge columns and origin that hit() also reads.
         const offset = i * 16;
-        matrices[offset] = cos * bx - sin * by;
-        matrices[offset + 1] = sin * bx + cos * by;
-        matrices[offset + 4] = cos * cx - sin * cy;
-        matrices[offset + 5] = sin * cx + cos * cy;
-        matrices[offset + 12] = cos * ax - sin * ay + tx;
-        matrices[offset + 13] = sin * ax + cos * ay + ty;
+        // Lamp-only edits change uniforms. Avoid uploading unchanged
+        // geometry or appearance by comparing the actual GPU precision.
+        const ux = Math.fround(cos * bx - sin * by),
+          uy = Math.fround(sin * bx + cos * by);
+        const vx = Math.fround(cos * cx - sin * cy),
+          vy = Math.fround(sin * cx + cos * cy);
+        const ox = Math.fround(cos * ax - sin * ay + tx),
+          oy = Math.fround(sin * ax + cos * ay + ty);
+        moved ||=
+          matrices[offset] !== ux ||
+          matrices[offset + 1] !== uy ||
+          matrices[offset + 4] !== vx ||
+          matrices[offset + 5] !== vy ||
+          matrices[offset + 12] !== ox ||
+          matrices[offset + 13] !== oy ||
+          matrices[offset + 14] !== z;
+        matrices[offset] = ux;
+        matrices[offset + 1] = uy;
+        matrices[offset + 4] = vx;
+        matrices[offset + 5] = vy;
+        matrices[offset + 12] = ox;
+        matrices[offset + 13] = oy;
         matrices[offset + 14] = z;
+        relit ||=
+          this.emission.getW(i) !== order ||
+          this.emission.getX(i) !== Math.fround(glow.r) ||
+          this.emission.getY(i) !== Math.fround(glow.g) ||
+          this.emission.getZ(i) !== Math.fround(glow.b);
+        this.emission.setXYZW(i, glow.r, glow.g, glow.b, order);
         this.partIds[i] = partId;
         this.pieceIds[i] = pieceId;
         this.interactives[i] = interactive;
@@ -238,7 +256,8 @@ class Layer<K> {
         upload(this.across, i);
       }
     }
-    if (i > 0) upload(this.mesh.instanceMatrix, i);
+    if (i && moved) upload(this.mesh.instanceMatrix, i);
+    if (i && relit) upload(this.emission, i);
   }
 
   private readonly vA = new Vector3();
@@ -247,23 +266,46 @@ class Layer<K> {
   private readonly hitPoint = new Vector3();
   private readonly bary = new Vector3();
 
+  // [LAW:one-source-of-truth] The lamp rides the accepted material face,
+  // including its elastic deformation. At a shared cut the front face wins.
+  mount(lamp: Lamp, index: number) {
+    const { vA, vB, vC, hitPoint, bary } = this;
+    const m = this.mesh.instanceMatrix.array;
+    hitPoint.set(lamp.at[0], lamp.at[1], 0);
+    for (let i = this.mesh.count - 1; i >= 0; --i) {
+      // Incoming material shares the fitted layer before it seats.
+      if (!this.interactives[i]) continue;
+      const [a, b, c] = this.faces[i]!;
+      // Undo the draw winding. The sheet decides edge ownership before
+      // Three interpolates the selected face, just as it does for picking.
+      if (!covers(a, c, b, lamp.at)) continue;
+      vA.set(...a, 0);
+      vB.set(...b, 0);
+      vC.set(...c, 0);
+      if (!ThreeTriangle.getBarycoord(hitPoint, vA, vB, vC, bary)) continue;
+      const o = i * 16;
+      this.lighting.mount(
+        index,
+        lamp,
+        m[o + 12]! + bary.y * m[o]! + bary.z * m[o + 4]!,
+        m[o + 13]! + bary.y * m[o + 1]! + bary.z * m[o + 5]!,
+        m[o + 14]!,
+      );
+      return true;
+    }
+    return false;
+  }
+
   hit(ray: Ray, minZ: number, maxZ: number) {
     const { vA, vB, vC, hitPoint, bary } = this;
     const m = this.mesh.instanceMatrix.array;
     let best: { z: number; face: number; u: number; v: number } | null = null;
     for (let i = 0; i < this.mesh.count; i++) {
       const o = i * 16;
-      vA.set(m[o + 12]!, m[o + 13]!, m[o + 14]!);
-      vB.set(
-        m[o + 12]! + m[o]!,
-        m[o + 13]! + m[o + 1]!,
-        m[o + 14]! + m[o + 2]!,
-      );
-      vC.set(
-        m[o + 12]! + m[o + 4]!,
-        m[o + 13]! + m[o + 5]!,
-        m[o + 14]! + m[o + 6]!,
-      );
+      const z = this.emission.getW(i);
+      vA.set(m[o + 12]!, m[o + 13]!, z);
+      vB.set(m[o + 12]! + m[o]!, m[o + 13]! + m[o + 1]!, z);
+      vC.set(m[o + 12]! + m[o + 4]!, m[o + 13]! + m[o + 5]!, z);
       if (!ray.intersectTriangle(vA, vB, vC, true, hitPoint)) continue;
       if (hitPoint.z <= minZ || hitPoint.z > maxZ) continue;
       if (!ThreeTriangle.getBarycoord(hitPoint, vA, vB, vC, bary)) continue;
@@ -298,6 +340,7 @@ class Layer<K> {
 
 export class Drawing<K> {
   private readonly scene = new Scene();
+  private readonly lighting = new Lighting(this.scene);
   private readonly camera = new OrthographicCamera();
   private readonly layers = new Map<unknown, Layer<K>>();
   private readonly ray = new Raycaster();
@@ -363,17 +406,31 @@ export class Drawing<K> {
     materials: ReadonlyArray<Image<K>>,
     width: number,
     height: number,
+    zoom: number,
     particles: readonly ParticleBatch[],
   ) {
     this.drawGrains(particles);
     const visible = new Set<unknown>(materials.map((m) => m.id ?? m.key));
     for (const layer of this.layers.values())
       if (!visible.has(layer.id)) this.remove(layer);
+    const { lighting } = this;
+    lighting.local.begin(
+      width,
+      height,
+      zoom,
+      renderer.capabilities.maxTextureSize,
+    );
+    let lampCount = 0;
     let depth = 0;
     const right = width / pixelsPerMetre;
     const bottom = height / pixelsPerMetre;
     const inView: number[] = [];
-    for (const material of materials) {
+    // Equal-height sheets retain the solver's order, including detached
+    // layers beneath their live successors.
+    const ordered = materials.some((m) => m.elevation)
+      ? [...materials].sort((a, b) => a.elevation - b.elevation)
+      : materials;
+    for (const material of ordered) {
       const { key, sheet, fragments } = material;
       const id: unknown = material.id ?? key;
       // [LAW:one-source-of-truth] Cull only in this camera. Its GPU draw
@@ -382,11 +439,14 @@ export class Drawing<K> {
       let count = 0;
       for (let n = 0; n < fragments.length; n++) {
         const fragment = fragments[n]!;
-        if (!fragment.surface) {
+        if (!fragment.surface && !material.elevation && !material.lamps) {
           const [x, y] = fragment.pose.centre;
           const r = fragment.radius;
-          if (x + r < 0 || y + r < 0 || x - r > right || y - r > bottom)
+          if (x + r < 0 || y + r < 0 || x - r > right || y - r > bottom) {
+            // Its light may still reach a receiver inside this camera.
+            if (fragment.radiation) lighting.local.emit(fragment, 0, depth + n);
             continue;
+          }
         }
         inView.push(n);
         count += fragment.cut.triangles.length;
@@ -398,14 +458,18 @@ export class Drawing<K> {
       let layer = this.layers.get(id);
       if (!layer) {
         if (!count) continue;
-        layer = new Layer<K>(id, key, sheet.ink, count);
+        layer = new Layer<K>(id, key, sheet.ink, count, lighting);
         this.layers.set(id, layer);
         this.scene.add(layer.mesh);
       } else {
         layer.ensureCapacity(count, this.scene);
       }
       layer.update(material, inView, base);
+      if (material.lamps)
+        for (const lamp of material.lamps)
+          if (layer.mount(lamp, lampCount)) lampCount++;
     }
+    lighting.finish(lampCount, this.layers.values());
     this.camera.position.z = depth + 1;
     this.camera.far = depth + 2;
     this.camera.left = this.camera.top = 0;
@@ -434,5 +498,6 @@ export class Drawing<K> {
   dispose() {
     this.dropGrains();
     for (const layer of this.layers.values()) this.remove(layer);
+    this.lighting.dispose();
   }
 }

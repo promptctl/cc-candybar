@@ -281,7 +281,7 @@ export class Surface<K> {
       throw new MotionError("The requested surface exceeds the device limits");
     this.device.viewport(w, h);
     const extent: Vec = [area.width / zoom, area.height / zoom];
-    this.drawing.render(renderer, materials, ...extent, particles);
+    this.drawing.render(renderer, materials, ...extent, zoom, particles);
     const loss = this.device.loss;
     if (loss) throw loss;
     return { w, h, fit, extent };

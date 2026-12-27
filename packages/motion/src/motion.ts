@@ -154,7 +154,12 @@ export function motion<K extends string>(
           });
         }
       }
-      if (session.state === "active" && !dynamics.suspended) sampleFrame();
+      if (session.state === "active" && !dynamics.suspended) {
+        // [LAW:single-enforcer] This sample already includes any redraw
+        // requested by these commands. Keep newly queued frame input.
+        if (!inputs.size) loop.cancel();
+        sampleFrame();
+      }
     });
   }
 
