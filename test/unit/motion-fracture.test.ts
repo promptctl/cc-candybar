@@ -12,7 +12,7 @@ import {
   type Bounds,
   type Triangle,
 } from "../../packages/motion/src/geometry";
-import { ready } from "../../packages/motion/src/ready";
+import { rapier, ready } from "../../packages/motion/src/ready";
 import {
   RuleConflict,
   drive,
@@ -22,6 +22,7 @@ import {
   hold,
   material,
   solid,
+  spring,
   thermal,
   weld,
 } from "../../packages/motion/src/rules";
@@ -566,6 +567,85 @@ describe("P09 fracture material laws and progressive rupture", () => {
     const eAfterViewportExit = totalSystemEnergy(farObs, cumulativeDamage);
     // Zero work introduced when debris crosses viewport coordinates (within Rapier's semi-implicit Euler gravity step discretization):
     expect(eAfterViewportExit).toBeCloseTo(eBeforeViewportExit, 2);
+  });
+
+  it("a spring and a grip keep their loaded native joints through a split", () => {
+    const w = rig<"wall" | "arm">();
+    const create = jest.spyOn(rapier.World.prototype, "createImpulseJoint");
+    atTestEnd("joint observer", () => create.mockRestore());
+    w.rules.use(
+      hold("wall"),
+      free("arm"),
+      grab("arm"),
+      material("arm", {
+        density: 2,
+        cuts: [],
+        elastic: brittleSheet,
+        fracture: { strength: 25_000, toughness: 320 },
+      }),
+      spring(anchor("wall"), anchor("arm", 0.1), {
+        stiffness: 2,
+        damping: 0.05,
+        length: 0.015,
+      }),
+    );
+    w.fit({ wall: box(0, 20, 16, 24), arm: box(16, 20, 140, 24) });
+    const [partId] = partIds(w.solver, "arm");
+    const grip = w.solver.pick({
+      key: "arm",
+      partId: partId!,
+      uv: [0.1, 0.5],
+    })!;
+    grip.move(0, [0.03, 0.06]);
+    const tick = 1000 / 120;
+    w.sample(tick);
+    const loaded = create.mock.results
+      .map(({ value }) => value)
+      .filter((joint) => joint instanceof rapier.SpringImpulseJoint);
+    expect(loaded).toHaveLength(2);
+    const impulses = loaded.map((joint) => joint.motor()!.impulse);
+    expect(impulses.every((j) => j !== 0)).toBe(true);
+    w.solver.kick(tick, "arm", point(0.88, 0.5), impulse(0, 0.052));
+    expect(w.sample(tick).fractures.length).toBeGreaterThan(0);
+    // Retiring the old proxy destroys its joints. Only a native rebind
+    // preserves each solver impulse at the instant of the transfer.
+    for (const [i, joint] of loaded.entries()) {
+      expect(joint.isValid()).toBe(true);
+      expect(joint.motor()!.impulse).toBe(impulses[i]);
+    }
+    const restored = w.solver.capture(tick).open(1000);
+    atTestEnd("the restored arm", () => restored.dispose());
+    expect(restored.sample(1020, "explicit").observation).toEqual(
+      w.sample(tick + 20),
+    );
+  });
+
+  it("a rigid weld follows the advancing crack until its end breaks away", () => {
+    const w = rig<"wall" | "arm">();
+    const create = jest.spyOn(rapier.World.prototype, "createImpulseJoint");
+    atTestEnd("weld observer", () => create.mockRestore());
+    w.rules.use(
+      hold("wall"),
+      free("arm"),
+      material("arm", {
+        density: 2,
+        cuts: [],
+        elastic: brittleSheet,
+        fracture: { strength: 25_000, toughness: 0.6 },
+      }),
+      weld(anchor("wall"), anchor("arm", 0)),
+    );
+    w.fit({ wall: box(0, 20, 16, 24), arm: box(16, 20, 140, 24) });
+    w.solver.kick(0, "arm", point(0.88, 0.5), impulse(0, 0.048));
+    // The strip's particle clamp becomes a rigid weld on the first split.
+    const joint = create.mock.results[0]!.value;
+    expect(joint).toBeInstanceOf(rapier.FixedImpulseJoint);
+    const initial = [joint.body1().handle, joint.body2().handle];
+    w.sample(1000 / 120);
+    expect(joint.isValid()).toBe(true);
+    expect([joint.body1().handle, joint.body2().handle]).not.toEqual(initial);
+    w.sample(80);
+    expect(joint.isValid()).toBe(false);
   });
 
   it("AC 5 & crack arrest lifecycle: preserves frozen retiring ink across refits/removals, keeps welded remnants anchored, and releases unanchored remnants to detached", () => {

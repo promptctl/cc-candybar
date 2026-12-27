@@ -199,7 +199,6 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   mass: number;
   area!: number;
   inertia!: number;
-  private localCentre!: Vector;
   private pivotPxValue: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
@@ -305,7 +304,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     // on admission, replacement or a mass edit, never with the world pose.
     this.area = this.collider.volume();
     this.inertia = body.principalInertia();
-    this.localCentre = body.localCom();
+    const localCentre = body.localCom();
     for (const value of [body.mass(), this.inertia])
       if (!(value > 0 && Number.isFinite(value)))
         throw new MotionError("Cannot represent the fitted mass and inertia");
@@ -315,8 +314,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     let minY = Infinity,
       maxY = -Infinity;
     this.pivotPxValue = [
-      ((a + b) * w) / 2 + this.localCentre.x * pixelsPerMetre,
-      h / 2 + this.localCentre.y * pixelsPerMetre,
+      ((a + b) * w) / 2 + localCentre.x * pixelsPerMetre,
+      h / 2 + localCentre.y * pixelsPerMetre,
     ];
     this.radius = 0;
     for (const face of shape.triangles)
@@ -341,12 +340,12 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   private moveCentre({ x, y }: { x: number; y: number }) {
-    const { body, localCentre: local } = this;
-    const angle = body.rotation(),
-      c = Math.cos(angle),
-      s = Math.sin(angle);
-    body.setTranslation(
-      { x: x - c * local.x + s * local.y, y: y - s * local.x - c * local.y },
+    // Rapier updates the world centre on rotation and mass changes. Translate
+    // the origin by the same displacement, including for asymmetric pieces.
+    const origin = this.body.translation();
+    const centre = this.body.worldCom();
+    this.body.setTranslation(
+      { x: origin.x + (x - centre.x), y: origin.y + (y - centre.y) },
       false,
     );
   }
@@ -400,6 +399,16 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   get velocity(): Vec {
     const v = this.body.linvel();
     return [v.x, v.y];
+  }
+
+  get kineticEnergy() {
+    return this.body.kineticEnergy();
+  }
+
+  worldPoint(point: Vec): Vec {
+    const [x, y] = coordinates(point, this.sizePx, this.shape.interval);
+    const world = this.body.worldPoint({ x, y });
+    return [world.x, world.y];
   }
 
   velocityAtPoint([x, y]: Vec): Vec {
@@ -676,16 +685,13 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   impulse(uv: Vec, [jx, jy]: Impulse) {
-    const [px, py] = pointPx(uv, this.sizePx);
-    const dx = (px - this.pivotPxValue[0]) / pixelsPerMetre,
-      dy = (py - this.pivotPxValue[1]) / pixelsPerMetre;
-    const { body } = this;
-    const { x, y } = body.worldCom(),
-      c = Math.cos(body.rotation()),
-      s = Math.sin(body.rotation());
+    const {
+      body,
+      local: [x, y],
+    } = this.frame(uv);
     body.applyImpulseAtPoint(
       { x: jx, y: jy },
-      { x: x + dx * c - dy * s, y: y + dx * s + dy * c },
+      body.worldPoint({ x, y }),
       false,
     );
     this.wake();
@@ -1057,8 +1063,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:single-enforcer] Settle live joints/clamps, unheld remnant detachment,
   // newly overlapped solid sleepers, and thermal portions in one canonical order.
-  private syncTopology(): boolean {
+  private syncTopology(replaced: readonly Portion[] = []): boolean {
+    // Rapier removes a body's joints when it retires. Bind surviving ends
+    // to their new bodies while both generations still exist.
     this.joints.sync(this.claims.connections, (a) => this.endpoint(a));
+    for (const parent of replaced) parent.retire();
     this.releaseUnanchoredRemnants();
     this.solids.wakeOverlaps();
     return this.thermal.sync(this.claims, this.thermalPortions());
@@ -1294,18 +1303,21 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (diff.surfaceChange && next.observeTouches) touchesChanged = true;
     }
 
-    const preJoints = this.joints.plan(
+    const jointsChanged = this.joints.wouldChange(
+      this.claims.connections,
       next.connections,
       (a) => this.endpoint(a),
-      true,
     );
     const thermalInputChanged = !sameThermalClaims(this.claims, next);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
-    const physical =
-      hasEntryChanges ||
-      this.joints.wouldChange(preJoints) ||
-      thermalInputChanged;
-    if (physical && !released) this.change(now);
+    const physical = hasEntryChanges || jointsChanged || thermalInputChanged;
+    // Retain declarative changes (including points awaiting their first
+    // fit). Without a physics edit or release, preflight is already final.
+    if (!physical && !released) {
+      this.claims = next;
+      return touchesChanged;
+    }
+    if (!released) this.change(now);
 
     const retunedFractureKeys: K[] = [];
     for (const [key, entry] of this.liveEntriesAt(
@@ -1354,14 +1366,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
     this.claims = next;
     let thermalChanged = this.syncTopology();
-    let rupturedOnRetune = false;
+    const replaced: Elastic[] = [];
     for (const key of retunedFractureKeys) {
-      if (this.tryInitiateRupture(key, this.simulated / unitsPerSecond))
-        rupturedOnRetune = true;
+      const parent = this.tryInitiateRupture(
+        key,
+        this.simulated / unitsPerSecond,
+      );
+      if (parent) replaced.push(parent);
     }
-    if (rupturedOnRetune) {
-      thermalChanged = this.syncTopology() || thermalChanged;
-    }
+    if (replaced.length)
+      thermalChanged = this.syncTopology(replaced) || thermalChanged;
     const progressed =
       this.simulated !== wasSimulated || this.active !== wasActive;
     return (
@@ -1369,9 +1383,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       driveChanged ||
       touchesChanged ||
       thermalChanged ||
-      rupturedOnRetune ||
+      replaced.length > 0 ||
       progressed ||
-      (physical && this.active)
+      this.active
     );
   }
 
@@ -1559,7 +1573,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private dampingSources() {
-    const jointSources = this.joints.dampingSources((a) => this.endpoint(a));
+    const jointSources = this.joints.dampingSources;
     if (!this.solver.softBodies.len()) return jointSources;
     const sources: Array<{
       readonly kind: "deformation" | "damping";
@@ -1770,16 +1784,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     strike?: StrikeStimulus,
     contactTickets: readonly ContactLossTicket[] = [],
     partReplacements?: Map<number, readonly number[]>,
-  ): boolean {
+  ): Elastic | undefined {
     const entry = this.entries.get(key);
     if (
       (entry?.status !== "fitted" && entry?.status !== "clipped") ||
       entry.matter.kind !== "elastic"
     )
-      return false;
+      return;
     const { strip } = entry.matter;
     const { elastic, fracture } = entry.properties;
-    if (!elastic || !fracture) return false;
+    if (!elastic || !fracture) return;
 
     const ruptureSheet = strip.admittedSheet;
     const candidate = evaluateInitiation(
@@ -1790,7 +1804,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       strike,
       contactTickets,
     );
-    if (!candidate) return false;
+    if (!candidate) return;
 
     const result = this.commitSplit(
       key,
@@ -1804,7 +1818,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       candidate.tickets,
       partReplacements,
     );
-    if (!result) return false;
+    if (!result) return;
 
     const fractured: FracturedMatter = {
       kind: "fractured",
@@ -1817,7 +1831,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     };
     entry.matter = fractured;
     entry.grips.reconcile(result.remnants.map((r) => r.rigid));
-    strip.retire();
     this.releaseShards(
       key,
       entry,
@@ -1826,15 +1839,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       result.detached,
     );
     this.refreshRemnantDrive(key, fractured);
-    return true;
+    return strip;
   }
 
   private advanceFractures(
     timeSeconds: number,
     contactTickets: readonly ContactLossTicket[],
     partReplacements: Map<number, readonly number[]>,
-  ): boolean {
-    let topologyChanged = false;
+  ) {
+    const replaced: Portion[] = [];
+    let arrested = false;
 
     // Index only material that can still break. A contact between two
     // breakable parts references one budget from both adjacency lists.
@@ -1867,7 +1881,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         fractured.remnants = fractured.remnants.map((r) =>
           this.arrestRemnant(r),
         );
-        topologyChanged = true;
+        arrested = true;
         continue;
       }
 
@@ -1876,8 +1890,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         fractured.frontSpeed * Math.max(0, timeSeconds - fractured.startTime);
       const nextRemnants: Remnant[] = [];
       const newlyDetached: Rigid[] = [];
-      const retiredParents: Rigid[] = [];
-      let anySplit = false;
+      const before = replaced.length;
 
       for (const rem of fractured.remnants) {
         if (
@@ -1901,20 +1914,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         );
         if (!res) {
           nextRemnants.push(this.arrestRemnant(rem));
-          topologyChanged = true;
+          arrested = true;
           continue;
         }
-        anySplit = true;
-        topologyChanged = true;
-        retiredParents.push(rem.rigid);
+        replaced.push(rem.rigid);
         newlyDetached.push(...res.detached);
         nextRemnants.push(...res.remnants);
       }
 
       fractured.remnants = nextRemnants;
-      if (anySplit) {
+      if (replaced.length !== before) {
         entry.grips.reconcile(nextRemnants.map((r) => r.rigid));
-        for (const old of retiredParents) old.retire();
         this.releaseShards(
           key,
           entry,
@@ -1926,27 +1936,22 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
     }
 
-    if (topologyChanged)
-      this.joints.sync(this.claims.connections, (a) => this.endpoint(a));
-    if (this.releaseUnanchoredRemnants()) topologyChanged = true;
-
     for (const [key, entry] of this.entries) {
       if (entry.status !== "fitted" && entry.status !== "clipped") continue;
       if (entry.matter.kind !== "elastic") continue;
-      if (
-        this.tryInitiateRupture(
-          key,
-          timeSeconds,
-          undefined,
-          incident.get(entry.matter.strip.partId),
-          partReplacements,
-        )
-      )
-        topologyChanged = true;
+      const parent = this.tryInitiateRupture(
+        key,
+        timeSeconds,
+        undefined,
+        incident.get(entry.matter.strip.partId),
+        partReplacements,
+      );
+      if (parent) replaced.push(parent);
     }
 
-    if (topologyChanged) this.syncTopology();
-    return topologyChanged;
+    // Grip and rule removals release their remnants at the edit boundary.
+    // Only a split or arrest can change a remnant's support during a step.
+    if (arrested || replaced.length) this.syncTopology(replaced);
   }
 
   private integrate(start: number, interval: number) {
@@ -1963,7 +1968,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       if (drive.kind === "drive") {
         if (entry.matter.kind === "elastic") {
-          const sample = entry.matter.strip.drive(drive);
+          const sample = entry.matter.strip.drive();
           if (sample) work.push(sample);
         } else {
           const rigids = rigidPortions(entry.matter);
@@ -2627,14 +2632,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.change(now);
     const refreshed = this.hit(key, uv);
     refreshed.impulse(uv, impulse);
-    if (
-      this.tryInitiateRupture(key, this.simulated / unitsPerSecond, {
-        uv,
-        impulse,
-      })
-    ) {
-      this.syncTopology();
-    }
+    const parent = this.tryInitiateRupture(
+      key,
+      this.simulated / unitsPerSecond,
+      { uv, impulse },
+    );
+    if (parent) this.syncTopology([parent]);
   }
 
   sample(now: number, mode: Advance = "display") {

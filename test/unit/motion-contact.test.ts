@@ -1,4 +1,5 @@
 import type { Contact } from "../../packages/motion/src/contract";
+import { contactStress } from "../../packages/motion/src/contacts";
 import {
   detachedSurface,
   footprint,
@@ -1403,6 +1404,26 @@ test("a receding sheet reversed by a continuous drive loads the stop in the same
   expect(contacts[0]!.time).toBe(0);
   expect(contacts[0]!.separation).toBeCloseTo(gap, 6);
   expect(pieces[0]!.centre[0]).toBeLessThanOrEqual(0.024 + gap + 1e-4);
+});
+
+test("a predicted contact carries pressure once its witnesses reach the floor", () => {
+  const world = mounted(
+    { load: box(24), floor: box(0, 18.1, 96) },
+    { friction: 0, restitution: 0 },
+    free("load"),
+  );
+  world.push(0, ["load"], makeImpulse(0, mass * 0.02));
+  const first = world.sample(1000 / 120, "explicit").observation;
+  const area = 0.048 * 0.001;
+  expect(first.contacts[0]!.separation).toBeCloseTo(0.0001, 7);
+  expect(contactStress(first.contacts, area)).toBeUndefined();
+
+  const load = first.pieces.find((p) => p.key === "load")!;
+  const gap = 0.0181 - (load.centre[1] + 0.009);
+  expect(gap).toBeLessThan(0);
+  const second = world.sample(2000 / 120, "explicit").observation;
+  expect(second.contacts[0]!.separation).toBeCloseTo(gap, 7);
+  expect(contactStress(second.contacts, area)!.pressure).toBeGreaterThan(0);
 });
 
 test("a tilted sheet accelerating from rest under follow torque loads the stop in the first solve", () => {
