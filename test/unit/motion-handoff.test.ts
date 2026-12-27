@@ -13,6 +13,7 @@ import {
   thermal,
   pressOf,
   drive,
+  debris,
   free,
   initial,
   gather,
@@ -83,13 +84,17 @@ it("presses row heads together, then supplies the clear left face on the last st
     expect(rest.map((e) => e.key).sort()).toEqual(["y", "z"]);
     expect(rest.every((e) => e.time > last)).toBe(true);
   }
-  const done = w.sample(1600);
-  expect(when(done, "cold")).toBeGreaterThan(0.32);
+  const cooled = w.sample(1600);
+  expect(when(cooled, "cold")).toBeGreaterThan(0.32);
+  expect(
+    cooled.pieces.filter((p) => p.status === "fitted").map((p) => p.key),
+  ).toEqual(["a", "z", "y"]);
+  const done = w.sample(2400);
   expect(done.pieces.map((p) => p.key)).toEqual(["a", "z", "y"]);
   expect(done.pieces.every((p) => p.status === "fitted")).toBe(true);
   expect(w.solver.active).toBe(false);
-  w.solver.fit(1600, fit({ ...incoming, a: box(0, 98, 90) }));
-  const refit = w.sample(2600);
+  w.solver.fit(2400, fit({ ...incoming, a: box(0, 98, 90) }));
+  const refit = w.sample(3400);
   expect(stock(refit)).toEqual([]);
   expect(refit.pieces.find((p) => p.key === "a")).toMatchObject({
     status: "fitted",
@@ -159,6 +164,7 @@ it("cold follows the owning heat including an empty support set, ignoring an old
   const w = rig<string>();
   w.rules.use(
     chain(shatter(), "cold", assemble()),
+    debris({ bottom: 30 }),
     thermal("old", { kelvin: 490, specificHeat: 10 }),
     thermal("warm", { kelvin: 380, specificHeat: 1, convection: 30 }),
   );
@@ -176,6 +182,8 @@ it("cold follows the owning heat including an empty support set, ignoring an old
   const later = w.sample(1000);
   expect(stock(later)[0]?.time).toBe(when(later, "cold"));
   expect(later.milestones[0]?.departure).toBe(now.milestones[0]?.departure);
+  // The cold gate opened. The withdrawn flight is still inside the world.
+  expect(later.pieces.find((p) => p.key === "warm")?.status).toBe("detached");
   expect(
     later.thermal.bodies.some((b) => b.key === "old" && b.kelvin > 480),
   ).toBe(true);
@@ -290,14 +298,17 @@ it("keeps one-sided changes usable and rejects malformed authored choices before
   expect(leaving.fractures[0]?.key).toBe("b");
   w.solver.fit(1220, { kind: "retired" });
   expect(w.sample(1220).pieces.length).toBeGreaterThan(0);
-  expect(w.sample(2600).pieces).toEqual([]);
+  expect(w.sample(3600).pieces).toEqual([]);
   expect(w.solver.active).toBe(false);
 });
 
 it("withdraws standalone stock and keeps its heat out of the next cold gate", () => {
   const w = rig<string>();
   const remove = w.rules.use(assemble());
-  w.rules.use(thermal("hot", { kelvin: 540, specificHeat: 10 }));
+  w.rules.use(
+    debris({ bottom: 30 }),
+    thermal("hot", { kelvin: 540, specificHeat: 10 }),
+  );
   w.solver.fit(0, { kind: "retired" });
   w.solver.fit(0, replace({ hot: rows.a }));
   const inFlight = w.sample(50).pieces[0]!;
@@ -389,17 +400,89 @@ it("retires at the refit that lets the final waiting cut lock immediately", () =
   expect(released.pieces.some((p) => p.status === "fitted")).toBe(false);
 });
 
-it("withdraws the drive from an ongoing fracture and exports the remnants at arrest", () => {
+const arresting = {
+  density: 2,
+  cuts: [],
+  elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
+  fracture: { strength: 25000, toughness: 780 },
+};
+
+it("passes the press when an arrest releases the tip inside a larger fragment", () => {
+  const w = rig<string>();
+  w.rules.use(shatter(), free("bar"), material("bar", arresting));
+  w.fit({ bar: box(10, 20, 140, 24), neighbor: box(150, 20, 80, 24) });
+  w.solver.kick(0, "bar", point(0.5, 0.5), impulse(0, 0.045));
+  w.solver.fit(0, { kind: "retired" });
+  const start = w.sample(0);
+  expect(start.fractures.map((f) => f.key)).toEqual(["bar"]);
+  const restored = w.solver.capture().open();
+  atTestEnd("the arrest", () => restored.dispose());
+  const end = w.sample(100);
+  expect(starts(end, "neighbor")).toBe(when(end, "lastBreak"));
+  expect(restored.sample(100, "explicit").observation.milestones).toEqual(
+    end.milestones,
+  );
+});
+
+it("exports hot fragments and sleeps with a blocked row until a new fit opens space", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(shatter({ pressure: 100 }), "firstOpening", assemble()),
+    free("bar"),
+    material("bar", arresting),
+    thermal("bar", { kelvin: 540, specificHeat: 10 }),
+  );
+  const wall = box(600, 80, 100, 20);
+  w.fit({ bar: box(10, 20, 140, 24), wall });
+  const bar = w.sample(0).pieces.find((p) => p.key === "bar")!;
+  w.solver.kick(0, "bar", point(0.5, 0.5), impulse(0, 0.045));
+  w.solver.fit(0, replace({ next: wall }));
+  const end = w.sample(1800);
+  expect(end.pieces.map((p) => p.key)).toEqual(["wall"]);
+  expect(end.milestones.map((m) => m.kind)).toEqual(["retirement"]);
+  expect(
+    end.exchanges.reduce((sum, x) => sum + (x.outgoing?.mass ?? 0), 0),
+  ).toBeCloseTo(bar.mass, 8);
+  expect(w.solver.active).toBe(false);
+  expect(w.sample(7000).exchanges).toEqual([]);
+  w.fit({ next: box(800, 80, 100, 20) });
+  expect(w.solver.active).toBe(true);
+  const resumed = w.sample(8100);
+  expect(stock(resumed)[0]?.time).toBe(when(resumed, "firstOpening"));
+  expect(resumed.pieces.find((p) => p.key === "next")?.status).toBe("fitted");
+});
+
+it.each(["rigid", "elastic"])(
+  "lets a falling %s load leave after a failed press without inventing a break",
+  (kind) => {
+    const w = rig<string>();
+    w.rules.use(
+      free("load"),
+      chain(shatter({ pressure: 100 }), "lastBreak", assemble()),
+    );
+    if (kind === "elastic") w.rules.use(material("load", arresting));
+    w.fit({ load: box(0, 0, 120, 20) });
+    const before = w.sample(0).pieces[0]!;
+    w.solver.fit(0, replace({ next: box(300, 0, 120, 20) }));
+    const done = w.sample(2000);
+    expect(done.fractures).toEqual([]);
+    expect(done.milestones.map((m) => m.kind)).toEqual([
+      "retirement",
+      "firstOpening",
+    ]);
+    expect(done.pieces).toEqual([]);
+    expect(done.exchanges).toHaveLength(1);
+    expect(done.exchanges[0]?.outgoing?.mass).toBeCloseTo(before.mass, 8);
+    expect(w.solver.active).toBe(false);
+  },
+);
+
+it("withdraws the drive from an ongoing fracture and releases the remnants at arrest", () => {
   const w = rig<string>();
   w.rules.use(
     chain(shatter(), "cold", assemble()),
     drive("bar", { x: 0.08, y: 0 }),
-    material("bar", {
-      density: 2,
-      cuts: [],
-      elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
-      fracture: { strength: 25000, toughness: 780 },
-    }),
+    material("bar", arresting),
   );
   w.fit({ bar: box(10, 20, 140, 24) });
   w.solver.kick(0, "bar", point(0.5, 0.5), impulse(0, 0.045));
@@ -409,7 +492,10 @@ it("withdraws the drive from an ongoing fracture and exports the remnants at arr
   expect(stopped.pieces.some((p) => p.status === "retiring")).toBe(false);
   const momentum = stopped.pieces.reduce(
     (sum, p) => sum + p.mass * p.velocity[0],
-    0,
+    stopped.exchanges.reduce(
+      (sum, x) => sum + (x.outgoing?.momentum[0] ?? 0),
+      0,
+    ),
   );
   expect(momentum).toBeCloseTo(0, 6);
   const done = w.sample(2600);

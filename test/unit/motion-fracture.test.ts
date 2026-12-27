@@ -16,6 +16,7 @@ import {
 import { rapier, ready } from "../../packages/motion/src/ready";
 import {
   RuleConflict,
+  debris,
   drive,
   environment,
   free,
@@ -264,10 +265,13 @@ describe("P09 fracture material laws and progressive rupture", () => {
     );
     expect(finalDetached.length).toBeGreaterThan(t0Detached.length);
     expect(finalDetached.length).toBeGreaterThanOrEqual(48);
+    let exportedMass = 0;
     for (const obs of weak.ticks) {
       for (const f of obs.fractures) assertFractureConservation(f);
+      for (const exchange of obs.exchanges)
+        exportedMass += exchange.outgoing?.mass ?? 0;
       const totalMass = obs.pieces.reduce((s, p) => s + p.mass, 0);
-      expect(totalMass).toBeCloseTo(weak.initialMass, 11);
+      expect(totalMass + exportedMass).toBeCloseTo(weak.initialMass, 11);
     }
   });
 
@@ -488,6 +492,8 @@ describe("P09 fracture material laws and progressive rupture", () => {
 
   it("AC 4 & single-budget contactWork: collision-induced rupture spends contact dissipation once across damage, heating, and separation, and viewport crossings perform zero work", () => {
     const w = rig<"hammer" | "target">();
+    // Keep the full free-flight energy ledger inside the physical domain.
+    w.rules.use(debris({ bottom: 100 }));
     w.rules.use(
       environment({ kelvin: 300 }),
       free("hammer"),

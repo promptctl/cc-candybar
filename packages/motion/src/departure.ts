@@ -4,7 +4,7 @@ import type { Press } from "./values.js";
 interface Segment<K, T> {
   readonly key: K;
   readonly parts: T[];
-  state: "waiting" | "loaded" | "broken";
+  state: "waiting" | "blocked" | "broken";
 }
 
 interface Row<K, T> {
@@ -16,27 +16,14 @@ interface Row<K, T> {
 // row cursor. A single short segment can pass the press on its first split.
 export class Departure<K, T> {
   private constructor(
-    readonly press: Press | undefined,
+    readonly press: Press,
     private readonly rows: Array<Row<K, T>>,
     readonly id: symbol,
-    private remaining: number | "lastBreak" | "cold",
+    private remaining: number | "lastBreak",
   ) {}
 
-  /** A withdrawn flight has no supports to load or gate to announce. */
-  static withdrawal<K, T>(id: symbol) {
-    return new Departure<K, T>(undefined, [], id, "lastBreak");
-  }
-
   get lastBreak() {
-    return typeof this.remaining !== "number";
-  }
-  get cold() {
-    return this.remaining === "cold";
-  }
-  cool() {
-    if (this.remaining !== "lastBreak") return false;
-    this.remaining = "cold";
-    return true;
+    return this.remaining === "lastBreak";
   }
 
   static layout<K, T extends { sheet: Bounds }>(
@@ -71,6 +58,23 @@ export class Departure<K, T> {
         for (const part of parts) yield [key, part];
   }
 
+  // A load can leave the world intact. Losing the opportunity to press it
+  // is different from observing its fracture.
+  release(leaves: (key: K, part: T) => boolean) {
+    let changed = false;
+    for (const { segments } of this.rows)
+      for (const segment of segments) {
+        const { parts, key } = segment;
+        for (let i = parts.length - 1; i >= 0; i--) {
+          if (!leaves(key, parts[i]!)) continue;
+          parts.splice(i, 1);
+          segment.state = "blocked";
+          changed = true;
+        }
+      }
+    return changed;
+  }
+
   advance(load: (key: K, part: T) => boolean, passed: (part: T) => boolean) {
     if (typeof this.remaining !== "number") return false;
     for (const row of this.rows) {
@@ -80,7 +84,7 @@ export class Departure<K, T> {
           let broken = true;
           for (const part of segment.parts)
             if (!load(segment.key, part)) broken = false;
-          segment.state = broken ? "broken" : "loaded";
+          segment.state = broken ? "broken" : "blocked";
           if (broken) this.remaining--;
         }
         if (segment.state !== "broken" || !passed(segment.parts.at(-1)!)) break;
