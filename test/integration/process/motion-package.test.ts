@@ -81,6 +81,7 @@ function installConsumer(site: string) {
     ["tow", "Cut a moving tow"],
     ["beam", "Bend a loaded strip"],
     ["heat", "Cool a heated control"],
+    ["light", "Light neighboring controls"],
     ["air", "Launch particles in a current"],
     ["rupture", "Break an overloaded support"],
     ["assembly", "Gather material on a live control"],
@@ -193,6 +194,7 @@ function installConsumer(site: string) {
     export { tow } from "./tow";
     export { suspendLoad } from "./beam";
     export { heatRow } from "./heat";
+    export { lightRow } from "./light";
     export { nozzle } from "./air";
     export { ruptureSupport } from "./rupture";
     export { badge } from "./assembly";
@@ -250,6 +252,8 @@ function installConsumer(site: string) {
 }
 
 describeChrome("Packed motion library", () => {
+  // The timeout covers packing, a fresh install, strict tsc and two cold
+  // Chrome sessions. CI renders both sessions with software WebGL.
   test("a fitted button carries a live wide glyph, momentum and its current action", async () => {
     const site = testDir("ccb-motion-caller-");
     const example = installConsumer(site);
@@ -285,5 +289,5 @@ describeChrome("Packed motion library", () => {
       webgl: true,
     });
     expect(rehearsal).toBe("independent histories");
-  }, 60_000); // Includes packing, a fresh install, strict tsc and a cold Chrome start.
+  }, 120_000);
 });

@@ -25,6 +25,7 @@ export class SharedDevice implements Device {
     // Opaque layers carry distinct per-piece depth. Sorting their centres
     // would rebuild a bounding sphere over every triangle on each frame.
     renderer.sortObjects = false;
+    renderer.shadowMap.enabled = true;
     this.canvas.addEventListener("webglcontextlost", this.onLoss);
     this.canvas.addEventListener("webglcontextrestored", this.onRestore);
     renderer.debug.onShaderError = (gl, program) => {

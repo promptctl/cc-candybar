@@ -102,7 +102,11 @@ export class Viewport<K> {
   stale(revision: number, error: MotionError) {
     const old = this.image.get();
     if (old.state === "stale" && old.error === error) return;
-    this.surface.hide();
+    // [LAW:no-ambient-temporal-coupling] Release Three's disposal listeners
+    // while the old context is lost. They retain handles from that context
+    // which cannot be deleted by the restored device.
+    if (error === this.device.loss) this.surface.clear();
+    else this.surface.hide();
     this.show({ state: "stale", previous: previous(old), error }, revision);
     this.fault(revision, error);
   }

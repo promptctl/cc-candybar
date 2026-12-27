@@ -4,6 +4,7 @@ import {
   type Piece,
   type Vec,
 } from "./contract.js";
+import type { ControlPoint } from "./values.js";
 
 export const pixelsPerMetre = 1000;
 export type Triangle = readonly [Vec, Vec, Vec];
@@ -96,13 +97,14 @@ function side(p: Vec, q: Vec, [px, py]: Vec) {
   return forward ? measured : -measured;
 }
 
-export function indexAt(triangles: readonly Triangle[], point: Vec) {
-  return triangles.findIndex(
-    ([a, b, c]) =>
-      side(a, b, point) >= 0 &&
-      side(b, c, point) >= 0 &&
-      side(c, a, point) >= 0,
+export function covers(a: Vec, b: Vec, c: Vec, point: Vec) {
+  return (
+    side(a, b, point) >= 0 && side(b, c, point) >= 0 && side(c, a, point) >= 0
   );
+}
+
+export function indexAt(triangles: readonly Triangle[], point: Vec) {
+  return triangles.findIndex(([a, b, c]) => covers(a, b, c, point));
 }
 
 export function contains(triangles: readonly Triangle[], point: Vec) {
@@ -243,11 +245,25 @@ export interface Cut {
   readonly faces: readonly number[];
 }
 
+export interface Lamp {
+  readonly at: ControlPoint;
+  readonly height: number;
+  readonly candela: number;
+  readonly rgb: number;
+}
+
+export interface Radiation {
+  readonly kelvin: number;
+  readonly emissivity: number;
+  readonly area: number;
+}
+
 // [LAW:one-way-deps] Keep sampled piece geometry below both portions and
 // Three.js drawing so neither imports the solver loop.
 // [LAW:types-are-the-program] Only rigid pieces stay within their measured
 // radius (metres) as they rotate about the centre of mass.
 export type Fragment<K> = {
+  readonly radiation?: Radiation;
   readonly cut: Cut;
   readonly pivotPx: Vec;
   readonly pose: Piece<K>;
@@ -265,6 +281,8 @@ export type Fragment<K> = {
 );
 
 export interface MaterialSample<K, S extends Bounds> {
+  readonly elevation: number;
+  readonly lamps?: readonly Lamp[];
   readonly id?: symbol;
   readonly key: K;
   readonly sheet: S;

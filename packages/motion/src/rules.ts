@@ -1,3 +1,4 @@
+import { ColorRgba } from "@promptctl/rich-js";
 import type * as z from "zod/mini";
 import {
   MotionError,
@@ -8,10 +9,12 @@ import {
   type Vec,
 } from "./contract.js";
 import { connect, type Stream } from "./events.js";
+import type { Lamp } from "./geometry.js";
 import { lookupPopulationSamples } from "./thermal.js";
 import {
   admit,
   defaultAmbientKelvin,
+  elevationSetting,
   environmentSchema,
   airSchema,
   fanSchema,
@@ -24,6 +27,7 @@ import {
   type Wind,
   type WindOptions,
   force,
+  lampSchema,
   gathering,
   pin,
   placement,
@@ -44,6 +48,7 @@ import {
   type GatherOptions,
   type MaterialSupply,
   type Impulse,
+  type LampOptions,
   type MaterialInput,
   type MaterialProperties,
   type PopulationOptions,
@@ -162,6 +167,8 @@ export function isPopulation(value: unknown): value is Population {
 }
 
 type Choice<K> =
+  | { kind: "lamp"; key: K; lamp: Lamp }
+  | { kind: "elevation"; key: K; metres: number }
   | { kind: "gather"; key: K; supply: MaterialSupply }
   | { kind: "material"; key: K; settings: MaterialProperties }
   | { kind: "solid"; key: K; settings: ContactSurface }
@@ -319,6 +326,41 @@ export interface Setup<K> {
 
 export function follow<K extends string>(key: K): Rule<K> {
   return rule([key], () => ({ kind: "follow", key }));
+}
+
+/** Mount a downward spotlight above a material point. Height is in metres above the sheet. */
+export function lamp<K extends string>(
+  { key, at }: Anchor<K>,
+  options: LampOptions,
+): Rule<K> {
+  const name = `${key}.lamp`;
+  requirePoint(at, name);
+  const { height, candela, color } = admit(lampSchema, options, name);
+  const rgb = ColorRgba.rgb24(color.toRgba());
+  return rule([key], (read) => ({
+    kind: "lamp",
+    key,
+    lamp: {
+      at,
+      rgb,
+      height: read(height, name + ".height"),
+      candela: read(candela, name + ".candela") * color.alpha,
+    },
+  }));
+}
+
+/** Raise a sheet toward the camera in metres, without changing planar mechanics. */
+export function elevation<K extends string>(
+  key: K,
+  metres: z.input<typeof elevationSetting>,
+): Rule<K> {
+  const name = `${key}.elevation`;
+  const value = admit(elevationSetting, metres, name);
+  return rule([key], (read) => ({
+    kind: "elevation",
+    key,
+    metres: read(value, name),
+  }));
 }
 
 /** Admit the body under gravity without a layout spring. */
@@ -557,6 +599,8 @@ export interface ClaimedPopulation {
 }
 
 export interface Claims<K> {
+  readonly lamps: ReadonlyMap<K, readonly Lamp[]>;
+  readonly elevations: ReadonlyMap<K, number>;
   readonly gatherings: ReadonlyMap<K, MaterialSupply>;
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
@@ -570,6 +614,29 @@ export interface Claims<K> {
   readonly ambient: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
   readonly populations: ReadonlyMap<Population, ClaimedPopulation>;
+}
+
+export function sameLighting<K>(a: Claims<K>, b: Claims<K>) {
+  if (a.elevations.size !== b.elevations.size || a.lamps.size !== b.lamps.size)
+    return false;
+  for (const [key, height] of a.elevations)
+    if (height !== b.elevations.get(key)) return false;
+  for (const [key, lights] of a.lamps) {
+    const next = b.lamps.get(key);
+    if (!next || next.length !== lights.length) return false;
+    for (const [i, light] of lights.entries()) {
+      const other = next[i]!;
+      if (
+        light.candela !== other.candela ||
+        light.height !== other.height ||
+        light.rgb !== other.rgb ||
+        light.at[0] !== other.at[0] ||
+        light.at[1] !== other.at[1]
+      )
+        return false;
+    }
+  }
+  return true;
 }
 
 // A read-only projection and the emitting handle share one stream.
@@ -588,6 +655,8 @@ export function resolve<K>(
   read: ReadSetting,
 ): Claims<K> & { kicks: Kicks<K> } {
   const offsets = new Map<K, Vec>();
+  const lamps = new Map<K, Lamp[]>();
+  const elevations = new Map<K, number>();
   const gatherings = new Map<K, MaterialSupply>();
   const drives = new Map<K, Drive>();
   const solids = new Map<K, ContactSurface>();
@@ -608,6 +677,20 @@ export function resolve<K>(
       const { evaluate } = rule[definition];
       const choice = evaluate(read);
       switch (choice.kind) {
+        case "lamp": {
+          const lights = lamps.get(choice.key) ?? [];
+          lights.push(choice.lamp);
+          lamps.set(choice.key, lights);
+          break;
+        }
+        case "elevation":
+          if (elevations.has(choice.key))
+            throw new RuleConflict(
+              String(choice.key),
+              `Duplicate elevation on ${choice.key}`,
+            );
+          elevations.set(choice.key, choice.metres);
+          break;
         case "gather":
           if (gatherings.has(choice.key))
             throw new RuleConflict(
@@ -762,6 +845,8 @@ export function resolve<K>(
       );
   }
   return {
+    lamps,
+    elevations,
     gatherings,
     offsets,
     drives,
