@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1305",
+      "ref": "refs/pull/1305/merge",
+      "sha": "b796df38d07387c54ecb03b88f1d572bfda3f580",
+      "timestamp": "2026-12-27T05:06:40.496Z",
+      "commits": [
+        {
+          "sha": "b796df38d07387c54ecb03b88f1d572bfda3f580",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:02:55Z",
+          "message": "Merge 8ed2855c60e118123f4ee97123962b2d34c5eaa7 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
+        },
+        {
+          "sha": "8ed2855c60e118123f4ee97123962b2d34c5eaa7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:02:44-07:00",
+          "message": "fix(motion): carry quick throws through release and contain fast spray\n"
+        },
+        {
+          "sha": "5e20115a3e60f5391c2a95df01c441dc15c2f472",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:57:37-07:00",
+          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1304",
       "ref": "refs/pull/1304/merge",
       "sha": "0a5bb343e6f7f13097ca7a0f42b378486f41ae90",
@@ -52,70 +81,6 @@
       ]
     },
     {
-      "version": "pr-1306",
-      "ref": "refs/pull/1306/merge",
-      "sha": "09d0fe5b73a5755840c488998b57af93c6d3e9ad",
-      "timestamp": "2026-12-27T05:04:53.333Z",
-      "commits": [
-        {
-          "sha": "09d0fe5b73a5755840c488998b57af93c6d3e9ad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T04:59:26Z",
-          "message": "Merge e00700af0aade9b6e8430931bc88e7f0797eb6a5 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
-        },
-        {
-          "sha": "e00700af0aade9b6e8430931bc88e7f0797eb6a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:59:18-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/streaming-air\n"
-        },
-        {
-          "sha": "d211d40572012a0531d6fdb1fb989a7077429889",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:49:16-07:00",
-          "message": "Return drag and wall reactions at the sampled air endpoints with linear and angular balance\n"
-        },
-        {
-          "sha": "9fe1ecebcd1c6f0a16661af0d82aed7493a92d7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:39:43-07:00",
-          "message": "Enforce moving walls on transport faces and publish quiet field changes\n"
-        },
-        {
-          "sha": "0a16e086e23b1192f9d2cb606b6d31e3cc386c30",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:37:39-07:00",
-          "message": "Carry fan currents and moving rigid boundaries through a restorable SI air field\n"
-        },
-        {
-          "sha": "484f569a9796e4f7145d514434535eef9246575b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:35:18-07:00",
-          "message": "Compare particle export bounds at Rapier precision and index only incident grains\n"
-        },
-        {
-          "sha": "358e37d94994f6e5755d1d1f61da5b2384b1b0b8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:34:17-07:00",
-          "message": "Launch batched CCD particles through prescribed wind and render shared samples\n"
-        },
-        {
-          "sha": "d9d7cdab39667dba58ef8f77cae4b432eb618a67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:29:23-07:00",
-          "message": "Grow streaming sample buffers geometrically while exposing only live ranges\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1307",
       "ref": "refs/pull/1307/merge",
       "sha": "266ed967e08a33445827e64ae0a3754228a9cf20",
@@ -141,28 +106,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:54:07-07:00",
           "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1305",
-      "ref": "refs/pull/1305/merge",
-      "sha": "b56c5ebe5161ed84e5f9204f2bc55ae02cfa51f3",
-      "timestamp": "2026-12-27T04:59:55.104Z",
-      "commits": [
-        {
-          "sha": "b56c5ebe5161ed84e5f9204f2bc55ae02cfa51f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:57:48-07:00",
-          "message": "Merge 5e20115a3e60f5391c2a95df01c441dc15c2f472 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
-        },
-        {
-          "sha": "5e20115a3e60f5391c2a95df01c441dc15c2f472",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:57:37-07:00",
-          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank\n"
         }
       ]
     },
