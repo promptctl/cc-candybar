@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1310",
+      "ref": "refs/pull/1310/merge",
+      "sha": "ea64e3ed1fb3a00c131d002ae6ec495c3a9b1540",
+      "timestamp": "2026-12-27T05:38:58.467Z",
+      "commits": [
+        {
+          "sha": "ea64e3ed1fb3a00c131d002ae6ec495c3a9b1540",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:35:28-07:00",
+          "message": "Merge b2b1c467dd226063eea6783bd5a10227c01ad6c3 into c8f4a102800b87031ea3f205d52bb5a48ba8364f\n"
+        },
+        {
+          "sha": "b2b1c467dd226063eea6783bd5a10227c01ad6c3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:35:09-07:00",
+          "message": "fix(motion): leave gaps between RichJS controls clear of material\n\nUse the published FlexStrip.fitRows in the playground and the packaged rehearsal. Only real controls get keys and material. Reuse the checked run spans when binding actions to avoid searching the row for each cell. Share the fracture clock with the regression that checks falling chips at both floor heights.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1307",
       "ref": "refs/pull/1307/merge",
       "sha": "38a7841ab49900a115d5d02dd9c62b6607c9f8e2",
