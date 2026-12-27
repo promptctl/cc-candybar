@@ -275,7 +275,7 @@ test("a shared value must satisfy each setting, and a different reading can stil
   expect(accepted).toHaveLength(before);
   expect(faults[0]!.message).toMatch(/job\.solid\.restitution.*at most one/);
   friction.set(0.7);
-  expect(accepted.at(-1)!.solids.get("job")).toEqual({ friction: 0.7, restitution: 0.4 });
+  expect(accepted.at(-1)!.solids.get("job")).toEqual({ friction: 0.7, restitution: 0.4, fragmentContacts: "all" });
   expect(accepted.at(-1)!.drives.get("stop")).toEqual({ kind: "hold", speed: 0.4 });
   expect(accepted.at(-1)!.drives.has("job")).toBe(false);
   shared.set(0.8);

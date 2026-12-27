@@ -22,6 +22,7 @@ import {
   hold,
   initial,
   material,
+  observeTouches,
   population,
   RuleConflict,
   samples,
@@ -128,6 +129,7 @@ describe("P08 · thermal capacity, ambient cooling, radiation and mechanical hea
   test("touching hot and cold solids retain their own temperatures after motion settles", () => {
     const snapRig = rig<"mover" | "neighbor">();
     snapRig.rules.use(
+      observeTouches(),
       follow("mover"),
       initial("mover", { offset: [-0.00003, 0] }),
       solid("mover", contactFace),

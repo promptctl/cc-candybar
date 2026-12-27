@@ -24,11 +24,13 @@ import {
   twiceUvArea,
 } from "./lattice.js";
 import { driveStep } from "./matter.js";
+import { FractureGeometry } from "./fracture.js";
 import type { ElasticDrive } from "./rules.js";
 import type { SavedSolid, Solid, Solids } from "./solids.js";
 import type { ContactSurface, Elasticity, Impulse } from "./values.js";
 
 export interface SavedElastic {
+  readonly fractureGeometry: FractureGeometry;
   readonly partId: number;
   readonly pieceId: number;
   readonly soft: number;
@@ -110,6 +112,7 @@ function rebindLatticeCut(
 // [LAW:decomposition] A whole strip is one piece of material. Its mass,
 // mesh, attachments and moving particles belong to the native world.
 export class Elastic {
+  readonly fractureGeometry: FractureGeometry;
   readonly partId: number;
   readonly pieceId: number;
   readonly soft: SoftBody;
@@ -151,6 +154,9 @@ export class Elastic {
           triangles: sheet.triangles,
         };
     this.admittedShape = saved ? initial.admittedShape : initial.shape;
+    this.fractureGeometry = saved
+      ? initial.fractureGeometry
+      : new FractureGeometry(this.admittedShape, this.admittedSheet);
     this.limit = law.maxStrain;
     this.depth = law.depth;
     if (saved) {
@@ -182,6 +188,7 @@ export class Elastic {
 
   capture(): SavedElastic {
     return {
+      fractureGeometry: this.fractureGeometry,
       partId: this.partId,
       pieceId: this.pieceId,
       soft: this.soft.handle,

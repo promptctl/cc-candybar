@@ -2216,11 +2216,12 @@ async function combinedSystems(device: Device) {
     const surface = { friction: 0.25, restitution: 0 };
     const end = (key: string, u = 0.5, v = 0.5) => ({ key, at: point(u, v) });
     const hasTouch = (pair: string) =>
-      frame(world).touches.some(
+      frame(world).touches!.some(
         (t) =>
           [t.a.key, t.b.key].sort().join(":") === pair && t.separation <= 2e-6,
       );
     const removeRules = world.use(
+      api.observeTouches(),
       api.hold("guide", { speed: 0.3 }),
       api.rail(end("guide"), end("carrier"), { axis: "x" }),
       api.rail(end("guide"), end("load"), { axis: "x" }),
@@ -2706,9 +2707,25 @@ async function fracturedRow(device: Device) {
     const preStrikeKelvin = frame(world).thermal.bodies.find(
       (b) => b.key === "beam",
     )!.kelvin;
-    world.commit(api.strike("beam", point(0.55, 0.5), impulse(0, 0.048)));
+    const strike = api.strike("beam", point(0.55, 0.5), impulse(0, 0.048));
+    const initial = world.checkpoint();
+    const rehearsal = initial.fork();
+    initial.dispose();
+    rehearsal.commit(strike);
+    const prepared = rehearsal.advance(0);
+    rehearsal.dispose();
+    check(
+      prepared.fractures.length > 0 && frame(world).fractures.length === 0,
+      name + " forked strike affected the live beam",
+    );
+    world.commit(strike);
     clock.turn(0);
     const splitInstant = frame(world);
+    check(
+      splitInstant.fractures[0]?.crackLength ===
+        prepared.fractures[0]!.crackLength,
+      name + " changed the cut between the fork and the same live input",
+    );
     check(
       splitInstant.thermal.bodies.some(
         (b) => b.key === "beam" && b.kelvin > preStrikeKelvin,
@@ -2802,6 +2819,34 @@ async function fracturedRow(device: Device) {
       rewound.pieces.filter((p) => p.key === "beam").length === 1 &&
         rewound.pieces.find((p) => p.key === "beam")!.status === "fitted",
       name + " Undo did not rewind shattered fragments back to intact support",
+    );
+    // Reuse the cut after rollback, now as input to a later frame.
+    const runs: string[] = [];
+    const release = world.suspend();
+    world.beforeFrame(() => {
+      runs.push("strike");
+      world.commit(strike);
+      world.beforeFrame(() => runs.push("following"));
+    });
+    const cancel = world.beforeFrame(() => runs.push("cancelled"));
+    cancel();
+    clock.turn(16);
+    check(!runs.length, name + " sampled input while suspended");
+    release();
+    clock.turn(1000 / 120);
+    const first = frame(world);
+    check(
+      runs.join() === "strike" &&
+        first.fractures.length > 0 &&
+        first.fractures.every(
+          (f) => Math.abs(f.time - first.simulatedSeconds) < 1e-9,
+        ),
+      name + " advanced past the impact before its first presentation",
+    );
+    clock.turn(1000 / 120);
+    check(
+      runs.join() === "strike,following",
+      name + " repeated or lost frame input",
     );
     history.dispose();
   }

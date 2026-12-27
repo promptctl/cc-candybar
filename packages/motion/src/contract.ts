@@ -272,8 +272,9 @@ export interface Observation<K> {
   readonly pieces: ReadonlyArray<Piece<K>>;
   /** Solved impulses since the previous sample, in simulation order. */
   readonly contacts: ReadonlyArray<Contact<K>>;
-  /** Solid material portions in actual geometric contact at this sample. */
-  readonly touches: ReadonlyArray<SurfaceContact<K>>;
+  /** Geometric contacts at this sample. Empty if none touch, undefined unless
+   * an `observeTouches()` rule is installed. */
+  readonly touches: ReadonlyArray<SurfaceContact<K>> | undefined;
   /** Reshapes and material transfers since the previous sample, in order. */
   readonly exchanges: ReadonlyArray<Exchange<K>>;
   /** Progressive material fracture splits since the previous sample, in order. */

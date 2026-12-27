@@ -1,4 +1,5 @@
-import type { SolvedContactPatch } from "./contacts.js";
+import Delaunator from "delaunator";
+import type { ContactLossTicket } from "./contacts.js";
 import {
   MotionError,
   type Deformation,
@@ -21,14 +22,8 @@ import {
   type Cut,
   type Triangle,
 } from "./geometry.js";
-import { touchResolution } from "./solids.js";
 import { DissipationBudget, type SplitThermalChild } from "./thermal.js";
 import type { Elasticity, FractureSettings } from "./values.js";
-
-export interface ContactLossTicket {
-  readonly patch: SolvedContactPatch;
-  readonly budget: DissipationBudget;
-}
 
 export interface StrikeStimulus {
   readonly uv: Vec;
@@ -43,7 +38,10 @@ export interface VoronoiCell {
   readonly uvCentroid: Vec;
   readonly pxCentroid: Vec;
   readonly epicentreDist: number;
-  readonly neighbors: readonly number[];
+  readonly boundaries: ReadonlyArray<{
+    readonly neighbor: number;
+    readonly lengthPx: number;
+  }>;
 }
 
 export interface SpawnedRigidHandle {
@@ -72,8 +70,6 @@ export interface SpawnedRigidHandle {
 export type SpawnRigidFn<R extends SpawnedRigidHandle> = (
   cut: Cut,
   mass: number,
-  centre: Vec,
-  angle: number,
   isRemnant: boolean,
 ) => R;
 
@@ -109,12 +105,10 @@ function sampleCarrier<R extends SpawnedRigidHandle>(
   sizePx: Vec,
 ) {
   if (carrier.kind === "elastic") {
-    const { strip, cells, originWorld, elasticEnergy, kin, at } = carrier;
+    const { strip, originWorld, elasticEnergy, kin, at } = carrier;
     return {
       partId: strip.partId,
-      cells,
-      parentPerimeter: perimeterOf(strip.admittedShape.triangles),
-      requireFullFront: true,
+      parentPerimeter: carrier.pattern.parentPerimeter,
       mass: strip.mass,
       centre: kin.centre,
       momentum: kin.momentum,
@@ -151,9 +145,7 @@ function sampleCarrier<R extends SpawnedRigidHandle>(
   // the splitting remnant's live rigid pose for frame-indifferent propagation.
   return {
     partId: rigid.partId,
-    cells: remnant.cells,
     parentPerimeter: remnant.perimeter,
-    requireFullFront: false,
     mass,
     centre,
     momentum: [mass * vel[0], mass * vel[1]] as Vec,
@@ -408,6 +400,25 @@ export function mergeCellsCut(cells: readonly VoronoiCell[]): Cut {
   )!;
 }
 
+// [LAW:decomposition] Only Delaunay edges can bound Voronoi cells. Visit
+// each edge once, including hull edges whose opposite half-edge is absent.
+function voronoiNeighbors(seeds: Vec[]): number[][] {
+  const { triangles, halfedges, hull } = Delaunator.from(seeds);
+  const neighbors = seeds.map((): number[] => []);
+  const connect = (a: number, b: number) => {
+    neighbors[a]!.push(b);
+    neighbors[b]!.push(a);
+  };
+  for (let e = 0; e < triangles.length; e++) {
+    if (halfedges[e]! > e) continue;
+    connect(triangles[e]!, triangles[e % 3 === 2 ? e - 2 : e + 1]!);
+  }
+  // Two seeds or collinear seeds have no triangles, just an ordered hull.
+  if (!triangles.length)
+    for (let i = 1; i < hull.length; i++) connect(hull[i - 1]!, hull[i]!);
+  return neighbors;
+}
+
 // [LAW:one-source-of-truth] Partition actual fitted triangles (including
 // RichJS Powerline joiners) into multi-scale irregular Voronoi cells—combining
 // heavy chunk exclusion cores with fine radial epicentre chips—while absorbing
@@ -459,9 +470,13 @@ export function tessellateFootprint(
 
   const sampleInside = (): Vec => {
     const target = rng() * totalAreaPx;
-    let tIdx = 0;
-    while (tIdx + 1 < triCumulative.length && triCumulative[tIdx]! < target)
-      tIdx++;
+    let tIdx = 0,
+      end = triCumulative.length - 1;
+    while (tIdx < end) {
+      const mid = Math.floor((tIdx + end) / 2);
+      if (triCumulative[mid]! < target) tIdx = mid + 1;
+      else end = mid;
+    }
     const [a, b, c] = shape.triangles[tIdx]!;
     let r1 = rng(),
       r2 = rng();
@@ -476,13 +491,12 @@ export function tessellateFootprint(
     ];
   };
 
-  const seeds: Array<{ readonly pt: Vec; readonly heavy: boolean }> = [];
-  const tooClose = (pt: Vec, minDist: number, heavyMin = minDist) => {
-    for (const s of seeds) {
-      const limit = s.heavy ? heavyMin : minDist;
-      const dx = s.pt[0] - pt[0];
+  const chunks: Vec[] = [];
+  const tooClose = (points: Vec[], pt: Vec, limit: number) => {
+    for (const p of points) {
+      const dx = p[0] - pt[0];
       if (Math.abs(dx) >= limit) continue;
-      const dy = s.pt[1] - pt[1];
+      const dy = p[1] - pt[1];
       if (Math.abs(dy) < limit && Math.hypot(dx, dy) < limit) return true;
     }
     return false;
@@ -493,7 +507,11 @@ export function tessellateFootprint(
     chunkExclusionPx * 1.05,
     0.18 * Math.hypot(spanX, spanY),
   );
-  for (let attempt = 0; attempt < 400 && seeds.length < heavyCount; attempt++) {
+  for (
+    let attempt = 0;
+    attempt < 400 && chunks.length < heavyCount;
+    attempt++
+  ) {
     const relax = Math.max(0.45, 1 - attempt / 450);
     const pt = sampleInside();
     if (
@@ -501,15 +519,20 @@ export function tessellateFootprint(
       epiClearance * relax
     )
       continue;
-    if (tooClose(pt, chunkExclusionPx * 1.3 * relax)) continue;
-    seeds.push({ pt, heavy: true });
+    if (tooClose(chunks, pt, chunkExclusionPx * 1.3 * relax)) continue;
+    chunks.push(pt);
   }
 
   // 2. Place fine radial chip seeds concentrated near the impact epicentre,
   // plus distributed seeds outside heavy chunk exclusion cores.
+  const seeds = chunks.slice();
   const fineWanted = targetTotal - seeds.length;
   const radialScale = Math.max(spanY * 0.9, 0.32 * spanX);
-  for (
+  // The five or fewer chunks have variable exclusion radii. Fine chips
+  // have fixed separation, so only their own bin and eight neighbors matter.
+  const stride = Math.floor(spanX / minSeedDistPx) + 3;
+  const fineBins = new Map<number, Vec[]>();
+  candidates: for (
     let attempt = 0;
     attempt < fineWanted * 24 && seeds.length < targetTotal;
     attempt++
@@ -530,15 +553,20 @@ export function tessellateFootprint(
     }
     const relax =
       attempt > fineWanted * 18 ? 0.42 : attempt > fineWanted * 10 ? 0.68 : 1;
-    if (
-      tooClose(
-        pt,
-        minSeedDistPx,
-        Math.max(minSeedDistPx, chunkExclusionPx * relax),
-      )
-    )
+    if (tooClose(chunks, pt, Math.max(minSeedDistPx, chunkExclusionPx * relax)))
       continue;
-    seeds.push({ pt, heavy: false });
+    const x = Math.floor((pt[0] - minX) / minSeedDistPx);
+    const y = Math.floor((pt[1] - minY) / minSeedDistPx);
+    const bin = y * stride + x;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const points = fineBins.get(bin + dy * stride + dx);
+        if (points && tooClose(points, pt, minSeedDistPx)) continue candidates;
+      }
+    const points = fineBins.get(bin);
+    if (points) points.push(pt);
+    else fineBins.set(bin, [pt]);
+    seeds.push(pt);
   }
 
   const boxPoly: readonly Vec[] = [
@@ -556,79 +584,44 @@ export function tessellateFootprint(
   }));
 
   interface RawGroup {
-    readonly faces: readonly RawCellFace[];
-    readonly areaPx: number;
-    cut?: Cut;
+    readonly faces: RawCellFace[];
+    areaPx: number;
+    next?: RawGroup;
+    tail?: RawGroup;
   }
   const buildVoronoiPartition = (
-    activeSeeds: ReadonlyArray<{ readonly pt: Vec; readonly heavy: boolean }>,
+    activeSeeds: Vec[],
   ): RawGroup[] | undefined => {
+    if (activeSeeds.length < 2) return undefined;
+    const neighbors = voronoiNeighbors(activeSeeds);
     const rawGroups: RawGroup[] = [];
     const distances = new Float64Array(activeSeeds.length);
-    // Equal-area rings keep nearby seeds in small batches. Order by exact
-    // distance within each ring, skipping the sort for unreachable rings.
-    const ringWidthSq = totalAreaPx / activeSeeds.length;
-    const rings: number[][] = Array.from(
-      { length: activeSeeds.length },
-      () => [],
-    );
     const byDistance = (a: number, b: number) =>
       distances[a]! - distances[b]! || a - b;
-    const norms = activeSeeds.map(({ pt: [x, y] }) => x * x + y * y);
+    const norms = activeSeeds.map(([x, y]) => x * x + y * y);
     for (let i = 0; i < activeSeeds.length; i++) {
-      const si = activeSeeds[i]!.pt;
+      const si = activeSeeds[i]!;
       const siNormSq = norms[i]!;
-      for (const ring of rings) ring.length = 0;
-      for (let j = 0; j < activeSeeds.length; j++) {
-        if (j === i) continue;
-        const sj = activeSeeds[j]!.pt;
+      const adjacent = neighbors[i]!;
+      // Delaunator can skip nearly coincident sites. Retry the partition
+      // instead of assigning a duplicate site the entire sheet.
+      if (!adjacent.length) return undefined;
+      for (const j of adjacent) {
+        const sj = activeSeeds[j]!;
         const dx = sj[0] - si[0];
         const dy = sj[1] - si[1];
-        const d2 = dx * dx + dy * dy;
-        distances[j] = d2;
-        rings[Math.min(Math.floor(d2 / ringWidthSq), rings.length - 1)]!.push(
-          j,
-        );
+        distances[j] = dx * dx + dy * dy;
       }
 
       let poly: Vec[] = [...boxPoly];
-      // A bisector beyond the farthest remaining vertex cannot cut this cell.
-      // The bound only changes when a clip actually removes material.
-      let maxVertDistSq = Infinity;
-      neighbors: for (const ring of rings) {
-        if (ring.length > 1) ring.sort(byDistance);
-        for (const j of ring) {
-          if (0.25 * distances[j]! > maxVertDistSq + 1e-6) break neighbors;
-
-          const sj = activeSeeds[j]!.pt;
-          const sjNormSq = norms[j]!;
-          const loFirst = i < j;
-          const dx = loFirst ? sj[0] - si[0] : si[0] - sj[0];
-          const dy = loFirst ? sj[1] - si[1] : si[1] - sj[1];
-          const mid =
-            0.5 * (loFirst ? sjNormSq - siNormSq : siNormSq - sjNormSq);
-          const nx = loFirst ? dx : -dx;
-          const ny = loFirst ? dy : -dy;
-          const offset = loFirst ? mid : -mid;
-
-          let anyOutside = false;
-          for (const v of poly) {
-            if (nx * v[0] + ny * v[1] > offset) {
-              anyOutside = true;
-              break;
-            }
-          }
-          if (!anyOutside) continue;
-          poly = dedupePolygonLoop(clipHalfPlane(poly, nx, ny, offset), 1e-6);
-          if (poly.length < 3) break neighbors;
-          maxVertDistSq = 0;
-          for (const v of poly) {
-            const d2 = (v[0] - si[0]) ** 2 + (v[1] - si[1]) ** 2;
-            if (d2 > maxVertDistSq) maxVertDistSq = d2;
-          }
-        }
+      for (const j of adjacent.sort(byDistance)) {
+        const sj = activeSeeds[j]!;
+        const nx = sj[0] - si[0];
+        const ny = sj[1] - si[1];
+        const offset = 0.5 * (norms[j]! - siNormSq);
+        poly = dedupePolygonLoop(clipHalfPlane(poly, nx, ny, offset), 1e-6);
+        if (poly.length < 3) return undefined;
       }
-      if (poly.length < 3) continue;
 
       let pMinX = Infinity,
         pMaxX = -Infinity,
@@ -658,7 +651,7 @@ export function tessellateFootprint(
         if (!triangulated) return undefined;
         cellFaces.push(...triangulated);
       }
-      if (!cellFaces.length) continue;
+      if (!cellFaces.length) return undefined;
 
       // Split non-convex clipped faces (e.g. across a Powerline notch jaw) into
       // edge-connected triangle components.
@@ -711,13 +704,13 @@ export function tessellateFootprint(
   // sheet never silently suppresses rupture.
   let rawGroups = buildVoronoiPartition(seeds);
   for (let retry = 0; !rawGroups && retry < 8; retry++) {
-    const jittered = seeds.map((s) => {
-      if (s.heavy && retry < 4) return s;
+    const jittered = seeds.map((pt, i) => {
+      if (i < chunks.length && retry < 4) return pt;
       const cand: Vec = [
-        s.pt[0] + (rng() - 0.5) * 0.2,
-        s.pt[1] + (rng() - 0.5) * 0.2,
+        pt[0] + (rng() - 0.5) * 0.2,
+        pt[1] + (rng() - 0.5) * 0.2,
       ];
-      return contains(shape.triangles, cand) ? { ...s, pt: cand } : s;
+      return contains(shape.triangles, cand) ? cand : pt;
     });
     rawGroups = buildVoronoiPartition(jittered);
   }
@@ -725,17 +718,14 @@ export function tessellateFootprint(
     const horizontal = spanX >= spanY;
     const midCoord = horizontal ? (minX + maxX) / 2 : (minY + maxY) / 2;
     const delta = 0.25 * (horizontal ? spanX : spanY);
-    const pairSeeds: ReadonlyArray<{
-      readonly pt: Vec;
-      readonly heavy: boolean;
-    }> = horizontal
+    const pairSeeds: Vec[] = horizontal
       ? [
-          { pt: [midCoord - delta, (minY + maxY) / 2], heavy: true },
-          { pt: [midCoord + delta, (minY + maxY) / 2], heavy: true },
+          [midCoord - delta, (minY + maxY) / 2],
+          [midCoord + delta, (minY + maxY) / 2],
         ]
       : [
-          { pt: [(minX + maxX) / 2, midCoord - delta], heavy: true },
-          { pt: [(minX + maxX) / 2, midCoord + delta], heavy: true },
+          [(minX + maxX) / 2, midCoord - delta],
+          [(minX + maxX) / 2, midCoord + delta],
         ];
     rawGroups = buildVoronoiPartition(pairSeeds);
   }
@@ -749,35 +739,28 @@ export function tessellateFootprint(
   // Compute shared-edge adjacency once and absorb small boundary cells (< 1.2 px²)
   // into longest-shared-edge neighbors while maintaining edge lengths in place.
   const minCellAreaPx = Math.max(1.2, totalAreaPx * 0.0008);
-  const edgeMap = new Map<
-    string,
-    Array<{ groupIdx: number; lengthPx: number }>
-  >();
+  const shared = rawGroups.map(() => new Map<number, number>());
+  const edgeMap = new Map<string, { groupIdx: number; lengthPx: number }>();
   for (let g = 0; g < rawGroups.length; g++) {
     for (const f of rawGroups[g]!.faces) {
       for (const edge of f.edges) {
         if (!edge) continue;
         const { key, lengthPx } = edge;
-        const list = edgeMap.get(key);
-        if (list) list.push({ groupIdx: g, lengthPx });
-        else edgeMap.set(key, [{ groupIdx: g, lengthPx }]);
+        // A non-overlapping sheet has at most two owners of a full edge.
+        const first = edgeMap.get(key);
+        if (!first) {
+          edgeMap.set(key, { groupIdx: g, lengthPx });
+          continue;
+        }
+        edgeMap.delete(key);
+        const other = first.groupIdx;
+        if (other === g) continue;
+        const len = 0.5 * (first.lengthPx + lengthPx);
+        const total = (shared[g]!.get(other) ?? 0) + len;
+        shared[g]!.set(other, total);
+        shared[other]!.set(g, total);
       }
     }
-  }
-  const shared = Array.from(
-    { length: rawGroups.length },
-    () => new Map<number, number>(),
-  );
-  for (const list of edgeMap.values()) {
-    for (let i = 0; i < list.length; i++)
-      for (let j = i + 1; j < list.length; j++) {
-        const ga = list[i]!.groupIdx,
-          gb = list[j]!.groupIdx;
-        if (ga === gb) continue;
-        const len = 0.5 * (list[i]!.lengthPx + list[j]!.lengthPx);
-        shared[ga]!.set(gb, (shared[ga]!.get(gb) ?? 0) + len);
-        shared[gb]!.set(ga, (shared[gb]!.get(ga) ?? 0) + len);
-      }
   }
 
   const activeGroups: Array<RawGroup | null> = rawGroups.slice();
@@ -795,55 +778,36 @@ export function tessellateFootprint(
     return sa > 0 ? [sx / sa, sy / sa] : [epicentrePx[0], epicentrePx[1]];
   };
 
-  // A merge only increases area and widens the UV interval. Previously
-  // accepted groups stay valid. Only the replacement needs a fresh cut.
   for (let g = 0; g < activeGroups.length && remainingCount > 2; g++) {
     const grp = activeGroups[g];
-    if (!grp) continue;
-    if (grp.areaPx >= minCellAreaPx) {
-      const cut = buildCutFromFaces(grp.faces);
-      if (cut) {
-        grp.cut = cut;
-        continue;
-      }
-    }
+    if (!grp || grp.areaPx >= minCellAreaPx) continue;
+
     let bestTarget = -1,
       bestShared = -1;
     for (const [nb, len] of shared[g]!)
-      if (activeGroups[nb] && len > bestShared) {
+      if (len > bestShared) {
         bestShared = len;
         bestTarget = nb;
       }
-    if (bestTarget < 0) {
-      const gc = groupCentroid(grp);
-      let bestDist = Infinity;
-      for (let other = 0; other < activeGroups.length; other++) {
-        if (other === g || !activeGroups[other]) continue;
-        const oc = groupCentroid(activeGroups[other]!);
-        const d = Math.hypot(oc[0] - gc[0], oc[1] - gc[1]);
-        if (d < bestDist) {
-          bestDist = d;
-          bestTarget = other;
-        }
+    // Never glue a disconnected island across empty space.
+    if (bestTarget < 0) continue;
+    const dst = activeGroups[bestTarget]!;
+    // Splice whole batches in target-first order. A chain of merges
+    // neither recopies earlier faces nor changes their order.
+    (dst.tail ?? dst).next = grp;
+    dst.tail = grp.tail ?? grp;
+    dst.areaPx += grp.areaPx;
+    for (const [nb, len] of shared[g]!) {
+      shared[nb]!.delete(g);
+      if (nb !== bestTarget) {
+        const total = (shared[bestTarget]!.get(nb) ?? 0) + len;
+        shared[bestTarget]!.set(nb, total);
+        shared[nb]!.set(bestTarget, total);
       }
     }
-    if (bestTarget >= 0) {
-      const dst = activeGroups[bestTarget]!;
-      activeGroups[bestTarget] = {
-        faces: [...dst.faces, ...grp.faces],
-        areaPx: dst.areaPx + grp.areaPx,
-      };
-      for (const [nb, len] of shared[g]!) {
-        shared[nb]!.delete(g);
-        if (nb !== bestTarget) {
-          shared[bestTarget]!.set(nb, (shared[bestTarget]!.get(nb) ?? 0) + len);
-          shared[nb]!.set(bestTarget, (shared[nb]!.get(bestTarget) ?? 0) + len);
-        }
-      }
-      shared[g]!.clear();
-      activeGroups[g] = null;
-      remainingCount--;
-    }
+    shared[g]!.clear();
+    activeGroups[g] = null;
+    remainingCount--;
   }
 
   const accepted: Array<{
@@ -855,21 +819,24 @@ export function tessellateFootprint(
   for (let idx = 0; idx < activeGroups.length; idx++) {
     const grp = activeGroups[idx];
     if (!grp) continue;
-    const cellCut = grp.cut ?? buildCutFromFaces(grp.faces);
-    if (!cellCut) continue;
+    for (let batch = grp.next; batch; batch = batch.next)
+      for (const face of batch.faces) grp.faces.push(face);
+    const cellCut = buildCutFromFaces(grp.faces);
+    if (!cellCut)
+      throw new MotionError(`Cannot represent fracture cell for ${key}`);
     oldToFinalId.set(idx, accepted.length);
     accepted.push({ oldIdx: idx, grp, cellCut });
   }
 
   const cells: VoronoiCell[] = accepted.map(({ oldIdx, grp, cellCut }, id) => {
     const pxCentroid = groupCentroid(grp);
-    const neighbors: number[] = [];
+    const boundaries: Array<{ neighbor: number; lengthPx: number }> = [];
     for (const [nbOld, len] of shared[oldIdx]!) {
-      if (len <= 1e-4) continue;
       const nbFinal = oldToFinalId.get(nbOld);
-      if (nbFinal !== undefined) neighbors.push(nbFinal);
+      if (nbFinal !== undefined)
+        boundaries.push({ neighbor: nbFinal, lengthPx: len });
     }
-    neighbors.sort((a, b) => a - b);
+    boundaries.sort((a, b) => a.neighbor - b.neighbor);
     return {
       id,
       cut: cellCut,
@@ -885,11 +852,76 @@ export function tessellateFootprint(
           pxCentroid[0] - epicentrePx[0],
           pxCentroid[1] - epicentrePx[1],
         ) / pixelsPerMetre,
-      neighbors,
+      boundaries,
     };
   });
 
   return cells;
+}
+
+// [LAW:one-source-of-truth] A fork and its live strip share the same
+// undeformed sheet. Only cuts depend solely on that sheet and the strike
+// location. Stress, work, poses and the advancing front always belong to
+// the current solver. Bound storage even for a continuous stream of hits.
+export class FractureGeometry {
+  private readonly patterns: Array<{
+    key: string;
+    u: number;
+    v: number;
+    pattern: ReturnType<typeof rupturePattern>;
+  }> = [];
+
+  constructor(
+    private readonly shape: Cut,
+    private readonly sheet: Bounds,
+  ) {}
+
+  at(key: string, uv: Vec) {
+    const [u, v] = uv;
+    const hit = this.patterns.find(
+      (p) => p.key === key && p.u === u && p.v === v,
+    );
+    if (hit) return hit.pattern;
+    const gaugeM = Math.max(
+      1e-4,
+      Math.min(...this.sheet.sizePx) / pixelsPerMetre,
+    );
+    const pattern = rupturePattern(
+      tessellateFootprint(key, this.shape, this.sheet, uv),
+      gaugeM,
+      this.shape,
+    );
+    if (this.patterns.length === 2) this.patterns.shift();
+    this.patterns.push({ key, u, v, pattern });
+    return pattern;
+  }
+}
+
+function rupturePattern(
+  cells: readonly VoronoiCell[],
+  gaugeM: number,
+  shape: Cut,
+) {
+  if (cells.length < 2) return;
+  const sortedDists = cells.map((c) => c.epicentreDist).sort((a, b) => a - b);
+  const minCoreCount = Math.min(
+    cells.length,
+    Math.max(4, Math.round(cells.length * 0.12)),
+  );
+  const coreRadius = Math.max(
+    // A central hit must be able to break across the full strip.
+    gaugeM / 2,
+    sortedDists[minCoreCount - 1]! + 1e-6,
+  );
+
+  const parentPerimeter = perimeterOf(shape.triangles);
+  const reached = cells.filter((c) => c.epicentreDist <= coreRadius);
+  const initial = partitionByReachedSet(
+    cells,
+    parentPerimeter,
+    new Set(reached.map((c) => c.id)),
+  );
+  return { coreRadius, parentPerimeter, initial };
 }
 
 interface InitiationCandidate {
@@ -902,7 +934,7 @@ interface InitiationCandidate {
   readonly originWorld: Vec;
   readonly frontSpeed: number;
   readonly coreRadius: number;
-  readonly cells: readonly VoronoiCell[];
+  readonly pattern: NonNullable<ReturnType<typeof rupturePattern>>;
   readonly tickets: readonly ContactLossTicket[];
 }
 
@@ -917,7 +949,7 @@ export function evaluateInitiation(
   strike?: StrikeStimulus,
   contactTickets: readonly ContactLossTicket[] = [],
 ): InitiationCandidate | undefined {
-  const { admittedSheet: sheet, admittedShape: shape } = part;
+  const { admittedSheet: sheet } = part;
   const { cells, kin, at } = part.fractureState();
   if (!cells.length) return undefined;
   const area = part.area;
@@ -982,20 +1014,20 @@ export function evaluateInitiation(
   const touchingTickets: ContactLossTicket[] = [];
   let claimableContactLoss = 0;
   for (const ticket of contactTickets) {
-    const { patch } = ticket;
-    if (patch.separation > touchResolution || patch.duration <= 0) continue;
-    const isA = patch.partA === part.partId;
-    const isB = patch.partB === part.partId;
+    const isA = ticket.partA === part.partId;
+    const isB = ticket.partB === part.partId;
     if (!isA && !isB) continue;
     touchingTickets.push(ticket);
     claimableContactLoss += ticket.budget.remaining;
 
-    const edgeInfo = part.lattice.boundaryEdge(isA ? patch.edgeA : patch.edgeB);
-    const jMag = Math.hypot(patch.normalImpulse, patch.tangentImpulse);
+    const edgeInfo = part.lattice.boundaryEdge(
+      isA ? ticket.edgeA : ticket.edgeB,
+    );
+    const jMag = Math.hypot(ticket.normalImpulse, ticket.tangentImpulse);
     const patchLen = Math.max(edgeInfo?.length ?? 0, 0.25 * gaugeM);
-    const tractionStress = jMag / patch.duration / (patchLen * h);
+    const tractionStress = jMag / ticket.duration / (patchLen * h);
     const shockStress = plugMass > 0 ? impedance * (jMag / plugMass) : 0;
-    addPulse(patch.point, Math.max(tractionStress, shockStress), false);
+    addPulse(ticket.point, Math.max(tractionStress, shockStress), false);
   }
 
   if (peakStress < fractureLaw.strength) return undefined;
@@ -1004,27 +1036,17 @@ export function evaluateInitiation(
     totalElastic + kin.internalKineticEnergy + claimableContactLoss;
   if (!(availableWork > 0)) return undefined;
 
-  const voronoiCells = tessellateFootprint(key, shape, sheet, bestUv);
-  if (voronoiCells.length < 2) return undefined;
-
-  const sortedDists = voronoiCells
-    .map((c) => c.epicentreDist)
-    .sort((a, b) => a - b);
-  const minCoreCount = Math.min(
-    voronoiCells.length,
-    Math.max(4, Math.round(voronoiCells.length * 0.12)),
-  );
-  const coreRadius = Math.max(
-    0.58 * gaugeM,
-    sortedDists[minCoreCount - 1]! + 1e-6,
-  );
+  const pattern = part.fractureGeometry.at(key, bestUv);
+  if (!pattern) return undefined;
 
   const waveSpeed = Math.sqrt((modulus * h) / Math.max(1e-6, arealDensity));
   const rawCrackSpeed =
     0.38 * Math.sqrt((peakStress * h) / Math.max(1e-6, arealDensity));
+  // The crack trails the elastic wave. At UI scale this gives the first
+  // chips time to separate before the next ring loses cohesion.
   const frontSpeed = Math.max(
     0.45,
-    Math.min(Math.max(1.1, 0.48 * waveSpeed), rawCrackSpeed),
+    Math.min(Math.max(1.1, waveSpeed / 6), rawCrackSpeed),
   );
 
   return {
@@ -1036,32 +1058,38 @@ export function evaluateInitiation(
     epicentrePx: [bestUv[0] * sheet.sizePx[0], bestUv[1] * sheet.sizePx[1]],
     originWorld: bestWorld,
     frontSpeed,
-    coreRadius,
-    cells: voronoiCells,
+    coreRadius: pattern.coreRadius,
+    pattern,
     tickets: touchingTickets,
   };
 }
 
-interface PartitionPlan {
-  readonly detached: readonly VoronoiCell[];
-  readonly remnantGroups: ReadonlyArray<{
-    readonly cells: readonly VoronoiCell[];
-    readonly cut: Cut;
-    readonly perimeter: number;
-  }>;
-  readonly crackLength: number;
-  readonly damageEnergy: number;
-  readonly arrested: boolean;
+// [LAW:decomposition] An energy probe needs only the boundary. Assemble
+// faces once on acceptance, including when forks reuse the initial split.
+class RemnantGroup {
+  private merged?: Cut;
+
+  constructor(
+    readonly cells: readonly VoronoiCell[],
+    readonly perimeter: number,
+  ) {}
+
+  get cut() {
+    return (this.merged ??= mergeCellsCut(this.cells));
+  }
 }
 
-function partitionByReachedSet(
+interface Partition {
+  readonly detached: readonly VoronoiCell[];
+  readonly remnantGroups: readonly RemnantGroup[];
+  readonly crackLength: number;
+}
+
+export function partitionByReachedSet(
   allCells: readonly VoronoiCell[],
   parentPerimeter: number,
   reachedIds: ReadonlySet<number>,
-  toughness: number,
-  depth: number,
-  arrested: boolean,
-): PartitionPlan {
+): Partition {
   const detached: VoronoiCell[] = [];
   const unreached = new Map<number, VoronoiCell>();
   for (const c of allCells) {
@@ -1069,18 +1097,30 @@ function partitionByReachedSet(
     else unreached.set(c.id, c);
   }
 
-  const groups: VoronoiCell[][] = [];
+  const remnantGroups: RemnantGroup[] = [];
+  const visited = new Set<number>();
   for (const seed of unreached.values()) {
     unreached.delete(seed.id);
+    visited.clear();
     const queue = [seed];
     const comp: VoronoiCell[] = [];
+    let perimeter = 0;
     while (queue.length) {
       const cell = queue.pop()!;
       comp.push(cell);
-      for (const nb of cell.neighbors) {
-        const neighbor = unreached.get(nb);
+      perimeter += cell.perimeter;
+      visited.add(cell.id);
+      for (const { neighbor: id, lengthPx } of cell.boundaries) {
+        // Each internal edge appears on both cell perimeters. Its second
+        // visit cancels both sides, even for a seam too short to bind cells.
+        if (visited.has(id)) {
+          perimeter -= (2 * lengthPx) / pixelsPerMetre;
+          continue;
+        }
+        if (lengthPx <= 1e-4) continue;
+        const neighbor = unreached.get(id);
         if (neighbor) {
-          unreached.delete(nb);
+          unreached.delete(id);
           queue.push(neighbor);
         }
       }
@@ -1088,58 +1128,51 @@ function partitionByReachedSet(
     // Single-cell unreached islands have zero remaining internal bonds, so
     // they detach immediately rather than forming a 1-cell remnant.
     if (comp.length === 1) detached.push(comp[0]!);
-    else groups.push(comp);
+    else remnantGroups.push(new RemnantGroup(comp, perimeter));
   }
 
   let childPerimeters = 0;
   for (const d of detached) childPerimeters += d.perimeter;
-  const remnantGroups = groups.map((cells) => {
-    const cut = mergeCellsCut(cells);
-    const perimeter = perimeterOf(cut.triangles);
-    childPerimeters += perimeter;
-    return { cells, cut, perimeter };
-  });
+  for (const group of remnantGroups) childPerimeters += group.perimeter;
 
   const crackLength = Math.max(0, 0.5 * (childPerimeters - parentPerimeter));
-  const damageEnergy = toughness * depth * crackLength;
-  return {
-    detached,
-    remnantGroups,
-    crackLength,
-    damageEnergy,
-    arrested,
-  };
+  return { detached, remnantGroups, crackLength };
 }
 
-function planFrontPartition(
-  allCells: readonly VoronoiCell[],
-  parentPerimeter: number,
+function planFrontPartition<R extends SpawnedRigidHandle>(
+  carrier: SplitCarrier<R>,
   frontRadius: number,
   availableWork: number,
   toughness: number,
   depth: number,
-  requireFullFront: boolean,
-): PartitionPlan | undefined {
+) {
+  function affordable(partition: Partition, arrested: boolean) {
+    const damageEnergy = toughness * depth * partition.crackLength;
+    if (
+      partition.detached.length + partition.remnantGroups.length >= 2 &&
+      damageEnergy + 1e-6 <= availableWork
+    ) {
+      return { ...partition, damageEnergy, arrested };
+    }
+    return undefined;
+  }
+  // Only topology is reusable. The live material and the work available
+  // at this instant decide whether the entire initiation is affordable.
+  if (carrier.kind === "elastic")
+    return affordable(carrier.pattern.initial, false);
+
+  const { cells: allCells, perimeter: parentPerimeter } = carrier.remnant;
   const reachedByFront = allCells.filter((c) => c.epicentreDist <= frontRadius);
   if (!reachedByFront.length) return undefined;
-
-  const minBuffer = 1e-6;
-  const fullSet = new Set(reachedByFront.map((c) => c.id));
-  const fullPlan = partitionByReachedSet(
-    allCells,
-    parentPerimeter,
-    fullSet,
-    toughness,
-    depth,
-    false,
-  );
-  if (
-    fullPlan.detached.length + fullPlan.remnantGroups.length >= 2 &&
-    fullPlan.damageEnergy + minBuffer <= availableWork
-  ) {
-    return fullPlan;
+  function plan(reached: readonly VoronoiCell[], arrested: boolean) {
+    const ids = new Set(reached.map((c) => c.id));
+    return affordable(
+      partitionByReachedSet(allCells, parentPerimeter, ids),
+      arrested,
+    );
   }
-  if (requireFullFront) return undefined;
+  const fullPlan = plan(reachedByFront, false);
+  if (fullPlan) return fullPlan;
 
   // Available work cannot sever the entire front advancement; find the largest
   // epicentre-ordered prefix affordable within the single energy budget and arrest.
@@ -1148,22 +1181,11 @@ function planFrontPartition(
   );
   let lo = 1,
     hi = reachedByFront.length - 1,
-    best: PartitionPlan | undefined;
+    best: ReturnType<typeof plan>;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    const prefixSet = new Set(reachedByFront.slice(0, mid).map((c) => c.id));
-    const cand = partitionByReachedSet(
-      allCells,
-      parentPerimeter,
-      prefixSet,
-      toughness,
-      depth,
-      true,
-    );
-    if (
-      cand.detached.length + cand.remnantGroups.length >= 2 &&
-      cand.damageEnergy + minBuffer <= availableWork
-    ) {
+    const cand = plan(reachedByFront.slice(0, mid), true);
+    if (cand) {
       best = cand;
       lo = mid + 1;
     } else {
@@ -1212,7 +1234,6 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
   const source = sampleCarrier(carrier, sizePx);
   const {
     partId: parentPartId,
-    cells: allCells,
     parentPerimeter,
     mass: mPre,
     centre: xCm,
@@ -1227,10 +1248,9 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
   const matchingTickets: ContactLossTicket[] = [];
   let maxClaimableContact = 0;
   for (const ticket of contactTickets) {
-    const { patch } = ticket;
     const avail = ticket.budget.remaining;
-    if (patch.separation > touchResolution || !(avail > 0)) continue;
-    if (patch.partA === parentPartId || patch.partB === parentPartId) {
+    if (!(avail > 0)) continue;
+    if (ticket.partA === parentPartId || ticket.partB === parentPartId) {
       matchingTickets.push(ticket);
       maxClaimableContact += avail;
     }
@@ -1238,13 +1258,11 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
 
   const maxAvailableWork = uPre + keInternalPre + maxClaimableContact;
   const plan = planFrontPartition(
-    allCells,
-    parentPerimeter,
+    carrier,
     frontRadius,
     maxAvailableWork,
     fractureLaw.toughness,
     elasticLaw.depth,
-    source.requireFullFront,
   );
   if (!plan) return undefined;
 
@@ -1265,11 +1283,13 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
       perimeter: cell.perimeter,
     });
   }
-  for (const group of plan.remnantGroups) {
+  for (const { cut, cells, perimeter } of plan.remnantGroups) {
     descriptors.push({
       isRemnant: true,
-      ...group,
-      area: cutArea(group.cut),
+      cut,
+      cells,
+      perimeter,
+      area: cutArea(cut),
     });
   }
   const count = descriptors.length;
@@ -1304,7 +1324,7 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
     const samples: Array<ReturnType<typeof source.sampleChild>> = [];
     for (let q = 0; q < count; q++) {
       const desc = descriptors[q]!;
-      const child = spawnRigid(desc.cut, masses[q]!, xCm, 0, desc.isRemnant);
+      const child = spawnRigid(desc.cut, masses[q]!, desc.isRemnant);
       children.push(child);
       const sample = source.sampleChild(child.pivotPx);
       samples.push(sample);

@@ -1,3 +1,4 @@
+import type { ContactLossTicket } from "./contacts.js";
 import {
   ActiveEvents,
   RigidBodyDesc,
@@ -39,7 +40,6 @@ import {
   evaluateInitiation,
   executeSplit,
   remnantDeformation,
-  type ContactLossTicket,
   type SpawnedRigidHandle,
   type SplitCarrier,
   type SplitRemnant,
@@ -65,13 +65,7 @@ import {
   type Drive,
   type Population,
 } from "./rules.js";
-import {
-  Solids,
-  footprint,
-  touchResolution,
-  type SavedSolid,
-  type Solid,
-} from "./solids.js";
+import { Solids, footprint, type SavedSolid, type Solid } from "./solids.js";
 import {
   DissipationBudget,
   Thermal,
@@ -196,6 +190,9 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   private collider!: Collider;
   private shape: Cut;
   mass: number;
+  area!: number;
+  inertia!: number;
+  private localCentre!: Vector;
   private pivotPxValue: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
@@ -221,8 +218,6 @@ class Rigid implements SpawnedRigidHandle, GripHost {
           pieceId: number;
           shape: Cut;
           mass: number;
-          centre: Vec;
-          angle: number;
           body: RigidBodyDesc;
         },
   ) {
@@ -247,10 +242,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       this.mass =
         "mass" in initial ? initial.mass : initial.density * this.area;
       this.target(bounds);
-      if ("centre" in initial) {
-        this.body.setRotation(initial.angle, false);
-        this.moveCentre({ x: initial.centre[0], y: initial.centre[1] });
-      } else {
+      // Split children take their pose together after mass reconciliation.
+      if ("offset" in initial) {
         this.seat();
         const [dx, dy] = initial.offset ?? [0, 0];
         if (dx || dy)
@@ -301,7 +294,12 @@ class Rigid implements SpawnedRigidHandle, GripHost {
 
   private measure(bounds: Bounds) {
     const { body, shape } = this;
-    for (const value of [body.mass(), body.principalInertia()])
+    // [LAW:one-source-of-truth] The collider's local properties change only
+    // on admission, replacement or a mass edit, never with the world pose.
+    this.area = this.collider.volume();
+    this.inertia = body.principalInertia();
+    this.localCentre = body.localCom();
+    for (const value of [body.mass(), this.inertia])
       if (!(value > 0 && Number.isFinite(value)))
         throw new MotionError("Cannot represent the fitted mass and inertia");
     const [w, h] = bounds.sizePx,
@@ -309,10 +307,9 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.sizePx = bounds.sizePx;
     let minY = Infinity,
       maxY = -Infinity;
-    const local = body.localCom();
     this.pivotPxValue = [
-      ((a + b) * w) / 2 + local.x * pixelsPerMetre,
-      h / 2 + local.y * pixelsPerMetre,
+      ((a + b) * w) / 2 + this.localCentre.x * pixelsPerMetre,
+      h / 2 + this.localCentre.y * pixelsPerMetre,
     ];
     this.radius = 0;
     for (const face of shape.triangles)
@@ -337,9 +334,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   private moveCentre({ x, y }: { x: number; y: number }) {
-    const { body } = this;
-    const local = body.localCom(),
-      angle = body.rotation(),
+    const { body, localCentre: local } = this;
+    const angle = body.rotation(),
       c = Math.cos(angle),
       s = Math.sin(angle);
     body.setTranslation(
@@ -381,16 +377,16 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     );
   }
 
-  get area(): number {
-    return this.collider.volume();
+  exposeShard<K>(solids: Solids<K>, key: K, surface?: ContactSurface) {
+    this.expose(solids, key, surface);
+    // Rapier checks group membership before generating contact manifolds.
+    // Scene-only debris belongs to group 1 and accepts every group except 1.
+    if (surface?.fragmentContacts === "scene")
+      this.collider.setCollisionGroups(0x0001fffe);
   }
 
   get pivotPx(): Vec {
     return this.pivotPxValue;
-  }
-
-  get inertia(): number {
-    return this.body.principalInertia();
   }
 
   get centre(): Vec {
@@ -423,11 +419,16 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     return this.centre;
   }
 
-  setKinematics(velocity: Vec, spin: number) {
-    this.body.setLinvel({ x: velocity[0], y: velocity[1] }, true);
+  setKinematics([vx, vy]: Vec, angular: number) {
+    // [LAW:one-source-of-truth] Rapier accepts these dynamic shards' velocities
+    // as float32. Budget the exact values sent, including any recoil correction.
+    const x = Math.fround(vx),
+      y = Math.fround(vy),
+      spin = Math.fround(angular);
+    this.body.setLinvel({ x, y }, true);
     this.body.setAngvel(spin, true);
     this.solid?.invalidate();
-    return { velocity: this.velocity, spin: this.spin };
+    return { velocity: [x, y] as const, spin };
   }
 
   get interval() {
@@ -459,7 +460,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     const { x, y } = body.linvel();
     return {
       mass: this.mass,
-      inertia: body.principalInertia(),
+      inertia: this.inertia,
       velocity: [x, y] as const,
       spin: body.angvel(),
     };
@@ -739,10 +740,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       },
       !this.held && !this.solid,
     );
-    body.addTorque(
-      -body.principalInertia() * frequency ** 2 * body.rotation(),
-      false,
-    );
+    body.addTorque(-this.inertia * frequency ** 2 * body.rotation(), false);
   }
 
   settle() {
@@ -1008,6 +1006,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     offsets: new Map(),
     drives: new Map(),
     solids: new Map(),
+    observeTouches: false,
     grabs: new Set(),
     materials: new Map(),
     connections: new Map(),
@@ -1288,11 +1287,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // the live post-advance topology.
     let hasEntryChanges = false;
     let driveChanged = false;
+    // [LAW:no-ambient-temporal-coupling] Changing observations needs a frame
+    // even at rest, without splitting a physics tick or waking a body.
+    let touchesChanged = this.claims.observeTouches !== next.observeTouches;
     for (const [key, entry] of this.liveEntriesAt(cutoff)) {
       const diff = this.diffEntry(key, entry, next);
       if (!diff) continue;
       hasEntryChanges = true;
       if (diff.driveToApply) driveChanged = true;
+      if (diff.surfaceChange && next.observeTouches) touchesChanged = true;
     }
 
     const preJoints = this.joints.plan(
@@ -1368,6 +1371,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return (
       released ||
       driveChanged ||
+      touchesChanged ||
       thermalChanged ||
       rupturedOnRetune ||
       progressed ||
@@ -1612,7 +1616,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const thermalSettings = this.claims.thermals.get(key);
     for (const piece of pieces) {
       piece.driveWith(unconstrained, false);
-      piece.expose(this.solids, key, visible ? solidSurface : undefined);
+      piece.exposeShard(this.solids, key, solidSurface);
       this.detachedShards.push({
         key,
         admission: entry.admission,
@@ -1635,7 +1639,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         shard.exposure.state !== "clipped"
       )
         return shard;
-      shard.piece.expose(this.solids, key, solidSurface);
+      shard.piece.exposeShard(this.solids, key, solidSurface);
       return {
         ...shard,
         exposure: {
@@ -1732,15 +1736,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       fractureLaw,
       carrier,
       contactTickets,
-      spawnRigid: (shape, mass, centre, angle, isRemnant) => {
+      spawnRigid: (shape, mass, isRemnant) => {
         const partId = this.nextPartId++;
         return new Rigid(this.solver, ruptureSheet, {
           partId,
           pieceId: isRemnant ? parent.pieceId : partId,
           shape,
           mass,
-          centre,
-          angle,
           body: RigidBodyDesc.dynamic().setCcdEnabled(true),
         });
       },
@@ -1748,8 +1750,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (!result) return undefined;
     // Register only accepted children. releaseShards exposes detached pieces
     // with the surface they keep after the parent changes or disappears.
+    const changedShape = refit(ruptureSheet, entry.sheet) === "shape";
     for (const { rigid } of result.remnants) {
-      if (ruptureSheet !== entry.sheet) rigid.rebindSheetFaces(entry.sheet);
+      if (changedShape) rigid.rebindSheetFaces(entry.sheet);
       if (visible) rigid.expose(this.solids, key, this.claims.solids.get(key));
     }
     partReplacements?.set(parent.partId, result.childPartIds);
@@ -1834,6 +1837,24 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   ): boolean {
     let topologyChanged = false;
 
+    // Index only material that can still break. A contact between two
+    // breakable parts references one budget from both adjacency lists.
+    const incident = new Map<number, ContactLossTicket[]>();
+    for (const entry of this.entries.values()) {
+      if (entry.status !== "fitted" && entry.status !== "clipped") continue;
+      if (!entry.properties.fracture) continue;
+      const { matter } = entry;
+      if (matter.kind === "elastic") incident.set(matter.strip.partId, []);
+      if (matter.kind === "fractured")
+        for (const rem of matter.remnants)
+          if (rem.state === "propagating") incident.set(rem.rigid.partId, []);
+    }
+    if (incident.size)
+      for (const ticket of contactTickets) {
+        incident.get(ticket.partA)?.push(ticket);
+        incident.get(ticket.partB)?.push(ticket);
+      }
+
     for (const [key, entry] of this.entries) {
       if (
         (entry.status !== "fitted" && entry.status !== "clipped") ||
@@ -1876,7 +1897,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           timeSeconds,
           frontRadius,
           { kind: "remnant", remnant: rem, epicentrePx: fractured.epicentrePx },
-          contactTickets,
+          incident.get(rem.rigid.partId) ?? [],
           partReplacements,
         );
         if (!res) {
@@ -1910,13 +1931,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       this.joints.sync(this.claims.connections, (a) => this.endpoint(a));
     if (this.releaseUnanchoredRemnants()) topologyChanged = true;
 
-    for (const key of [...this.entries.keys()]) {
+    for (const [key, entry] of this.entries) {
+      if (entry.status !== "fitted" && entry.status !== "clipped") continue;
+      if (entry.matter.kind !== "elastic") continue;
       if (
         this.tryInitiateRupture(
           key,
           timeSeconds,
           undefined,
-          contactTickets,
+          incident.get(entry.matter.strip.partId),
           partReplacements,
         )
       )
@@ -1958,7 +1981,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const beforePowers = sources.length
       ? sources.map((s) => s.readPower())
       : undefined;
-    const patches = this.solids.step(time, elapsed);
+    const contactTickets = this.solids.step(time, elapsed);
     for (const cost of work) this.driveWork += cost(elapsed);
     if (beforePowers) {
       for (const [index, source] of sources.entries()) {
@@ -1973,26 +1996,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           );
       }
     }
-    const contactTickets: ContactLossTicket[] = [];
-    for (const patch of patches) {
-      if (patch.separation > touchResolution || !(patch.loss > 0)) continue;
-      contactTickets.push({
-        patch,
-        budget: new DissipationBudget(patch.loss),
-      });
-    }
     const timeAfterStep = time + elapsed;
     const partReplacements = new Map<number, readonly number[]>();
     this.advanceFractures(timeAfterStep, contactTickets, partReplacements);
-    for (const ticket of contactTickets) {
-      const sideA = partReplacements.get(ticket.patch.partA) ?? [
-        ticket.patch.partA,
-      ];
-      const sideB = partReplacements.get(ticket.patch.partB) ?? [
-        ticket.patch.partB,
-      ];
-      this.thermal.convertDissipation("contact", [sideA, sideB], ticket.budget);
-    }
+    this.thermal.convertContacts(contactTickets, partReplacements);
     this.thermal.step(elapsed);
     this.driven((entry, drive) => {
       if (drive.kind === "follow" && entry.matter.kind !== "elastic")
@@ -2706,7 +2713,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         contacts: this.solids.contacts.take(),
         // [LAW:nothing-unseen] [LAW:no-ambient-temporal-coupling] Sample
         // sustained geometric surface contacts at the advanced simulation date.
-        touches: this.solids.touches(),
+        touches: this.claims.observeTouches ? this.solids.touches() : undefined,
         exchanges,
         fractures,
         deformations,

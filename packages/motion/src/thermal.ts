@@ -1,3 +1,4 @@
+import type { ContactLossTicket } from "./contacts.js";
 import {
   MotionError,
   type Piece,
@@ -706,16 +707,65 @@ export class Thermal<K> {
     }
   }
 
+  // [LAW:one-source-of-truth] Sum each original side's remaining work before
+  // expanding its children. A slab struck at many points can split into many
+  // chips in the same tick. Visit each contact and each child only once.
+  convertContacts(
+    contacts: readonly ContactLossTicket[],
+    replacements: ReadonlyMap<number, readonly number[]>,
+  ) {
+    if (!contacts.length) return;
+    const shares = new Map<number, number>();
+    const replaced = new Set<number>();
+    for (const [parent, children] of replacements)
+      if (children.some((id) => this.bodyByPart.has(id))) replaced.add(parent);
+    const equipped = (id: number) =>
+      this.bodyByPart.has(id) || replaced.has(id);
+    for (const { partA, partB, budget } of contacts) {
+      const loss = budget.claim();
+      if (!loss) continue;
+      const a = equipped(partA),
+        b = equipped(partB);
+      if (!a && !b) {
+        this.unconvertedMechanicalLoss += loss;
+        continue;
+      }
+      const share = a && b ? loss / 2 : loss;
+      if (a) shares.set(partA, (shares.get(partA) ?? 0) + share);
+      if (b) shares.set(partB, (shares.get(partB) ?? 0) + share);
+    }
+    for (const [id, heat] of shares) {
+      const children = replacements.get(id);
+      if (children) this.distribute("contact", [children], heat);
+      else {
+        this.depositHeat(this.bodyByPart.get(id)!, "contact", heat);
+        this.convertedJoules += heat;
+      }
+    }
+  }
+
+  private depositHeat(node: BodyNode<K>, source: string, share: number) {
+    node.kelvin = (node.capacity * node.kelvin + share) / node.capacity;
+    this.recordTransfer(node, source, share);
+  }
+
+  convertDissipation(
+    source: "deformation" | "damping",
+    participantGroups: ReadonlyArray<readonly number[]>,
+    budget: DissipationBudget,
+  ) {
+    this.distribute(source, participantGroups, budget.claim());
+  }
+
   // [LAW:one-source-of-truth] Partition dissipated mechanical energy equally
   // across thermally equipped participating sides, and by heat capacity within
   // each side so fracturing one colliding body into N fragments never dilutes
   // the unfractured partner's share or overheats tiny slivers.
-  convertDissipation(
+  private distribute(
     source: "contact" | "deformation" | "damping",
     participantGroups: ReadonlyArray<readonly number[]>,
-    budget: DissipationBudget,
+    available: number,
   ) {
-    const available = budget.claim();
     if (!(available > 0)) return;
     const equippedSides: Array<{
       readonly nodes: ReadonlyArray<BodyNode<K>>;
@@ -748,8 +798,7 @@ export class Thermal<K> {
             : 1 / side.nodes.length;
         const share = sideShare * weight;
         if (!(share > 0)) continue;
-        node.kelvin = (node.capacity * node.kelvin + share) / node.capacity;
-        this.recordTransfer(node, source, share);
+        this.depositHeat(node, source, share);
       }
     }
     this.convertedJoules += available;

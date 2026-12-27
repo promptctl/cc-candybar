@@ -219,6 +219,8 @@ Use `observe(() => store.generation)` with `elements.bind` when a button changes
 
 Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A rigid control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Initial density and cuts are set at admission. Each piece keeps its mass through resize. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
 
+Use `world.beforeFrame(() => world.commit(hit))` when the display should show the instant of impact. Motion advances the previous state to the next sample, applies the edit there and paints the break. The debris travels on the following tick. Call the returned function to cancel. Suspension holds queued input until resume, disposal cancels it, and callbacks added during input run on a later frame. A plain `world.commit(hit)` still takes effect immediately.
+
 `world.batch(() => { feed.complete(); feed.complete(); })` dates both events at one instant in that world. Another world uses its own clock. The solver admits up to 100 ms after a stall. Call `const resume = world.suspend()` to pause explicitly, then `resume()` when the view returns. The last resume releases the pause. Kicks during a pause or without an available moving target are reported as skipped. They never replay. A frame reports cumulative `simulatedSeconds` and `omittedSeconds` for motion. Sleeping creates no simulation debt.
 
 ## Change a moving stop’s speed
@@ -341,7 +343,9 @@ A `drive` supplies a total force in newtons across all particles. A whole-strip 
 
 For a physical contact patch, pass its witnesses from one solve to `contactStress(points, area)` with the loaded area in square metres. The result gives mean pressure and signed shear in pascals. The function excludes predictive impulses across a gap and returns `undefined` if none bear on the patch. A point alone gives no area. Pressure and shear use each witness’s local normal and tangent and the recorded solve duration.
 
-For two deformable meshes, the [Rapier fork](https://github.com/brandon-fryslie/rapier) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair. `frame.touches` lists solid portions in actual geometric contact at the current sample—including resting, pinned, sleeping, and deformable-to-deformable pairs that emit no solver impulse—while excluding predictive impulses across a positive gap.
+For two deformable meshes, the [Rapier fork](https://github.com/brandon-fryslie/rapier) exposes normal and friction impulses without their contact positions. Such pairs have no witnesses in `frame.contacts`. An empty list gives no pressure measurement for the pair.
+
+Use `const stop = world.use(observeTouches())` to query which solids touch at each sample. Import `observeTouches` from `@promptctl/motion`. The resulting `frame.touches` array includes resting, pinned, sleeping, and deformable-to-deformable pairs, even when no impulse was emitted. It excludes predictions across a gap. An empty array means no solids touch. Call `stop()` when finished. With no observers installed, Motion skips the extra query and `frame.touches` is `undefined`. Solving collisions and reporting impulses in `frame.contacts` work either way.
 
 ## Cool a heated control
 
@@ -382,6 +386,8 @@ Read `frame.thermal.bodies` and `samples(frame, sparks)` on completed observatio
 
 Add `fracture: { strength, toughness }` alongside `elastic` on `material` so local stress and available internal work decide whether a loaded support flexes intact or ruptures outward from an impact into irregular hot fragments.
 
+By default, fragments collide with each other and can pile up. For a dense spray, use `solid("span", { friction: 0.38, restitution: 0.12, fragmentContacts: "scene" })`. Detached pieces with this setting pass through one another while still hitting intact material and pieces using the default `"all"`. Each fragment keeps the setting it had when it became visible. Rapier handles filtering and continuous detection. An explicit `observeTouches()` still reports geometric touch independently of collision response.
+
 ```ts
 import {
   environment, free, hold, material, point, signal, solid, thermal, weld, type Setup,
@@ -417,6 +423,8 @@ export function ruptureSupport(w: Setup<"wall" | "beam" | "floor">) {
 `strength` is failure stress in pascals (`N/m²`) and `toughness` is Griffith fracture surface energy in `J/m²`. Both accept numbers or live `Reading<number>` inputs. Below either threshold, the support flexes elastically without losing mass—including non-rectangular connected footprints with RichJS Powerline arrows and notches. When local strain, strike shock, or contact patch stress and available internal work exceed the thresholds, the support parts progressively outward from the impact into dozens to hundreds of irregular polygonal pieces combining heavy chunks with small chips over its actual fitted area.
 
 Severed pieces appear in `frame.pieces` and `frame.thermal.bodies` with `status: "detached"`. They keep the retiring ink of the region they came from across subsequent label updates or layout removals, depth-occlude controls behind them without activating actions or grips, retain their thermal energy plus fracture dissipation heat, and collide genuinely with live moving surfaces. Surviving outer remnants bearing a joint stay `fitted` until the cohesive front reaches their anchor or the joint is removed. Read `frame.fractures` once per sample for each progressive split’s `origin`, `crackLength`, `detachedCount`, `remnantCount`, conserved `before` and `after` states, claimed `contactWork`, `damageEnergy`, `heat`, and `separationEnergy`.
+
+For a predictable strike location, a [checkpoint fork](../../site/ui/motion-scenes.ts) can exercise the impact while the scene loads. Each intact sheet retains the last two cut patterns used at exact material coordinates. A later strike checks current stress and available work before using the geometry. The fork owns its poses, velocities and heat. Dispose the fork and checkpoint when preparation finishes. This trades setup time for lower first-input latency.
 
 ## Refit a strip and inspect it at a second scale
 

@@ -80,6 +80,7 @@ export {
   initial,
   kick,
   material,
+  observeTouches,
   pivot,
   population,
   rail,

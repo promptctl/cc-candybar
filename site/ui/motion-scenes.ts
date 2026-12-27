@@ -1694,6 +1694,11 @@ function createThermalScene(): SceneRuntime {
 }
 
 function createFractureScene(): SceneRuntime {
+  const contactModes = [
+    { value: "scene", label: "Scene only" },
+    { value: "all", label: "Scene + other fragments" },
+  ] as const;
+  let fragmentContacts: (typeof contactModes)[number]["value"] = "scene";
   const heatModes = [
     { value: "off", label: "Fracture only" },
     { value: "cooling", label: "Individual cooling" },
@@ -1752,6 +1757,18 @@ function createFractureScene(): SceneRuntime {
     },
     {
       kind: "choice",
+      id: "fracture-contacts",
+      label: "Fragment collisions · new run",
+      options: contactModes,
+      read: () => fragmentContacts,
+      write: (value) => {
+        const mode = contactModes.find((option) => option.value === value);
+        if (mode) fragmentContacts = mode.value;
+      },
+      remount: true,
+    },
+    {
+      kind: "choice",
       id: "fracture-heat",
       label: "Heat model · new run",
       options: heatModes,
@@ -1773,7 +1790,7 @@ function createFractureScene(): SceneRuntime {
     title: "Progressive Fracture",
     eyebrow: "P09 · Outward Rupture",
     summary:
-      "Strike a span or shatter both at once. Individual cooling tracks each fragment’s temperature in the readings below. Switch to Fracture only and repeat the strike to compare frame times. Changing modes restarts both scenes.",
+      "Strike a span or shatter both at once. Fragments always hit the anvil and intact spans. Turn on collisions between fragments to see them pile up, then compare frame times. Changing either mode restarts both scenes.",
     notes: [
       {
         title: "Strength & Griffith Work",
@@ -1787,7 +1804,7 @@ function createFractureScene(): SceneRuntime {
     knobs,
     subscribeKnobs: (listener) =>
       subscribeReadings([strengthReading, toughnessReading], listener),
-    mountRevision: () => `fracture:${heatMode}`,
+    mountRevision: () => `fracture:${heatMode}:${fragmentContacts}`,
     mountBench: bindBench<Key>((onError) => ({
       keys,
       setup(w) {
@@ -1798,7 +1815,7 @@ function createFractureScene(): SceneRuntime {
           hold("pinR"),
           free("spanA"),
           grab("spanA"),
-          solid("spanA", surface),
+          solid("spanA", { ...surface, fragmentContacts }),
           material("spanA", {
             density: 2,
             cuts: [],
@@ -1816,7 +1833,7 @@ function createFractureScene(): SceneRuntime {
           weld(end("pinL"), end("spanA", 0)),
           free("spanB"),
           grab("spanB"),
-          solid("spanB", surface),
+          solid("spanB", { ...surface, fragmentContacts }),
           material("spanB", {
             density: 2,
             cuts: [],
@@ -1912,31 +1929,81 @@ function createFractureScene(): SceneRuntime {
           };
         }
 
-        function strikeSpan(target: "spanA" | "spanB", u: number) {
+        const strikes = new Set<() => void>();
+
+        function launch(
+          message: string,
+          first: Operation<Key>,
+          ...rest: Operation<Key>[]
+        ) {
           if (!lastFrame) return;
+          const cancel = world.beforeFrame(() => {
+            strikes.delete(cancel);
+            try {
+              world.commit(first, ...rest);
+              note = message;
+              notify();
+            } catch (error) {
+              onError(error);
+            }
+          });
+          strikes.add(cancel);
+        }
+
+        const spots = { spanA: 0.5, spanB: 0.78 };
+
+        function spanStrike(target: keyof typeof spots) {
+          return strike(
+            target,
+            point(spots[target], 0.5),
+            impulse(0, state.strikeImpulseMNs / 1000),
+          );
+        }
+
+        function strikeSpan(target: keyof typeof spots) {
+          launch(
+            `Struck ${target} at u=${spots[target].toFixed(2)} (${state.strikeImpulseMNs} mN·s)`,
+            spanStrike(target),
+          );
+        }
+
+        function rowStrike() {
+          const j = state.strikeImpulseMNs / 1000;
+          return [
+            strike("spanA", point(spots.spanA, 0.5), impulse(-0.12 * j, j)),
+            strike("spanB", point(0.65, 0.5), impulse(0.12 * j, j)),
+          ] as const;
+        }
+
+        // Exercise the supported strike locations during setup. Forks share
+        // immutable cuts with the intact sheet, never a pose or an impulse.
+        function prepareStrikes() {
+          const start = world.checkpoint();
           try {
-            const j = state.strikeImpulseMNs / 1000;
-            world.commit(strike(target, point(u, 0.5), impulse(0, j)));
-            note = `Struck ${target} at u=${u.toFixed(2)} (${state.strikeImpulseMNs} mN·s)`;
-            notify();
-          } catch (error) {
-            onError(error);
+            const row = start.fork();
+            try {
+              row.commit(...rowStrike());
+              // Include the first contacts with the surviving spans.
+              row.advance(4 / 120);
+            } finally {
+              row.dispose();
+            }
+            const corner = start.fork();
+            try {
+              corner.commit(spanStrike("spanB"));
+            } finally {
+              corner.dispose();
+            }
+          } finally {
+            start.dispose();
           }
         }
 
         function shatterRow() {
-          if (!lastFrame) return;
-          try {
-            const j = state.strikeImpulseMNs / 1000;
-            world.commit(
-              strike("spanA", point(0.5, 0.5), impulse(-0.12 * j, j)),
-              strike("spanB", point(0.65, 0.5), impulse(0.12 * j, j)),
-            );
-            note = "Simultaneous row strike on Span Alpha & Span Beta";
-            notify();
-          } catch (error) {
-            onError(error);
-          }
+          launch(
+            "Simultaneous row strike on Span Alpha & Span Beta",
+            ...rowStrike(),
+          );
         }
 
         function toggleFloor() {
@@ -1948,6 +2015,8 @@ function createFractureScene(): SceneRuntime {
         }
 
         function resetSpans() {
+          for (const cancel of strikes) cancel();
+          strikes.clear();
           resetSeq += 1;
           totalCrackM = 0;
           totalDamageJ = 0;
@@ -1974,14 +2043,14 @@ function createFractureScene(): SceneRuntime {
 
         return {
           activate(key) {
-            if (key === "spanA") strikeSpan("spanA", 0.5);
-            else if (key === "spanB") strikeSpan("spanB", 0.78);
+            if (key === "spanA" || key === "spanB") strikeSpan(key);
             else if (key === "anvil") toggleFloor();
           },
           onFrame(frame) {
             if (!history) {
               try {
                 history = world.record({ limit: 8 });
+                prepareStrikes();
               } catch (error) {
                 onError(error);
               }
@@ -2015,13 +2084,13 @@ function createFractureScene(): SceneRuntime {
                   label: "Strike centre",
                   tone: "accent",
                   disabled: !lastFrame,
-                  run: () => strikeSpan("spanA", 0.5),
+                  run: () => strikeSpan("spanA"),
                 },
                 {
                   id: "strike-offcentre",
                   label: "Strike off-centre",
                   disabled: !lastFrame,
-                  run: () => strikeSpan("spanB", 0.78),
+                  run: () => strikeSpan("spanB"),
                 },
                 {
                   id: "shatter-row",

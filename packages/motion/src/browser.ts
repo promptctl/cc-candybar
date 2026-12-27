@@ -32,6 +32,8 @@ export interface World<K> extends Setup<K>, View<K>, Editor<K> {
   impulse(key: K, point: ControlPoint, impulse: Impulse): void;
   /** Run synchronous changes in order at one instant of this world. */
   batch(commands: () => void): void;
+  /** Run once at the date of the next sample, immediately before it. Returns cancellation. */
+  beforeFrame(commands: () => void): Stop;
   /** Pause the solver and display until every suspension is released. */
   suspend(): Stop;
 }

@@ -5,7 +5,6 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
-  Matrix4,
   OrthographicCamera,
   Raycaster,
   Scene,
@@ -87,8 +86,7 @@ class Layer<K> {
   private readonly sources: number[] = [];
   private readonly faces: Triangle[] = [];
   private mapped: readonly Cut[] = [];
-  private readonly pose = new Matrix4();
-  private readonly face = new Matrix4();
+
   constructor(
     readonly id: unknown,
     readonly key: K,
@@ -172,6 +170,7 @@ class Layer<K> {
     const remap =
       inView.length !== this.mapped.length ||
       inView.some((n, index) => fragments[n]!.cut !== this.mapped[index]);
+    const matrices = this.mesh.instanceMatrix.array;
     let i = 0;
     for (const n of inView) {
       const {
@@ -185,37 +184,31 @@ class Layer<K> {
       const z = depth + n;
       const [x, y] = pose.centre;
       const interactive = pose.status === "fitted";
-      if (surface) this.pose.identity().setPosition(0, 0, z);
-      else
-        this.pose
-          .makeRotationZ(-pose.angle)
-          .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, z);
-      // [LAW:one-source-of-truth] Reflect the downward physical Y axis once
-      // in the pose and its face basis. UVs follow the texture's own origin.
-      for (const [j, [a, c, b]] of (
-        surface?.worldPx ?? cut.triangles
-      ).entries()) {
-        this.face
-          .set(
-            b[0] - a[0],
-            c[0] - a[0],
-            0,
-            a[0] - px,
-            a[1] - b[1],
-            a[1] - c[1],
-            0,
-            py - a[1],
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            1,
-          )
-          .premultiply(this.pose);
-        this.mesh.setMatrixAt(i, this.face);
+      // Elastic vertices already carry the world pose. Reflect physical Y
+      // in both the rigid rotation and the face basis.
+      const triangles = surface?.worldPx ?? cut.triangles;
+      const cos = surface ? 1 : Math.cos(-pose.angle);
+      const sin = surface ? 0 : Math.sin(-pose.angle);
+      const tx = surface ? 0 : x * pixelsPerMetre;
+      const ty = surface ? 0 : -y * pixelsPerMetre;
+      for (let j = 0; j < triangles.length; j++) {
+        const [a, c, b] = triangles[j]!;
+        const bx = b[0] - a[0],
+          by = a[1] - b[1];
+        const cx = c[0] - a[0],
+          cy = a[1] - c[1];
+        const ax = a[0] - px,
+          ay = py - a[1];
+        // [LAW:one-source-of-truth] Three initializes each instance to identity.
+        // Write just the two edge columns and origin that hit() also reads.
+        const offset = i * 16;
+        matrices[offset] = cos * bx - sin * by;
+        matrices[offset + 1] = sin * bx + cos * by;
+        matrices[offset + 4] = cos * cx - sin * cy;
+        matrices[offset + 5] = sin * cx + cos * cy;
+        matrices[offset + 12] = cos * ax - sin * ay + tx;
+        matrices[offset + 13] = sin * ax + cos * ay + ty;
+        matrices[offset + 14] = z;
         this.partIds[i] = partId;
         this.pieceIds[i] = pieceId;
         this.interactives[i] = interactive;

@@ -207,6 +207,27 @@ async function visit() {
           `#${id} [data-action="undo"]`,
         )!.disabled,
     );
+  const collisions =
+    document.querySelector<HTMLSelectElement>("#fracture-contacts")!;
+  check(
+    collisions.value === "scene",
+    "Expected scene-only collisions at launch",
+  );
+  collisions.value = "all";
+  collisions.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("full contact restarts both hosts with cooling", () =>
+    fresh(true),
+  );
+  document
+    .querySelector<HTMLButtonElement>('#panel [data-action="shatter-row"]')!
+    .click();
+  await until(
+    "full contact shatters the React row",
+    () => healthy() && parseInt(metric("panel", "Detached"), 10) > 0,
+  );
+  collisions.value = "scene";
+  collisions.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("scene-only contacts reset both hosts", () => fresh(true));
   heat.value = "off";
   heat.dispatchEvent(new Event("change", { bubbles: true }));
   await until("fracture alone starts without temperature readings", () =>

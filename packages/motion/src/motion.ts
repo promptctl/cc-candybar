@@ -38,6 +38,7 @@ export function motion<K extends string>(
   const time = timeline(clock.performance);
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
+  const inputs = new Set<() => void>();
   let session: Session<K> = { state: "pending" };
   let dynamics: Dynamics<K, Sheet>;
   let main: Viewport<K>;
@@ -130,6 +131,29 @@ export function motion<K extends string>(
   }
 
   function draw() {
+    if (!inputs.size) return sampleFrame();
+    // [LAW:no-ambient-temporal-coupling] A commit replaces the solver.
+    // Resolve the active stage after input, at the very same physical date.
+    time.batch(() => {
+      for (const run of [...inputs]) {
+        if (session.state !== "active" || dynamics.suspended) return;
+        if (!inputs.delete(run)) continue;
+        try {
+          run();
+        } catch (error) {
+          device.report({
+            kind: "fault",
+            root,
+            revision: revision(),
+            error: failure("Cannot apply frame input", error),
+          });
+        }
+      }
+      if (session.state === "active" && !dynamics.suspended) sampleFrame();
+    });
+  }
+
+  function sampleFrame() {
     const stage = session;
     if (stage.state !== "active") return;
     const { fit } = stage;
@@ -348,6 +372,7 @@ export function motion<K extends string>(
   function dispose() {
     if (session.state === "disposed") return;
     session = { state: "disposed" };
+    inputs.clear();
     runAll(cleanup.splice(0).reverse());
   }
   try {
@@ -388,6 +413,13 @@ export function motion<K extends string>(
     batch(commands) {
       open();
       time.batch(commands);
+    },
+    beforeFrame(commands) {
+      open();
+      const run = () => commands();
+      inputs.add(run);
+      wake();
+      return () => inputs.delete(run);
     },
     suspend() {
       open();

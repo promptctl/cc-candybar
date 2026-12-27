@@ -94,7 +94,11 @@ export function sameSurface(
   a: ContactSurface | undefined,
   b: ContactSurface | undefined,
 ) {
-  return a?.friction === b?.friction && a?.restitution === b?.restitution;
+  return (
+    a?.friction === b?.friction &&
+    a?.restitution === b?.restitution &&
+    a?.fragmentContacts === b?.fragmentContacts
+  );
 }
 
 /** The one definition of equal material. */
@@ -142,6 +146,7 @@ export function isPopulation(value: unknown): value is Population {
 type Choice<K> =
   | { kind: "material"; key: K; settings: MaterialProperties }
   | { kind: "solid"; key: K; settings: ContactSurface }
+  | { kind: "observeTouches" }
   | ({ key: K } & Drive)
   | { kind: "grab"; key: K }
   | { kind: "kick"; key: K; source: Stream<Impulse> }
@@ -340,15 +345,25 @@ export function solid<K extends string>(
   key: K,
   settings: ContactProperties,
 ): Rule<K> {
-  const { friction, restitution } = admit(surface, settings, `${key}.solid`);
+  const { friction, restitution, fragmentContacts } = admit(
+    surface,
+    settings,
+    `${key}.solid`,
+  );
   return rule([key], (read) => ({
     kind: "solid",
     key,
     settings: {
+      fragmentContacts,
       friction: read(friction, `${key}.solid.friction`),
       restitution: read(restitution, `${key}.solid.restitution`),
     },
   }));
+}
+
+/** Include geometric contact between solids in each frame while installed. */
+export function observeTouches(): Rule<never> {
+  return rule([], () => ({ kind: "observeTouches" }));
 }
 
 /** Permit a pointer to pull the moving material at its hit point. */
@@ -489,6 +504,7 @@ export interface Claims<K> {
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
   readonly solids: ReadonlyMap<K, ContactSurface>;
+  readonly observeTouches: boolean;
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
@@ -515,6 +531,7 @@ export function resolve<K>(
   const offsets = new Map<K, Vec>();
   const drives = new Map<K, Drive>();
   const solids = new Map<K, ContactSurface>();
+  let observeTouches = false;
   const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
   const connections = new Map<Owner, Map<string, Connection<K>>>();
@@ -573,6 +590,10 @@ export function resolve<K>(
           drives.set(key, claimed);
           break;
         }
+        case "observeTouches":
+          // [LAW:composability] One query serves every observer in this roster.
+          observeTouches = true;
+          break;
         case "solid":
           if (solids.has(choice.key))
             throw new RuleConflict(
@@ -640,6 +661,7 @@ export function resolve<K>(
     offsets,
     drives,
     solids,
+    observeTouches,
     grabs,
     materials,
     connections,

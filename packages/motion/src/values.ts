@@ -347,6 +347,7 @@ export type Transfer = z.output<typeof transferSchema>;
 export type TransferOptions = z.input<typeof transferSchema>;
 
 export const surface = z.strictObject({
+  fragmentContacts: z._default(z.enum(["all", "scene"]), "all"),
   friction: setting(
     z
       .number({ error: "Friction must be finite" })
@@ -366,7 +367,7 @@ export const surface = z.strictObject({
 export type ContactSurface = {
   readonly [P in keyof typeof surface.shape]: Extract<
     z.output<typeof surface>[P],
-    number
+    number | string
   >;
 };
 export type ContactProperties = z.input<typeof surface>;

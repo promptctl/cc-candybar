@@ -18,6 +18,7 @@ import {
   active as isSiteActive,
   ContactPose,
   Contacts,
+  touchResolution,
   type ContactSite,
 } from "./contacts.js";
 import {
@@ -219,8 +220,6 @@ export function footprint(
   );
 }
 
-// Tolerance for observing geometric touch in metres.
-export const touchResolution = 2e-6;
 const zero: Vector = { x: 0, y: 0 };
 
 // A soft collider is a boundary. Use its actual filled cells for geometric
@@ -277,6 +276,28 @@ interface Touch<K> {
   contact: ShapeContact;
 }
 
+function sleeping(site: Site<unknown>) {
+  return site.kind === "soft"
+    ? site.soft.isSleeping()
+    : site.body.isDynamic() && site.body.isSleeping();
+}
+
+function bounds(sites: ReadonlyArray<Site<unknown>>) {
+  const boxes = new Float32Array(4 * sites.length);
+  for (const [i, site] of sites.entries()) {
+    const { mins, maxs } =
+      site.kind === "soft"
+        ? site.soft.computeParticleAabb()
+        : site.collider.computeAabb();
+    const pad = site.skin + touchResolution;
+    boxes[4 * i] = mins.x - pad;
+    boxes[4 * i + 1] = mins.y - pad;
+    boxes[4 * i + 2] = maxs.x + pad;
+    boxes[4 * i + 3] = maxs.y + pad;
+  }
+  return boxes;
+}
+
 // Shape.contactShape rebuilds both native shapes on every call. Retain the
 // FEM mesh and its spatial index for the lifetime of this pose alone.
 class FilledQueries {
@@ -326,7 +347,7 @@ class FilledQueries {
 export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
   private readonly retuned = new Set<RigidSite<K>>();
-  private readonly pendingOverlaps: Array<Site<K>> = [];
+  private readonly pendingOverlaps = new Set<Site<K>>();
   private observed?: ReadonlyArray<Touch<K>>;
   readonly contacts: Contacts<K>;
 
@@ -422,7 +443,7 @@ export class Solids<K> {
     } else {
       applySurface(properties);
       collider.setCollisionGroups(0xffffffff);
-      pendingOverlaps.push(site);
+      pendingOverlaps.add(site);
     }
     sites.set(collider.handle, site);
     const bumpGeometry = () => this.invalidatePose();
@@ -439,7 +460,7 @@ export class Solids<K> {
       repositioned() {
         site.start.invalidate();
         bumpGeometry();
-        pendingOverlaps.push(site);
+        pendingOverlaps.add(site);
       },
       update: applySurface,
       remove() {
@@ -450,6 +471,7 @@ export class Solids<K> {
         });
         if (paired) surface.wake();
         if (site.kind === "rigid") retuned.delete(site);
+        pendingOverlaps.delete(site);
         sites.delete(collider.handle);
         collider.setCollisionGroups(0);
         bumpGeometry();
@@ -466,34 +488,20 @@ export class Solids<K> {
     this.contacts.dispose();
   }
 
-  private touching(): ReadonlyArray<Touch<K>> {
-    if (this.sites.size < 2) return [];
-    if (this.observed) return this.observed;
+  // The world's broad phase describes the last step. Index current geometry,
+  // including filled sheets and edits made before a step.
+  private query<T>(
+    sites: ReadonlyArray<Site<K>>,
+    visit: (
+      index: Bvh,
+      touch: (first: Site<K>, second: Site<K>) => Touch<K> | undefined,
+    ) => T,
+  ): T {
     this.solver.propagateModifiedBodyPositionsToColliders();
-    // The world's broad phase describes the last step. Index the current
-    // geometry, including filled sheets and edits made before a step.
-    const sites = Array.from(this.sites.values());
-    const bounds = new Float32Array(4 * sites.length);
-    for (const [i, site] of sites.entries()) {
-      const { mins, maxs } =
-        site.kind === "soft"
-          ? site.soft.computeParticleAabb()
-          : site.collider.computeAabb();
-      const pad = site.skin + touchResolution;
-      bounds[4 * i] = mins.x - pad;
-      bounds[4 * i + 1] = mins.y - pad;
-      bounds[4 * i + 2] = maxs.x + pad;
-      bounds[4 * i + 3] = maxs.y + pad;
-    }
-
-    const index = new Bvh(bounds);
+    const index = new Bvh(bounds(sites));
     let filled: FilledQueries | undefined;
     try {
-      const pairs: Array<Touch<K>> = [];
-      const candidates = index.intersectingPairs();
-      for (let i = 0; i < candidates.length; i += 2) {
-        const first = sites[candidates[i]!]!;
-        const second = sites[candidates[i + 1]!]!;
+      return visit(index, (first, second) => {
         // Orient the normal by material identity, independent of tree order.
         const a = first.partId < second.partId ? first : second;
         const b = first.partId < second.partId ? second : first;
@@ -525,47 +533,72 @@ export class Solids<K> {
             );
         } else contact = a.collider.contactCollider(b.collider, margin);
         if (contact && contact.distance - skin <= touchResolution)
-          pairs.push({ a, b, separation: contact.distance - skin, contact });
-      }
-
-      this.observed = pairs;
-      return pairs;
+          return { a, b, separation: contact.distance - skin, contact };
+        return undefined;
+      });
     } finally {
       index.free();
       filled?.free();
     }
   }
 
+  private touching(): ReadonlyArray<Touch<K>> {
+    if (this.sites.size < 2) return [];
+    if (this.observed) return this.observed;
+    const sites = Array.from(this.sites.values());
+    this.observed = this.query(sites, (index, touch) => {
+      const pairs: Array<Touch<K>> = [];
+      const candidates = index.intersectingPairs();
+      for (let i = 0; i < candidates.length; i += 2) {
+        const hit = touch(sites[candidates[i]!]!, sites[candidates[i + 1]!]!);
+        if (hit) pairs.push(hit);
+      }
+      return pairs;
+    });
+    return this.observed;
+  }
+
   // [LAW:no-ambient-temporal-coupling] Enabling collision or teleporting a
   // solid body onto a sleeping neighbor must wake both before the host idles.
   wakeOverlaps() {
     const { pendingOverlaps, sites } = this;
-    if (!pendingOverlaps.length) return;
-    const added = pendingOverlaps.splice(0);
-    if (sites.size < 2) return;
-    const sleeping = (s: Site<K>) =>
-      s.kind === "soft"
-        ? s.soft.isSleeping()
-        : s.body.isDynamic() && s.body.isSleeping();
-    let anySleeping = false;
-    for (const s of sites.values())
-      if (sleeping(s)) {
-        anySleeping = true;
-        break;
-      }
-    if (!anySleeping) return;
-    const targets = new Set(added.filter((s) => sites.has(s.collider.handle)));
-    if (!targets.size) return;
-    for (const { a, b, separation } of this.touching()) {
-      if (
-        separation < -touchResolution &&
-        (targets.has(a) || targets.has(b)) &&
-        (sleeping(a) || sleeping(b))
-      ) {
-        a.surface.wake();
-        b.surface.wake();
-      }
+    if (!pendingOverlaps.size) return;
+    const changed: Array<Site<K>> = [];
+    const unchanged: Array<Site<K>> = [];
+    if (sites.size > 1) {
+      for (const site of sites.values())
+        if (sleeping(site))
+          (pendingOverlaps.has(site) ? changed : unchanged).push(site);
     }
+    // An unchanged sleeper can only gain an overlap with a changed site.
+    // A changed sleeper can also land on a stationary wall.
+    if (unchanged.length) this.wake(unchanged, Array.from(pendingOverlaps));
+    if (changed.length) this.wake(changed, Array.from(sites.values()));
+    pendingOverlaps.clear();
+  }
+
+  private wake(
+    sleepers: ReadonlyArray<Site<K>>,
+    sites: ReadonlyArray<Site<K>>,
+  ) {
+    this.query(sites, (index, touch) => {
+      for (const site of sleepers) {
+        if (!sleeping(site)) continue;
+        // One sleeper at a time bounds candidate storage even in a pile.
+        // A single penetration is enough to schedule the next step.
+        const hits = index.intersectionsWithAabbs(bounds([site]));
+        for (let i = 0; i < hits.length; i += 2) {
+          const other = sites[hits[i]!]!;
+          if (other === site) continue;
+          const hit = touch(site, other);
+          if (hit && hit.separation < -touchResolution) {
+            hit.a.surface.wake();
+            hit.b.surface.wake();
+            break;
+          }
+        }
+      }
+    });
   }
 
   // [LAW:nothing-unseen] [LAW:composability] Report all solid pairs currently
@@ -615,8 +648,8 @@ export class Solids<K> {
       this.retuned.delete(site);
     }
     solver.timestep = seconds;
-    const patches = this.contacts.step(sites, time, seconds);
+    const losses = this.contacts.step(sites, time, seconds);
     this.invalidatePose();
-    return patches;
+    return losses;
   }
 }
