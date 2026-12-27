@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1304",
+      "ref": "refs/pull/1304/merge",
+      "sha": "30fad4e17b3a005ffad874ee5493cea0def26698",
+      "timestamp": "2026-12-27T04:50:56.899Z",
+      "commits": [
+        {
+          "sha": "30fad4e17b3a005ffad874ee5493cea0def26698",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:48:59-07:00",
+          "message": "Merge ff3236a2e88bc9ce2433243f9287cbfd3864fc48 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
+        },
+        {
+          "sha": "ff3236a2e88bc9ce2433243f9287cbfd3864fc48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:48:45-07:00",
+          "message": "feat(motion): gather loose or supplied material at live fitted seats\n\nGive each cut a damped approach and a Rapier lock after contact and local clearance. Carry the original chip, heat and pending work through world edits and gate the current action on seated coverage.\n\ncandybar-physical-motion-hmcb.7fa\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8fb9ddec5ef48f390279b6d76c69d7a029a4bf11",
