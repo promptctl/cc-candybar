@@ -165,6 +165,15 @@
       gap: 14px;
       color: #42575d;
     }
+    .checkpoint {
+      width: 240px;
+    }
+    .checkpoint legend {
+      margin: 0 auto 5px;
+    }
+    .checkpoint button {
+      min-height: 36px;
+    }
     #graph {
       background: #112837;
       padding: 8px 10px 5px 0;
@@ -184,8 +193,8 @@
       margin-bottom: 9px;
     }
     .group {
-      padding-bottom: 19px;
-      margin-bottom: 19px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
       border-bottom: 1px solid #cdd3c9;
     }
     button,
@@ -275,6 +284,15 @@
       padding-top: 15px;
       letter-spacing: 0.7px;
     }
+    @media (min-width: 851px) and (max-width: 1040px), (max-width: 680px) {
+      .under {
+        flex-wrap: wrap;
+      }
+      .checkpoint {
+        order: 1;
+        width: 100%;
+      }
+    }
     @media (max-width: 850px) {
       .grid {
         grid-template-columns: 1fr;
@@ -329,7 +347,7 @@
         >
           <path d="M1 9 Q6 2 12 9 T23 9M1 16 Q6 9 12 16 T23 16" /></svg
         >CandyMotion</b
-      ><small>Fluid study &nbsp; / &nbsp; v0.2</small>
+      ><small>Fluid study &nbsp; / &nbsp; v0.3</small>
     </header>
     <h1>Liquid glass</h1>
     <p id="help">
@@ -352,6 +370,13 @@
         </div>
         <div class="under">
           <span class="value" id="count">210 particles</span>
+          <fieldset class="checkpoint" disabled>
+            <legend>Checkpoint <span id="saved" role="status"></span></legend>
+            <div class="row">
+              <button type="button" id="save">Save</button>
+              <button type="button" id="restore" disabled>Restore</button>
+            </div>
+          </fieldset>
           <div id="graph"></div>
         </div>
       </section>

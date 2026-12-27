@@ -1,6 +1,6 @@
-# Liquid glass · S02
+# Liquid glass · v0.3
 
-Build from the repository root with Node 26. The study installs the [optional Rapier package](https://github.com/promptctl/rapier/releases/tag/salva-0.21.0-2) only here. Every import, including the grip and joint code, resolves to that one instance.
+Build from the repository root with Node 26. The study installs the [optional Rapier package](https://github.com/promptctl/rapier/releases/tag/salva-0.21.0-3) only here. Every import, including the grip and joint code, resolves to that one instance.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -12,25 +12,44 @@ open dist/index.html
 
 The resulting HTML runs offline. Grab a corner, rotate, then release while moving. The hand travels at up to 4 m/s within the tray. Cut on the downswing. Compare the two drop densities and a miss. Reset before comparing the same shake with rigid ballast. The tank and the statusline share a sample. The yellow dash marks the initial fill, even if water spills into the surrounding tray.
 
-Run `npm test` in this directory for the physical controls, browser checks and timing report. Use `npx playwright install chromium webkit` if the matching browser binaries are absent. The report arrays give CPU submission, physics, boundary update, solver including reaction, particle readout, drawing including uploads and both views, and display callback interval, all in milliseconds. Boundary and solver are parts of physics. The first array is the first gravity departure of the falling body. Busy values average the subsequent frames through tick 145. Each sampled callback advances one tick to compare identical work. The interactive page uses elapsed time. Timing is diagnostic.
+Press **Save** during the splash. Change the load or drop another tag, then press **Restore**. The saved setup, motion, grips and clock resume together. Save while paused to return to a still frame. The checkpoint stays in this tab until the next save or reload. Save is disabled during pointer capture so restoring a saved UI never recreates a hand that left the canvas.
 
-## S02 observations
+## Continuation
 
-In offscreen Chromium 159 and WebKit 27.2, cutting at tick 28 preserved the swing and the scene rested at tick 510. The next shake lifted 30 samples above the opening at once and the test counted 24 returns below 0.6 m. The 0.4× and 1.75× drops reached minimum center heights of 0.447 and 0.233 m. Peak water height was 0.615 and 0.846 m, against 0.445 m for a miss. Compare the initial mass of the insert with the water using the native particle volume. Shaking can spill water into the tray.
+Run `npm test` here with the Playwright Chromium and WebKit binaries installed. For each case a fresh worker receives a checkpoint and only the subsequent commands. It starts a new WASM instance. The live tank continues without reconstruction. The test compares every primary particle position and velocity and the pose and velocity of both moving bodies on each of the next 150 ticks. Cases cover a cut at tick 28 saved at tick 98, a shake saved before its first tick and partway through, a hand continuing to pull and release, and deletion followed by slot reuse. The failed edit changes both solvers before throwing. Separate checks cover a diverging branch, the partial tick, pause, idle, wake and teardown.
 
-Moving the rotating tank by (4, 4) m changed relative velocity by at most 0.000009 m/s with static samples and 0.000015 m/s with dynamic contacts. Before the [world-space correction](https://github.com/promptctl/salva/commit/b0667a84b91dcf600e90c3dc51c9154a54070ce2), even a single rotating wall differed by 3.14 m/s for static samples.
+The S02 reconstruction from just visible fluid arrays and rigid bytes diverged by 2.49 mm in one tick. Boundary prediction and XSPH had been reading the previous interval. [Salva](https://github.com/promptctl/salva/tree/88484be07ab6bec56fc46fca1b227531d75dc18a) now starts with the current interval, including on the first step. It saves both arenas, the timestep manager, material and solver settings, and ordered couplings. This build uses single-threaded DFSPH and XSPH. Snapshots are specific to the build.
 
-A fresh pipeline built from visible arrays and a Rapier snapshot at tick 98 diverged by 2.49 mm in one tick. An empty step *before* inserting those samples removed that first difference. Boundary prediction and XSPH read the previous interval. This experiment isolates the problem without establishing that a longer resume is exact.
+[Upstream #71](https://github.com/dimforge/salva/pull/71) describes the collider ordering problem still present at b0667a8. A fixed grid hash seed also leaves contact traversal dependent on retained capacity. Insertion order now determines both visits. The solver reuses one coefficient per particle across neighboring contacts. Both divergence and dynamic prediction use motion relative to the wall. A zero-gravity uniform translation had induced relative speeds up to 1.25 m/s. The two native controls now preserve co-motion.
 
-Both views together, 804 × 452 and 85 × 48 CSS pixels, in ms. Values smaller than the clock resolution can read as zero.
+## Packaged observations
 
-| Engine | Count | First draw | Impact | Busy mean | Busy p95 | Physics | Boundary | Solve | Read | Upload + draw |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Chromium | 210 | 15.4 | 0.5 | 0.63 | 0.8 | 0.40 | 0.03 | 0.19 | 0.01 | 0.22 |
-| Chromium | 2100 | 8.5 | 4.2 | 5.75 | 10.1 | 5.51 | 0.11 | 4.66 | 0.02 | 0.23 |
-| WebKit | 210 | 12 | <1 | 0.72 | 1 | 0.44 | 0.05 | 0.15 | 0.05 | 0.23 |
-| WebKit | 2100 | 7 | 4 | 5.93 | 10 | 5.44 | 0.05 | 4.53 | 0.04 | 0.45 |
+Offscreen Chromium 159 and WebKit 27.2 agreed on the physical observations. The cut preserved swing velocity and produced 0.050 m/s peak lateral recoil. The following shake lifted 51 samples above the rim at once and the test counted 42 returns below 0.6 m. The light and heavy drops reached center heights of 0.458 and 0.241 m. Peak water height was 0.666 and 0.832 m, against 0.445 m for a miss. Translating the rotating tank by (4, 4) m changed relative velocity by under 0.000015 m/s with either sampler.
 
-Only the 210 run includes cold graphics initialization. The 10× cost concentrates in solving pressure and forces. First paint exceeded 8.33 ms. Normal busy submission fit. Display callbacks averaged about 16.7 ms and GPU timers were unavailable, so 120 visible FPS remains unverified.
+One panel and one statusline share one solved sample and upload. At 210 particles both solvers take one step per 120 Hz tick. The 2100-particle control has the same liquid mass and uses two coupled steps per tick. At the finer spacing one step allowed samples into the base on impact and the pool stayed active past 20 s. The heavy drops now rest at 4.50 and 10.25 s respectively. Idle playback requests no further frames.
 
-The 210-particle drop stopped at tick 570 (4.75 s). Even a 300 × 187 px throw over 100 ms stayed inside the tray and rested at tick 1950. At rest the display stops requesting frames. The 2100-particle drop still moved at 20 s in both engines. The report records a null idle tick at that limit.
+### Elapsed-time playback
+
+CPU submission per display callback in milliseconds, including elapsed steps, readout, upload, both views and frame graph. The first column of timings is the first draw after starting the heavy drop. Mean and p95 cover the remaining callbacks through idle at 210 and through callback 48 at 2100. Interval is the observed display callback spacing.
+
+| Engine | Particles | First | Mean | p95 | Interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 210 | 0.3 | 1.12 | 1.3 | 16.67 |
+| Chromium | 2100 | 5.4 | 21.03 | 38.5 | 28.01 |
+| WebKit | 210 | 2 | 2.35 | 5 | 33.33 |
+| WebKit | 2100 | 23 | 24.55 | 43 | 34.72 |
+
+Normal submission fit the 8.33 ms budget. GPU timers were unavailable and the hosts delivered 60 and 30 callbacks per second, so 120 visible FPS remains unverified. Dense playback can fall behind. The catch-up limit is eight ticks per callback.
+
+### Controlled one-tick frames
+
+One tick per callback with the 804 × 452 panel and 85 × 48 statusline. First impact is the first departure of the falling body from gravity alone. Busy means cover the subsequent frames through tick 145. Boundary and solver times are included in physics and sum both substeps for dense water. Solver time includes transmitting impulses. Readout can fall below clock resolution. The raw report arrays end with callback interval.
+
+| Engine | Particles | Impact | Busy | p95 | Physics | Boundary | Solve | Read | Upload + draw |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 210 | 0.7 | 0.77 | 0.9 | 0.50 | 0.03 | 0.23 | <0.01 | 0.27 |
+| Chromium | 2100 | 17.6 | 7.25 | 13.1 | 6.99 | 0.24 | 4.99 | 0.02 | 0.25 |
+| WebKit | 210 | 1 | 1.33 | 3 | 0.70 | 0.09 | 0.30 | 0.02 | 0.61 |
+| WebKit | 2100 | 16 | 7.29 | 17 | 6.84 | 0.20 | 4.99 | 0.05 | 0.40 |
+
+The initial shader preparation and first draw took 77 ms in Chromium and 26 ms in WebKit. The controls become active after preparation. Timings are diagnostic, with correctness checked by physical observations and work counts.
