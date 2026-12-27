@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1320",
+      "ref": "refs/pull/1320/merge",
+      "sha": "27effcef50684ae5ecbf417bb06cae977b47773d",
+      "timestamp": "2026-12-27T13:42:27.464Z",
+      "commits": [
+        {
+          "sha": "27effcef50684ae5ecbf417bb06cae977b47773d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:40:16-07:00",
+          "message": "Merge 1875f9c060a1cdf6fe695fb572291f58987b47a4 into f8453802395c0e6f57b0f0d745fdd803889e5854\n"
+        },
+        {
+          "sha": "1875f9c060a1cdf6fe695fb572291f58987b47a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:39:32-07:00",
+          "message": "fix(webkit): keep the panel and document mounted behind other apps\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f8453802395c0e6f57b0f0d745fdd803889e5854",
