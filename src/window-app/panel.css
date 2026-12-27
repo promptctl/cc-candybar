@@ -1,8 +1,4 @@
-@font-face {
-  font-family: Candybar Powerline;
-  src: url("rich-powerline.woff2") format("woff2");
-  unicode-range: U+E0A0-E0D7;
-}
+@import "./fonts.css";
 :root { color-scheme: dark light; }
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; }
@@ -21,7 +17,7 @@ main {
   position: relative; display: flex; flex-direction: column;
   flex: none; margin-top: auto; width: 100%; overflow: hidden;
   background: Canvas; color: CanvasText;
-  font-family: "Candybar Powerline", Menlo, monospace;
+  font-family: var(--mono);
   white-space: pre; user-select: none;
 }
 /* Keep controls in layout for Motion's Range measurements. */

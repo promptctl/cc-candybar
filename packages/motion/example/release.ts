@@ -215,6 +215,7 @@ async function start() {
   const device = await three((event) => {
     if (event.kind === "fault") report(event.error);
   });
+  await Promise.all(Array.from(document.fonts, (face) => face.load()));
   const strip = experiment("strip", device, reading, record);
   const panel = experiment("panel", device, reading, record);
   window.addEventListener("pagehide", (event) => {

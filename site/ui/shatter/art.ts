@@ -1,7 +1,7 @@
 import { artwork, labels, letters, rowHeight } from "./fit";
 import { inkFrame, type Layer } from "./sequence";
 
-const font = '18px Powerline, Menlo, Consolas, "Liberation Mono", monospace';
+const font = "18px " + getComputedStyle(document.documentElement).getPropertyValue("--mono").trim();
 const density = 2;
 function canvas(width: number, height: number) {
   const sheet = document.createElement("canvas");
@@ -19,7 +19,7 @@ function canvas(width: number, height: number) {
 // material row. Adjacent silhouettes then share the exact same boundary.
 export async function grid() {
   const arrow = "\uE0B0";
-  if (!(await document.fonts.load("18px Powerline", arrow)).length)
+  if (!(await document.fonts.load(font, arrow)).length)
     throw Error("The Powerline font is unavailable");
   const cell = Math.round(canvas(1, 1).measureText("0000000000").width / 10);
   const ctx = canvas(cell, rowHeight);

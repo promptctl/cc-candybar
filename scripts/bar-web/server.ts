@@ -20,6 +20,7 @@ import http from "node:http";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 
+import { FONT_ASSETS } from "../../src/bar-window/fonts";
 import { composeBar, type Frame } from "../../src/render/frame";
 import {
   describeLink,
@@ -47,7 +48,10 @@ export interface BarWeb {
 
 const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
   "/": { file: "index.html", type: "text/html; charset=utf-8" },
-  "/rich-powerline.woff2": { file: "rich-powerline.woff2", type: "font/woff2" },
+  ...Object.fromEntries(FONT_ASSETS.map(name => ["/" + name, {
+    file: "fonts/" + name,
+    type: name.endsWith(".woff2") ? "font/woff2" : name.endsWith(".css") ? "text/css" : "text/plain",
+  }])),
   "/font.js": { file: "font.js", type: "text/javascript; charset=utf-8" },
   "/transport.js": { file: "transport.js", type: "text/javascript; charset=utf-8" },
 };

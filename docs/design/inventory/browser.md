@@ -9,7 +9,7 @@ An inventory read from the code, plus the requirements any browser listener has 
 - **Session discovery.** `src/bar-pane/index.ts` subscribes to the daemon with its pane's identity, and the host answers with the session confirmed for that pane, because a `/clear` changes the session id in the pane. `src/daemon/pane-visibility.ts` is how the daemon knows a pane is on screen.
 - **Backpressure.** `src/utils/newest-wins.ts` takes any `Writable`, holds one pending chunk, and writes it on `drain`.
 - **No listener in `src/`.** The only listener is the unix socket, whose parent directory is owned, mode 0700, and not a symlink.
-- **A dev harness.** `scripts/bar-web/server.ts` serves one bar over `node:http`, with a page (`scripts/bar-web/index.html`) and a font (`scripts/bar-web/rich-powerline.woff2`, with its `FONT-LICENSE`). It checks `Host` and takes JSON-only requests, and it is not meant to ship.
+- **A dev harness.** `scripts/bar-web/server.ts` serves one bar over `node:http`, with a page (`scripts/bar-web/index.html`) and JetBrainsMono Nerd Font Mono (`scripts/bar-web/fonts/`, including licenses). It checks `Host` and takes JSON-only requests, and it is not meant to ship.
 - **The site.** `site/build.mjs` bundles the daemon's own modules for a browser, with Node modules shimmed (`site/shims/`).
 - **Node.** `engines` in `package.json` is `^20.19.0 || >=22.12.0`. `WebSocket` there is a client global, and no WebSocket server is built in, so one needs a dependency or hand-written framing. The package has no runtime `dependencies`: everything is bundled.
 

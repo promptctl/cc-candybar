@@ -1,3 +1,4 @@
+import { loadBarFonts } from "./fonts.js";
 import { controls, device } from "./controls.js";
 import {
   windowMessageOf,
@@ -39,10 +40,7 @@ sizeBar(bar, { width: 8, height: 16 });
 window.present = (next) => {
   shown = next;
   if (panel) return panel.show(next.rows);
-  void Promise.all([
-    device(),
-    document.fonts.load('12px "Candybar Powerline"', "\uE0B0"),
-  ])
+  void Promise.all([device(), loadBarFonts(document)])
     .then(([gpu]) => {
       if (shown !== next) return;
       panel = controls(bar, gpu, accepted, console.error);

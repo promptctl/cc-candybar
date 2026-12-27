@@ -1,5 +1,5 @@
 import { buildSync } from "esbuild";
-import { copyFileSync } from "node:fs";
+import { cpSync, copyFileSync } from "node:fs";
 import path from "node:path";
 import { describeChrome, runChrome } from "../../helpers/chrome-replay";
 import { testDir } from "../../helpers/test-end";
@@ -20,10 +20,7 @@ describeChrome("The panel's page", () => {
       path.resolve("src/window-app/panel.css"),
       path.join(site, "panel.css"),
     );
-    copyFileSync(
-      path.resolve("scripts/bar-web/rich-powerline.woff2"),
-      path.join(site, "rich-powerline.woff2"),
-    );
+    cpSync(path.resolve("scripts/bar-web/fonts"), site, { recursive: true });
     const landed = await runChrome(site, {
       html: () =>
         '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><body><main></main><script src="probe.js"></script>',

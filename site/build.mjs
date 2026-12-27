@@ -4,7 +4,7 @@ import catalog from "./catalog.json" with { type: "json" };
 import { documentation } from "./documents.mjs";
 import { defaultProject, starter } from "../examples/plugins/service/projects.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -144,8 +144,8 @@ const ctx = await context({
       "space-grotesk": path.join(font, "files", "space-grotesk-latin-wght-normal.woff2"),
       "FFLATE-LICENSE": path.join(here, "..", "node_modules", "fflate", "LICENSE"),
       "SPACE-GROTESK-LICENSE": path.join(font, "LICENSE"),
-      "rich-powerline": path.join(page, "rich-powerline.woff2"),
-      "FONT-LICENSE": path.join(page, "FONT-LICENSE"),
+      ...Object.fromEntries(readdirSync(path.join(page, "fonts")).map(file =>
+        [path.parse(file).name, path.join(page, "fonts", file)])),
     }).map(([out, input]) => ({ out, in: input })),
     // A guide and its source share the same stem with different extensions.
     ...files.map(f => ({ out: f.slice(0, -path.extname(f).length), in: path.join(here, "..", f) + "?download" })),
@@ -165,7 +165,9 @@ const ctx = await context({
       // Add the Pages revision to local assets only in the published copy.
       build.onLoad({ filter: /release\.html$/ }, ({ path: file }) => ({
         loader: "copy",
-        contents: readFileSync(file, "utf8").replaceAll(/(?:href|src)="\.\/[^"]+\.(?:css|js)(?=")/g, "$&" + tag),
+        contents: readFileSync(file, "utf8")
+          .replace("</head>", '<link rel="stylesheet" href="./fonts.css">\n</head>')
+          .replaceAll(/(?:href|src)="\.\/[^"]+\.(?:css|js)(?=")/g, "$&" + tag),
       }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.

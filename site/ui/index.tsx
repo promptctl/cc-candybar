@@ -1,4 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadBarFonts } from "../../src/window-app/fonts";
 import { createRoot } from "react-dom/client";
 import { diagnosticMessage as message } from "../../src/utils/describe-value";
 import catalog from "../catalog.json";
@@ -510,6 +511,7 @@ export async function boot(loading: Promise<Guide>) {
     const [guide, response] = await Promise.all([
       loading,
       fetch("./examples.json" + new URL(import.meta.url).search),
+      loadBarFonts(document),
     ]);
     if (!response.ok) throw new Error(`Examples returned HTTP ${response.status}`);
     const { recipes: sources, plugins: library } = (await response.json()) as Examples;

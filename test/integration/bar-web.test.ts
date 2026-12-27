@@ -43,7 +43,7 @@ describe("bar-web", () => {
     return { status: res.status, json: (await res.json()) as View & { error?: string } };
   };
 
-  test("serves the page and the Powerline font", async () => {
+  test("serves the page and the bundled terminal font", async () => {
     web = await serve();
     const page = await fetch(web.url);
     expect(page.headers.get("content-type")).toMatch(/text\/html/);
@@ -51,7 +51,7 @@ describe("bar-web", () => {
     const preference = await fetch(new URL("/font.js", web.url));
     expect(preference.ok).toBe(true);
     expect(preference.headers.get("content-type")).toContain("javascript");
-    const font = await fetch(new URL("/rich-powerline.woff2", web.url));
+    const font = await fetch(new URL("/JetBrainsMonoNerdFontMono-Regular.woff2", web.url));
     expect(font.headers.get("content-type")).toBe("font/woff2");
   });
 
