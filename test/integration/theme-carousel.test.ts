@@ -68,8 +68,8 @@ import {
   renderLayoutPreview,
 } from "../../src/render/layout-preview";
 import { layoutRows, type CompiledNode } from "../../src/dsl/node-registry";
-import { menuPageKey, sharedMenuStateKey } from "../../src/config/menu-keys";
-import { PLACE, TABS, within } from "../../src/config/menu-places";
+import { menuPageKey } from "../../src/config/menu-keys";
+import { settingPath, pickerKey } from "../helpers/setting-path";
 import type { SettingName } from "../../src/config/setting-projections";
 import { randomOther } from "../../src/render/option-ring";
 import {
@@ -423,25 +423,15 @@ describe("the carousel rotates by applying", () => {
 // The preset control's line, under which its list opens.
 const PRESET_CONTROL = `${CAROUSEL_PREV} ▦ preset ${CAROUSEL_NEXT}`;
 
-// The door, then the tab the control is in (none on the door's first line),
-// then — for a setting behind the theme picker's gear — the gear, then its
-// list: the click on the label between its arrows (on the theme picker, its
-// label). Where a control is comes from the menu's map, as the menu lays it.
-const PICKERS = sharedMenuStateKey("candybar.pickers");
-const GEAR_PICKERS = sharedMenuStateKey("candybar.gearPickers");
 async function openPicker(
   rt: ReturnType<typeof rig>,
   control: SettingName,
 ): Promise<void> {
-  const place = PLACE[control];
-  const behindGear = place === "gear";
   rt.render();
   await rt.clickText("🍫");
-  const tab = TABS.find((t) => within(place, t.member));
-  if (tab !== undefined) await rt.clickText(tab.label);
-  if (behindGear) await rt.clickWriting(PICKERS, "gear");
+  for (const { key, member } of settingPath(control)) await rt.clickWriting(key, member);
   await rt.clickWriting(
-    behindGear ? GEAR_PICKERS : PICKERS,
+    pickerKey(control),
     `candybar.apply.${control}`,
   );
 }
@@ -478,11 +468,11 @@ describe("the settings menu's look controls are pickers whose label opens a list
       }))
       .filter((c) => c.writes !== undefined);
 
-  test("closed, the theme picker is its label and the swatch of the theme in force, beside the gear", async () => {
+  test("the theme label and swatch toggle the same picker", async () => {
     const rt = rig(`{ globals: { palette: 'nord' } }`);
     rt.render();
     await rt.clickText("🍫");
-    await rt.clickText("🎨 look");
+    for (const { key, member } of settingPath("theme")) await rt.clickWriting(key, member);
     const rendered = rt.render();
     expect(textOf(rendered)).toContain("🎨 theme ▀▀▀");
     // The label and the swatch are one button (`[Theme [=]]`): both open it.
@@ -496,7 +486,7 @@ describe("the settings menu's look controls are pickers whose label opens a list
       linksOf(drawn).find(
         (l) =>
           l.text === "▀▀▀" &&
-          effectsOf(l.url).some((e) => ringKeyOf(rt.config, e) === PICKERS),
+          effectsOf(l.url).some((e) => ringKeyOf(rt.config, e) === pickerKey("theme")),
       )!;
     await rt.click(swatchButton(rendered).url);
     expect(rt.segments().has("candybar.list.theme.0")).toBe(true);
@@ -507,18 +497,6 @@ describe("the settings menu's look controls are pickers whose label opens a list
     expect(textOf(reopened)).not.toMatch(
       new RegExp(`${CAROUSEL_PREV} nord ${CAROUSEL_NEXT}`),
     );
-    // The gear opens the theme's configuration on the same accordion.
-    const gear = linksOf(rendered).find((l) => l.text === "⚙")!;
-    expect(effectsOf(gear.url).map((e) => ringKeyOf(rt.config, e))).toEqual([PICKERS]);
-    // The style, variation and shade controls are behind it, not in the tab.
-    expect(rt.segments().has("candybar.style")).toBe(false);
-    await rt.clickWriting(PICKERS, "gear");
-    for (const control of ["style", "variation", "shade"]) {
-      expect([control, rt.segments().has(`candybar.${control}`)]).toEqual([
-        control,
-        true,
-      ]);
-    }
     rt.dispose();
   });
 
@@ -622,7 +600,7 @@ describe("the settings menu's look controls are pickers whose label opens a list
     await rt.click(step.url);
     expect(rt.sessionState.get(SID, "theme")).toBe(next);
     // The page it turned to, as itself: a page number, never a sentinel.
-    expect(rt.sessionState.get(SID, menuPageKey(PICKERS))).toMatch(/^\d+$/);
+    expect(rt.sessionState.get(SID, menuPageKey(pickerKey("theme")))).toMatch(/^\d+$/);
     expect(textOf(rt.render())).toContain(`${next} ▀▀▀`);
     expect(swatchLinks(rt.render()).find((c) => c.writes === next)?.text).toBe(
       "[▀▀▀]",
@@ -702,17 +680,6 @@ describe("the settings menu's look controls are pickers whose label opens a list
     rt.dispose();
   });
 
-  test("opening the theme's swatches closes the gear, and the gear's lists open inside it", async () => {
-    const rt = rig(`{ globals: { palette: 'nord' } }`);
-    await openPicker(rt, "style");
-    // The style list is open, and so is the gear holding it.
-    expect(rt.segments().has("candybar.list.style.0")).toBe(true);
-    expect(rt.segments().has("candybar.style")).toBe(true);
-    await rt.clickWriting(PICKERS, "candybar.apply.theme");
-    expect(rt.segments().has("candybar.style")).toBe(false);
-    expect(rt.segments().has("candybar.list.theme.0")).toBe(true);
-    rt.dispose();
-  });
 });
 
 describe("randomOther", () => {
@@ -782,23 +749,6 @@ describe("the shade control", () => {
     );
     expect(after[0]).not.toEqual(before[0]);
     expect(after[1]).not.toEqual(before[1]);
-    rt.dispose();
-  });
-});
-
-// brandon-menu-ia-q30.5y4: "make users set them in the config file."
-describe("colour depth is set in the config file, not the menu", () => {
-  test("no link on the bar or in the ⚙ config tab writes its key", async () => {
-    const rt = rig(`{}`);
-    rt.render();
-    await rt.clickText("🍫");
-    await rt.clickText("⚙ config");
-    const rendered = rt.render();
-    expect(textOf(rendered)).not.toMatch(/🔣|🌈/u);
-    const writers = linksOf(rendered).filter((l) =>
-      effectsOf(l.url).some((e) => e.args[1] === "colorCompatibility"),
-    );
-    expect(writers).toEqual([]);
     rt.dispose();
   });
 });

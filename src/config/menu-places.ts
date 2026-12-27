@@ -42,13 +42,14 @@ export const TAB_LABEL = Object.fromEntries(
 // [LAW:types-are-the-program] The submenu names are spelled as a type of their
 // own, before the table: a setting's row names its place, so the places must
 // not be computed from a table whose type reads the settings.
-export type SubmenuName = "gear";
+export type SubmenuName = "gear" | "rendererOptions";
 export const SUBMENUS: Readonly<
   Record<
     SubmenuName,
     { readonly beside: SettingName; readonly trigger: string }
   >
 > = {
+  rendererOptions: { beside: RENDERER_SETTING, trigger: "⚙ options" },
   gear: { beside: "theme", trigger: "⚙" },
 };
 export const SUBMENU_NAMES = Object.keys(SUBMENUS) as readonly SubmenuName[];

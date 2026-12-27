@@ -1,3 +1,4 @@
+import { DOOR_CLOSE_GLYPH } from "../../src/config/glyph-library";
 import path from "node:path";
 import { testDir } from "../helpers/test-end";
 import { buildSite, probed, probeGuide } from "../helpers/pages-site";
@@ -77,11 +78,11 @@ test("a visitor can compare sessions, edit and export the running guide's config
       Date.now=now;
       use("session", 27);
       const opened = await click(await until("Finding the race"), "🍫");
-      assert.match(text(opened), /🎨 look/);
+      assert.ok(text(opened).includes(${JSON.stringify(DOOR_CLOSE_GLYPH)}));
 
       use("git", 52);
       const ahead = await until("+1 ?");
-      assert.ok(!text(ahead).includes("🎨 look"));
+      assert.ok(!text(ahead).includes(${JSON.stringify(DOOR_CLOSE_GLYPH)}));
       const detail = await click(ahead, "▸");
       assert.match(text(detail), /9b1e3d5/);
       await click(detail, "◂");

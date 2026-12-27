@@ -1,3 +1,5 @@
+import { pickerKey, settingPath } from "./setting-path";
+import type { SettingName } from "../../src/config/setting-projections";
 // The rig for a test that clicks the settings menu's controls through the real
 // handlers and follows the user's config file through what its clicks write. It
 // parses the config's text through the real cascade (merged on the bundled
@@ -56,7 +58,6 @@ import {
 import { layerFlags } from "../../src/config/layer-role";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { sharedMenuStateKey } from "../../src/config/menu-keys";
 
 export const ALLOWED = new Set(listResolvablePaletteNames());
 export const SID = sessionIdOf("settings-ui-aok-3");
@@ -335,38 +336,27 @@ export async function showTab(
   await r.click(url);
 }
 
-// The theme picker's gear (brandon-theme-swatch-8v9r): the style, variation
-// and shade controls are behind it, beside the theme in 🎨 look.
-export async function showGear(r: {
-  render: () => Frame;
-  click: (url: string) => Promise<void>;
-  sessionState: SessionState;
-  config: ValidatedConfig;
-}): Promise<void> {
-  await showTab(r, "look");
-  if (r.sessionState.get(SID, PICKERS_KEY) === "gear") return;
+export async function showSetting(
+  r: Parameters<typeof showTab>[0],
+  name: SettingName,
+): Promise<void> {
+  for (const { key, member } of settingPath(name)) {
+    if (r.sessionState.get(SID, key) === member) continue;
+    const url = linkUrls(r.render()).find((u) =>
+      effectsOf(u).some((e) => landsAt(r.config, e, key, member)),
+    );
+    if (!url) throw new Error(`cannot open ${member} for ${name}`);
+    await r.click(url);
+  }
+}
+
+export async function showGear(r: Parameters<typeof showTab>[0]): Promise<void> {
+  await showSetting(r, "theme");
+  const key = pickerKey("theme");
+  if (r.sessionState.get(SID, key) === "gear") return;
   const url = linkUrls(r.render()).find((u) =>
-    effectsOf(u).some((e) => landsAt(r.config, e, PICKERS_KEY, "gear")),
+    effectsOf(u).some((e) => landsAt(r.config, e, key, "gear")),
   );
-  if (url === undefined)
-    throw new Error("no link opens the theme picker's gear");
+  if (!url) throw new Error("no link opens the theme picker's gear");
   await r.click(url);
 }
-// The theme picker, open: its label shows the theme in force beside its swatch.
-export async function showThemePicker(r: {
-  render: () => Frame;
-  click: (url: string) => Promise<void>;
-  sessionState: SessionState;
-  config: ValidatedConfig;
-}): Promise<void> {
-  await showTab(r, "look");
-  if (r.sessionState.get(SID, PICKERS_KEY) === "candybar.apply.theme") return;
-  const url = linkUrls(r.render()).find((u) =>
-    effectsOf(u).some((e) =>
-      landsAt(r.config, e, PICKERS_KEY, "candybar.apply.theme"),
-    ),
-  );
-  if (url === undefined) throw new Error("no link opens the theme picker");
-  await r.click(url);
-}
-export const PICKERS_KEY = sharedMenuStateKey("candybar.pickers");

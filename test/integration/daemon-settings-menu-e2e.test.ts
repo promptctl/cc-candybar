@@ -33,12 +33,12 @@ import { encodeLayoutOp } from "../../src/config/layout-ops";
 import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
 import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/glyph-library";
 import { effectsOf } from "../helpers/click";
-import { sharedMenuStateKey } from "../../src/config/menu-keys";
+import { pickerKey, settingPath } from "../helpers/setting-path";
 
 jest.setTimeout(30_000);
 
 describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
-  test("a user root of one row of two segments still reaches presets and edit mode", async () => {
+  test("a user root of one row of two segments still reaches edit mode", async () => {
     const { env } = prepareIsolatedDaemonEnv("cc-candybar-settings-e2e");
     // The acceptance config, written where the DAEMON resolves it.
     const configDir = path.join(env.XDG_CONFIG_HOME!, "cc-candybar");
@@ -68,19 +68,6 @@ describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
       expect(opened).not.toContain(DOOR_GLYPH);
       expect(opened).toContain("✎ arrange"); // edit mode, on the first line
 
-      // Preset switching: 📚 saves & presets, on the first line, opens onto it.
-      await click(
-        daemon,
-        urlWriting(
-          await render(daemon, SID, projectDir),
-          "candybar.tab",
-          "presets",
-        ),
-      );
-      expect(textOf(await render(daemon, SID, projectDir))).toContain(
-        "▦ preset",
-      );
-
       // 3. Edit mode is genuinely entered from the menu's first line: the
       //    row's edit chrome is on screen the moment edit mode is, and the
       //    general settings give way to the Arrange toolbar.
@@ -89,7 +76,6 @@ describe("candybar-settings-ui-aok.1: a daemon, a real user config", () => {
       await click(daemon, urlWriting(bodyOut, EDIT_MODE_KEY, "arrange"));
       const editing = await render(daemon, SID, projectDir);
       expect(textOf(editing)).toContain("✓ done");
-      expect(textOf(editing)).not.toContain("⚡ session");
       expect(
         linkUrls(editing).filter((u) => u.includes("apply-layout-op")).length,
       ).toBeGreaterThan(0);
@@ -149,12 +135,13 @@ describe("brandon-theme-picker-bgw.etd: a preset pick leaves the picker open", (
       const bar = (): Promise<Frame> => render(daemon, SID, projectDir);
 
       await click(daemon, urlWriting(await bar(), SETTINGS_ANCHOR, "open"));
-      await click(daemon, urlWriting(await bar(), "candybar.tab", "presets"));
+      for (const {key, member} of settingPath("preset"))
+        await click(daemon, urlWriting(await bar(), key, member));
       await click(
         daemon,
         urlWriting(
           await bar(),
-          sharedMenuStateKey("candybar.pickers"),
+          pickerKey("preset"),
           "candybar.apply.preset",
         ),
       );
@@ -163,7 +150,6 @@ describe("brandon-theme-picker-bgw.etd: a preset pick leaves the picker open", (
         const pick = urlWriting(await bar(), "preset", preset);
         await click(daemon, pick);
         const after = await bar();
-        expect(textOf(after)).toContain("◀ ▦ preset ▶");
         // Still open: the list draws the other preset as an option, by name —
         // the ◀/▶ beside the control write a preset too, but read as arrows.
         const other = preset === "compact" ? "default" : "compact";

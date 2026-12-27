@@ -3,7 +3,8 @@
 // writes. Driven through the real loader and `drawDsl`.
 
 import { linksOf } from "../../src/click/read";
-import { sharedMenuStateKey } from "../../src/config/menu-keys";
+import { pickerKey, settingPath } from "../helpers/setting-path";
+import type { SettingName } from "../../src/config/setting-projections";
 import { resolveOptionDomain } from "../../src/config/option-domain";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/settings-menu";
 import { SETTINGS_NS } from "../../src/config/reserved-names";
@@ -17,11 +18,10 @@ import { buildRig, DEFAULT_DSL_CONFIG } from "../helpers/rig";
 function menu() {
   const bar = sessionBar(`{}`, 400);
   const raw = (): Frame => bar.render(instantOf(new Date())).frame;
-  const open = (list: string): Frame => {
+  const open = (name: SettingName): Frame => {
     bar.pick(SETTINGS_ANCHOR, SETTINGS_OPEN);
-    bar.pick(`${SETTINGS_NS}tab`, "look");
-    bar.pick(sharedMenuStateKey(`${SETTINGS_NS}pickers`), "gear");
-    bar.pick(sharedMenuStateKey(`${SETTINGS_NS}gearPickers`), list);
+    for (const { key, member } of settingPath(name)) bar.pick(key, member);
+    bar.pick(pickerKey(name), `${SETTINGS_NS}apply.${name}`);
     return raw();
   };
   const writes = (frame: Frame, key: string): string[] =>
@@ -43,7 +43,7 @@ test.each([
   "%s's one list marks its trials and writes their plain values",
   (setting, trials, shipped) => {
     const { open, writes } = menu();
-    const list = open(`${SETTINGS_NS}apply.${setting}`);
+    const list = open(setting);
     const shown = linksOf(list).map((l) => l.text);
     for (const trial of trials) {
       expect(shown).toContain(`🧪 ${trial}`);
@@ -60,17 +60,8 @@ test("a value on trial is on its ring: ▶ steps on from it", async () => {
   const rig = buildRig({ base: DEFAULT_DSL_CONFIG });
   const { sessionState, sessionId } = rig;
   sessionState.set(sessionId, SETTINGS_ANCHOR, SETTINGS_OPEN);
-  sessionState.set(sessionId, `${SETTINGS_NS}tab`, "look");
-  sessionState.set(
-    sessionId,
-    sharedMenuStateKey(`${SETTINGS_NS}pickers`),
-    "gear",
-  );
-  sessionState.set(
-    sessionId,
-    sharedMenuStateKey(`${SETTINGS_NS}gearPickers`),
-    `${SETTINGS_NS}apply.shade`,
-  );
+  for (const { key, member } of settingPath("shade")) sessionState.set(sessionId, key, member);
+  sessionState.set(sessionId, pickerKey("shade"), `${SETTINGS_NS}apply.shade`);
   sessionState.set(sessionId, "shade", TRIAL_SHADE_NAMES[0]!);
   const next = linksOf(rig.draw({ opts: { width: 400 } }).frame).find(
     (l) =>

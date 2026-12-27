@@ -1,3 +1,4 @@
+import { pickerKey } from "../helpers/setting-path";
 import { textOf } from "../../src/render/frame";
 import { linksOf } from "../../src/click/read";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
@@ -8,10 +9,10 @@ import { landsAt, effectsOf } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import {
   ALLOWED,
-  PICKERS_KEY,
   SID,
   settingsMenuRig as rig,
   showTab,
+  showSetting,
   writesTo,
 } from "../helpers/settings-menu-rig";
 
@@ -80,11 +81,11 @@ describe("save as preset", () => {
   // the rows beneath it.
   const openPresets = async (bar = r) => {
     await bar.click(writesTo(bar.config, bar.render(), "candybar.menu")[0]!);
-    await showTab(bar, "presets");
+    await showSetting(bar, "preset");
     await bar.click(
       linksOf(bar.render()).find((l) =>
         effectsOf(l.url).some((e) =>
-          landsAt(bar.config, e, PICKERS_KEY, "candybar.apply.preset"),
+          landsAt(bar.config, e, pickerKey("preset"), "candybar.apply.preset"),
         ),
       )!.url,
     );

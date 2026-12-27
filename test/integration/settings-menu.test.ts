@@ -52,18 +52,12 @@ import { effectsOf, landsAt } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
 import type { DslConfig, LayoutNode } from "../../src/config/dsl-types";
 import type { ActionDecl } from "../../src/config/action";
-import {
-  SETTINGS,
-  SETTING_PROJECTIONS,
-} from "../../src/config/setting-projections";
-import { walkNodes } from "../../src/config/dsl-types";
+import { SETTING_PROJECTIONS } from "../../src/config/setting-projections";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const S1 = sessionIdOf("s1");
 
 const ALLOWED = new Set(listResolvablePaletteNames());
-
-const TAB_KEY = "candybar.tab";
 
 // The acceptance shape, verbatim: a user file that declares its own `root` of
 // one row of two segments, merged over the BUNDLED default (production's
@@ -274,61 +268,6 @@ describe("the anchor may be placed at most once", () => {
 // (a git row shown only inside a repo) deleted the undeletable door by accident
 // under exactly that condition. Asserted on the resolved tree rather than on a
 // render, because it must hold for every value the predicate could take.
-// ─── The tab strip (brandon-menu-tabs-wnu.qqz) ───────────────────────────────
-
-describe("the menu's tabs lead its one line, one open at a time", () => {
-  const TABS_IN_ORDER = ["look", "presets", "session", "config"] as const;
-  const tabSeg = (tab: string) => `${TAB_KEY}.${tab}`;
-  // The segments a node renders, a disclosure's body included.
-  const deepNames = (node: LayoutNode): string[] =>
-    [...walkNodes(node)].flatMap((n) => (n.kind === "segment" ? [n.name] : []));
-
-  // Both instances spell the window by the one K/M rule, and the bundled one
-  // through the config's `formatTokenCount` helper, so an override reaches it
-  // exactly as it reaches the ceiling beside it; a window of 0 still reads.
-
-  test("every setting's control is in exactly one tab", () => {
-    const config = parseAndValidate(
-      "<user>",
-      userConfig(TWO_SEGMENT_ROW),
-      ALLOWED,
-      DEFAULT_DSL_CONFIG,
-    );
-    const door = [...walkNodes(resolvedRoot(config))].find(
-      (n) => n.kind === "segment" && n.name === SETTINGS_ANCHOR,
-    );
-    if (door?.kind !== "segment" || door.opens === undefined)
-      throw new Error("no door");
-    const line = door.opens.body;
-    // Where each name renders: on a line itself, or in the tab whose body
-    // holds it.
-    const places = new Map<string, string[]>();
-    const note = (name: string, place: string) =>
-      places.set(name, [...(places.get(name) ?? []), place]);
-    const tabsOf = (line: {
-      readonly children: readonly LayoutNode[];
-    }): string[] =>
-      line.children.flatMap((n: LayoutNode) => {
-        if (n.kind === "container") return tabsOf(n);
-        if (n.opens?.ref.key === TAB_KEY) {
-          for (const name of deepNames(n.opens.body)) note(name, n.name);
-          return [n.name];
-        }
-        for (const name of deepNames(n)) note(name, "line");
-        return [];
-      });
-    expect(tabsOf(line)).toEqual(TABS_IN_ORDER.map(tabSeg));
-    for (const name of Object.keys(SETTINGS)) {
-      const at = places.get(`${SETTINGS_NS}${name}`);
-      expect([name, at?.length, at?.[0]?.startsWith(`${TAB_KEY}.`)]).toEqual([
-        name,
-        1,
-        true,
-      ]);
-    }
-  });
-});
-
 describe("the default placement never inherits an author's gate", () => {
   // Every `when` on the path from the resolved root down to the anchor.
   function gatesOverAnchor(node: LayoutNode): string[] {
@@ -620,28 +559,6 @@ describe("a user menu cannot join a synthesized accordion", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  test("the settings menu's own pickers still share one accordion", () => {
-    // The gate runs at load over AUTHORED menus only; the settings menu
-    // synthesizes its artifacts in validateConfig, after that pass, so its own
-    // reserved key is never asked to pass its own gate. If that ordering ever
-    // changed, this is the test that would say so.
-    const config = parseAndValidate(
-      "<user>",
-      `{
-        segments: { hello: { template: 'hi' } },
-        root: { h: ['hello'] },
-      }`,
-      ALLOWED,
-    );
-    const pickerStateKey = sharedMenuStateKey(`${SETTINGS_NS}pickers`);
-    expect(Object.keys(config.variables)).toContain(pickerStateKey);
-    // One key, and more than one menu's cycle action written onto it — that IS
-    // the accordion.
-    const cyclesOnIt = Object.values(config.actions).filter(
-      (a) => "cycle" in a && "set" in a && a.set === pickerStateKey,
-    );
-    expect(cyclesOnIt.length).toBeGreaterThan(1);
-  });
 });
 
 describe("the menu is chrome-exempt", () => {

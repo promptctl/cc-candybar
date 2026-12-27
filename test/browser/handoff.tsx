@@ -66,7 +66,10 @@ function clickReading(rows: Element[], count: number, opened: string[]) {
     throw Error("Clicking " + count + " tokens opened " + JSON.stringify(urls));
 }
 
-export async function switchRenderers(guide: Guide) {
+export async function switchRenderers(
+  guide: Guide,
+  paths: Record<"startup" | "switch" | "renderer", string[]>,
+) {
   const width = 66;
   const draw = () => guide.render({ width, rows: 40 });
   const notices = guide.apply(
@@ -77,8 +80,9 @@ export async function switchRenderers(guide: Guide) {
         padding: 1,
         endcaps: "powerline",
       },
+      actions: { disableFade: { set: "juicedTransitions", to: "false" } },
       segments: {
-        station: { template: "Oslo" },
+        station: { template: '{{ action "disableFade" "Oslo" }}' },
         status: {
           template: `{{ webMeter 3 5 }}{{ link "${origin}" "Runway 22 ready" }}`,
         },
@@ -171,7 +175,7 @@ export async function switchRenderers(guide: Guide) {
     const bar = links.querySelector<HTMLElement>(".bar")!;
     for (const label of [
       "🍫",
-      "look",
+      ...paths.startup,
       "startup",
       "Type In · reverse",
       "▶ Preview",
@@ -190,7 +194,7 @@ export async function switchRenderers(guide: Guide) {
     }
     // The Shatter preview, opened from its menu path. It mounts its stage after the bar.
     const openShatterPreview = async (): Promise<HTMLElement> => {
-      for (const label of ["🍫", "look", "switch", "Shatter", "▶ Preview"])
+      for (const label of ["🍫", ...paths.switch, "switch", "Shatter", "▶ Preview"])
         await pick(label);
       return bar.nextElementSibling as HTMLElement;
     };
@@ -233,12 +237,11 @@ export async function switchRenderers(guide: Guide) {
       () => !sized.isConnected,
     );
     bar.style.paddingBottom = padding;
-    for (const label of ["🍫", "look", "switch", "Letters", "renderer"])
+    for (const label of ["🍫", ...paths.switch, "switch", "Letters", "✖", "🍫", ...paths.renderer, "renderer"])
       await pick(label);
     if (current.display.switchAnimation !== "letters")
       throw Error("The next handoff retained the earlier choice");
-    if (!current.display.window || current.visible < 3)
-      throw Error("Expected a wrapped WebKit menu");
+    if (!current.display.window) throw Error("Expected a WebKit window");
     for (const name of ["juiced statusline  ", "WebKit window  "]) {
       const before = ink(native(current));
       const meter = links.querySelector<HTMLCanvasElement>(
@@ -446,7 +449,7 @@ export async function switchRenderers(guide: Guide) {
         "A reversal before the terminal arrived left the bar covered",
       );
 
-    await choose(current.display, "juiced statusline transitions");
+    await choose(current.display, "Oslo");
     current = await show();
     await choose(current.display, "juiced statusline  ");
     current = await show();

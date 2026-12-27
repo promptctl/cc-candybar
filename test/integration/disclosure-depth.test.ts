@@ -291,8 +291,7 @@ function build(src: string, withDefault = false) {
   };
   // Open the `{{ menu }}` in `name`: its opener is the one set-state whose
   // 4th arg is the page key of its 2nd (the coupled batch `renderMenu`
-  // emits) and whose member is not the closed sentinel — the same shape
-  // test/integration/default-menu-bytes.test.ts identifies openers by.
+  // emits) and whose member is not the closed sentinel.
   const openMenuIn = async (name: string): Promise<void> => {
     const url = urlsIn(name).find((u) =>
       menuTriggerOf(config, effectsOf(u)),
