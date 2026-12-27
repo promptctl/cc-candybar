@@ -520,7 +520,7 @@ export class Solids<K> {
   ): T[] {
     // A lock can have a residual rotation even at rest. Reserve the exact
     // backing: a pair of coincident cuboids can report zero depth otherwise.
-    const sites: Site<K>[] = [];
+    const sites: Array<Site<K>> = [];
     for (const site of this.sites.values()) {
       if (site.fragment === "loose") continue;
       sites.push(
