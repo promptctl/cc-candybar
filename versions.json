@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e1f6108fff7a8daa2da5043bbbeba2f47d9f7719",
+      "timestamp": "2026-12-27T05:58:04.358Z",
+      "commits": [
+        {
+          "sha": "e1f6108fff7a8daa2da5043bbbeba2f47d9f7719",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T05:54:33Z",
+          "message": "chore(release): set `package.json` to 1.350.0\n\n## [1.350.0](https://github.com/promptctl/cc-candybar/compare/v1.349.0...v1.350.0) (2026-12-27)\n\n### Features\n\n* **motion:** light neighboring controls from lamps and hot fracture debris ([#1307](https://github.com/promptctl/cc-candybar/issues/1307)) ([e585dc0](https://github.com/promptctl/cc-candybar/commit/e585dc02518b23287c4158fba9597533a70e142c))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1309",
       "ref": "refs/pull/1309/merge",
       "sha": "bfb9191897192dd4eb8578aade647f2f360a6f26",
@@ -178,21 +193,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:35:09-07:00",
           "message": "fix(motion): leave gaps between RichJS controls clear of material\n\nUse the published FlexStrip.fitRows in the playground and the packaged rehearsal. Only real controls get keys and material. Reuse the checked run spans when binding actions to avoid searching the row for each cell. Share the fracture clock with the regression that checks falling chips at both floor heights.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e585dc02518b23287c4158fba9597533a70e142c",
-      "timestamp": "2026-12-27T05:47:39.521Z",
-      "commits": [
-        {
-          "sha": "e585dc02518b23287c4158fba9597533a70e142c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:45:42-07:00",
-          "message": "feat(motion): light neighboring controls from lamps and hot fracture debris (#1307)\n\n* fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n\n* feat(motion): light neighboring controls from lamps and hot fracture debris\n\nMount Three spotlights on fitted material and light nearby ink with a tiled index of radiating portions. Keep physical elevation separate from draw order, use the same faces for shadows and picking, and carry accepted temperatures through retirement, refits and graphics recovery.\n\nExercise P08 heat and P09 fracture in the playground and check displayed pixels in a packaged consumer. P14b will connect P13 emissions.\n\nTicket candybar-physical-motion-hmcb.otz\n\n* test(motion): budget for the packed install and both software WebGL sessions\n\nThe passing consumer check on GitHub took 59.7 seconds including 35.4 seconds in Chrome. Allow two minutes for the full exercise, keeping each pixel assertion and the process job deadline."
         }
       ]
     },
