@@ -144,9 +144,10 @@ final class PanelStacking {
 
     func attach(to terminal: CGWindowID, cell: CGSize, fit: PanelFit,
                 report: @escaping (PanelPresence) -> Void, realign: @escaping () -> Void) {
-        // [LAW:no-ambient-temporal-coupling] Neither an earlier drawing
-        // reply nor the ordering timer can show a grid still being fitted.
+        // A new attachment needs its first fit. A mounted document can
+        // keep its drawing while it refits to the same terminal's cells.
         guard fit.ready(cell, realign: realign) else {
+            if target?.terminal == terminal, comeback == .drawn { return }
             hide()
             return report(.hidden("Fitting terminal cells"))
         }
