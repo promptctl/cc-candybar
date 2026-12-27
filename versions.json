@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1e9a0bacb5c887e5035df95d78b9556c71ad22bb",
+      "timestamp": "2026-12-27T06:51:14.904Z",
+      "commits": [
+        {
+          "sha": "1e9a0bacb5c887e5035df95d78b9556c71ad22bb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T06:47:50Z",
+          "message": "chore(release): set `package.json` to 1.351.0\n\n## [1.351.0](https://github.com/promptctl/cc-candybar/compare/v1.350.0...v1.351.0) (2026-12-27)\n\n### Features\n\n* **motion:** chain Shatter and Assemble at physical milestones ([#1312](https://github.com/promptctl/cc-candybar/issues/1312)) ([f299339](https://github.com/promptctl/cc-candybar/commit/f29933988d3ff334ddbab9abd70c59e32b82397e))\n* **motion:** resolve live glyphs on moving and cut material ([#1313](https://github.com/promptctl/cc-candybar/issues/1313)) ([6f6118a](https://github.com/promptctl/cc-candybar/commit/6f6118a9bb66e0038482894592e07cb682aeb5f2))\n* **motion:** restore a coupled splash across fresh runtimes ([#1309](https://github.com/promptctl/cc-candybar/issues/1309)) ([8e243f5](https://github.com/promptctl/cc-candybar/commit/8e243f5fcbffaa298f6ecff9bb7ee566c9520093))\n* **site:** tune and save seeded Shatter transitions ([#1311](https://github.com/promptctl/cc-candybar/issues/1311)) ([ba7cc50](https://github.com/promptctl/cc-candybar/commit/ba7cc50d306e8130054ed7006dfe252cfaa88040))\n\n### Bug Fixes\n\n* **motion:** leave gaps between RichJS controls clear of material ([#1310](https://github.com/promptctl/cc-candybar/issues/1310)) ([eb24acc](https://github.com/promptctl/cc-candybar/commit/eb24acc6c66af0f1da5e7887b118cfabda723bb9))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1308",
       "ref": "refs/pull/1308/merge",
       "sha": "b2b547f5c0dd6fb748a98acf4a41f665f9dddd66",
@@ -104,21 +119,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "f29933988d3ff334ddbab9abd70c59e32b82397e",
-      "timestamp": "2026-12-27T06:43:09.220Z",
-      "commits": [
-        {
-          "sha": "f29933988d3ff334ddbab9abd70c59e32b82397e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:41:03-07:00",
-          "message": "feat(motion): chain Shatter and Assemble at physical milestones (#1312)\n\n* feat(motion): hand off live drawings on solved fracture and thermal milestones\n\n* test(motion): exercise a live two-row switch and queued badge through the installed API\n\n* fix(motion): preserve interrupted stock, retiring constraints and immediate seat events\n\n* fix(motion): end retired loads and keep withdrawn flights independent of admission"
         }
       ]
     },
