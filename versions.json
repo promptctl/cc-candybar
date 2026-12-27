@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1311",
+      "ref": "refs/pull/1311/merge",
+      "sha": "22c4ba52d76c0085e4102a7f9aed2674a76d57fd",
+      "timestamp": "2026-12-27T05:59:17.604Z",
+      "commits": [
+        {
+          "sha": "22c4ba52d76c0085e4102a7f9aed2674a76d57fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:55:16Z",
+          "message": "Merge cab54cff6e81f731e1f9d3a7a0c3fb29c52b0dcd into e1f6108fff7a8daa2da5043bbbeba2f47d9f7719\n"
+        },
+        {
+          "sha": "cab54cff6e81f731e1f9d3a7a0c3fb29c52b0dcd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:55:13-07:00",
+          "message": "Merge branch 'main' into codex/shatter-tuning"
+        },
+        {
+          "sha": "1b01fb726739facf3d2b01f3e5c2378499897e7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:47:10-07:00",
+          "message": "Merge branch 'main' into codex/shatter-tuning"
+        },
+        {
+          "sha": "595b6a5c5a6dc6ba2b7fdf4354112fe32981dd78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:39:05-07:00",
+          "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1310",
       "ref": "refs/pull/1310/merge",
       "sha": "32aead18367e439a88f7a1a7754d8a8dde38ab3a",
@@ -107,35 +143,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:47:20-07:00",
           "message": "feat(motion): hand off live drawings on solved fracture and thermal milestones\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1311",
-      "ref": "refs/pull/1311/merge",
-      "sha": "61928edac5b0a10836d61e342d09d1f0485859a9",
-      "timestamp": "2026-12-27T05:52:18.824Z",
-      "commits": [
-        {
-          "sha": "61928edac5b0a10836d61e342d09d1f0485859a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:47:13Z",
-          "message": "Merge 1b01fb726739facf3d2b01f3e5c2378499897e7f into e585dc02518b23287c4158fba9597533a70e142c\n"
-        },
-        {
-          "sha": "1b01fb726739facf3d2b01f3e5c2378499897e7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:47:10-07:00",
-          "message": "Merge branch 'main' into codex/shatter-tuning"
-        },
-        {
-          "sha": "595b6a5c5a6dc6ba2b7fdf4354112fe32981dd78",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:39:05-07:00",
-          "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
         }
       ]
     },
