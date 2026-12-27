@@ -106,6 +106,16 @@ type PopulationThermalState =
   | { readonly kind: "unequipped" }
   | EquippedPopulationThermal;
 
+// [LAW:single-enforcer] Only the backing store has spare capacity. Every
+// consumer, including sleep and retirement, sees exactly the live samples.
+function extend(values: Float64Array, length: number) {
+  const capacity = values.buffer.byteLength / Float64Array.BYTES_PER_ELEMENT;
+  if (length <= capacity) return new Float64Array(values.buffer, 0, length);
+  const storage = new Float64Array(Math.max(length, capacity * 2));
+  storage.set(values);
+  return storage.subarray(0, length);
+}
+
 interface PopulationBatch {
   readonly handle: object;
   readonly ordinal: number;
@@ -680,8 +690,7 @@ export class Thermal<K> {
     if (!samples.length) return;
     const oldCount = batch.count;
     const newCount = oldCount + samples.length;
-    const nextPos = new Float64Array(newCount * 2);
-    nextPos.set(batch.positions.subarray(0, oldCount * 2));
+    const nextPos = extend(batch.positions, newCount * 2);
     for (const [i, item] of samples.entries()) {
       const idx = oldCount + i;
       nextPos[2 * idx] = item.at[0];
@@ -692,8 +701,7 @@ export class Thermal<K> {
 
     if (batch.thermal.kind === "equipped") {
       const equipped = batch.thermal;
-      const nextKelvin = new Float64Array(newCount);
-      nextKelvin.set(equipped.kelvin.subarray(0, oldCount));
+      const nextKelvin = extend(equipped.kelvin, newCount);
       for (const [i, item] of samples.entries()) {
         nextKelvin[oldCount + i] =
           item.kelvin ?? equipped.settings.kelvin ?? this.ambient;

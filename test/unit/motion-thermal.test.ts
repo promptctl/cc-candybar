@@ -1104,3 +1104,54 @@ describe("P08 · thermal capacity, ambient cooling, radiation and mechanical hea
     expect(afterFailedCutHeat.thermal.transfers).toHaveLength(0);
   });
 });
+
+test.each([true, false])(
+  "streaming deposits have linear copy cost (heated %s)",
+  (heated) => {
+    const w = rig<"unused">();
+    const stream = population({ mass: 1, area: 1 });
+    const batch = population({ mass: 1, area: 1 });
+    w.rules.use(stream, batch, environment({ kelvin: 300 }));
+    const equip = () =>
+      w.rules.use(
+        ...[stream, batch].map((p) =>
+          thermal(p, { specificHeat: 1, kelvin: 300, convection: 1 }),
+        ),
+      );
+    if (heated) equip();
+    const items = Array.from({ length: 1001 }, (_, i) => ({
+      at: [i, -i] as const,
+      kelvin: 300 + i,
+    }));
+    const source = { from: "jet" };
+    const copies = jest.spyOn(Float64Array.prototype, "set");
+    try {
+      for (const item of items) w.solver.deposit(0, stream, [item], source);
+      const bytes = copies.mock.calls.reduce((n, [a]) => n + a.length * 8, 0);
+      expect(bytes).toBeLessThan(2 * items.length * (heated ? 24 : 16));
+    } finally {
+      copies.mockRestore();
+    }
+    w.solver.deposit(0, batch, items, source);
+    if (!heated) {
+      equip();
+      expect(w.solver.active).toBe(false);
+    }
+    const before = w.sample(0);
+    const first = samples(before, stream);
+    expect(first).toEqual({ ...samples(before, batch), id: first.id });
+    expect(first.energy).toBe(1001 * (heated ? 800 : 300));
+    expect(netBoundaryInflow(before)).toBe(2 * first.energy);
+    const fork = w.solver.capture().open(0);
+    atTestEnd("stream fork", () => fork.dispose());
+    for (const solver of [fork, w.solver])
+      solver.deposit(0, stream, [items[1]!], source);
+    const next = w.sample(10);
+    expect(fork.sample(10, "explicit").observation.thermal).toEqual(
+      next.thermal,
+    );
+    expect(samples(next, stream).kelvin[1001]).toBeGreaterThan(300);
+    expect(first.positions).toHaveLength(2002);
+    expect(first.kelvin).toHaveLength(1001);
+  },
+);
