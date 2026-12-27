@@ -348,7 +348,9 @@ export class Contacts<K> {
         (p.x + q.x + nx * (skinA - skinB)) / 2,
         (p.y + q.y + ny * (skinA - skinB)) / 2,
       ];
-      const separation = manifold.contactDist(i) - skinA - skinB;
+      // Rapier can reuse a manifold's original distance across solves. The
+      // local witnesses move with the material. Measure their gap at start.
+      const separation = (q.x - p.x) * nx + (q.y - p.y) * ny - skinA - skinB;
       this.pending.push({
         point,
         separation,

@@ -1,11 +1,11 @@
 import {
-  JointData,
   SpringImpulseJoint,
   type RigidBody,
   type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Vec } from "./contract.js";
+import { constraint, jointEdit, type JointAnchor } from "./joints.js";
 
 export interface Grip {
   readonly id: symbol;
@@ -18,7 +18,7 @@ export interface GripHost {
   readonly partId: number;
   readonly dynamic: boolean;
   covers(uv: Vec): boolean;
-  frame(uv: Vec): { body: RigidBody; local: Vec };
+  frame(uv: Vec): JointAnchor;
   wake(): void;
 }
 
@@ -39,6 +39,16 @@ export interface SavedGrip {
 
 const frequency = 80; // rad/s
 const damping = 2 * 0.7 * frequency;
+
+function pull(body: RigidBody) {
+  const mass = body.mass();
+  return {
+    kind: "spring",
+    length: 0,
+    stiffness: mass * frequency ** 2,
+    damping: mass * damping,
+  } as const;
+}
 
 // [LAW:decomposition] [LAW:one-source-of-truth] One Grips table per admitted
 // control entry owns every pointer grip across cameras, resizes, mass
@@ -89,20 +99,13 @@ export class Grips {
   }
 
   private spring(host: GripHost, uv: Vec, target: Vector) {
-    const {
-      body,
-      local: [x, y],
-    } = host.frame(uv);
-    const mass = body.mass();
+    const anchor = host.frame(uv);
     return this.solver.createImpulseJoint(
-      JointData.spring(
-        0,
-        mass * frequency ** 2,
-        mass * damping,
-        { x, y },
-        target,
-      ),
-      body,
+      constraint(pull(anchor.body), anchor, {
+        body: this.origin,
+        local: [target.x, target.y],
+      }),
+      anchor.body,
       this.origin,
       false,
     ) as SpringImpulseJoint;
@@ -193,24 +196,8 @@ export class Grips {
       }
       point.host = nextHost;
       if (!point.pull) continue;
-      const {
-        body,
-        local: [x, y],
-      } = nextHost.frame(point.uv);
-      if (point.pull.body1().handle !== body.handle) {
-        const target = point.pull.anchor2();
-        this.solver.removeImpulseJoint(point.pull, false);
-        point.pull = this.spring(nextHost, point.uv, target);
-      } else {
-        const mass = body.mass();
-        point.pull.setAnchor1({ x, y });
-        point.pull.configureMotorPosition(
-          0,
-          mass * frequency ** 2,
-          mass * damping,
-        );
-      }
-      nextHost.wake();
+      const anchor = nextHost.frame(point.uv);
+      jointEdit(this.solver, point.pull, pull(anchor.body), anchor)?.();
     }
   }
 }

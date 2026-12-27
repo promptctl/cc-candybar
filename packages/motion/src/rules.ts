@@ -79,7 +79,12 @@ export type Joint =
       readonly damping: number;
       readonly length: number;
     }
-  | { readonly kind: "damper"; readonly damping: number }
+  | {
+      readonly kind: "damper";
+      readonly stiffness: 0;
+      readonly length: 0;
+      readonly damping: number;
+    }
   | { readonly kind: "rail"; readonly axis: "x" | "y" }
   | { readonly kind: "cord"; readonly length: number }
   | { readonly kind: "pivot" | "weld" };
@@ -231,6 +236,8 @@ export function damper<K extends string>(
   const { damping } = admit(resistance, settings, name);
   return connectPoints(a, b, name, (read) => ({
     kind: "damper",
+    stiffness: 0,
+    length: 0,
     damping: read(damping, `${name}.damping`),
   }));
 }

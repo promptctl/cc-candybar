@@ -17,6 +17,7 @@ import {
   resolve as resolveOwned,
   solid,
   spring,
+  thermal,
   weld,
   type Rule,
 } from "../../packages/motion/src/rules";
@@ -1181,6 +1182,36 @@ test("a spring and a damper on the same points work together under one owner or 
     drop([brake]).pieces[1]!.velocity,
   );
   expect(() => drop([brake, brake])).toThrow(/Duplicate connection/);
+});
+
+test("reordering identical dampers preserves the live transfer order through rollback", () => {
+  const w = rig<Key>();
+  const reverse = signal(false);
+  const end = (key: Key) => ({ key, at: point(0.5, 0.5) });
+  const brake = (key: Key) => damper(end("vane"), end(key), { damping: 0.02 });
+  const a = brake("left");
+  const b = brake("right");
+  w.rules.use(
+    hold("vane"),
+    free("left"),
+    free("right"),
+    thermal("left", { specificHeat: 200, kelvin: 300 }),
+    thermal("right", { specificHeat: 200, kelvin: 300 }),
+  );
+  w.rules.select(reverse, (flipped) => (flipped ? [b, a] : [a, b]));
+  w.fit(sheets);
+  w.sample(0);
+  w.solver.push(0, ["left", "right"], impulse(0, 0.0004));
+  reverse.set(true);
+  expect(w.changes.at(-1)).toBe(false);
+  const branch = w.solver.capture(0).open();
+  atTestEnd("the reordered dampers", () => branch.dispose());
+  const tick = 1000 / 120;
+  const live = w.sample(tick);
+  expect(
+    live.thermal.transfers.filter((t) => t.source === "damping"),
+  ).toHaveLength(2);
+  expect(branch.sample(tick, "explicit").observation).toEqual(live);
 });
 
 test("an axial damper reproduces the two-mass trial and accounts for the lost relative kinetic energy", () => {
