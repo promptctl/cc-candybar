@@ -1,5 +1,9 @@
 import type { Contact } from "../../packages/motion/src/contract";
-import { footprint, Solids } from "../../packages/motion/src/solids";
+import {
+  detachedSurface,
+  footprint,
+  Solids,
+} from "../../packages/motion/src/solids";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import {
   cut,
@@ -1133,6 +1137,44 @@ test("enabling solid on overlapping sleeping bodies wakes both sides", () => {
   const { pieces } = world.sample(12).observation;
   expect(pieces[0]!.centre[0]).toBeLessThan(0.024);
   expect(pieces[1]!.centre[0]).toBeGreaterThan(0.06);
+});
+
+test("overlapping scene-only fragments remain asleep until ordinary material touches them", () => {
+  const solver = new rapier.World({ x: 0, y: 0 });
+  const solids = new Solids<string>(solver);
+  atTestEnd("sleeping fragments", () => {
+    solids.dispose();
+    solver.free();
+  });
+  const surface = resolve([
+    [solid("chip", { ...elastic, fragmentContacts: "scene" })],
+  ]).solids.get("chip")!;
+  const wake = jest.fn();
+  function add(id: number, detached: boolean) {
+    const body = solver.createRigidBody(rapier.RigidBodyDesc.dynamic());
+    const collider = solver.createCollider(
+      rapier.ColliderDesc.ball(0.01),
+      body,
+    );
+    solids.expose(
+      undefined,
+      id,
+      "chip",
+      { kind: "rigid", body, collider },
+      [0, 1],
+      { wake },
+      detached ? detachedSurface(surface) : surface,
+    );
+    body.sleep();
+  }
+  add(1, true);
+  add(2, true);
+  solids.wakeOverlaps();
+  expect(wake).not.toHaveBeenCalled();
+  expect(solids.touches()).toHaveLength(1);
+  add(3, false);
+  solids.wakeOverlaps();
+  expect(wake).toHaveBeenCalled();
 });
 
 test("a distant sleeper adds no pair scan or contact tests to a dense edit", () => {

@@ -1408,6 +1408,17 @@ function createImpactsScene(): SceneRuntime {
 function createThermalScene(): SceneRuntime {
   type Key = "matte" | "hammer" | "polished";
   const keys: readonly Key[] = ["matte", "hammer", "polished"];
+  function fitted(frame: Frame<Key>) {
+    const left = pieceByKey(frame, "matte");
+    const right = pieceByKey(frame, "polished");
+    const hammer = pieceByKey(frame, "hammer");
+    if (
+      left?.status === "fitted" &&
+      right?.status === "fitted" &&
+      hammer?.status === "fitted"
+    )
+      return { frame, left, right, hammer };
+  }
   const state = observable({
     ambientKelvin: 300,
     convection: 40,
@@ -1497,7 +1508,7 @@ function createThermalScene(): SceneRuntime {
         connect(world, syncLayout, notify) {
           let history: Recording | null = null;
           let note = "Cooling from 680 K";
-          let lastFrame: Frame<Key> | null = null;
+          let targets: ReturnType<typeof fitted>;
           let radiatedJ = 0;
           let convertedJ = 0;
 
@@ -1534,7 +1545,7 @@ function createThermalScene(): SceneRuntime {
           });
 
           function pulseHeat() {
-            if (!lastFrame) return;
+            if (!targets) return;
             try {
               world.commit(
                 heat("matte", { kelvin: 760, from: "torch" }),
@@ -1548,11 +1559,9 @@ function createThermalScene(): SceneRuntime {
           }
 
           function dropSamples() {
-            if (!lastFrame) return;
+            if (!targets) return;
             try {
-              const left = pieceByKey(lastFrame, "matte");
-              const right = pieceByKey(lastFrame, "polished");
-              if (!left || !right) return;
+              const { left, right } = targets;
               const [cx, cy] = left.centre;
               const [bx] = right.centre;
               const batch = Array.from({ length: 24 }, (_, i) => ({
@@ -1571,10 +1580,9 @@ function createThermalScene(): SceneRuntime {
           }
 
           function strikePlate() {
-            if (!lastFrame) return;
+            if (!targets) return;
             try {
-              const hammer = pieceByKey(lastFrame, "hammer");
-              if (!hammer) return;
+              const { hammer } = targets;
               world.commit(
                 strike(
                   "hammer",
@@ -1607,18 +1615,19 @@ function createThermalScene(): SceneRuntime {
               else pulseHeat();
             },
             onFrame(frame) {
-              if (!history) {
+              targets = fitted(frame);
+              if (targets && !history) {
                 try {
                   history = world.record({ limit: 12 });
                 } catch (error) {
                   onError(error);
                 }
               }
-              lastFrame = frame;
               radiatedJ += frame.thermal.emittedJoules;
               convertedJ += frame.thermal.convertedJoules;
             },
             snapshot(): BenchSnapshot {
+              const lastFrame = targets?.frame;
               const findK = (k: Key) =>
                 lastFrame?.thermal.bodies.find((b) => b.key === k)?.kelvin;
               const matte = findK("matte");
@@ -1953,8 +1962,11 @@ function createFractureScene(): SceneRuntime {
           ...rest: Operation<Key>[]
         ) {
           if (!targets.every(canStrike)) return;
-          const cancel = world.beforeFrame(() => {
+          const forget = () => {
             for (const key of targets) strikes.delete(key);
+          };
+          const stop = world.beforeFrame(() => {
+            forget();
             try {
               world.commit(first, ...rest);
               note = message;
@@ -1963,6 +1975,10 @@ function createFractureScene(): SceneRuntime {
               onError(error);
             }
           });
+          const cancel = () => {
+            stop();
+            forget();
+          };
           for (const key of targets) strikes.set(key, cancel);
         }
 
@@ -2032,7 +2048,6 @@ function createFractureScene(): SceneRuntime {
 
         function resetSpans() {
           for (const cancel of strikes.values()) cancel();
-          strikes.clear();
           lastFrame = null;
           resetSeq += 1;
           totalCrackM = 0;
@@ -2047,6 +2062,14 @@ function createFractureScene(): SceneRuntime {
 
         function runUndo() {
           if (!history) return;
+          // The last input may still be waiting for its first frame.
+          const pending = Array.from(strikes.values()).at(-1);
+          if (pending) {
+            pending();
+            note = "Cancelled pending strike";
+            notify();
+            return;
+          }
           try {
             history.undo();
             note = "Undid fracture strike";

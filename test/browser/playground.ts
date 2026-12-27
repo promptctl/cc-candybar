@@ -190,6 +190,34 @@ async function visit() {
     );
   });
 
+  // Force both activations into the same browser turn. Undo must take the
+  // pending Beta strike, leaving Alpha broken and available in history.
+  const strikeButton = (action: string) =>
+    document.querySelector<HTMLButtonElement>(
+      `#strip [data-action="${action}"]`,
+    )!;
+  await until(
+    "only Beta is intact",
+    () =>
+      healthy() &&
+      strikeButton("strike-centre").disabled &&
+      !strikeButton("strike-offcentre").disabled,
+  );
+  strikeButton("strike-offcentre").click();
+  undo()!.click();
+  await nextFrame();
+  await until(
+    "Undo cancelled the pending strike",
+    () =>
+      healthy() &&
+      document
+        .querySelector("#strip .status-line")!
+        .textContent!.includes("Cancelled pending strike") &&
+      strikeButton("strike-centre").disabled &&
+      !strikeButton("strike-offcentre").disabled &&
+      !undo()!.disabled,
+  );
+
   // Cooling is an independent choice. Each change starts both hosts from
   // intact material, without carrying a previous run's temperatures or Undo.
   const heat = document.querySelector<HTMLSelectElement>("#fracture-heat")!;

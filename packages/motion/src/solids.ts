@@ -30,13 +30,24 @@ import {
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { ContactSurface } from "./values.js";
 
+// Rapier stores group membership in the upper half and the accepted groups
+// in the lower half. Scene-only debris belongs to group 1 and excludes it.
+const debrisGroups = 0x0001fffe;
+export type ExposedSurface = ContactSurface & { readonly detached?: true };
+
+export function detachedSurface(
+  surface?: ContactSurface,
+): ExposedSurface | undefined {
+  return surface && { ...surface, detached: true };
+}
+
 export interface SavedSolid {
   readonly retuned: boolean;
 }
 
 export interface Solid {
   capture(): SavedSolid;
-  update(properties: ContactSurface): void;
+  update(properties: ExposedSurface): void;
   wakeNeighbors(): void;
   invalidate(): void;
   repositioned(): void;
@@ -370,7 +381,7 @@ export class Solids<K> {
     target: SolidTarget,
     interval: Vec,
     surface: MovingSurface,
-    properties?: ContactSurface | SavedSolid,
+    properties?: ExposedSurface | SavedSolid,
   ): Solid | undefined {
     if (!properties) {
       current?.remove();
@@ -390,7 +401,7 @@ export class Solids<K> {
     target: SolidTarget,
     interval: Vec,
     surface: MovingSurface,
-    properties: ContactSurface | SavedSolid,
+    properties: ExposedSurface | SavedSolid,
   ): Solid {
     const { solver, sites, retuned, pendingOverlaps } = this;
     const collider =
@@ -424,8 +435,13 @@ export class Solids<K> {
     const wakeNeighbors = () => solver.contactPairsWith(collider, wakeNeighbor);
     // [LAW:single-enforcer] Both live updates and re-enabling before a step
     // must mark active rigid pairs in `retuned` so cached manifolds refresh.
-    const applySurface = (next: ContactSurface) => {
+    const applySurface = (next: ExposedSurface) => {
       const reducedGrip = Math.fround(next.friction) < collider.friction();
+      collider.setCollisionGroups(
+        next.detached && next.fragmentContacts === "scene"
+          ? debrisGroups
+          : 0xffffffff,
+      );
       collider.setFriction(next.friction);
       collider.setRestitution(next.restitution);
       solver.contactPairsWith(collider, (other) => {
@@ -442,7 +458,6 @@ export class Solids<K> {
       if (properties.retuned && site.kind === "rigid") retuned.add(site);
     } else {
       applySurface(properties);
-      collider.setCollisionGroups(0xffffffff);
       pendingOverlaps.add(site);
     }
     sites.set(collider.handle, site);
@@ -578,6 +593,28 @@ export class Solids<K> {
   }
 
   private wake(
+    sleepers: ReadonlyArray<Site<K>>,
+    sites: ReadonlyArray<Site<K>>,
+  ) {
+    // Keep excluded debris out of the query altogether. Testing the mask
+    // after an overlap query would still enumerate a dense pile per sleeper.
+    const debris: Array<Site<K>> = [];
+    const ordinary: Array<Site<K>> = [];
+    for (const site of sleepers)
+      (site.collider.collisionGroups() === debrisGroups
+        ? debris
+        : ordinary
+      ).push(site);
+    if (ordinary.length) this.wakeAgainst(ordinary, sites);
+    if (debris.length) {
+      const scene = sites.filter(
+        (s) => s.collider.collisionGroups() !== debrisGroups,
+      );
+      if (scene.length) this.wakeAgainst(debris, scene);
+    }
+  }
+
+  private wakeAgainst(
     sleepers: ReadonlyArray<Site<K>>,
     sites: ReadonlyArray<Site<K>>,
   ) {

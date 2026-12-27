@@ -65,7 +65,14 @@ import {
   type Drive,
   type Population,
 } from "./rules.js";
-import { Solids, footprint, type SavedSolid, type Solid } from "./solids.js";
+import {
+  Solids,
+  detachedSurface,
+  footprint,
+  type ExposedSurface,
+  type SavedSolid,
+  type Solid,
+} from "./solids.js";
 import {
   DissipationBudget,
   Thermal,
@@ -361,7 +368,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.solver.removeRigidBody(this.body);
   }
 
-  expose<K>(solids: Solids<K>, key: K, surface?: ContactSurface | SavedSolid) {
+  expose<K>(solids: Solids<K>, key: K, surface?: ExposedSurface | SavedSolid) {
     this.solid = solids.expose(
       this.solid,
       this.partId,
@@ -375,14 +382,6 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       this,
       surface,
     );
-  }
-
-  exposeShard<K>(solids: Solids<K>, key: K, surface?: ContactSurface) {
-    this.expose(solids, key, surface);
-    // Rapier checks group membership before generating contact manifolds.
-    // Scene-only debris belongs to group 1 and accepts every group except 1.
-    if (surface?.fragmentContacts === "scene")
-      this.collider.setCollisionGroups(0x0001fffe);
   }
 
   get pivotPx(): Vec {
@@ -868,13 +867,10 @@ type SavedEntry<S extends Bounds> =
 // immutable DetachedShard value with its own frozen retiring ink, contact
 // surface, and thermal settings, eliminating mutable batch merging in physics
 // while sample() derives one Three.js draw layer per unique (key, sheet).
-type ShardExposure<S extends Bounds> =
-  | { readonly state: "clipped"; readonly sheet: S }
-  | {
-      readonly state: "visible";
-      readonly sheet: S;
-      readonly solidSurface: ContactSurface | undefined;
-    };
+interface ShardExposure<S extends Bounds> {
+  readonly state: "clipped" | "visible";
+  readonly sheet: S;
+}
 
 interface DetachedShard<K, S extends Bounds, R = Rigid> {
   readonly key: K;
@@ -1609,14 +1605,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     pieces: readonly Rigid[],
   ) {
     if (!pieces.length) return;
-    const solidSurface = visible ? this.claims.solids.get(key) : undefined;
-    const exposure: ShardExposure<S> = visible
-      ? { state: "visible", sheet, solidSurface }
-      : { state: "clipped", sheet };
+    const solidSurface = visible
+      ? detachedSurface(this.claims.solids.get(key))
+      : undefined;
+    const exposure: ShardExposure<S> = {
+      state: visible ? "visible" : "clipped",
+      sheet,
+    };
     const thermalSettings = this.claims.thermals.get(key);
     for (const piece of pieces) {
       piece.driveWith(unconstrained, false);
-      piece.exposeShard(this.solids, key, solidSurface);
+      piece.expose(this.solids, key, solidSurface);
       this.detachedShards.push({
         key,
         admission: entry.admission,
@@ -1632,6 +1631,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     admission: symbol,
     solidSurface: ContactSurface | undefined,
   ) {
+    const surface = detachedSurface(solidSurface);
     this.detachedShards = this.detachedShards.map((shard) => {
       if (
         shard.key !== key ||
@@ -1639,13 +1639,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         shard.exposure.state !== "clipped"
       )
         return shard;
-      shard.piece.exposeShard(this.solids, key, solidSurface);
+      shard.piece.expose(this.solids, key, surface);
       return {
         ...shard,
         exposure: {
           state: "visible",
           sheet: shard.exposure.sheet,
-          solidSurface,
         },
       };
     });
