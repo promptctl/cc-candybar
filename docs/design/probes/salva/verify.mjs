@@ -47,9 +47,10 @@ for (const engine of [chromium, webkit]) {
         frames.length = 0;
         document.getElementById(id).click();
         const state = document.getElementById("state");
+        let observations = 0;
         do {
           await new Promise(frame);
-          if (frames.length > 1000) throw Error("still drawing");
+          if (++observations > 1000) throw Error("still drawing");
         } while (
           untilRest ? state.textContent !== "Resting" : frames.length < 48
         );

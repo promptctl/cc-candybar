@@ -1,6 +1,6 @@
 import { rapier as R } from "../../../../packages/motion/src/ready";
 import { Playback } from "../../../../packages/motion/src/playback";
-import { Tank, hz, initial, tank, tagRadius } from "./tank";
+import { Tank, hz, initial, tank, tagRadius, type TankState } from "./tank";
 
 type Case = "splash" | "pending" | "loaded" | "hand" | "replace";
 function same(a: ArrayLike<number>, b: ArrayLike<number>, label: string) {
@@ -12,9 +12,15 @@ function same(a: ArrayLike<number>, b: ArrayLike<number>, label: string) {
 
 // Run the same *future* on a live tank and a restored one. No earlier
 // inputs or ticks are sent to the worker.
-export function trace(t: Tank, scenario: Case) {
+export function trace(
+  playback: Playback<TankState, Tank>,
+  scenario: Case,
+  start: number,
+) {
+  const t = playback.current;
   const { pipeline, id } = t.liquid!;
   const frames = [];
+  let replacement: R.FluidHandle | undefined;
   if (scenario === "replace") {
     const c = t.world.createCollider(
       R.ColliderDesc.ball(tagRadius).setDensity(t.setup.density),
@@ -22,6 +28,7 @@ export function trace(t: Tank, scenario: Case) {
     );
     pipeline.couple(c);
     const fresh = pipeline.addFluid(new Float32Array([0.1, 0.65]), 1000);
+    replacement = fresh;
     frames.push(new Float64Array([c.handle, Number(fresh)]));
   }
   for (let i = 0; i < 150; i++) {
@@ -29,7 +36,10 @@ export function trace(t: Tank, scenario: Case) {
     if (scenario === "hand" && i === 12) t.release();
     if (i === 26) t.cut();
     if (i === 56) t.driveVessel("turn");
-    t.step();
+    // This first interval needs the fraction carried across the checkpoint.
+    const previous = t.tick;
+    playback.advance(start + ((i + 1) * 1000) / hz - 1);
+    if (t.tick !== previous + 1) throw Error("clock phase lost");
     const xy = t.positions()!,
       vel = pipeline.velocities(id);
     const frame = new Float64Array(xy.length + vel.length + 12);
@@ -43,6 +53,13 @@ export function trace(t: Tank, scenario: Case) {
       k += 6;
     }
     frames.push(frame);
+    if (replacement !== undefined)
+      frames.push(
+        new Float64Array([
+          ...pipeline.positions(replacement),
+          ...pipeline.velocities(replacement),
+        ]),
+      );
   }
   return frames;
 }
@@ -90,14 +107,15 @@ export async function continuations(source: string) {
             break;
           }
         }
-        const state = t.capture();
+        const playback = new Playback(t, Tank.open, hz, 0);
+        const state = playback.capture(2.125);
         const future = new Promise<Float64Array[]>((resolve, reject) => {
           worker.onmessage = (e) =>
             e.data.error ? reject(Error(e.data.error)) : resolve(e.data);
           worker.onerror = (e) => reject(Error(e.message));
           worker.postMessage({ state, scenario });
         });
-        const live = trace(t, scenario),
+        const live = trace(playback, scenario, 2.125),
           restored = await future;
         live.forEach((values, i) =>
           same(values, restored[i]!, scenario + " future " + i),
@@ -117,12 +135,16 @@ export function branches() {
   const a = new Playback(tank(initial), Tank.open, hz, 0);
   a.current.driveVessel("shake");
   const saved = a.capture(14.125);
-  const b = new Playback(tank(initial), Tank.open, hz, 0);
-  b.restore(saved, 500);
+  let b = Playback.restore(structuredClone(saved), Tank.open, hz, 500);
   const invalid = new Error("failed draft");
   try {
     a.edit((t) => {
+      const drive = t.capture().drive;
+      if (!drive || drive.kind !== "shake") throw Error("missing saved shake");
+      Object.assign(drive.center, { 0: 0.5 });
+      Object.assign(drive.pulls[0].uv, { 0: 0.7 });
       t.cut();
+      Object.assign(t.setup, { load: "dense" });
       t.liquid!.pipeline.removeFluid(t.liquid!.id);
       throw invalid;
     });
@@ -130,6 +152,8 @@ export function branches() {
   } catch (error) {
     if (error !== invalid) throw error;
   }
+  if (a.current.setup.load !== "water" || saved.state.setup.load !== "water")
+    throw Error("draft changed load");
   if (!a.current.joint) throw Error("draft leaked its cut");
   a.advance(17);
   b.advance(502.875);
@@ -146,10 +170,12 @@ export function branches() {
   if (b.current.joint || !a.current.joint || a.current.tick !== 2)
     throw Error("branch leaked");
   a.current.dispose();
-  b.restore(saved, 1000);
+  b.current.dispose();
+  b = Playback.restore(saved, Tank.open, hz, 1000);
   b.pause(1003);
   const paused = b.capture(2500);
-  b.restore(paused, 3000);
+  b.current.dispose();
+  b = Playback.restore(paused, Tank.open, hz, 3000);
   b.advance(4000);
   if (b.current.tick !== 2 || b.status !== "Paused")
     throw Error("paused restore advanced");
@@ -158,4 +184,19 @@ export function branches() {
   if (Number(b.current.tick) !== 3)
     throw Error("resume caught up suspended time");
   b.current.dispose();
+
+  // Go to sleep on the first of three elapsed ticks, then wake after a long gap.
+  const last = tank({ ...initial, payload: "drop" });
+  last.step();
+  last.step();
+  const playback = new Playback(last, Tank.open, hz, 0);
+  for (let now = 26; !last.idle && now < 10000; now += 25)
+    playback.advance(now);
+  if (!last.idle) throw Error("did not sleep in multi-step frame");
+  const tick = last.tick;
+  last.driveVessel("turn");
+  playback.resume(15000);
+  playback.advance(15000);
+  if (last.tick !== tick) throw Error("stale ticks reached a new input");
+  last.dispose();
 }

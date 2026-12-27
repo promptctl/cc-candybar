@@ -9,7 +9,7 @@ interface Simulation<S> {
 
 export interface SavedPlayback<S> {
   readonly state: S;
-  readonly date: PhysicalTime;
+  readonly dateMs: number;
   readonly lastStep: number;
   readonly paused: boolean;
 }
@@ -53,7 +53,12 @@ export class Playback<S, T extends Simulation<S>> {
       this.simulation.step();
       this.lastStep += this.period;
     }
-    if (this.simulation.idle) this.stoppedAt = now;
+    if (this.simulation.idle) {
+      // An input after sleep must not inherit whole ticks that elapsed asleep.
+      this.lastStep +=
+        Math.floor((current - this.lastStep) / this.period) * this.period;
+      this.stoppedAt = now;
+    }
   }
 
   pause(now: number) {
@@ -74,20 +79,24 @@ export class Playback<S, T extends Simulation<S>> {
     this.advance(now);
     return {
       state: this.simulation.capture(),
-      date: this.date.rebase(this.stoppedAt ?? now, 0),
+      dateMs: this.date.position(this.stoppedAt ?? now),
       lastStep: this.lastStep,
       paused: this.paused,
     };
   }
 
-  restore(saved: SavedPlayback<S>, now: number) {
-    const next = this.open(saved.state);
-    this.simulation.dispose();
-    this.simulation = next;
-    this.date = saved.date.rebase(0, now);
-    this.lastStep = saved.lastStep;
-    this.paused = saved.paused;
-    this.stoppedAt = saved.paused || next.idle ? now : undefined;
+  static restore<S, T extends Simulation<S>>(
+    saved: SavedPlayback<S>,
+    open: (state: S) => T,
+    hz: number,
+    now: number,
+  ) {
+    const next = new Playback(open(saved.state), open, hz, now);
+    next.date = new PhysicalTime(now, saved.dateMs);
+    next.lastStep = saved.lastStep;
+    next.paused = saved.paused;
+    if (saved.paused || next.current.idle) next.stoppedAt = now;
+    return next;
   }
 
   // [LAW:effects-at-boundaries] A failed edit never reaches the running

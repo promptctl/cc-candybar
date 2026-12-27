@@ -1,14 +1,15 @@
-import { ready, Tank } from "./tank";
+import { Playback } from "../../../../packages/motion/src/playback";
+import { ready, Tank, hz } from "./tank";
 import { trace } from "./continuation";
 
 self.onmessage = async ({ data }) => {
   try {
     await ready();
-    const t = Tank.open(data.state);
+    const playback = Playback.restore(data.state, Tank.open, hz, 1000);
     try {
-      self.postMessage(trace(t, data.scenario));
+      self.postMessage(trace(playback, data.scenario, 1000));
     } finally {
-      t.dispose();
+      playback.current.dispose();
     }
   } catch (error) {
     self.postMessage({ error: String(error) });

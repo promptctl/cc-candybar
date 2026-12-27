@@ -26,9 +26,9 @@ export const halfStage = 2.15,
 export type Load = "water" | "dense" | "ballast";
 export type Payload = "tag" | "drop" | "miss";
 export interface Setup {
-  load: Load;
-  payload: Payload;
-  density: number;
+  readonly load: Load;
+  readonly payload: Payload;
+  readonly density: number;
 }
 export const initial: Setup = { load: "water", payload: "tag", density: 1750 };
 
@@ -52,7 +52,7 @@ function water(world: R.World, load: Exclude<Load, "ballast">) {
 // At 10× count the impact can drive a sample through the base in one
 // interval. Integrate the wall and liquid together at the finer resolution.
 function steps(load: Load) {
-  return load === "dense" ? 2 : 1;
+  return load === "dense" ? 3 : 1;
 }
 
 export function tank(setup: Setup) {
@@ -176,6 +176,7 @@ export class Tank {
     readonly liquid: ReturnType<typeof water> | undefined,
     saved?: TankState,
   ) {
+    this.setup = { ...setup };
     this.host = {
       partId: vessel.handle,
       dynamic: true,
@@ -184,7 +185,7 @@ export class Tank {
       wake: () => vessel.wakeUp(),
     };
     const grips: SavedGrip[] = [];
-    const ids = mapDrive(saved?.drive, (pull) => {
+    const ids = mapDrive(structuredClone(saved?.drive), (pull) => {
       const id = Symbol("grip");
       grips.push({ ...pull, id });
       return id;
@@ -198,14 +199,14 @@ export class Tank {
     if (saved) {
       this.tick = saved.tick;
       this.quiet = saved.quiet;
-      this.reference = saved.reference;
+      this.reference = saved.reference?.slice();
     }
   }
   capture(): TankState {
     const pulls = this.grips.capture();
     const liquid = this.liquid;
     return {
-      setup: this.setup,
+      setup: { ...this.setup },
       rigid: this.world.takeSnapshot(),
       liquid: liquid && {
         bytes: liquid.pipeline.takeSnapshot(),
@@ -216,13 +217,15 @@ export class Tank {
       vessel: this.vessel.handle,
       body: this.body.handle,
       joint: this.joint?.handle,
-      drive: mapDrive(this.drive, (grip) => {
-        const { partId, uv, handle } = pulls!.find((p) => p.id === grip.id)!;
-        return { partId, uv, handle };
-      }),
+      drive: structuredClone(
+        mapDrive(this.drive, (grip) => {
+          const { partId, uv, handle } = pulls!.find((p) => p.id === grip.id)!;
+          return { partId, uv, handle };
+        }),
+      ),
       tick: this.tick,
       quiet: this.quiet,
-      reference: this.reference,
+      reference: this.reference?.slice(),
     };
   }
   static open(saved: TankState): Tank {

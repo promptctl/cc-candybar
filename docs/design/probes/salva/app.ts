@@ -113,7 +113,9 @@ async function start() {
   on("restore", () => {
     if (!saved) return;
     release();
-    playback.restore(saved, performance.now());
+    const next = Playback.restore(saved, Tank.open, hz, performance.now());
+    playback.current.dispose();
+    playback = next;
     showSetup();
   });
   on("pause", () => {
