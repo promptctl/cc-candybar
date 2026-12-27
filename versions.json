@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e",
+      "timestamp": "2026-12-27T07:50:09.294Z",
+      "commits": [
+        {
+          "sha": "f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:48:23-07:00",
+          "message": "fix(motion): release grouped tips and decouple debris lifetime from transitions (#1315)\n\n* fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n\n* fix(motion): account for new releases at the instant they occur\n\nA sleeping load may never take another step. Collect it on release and resolve any further pressure or clearance at the same date. A missing support cut affects the break count independently of the right tip.\n\nExpose fracture on each current member, so the playground can admit and strike fresh spans over earlier chips.\n\n* test(motion): avoid shadowing the debris rule in the grip release case"
+        }
+      ]
+    },
+    {
       "version": "pr-1316",
       "ref": "refs/pull/1316/merge",
       "sha": "ed41c12038fc00bca680c4c4cfc1531f58a96a86",
@@ -27,57 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T00:38:16-07:00",
           "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1315",
-      "ref": "refs/pull/1315/merge",
-      "sha": "33542cef9a58d7af4e21dc4b4a8da95ac43006df",
-      "timestamp": "2026-12-27T07:46:42.715Z",
-      "commits": [
-        {
-          "sha": "33542cef9a58d7af4e21dc4b4a8da95ac43006df",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:43:36-07:00",
-          "message": "Merge 01a27fcc3632170b886efd6d553af768f26d8ec9 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
-        },
-        {
-          "sha": "01a27fcc3632170b886efd6d553af768f26d8ec9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:43:26-07:00",
-          "message": "test(motion): avoid shadowing the debris rule in the grip release case\n"
-        },
-        {
-          "sha": "484fcdea45dff03df741396581938cefa05e6c95",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:42:23-07:00",
-          "message": "fix(motion): account for new releases at the instant they occur\n\nA sleeping load may never take another step. Collect it on release and resolve any further pressure or clearance at the same date. A missing support cut affects the break count independently of the right tip.\n\nExpose fracture on each current member, so the playground can admit and strike fresh spans over earlier chips.\n"
-        },
-        {
-          "sha": "0e3a65df832327be9b5ccb5ab01f2302e9186c73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:30:07-07:00",
-          "message": "fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "94c50b45365caf169a076bbe7660da18ebf28156",
-      "timestamp": "2026-12-27T07:06:00.182Z",
-      "commits": [
-        {
-          "sha": "94c50b45365caf169a076bbe7660da18ebf28156",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T07:02:39Z",
-          "message": "chore(release): set `package.json` to 1.352.0\n\n## [1.352.0](https://github.com/promptctl/cc-candybar/compare/v1.351.0...v1.352.0) (2026-12-27)\n\n### Features\n\n* **motion:** present fitted Candybar rows and controls through Motion ([#1308](https://github.com/promptctl/cc-candybar/issues/1308)) ([accfabc](https://github.com/promptctl/cc-candybar/commit/accfabc7acb06283b6c91dc23fd5b759118d9631))\n"
         }
       ]
     },
