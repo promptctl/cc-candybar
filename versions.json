@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1311",
+      "ref": "refs/pull/1311/merge",
+      "sha": "d4734d8bdfe5685a3b0a442e018c0114a80019c1",
+      "timestamp": "2026-12-27T06:20:48.658Z",
+      "commits": [
+        {
+          "sha": "d4734d8bdfe5685a3b0a442e018c0114a80019c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:18:05Z",
+          "message": "Merge 6967b457b195f1bef9362e0db2ec57aece05cbb4 into 8e243f5fcbffaa298f6ecff9bb7ee566c9520093\n"
+        },
+        {
+          "sha": "6967b457b195f1bef9362e0db2ec57aece05cbb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:18:02-07:00",
+          "message": "Merge branch 'main' into codex/shatter-tuning"
+        },
+        {
+          "sha": "be778c8208ea20867c7e4f514bf221252d6aaffc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:06:22-07:00",
+          "message": "Merge branch 'main' into codex/shatter-tuning"
+        },
+        {
+          "sha": "cab54cff6e81f731e1f9d3a7a0c3fb29c52b0dcd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:55:13-07:00",
+          "message": "Merge branch 'main' into codex/shatter-tuning"
+        },
+        {
+          "sha": "1b01fb726739facf3d2b01f3e5c2378499897e7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:47:10-07:00",
+          "message": "Merge branch 'main' into codex/shatter-tuning"
+        },
+        {
+          "sha": "595b6a5c5a6dc6ba2b7fdf4354112fe32981dd78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:39:05-07:00",
+          "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1313",
       "ref": "refs/pull/1313/merge",
       "sha": "5b05c6f5ed23a4e09371707bb4d1732595b34b2c",
@@ -169,49 +219,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1311",
-      "ref": "refs/pull/1311/merge",
-      "sha": "b88495dfe9d2092796b29f2636485fead25435eb",
-      "timestamp": "2026-12-27T06:09:11.577Z",
-      "commits": [
-        {
-          "sha": "b88495dfe9d2092796b29f2636485fead25435eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:06:24Z",
-          "message": "Merge be778c8208ea20867c7e4f514bf221252d6aaffc into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
-        },
-        {
-          "sha": "be778c8208ea20867c7e4f514bf221252d6aaffc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:06:22-07:00",
-          "message": "Merge branch 'main' into codex/shatter-tuning"
-        },
-        {
-          "sha": "cab54cff6e81f731e1f9d3a7a0c3fb29c52b0dcd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:55:13-07:00",
-          "message": "Merge branch 'main' into codex/shatter-tuning"
-        },
-        {
-          "sha": "1b01fb726739facf3d2b01f3e5c2378499897e7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:47:10-07:00",
-          "message": "Merge branch 'main' into codex/shatter-tuning"
-        },
-        {
-          "sha": "595b6a5c5a6dc6ba2b7fdf4354112fe32981dd78",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:39:05-07:00",
-          "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
         }
       ]
     },
