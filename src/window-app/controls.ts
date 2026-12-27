@@ -1,6 +1,8 @@
 import {
   elements,
   displayClock,
+  debris,
+  pixelsPerMetre,
   instant,
   motion,
   three,
@@ -84,6 +86,8 @@ export function controls(
   }
   const layout = elements<string>(bar, { ...clock, performance: { now } });
   const world = motion(layout, gpu, () => {});
+  const bottom = signal(0);
+  world.use(debris({ bottom }));
   const nodes = new Map<
     string,
     { button: HTMLButtonElement; stop: Stop; target: Control }
@@ -213,9 +217,21 @@ export function controls(
     }, delay);
   }
   function commit() {
+    // [LAW:one-source-of-truth] The whole bar can scroll into view. Only
+    // material below its last row has finished falling through the scene.
+    bottom.set(bar.getBoundingClientRect().height / pixelsPerMetre);
     waiting = true;
     layout.commit(String(selection), ink);
     if (waiting && world.presentation.get().state === "current") publish();
+  }
+  function transition(id: string) {
+    if (id === "backspaceOut") return assemble();
+    if (id !== "shatter" && id !== "scrambleIn") return;
+    // A grain spans a row. Padding and joiners get proportionally
+    // fewer fragments than the labels they surround.
+    const rowHeight = parseFloat(win.getComputedStyle(bar).lineHeight);
+    const exit = shatter({ grainSize: rowHeight / pixelsPerMetre });
+    return id === "shatter" ? chain(exit, "firstOpening", assemble()) : exit;
   }
   return {
     show(
@@ -401,19 +417,9 @@ export function controls(
         flowFrame = undefined;
       }
       readings = next;
-      if (
-        start &&
-        (effect?.id === "shatter" ||
-          effect?.id === "scrambleIn" ||
-          effect?.id === "backspaceOut")
-      ) {
-        const transition =
-          effect.id === "shatter"
-            ? chain(shatter(), "firstOpening", assemble())
-            : effect.id === "scrambleIn"
-              ? shatter()
-              : assemble();
-        end = world.use(transition, ...excluded.map(instant));
+      const change = start && effect && transition(effect.id);
+      if (change) {
+        end = world.use(change, ...excluded.map(instant));
         selection++;
       }
       blink();

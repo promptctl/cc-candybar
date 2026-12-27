@@ -25,7 +25,7 @@ import {
   type Triangle,
 } from "./geometry.js";
 import { DissipationBudget, type SplitThermalChild } from "./thermal.js";
-import type { Elasticity, FractureSettings } from "./values.js";
+import type { Elasticity, FractureSettings, Press } from "./values.js";
 
 export interface StrikeStimulus {
   readonly uv: Vec;
@@ -434,6 +434,7 @@ export function tessellateFootprint(
   shape: Cut,
   sheet: Bounds,
   epicentreUv: Vec,
+  grainSize?: number,
 ): readonly VoronoiCell[] {
   const [w, h] = sheet.sizePx;
   const seed = hashMicrostructure(key, shape, sheet.sizePx);
@@ -463,8 +464,18 @@ export function tessellateFootprint(
   const spanX = Math.max(1, maxX - minX);
   const spanY = Math.max(1, maxY - minY);
   const aspect = Math.max(1, spanX / Math.max(4, spanY));
-  const targetTotal = Math.max(58, Math.min(136, Math.round(52 + 14 * aspect)));
-  const heavyCount = Math.max(3, Math.min(5, Math.round(2 + 0.45 * aspect)));
+  // [LAW:one-source-of-truth] Seed the actual cut area, including notches.
+  // Even a cut smaller than one grain needs two sites to break.
+  const grainCount =
+    grainSize === undefined
+      ? Infinity
+      : Math.max(2, Math.ceil(totalAreaPx / (grainSize * pixelsPerMetre) ** 2));
+  const targetTotal = Math.min(grainCount, 136, Math.round(52 + 14 * aspect));
+  const heavyCount = Math.min(
+    targetTotal - 1,
+    5,
+    Math.max(3, Math.round(2 + 0.45 * aspect)),
+  );
   const chunkExclusionPx = Math.min(
     0.44 * spanY,
     Math.max(
@@ -880,6 +891,7 @@ export class FractureGeometry {
   constructor(
     private readonly shape: Cut,
     private readonly sheet: Bounds,
+    private readonly grainSize?: number,
   ) {}
 
   at(key: string, uv: Vec) {
@@ -893,7 +905,7 @@ export class FractureGeometry {
       Math.min(...this.sheet.sizePx) / pixelsPerMetre,
     );
     const pattern = rupturePattern(
-      tessellateFootprint(key, this.shape, this.sheet, uv),
+      tessellateFootprint(key, this.shape, this.sheet, uv, this.grainSize),
       gaugeM,
       this.shape,
     );
@@ -952,7 +964,7 @@ export function compress<
 >(
   key: string,
   rigid: R,
-  pressure: number,
+  { pressure, grainSize }: Press,
   elastic: Elasticity,
   fracture: FractureSettings,
 ) {
@@ -960,7 +972,7 @@ export function compress<
   const { cut, measured, mass, area } = rigid;
   const [w, h] = measured.sizePx;
   const uv: Vec = [rigid.pivotPx[0] / w, rigid.pivotPx[1] / h];
-  const pattern = new FractureGeometry(cut, measured).at(key, uv);
+  const pattern = new FractureGeometry(cut, measured, grainSize).at(key, uv);
   if (!pattern) return;
   const work = (pressure ** 2 * area * elastic.depth) / (2 * elastic.modulus);
   return {
