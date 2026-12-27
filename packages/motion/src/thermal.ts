@@ -1,3 +1,7 @@
+import type { AirGrid } from "./air.js";
+import type { ParticleWorld } from "./particles.js";
+import { Swarm, Drag, balance, type SavedParticle } from "./particles.js";
+import type { Wind } from "./values.js";
 import type { ContactLossTicket } from "./contacts.js";
 import {
   MotionError,
@@ -43,6 +47,7 @@ export function lookupPopulationSamples(
 }
 
 export type SavedPopulationBatch = {
+  readonly particles: SavedParticle[] | undefined;
   readonly handle: object;
   readonly ordinal: number;
   readonly properties: PopulationProperties;
@@ -54,6 +59,7 @@ export type SavedPopulationBatch = {
 );
 
 export interface SavedThermalState<K> {
+  readonly gas: ReturnType<typeof balance>;
   readonly nextBatchOrdinal: number;
   readonly temperatures: ReadonlyMap<number, number>;
   readonly populations: readonly SavedPopulationBatch[];
@@ -106,7 +112,18 @@ type PopulationThermalState =
   | { readonly kind: "unequipped" }
   | EquippedPopulationThermal;
 
+// [LAW:single-enforcer] Only the backing store has spare capacity. Every
+// consumer, including sleep and retirement, sees exactly the live samples.
+function extend(values: Float64Array, length: number) {
+  const capacity = values.buffer.byteLength / Float64Array.BYTES_PER_ELEMENT;
+  if (length <= capacity) return new Float64Array(values.buffer, 0, length);
+  const storage = new Float64Array(Math.max(length, capacity * 2));
+  storage.set(values);
+  return storage.subarray(0, length);
+}
+
 interface PopulationBatch {
+  readonly swarm: Swarm | undefined;
   readonly handle: object;
   readonly ordinal: number;
   readonly properties: PopulationProperties;
@@ -171,8 +188,14 @@ export class Thermal<K> {
   private convertedJoules = 0;
   private unconvertedMechanicalLoss = 0;
 
-  constructor(saved?: SavedThermalState<K>) {
+  private gas = balance();
+  private readonly drag = new Drag();
+  constructor(
+    private readonly world: ParticleWorld<K>,
+    saved?: SavedThermalState<K>,
+  ) {
     if (saved) {
+      this.gas = { ...saved.gas };
       this.nextBatchOrdinal = saved.nextBatchOrdinal;
       for (const [key, transfer] of saved.transfers)
         this.pendingTransfers.set(key, transfer);
@@ -211,11 +234,13 @@ export class Thermal<K> {
 
   capture(): SavedThermalState<K> {
     return {
+      gas: { ...this.gas },
       nextBatchOrdinal: this.nextBatchOrdinal,
       temperatures: new Map(
         Array.from(this.bodyByPart, ([id, node]) => [id, node.kelvin] as const),
       ),
       populations: Array.from(this.batches.values(), (batch) => ({
+        particles: batch.swarm?.capture(),
         handle: batch.handle,
         ordinal: batch.ordinal,
         properties: batch.properties,
@@ -245,6 +270,9 @@ export class Thermal<K> {
     for (const savedBatch of saved.populations) {
       const settings = claims.populations.get(savedBatch.handle)?.thermal;
       const batch: PopulationBatch = {
+        swarm: savedBatch.properties.flight
+          ? new Swarm(savedBatch.properties.flight)
+          : undefined,
         handle: savedBatch.handle,
         ordinal: savedBatch.ordinal,
         properties: savedBatch.properties,
@@ -252,6 +280,16 @@ export class Thermal<K> {
         positions: savedBatch.positions.slice(),
         thermal: { kind: "unequipped" },
       };
+      if (batch.swarm)
+        for (const item of savedBatch.particles!)
+          batch.swarm.items.push(
+            this.world.attach(
+              batch.swarm.flight,
+              this.world.solver.getRigidBody(item.handle),
+              item.id,
+              item.solid,
+            ),
+          );
       if (savedBatch.ordinal >= this.nextBatchOrdinal)
         this.nextBatchOrdinal = savedBatch.ordinal + 1;
       this.batches.set(savedBatch.handle, batch);
@@ -330,6 +368,7 @@ export class Thermal<K> {
     if (!batch) {
       batch = {
         handle,
+        swarm: properties.flight ? new Swarm(properties.flight) : undefined,
         ordinal: this.nextBatchOrdinal++,
         properties,
         count: 0,
@@ -403,6 +442,9 @@ export class Thermal<K> {
     for (const [handle, batch] of [...this.batches]) {
       if (!claims.populations.has(handle)) {
         this.unequipBatch(batch);
+        if (batch.swarm)
+          for (const item of batch.swarm.items)
+            batch.swarm.remove(this.world.solver, item, this.gas);
         this.batches.delete(handle);
         popChanged = true;
       }
@@ -680,10 +722,13 @@ export class Thermal<K> {
     if (!samples.length) return;
     const oldCount = batch.count;
     const newCount = oldCount + samples.length;
-    const nextPos = new Float64Array(newCount * 2);
-    nextPos.set(batch.positions.subarray(0, oldCount * 2));
+    const nextPos = extend(batch.positions, newCount * 2);
     for (const [i, item] of samples.entries()) {
       const idx = oldCount + i;
+      if (batch.swarm)
+        batch.swarm.items.push(
+          this.world.launch(batch.swarm.flight, batch.properties.mass, item),
+        );
       nextPos[2 * idx] = item.at[0];
       nextPos[2 * idx + 1] = item.at[1];
     }
@@ -692,8 +737,7 @@ export class Thermal<K> {
 
     if (batch.thermal.kind === "equipped") {
       const equipped = batch.thermal;
-      const nextKelvin = new Float64Array(newCount);
-      nextKelvin.set(equipped.kelvin.subarray(0, oldCount));
+      const nextKelvin = extend(equipped.kelvin, newCount);
       for (const [i, item] of samples.entries()) {
         nextKelvin[oldCount + i] =
           item.kelvin ?? equipped.settings.kelvin ?? this.ambient;
@@ -705,6 +749,80 @@ export class Thermal<K> {
         energy += capacity * nextKelvin[idx]!;
       this.recordTransfer(batch, options.from, energy);
     }
+  }
+
+  get moving() {
+    for (const batch of this.batches.values())
+      if (batch.swarm?.moving) return true;
+    return false;
+  }
+  wakeParticles() {
+    for (const batch of this.batches.values()) batch.swarm?.wake();
+  }
+  advanceParticles(
+    dt: number,
+    wind: Wind = { density: 1.2, x: 0, y: 0 },
+    air?: AirGrid,
+  ) {
+    for (const batch of this.batches.values()) {
+      if (!batch.swarm) continue;
+      let loss = 0;
+      for (let i = 0; i < batch.count; i++) {
+        const heat = batch.swarm.drag(
+          i,
+          this.drag,
+          wind,
+          batch.properties.area,
+          dt,
+          this.gas,
+          air,
+        );
+        loss += heat;
+        if (batch.thermal.kind === "equipped") this.warm(batch, i, heat);
+      }
+      if (batch.thermal.kind === "equipped") {
+        this.convertedJoules += loss;
+        this.recordTransfer(batch, "drag", loss);
+      } else this.unconvertedMechanicalLoss += loss;
+    }
+  }
+  private warm(batch: PopulationBatch, i: number, heat: number) {
+    const t = batch.thermal;
+    if (t.kind === "equipped")
+      t.kelvin[i] =
+        t.kelvin[i]! + heat / (batch.properties.mass * t.settings.specificHeat);
+  }
+  collectParticles() {
+    for (const batch of this.batches.values()) {
+      if (!batch.swarm) continue;
+      const t = batch.thermal;
+      const retired = batch.swarm.collect(
+        this.world.solver,
+        this.gas,
+        batch.positions,
+        t.kind === "equipped" ? t.kelvin : undefined,
+      );
+      if (batch.count === batch.swarm.items.length) continue;
+      batch.count = batch.swarm.items.length;
+      batch.positions = batch.positions.subarray(0, batch.count * 2);
+      if (t.kind === "equipped") {
+        t.kelvin = t.kelvin.subarray(0, batch.count);
+        this.recordTransfer(
+          batch,
+          "export",
+          -retired * batch.properties.mass * t.settings.specificHeat,
+        );
+      }
+    }
+  }
+  takeParticles() {
+    const particles = [];
+    for (const batch of this.batches.values())
+      if (batch.swarm)
+        particles.push(batch.swarm.sample(batch.ordinal, batch.positions));
+    const gas = this.gas;
+    this.gas = balance();
+    return { particles, gas };
   }
 
   // [LAW:one-source-of-truth] Sum each original side's remaining work before
@@ -719,8 +837,20 @@ export class Thermal<K> {
     const replaced = new Set<number>();
     for (const [parent, children] of replacements)
       if (children.some((id) => this.bodyByPart.has(id))) replaced.add(parent);
+    const incident = new Set<number>();
+    for (const { partA, partB } of contacts) {
+      incident.add(partA);
+      incident.add(partB);
+    }
+    const grains = new Map<number, { batch: PopulationBatch; index: number }>();
+    for (const batch of this.batches.values())
+      if (batch.thermal.kind === "equipped" && batch.swarm)
+        batch.swarm.items.forEach(
+          ({ id }, index) =>
+            incident.has(id) && grains.set(id, { batch, index }),
+        );
     const equipped = (id: number) =>
-      this.bodyByPart.has(id) || replaced.has(id);
+      grains.has(id) || this.bodyByPart.has(id) || replaced.has(id);
     for (const { partA, partB, budget } of contacts) {
       const loss = budget.claim();
       if (!loss) continue;
@@ -735,6 +865,13 @@ export class Thermal<K> {
       if (b) shares.set(partB, (shares.get(partB) ?? 0) + share);
     }
     for (const [id, heat] of shares) {
+      const grain = grains.get(id);
+      if (grain) {
+        this.warm(grain.batch, grain.index, heat);
+        this.recordTransfer(grain.batch, "contact", heat);
+        this.convertedJoules += heat;
+        continue;
+      }
       const children = replacements.get(id);
       if (children) this.distribute("contact", [children], heat);
       else {

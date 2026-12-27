@@ -131,7 +131,12 @@ export class Viewport<K> {
     try {
       const start = measure.now();
       this.surface.withdraw();
-      const area = this.surface.submit(fit, materials, this.scale);
+      const area = this.surface.submit(
+        fit,
+        materials,
+        this.scale,
+        frame.particles,
+      );
       const submitted = measure.now();
       if (!live()) {
         skipped();

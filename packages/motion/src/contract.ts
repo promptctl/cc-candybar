@@ -1,4 +1,5 @@
 import type { MaterialPoint } from "./geometry.js";
+import type { AirSample } from "./air.js";
 export type Vec = readonly [number, number];
 export type Stop = () => void;
 
@@ -267,7 +268,37 @@ export interface ThermalSummary<K> {
   readonly unconvertedMechanicalLoss: number;
 }
 
+export interface ParticleBatch {
+  readonly id: number;
+  readonly radius: number;
+  readonly color: number;
+  /** Packed x,y coordinates in metres, in surviving launch order. */
+  readonly positions: readonly number[];
+  readonly velocities: readonly number[];
+  readonly angles: readonly number[];
+  readonly spins: readonly number[];
+  readonly sleeping: number;
+}
+
+export interface GasExchange {
+  /** Reaction on prescribed gas, including moment about the world origin. */
+  readonly x: number;
+  readonly y: number;
+  readonly moment: number;
+  readonly work: number;
+  readonly dissipated: number;
+  readonly exported: number;
+  readonly exportedMass: number;
+  readonly exportedX: number;
+  readonly exportedY: number;
+  readonly exportedMoment: number;
+  readonly exportedEnergy: number;
+}
+
 export interface Observation<K> {
+  readonly air?: AirSample | undefined;
+  readonly particles: readonly ParticleBatch[];
+  readonly gas: GasExchange;
   /** Layout order includes first admissions that have never had geometry. */
   readonly members: ReadonlyArray<MemberState<K>>;
   readonly pieces: ReadonlyArray<Piece<K>>;

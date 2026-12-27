@@ -1,3 +1,4 @@
+import { emission } from "./edit.js";
 import { bind, type Fit } from "./admission.js";
 import {
   MotionError,
@@ -440,6 +441,16 @@ export function motion<K extends string>(
         held = false;
         wake();
       };
+    },
+    emit(into, items, options) {
+      active();
+      if (dynamics.suspended)
+        throw new MotionError("Motion world is suspended");
+      const batch = emission(into, items, options);
+      update((now) =>
+        dynamics.deposit(now, batch.population, batch.samples, batch.options),
+      );
+      wake();
     },
     impulse(key, point, impulse) {
       active();
