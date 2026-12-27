@@ -59,6 +59,7 @@ declare const caller: Pick<
     ambient: { set(n: number): void };
     sparks: import("../../packages/motion/src/index").Population;
   };
+  badge(w: Setup<string>, key: string): Installation<string>;
   ruptureSupport(w: Setup<string>): {
     strength: { set(n: number): void };
     toughness: { set(n: number): void };
@@ -2871,6 +2872,148 @@ async function fracturedRow(device: Device) {
   bar.remove();
 }
 
+async function assembly(device: Device) {
+  const root = host(600, 168);
+  root.className = "release";
+  const clock = handClock(0);
+  const panel = caller.panel(root, device, clock.clock);
+  const { world } = panel;
+  const actions: string[] = [];
+  world.use(
+    api.solid("empty", { friction: 0, restitution: 0 }),
+    api.gather("empty", { supply: "recover" }),
+  );
+  panel.render([job("empty", "Absent", actions)]);
+  await nextFrame();
+  clock.turn(0);
+  check(
+    root.hasAttribute("data-motion-presented") && pixel(root, 10, 15)[3] === 0,
+    "Empty support revealed native ink",
+  );
+  await click(local(root, 10, 15));
+  check(!actions.length, "A missing patch answered a click");
+
+  const drive = caller.badge(world, "badge");
+  panel.render([job("badge", "Build 41", actions)]);
+  await nextFrame();
+  clock.turn(0);
+  const first = frame(world);
+  check(
+    first.exchanges.length === 2 &&
+      first.pieces.every((p) => p.status === "detached"),
+    "Expected two supplied cuts",
+  );
+  check(
+    pixel(root, 8, 76)[3] === 255 && pixel(root, 8, 20)[3] === 0,
+    "Badge missed its supply offset",
+  );
+  await click(local(root, 8, 76));
+  check(!actions.length, "In-flight badge answered a click");
+  clock.turn(50);
+  const arrival = world.checkpoint();
+  const control = arrival.fork();
+  let rejected = false;
+  try {
+    world.commit(
+      api.replace(drive),
+      api.strike("missing", point(0.5, 0.5), impulse(0, 0.01)),
+    );
+  } catch (error) {
+    rejected = error instanceof api.MotionError;
+  }
+  check(rejected, "Bad assembly edit succeeded");
+  const expected = control.advance(0.05);
+  control.dispose();
+  arrival.dispose();
+  panel.render([job("badge", "Build 42", actions)]);
+  await nextFrame();
+  clock.turn(50);
+  check(
+    JSON.stringify(frame(world).pieces) === JSON.stringify(expected.pieces),
+    "New ink or refused edit changed flight",
+  );
+  settle(clock, "badge assembly");
+  check(
+    frame(world).pieces.every((p) => p.status === "fitted") &&
+      pixel(root, 8, 20)[3] === 255,
+    "Badge failed to seat",
+  );
+  await click(local(root, 8, 20));
+  check(
+    actions.join() === "Build 42",
+    "Seated badge missed the current action",
+  );
+  panel.dispose();
+  root.remove();
+
+  const bar = host();
+  const strip = row(device, bar);
+  const keys = ["source", "tests-run", "release"];
+  for (const k of keys) caller.badge(strip.world, k);
+  const jobs = (n: number) => keys.map((k) => job(k, k + " " + n, actions));
+  strip.draw(jobs(1));
+  strip.clock.turn(50);
+  strip.draw(jobs(2));
+  settle(strip.clock, "statusline assembly");
+  const result = frame(strip.world);
+  check(
+    result.pieces.length === 6 &&
+      result.pieces.every((p) => p.status === "fitted"),
+    "Incomplete strip assembly",
+  );
+  for (const k of keys) {
+    const [x, y] = part(strip.world, k).centre;
+    await click(local(bar, x * 1000, y * 1000));
+    check(actions.at(-1) === k + " 2", "Wrong action on seated " + k);
+  }
+  strip.world.dispose();
+
+  const broken = row(device, bar);
+  for (const k of keys)
+    broken.world.use(
+      api.free(k),
+      api.solid(k, {
+        friction: 0.25,
+        restitution: 0.1,
+        fragmentContacts: "scene",
+      }),
+      api.thermal(k, { specificHeat: 220, kelvin: 500 }),
+      api.material(k, {
+        density: 2,
+        cuts: [],
+        elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
+        fracture: { strength: 28000, toughness: 0.45 },
+      }),
+    );
+  broken.draw(jobs(3));
+  for (const k of keys)
+    broken.world.impulse(k, point(0.5, 0.5), impulse(0, 0.052));
+  broken.clock.turn(25);
+  const debris = frame(broken.world).pieces;
+  check(
+    debris.length > 90 && debris.every((p) => p.status === "detached"),
+    "Expected moving fracture debris across the strip",
+  );
+  broken.world.use(...keys.map((k) => api.gather(k, { supply: "recover" })));
+  broken.clock.turn(75);
+  broken.draw(jobs(4));
+  settle(broken.clock, "hot strip recovery");
+  const recovered = frame(broken.world);
+  check(
+    recovered.pieces.length === debris.length &&
+      recovered.pieces.every((p) => p.status === "fitted"),
+    "Unseated strip chips: " +
+      recovered.pieces.filter((p) => p.status !== "fitted").length,
+  );
+  for (const k of keys) {
+    const [x, y] = part(broken.world, k).centre;
+    await click(local(bar, x * 1000, y * 1000));
+    check(actions.at(-1) === k + " 4", "Recovered the wrong action on " + k);
+  }
+  broken.world.dispose();
+  bar.remove();
+}
+
 export function airborne(device: Device) {
   {
     const root = host(),
@@ -2970,6 +3113,7 @@ export function airborne(device: Device) {
 }
 export async function layouts(device: Device) {
   airborne(device);
+  await assembly(device);
   solidVane(device);
   await cutEdge(device);
   hiddenDeadline(device);

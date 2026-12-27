@@ -8,7 +8,12 @@ import {
   type World,
 } from "@dimforge/rapier2d-compat";
 import type { ParticleBatch } from "./contract.js";
-import type { Solid, Solids, SavedSolid } from "./solids.js";
+import {
+  detachedSurface,
+  type Solid,
+  type Solids,
+  type SavedSolid,
+} from "./solids.js";
 import type { DepositSample, Flight, Wind } from "./values.js";
 
 export function balance() {
@@ -57,12 +62,12 @@ export class ParticleWorld<K> {
       { kind: "rigid", body, collider: body.collider(0) },
       [0, 1],
       { wake: () => body.wakeUp() },
-      saved ?? {
-        detached: true,
-        fragmentContacts: flight.contacts,
-        friction: flight.friction,
-        restitution: flight.restitution,
-      },
+      saved ??
+        detachedSurface({
+          fragmentContacts: flight.contacts,
+          friction: flight.friction,
+          restitution: flight.restitution,
+        }),
     )!;
     return { id, body, solid };
   }
