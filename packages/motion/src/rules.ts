@@ -14,6 +14,9 @@ import { lookupPopulationSamples } from "./thermal.js";
 import {
   admit,
   defaultAmbientKelvin,
+  defaultDebrisBottom,
+  debrisSchema,
+  type DebrisOptions,
   elevationSetting,
   environmentSchema,
   airSchema,
@@ -191,6 +194,7 @@ type Choice<K> =
   | { kind: "fan"; force: Fan }
   | { kind: "wind"; velocity: Wind }
   | { kind: "environment"; kelvin: number }
+  | { kind: "debris"; bottom: number }
   | { kind: "population"; handle: Population; properties: PopulationProperties }
   | { kind: "thermal"; key: K; settings: ThermalSettings }
   | {
@@ -544,6 +548,15 @@ export function kick<K extends string>(
   return rule([key], () => ({ kind: "kick", key, source }));
 }
 
+/** Export loose material below this world Y coordinate, in metres. */
+export function debris(options: DebrisOptions): Rule<never> {
+  const { bottom } = admit(debrisSchema, options, "debris");
+  return rule([], (read) => ({
+    kind: "debris",
+    bottom: read(bottom, "debris.bottom"),
+  }));
+}
+
 /** Prescribe the ambient environment temperature in kelvin (defaults to 293.15 K). */
 export function environment(settings: EnvironmentOptions): Rule<never> {
   const { kelvin } = admit(environmentSchema, settings, "environment");
@@ -671,6 +684,7 @@ export interface Claims<K> {
   readonly air?: Atmosphere | undefined;
   readonly wind?: Wind | undefined;
   readonly ambient: number;
+  readonly debrisBottom: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
   readonly populations: ReadonlyMap<Population, ClaimedPopulation>;
 }
@@ -729,6 +743,7 @@ export function resolve<K>(
   const fans: Fan[] = [];
   let gas: Wind | undefined;
   let ambient: number | undefined;
+  let bottom: number | undefined;
   const thermals = new Map<K, ThermalSettings>();
   const rawPopulations = new Map<Population, PopulationProperties>();
   const rawPopulationThermals = new Map<Population, ThermalSettings>();
@@ -840,6 +855,11 @@ export function resolve<K>(
           if (gas) throw new RuleConflict("wind", "Duplicate wind");
           gas = choice.velocity;
           break;
+        case "debris":
+          if (bottom !== undefined)
+            throw new RuleConflict("debris", "Duplicate debris outlet");
+          bottom = choice.bottom;
+          break;
         case "environment":
           if (ambient !== undefined)
             throw new RuleConflict("environment", "Duplicate environment");
@@ -924,6 +944,7 @@ export function resolve<K>(
     air: grid ? { grid, fans } : undefined,
     wind: gas,
     ambient: ambient ?? defaultAmbientKelvin,
+    debrisBottom: bottom ?? defaultDebrisBottom,
     thermals,
     populations,
     kicks,

@@ -100,6 +100,7 @@ import { PhysicalTime, units, unitsPerSecond } from "./time.js";
 import {
   admit,
   defaultAmbientKelvin,
+  defaultDebrisBottom,
   defaultMaterial,
   backingSurface,
   pressedSheet,
@@ -412,6 +413,19 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.solid?.remove();
     this.clamps.clear(this.solver);
     this.solver.removeRigidBody(this.body);
+  }
+
+  below(bottom: number, scratch: Vector) {
+    const y = this.body.worldCom(scratch).y;
+    if (y <= bottom) return false;
+    // Most chips clear in a tick. Only resolve the orientation of a body
+    // whose bounding circle still straddles the outlet.
+    if (y - this.radius > bottom) return true;
+    return this.collider.computeAabb().mins.y > bottom;
+  }
+
+  outgoing() {
+    return transport(this, this);
   }
 
   expose<K>(solids: Solids<K>, key: K, surface?: ExposedSurface | SavedSolid) {
@@ -876,8 +890,8 @@ interface Assembly<R = Rigid> {
 }
 
 interface FracturedMatter<R = Rigid> {
-  /** The right tip cell until an accepted split detaches it. */
-  tip: Cut | undefined;
+  /** Original rightmost material coordinate, independent of ink refits. */
+  readonly tip: number;
   readonly kind: "fractured";
   arrivals: Array<Arrival<R>>;
   readonly admittedSheet: Bounds;
@@ -890,16 +904,23 @@ interface FracturedMatter<R = Rigid> {
 
 type IntactMatter<R = Rigid, E = Elastic> = RigidMatter<R> | ElasticMatter<E>;
 
-// [LAW:one-source-of-truth] A chip retains its original cell cut across
-// partitioning and forks. Tip passage includes islands released on impact.
-function remainingTip(
-  cells: readonly VoronoiCell[],
-  detached: readonly Rigid[],
-) {
-  const tip = cells.reduce((a, b) =>
-    b.cut.interval[1] > a.cut.interval[1] ? b : a,
-  ).cut;
-  return detached.some((p) => p.cut === tip) ? undefined : tip;
+function rightEdge(cells: readonly VoronoiCell[]) {
+  return cells.reduce((end, cell) => Math.max(end, cell.cut.interval[1]), 0);
+}
+
+function attached(rem: Remnant) {
+  return rem.state === "propagating" || rem.rigid.held;
+}
+
+// [LAW:one-source-of-truth] Merged cuts carry the extent of their cells.
+// Arrest can release the tip in a group without ever splitting that cell.
+function passedTip({ matter }: Pressed<Bounds>) {
+  return (
+    matter.kind === "fractured" &&
+    !matter.remnants.some(
+      (r) => r.rigid.original.interval[1] === matter.tip && attached(r),
+    )
+  );
 }
 type OpenMatter<R = Rigid> = Assembly<R> | FracturedMatter<R>;
 type Matter<R = Rigid, E = Elastic> = IntactMatter<R, E> | OpenMatter<R>;
@@ -1033,8 +1054,6 @@ interface ShardExposure<S extends Bounds> {
 
 interface DetachedShard<K, S extends Bounds, R = Rigid> {
   readonly departure?: symbol | undefined;
-  /** A withdrawn delivery coasts out below its release point and sheet. */
-  readonly outlet?: number;
   readonly key: K;
   readonly admission: symbol;
   readonly exposure: ShardExposure<S>;
@@ -1253,6 +1272,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     materials: new Map(),
     connections: new Map(),
     ambient: defaultAmbientKelvin,
+    debrisBottom: defaultDebrisBottom,
     thermals: new Map(),
     populations: new Map(),
   };
@@ -1303,7 +1323,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       this.solver,
       this.origin,
       () => {
-        if (this.releaseUnanchoredRemnants()) this.syncTopology();
+        if (this.releaseUnanchoredRemnants()) {
+          this.syncTopology();
+          this.collectDebris();
+        }
       },
       saved,
     );
@@ -1624,7 +1647,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const thermalInputChanged =
       windChanged || !sameThermalClaims(this.claims, next);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
-    const physical = hasEntryChanges || jointsChanged || thermalInputChanged;
+    const outletChanged = next.debrisBottom !== this.claims.debrisBottom;
+    const physical =
+      hasEntryChanges || jointsChanged || thermalInputChanged || outletChanged;
     // Retain declarative changes (including points awaiting their first
     // fit). Without a physics edit or release, preflight is already final.
     if (!physical && !released) {
@@ -1708,11 +1733,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
     if (replaced.length)
       thermalChanged = this.syncTopology(replaced) || thermalChanged;
-    this.handoff();
+    const exported = this.finishBoundary();
     const progressed =
       this.simulated !== wasSimulated || this.active !== wasActive;
     return (
       released ||
+      exported ||
       driveChanged ||
       redraw ||
       airChanged ||
@@ -1793,7 +1819,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   get moving() {
     if (this.air?.active(this.claims.air!.fans) || this.thermal.moving)
       return true;
-    for (const entry of this.entries.values()) {
+    for (const [, entry] of this.supports()) {
       if (entry.status === "unmeasured") continue;
       if (
         originalPortions(entry.matter).some((p) => p.moving) ||
@@ -1803,13 +1829,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       )
         return true;
     }
-    for (const run of this.departures)
-      for (const [, entry] of run.supports())
-        if (
-          hasPropagatingRemnants(entry.matter) ||
-          matterPortions(entry.matter).some((p) => p.moving)
-        )
-          return true;
     for (const shard of this.detachedShards)
       if (shard.piece.moving) return true;
     return false;
@@ -1936,7 +1955,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         if (drive.kind === "hold" && entry.matter.kind !== "elastic")
           for (const body of rigidPortions(entry.matter)) body.arrive(next);
       });
-      this.handoff();
+      this.finishBoundary();
     }
   }
 
@@ -2069,19 +2088,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (this.selection !== "live")
       throw new MotionError("No live selection to retire");
     this.queued = press;
-    this.handoff();
+    this.finishBoundary();
   }
 
   private replaceLayout(empty: boolean) {
     const choice = this.claims.transition;
     const initial = this.selection === "initial";
     const live = this.selection === "live";
-    const instant = !choice && !this.destination && !this.departures.length;
     this.destination = undefined;
     this.queued = undefined;
-    if (initial || instant) {
-      this.discard();
-    } else {
+    if (!initial) {
       const run = live ? this.depart(choice?.exit) : undefined;
       this.entries.clear();
       if (
@@ -2134,6 +2150,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         });
       }
       if (!press) {
+        if (matter.kind === "fractured")
+          this.releaseRemnants(key, entry, matter);
         retireMatter(this.solver, matter);
         continue;
       }
@@ -2190,27 +2208,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       entry.matter = { kind: "assembly", arrivals: [] };
     }
-    let withdrawal: symbol | undefined;
+    if (!press) return;
+    // [LAW:one-source-of-truth] Tag only the heat this departure observes.
+    // The world already owns every loose body, including earlier admissions.
     this.detachedShards = this.detachedShards.map((shard) => {
       if (shard.departure) return shard;
       const current = this.entries.get(shard.key);
-      const owned =
-        press &&
-        current &&
+      return current &&
         current.status !== "unmeasured" &&
-        current.admission === shard.admission;
-      const { originPx, sizePx } = shard.exposure.sheet;
-      return {
-        ...shard,
-        departure: owned ? id : (withdrawal ??= Symbol("withdrawal")),
-        outlet: Math.max(
-          shard.piece.centre[1],
-          (originPx[1] + sizePx[1]) / pixelsPerMetre,
-        ),
-      };
+        current.admission === shard.admission
+        ? { ...shard, departure: id }
+        : shard;
     });
-    if (withdrawal) this.departures.push(Departure.withdrawal(withdrawal));
-    if (!press) return;
     const run = Departure.layout(id, press, groups);
     this.departures.push(run);
     this.report(id, "retirement");
@@ -2275,7 +2284,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       detach(this.solver, matter.arrivals[0]!.attachment);
     part.matter = {
       kind: "fractured",
-      tip: remainingTip(strike.carrier.remnant.cells, result.detached),
+      tip: rightEdge(strike.carrier.remnant.cells),
       admittedSheet: piece.measured,
       epicentrePx: strike.carrier.epicentrePx,
       startTime: time,
@@ -2297,8 +2306,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return true;
   }
 
-  private handoff() {
-    this.advanceDepartures();
+  // [LAW:no-ambient-temporal-coupling] Input can release sleeping matter
+  // without a future tick. Resolve the outlet before checking clearance.
+  private finishBoundary(): boolean {
+    let exported = this.collectDebris();
+    // A strike can free a group already outside the world. Resolve its
+    // release before using the tip or reporting cold at this same instant.
+    while (this.pressRows() && this.collectDebris()) exported = true;
+    this.observeDepartures();
     if (this.destination) this.receive(this.destination);
     // Zero-offset stock can lock in receive at this very same date.
     if (this.queued && this.settled()) {
@@ -2307,67 +2322,105 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       this.queued = undefined;
       this.selection = "departed";
       this.syncTopology();
-      this.advanceDepartures();
+      return this.finishBoundary() || exported;
     }
+    return exported;
   }
 
-  private advanceDepartures() {
-    if (this.departures.length) {
-      const replaced: Portion[] = [];
-      for (const run of this.departures) {
-        const press = run.press;
-        if (!press) continue;
-        const last = run.advance(
-          (key, part) => this.press(key, part, press, replaced),
-          (part) => part.matter.kind === "fractured" && !part.matter.tip,
-        );
-        if (last) this.report(run.id, "lastBreak");
-      }
-      if (replaced.length) this.syncTopology(replaced);
-      for (const run of this.departures) {
-        if (!run.lastBreak || run.cold || this.thermal.hot(run.id)) continue;
-        if (hasSupports(run)) continue;
-        if (run.cool() && run.press) this.report(run.id, "cold");
-      }
-      if (this.departures.some((run) => run.cold)) this.exportCold();
+  private pressRows() {
+    if (!this.departures.length) return false;
+    const replaced: Portion[] = [];
+    for (const run of this.departures) {
+      const last = run.advance(
+        (key, part) => this.press(key, part, run.press, replaced),
+        passedTip,
+      );
+      if (last) this.report(run.id, "lastBreak");
     }
+    if (replaced.length) this.syncTopology(replaced);
+    return replaced.length > 0;
   }
 
-  private exportCold() {
-    const cold = new Set(
-      this.departures.filter((run) => run.cold).map((run) => run.id),
-    );
-    const flying = new Set<symbol>();
-    const count = this.detachedShards.length;
-    this.detachedShards = this.detachedShards.filter(
-      ({ departure, key, piece, outlet }) => {
-        if (!departure || !cold.has(departure)) return true;
-        if (
-          outlet !== undefined &&
-          piece.moving &&
-          piece.centre[1] - piece.radius <= outlet
-        ) {
-          flying.add(departure);
-          return true;
-        }
-        this.exchanges.push({
-          key,
-          interval: piece.interval,
-          time: this.simulated / unitsPerSecond,
-          outgoing: { destination: "spent", ...transport(piece, piece) },
-          impulse: [0, 0],
-          angularImpulse: 0,
-          work: 0,
-          heat: 0,
-        });
-        piece.retire();
-        return false;
+  private observeDepartures() {
+    if (!this.departures.length) return;
+    this.departures = this.departures.filter((run) => {
+      if (this.thermal.hot(run.id) || hasSupports(run)) return true;
+      if (!run.lastBreak) return this.destination?.wait?.id === run.id;
+      this.report(run.id, "cold");
+      return false;
+    });
+  }
+
+  private exportPiece(key: K, piece: Portion, storedElastic: number) {
+    const outgoing = piece.outgoing();
+    this.exchanges.push({
+      key,
+      interval: piece.interval,
+      time: this.simulated / unitsPerSecond,
+      outgoing: {
+        destination: "spent",
+        ...outgoing,
+        energy: outgoing.energy + storedElastic,
       },
-    );
-    this.departures = this.departures.filter(
-      (run) => !run.cold || flying.has(run.id),
-    );
-    if (count !== this.detachedShards.length) this.syncTopology();
+      impulse: [0, 0],
+      angularImpulse: 0,
+      work: 0,
+      heat: 0,
+    });
+    piece.retire();
+  }
+
+  // [LAW:single-enforcer] Free matter leaves through a physical boundary.
+  // A camera crop, a cold gate and a stalled press have no say in its lifetime.
+  private collectDebris() {
+    const shards = this.detachedShards;
+    if (!shards.length && !this.departures.length) return false;
+    const bottom = this.claims.debrisBottom;
+    this.solver.propagateModifiedBodyPositionsToColliders();
+    const centre = { x: 0, y: 0 };
+    let changed = false;
+    const leaves = (key: K, piece: Portion, storedElastic = 0) => {
+      if (!piece.below(bottom, centre)) return false;
+      this.exportPiece(key, piece, storedElastic);
+      changed = true;
+      return true;
+    };
+    let kept = 0;
+    for (const shard of shards)
+      if (!leaves(shard.key, shard.piece)) shards[kept++] = shard;
+    shards.length = kept;
+
+    // An unrestricted load can fall away even if the strike failed.
+    for (const run of this.departures) {
+      run.release((key, { matter, retiring }) => {
+        // A free group may still carry a crack front across the outlet.
+        // Keep the struck part's tip record after the group leaves.
+        if (matter.kind === "fractured") {
+          const { remnants } = matter;
+          let retained = 0;
+          for (const rem of remnants)
+            if (
+              rem.state === "anchored" ||
+              rem.rigid.held ||
+              !leaves(key, rem.rigid, rem.storedElastic)
+            )
+              remnants[retained++] = rem;
+          remnants.length = retained;
+          return false;
+        }
+        if (matter.kind === "rigid") {
+          const piece = matter.pieces[0]!;
+          return (
+            piece.dynamic &&
+            retiring.drive?.kind !== "follow" &&
+            leaves(key, piece)
+          );
+        }
+        return matter.kind === "elastic" && leaves(key, matter.strip);
+      });
+    }
+    if (changed) this.thermal.sync(this.claims, this.thermalPortions());
+    return changed;
   }
 
   private receive({ supply, wait }: Destination) {
@@ -2375,7 +2428,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const ready =
       !wait ||
       !owner ||
-      owner.cold ||
       wait.gate === "firstOpening" ||
       (wait.gate === "lastBreak" && owner.lastBreak);
     if (!ready && wait?.opened) return;
@@ -2548,6 +2600,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     });
   }
 
+  private releaseRemnants(
+    key: K,
+    entry: LiveEntry<S>,
+    matter: FracturedMatter,
+  ) {
+    const released = matter.remnants.map((r) => this.arrestRemnant(r).rigid);
+    matter.remnants = [];
+    entry.grips.clear();
+    this.releaseShards(key, entry, released);
+  }
+
   private releaseArrivals(key: K, entry: LiveEntry<S>, matter: OpenMatter) {
     const released = matter.arrivals.splice(0).map(({ piece, attachment }) => {
       detach(this.solver, attachment);
@@ -2659,7 +2722,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       const kept: Remnant[] = [];
       const released: Rigid[] = [];
       for (const rem of entry.matter.remnants) {
-        if (rem.state === "propagating" || rem.rigid.held) kept.push(rem);
+        if (attached(rem)) kept.push(rem);
         else released.push(rem.rigid);
       }
       if (released.length > 0) {
@@ -2778,7 +2841,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
     const fractured: FracturedMatter = {
       kind: "fractured",
-      tip: remainingTip(candidate.pattern.cells, result.detached),
+      tip: rightEdge(candidate.pattern.cells),
       admittedSheet: ruptureSheet,
       epicentrePx: candidate.epicentrePx,
       startTime: timeSeconds,
@@ -2877,8 +2940,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           continue;
         }
         replaced.push(rem.rigid);
-        if (fractured.tip && res.detached.some((p) => p.cut === fractured.tip))
-          fractured.tip = undefined;
         newlyDetached.push(...res.detached);
         nextRemnants.push(...res.remnants);
       }
@@ -3358,7 +3419,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       this.replaceLayout(fit.kind === "retired");
       if (fit.kind === "retired") {
         this.syncTopology();
-        this.handoff();
+        this.finishBoundary();
         return;
       }
     } else {
@@ -3386,14 +3447,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           if (fractured.arrivals.length)
             changes.push(() => this.releaseArrivals(key, prior, fractured));
           if (fractured.kind === "fractured" && fractured.remnants.length > 0) {
-            changes.push(() => {
-              const released = fractured.remnants.map(
-                (r) => this.arrestRemnant(r).rigid,
-              );
-              fractured.remnants = [];
-              prior.grips.clear();
-              this.releaseShards(key, prior, released);
-            });
+            changes.push(() => this.releaseRemnants(key, prior, fractured));
           }
           continue;
         }
@@ -3563,7 +3617,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       // under an installed point. That connection alone suspends, as an end
       // awaiting its fit does, and acts again once its support returns.
       this.syncTopology();
-      this.handoff();
+      this.finishBoundary();
     } catch (error) {
       for (const added of created) {
         added.grips.clear();
@@ -3736,7 +3790,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       this.simulated / unitsPerSecond,
       { uv, impulse },
     );
-    if (parent) this.syncTopology([parent]);
+    if (parent) {
+      this.syncTopology([parent]);
+      this.finishBoundary();
+    }
   }
 
   sample(now: number, mode: Advance = "display") {
@@ -3800,10 +3857,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     for (const [key, entry] of this.entries) {
       const { status } = entry;
       if (status === "unmeasured") {
-        members.push({ key, status: "clipped" });
+        members.push({ key, status: "clipped", fractured: false });
         continue;
       }
-      if (status !== "retiring") members.push({ key, status });
+      if (status !== "retiring")
+        members.push({
+          key,
+          status,
+          fractured: entry.matter.kind === "fractured",
+        });
       const fragments: Array<Fragment<K>> = [];
       visitMaterial(entry, (p, state) => {
         const fragment = samplePortion(p, key, state);

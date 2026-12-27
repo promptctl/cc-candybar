@@ -3,6 +3,7 @@ import {
   MotionError,
   type Deformation,
   type Piece,
+  type Transport,
   type Vec,
 } from "./contract.js";
 import {
@@ -294,6 +295,12 @@ export class Elastic {
   get moving() {
     return !this.soft.isSleeping();
   }
+
+  // The centre can cross first while one end is still in the world.
+  below(bottom: number) {
+    return this.soft.computeParticleAabb().mins.y > bottom;
+  }
+
   wake() {
     this.solver.wakeUpSoftBody(this.soft, true);
   }
@@ -421,14 +428,36 @@ export class Elastic {
     };
   }
 
-  sample<K>(key: K, status: Piece<K>["status"]): Fragment<K> {
+  private measure() {
     const p = this.soft.particlePositions();
     const { strain, integral } = this.lattice.strain(p);
     const kin = this.kinematics(p, this.soft.particleVelocities());
+    return {
+      p,
+      strain,
+      kin,
+      energy: integral * this.soft.material().youngModulus,
+    };
+  }
+
+  // [LAW:one-source-of-truth] A falling strip also carries strain energy
+  // and the internal particle motion absent from its rigid pose.
+  outgoing(): Transport {
+    const { kin, energy } = this.measure();
+    return {
+      mass: this.mass,
+      momentum: kin.momentum,
+      angularMomentum: kin.angularMomentumCm,
+      energy: kin.totalKineticEnergy + energy,
+    };
+  }
+
+  sample<K>(key: K, status: Piece<K>["status"]): Fragment<K> {
+    const { p, strain, kin, energy } = this.measure();
     const deformation: Deformation<K> = {
       key,
       strain,
-      energy: integral * this.soft.material().youngModulus,
+      energy,
       withinLimit: strain <= this.limit,
       kineticEnergy: kin.totalKineticEnergy,
     };

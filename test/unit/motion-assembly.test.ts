@@ -12,6 +12,7 @@ import {
 import { ready } from "../../packages/motion/src/ready";
 import {
   air,
+  debris,
   free,
   gather,
   grab,
@@ -22,7 +23,7 @@ import {
   thermal,
 } from "../../packages/motion/src/rules";
 import { impulse, point } from "../../packages/motion/src/values";
-import { box, rig } from "../helpers/motion";
+import { box, fit, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {
@@ -156,6 +157,72 @@ it("withdraws a target without destroying coasting pieces or assigning them to a
   expect(w.solver.sample(450).materials.find((m) => !m.id)?.fragments).toEqual(
     [],
   );
+});
+
+it("uses the same physical outlet for released stock across an instant switch and a fork", () => {
+  const { w, remove } = supplyBadge();
+  w.rules.use(
+    debris({ bottom: 0.5 }),
+    thermal("badge", { specificHeat: 20, kelvin: 411 }),
+  );
+  w.fit({ badge });
+  w.sample(50);
+  remove();
+  const released = w.sample(50);
+  const original = w.solver.capture().open();
+  atTestEnd("the original free flight", () => original.dispose());
+  w.solver.fit(50, { kind: "replace", members: new Map() });
+  expect(w.sample(50).pieces).toEqual(released.pieces);
+  const out = w.sample(900);
+  const plain = original.sample(900, "explicit").observation;
+  expect(out.exchanges).toEqual(plain.exchanges);
+  expect(out.exchanges).toHaveLength(released.pieces.length);
+  expect(out.exchanges.every((e) => e.outgoing?.destination === "spent")).toBe(
+    true,
+  );
+  const retired = out.thermal.transfers.filter((t) => t.source === "retired");
+  expect(retired.reduce((sum, t) => sum + t.joules, 0)).toBeCloseTo(
+    -released.thermal.bodies.reduce((sum, b) => sum + b.energy, 0),
+    7,
+  );
+  expect(out.pieces).toEqual([]);
+  expect(w.solver.active).toBe(false);
+});
+
+it("lets a lower floor keep loose stock asleep until the floor moves or the outlet rises", () => {
+  const { w, remove } = supplyBadge();
+  const bottom = signal(0.8);
+  w.rules.use(debris({ bottom }));
+  w.fit({ badge, stop: box(-200, 410, 650, 32) });
+  w.sample(50);
+  remove();
+  const atRest = w.sample(2000);
+  const loose = atRest.pieces.filter((p) => p.status === "detached");
+  expect(loose).toHaveLength(2);
+  expect(loose.every((p) => p.centre[1] > 0.38 && p.centre[1] < 0.41)).toBe(
+    true,
+  );
+  expect(w.solver.active).toBe(false);
+  const falling = w.solver.capture().open();
+  atTestEnd("the removed floor", () => falling.dispose());
+  falling.fit(2000, fit({ badge }));
+  expect(falling.active).toBe(true);
+  const gone = falling.sample(3000, "explicit").observation;
+  expect(gone.exchanges).toHaveLength(2);
+  expect(gone.pieces).toEqual([]);
+  // Both wide pieces clear this line, even though their bounding circles overlap it.
+  bottom.set(0.38);
+  const out = w.sample(2000);
+  expect(out.pieces.map((p) => p.key)).toEqual(["stop"]);
+  expect(out.exchanges).toHaveLength(2);
+  expect(w.changes.at(-1)).toBe(true);
+});
+
+it("requires a single finite outlet in world coordinates", () => {
+  const w = rig<"badge">();
+  expect(() => debris({ bottom: NaN })).toThrow(MotionError);
+  w.rules.use(debris({ bottom: 0 }));
+  expect(() => w.rules.use(debris({ bottom: 1 }))).toThrow(/Duplicate debris/);
 });
 
 it("keeps a fitted gap at rest without a supply and refuses invalid declarations", () => {

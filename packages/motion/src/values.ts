@@ -294,6 +294,10 @@ export const environmentSchema = z.strictObject({
 });
 export type EnvironmentOptions = z.input<typeof environmentSchema>;
 
+export const defaultDebrisBottom = 2;
+export const debrisSchema = z.strictObject({ bottom: setting(solverNumber) });
+export type DebrisOptions = z.input<typeof debrisSchema>;
+
 export const airSchema = z.readonly(
   z.strictObject({
     columns: z.int().check(z.positive()),

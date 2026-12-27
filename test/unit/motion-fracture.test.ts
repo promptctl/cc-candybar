@@ -16,6 +16,7 @@ import {
 import { rapier, ready } from "../../packages/motion/src/ready";
 import {
   RuleConflict,
+  debris,
   drive,
   environment,
   free,
@@ -264,10 +265,13 @@ describe("P09 fracture material laws and progressive rupture", () => {
     );
     expect(finalDetached.length).toBeGreaterThan(t0Detached.length);
     expect(finalDetached.length).toBeGreaterThanOrEqual(48);
+    let exportedMass = 0;
     for (const obs of weak.ticks) {
       for (const f of obs.fractures) assertFractureConservation(f);
+      for (const exchange of obs.exchanges)
+        exportedMass += exchange.outgoing?.mass ?? 0;
       const totalMass = obs.pieces.reduce((s, p) => s + p.mass, 0);
-      expect(totalMass).toBeCloseTo(weak.initialMass, 11);
+      expect(totalMass + exportedMass).toBeCloseTo(weak.initialMass, 11);
     }
   });
 
@@ -488,6 +492,8 @@ describe("P09 fracture material laws and progressive rupture", () => {
 
   it("AC 4 & single-budget contactWork: collision-induced rupture spends contact dissipation once across damage, heating, and separation, and viewport crossings perform zero work", () => {
     const w = rig<"hammer" | "target">();
+    // Keep the full free-flight energy ledger inside the physical domain.
+    w.rules.use(debris({ bottom: 100 }));
     w.rules.use(
       environment({ kelvin: 300 }),
       free("hammer"),
@@ -1113,11 +1119,13 @@ describe("P09 fracture material laws and progressive rupture", () => {
         debrisHitFloor = true;
     }
     expect(debrisHitFloor).toBe(true);
-    const debris = landedObs.thermal.bodies.filter(
+    const landedChips = landedObs.thermal.bodies.filter(
       (b) => b.status === "detached",
     );
-    expect(debris.length).toBeGreaterThan(20);
-    expect(debris.every((b) => b.key === "beam" && b.kelvin >= 520)).toBe(true);
+    expect(landedChips.length).toBeGreaterThan(20);
+    expect(landedChips.every((b) => b.key === "beam" && b.kelvin >= 520)).toBe(
+      true,
+    );
     expect(
       landedObs.thermal.bodies.find(
         (b) => b.key === "beam" && b.status === "fitted",
@@ -1390,14 +1398,30 @@ describe("P09 fracture material laws and progressive rupture", () => {
     expect(
       heldAt180.pieces.filter((p) => p.status === "detached").length,
     ).toBeGreaterThanOrEqual(2);
-    // Releasing handGrip immediately detaches that unanchored remnant at the same instant:
-    expect(handGrip.release(180)).toBe(true);
-    const afterGripRelease = wGripOnly.sample(180);
+    const original = wGripOnly.solver.capture().open();
+    atTestEnd("the original outlet", () => original.dispose());
+    const [hand] = original.heldGrips();
+    expect(original.grip("freeArm", hand!)!.release(180)).toBe(true);
+    const afterGripRelease = original.sample(180, "explicit").observation;
     expect(afterGripRelease.pieces.every((p) => p.status === "detached")).toBe(
       true,
     );
     expect(
       afterGripRelease.thermal.bodies.every((b) => b.status === "detached"),
     ).toBe(true);
+    // Moving the outlet above the held stub cannot take it from the hand.
+    wGripOnly.rules.use(debris({ bottom: -1 }));
+    const held = wGripOnly.sample(180);
+    expect(held.pieces).toHaveLength(1);
+    expect(held.pieces[0]!.status).toBe("fitted");
+    expect(handGrip.release(180)).toBe(true);
+    const gone = wGripOnly.sample(180);
+    expect(gone.pieces).toEqual([]);
+    expect(gone.thermal.bodies).toEqual([]);
+    expect(gone.exchanges).toHaveLength(1);
+    expect(gone.exchanges[0]!.outgoing!.mass).toBeCloseTo(
+      held.pieces[0]!.mass,
+      9,
+    );
   });
 });
