@@ -2048,6 +2048,13 @@ function createFractureScene(): SceneRuntime {
           },
           onFrame(frame) {
             if (!history) {
+              // React can present the empty layout before its child root
+              // binds the buttons. Only fitted spans can accept a strike.
+              const fitted = (key: Key) =>
+                frame.pieces.some(
+                  (p) => p.key === key && p.status === "fitted",
+                );
+              if (!fitted("spanA") || !fitted("spanB")) return;
               try {
                 history = world.record({ limit: 8 });
                 prepareStrikes();
