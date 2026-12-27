@@ -283,6 +283,7 @@ export type Fragment<K> = {
 export interface MaterialSample<K, S extends Bounds> {
   readonly elevation: number;
   readonly lamps?: readonly Lamp[];
+  readonly legible?:boolean;
   readonly id?: symbol;
   readonly key: K;
   readonly sheet: S;

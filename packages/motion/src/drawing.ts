@@ -156,7 +156,7 @@ class Layer<K> {
   }
 
   update(
-    { sheet, fragments, elevation }: Image<K>,
+    { sheet, fragments, elevation,legible=true }: Image<K>,
     inView: readonly number[],
     depth: number,
   ) {
@@ -183,7 +183,7 @@ class Layer<K> {
       const order = depth + n;
       const [x, y] = pose.centre;
       const glow = this.lighting.local.emit(fragments[n]!, z, order);
-      const interactive = pose.status === "fitted";
+      const interactive = legible && pose.status === "fitted";
       // Elastic vertices already carry the world pose. Reflect physical Y
       // in both the rigid rotation and the face basis.
       const triangles = surface?.worldPx ?? cut.triangles;

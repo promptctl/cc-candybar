@@ -18,6 +18,9 @@ export function applyEdit<K extends string, S extends Bounds>(
   if (next !== base) physical.configure(now, next.claims);
   for (const action of actions) {
     switch (action.kind) {
+      case "afterAssembly":
+        physical.afterAssembly(now, action.press);
+        break;
       case "supply":
         physical.transfer(now, action.key, action.flow, action.admission);
         break;

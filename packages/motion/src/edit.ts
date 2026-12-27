@@ -1,6 +1,8 @@
 import { MotionError, type Observation } from "./contract.js";
 import {
   isPopulation,
+  pressOf,
+  type Shatter,
   type Installation,
   type Population,
   type Replacement,
@@ -21,6 +23,7 @@ import {
   type HeatEdit,
   type HeatOptions,
   type Impulse,
+  type Press,
   type Transfer,
   type TransferOptions,
 } from "./values.js";
@@ -51,7 +54,10 @@ export interface DepositCommand {
   readonly options: DepositConfig;
 }
 
+interface QueuedExit {readonly kind:"afterAssembly";readonly press:Press}
+
 export type PhysicalAction<K> =
+  | QueuedExit
   | Strike<K>
   | (Supply<K> & { readonly admission: symbol })
   | HeatCommand<K>
@@ -62,11 +68,17 @@ const operation = Symbol("physical operation");
 export interface Operation<K> {
   readonly [operation]:
     | Replacement<K>
+    | QueuedExit
     | Strike<K>
     | Supply<K>
     | HeatCommand<K>
     | DepositCommand;
 }
+/** Retire this selection as soon as its requested material is seated. */
+export function afterAssembly(exit:Shatter):Operation<never> {
+  return {[operation]:{kind:"afterAssembly",press:pressOf(exit)}};
+}
+
 export function replace<K>(
   installation: Installation<K>,
   ...rules: Array<Rule<NoInfer<K>>>

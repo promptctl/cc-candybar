@@ -20,6 +20,7 @@ export {
   type ParticleBatch,
   type GasExchange,
   type MemberState,
+  type Milestone,
   type Piece,
   type Presentation,
   type Reading,
@@ -48,6 +49,7 @@ export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
 export {
   deposit,
+  afterAssembly,
   heat,
   replace,
   strike,
@@ -69,6 +71,9 @@ export {
   type WindOptions,
   type FractureOptions,
   type GatherOptions,
+  type AssembleOptions,
+  type ShatterOptions,
+  type Trigger,
   type HeatOptions,
   type Impulse,
   type LampOptions,
@@ -78,6 +83,11 @@ export {
 } from "./values.js";
 export {
   cord,
+  assemble,
+  shatter,
+  chain,
+  type Assemble,
+  type Shatter,
   damper,
   drive,
   elevation,

@@ -294,7 +294,15 @@ export interface GasExchange {
   readonly exportedEnergy: number;
 }
 
+export interface Milestone {
+  readonly departure:symbol;
+  readonly kind: "retirement" | import("./values.js").Trigger;
+  /** Accepted physical date in seconds. */
+  readonly time:number;
+}
+
 export interface Observation<K> {
+  readonly milestones:readonly Milestone[];
   readonly air?: AirSample | undefined;
   readonly particles: readonly ParticleBatch[];
   readonly gas: GasExchange;

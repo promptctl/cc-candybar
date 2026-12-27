@@ -265,13 +265,12 @@ export class Surface<K> {
     const { renderer } = this.device;
     const empty =
       !materials.length && !particles.some((b) => b.positions.length);
-    if (fit.kind === "retired" || (!fit.members.size && empty)) return null;
+    if(empty) return null;
     const area = box(this.root);
     const w = area ? Math.round(area.width * area.scale) : 0,
       h = area ? Math.round(area.height * area.scale) : 0;
     if (!area || !w || !h)
       throw new MotionError("The presentation surface has no area");
-    if (empty) return null;
     const limit = renderer.capabilities.maxTextureSize;
     if (
       materials.some(

@@ -1,10 +1,12 @@
 import { emission } from "./edit.js";
+import {events} from "./events.js";
 import { bind, type Fit } from "./admission.js";
 import {
   MotionError,
   failure,
   runAll,
   type Camera,
+  type Milestone,
   type Stop,
 } from "./contract.js";
 import { SharedDevice } from "./device.js";
@@ -36,6 +38,7 @@ export function motion<K extends string>(
   const device = requested;
   const { measure } = device;
   const { root, clock } = layout;
+  const milestones = events<Milestone>();
   const time = timeline(clock.performance);
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
@@ -198,6 +201,10 @@ export function motion<K extends string>(
       )
         present(view, completed);
     });
+    for (const event of completed.frame.milestones) {
+      if (stage !== session) break;
+      milestones.emit(event);
+    }
   }
 
   function active() {
@@ -416,6 +423,7 @@ export function motion<K extends string>(
   }
   return {
     ...changes.editor,
+    milestones,
     presentation: main.presentation,
     view: attach,
     use: behaviors.use,

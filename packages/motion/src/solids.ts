@@ -33,7 +33,7 @@ import type { ContactSurface } from "./values.js";
 // Rapier stores group membership in the upper half and the accepted groups
 // in the lower half. Scene-only debris belongs to group 1 and excludes it.
 const debrisGroups = 0x0001fffe;
-type FragmentRole = "loose" | { readonly backing: number };
+type FragmentRole = "loose" | { readonly backing: number; readonly admission:symbol };
 export type ExposedSurface = ContactSurface & {
   readonly fragment?: FragmentRole;
 };
@@ -287,12 +287,17 @@ function filled(soft: SoftBody, xy: Float32Array): Shape {
   return a === start && turns === 1 ? new ConvexPolygon(xy, false) : mesh();
 }
 
-interface Touch<K> {
-  a: Site<K>;
-  b: Site<K>;
+type Geometry = {readonly partId:number;readonly skin:number; readonly collider:Collider} &
+  ({readonly kind:"rigid"}|{readonly kind:"soft";readonly soft:SoftBody});
+type Face<K> = Geometry & {readonly key:K|null; readonly fragment:FragmentRole|undefined};
+
+interface ContactPair<T> {
+  a: T;
+  b: T;
   separation: number;
   contact: ShapeContact;
 }
+type Touch<K> = ContactPair<Site<K>>;
 
 function sleeping(site: Site<unknown>) {
   return site.kind === "soft"
@@ -300,7 +305,7 @@ function sleeping(site: Site<unknown>) {
     : site.body.isDynamic() && site.body.isSleeping();
 }
 
-function bounds(sites: ReadonlyArray<Site<unknown>>) {
+function bounds(sites: ReadonlyArray<Geometry>) {
   const boxes = new Float32Array(4 * sites.length);
   for (const [i, site] of sites.entries()) {
     const { mins, maxs } =
@@ -332,7 +337,7 @@ class FilledQueries {
     return shape;
   }
 
-  contact<K>(solver: World, a: Site<K>, b: SoftBody, margin: number) {
+  contact(solver: World, a: Geometry, b: SoftBody, margin: number) {
     const { origin, rotation } = this;
     const shape = this.shape(b);
     const hit =
@@ -515,12 +520,12 @@ export class Solids<K> {
   // [LAW:single-enforcer] Loose matter can collide but reserves no layout
   // space. Query the intended footprint, including against other seats
   // accepted in this same solve, in stable admission order.
-  clearSeats<T extends { collider: Collider; backing: Collider }>(
+  clearSeats<T extends { key:K; admission:symbol; backing: Collider }>(
     candidates: T[],
   ): T[] {
     // A lock can have a residual rotation even at rest. Reserve the exact
     // backing: a pair of coincident cuboids can report zero depth otherwise.
-    const sites: Array<Site<K>> = [];
+    const sites: Array<Face<K>> = [];
     for (const site of this.sites.values()) {
       if (site.fragment === "loose") continue;
       sites.push(
@@ -533,12 +538,11 @@ export class Solids<K> {
       );
     }
     const occupied = sites.length;
-    for (const { collider, backing } of candidates) {
-      const piece = this.sites.get(collider.handle)!;
+    for (const { key, admission, backing } of candidates) {
       sites.push({
-        ...piece,
+        key,partId:-1-sites.length,
         kind: "rigid",
-        fragment: { backing: backing.handle },
+        fragment: { backing: backing.handle, admission },
         collider: backing,
         skin: 0,
       });
@@ -555,7 +559,7 @@ export class Solids<K> {
           // [LAW:one-source-of-truth] Seats of one support partition its
           // sheet by construction. Native compound contacts can report
           // penetration along shared internal edges of those exact cuts.
-          if (other.fragment && other.key === seat.key) continue;
+          if (other.fragment && other.fragment!=="loose" && other.key === seat.key && other.fragment.admission === candidates[i]!.admission) continue;
           const gap = touch(seat, other)?.separation;
           if (gap !== undefined && gap < -touchResolution) return false;
         }
@@ -572,11 +576,11 @@ export class Solids<K> {
 
   // The world's broad phase describes the last step. Index current geometry,
   // including filled sheets and edits made before a step.
-  private query<T>(
-    sites: ReadonlyArray<Site<K>>,
+  private query<T,G extends Geometry>(
+    sites: ReadonlyArray<G>,
     visit: (
       index: Bvh,
-      touch: (first: Site<K>, second: Site<K>) => Touch<K> | undefined,
+      touch: (first: G, second: G) => ContactPair<G> | undefined,
     ) => T,
   ): T {
     this.solver.propagateModifiedBodyPositionsToColliders();
