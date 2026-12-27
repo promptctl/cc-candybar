@@ -1,7 +1,7 @@
 import { playback, status } from "../../site/ui/shatter/playback";
 import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
 import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
-import { assemble, cut, inkProgress, readable, scramble, shatter, stage, waitForEffects, waitForLastBreak } from "../../site/ui/shatter/sequence";
+import { assemble, cut, inkFrame, readable, scramble, shatter, stage, waitForEffects, waitForLastBreak } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));
 const service = (healthy: boolean, compact = false) => artwork(healthy, 1317, compact, 11, tip);
@@ -97,6 +97,45 @@ test("neighboring chips exchange momentum in a shared world", () => {
   expect(a!.ax * a!.piece.mass + b!.ax * b!.piece.mass).toBeCloseTo(0);
 });
 
+test("changing one scramble control leaves the other clocks alone", () => {
+  const item = service(true);
+  const badge = { sites: [item.sites[item.meter]!] };
+  const run = stage<typeof badge>(null);
+  run.play(assemble(badge, { ink: scramble(1) }));
+  const layer = run.current!, support = layer.supports[0]!;
+  run.advanceTo(1);
+  const landing = support.arrival!.seatedAt!;
+  function sample(after: number, ink = layer.ink) {
+    return inkFrame({ ...layer, ink }, support, landing + after)!;
+  }
+  const normal = sample(.5);
+  const slower = sample(.5, scramble(1, { rate: 15 }));
+  expect(slower.draw).toBeLessThan(normal.draw);
+  expect(slower.resolved).toBe(normal.resolved);
+  const steady = sample(.5, scramble(1, { speedEase: 0 }));
+  expect(steady.draw).toBeGreaterThan(normal.draw);
+  expect(steady.resolved).toBe(normal.resolved);
+  const linear = sample(.5, scramble(1, { letterEase: 0 }));
+  expect(linear.draw).toBe(normal.draw);
+  expect(linear.resolved).toBeCloseTo(.5);
+  expect(normal.resolved).toBeGreaterThan(.75);
+
+  const early = sample(.25).draw - sample(0).draw;
+  const late = sample(.99).draw - sample(.74).draw;
+  expect(early).toBeGreaterThan(3 * late);
+  expect(late).toBeGreaterThan(0);
+  const label = letters(item.sections[item.meter]!, 813);
+  expect(label.at(normal).join("").trim()).toMatch(/^1,317 tok/);
+  expect(label.at(linear).join("")).not.toEqual(label.at(normal).join(""));
+});
+
+test("the scramble keeps wide glyphs across both cells and leaves spaces clear", () => {
+  const label = letters(labels(true, 1317, false, 11)[0]!, 813);
+  const frame = { draw: 21, resolved: 0 };
+  expect(label.at(frame).join("")).toMatch(/^ \S{2} \S{6} $/);
+  expect(label.at().join("")).toBe(" 🍫 Juiced ");
+});
+
 test("a label changes during a standalone entrance on partly seated material", () => {
   const item = service(true);
   const run = stage<typeof item>(null);
@@ -108,21 +147,25 @@ test("a label changes during a standalone entrance on partly seated material", (
   const edit = letters(labels(true, 3982, false, 11)[item.meter]!, 813);
   run.advanceTo(1);
   for (const age of [.49, .56, .64]) {
-    run.advanceTo(meter.start! + age);
+    run.advanceTo(meter.arrival!.start + age);
     expect(holds(meter)).toBe(true);
     expect(seated(meter)).toBe(false);
     expect(readable(live, meter, run.time)).toBe(false);
-    const progress = inkProgress(live, meter, run.time)!;
-    const word = label.at(progress).join("");
-    expect(word).toContain("1,317");
-    expect(edit.at(progress).join("")).toBe(word.replace("1,317", "3,982"));
-    words.add(word);
+    const frame = inkFrame(live, meter, run.time)!;
+    expect(frame.resolved).toBe(0);
+    expect(label.at(frame)).toEqual(edit.at(frame));
+    words.add(label.at(frame).join(""));
   }
   expect(words.size).toBe(3);
+  run.advanceTo(meter.arrival!.start + 1.2);
+  const frame = inkFrame(live, meter, run.time)!;
+  const word = label.at(frame).join("");
+  expect(word).toContain("1,317");
+  expect(edit.at(frame).join("")).toBe(word.replace("1,317", "3,982"));
   run.advanceTo(4);
   expect(run.idle).toBe(true);
   expect(readable(live, meter, run.time)).toBe(true);
-  expect(edit.at(1).join("").trim()).toBe("3,982 tokens");
+  expect(edit.at().join("").trim()).toBe("3,982 tokens");
 });
 
 test("a different fit can arrive during the cascade, only in vacated space", () => {
@@ -139,7 +182,7 @@ test("a different fit can arrive during the cascade, only in vacated space", () 
     const solid = outgoing.supports.filter(holds);
     if (solid.length && live.supports.some(holds)) interleaved = true;
     for (const s of closed) {
-      if (s.start === undefined) continue;
+      if (!s.arrival) continue;
       expect(solid.some((old) => overlaps(s.site, old.site))).toBe(false);
       closed.delete(s);
     }
@@ -170,57 +213,74 @@ test("interrupting assembly releases motion, cancels unsupplied material and pre
   expect(run.idle).toBe(true);
 });
 
-test("one custom duration controls both the live glyph and the action", () => {
+test.each([.5, 2])("full-speed scramble lasts until the last chip lands at %s× assembly", (speed) => {
   const art = service(true, true);
-  const run = stage<typeof art>(null);
-  run.play(assemble(art, { ink: scramble(2) }));
-  const layer = run.current!;
-  const s = layer.supports[art.meter]!;
-  run.advanceTo(1);
-  run.advanceTo(s.start! + 1.1);
+  const badge = { sites: [art.sites[art.meter]!] };
+  const run = stage<typeof badge>(null);
+  run.play(assemble(badge, { speed, ink: scramble(.2, { rate: 30 }) }));
+  const layer = run.current!, s = layer.supports[0]!;
+  while (!seated(s) && run.time < 3) run.advanceTo(run.time + step);
   expect(seated(s)).toBe(true);
-  expect(inkProgress(layer, s, run.time)).toBeCloseTo(.55);
+  const landed = run.time;
+  expect(inkFrame(layer, s, landed)).toEqual({ draw: Math.floor(30 * landed), resolved: 0 });
+  run.advanceTo(landed + .1);
+  expect(inkFrame(layer, s, run.time)!.resolved).toBeGreaterThan(.5);
   expect(readable(layer, s, run.time)).toBe(false);
-  run.advanceTo(s.start! + 2.1);
-  expect(inkProgress(layer, s, run.time)).toBeUndefined();
+  run.advanceTo(landed + .21);
+  expect(inkFrame(layer, s, run.time)).toBeUndefined();
   expect(readable(layer, s, run.time)).toBe(true);
 });
 
-test("dated controls replay without altering earlier ink, even after an interruption", () => {
-  const item = { ...service(true, true), reading: 1500 };
-  const demo = playback({ example: "assemble", source: item, next: item, seed: 41,
-    gravity: 1600, handoff: "last" }, true);
-  demo.seek(.35);
-  const old = demo.world.current!;
-  const section = old.supports[0]!;
-  const progress = inkProgress(old, section, demo.world.time);
-  demo.issue({ kind: "reading", value: 2010 });
-  demo.issue({ kind: "depart" });
-  demo.issue({ kind: "lettering", value: false });
-  demo.issue({ kind: "gravity", value: 1970 });
-  expect(() => demo.issue({ kind: "depart" })).toThrow("Shatter needs a current item");
-  demo.issue({ kind: "introduce" });
-  expect(old.retired!.impression.reading).toBe(2010);
-  expect(inkProgress(old, section, .8)).toBe(progress);
-  expect(demo.code()).toBe("stage.play(assemble(next))");
-  const pose = () => demo.world.layers.flatMap((l) => l.supports.flatMap((s) =>
-    s.chips.map((p) => [p.state, p.x, p.y, p.heat])));
-  demo.seek(.92);
-  const at = pose();
-  demo.seek(.24);
-  expect(demo.world.gravity).toBe(1600);
-  expect(demo.lettering).toBe(true);
-  expect(demo.reading).toBe(1500);
-  expect(demo.code()).toContain("scramble()");
-  demo.seek(.92);
-  expect(demo.lettering).toBe(false);
-  expect(demo.reading).toBe(2010);
-  expect(demo.world.gravity).toBe(1970);
-  expect(pose()).toEqual(at);
-  demo.seek(5);
-  expect(status(demo.world)).toBe("Ready");
-  demo.issue({ kind: "lettering", value: true });
-  expect(demo.code()).toBe("stage.play(assemble(next))");
+test("a rewind uses the latest scramble settings throughout the loop", () => {
+  const item = service(true, true);
+  const demo = playback({ source: item, next: item, seed: 41, gravity: 1600, handoff: "last" });
+  function frame() {
+    const world = demo.seek(2);
+    const layer = world.current!;
+    return inkFrame(layer, layer.supports[0]!, world.time);
+  }
+  expect(frame()).toBeUndefined();
+  demo.tuneInk(scramble(2, { rate: 10, letterEase: 0 }));
+  const tuned = frame();
+  expect(tuned).toBeDefined();
+  expect(demo.code()).toContain("rate: 10");
+  demo.seek(0);
+  expect(frame()).toEqual(tuned);
+  demo.tuneInk(undefined);
+  demo.seek(0);
+  expect(frame()).toBeUndefined();
+  expect(demo.code()).not.toContain("scramble");
+  expect(status(demo.seek(5))).toBe("Ready");
+});
+
+test.each([false, true])("the fitted switch breaks and rebuilds locally in both directions, returning %s", (returning) => {
+  const source = service(returning), next = service(!returning);
+  const player = playback({ source, next, seed: 813, gravity: 1600, handoff: "first", ink: scramble() });
+  const old = player.world.layers[0]!, incoming = player.world.current!;
+  // At the reference strike, the two differently fitted bars start in
+  // different places. A left-to-right sweep would break the renderer first.
+  const opening = returning ? "context" : "tokens";
+  const index = (item: typeof source) => item.sections.findIndex((s) => s.key === opening);
+  player.seek(.27);
+  expect(old.supports[index(source)]!.rupture).toBeDefined();
+  expect(old.supports[0]!.rupture).toBeUndefined();
+  const world = player.seek(.5);
+  expect(status(world)).toBe("Handoff");
+  expect(holds(old.supports[0]!)).toBe(true);
+  expect(incoming.supports[index(next)]!.chips.some((p) => p.state === "arriving")).toBe(true);
+  expect(incoming.supports[0]!.arrival).toBeUndefined();
+  for (const s of incoming.supports.filter((s) => s.arrival))
+    expect(old.supports.some((other) => holds(other) && overlaps(other.site, s.site))).toBe(false);
+
+  player.seek(1.4);
+  const early = inkFrame(incoming, incoming.supports[index(next)]!, world.time)!;
+  const late = inkFrame(incoming, incoming.supports[0]!, world.time)!;
+  expect(early.resolved).toBeGreaterThan(0);
+  expect(late.resolved).toBe(0);
+  expect(late.draw).toBeGreaterThan(0);
+  player.seek(4);
+  expect(world.idle).toBe(true);
+  expect(world.layers).toEqual([incoming]);
 });
 
 test("a queued exit captures what is live at retirement, including the final edit", () => {
@@ -232,23 +292,10 @@ test("a queued exit captures what is live at retirement, including the final edi
   const live = run.current!;
   expect(live.retired).toBeUndefined();
   reading = 2944;
-  run.advanceTo(1.26);
+  run.advanceTo(live.supports[0]!.arrival!.seatedAt! + 1.21);
   reading = 3379;
   expect(run.current).toBeUndefined();
   expect(live.retired!.impression.reading).toBe(2944);
-});
-
-test("the recipe removes a superseded wait and entrance, and restores them when rewound", () => {
-  const item = { ...service(false, true), reading: 1204 };
-  const demo = playback({ example: "chain", source: item, next: item, seed: 62,
-    gravity: 1600, handoff: "cold" }, false);
-  demo.seek(.9);
-  expect(demo.code()).toContain("waitForEffects()");
-  demo.issue({ kind: "introduce" });
-  expect(demo.code()).toBe("stage.play(assemble(next))");
-  demo.seek(.3);
-  expect(demo.code()).toContain("waitForEffects()");
-  expect(demo.world.current).toBeUndefined();
 });
 
 test("a partly occupied mount only gives launch work to chips it carries", () => {
@@ -285,39 +332,72 @@ test("the last break cues the first arrival across independently adjustable swee
     }
     expect(beats[0]).toBe(Math.min(...beats));
     expect(beats.at(-1)).toBe(Math.max(...beats));
-    expect(first.start).toBe(Math.max(...beats));
+    expect(first.arrival!.start).toBe(Math.max(...beats));
     expect(holds(source.supports.at(-1)!)).toBe(true);
-    expect(live.supports.at(-1)!.start).toBeUndefined();
+    expect(live.supports.at(-1)!.arrival).toBeUndefined();
     run.advanceTo(run.time + .04);
     expect(first.chips.some((p) => p.state === "arriving")).toBe(true);
     expect(run.layers).toHaveLength(2);
-    return first.start!;
+    return first.arrival!.start;
   }
   const slow = timing(.5);
   const fast = timing(2);
   expect(slow).toBeGreaterThan(2 * fast);
 });
 
-test("changing assembly speed moves the arrival front without changing the exit", () => {
+test.each([false, true])("the two staggers scale only their own start gaps, returning %s", (returning) => {
+  const source = service(returning), next = service(!returning);
+  function starts(shatterStagger: number, assembleStagger: number, speed = 1) {
+    const player = playback({ source, next, seed: 813, gravity: 1600, handoff: "first",
+      shatterStagger, assembleStagger, shatterSpeed: speed, assembleSpeed: speed });
+    return {
+      exit: player.world.layers[0]!.supports.map((s) => s.press!.at),
+      enter: player.world.current!.supports.map((s) => s.opening!),
+    };
+  }
+  const normal = starts(1, 1);
+  expect(starts(1, 1, .5)).toEqual(normal);
+  const first = Math.min(...normal.enter);
+  expect(Math.max(...normal.enter)).toBeGreaterThan(first);
+  expect(starts(0, 0)).toEqual({ exit: normal.exit.map(() => 0), enter: normal.enter.map(() => first) });
+  const spread = starts(2, .5);
+  expect(spread.exit).toEqual(normal.exit.map((time) => time * 2));
+  spread.enter.forEach((time, index) => expect(time - first).toBeCloseTo((normal.enter[index]! - first) / 2));
+});
+
+test("a zero assembly stagger still waits for each occupied footprint", () => {
+  const player = playback({ source: service(false), next: service(true), seed: 813, gravity: 1600,
+    handoff: "first", shatterStagger: 4, assembleStagger: 0 });
+  const world = player.seek(.8);
+  const old = world.layers[0]!, incoming = world.current!;
+  expect(status(world)).toBe("Handoff");
+  for (const s of incoming.supports) {
+    const blocked = old.supports.some((other) => holds(other) && overlaps(s.site, other.site));
+    expect(!!s.arrival).toBe(!blocked);
+  }
+});
+
+test("assembly speed changes the gathering time without moving the assembly starts or exits", () => {
   function arrival(assembleSpeed: number) {
     const source = { ...service(false, true), reading: 1550 };
     const next = { ...service(true, true), reading: 1902 };
-    const player = playback({ source, next, seed: 813, example: "chain",
-      gravity: 1600, handoff: "last", shatterSpeed: .75, assembleSpeed, energy: 1.15, scrambleSeconds: 1.5 }, true);
+    const player = playback({ source, next, seed: 813,
+      gravity: 1600, handoff: "last", shatterSpeed: .75, assembleSpeed, energy: 1.15, ink: scramble(1.5) });
     const leaving = player.world.layers[0]!;
-    player.seek(2.7);
-    const layer = player.world.current!;
-    expect(layer.ink?.seconds).toBe(1.5);
-    expect(player.code()).toContain("shatter({ speed: 0.75, energy: 1.15 }), waitForLastBreak()");
-    const breakAt = leaving.supports.map((s) => s.rupture!.time);
-    const arrivalAt = layer.supports.at(-1)!.start!;
     player.seek(7);
     expect(player.idle).toBe(true);
-    return { breakAt, arrivalAt };
+    const layer = player.world.current!;
+    expect(layer.ink?.seconds).toBe(1.5);
+    expect(player.code()).toContain('handoff: "last", shatterSpeed: 0.75, energy: 1.15');
+    const breakAt = leaving.supports.map((s) => s.rupture!.time);
+    const starts = layer.supports.map((s) => s.arrival!.start);
+    const landed = Math.max(...layer.supports.map((s) => s.arrival!.seatedAt!));
+    return { breakAt, starts, landed };
   }
   const slow = arrival(.5), fast = arrival(1.5);
   expect(slow.breakAt).toEqual(fast.breakAt);
-  expect(slow.arrivalAt).toBeGreaterThan(fast.arrivalAt);
+  expect(slow.starts).toEqual(fast.starts);
+  expect(slow.landed).toBeGreaterThan(fast.landed);
 });
 
 // [LAW:composability] A second caller has one plain badge, then two.
@@ -332,7 +412,7 @@ test("a notification can arrive, leave, finish cooling and yield to two badges",
   run.play(assemble(notice, { ink: scramble() }), shatter(), waitForEffects(), assemble(pair));
   run.advanceTo(.82);
   expect(run.current?.item).toBe(notice);
-  run.advanceTo(1.6);
+  run.advanceTo(2);
   expect(run.current).toBeUndefined();
   expect(run.layers.map((l) => l.item)).toEqual([notice]);
   run.advanceTo(6);

@@ -1,6 +1,6 @@
 import { seedByCodePoint } from "../../../src/utils/seed";
 import { advance, cold, firstAlongRail, holds, mount, normalGravity, overlaps, railDistance, remove, seated, step,
-  type Site, type Support } from "./matter";
+  type Site, type Support, type Timing } from "./matter";
 
 export { cut, type Site } from "./matter";
 export const referenceSeed = 813;
@@ -12,15 +12,17 @@ export interface Item {
   readonly sites: readonly Site[];
 }
 
-export function shatter({ speed = 1, energy = 1 } = {}) {
-  return { kind: "exit", speed, energy } as const;
+export function shatter({ speed = 1, energy = 1, delay }: Partial<Timing> & { energy?: number } = {}) {
+  return { kind: "exit", speed, energy, delay } as const;
 }
 export const waitForLastBreak = () => ({ kind: "last-break" } as const);
 export const waitForEffects = () => ({ kind: "settle" } as const);
-export const scramble = (seconds = .94) => ({ seconds } as const);
-export function assemble<T extends Item>(item: T, options: { ink?: ReturnType<typeof scramble>; speed?: number } = {}) {
-  const { speed = 1, ink } = options;
-  return { kind: "enter", item, ink, speed } as const;
+export function scramble(seconds = .9, { rate = 60, speedEase = .9, letterEase = .75 } = {}) {
+  return { seconds, rate, speedEase, letterEase } as const;
+}
+export type Scramble = ReturnType<typeof scramble>;
+export function assemble<T extends Item>(item: T, { speed = 1, ink, delay }: Partial<Timing> & { ink?: Scramble } = {}) {
+  return { kind: "enter", item, ink, speed, delay } as const;
 }
 
 export type Operation<T extends Item> =
@@ -32,21 +34,34 @@ export type Operation<T extends Item> =
 export interface Layer<T extends Item> {
   readonly item: T;
   readonly supports: Support[];
-  readonly ink?: ReturnType<typeof scramble>;
-  retired?: { time: number; seconds: number; impression: T };
+  readonly ink?: Scramble;
+  retired?: { time: number; ink?: Scramble; impression: T };
 }
 
 // [LAW:single-enforcer] An impression freezes at retirement. The same
 // lettering clock that the artist sees gates the live control.
-export function inkProgress(layer: Layer<Item>, s: Support, time: number) {
-  const seconds = layer.retired?.seconds ?? layer.ink?.seconds;
-  if (!seconds || s.start === undefined) return undefined;
-  const elapsed = (layer.retired?.time ?? time) - s.start;
-  return elapsed < seconds ? elapsed / seconds : undefined;
+export function inkFrame(layer: Layer<Item>, s: Support, time: number) {
+  const ink = (layer.retired ?? layer).ink;
+  if (!ink?.seconds || !s.arrival) return undefined;
+  const { seconds, rate, speedEase, letterEase } = ink;
+  const { start, seatedAt } = s.arrival;
+  const now = layer.retired?.time ?? time;
+  const p = seatedAt === undefined ? 0 : (now - seatedAt) / seconds;
+  if (p >= 1) return undefined;
+  // [LAW:no-ambient-temporal-coupling] Integrate the rate from the landing
+  // so seeking and dropped frames give the same draw. At full ease the
+  // rate falls as (1 - p)². Letter positions use their own cubic ease-out.
+  const cubic = 1 - (1 - p) ** 3;
+  const activeSeconds = now - start + seconds * speedEase * (cubic / 3 - p);
+  return {
+    draw: Math.floor(rate * activeSeconds),
+    resolved: p + letterEase * (cubic - p),
+  };
 }
+export type InkFrame = NonNullable<ReturnType<typeof inkFrame>>;
 
 export function readable(layer: Layer<Item>, s: Support, time: number) {
-  return !layer.retired && seated(s) && inkProgress(layer, s, time) === undefined;
+  return !layer.retired && seated(s) && inkFrame(layer, s, time) === undefined;
 }
 
 // [LAW:locality-or-seam] Immutable items are already their own impression.
@@ -66,17 +81,20 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed, s
     }
   }
   if (initial) check(initial);
-  function introduce(item: T, present: boolean, speed: number, ink?: ReturnType<typeof scramble>) {
+  function introduce(placement: { kind: "initial"; item: T } | ReturnType<typeof assemble<T>>) {
     const layerSeed = seedByCodePoint(seed, "layer/" + occurrence++);
+    const { item } = placement;
+    const present = placement.kind === "initial";
+    const { speed = 1, ink, delay } = present ? {} : placement;
     const first = firstAlongRail(item.sites, (site) => site);
     const supports = item.sites.map((site, index) => {
       const s = mount(site, seedByCodePoint(layerSeed, "section/" + index), present, speed);
-      if (!present) s.opening = now() + railDistance(site, first) / (610 * speed);
+      if (!present) s.opening = now() + (delay?.(index) ?? railDistance(site, first) / (610 * speed));
       return s;
     });
     layers.push({ item, supports, ink });
   }
-  if (initial) introduce(initial, true, 1);
+  if (initial) introduce({ kind: "initial", item: initial });
 
   // [LAW:one-source-of-truth] The only live layer, if present, is last.
   const live = () => {
@@ -108,18 +126,18 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed, s
       interrupt = false;
       if (op.kind === "exit") {
         const layer = live()!;
-        layer.retired = { time: now(), seconds: layer.ink?.seconds ?? 0, impression: snapshot(layer.item) };
+        layer.retired = { time: now(), ink: layer.ink && { ...layer.ink }, impression: snapshot(layer.item) };
         remove(layer.supports, now(), op);
       }
-      if (op.kind === "enter") introduce(op.item, false, op.speed, op.ink);
+      if (op.kind === "enter") introduce(op);
     }
     const current = live();
     if (!current) return;
     for (const s of current.supports) {
-      if (s.start !== undefined || s.opening === undefined || now() < s.opening) continue;
+      if (s.arrival || s.opening === undefined || now() < s.opening) continue;
       const blocked = layers.some((old) => old !== current &&
         old.supports.some((other) => holds(other) && overlaps(s.site, other.site)));
-      if (!blocked) s.start = now();
+      if (!blocked) s.arrival = { start: now() };
     }
   }
 
