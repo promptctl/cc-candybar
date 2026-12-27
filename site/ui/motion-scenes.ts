@@ -1418,6 +1418,7 @@ function createThermalScene(): SceneRuntime {
       hammer?.status === "fitted"
     )
       return { frame, left, right, hammer };
+    return undefined;
   }
   const state = observable({
     ambientKelvin: 300,
