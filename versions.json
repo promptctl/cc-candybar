@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1308",
+      "ref": "refs/pull/1308/merge",
+      "sha": "edc8ddba25282622191d84c92c42c22463088fa4",
+      "timestamp": "2026-12-27T05:31:19.409Z",
+      "commits": [
+        {
+          "sha": "edc8ddba25282622191d84c92c42c22463088fa4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:28:55Z",
+          "message": "Merge e838d2de5fe216cb8483ed57799995a0aafabfb4 into 12b1e7cdc5f148c322a360c61ea00adeaea51680\n"
+        },
+        {
+          "sha": "e838d2de5fe216cb8483ed57799995a0aafabfb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:28:42-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
+        },
+        {
+          "sha": "efbb7e2cf7cb325e227a824d38ee382e16cee25e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:20:23-07:00",
+          "message": "Give the sampled numeral a fixed foreground across system color schemes\n"
+        },
+        {
+          "sha": "8524469ddd95969ecc54561082f748a94153920c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:20:13-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
+        },
+        {
+          "sha": "912af7957bcafd8cea465d63f8ae82c4207d8765",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:06:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n\n# Conflicts:\n#\tpackages/motion/src/contract.ts\n"
+        },
+        {
+          "sha": "44c02dca86df649360285e396b86c159d4f0c409",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:05:05-07:00",
+          "message": "Present fitted Candybar rows and their controls through Motion\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "12b1e7cdc5f148c322a360c61ea00adeaea51680",
@@ -63,49 +113,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:54:07-07:00",
           "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1308",
-      "ref": "refs/pull/1308/merge",
-      "sha": "0bcc30c3857bebd21b767ee28c46858b8c9e1ff4",
-      "timestamp": "2026-12-27T05:24:01.904Z",
-      "commits": [
-        {
-          "sha": "0bcc30c3857bebd21b767ee28c46858b8c9e1ff4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:20:36Z",
-          "message": "Merge efbb7e2cf7cb325e227a824d38ee382e16cee25e into 1c95f5fe96389929f891b9300ab6fad668a23597\n"
-        },
-        {
-          "sha": "efbb7e2cf7cb325e227a824d38ee382e16cee25e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:20:23-07:00",
-          "message": "Give the sampled numeral a fixed foreground across system color schemes\n"
-        },
-        {
-          "sha": "8524469ddd95969ecc54561082f748a94153920c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:20:13-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
-        },
-        {
-          "sha": "912af7957bcafd8cea465d63f8ae82c4207d8765",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:06:33-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n\n# Conflicts:\n#\tpackages/motion/src/contract.ts\n"
-        },
-        {
-          "sha": "44c02dca86df649360285e396b86c159d4f0c409",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:05:05-07:00",
-          "message": "Present fitted Candybar rows and their controls through Motion\n"
         }
       ]
     },
