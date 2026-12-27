@@ -1,3 +1,9 @@
+## [1.348.1](https://github.com/promptctl/cc-candybar/compare/v1.348.0...v1.348.1) (2026-12-27)
+
+### Bug Fixes
+
+* **motion:** preserve Rapier joints through fracture and restore ([#1302](https://github.com/promptctl/cc-candybar/issues/1302)) ([28a9d78](https://github.com/promptctl/cc-candybar/commit/28a9d78f0f891bc8d6315b2cd0c254bc05cc6989))
+
 ## [1.348.0](https://github.com/promptctl/cc-candybar/compare/v1.347.0...v1.348.0) (2026-12-27)
 
 ### Features
