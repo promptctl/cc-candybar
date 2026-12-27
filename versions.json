@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "eb24acc6c66af0f1da5e7887b118cfabda723bb9",
+      "timestamp": "2026-12-27T06:08:31.529Z",
+      "commits": [
+        {
+          "sha": "eb24acc6c66af0f1da5e7887b118cfabda723bb9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:05:51-07:00",
+          "message": "fix(motion): leave gaps between RichJS controls clear of material (#1310)\n\nUse the published FlexStrip.fitRows in the playground and the packaged rehearsal. Only real controls get keys and material. Reuse the checked run spans when binding actions to avoid searching the row for each cell. Share the fracture clock with the regression that checks falling chips at both floor heights."
+        }
+      ]
+    },
+    {
       "version": "pr-1312",
       "ref": "refs/pull/1312/merge",
       "sha": "6942e5851559b70d86f334312d1dd86507d91267",
@@ -148,21 +163,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:39:05-07:00",
           "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e1f6108fff7a8daa2da5043bbbeba2f47d9f7719",
-      "timestamp": "2026-12-27T05:58:04.358Z",
-      "commits": [
-        {
-          "sha": "e1f6108fff7a8daa2da5043bbbeba2f47d9f7719",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T05:54:33Z",
-          "message": "chore(release): set `package.json` to 1.350.0\n\n## [1.350.0](https://github.com/promptctl/cc-candybar/compare/v1.349.0...v1.350.0) (2026-12-27)\n\n### Features\n\n* **motion:** light neighboring controls from lamps and hot fracture debris ([#1307](https://github.com/promptctl/cc-candybar/issues/1307)) ([e585dc0](https://github.com/promptctl/cc-candybar/commit/e585dc02518b23287c4158fba9597533a70e142c))\n"
         }
       ]
     },
