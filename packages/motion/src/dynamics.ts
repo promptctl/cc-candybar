@@ -1033,6 +1033,12 @@ interface DetachedShard<K, S extends Bounds, R = Rigid> {
   readonly piece: R;
 }
 
+function hasSupports<K, S extends Bounds>(run: Departure<K, Pressed<S>>) {
+  for (const [, part] of run.supports())
+    if (hasMaterial(part.matter)) return true;
+  return false;
+}
+
 function hasMaterial(matter: Matter) {
   return (
     !openMatter(matter) ||
@@ -2039,7 +2045,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     } else {
       const run = live ? this.depart(choice?.exit) : undefined;
       this.entries.clear();
-      if (!empty && (choice?.enter || this.departures.length)) {
+      if (
+        !empty &&
+        (choice?.enter || run || this.departures.some(hasSupports))
+      ) {
         const supply = choice?.enter ?? "instant";
         this.destination = run
           ? {
@@ -2094,8 +2103,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (openMatter(matter)) {
         for (const arrival of matter.arrivals)
           portions.push({ kind: "assembly", arrivals: [arrival] });
-        if (matter.kind === "fractured" && matter.remnants.length)
+        if (matter.kind === "fractured" && matter.remnants.length) {
+          // Already broken supports bypass the press. Withdraw the load
+          // Rapier retained from their last live split.
+          this.applyMatterDrive(key, matter, unconstrained);
           portions.push({ ...matter, arrivals: [] });
+        }
       } else if (matter.kind === "rigid") {
         for (const piece of matter.pieces)
           portions.push({ kind: "rigid", pieces: [piece] });
@@ -2281,8 +2294,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (replaced.length) this.syncTopology(replaced);
       for (const run of this.departures) {
         if (!run.lastBreak || run.cold || this.thermal.hot(run.id)) continue;
-        if (Array.from(run.supports()).some(([, p]) => hasMaterial(p.matter)))
-          continue;
+        if (hasSupports(run)) continue;
         if (run.cool() && run.press) this.report(run.id, "cold");
       }
       if (this.departures.some((run) => run.cold)) this.exportCold();

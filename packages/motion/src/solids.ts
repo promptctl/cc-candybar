@@ -147,13 +147,21 @@ function polygon(pts: Float32Array): ConvexPolygon {
 
 // Parry ConvexPolygon::from_convex_polyline removes a corner when
 // adjacent normals agree to sqrt(f32::EPSILON). On a triangle that loses
-// the entire shape. Compare squared cosines before constructing the fan.
-const parallel = (1 - Math.sqrt(2 ** -23)) ** 2;
+// the entire shape. Match the float32 edge normalization and dot product
+// in Parry, including rounding at the threshold. Rotation preserves the dot.
+const f32 = Math.fround;
+const parallel = f32(1 - f32(Math.sqrt(2 ** -23)));
+function inverseLength(x: number, y: number) {
+  const squared = f32(f32(x * x) + f32(y * y));
+  return f32(1 / f32(Math.sqrt(squared)));
+}
 function collinear(ax: number, ay: number, bx: number, by: number) {
-  const dot = ax * bx + ay * by;
-  return (
-    dot > 0 && dot * dot > parallel * (ax * ax + ay * ay) * (bx * bx + by * by)
-  );
+  if (ax * bx + ay * by <= 0) return false;
+  const a = inverseLength(ax, ay);
+  const b = inverseLength(bx, by);
+  const x = f32(f32(ax * a) * f32(bx * b));
+  const y = f32(f32(ay * a) * f32(by * b));
+  return f32(x + y) > parallel;
 }
 
 function appendFace(shapes: ConvexPolygon[], pts: Float32Array) {
@@ -166,7 +174,8 @@ function appendFace(shapes: ConvexPolygon[], pts: Float32Array) {
       by = pts[j + 1]!,
       cx = pts[k]!,
       cy = pts[k + 1]!;
-    if (!collinear(bx - ax, by - ay, cx - bx, cy - by)) continue;
+    if (!collinear(f32(bx - ax), f32(by - ay), f32(cx - bx), f32(cy - by)))
+      continue;
     // The altitude from the obtuse vertex divides the same face into
     // two right triangles. Keep polygon mass properties for both.
     const dx = cx - ax,

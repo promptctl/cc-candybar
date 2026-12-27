@@ -10,7 +10,9 @@ import {
   shatter,
   thermal,
   pressOf,
+  drive,
   free,
+  initial,
   gather,
   hold,
   solid,
@@ -273,6 +275,24 @@ it("withdraws standalone stock and keeps its heat out of the next cold gate", ()
   expect(last.pieces.find((p) => p.key === "c")?.status).toBe("fitted");
 });
 
+it("allows ordinary driven admissions while a withdrawn flight coasts", () => {
+  const w = rig<string>();
+  const remove = w.rules.use(assemble());
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ badge: rows.a }));
+  const badge = w.sample(50).pieces[0]!;
+  remove();
+  w.rules.use(free("load"), initial("load", { offset: [0.06, 0] }));
+  w.solver.fit(50, replace({ load: box(0, 0, 40) }));
+  const arrival = w.sample(50);
+  expect(arrival.pieces).toContainEqual(badge);
+  const load = arrival.pieces.find((p) => p.key === "load")!;
+  expect(load.centre[0]).toBeCloseTo(0.08, 6);
+  expect(
+    w.sample(100).pieces.find((p) => p.key === "load")!.centre[1],
+  ).toBeGreaterThan(load.centre[1]);
+});
+
 it("keeps a seat reserved across surface removal and a reused key", () => {
   const w = rig<string>();
   w.rules.use(
@@ -329,11 +349,11 @@ it("retires at the refit that lets the final waiting cut lock immediately", () =
   expect(released.pieces.some((p) => p.status === "fitted")).toBe(false);
 });
 
-it("exports unheld remnants even when a running elastic fracture arrests after replacement", () => {
+it("withdraws the drive from an ongoing fracture and exports the remnants at arrest", () => {
   const w = rig<string>();
   w.rules.use(
     chain(shatter(), "cold", assemble()),
-    free("bar"),
+    drive("bar", { x: 0.08, y: 0 }),
     material("bar", {
       density: 2,
       cuts: [],
@@ -347,6 +367,11 @@ it("exports unheld remnants even when a running elastic fracture arrests after r
   w.solver.fit(0, replace({ new: rows.a }));
   const stopped = w.sample(100);
   expect(stopped.pieces.some((p) => p.status === "retiring")).toBe(false);
+  const momentum = stopped.pieces.reduce(
+    (sum, p) => sum + p.mass * p.velocity[0],
+    0,
+  );
+  expect(momentum).toBeCloseTo(0, 6);
   const done = w.sample(2600);
   expect(stock(done)[0]?.time).toBe(when(done, "cold"));
   expect(done.pieces.map((p) => p.key)).toEqual(["new"]);
