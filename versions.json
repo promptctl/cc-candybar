@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1311",
+      "ref": "refs/pull/1311/merge",
+      "sha": "8bb9f757e349c782095b7920170bb05258fdbc38",
+      "timestamp": "2026-12-27T05:41:45.142Z",
+      "commits": [
+        {
+          "sha": "8bb9f757e349c782095b7920170bb05258fdbc38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:39:31-07:00",
+          "message": "Merge 595b6a5c5a6dc6ba2b7fdf4354112fe32981dd78 into c8f4a102800b87031ea3f205d52bb5a48ba8364f\n"
+        },
+        {
+          "sha": "595b6a5c5a6dc6ba2b7fdf4354112fe32981dd78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:39:05-07:00",
+          "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1309",
       "ref": "refs/pull/1309/merge",
       "sha": "8a0e256ee248c29a6c9c6426fd5354614fb6c00c",
