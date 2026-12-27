@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1304",
+      "ref": "refs/pull/1304/merge",
+      "sha": "bfca18fa61c9c6b8fd63686a0c633963de90c798",
+      "timestamp": "2026-12-27T05:23:24.898Z",
+      "commits": [
+        {
+          "sha": "bfca18fa61c9c6b8fd63686a0c633963de90c798",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:20:04Z",
+          "message": "Merge 5304f28290e9c3ec86d73fbe62f92f3c0badce5e into 1c95f5fe96389929f891b9300ab6fad668a23597\n"
+        },
+        {
+          "sha": "5304f28290e9c3ec86d73fbe62f92f3c0badce5e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:19:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/p10-reassembly\n"
+        },
+        {
+          "sha": "3fff582df6b30679356dba99b2e055cebbcbaa5b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:09:23-07:00",
+          "message": "Merge shared air and streaming particles into P10\n\nInclude incoming and seated pieces in field boundaries. Measure capture after the field exchanges momentum, and classify grains through the same loose surface as debris.\n"
+        },
+        {
+          "sha": "7cb2466805e09f069ba3030f4a8aefadb1d46724",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:01:47-07:00",
+          "message": "fix(motion): distinguish receiving ends and retire remnant face mappings on recovery\n"
+        },
+        {
+          "sha": "70d1b5a58319b7399f94b11773e55aa8aaf71464",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:00:17-07:00",
+          "message": "chore(motion): use the project array syntax for seat sites\n"
+        },
+        {
+          "sha": "3301c06fb11e5e76025bfd100c2be967eaf3c658",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:59:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/p10-reassembly\n"
+        },
+        {
+          "sha": "5eb6a4589d7866d914b4cff786a09f56848b4179",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:59:17-07:00",
+          "message": "fix(motion): reserve seats and refit arriving chips to live action faces\n\nKeep a locked footprint through contact jitter. Recheck clearance after clipping, project late fracture releases from their physical geometry, and preflight weld and supply claims. Account for each contact step once.\n"
+        },
+        {
+          "sha": "ff3236a2e88bc9ce2433243f9287cbfd3864fc48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:48:45-07:00",
+          "message": "feat(motion): gather loose or supplied material at live fitted seats\n\nGive each cut a damped approach and a Rapier lock after contact and local clearance. Carry the original chip, heat and pending work through world edits and gate the current action on seated coverage.\n\ncandybar-physical-motion-hmcb.7fa\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "1c95f5fe96389929f891b9300ab6fad668a23597",
@@ -56,63 +120,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:54:07-07:00",
           "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1304",
-      "ref": "refs/pull/1304/merge",
-      "sha": "c6ec23ee09d4df9c174da67be5ee0ebb6dfb5d87",
-      "timestamp": "2026-12-27T05:12:27.803Z",
-      "commits": [
-        {
-          "sha": "c6ec23ee09d4df9c174da67be5ee0ebb6dfb5d87",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:09:33-07:00",
-          "message": "Merge 3fff582df6b30679356dba99b2e055cebbcbaa5b into e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e\n"
-        },
-        {
-          "sha": "3fff582df6b30679356dba99b2e055cebbcbaa5b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:09:23-07:00",
-          "message": "Merge shared air and streaming particles into P10\n\nInclude incoming and seated pieces in field boundaries. Measure capture after the field exchanges momentum, and classify grains through the same loose surface as debris.\n"
-        },
-        {
-          "sha": "7cb2466805e09f069ba3030f4a8aefadb1d46724",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:01:47-07:00",
-          "message": "fix(motion): distinguish receiving ends and retire remnant face mappings on recovery\n"
-        },
-        {
-          "sha": "70d1b5a58319b7399f94b11773e55aa8aaf71464",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:00:17-07:00",
-          "message": "chore(motion): use the project array syntax for seat sites\n"
-        },
-        {
-          "sha": "3301c06fb11e5e76025bfd100c2be967eaf3c658",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:59:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/p10-reassembly\n"
-        },
-        {
-          "sha": "5eb6a4589d7866d914b4cff786a09f56848b4179",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:59:17-07:00",
-          "message": "fix(motion): reserve seats and refit arriving chips to live action faces\n\nKeep a locked footprint through contact jitter. Recheck clearance after clipping, project late fracture releases from their physical geometry, and preflight weld and supply claims. Account for each contact step once.\n"
-        },
-        {
-          "sha": "ff3236a2e88bc9ce2433243f9287cbfd3864fc48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:48:45-07:00",
-          "message": "feat(motion): gather loose or supplied material at live fitted seats\n\nGive each cut a damped approach and a Rapier lock after contact and local clearance. Carry the original chip, heat and pending work through world edits and gate the current action on seated coverage.\n\ncandybar-physical-motion-hmcb.7fa\n"
         }
       ]
     },
