@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8e243f5fcbffaa298f6ecff9bb7ee566c9520093",
+      "timestamp": "2026-12-27T06:21:01.251Z",
+      "commits": [
+        {
+          "sha": "8e243f5fcbffaa298f6ecff9bb7ee566c9520093",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:17:43-07:00",
+          "message": "feat(motion): restore a coupled splash across fresh runtimes (#1309)\n\n* feat(motion): restore a coupled splash across fresh runtimes\n\n* fix(motion): transfer the whole clock and couple finite-mass wall reactions"
+        }
+      ]
+    },
+    {
       "version": "pr-1311",
       "ref": "refs/pull/1311/merge",
       "sha": "d4734d8bdfe5685a3b0a442e018c0114a80019c1",
@@ -219,21 +234,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "eb24acc6c66af0f1da5e7887b118cfabda723bb9",
-      "timestamp": "2026-12-27T06:08:31.529Z",
-      "commits": [
-        {
-          "sha": "eb24acc6c66af0f1da5e7887b118cfabda723bb9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:05:51-07:00",
-          "message": "fix(motion): leave gaps between RichJS controls clear of material (#1310)\n\nUse the published FlexStrip.fitRows in the playground and the packaged rehearsal. Only real controls get keys and material. Reuse the checked run spans when binding actions to avoid searching the row for each cell. Share the fracture clock with the regression that checks falling chips at both floor heights."
         }
       ]
     },
