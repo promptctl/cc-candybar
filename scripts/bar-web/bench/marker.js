@@ -8,17 +8,18 @@ marker.style.cssText =
 document.body.append(marker);
 const ink = marker.getContext("2d");
 if (!ink) throw new Error("Cannot create capture marker");
-const draw = window.present;
-window.present = (frame) => {
-  if (frame.revision > 0xffffff)
+const main = document.querySelector("main");
+if (!main) throw new Error("Missing benchmark panel");
+new MutationObserver(() => {
+  const revision = Number(main.dataset.presented);
+  if (revision > 0xffffff)
     throw new Error("Revision exceeds the capture marker");
-  draw(frame);
-  const code = 0xa000000 + frame.revision;
+  const code = 0xa000000 + revision;
   for (let i = 0; i < 28; ++i) {
     ink.fillStyle = code & (1 << (27 - i)) ? "white" : "black";
     ink.fillRect(3 * i, 0, 3, 4);
   }
-};
+}).observe(main, { attributes: true, attributeFilter: ["data-presented"] });
 let last;
 let intervals = [];
 function sample(now) {
@@ -54,10 +55,18 @@ Reflect.set(window, "benchmarkClick", (/** @type {string} */ label) => {
         box.x + box.width / 2,
         box.y + box.height / 2,
       );
-      if (target !== run || !run.hasAttribute("role"))
+      if (
+        !target?.matches("[data-motion-view]") ||
+        !run.matches("button:enabled")
+      )
         throw new Error("Control is not hittable: " + label);
       target.dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, button: 0 }),
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          clientX: box.x + box.width / 2,
+          clientY: box.y + box.height / 2,
+        }),
       );
       return;
     }

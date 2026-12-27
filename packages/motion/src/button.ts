@@ -39,7 +39,6 @@ function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
     style.textTransform !== "none" ||
     style.whiteSpace !== "pre" ||
     style.direction !== "ltr" ||
-    style.textDecorationLine !== "none" ||
     style.writingMode !== "horizontal-tb" ||
     style.letterSpacing !== "normal" ||
     !["normal", "0px"].includes(style.wordSpacing) ||
@@ -66,6 +65,9 @@ function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
       style.fontFamily,
     ].join(" "),
     foreground: style.color,
+    lines: style.textDecorationLine.split(" "),
+    lineStyle: style.textDecorationStyle,
+    lineColor: style.textDecorationColor,
     background: style.backgroundColor,
     focus: node.ownerDocument.activeElement === node,
     alignment: [
@@ -145,6 +147,34 @@ export function inscribeButton(
           "Canvas and the button disagree about the line width",
         );
       ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
+      for (const mark of description.lines) {
+        if (mark === "none") continue;
+        const left = x - originPx[0];
+        const top = y - originPx[1];
+        const baseline =
+          top +
+          (mark === "underline"
+            ? height * 0.85
+            : mark === "overline"
+              ? 1
+              : height / 2);
+        ctx.save();
+        ctx.strokeStyle = description.lineColor;
+        if (description.lineStyle === "dotted") ctx.setLineDash([1, 1]);
+        if (description.lineStyle === "dashed") ctx.setLineDash([3, 2]);
+        ctx.beginPath();
+        ctx.moveTo(left, baseline);
+        if (description.lineStyle === "wavy") {
+          for (let i = 1; i <= width; i++)
+            ctx.lineTo(left + i, baseline + Math.sin((i * Math.PI) / 3));
+        } else ctx.lineTo(left + width, baseline);
+        if (description.lineStyle === "double") {
+          ctx.moveTo(left, baseline + 2);
+          ctx.lineTo(left + width, baseline + 2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       if (run) {
         // A terminal advance describes the replacement string. The browser
         // alone knows the pixel advance in this particular button font.

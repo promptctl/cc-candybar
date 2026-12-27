@@ -1,51 +1,26 @@
-import { useLayoutEffect } from "react";
-import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
-import { observable, runInAction } from "mobx";
-import { observer } from "mobx-react-lite";
+import { controls, device } from "./controls.js";
 import {
   windowMessageOf,
   type PanelEvent,
   type PanelFrame,
 } from "../bar-window/panel-protocol.js";
-import { mountPrismWake } from "./prism-wake.js";
-import { FrameRows } from "./rows.js";
 import { bindWebKitEngine, suppressPageMenu } from "./engine.js";
 import { sizeBar } from "./terminal.js";
 import { RendererBridge } from "./renderer-bridge.js";
 
-const legacyCanvas = document.querySelector<HTMLCanvasElement>("#prism-wake");
-if (legacyCanvas && !window.webkit?.messageHandlers.renderer)
-  mountPrismWake(window, legacyCanvas);
 const bar = document.querySelector("main");
 if (!bar) throw new Error("Missing main element in the bar window");
 
-// [LAW:one-source-of-truth] The legacy frame is one atomic input until the
-// host binds this surface directly to the renderer in the same page.
-const frame = observable.box<PanelFrame | null>(null, { deep: false });
+let panel: ReturnType<typeof controls> | undefined;
+let shown: PanelFrame | undefined;
 const tell = (message: PanelEvent) =>
   window.webkit.messageHandlers.panel.postMessage(message);
 let revision = 0;
 let pointer: { x: number; y: number } | null = null;
 let lastHover: string | null = null;
 
-function hit(element: EventTarget | null) {
-  const item =
-    element instanceof Element ? element.closest("[data-run]") : null;
-  if (!(item instanceof HTMLElement) || !item.parentElement) return null;
-  return {
-    at: {
-      row: Number(item.parentElement.dataset.row),
-      run: Number(item.dataset.run),
-    },
-    action: item.dataset.action || null,
-  };
-}
-
 function hover() {
-  const target = pointer
-    ? hit(document.elementFromPoint(pointer.x, pointer.y))
-    : null;
+  const target = pointer ? panel?.hit(pointer.x, pointer.y) : null;
   const action = target?.action ?? null;
   if (action !== lastHover) {
     lastHover = action;
@@ -53,22 +28,29 @@ function hover() {
   }
 }
 
-const Bar = observer(function Bar() {
-  const shown = frame.get();
-  useLayoutEffect(() => {
-    if (!shown) return;
-    // [LAW:effects-at-boundaries] Native hit tests may use this revision
-    // only once its row and run coordinates exist in the document.
-    revision = shown.revision;
-    tell({ kind: "presented", revision });
-    hover();
-  }, [shown]);
-  return shown && <FrameRows rows={shown.rows} />;
-});
-
-const root = createRoot(bar);
-flushSync(() => root.render(<Bar />));
-window.present = (next) => flushSync(() => runInAction(() => frame.set(next)));
+function accepted() {
+  if (!shown || revision === shown.revision) return;
+  revision = shown.revision;
+  bar!.dataset.presented = String(revision);
+  tell({ kind: "presented", revision });
+  hover();
+}
+sizeBar(bar, { width: 8, height: 16 });
+window.present = (next) => {
+  shown = next;
+  if (panel) return panel.show(next.rows);
+  void Promise.all([
+    device(),
+    document.fonts.load('12px "Candybar Powerline"', "\uE0B0"),
+  ])
+    .then(([gpu]) => {
+      if (shown !== next) return;
+      panel = controls(bar, gpu, accepted, console.error);
+      panel.show(next.rows);
+    })
+    .catch(console.error);
+};
+window.addEventListener("pagehide", () => panel?.dispose(), { once: true });
 window.metrics = (height, width) => sizeBar(bar, { height, width });
 const peer = new RendererBridge();
 Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
@@ -115,17 +97,22 @@ document.documentElement.addEventListener("mouseleave", () => {
 });
 // [LAW:single-enforcer] The spare rows above the bar are this page too.
 suppressPageMenu(document);
-bar.addEventListener("mousedown", (event) => {
-  const target = hit(event.target);
-  if (!target) return;
-  event.preventDefault();
-  tell({
-    kind: "press",
-    revision,
-    at: target.at,
-    button: event.button,
-    ctrl: event.ctrlKey,
-    alt: event.altKey,
-    shift: event.shiftKey,
-  });
-});
+bar.addEventListener(
+  "pointerdown",
+  (event) => {
+    const target = panel?.hit(event.clientX, event.clientY);
+    if (!target?.clickable) return;
+    event.stopPropagation();
+    event.preventDefault();
+    tell({
+      kind: "press",
+      revision,
+      at: target.at,
+      button: event.button,
+      ctrl: event.ctrlKey,
+      alt: event.altKey,
+      shift: event.shiftKey,
+    });
+  },
+  true,
+);

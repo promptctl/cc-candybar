@@ -1651,12 +1651,12 @@ async function bindingChanges(device: Device) {
   world.beforeFrame(() => {
     replayed = true;
   });
-  button.style.textDecoration = "underline";
+  button.style.textTransform = "uppercase";
   layout.commit("controls");
   check(
     world.presentation.get().state === "failed" &&
       !root.hasAttribute("data-motion-presented"),
-    "Unsupported text decoration was hidden",
+    "Unsupported text transform was hidden",
   );
   let refused = false;
   try {
@@ -1667,7 +1667,7 @@ async function bindingChanges(device: Device) {
     refused = error instanceof caller.api.MotionError;
   }
   check(refused, "A failed layout accepted frame input");
-  button.style.textDecoration = "";
+  button.style.textTransform = "";
   layout.commit("controls");
   clock.turn(0);
   check(!replayed, "Frame input escaped from a rejected layout");

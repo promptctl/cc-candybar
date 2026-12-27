@@ -8,7 +8,11 @@ import type {
 
 type Attach = Extract<PanelAttachment, { kind: "attachPanel" }>;
 type Height = Extract<PeerEvent, { kind: "contentHeight" }>;
-type PageEvent = PanelEvent | PanelInput | Height;
+type PageEvent =
+  | PanelEvent
+  | PanelInput
+  | Height
+  | Extract<PeerEvent, { kind: "panelLost" }>;
 type PanelUpdate = Exclude<
   Extract<PageCommand, { attachment: string }>,
   PanelAttachment

@@ -59,11 +59,17 @@ final class Check: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 { text: 'wheel ' + revision, clickable: true, action: 'wheel', attrs: ['reverse', 'bold'],
                   fg: '#ff0000', bg: '#00ff00', underline: 'curly' }
             ] }] });
-            const target = document.querySelector('[role=button]');
+            while(document.querySelector('main').dataset.presented !== String(revision))
+                await new Promise(resolve => setTimeout(resolve,10));
+            const target = document.querySelector('button:enabled');
+            const {x,y,width,height}=target.getBoundingClientRect();
+            const canvas=document.querySelector('[data-motion-view]');
+            if(!canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3&&v))
+                throw new Error('empty panel');
             if (target.textContent !== 'wheel ' + revision || target.dataset.action !== 'wheel'
                 || target.style.color !== 'rgb(0, 255, 0)' || target.style.textDecorationStyle !== 'wavy'
                 || !target.classList.contains('bold')) throw new Error('incorrect styled control: ' + target.outerHTML);
-            if (revision === 2) target.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, ctrlKey: true}));
+            if (revision === 2) target.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, ctrlKey: true,clientX:x+width/2,clientY:y+height/2}));
         }
         return true;
         """

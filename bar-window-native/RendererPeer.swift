@@ -426,6 +426,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                     }
                     panel.placement.contentPresented()
                     control.send(event)
+                case let .panelLost(failure):
+                    guard current(failure.generation, failure.session, failure.attachment) === panel else { return }
+                    lost(source, failure.reason)
                 case let .handoffEnded(ended):
                     guard current(ended.generation, ended.session, ended.attachment) === panel else { return }
                     control.send(event)
