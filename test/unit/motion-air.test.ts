@@ -80,7 +80,7 @@ test("a refitted moving plate leaves a wake across cells and visibly deflects a 
     expect(end.air!.steps).toBeLessThan(160);
     if (move) {
       expect(end.air!.supportWork).toBeGreaterThan(0);
-      expect(end.air!.at([0.17, 0.12])!.x).toBeGreaterThan(0);
+      expect(end.air!.at([0.23, 0.12])!.x).toBeGreaterThan(0);
     }
     return end.particles[0]!.positions[0]!;
   };
@@ -108,4 +108,22 @@ test("pivot motion drives opposite currents at the ends without a fan", () => {
   expect(flow!.fanWork).toBe(0);
   expect(flow!.at([0.2, 0.06])!.x).toBeGreaterThan(0.01);
   expect(flow!.at([0.2, 0.18])!.x).toBeLessThan(-0.01);
+});
+
+test("a full partition stops transport even when thinner than a cell", () => {
+  const w = rig<"wall">();
+  w.rules.use(
+    air(grid),
+    hold("wall"),
+    solid("wall", face),
+    fan({ at: [0.11, 0.11], x: 0.004, y: 0 }),
+  );
+  w.fit({ wall: box(153, -10, 3, 260) });
+  const field = w.sample(100).air!;
+  expect(field.at([0.11, 0.11])!.x).toBeGreaterThan(0.01);
+  expect(field.at([0.21, 0.11])!.x).toBeCloseTo(0, 12);
+  expect(field.moment + field.exportedMoment).toBeCloseTo(
+    field.fanMoment + field.supportMoment,
+    12,
+  );
 });

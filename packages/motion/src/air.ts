@@ -89,13 +89,12 @@ class Stencil {
   }
 }
 
-interface Patch {
-  local: Vector;
-  nx: number;
-  ny: number;
+interface Edge {
+  a: Vector;
+  b: Vector;
 }
 // Cancel interior triangle edges before sampling the physical perimeter.
-export function perimeter(shape: Cut, size: Vec, spacing: number) {
+export function perimeter(shape: Cut, size: Vec) {
   const edges = new Map<string, [Vec, Vec]>();
   for (const [a, b, c] of shape.triangles) {
     for (const [p, q] of [
@@ -110,22 +109,11 @@ export function perimeter(shape: Cut, size: Vec, spacing: number) {
       if (!edges.delete(key)) edges.set(key, [p, q]);
     }
   }
-  const patches: Patch[] = [];
+  const patches: Edge[] = [];
   for (const [p, q] of edges.values()) {
     const [x, y] = coordinates(p, size, shape.interval),
       [u, v] = coordinates(q, size, shape.interval);
-    const dx = u - x,
-      dy = v - y,
-      length = Math.hypot(dx, dy),
-      count = Math.ceil(length / spacing);
-    for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count;
-      patches.push({
-        local: { x: x + t * dx, y: y + t * dy },
-        nx: dy / length,
-        ny: -dx / length,
-      });
-    }
+    patches.push({ a: { x, y }, b: { x: u, y: v } });
   }
   return patches;
 }
@@ -224,28 +212,27 @@ export class AirGrid {
       site.add(this.cells, jx, jy);
     }
   }
-  // Project relative normal velocity to zero with a local pressure impulse.
-  // Tangential motion remains free (slip boundary).
-  impose(body: RigidBody, patches: readonly Patch[]) {
-    const angle = body.rotation(),
-      cos = Math.cos(angle),
-      sin = Math.sin(angle),
-      out = this.balance;
-    for (const patch of patches) {
-      const p = body.worldPoint(patch.local, this.point);
-      const site = this.at(p.x, p.y);
-      if (!site) continue;
-      const v = body.velocityAtPoint(p, this.speed);
-      const nx = cos * patch.nx - sin * patch.ny,
-        ny = sin * patch.nx + cos * patch.ny;
-      const j = ((v.x - site.x) * nx + (v.y - site.y) * ny) / site.inverseMass;
-      const x = j * nx,
-        y = j * ny;
-      site.add(this.cells, x, y);
-      out.supportX += x;
-      out.supportY += y;
-      out.supportMoment += p.x * y - p.y * x;
-      out.supportWork += v.x * x + v.y * y;
+  private readonly walls = new Map<number, RigidBody>();
+  private readonly end = { x: 0, y: 0 };
+  // Trace perimeter crossings of the links between adjacent cell centres.
+  // A plate thinner than a cell still separates its two sides.
+  impose(body: RigidBody, edges: readonly Edge[]) {
+    const { spacing: h, columns: w, rows: r } = this.grid;
+    for (const edge of edges) {
+      const a = body.worldPoint(edge.a, this.point),
+        b = body.worldPoint(edge.b, this.end);
+      for (let axis = 0; axis < 2; axis++) {
+        const u = (axis ? a.x : a.y) / h - 0.5,
+          v = (axis ? b.x : b.y) / h - 0.5;
+        const x = (axis ? a.y : a.x) / h - 0.5,
+          y = (axis ? b.y : b.x) / h - 0.5;
+        const stop = Math.min(axis ? w : r, Math.ceil(Math.max(u, v)));
+        for (let j = Math.max(0, Math.ceil(Math.min(u, v))); j < stop; j++) {
+          const i = Math.floor(x + ((j - u) * (y - x)) / (v - u));
+          if (i >= 0 && i + 1 < (axis ? r : w))
+            this.walls.set(2 * (axis ? i * w + j : j * w + i) + axis, body);
+        }
+      }
     }
   }
 
@@ -265,6 +252,9 @@ export class AirGrid {
     } = this.grid;
     const ambient = density * h * h * depth,
       half = dt / (2 * h);
+    const walls = this.walls,
+      point = this.point,
+      velocity = this.speed;
     function face(
       a: number,
       b: number,
@@ -282,6 +272,53 @@ export class AirGrid {
         pb = horizontal ? bx : by,
         u = pa / ma,
         v = pb / mb;
+      const wall =
+        walls.size &&
+        a >= 0 &&
+        b >= 0 &&
+        walls.get(2 * a + (horizontal ? 0 : 1));
+      if (wall) {
+        // Split the face flux into two one-sided wall tractions. No mass
+        // crosses the wall. Each side sees only its own state and the wall
+        // velocity. The sum of the two tractions reacts on the support.
+        point.x = ((a % w) + (horizontal ? 1 : 0.5)) * h;
+        point.y = (Math.floor(a / w) + (horizontal ? 0.5 : 1)) * h;
+        wall.velocityAtPoint(point, velocity);
+        const k = 2 * half,
+          pressA = c * c * (ma - ambient),
+          pressB = c * c * (mb - ambient);
+        const lx =
+          k *
+          ((u + speed) * ax -
+            speed * ambient * velocity.x +
+            (horizontal ? pressA : 0));
+        const ly =
+          k *
+          ((u + speed) * ay -
+            speed * ambient * velocity.y +
+            (horizontal ? 0 : pressA));
+        const rx =
+          k *
+          ((v - speed) * bx +
+            speed * ambient * velocity.x +
+            (horizontal ? pressB : 0));
+        const ry =
+          k *
+          ((v - speed) * by +
+            speed * ambient * velocity.y +
+            (horizontal ? 0 : pressB));
+        next.x[a]! -= lx;
+        next.y[a]! -= ly;
+        next.x[b]! += rx;
+        next.y[b]! += ry;
+        const jx = rx - lx,
+          jy = ry - ly;
+        out.supportX += jx;
+        out.supportY += jy;
+        out.supportMoment += point.x * jy - point.y * jx;
+        out.supportWork += jx * velocity.x + jy * velocity.y;
+        return;
+      }
       const pressure = c * c * (ma + mb - 2 * ambient);
       const dm = half * (pa + pb + speed * (ma - mb));
       const dx =
@@ -339,6 +376,7 @@ export class AirGrid {
       if (!Number.isFinite(fastest))
         throw new MotionError("Nonfinite air velocity");
       if (seconds <= 0) {
+        this.walls.clear();
         this.quiet = fastest < 0.0001 && pressure * c < 0.0001;
         return;
       }

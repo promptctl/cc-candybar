@@ -207,18 +207,13 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   private sizePx: Vec = [0, 0];
   radius = 0;
   private solid?: Solid;
-  private patches?:
-    | { spacing: number; points: ReturnType<typeof perimeter> }
-    | undefined;
+  private patches?: ReturnType<typeof perimeter> | undefined;
   displace(field: AirGrid) {
-    if (!this.solid) return;
-    const { spacing } = field.grid;
-    if (this.patches?.spacing !== spacing)
-      this.patches = {
-        spacing,
-        points: perimeter(this.shape, this.sizePx, spacing),
-      };
-    field.impose(this.body, this.patches.points);
+    if (this.solid)
+      field.impose(
+        this.body,
+        (this.patches ??= perimeter(this.shape, this.sizePx)),
+      );
   }
   private pin?: Pin;
   constructor(
@@ -1415,6 +1410,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       released ||
       driveChanged ||
       touchesChanged ||
+      airChanged ||
       thermalChanged ||
       replaced.length > 0 ||
       progressed ||
