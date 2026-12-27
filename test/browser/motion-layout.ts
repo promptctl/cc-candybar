@@ -2872,6 +2872,47 @@ async function fracturedRow(device: Device) {
 }
 
 export async function layouts(device: Device) {
+  {
+    const root = host(),
+      other = host(900, 180);
+    const { world, clock, draw } = row(device, root);
+    const flight = {
+      radius: 0.002,
+      extent: [0.6, 0.12] as const,
+      color: 0x00ff00,
+    };
+    const jets = [72, 360].map((n) =>
+      api.population({ mass: n * 1e-8, area: 0.00001, flight }),
+    );
+    world.use(...jets, api.wind({ x: 0.5, y: 0 }));
+    draw([job("build", "launch")]);
+    const zoom = world.view(other, 1.5);
+    for (const [i, n] of [72, 360].entries())
+      world.emit(
+        jets[i]!,
+        Array.from({ length: n }, (_, j) => ({
+          at: [
+            0.15 + (j % 60) * 0.006,
+            0.05 + Math.floor(j / 60) * 0.006,
+          ] as const,
+        })),
+      );
+    clock.turn(9);
+    check(
+      frame(world)
+        .particles.map((b) => b.angles.length)
+        .join() === "72,360" &&
+        frame(world).particles === frame(zoom).particles,
+      "Launch counts or shared history changed",
+    );
+    check(
+      pixel(root, 150, 50)[1]! > 180 && pixel(other, 225, 75)[1]! > 180,
+      "Particle ink missing in scaled view",
+    );
+    world.dispose();
+    root.remove();
+    other.remove();
+  }
   solidVane(device);
   await cutEdge(device);
   hiddenDeadline(device);

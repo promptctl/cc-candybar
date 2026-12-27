@@ -1,4 +1,4 @@
-import { MotionError, type Vec } from "./contract.js";
+import { MotionError, type ParticleBatch, type Vec } from "./contract.js";
 import type { MaterialPoint } from "./geometry.js";
 import { pixelsPerMetre } from "./layout.js";
 import { box } from "./measure.js";
@@ -260,16 +260,21 @@ export class Surface<K> {
     fit: Fit<K>,
     materials: ReadonlyArray<Image<K>>,
     zoom: number,
+    particles: readonly ParticleBatch[],
   ): Submission<K> | null {
     const { renderer } = this.device;
-    if (fit.kind === "retired" || (!fit.members.size && !materials.length))
-      return null;
+    const empty =
+      !materials.length && !particles.some((b) => b.positions.length);
+    if (fit.kind === "retired" || (!fit.members.size && empty)) return null;
     const area = box(this.root);
     const w = area ? Math.round(area.width * area.scale) : 0,
       h = area ? Math.round(area.height * area.scale) : 0;
     if (!area || !w || !h)
       throw new MotionError("The presentation surface has no area");
-    if (!materials.length) return null;
+    if (empty) {
+      this.drawing.dispose();
+      return null;
+    }
     const limit = renderer.capabilities.maxTextureSize;
     if (
       materials.some(
@@ -279,7 +284,7 @@ export class Surface<K> {
       throw new MotionError("The requested surface exceeds the device limits");
     this.device.viewport(w, h);
     const extent: Vec = [area.width / zoom, area.height / zoom];
-    this.drawing.render(renderer, materials, ...extent);
+    this.drawing.render(renderer, materials, ...extent, particles);
     const loss = this.device.loss;
     if (loss) throw loss;
     return { w, h, fit, extent };

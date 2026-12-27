@@ -13,6 +13,9 @@ import {
   admit,
   defaultAmbientKelvin,
   environmentSchema,
+  windSchema,
+  type Wind,
+  type WindOptions,
   force,
   pin,
   placement,
@@ -157,6 +160,7 @@ type Choice<K> =
   | { kind: "kick"; key: K; source: Stream<Impulse> }
   | { kind: "initial"; key: K; offset: Vec }
   | { kind: "connection"; connection: Connection<K> }
+  | { kind: "wind"; velocity: Wind }
   | { kind: "environment"; kelvin: number }
   | { kind: "population"; handle: Population; properties: PopulationProperties }
   | { kind: "thermal"; key: K; settings: ThermalSettings }
@@ -427,6 +431,15 @@ export function environment(settings: EnvironmentOptions): Rule<never> {
   }));
 }
 
+/** Prescribed gas velocity (m/s) and density (kg/m³). */
+export function wind(settings: WindOptions): Rule<never> {
+  const { x, y, density } = admit(windSchema, settings, "wind");
+  return rule([], (read) => ({
+    kind: "wind",
+    velocity: { x: read(x, "wind.x"), y: read(y, "wind.y"), density },
+  }));
+}
+
 /** Declare a batched population of small material samples with per-sample mass and area. */
 export function population(settings: PopulationOptions): Population {
   const properties = admit(populationSchema, settings, "population");
@@ -515,6 +528,7 @@ export interface Claims<K> {
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
+  readonly wind?: Wind | undefined;
   readonly ambient: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
   readonly populations: ReadonlyMap<Population, ClaimedPopulation>;
@@ -543,6 +557,7 @@ export function resolve<K>(
   const materials = new Map<K, MaterialProperties>();
   const connections = new Map<Owner, Map<string, Connection<K>>>();
   const kicks: Kicks<K> = new Map();
+  let gas: Wind | undefined;
   let ambient: number | undefined;
   const thermals = new Map<K, ThermalSettings>();
   const rawPopulations = new Map<Population, PopulationProperties>();
@@ -617,6 +632,10 @@ export function resolve<K>(
             );
           materials.set(choice.key, choice.settings);
           break;
+        case "wind":
+          if (gas) throw new RuleConflict("wind", "Duplicate wind");
+          gas = choice.velocity;
+          break;
         case "environment":
           if (ambient !== undefined)
             throw new RuleConflict("environment", "Duplicate environment");
@@ -672,6 +691,7 @@ export function resolve<K>(
     grabs,
     materials,
     connections,
+    wind: gas,
     ambient: ambient ?? defaultAmbientKelvin,
     thermals,
     populations,

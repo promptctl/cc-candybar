@@ -1,3 +1,4 @@
+import { ParticleWorld } from "./particles.js";
 import type { ContactLossTicket } from "./contacts.js";
 import {
   ActiveEvents,
@@ -1036,7 +1037,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.nextPartId = saved?.nextPartId ?? 1;
     this.solids = new Solids<K>(this.solver, saved?.pending);
     this.joints = new Joints<K>(this.solver);
-    this.thermal = new Thermal<K>(saved?.thermal);
+    this.thermal = new Thermal<K>(
+      new ParticleWorld(this.solver, this.solids, () => this.nextPartId++),
+      saved?.thermal,
+    );
     this.exchanges = saved?.exchanges.slice() ?? [];
     this.fractures = saved?.fractures.slice() ?? [];
     this.elasticWork = saved?.elasticWork ?? 0;
@@ -1308,7 +1312,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       next.connections,
       (a) => this.endpoint(a),
     );
-    const thermalInputChanged = !sameThermalClaims(this.claims, next);
+    const windChanged =
+      this.claims.wind?.x !== next.wind?.x ||
+      this.claims.wind?.y !== next.wind?.y ||
+      this.claims.wind?.density !== next.wind?.density;
+    const thermalInputChanged =
+      windChanged || !sameThermalClaims(this.claims, next);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
     const physical = hasEntryChanges || jointsChanged || thermalInputChanged;
     // Retain declarative changes (including points awaiting their first
@@ -1365,6 +1374,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
 
     this.claims = next;
+    if (windChanged) this.thermal.wakeParticles();
     let thermalChanged = this.syncTopology();
     const replaced: Elastic[] = [];
     for (const key of retunedFractureKeys) {
@@ -1446,6 +1456,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   get moving() {
+    if (this.thermal.moving) return true;
     for (const entry of this.entries.values()) {
       if (entry.status === "unmeasured") continue;
       if (
@@ -1985,6 +1996,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const beforePowers = sources.length
       ? sources.map((s) => s.readPower())
       : undefined;
+    this.thermal.advanceParticles(elapsed, this.claims.wind);
     const contactTickets = this.solids.step(time, elapsed);
     for (const cost of work) this.driveWork += cost(elapsed);
     if (beforePowers) {
@@ -2004,6 +2016,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const partReplacements = new Map<number, readonly number[]>();
     this.advanceFractures(timeAfterStep, contactTickets, partReplacements);
     this.thermal.convertContacts(contactTickets, partReplacements);
+    this.thermal.collectParticles();
     this.thermal.step(elapsed);
     this.driven((entry, drive) => {
       if (drive.kind === "follow" && entry.matter.kind !== "elastic")
@@ -2570,10 +2583,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     samples: readonly DepositSample[],
     options: DepositConfig,
   ) {
-    if (!this.claims.populations.has(population))
+    const installed = this.claims.populations.get(population);
+    if (!installed)
       throw new MotionError(
         "Deposit requires a population installed in this world",
       );
+    if (
+      !installed.properties.flight &&
+      samples.some(
+        (s) => s.velocity || s.angle !== undefined || s.spin !== undefined,
+      )
+    )
+      throw new MotionError("Launch requires flight properties");
     this.change(now);
     this.thermal.deposit(population, samples, options);
   }
@@ -2722,6 +2743,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         elasticWork,
         driveWork,
         dampingLoss,
+        ...this.thermal.takeParticles(),
         thermal: this.thermal.takeSummary(),
         simulatedSeconds: this.simulated / unitsPerSecond,
         omittedSeconds: this.omitted / unitsPerSecond,

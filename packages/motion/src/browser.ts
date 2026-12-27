@@ -1,7 +1,12 @@
 import type { Camera, MotionError, Stop, View } from "./contract.js";
 import type { Editor } from "./edit.js";
-import type { Setup } from "./rules.js";
-import type { ControlPoint, Impulse } from "./values.js";
+import type { Setup, Population } from "./rules.js";
+import type {
+  ControlPoint,
+  Impulse,
+  DepositSampleInput,
+  DepositOptions,
+} from "./values.js";
 
 // [LAW:types-are-the-program] Only a successfully initialized device can
 // supply the renderer behind this public handle.
@@ -30,6 +35,12 @@ export interface World<K> extends Setup<K>, View<K>, Editor<K> {
   view(root: HTMLElement, scale?: number): Camera<K>;
   /** Local point in [0,1)² of the fitted control, impulse in N s. */
   impulse(key: K, point: ControlPoint, impulse: Impulse): void;
+  /** Stream one batch at the input date without retaining an undo boundary. */
+  emit(
+    into: Population,
+    items: readonly DepositSampleInput[],
+    options?: DepositOptions,
+  ): void;
   /** Run synchronous changes in order at one instant of this world. */
   batch(commands: () => void): void;
   /** Run once before the current layout's next sample. Returns cancellation.

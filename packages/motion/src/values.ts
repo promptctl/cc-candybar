@@ -248,9 +248,38 @@ export const environmentSchema = z.strictObject({
 });
 export type EnvironmentOptions = z.input<typeof environmentSchema>;
 
+export const windSchema = z.strictObject({
+  ...force.shape,
+  density: z._default(magnitude, 1.2),
+});
+export type WindOptions = z.input<typeof windSchema>;
+export interface Wind {
+  readonly x: number;
+  readonly y: number;
+  readonly density: number;
+}
+
+const flight = z.readonly(
+  z.strictObject({
+    radius: magnitude,
+    drag: z._default(solverNumber.check(z.gte(0)), 1),
+    color: z._default(z.int().check(z.gte(0), z.lte(0xffffff)), 0xffffff),
+    friction: z._default(finite.check(z.gte(0)), 0.3).brand<"Friction">(),
+    restitution: z
+      ._default(finite.check(z.gte(0), z.lte(1)), 0)
+      .brand<"Restitution">(),
+    contacts: z._default(z.enum(["all", "scene"]), "scene"),
+    // World-space export box, independent of camera crops.
+    origin: z._default(vector, [0, 0]),
+    extent: z.readonly(z.tuple([magnitude, magnitude])),
+  }),
+);
+export type Flight = z.output<typeof flight>;
+
 export const populationSchema = z.readonly(
   z.strictObject({
-    mass: positive.brand<"Kilograms">(),
+    flight: z.optional(flight),
+    mass: magnitude.brand<"Kilograms">(),
     area: positive.brand<"SquareMetres">(),
   }),
 );
@@ -306,6 +335,9 @@ export type HeatEdit = z.output<typeof heatSchema>;
 export type HeatOptions = z.input<typeof heatSchema>;
 
 const depositItemSchema = z.strictObject({
+  velocity: z.optional(vector),
+  angle: z.optional(solverNumber),
+  spin: z.optional(solverNumber),
   at: vector,
   kelvin: z.optional(kelvin),
 });
