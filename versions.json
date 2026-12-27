@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1316",
+      "ref": "refs/pull/1316/merge",
+      "sha": "ddc90e5b9d5d0870638268e8530e379fee0c7bda",
+      "timestamp": "2026-12-27T07:41:05.186Z",
+      "commits": [
+        {
+          "sha": "ddc90e5b9d5d0870638268e8530e379fee0c7bda",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:38:28-07:00",
+          "message": "Merge 17469d2246cdf8721ea2dc4969432a8a3d931897 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+        },
+        {
+          "sha": "17469d2246cdf8721ea2dc4969432a8a3d931897",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:38:16-07:00",
+          "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1315",
       "ref": "refs/pull/1315/merge",
       "sha": "7d9439855b7f9b4d2988f934e054e8e69cff1651",
