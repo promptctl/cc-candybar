@@ -51,7 +51,7 @@ const data = { jumps: JUMPS, keystones: KEYSTONES, opens: OPENS, states: STATES,
 const fonts = buildSync({
   entryPoints: ["scripts/bar-web/fonts/fonts.css"],
   bundle: true, write: false, loader: { ".woff2": "dataurl" },
-}).outputFiles[0].text;
+}).outputFiles.map(file => file.text).join("");
 const licenses = ["OFL.txt", "NERD-FONTS-LICENSE.txt"].map(name =>
   fs.readFileSync("scripts/bar-web/fonts/" + name, "utf8")).join("\n");
 const page = fs.readFileSync("proto-looks/template.html", "utf8")
