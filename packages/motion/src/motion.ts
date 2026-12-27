@@ -270,6 +270,7 @@ export function motion<K extends string>(
     repaint();
     return {
       presentation: view.presentation,
+      hit: view.hit,
       zoom(value) {
         check();
         view.zoom(value);
@@ -411,6 +412,7 @@ export function motion<K extends string>(
   return {
     ...changes.editor,
     presentation: main.presentation,
+    hit: main.hit,
     view: attach,
     use: behaviors.use,
     select: behaviors.select,

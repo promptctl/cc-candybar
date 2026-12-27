@@ -40,6 +40,8 @@ export function magnification(value: number) {
 // [LAW:decomposition] A view owns the last image this particular user could
 // act on. A failed display cannot withdraw a peer's valid frame.
 export class Viewport<K> {
+  readonly hit = (clientX: number, clientY: number) =>
+    this.surface.hit(clientX, clientY);
   private readonly image = signal<Presentation<K>>({
     state: "pending",
     previous: null,

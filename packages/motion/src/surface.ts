@@ -80,7 +80,9 @@ export class Surface<K> {
     root.appendChild(canvas);
   }
 
-  private position(event: PointerEvent): Vec | null {
+  private position(
+    event: Pick<PointerEvent, "clientX" | "clientY">,
+  ): Vec | null {
     const rect = this.output.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height || this.device.loss) return null;
     return [
@@ -89,17 +91,22 @@ export class Surface<K> {
     ];
   }
 
-  private hit(event: PointerEvent) {
+  hit(clientX: number, clientY: number) {
     const fit = this.accepted;
     if (!fit || fit.kind === "retired") return null;
-    const point = this.position(event);
+    const point = this.position({ clientX, clientY });
     if (!point) return null;
     const [x, y] = point;
     if (x < 0 || x >= 1 || y < 0 || y >= 1) return null;
     // [LAW:one-source-of-truth] The frontmost material occludes everything behind it, including when
     // it is a separator, a retiring support, loose fracture debris or a display-only cell.
-    const hit = this.drawing.hit(x, y);
-    if (!hit) return null;
+    return this.drawing.hit(x, y);
+  }
+
+  private gestureHit(event: PointerEvent) {
+    const hit = this.hit(event.clientX, event.clientY);
+    const fit = this.accepted;
+    if (!hit || !fit || fit.kind === "retired") return null;
     const input = hit.interactive ? fit.inputs.get(hit.key) : undefined;
     const region = input?.actionAt(hit);
     const action: HitAction | undefined =
@@ -116,7 +123,7 @@ export class Surface<K> {
 
   private readonly down = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary || this.gesture) return;
-    const hit = this.hit(event);
+    const hit = this.gestureHit(event);
     if (!hit) return;
     const grip = this.pick(hit.point);
     const { action } = hit;
@@ -175,7 +182,7 @@ export class Surface<K> {
     this.cancelPress();
     if (g.kind === "drag" || !g.action) return;
     if (g.kind === "press" && this.moved(g.start, event)) return;
-    const hit = this.hit(event);
+    const hit = this.gestureHit(event);
     if (
       hit?.activate &&
       hit.action?.pieceId === g.action.pieceId &&
