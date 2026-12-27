@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e",
-      "timestamp": "2026-12-27T07:50:09.294Z",
-      "commits": [
-        {
-          "sha": "f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:48:23-07:00",
-          "message": "fix(motion): release grouped tips and decouple debris lifetime from transitions (#1315)\n\n* fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n\n* fix(motion): account for new releases at the instant they occur\n\nA sleeping load may never take another step. Collect it on release and resolve any further pressure or clearance at the same date. A missing support cut affects the break count independently of the right tip.\n\nExpose fracture on each current member, so the playground can admit and strike fresh spans over earlier chips.\n\n* test(motion): avoid shadowing the debris rule in the grip release case"
-        }
-      ]
-    },
-    {
       "version": "pr-1316",
       "ref": "refs/pull/1316/merge",
-      "sha": "ed41c12038fc00bca680c4c4cfc1531f58a96a86",
-      "timestamp": "2026-12-27T07:47:53.158Z",
+      "sha": "82a910a5328e32ed1c414fbe3a354c4016c21970",
+      "timestamp": "2026-12-27T07:54:34.759Z",
       "commits": [
         {
-          "sha": "ed41c12038fc00bca680c4c4cfc1531f58a96a86",
+          "sha": "82a910a5328e32ed1c414fbe3a354c4016c21970",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:44:59-07:00",
-          "message": "Merge 7f50fb8d18c832a8fc4a569012e73d68c4272ad7 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+          "timestamp": "2026-12-27T07:52:31Z",
+          "message": "Merge de0190fe77d3b8759e13e3105557b1d4ed34b9f5 into f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e\n"
+        },
+        {
+          "sha": "de0190fe77d3b8759e13e3105557b1d4ed34b9f5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:52:12-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/panel-content\n\n# Conflicts:\n#\tpackages/motion/src/dynamics.ts\n"
         },
         {
           "sha": "7f50fb8d18c832a8fc4a569012e73d68c4272ad7",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T00:38:16-07:00",
           "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e",
+      "timestamp": "2026-12-27T07:50:09.294Z",
+      "commits": [
+        {
+          "sha": "f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:48:23-07:00",
+          "message": "fix(motion): release grouped tips and decouple debris lifetime from transitions (#1315)\n\n* fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n\n* fix(motion): account for new releases at the instant they occur\n\nA sleeping load may never take another step. Collect it on release and resolve any further pressure or clearance at the same date. A missing support cut affects the break count independently of the right tip.\n\nExpose fracture on each current member, so the playground can admit and strike fresh spans over earlier chips.\n\n* test(motion): avoid shadowing the debris rule in the grip release case"
         }
       ]
     },
