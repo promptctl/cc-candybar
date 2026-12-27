@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1315",
+      "ref": "refs/pull/1315/merge",
+      "sha": "58fb96825e2225210b8b27194a50ee3d321f67e8",
+      "timestamp": "2026-12-27T07:44:41.489Z",
+      "commits": [
+        {
+          "sha": "58fb96825e2225210b8b27194a50ee3d321f67e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:42:34Z",
+          "message": "Merge 484fcdea45dff03df741396581938cefa05e6c95 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+        },
+        {
+          "sha": "484fcdea45dff03df741396581938cefa05e6c95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:42:23-07:00",
+          "message": "fix(motion): account for new releases at the instant they occur\n\nA sleeping load may never take another step. Collect it on release and resolve any further pressure or clearance at the same date. A missing support cut affects the break count independently of the right tip.\n\nExpose fracture on each current member, so the playground can admit and strike fresh spans over earlier chips.\n"
+        },
+        {
+          "sha": "0e3a65df832327be9b5ccb5ab01f2302e9186c73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:30:07-07:00",
+          "message": "fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1316",
       "ref": "refs/pull/1316/merge",
       "sha": "ddc90e5b9d5d0870638268e8530e379fee0c7bda",
@@ -20,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T00:38:16-07:00",
           "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1315",
-      "ref": "refs/pull/1315/merge",
-      "sha": "7d9439855b7f9b4d2988f934e054e8e69cff1651",
-      "timestamp": "2026-12-27T07:32:36.625Z",
-      "commits": [
-        {
-          "sha": "7d9439855b7f9b4d2988f934e054e8e69cff1651",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:30:35-07:00",
-          "message": "Merge 0e3a65df832327be9b5ccb5ab01f2302e9186c73 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
-        },
-        {
-          "sha": "0e3a65df832327be9b5ccb5ab01f2302e9186c73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:30:07-07:00",
-          "message": "fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n"
         }
       ]
     },
