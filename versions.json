@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1316",
+      "ref": "refs/pull/1316/merge",
+      "sha": "ed41c12038fc00bca680c4c4cfc1531f58a96a86",
+      "timestamp": "2026-12-27T07:47:53.158Z",
+      "commits": [
+        {
+          "sha": "ed41c12038fc00bca680c4c4cfc1531f58a96a86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:44:59-07:00",
+          "message": "Merge 7f50fb8d18c832a8fc4a569012e73d68c4272ad7 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
+        },
+        {
+          "sha": "7f50fb8d18c832a8fc4a569012e73d68c4272ad7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:44:49-07:00",
+          "message": "fix(webkit): retain running transitions across revisions and scope previews to bar controls\n"
+        },
+        {
+          "sha": "17469d2246cdf8721ea2dc4969432a8a3d931897",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:38:16-07:00",
+          "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1315",
       "ref": "refs/pull/1315/merge",
       "sha": "33542cef9a58d7af4e21dc4b4a8da95ac43006df",
@@ -34,28 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T00:30:07-07:00",
           "message": "fix(motion): release grouped tips and give debris its own lifetime\n\nRead the original edge from the supports still holding it. Allow a blocked row to sleep, and keep its loose matter in the world until it crosses the physical outlet. Record each exit with its momentum, energy and heat, even after an unsuccessful strike.\n\ncandybar-physical-motion-hmcb.6ke\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1316",
-      "ref": "refs/pull/1316/merge",
-      "sha": "ddc90e5b9d5d0870638268e8530e379fee0c7bda",
-      "timestamp": "2026-12-27T07:41:05.186Z",
-      "commits": [
-        {
-          "sha": "ddc90e5b9d5d0870638268e8530e379fee0c7bda",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:38:28-07:00",
-          "message": "Merge 17469d2246cdf8721ea2dc4969432a8a3d931897 into 94c50b45365caf169a076bbe7660da18ebf28156\n"
-        },
-        {
-          "sha": "17469d2246cdf8721ea2dc4969432a8a3d931897",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:38:16-07:00",
-          "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
         }
       ]
     },
