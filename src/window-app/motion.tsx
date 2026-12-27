@@ -351,7 +351,10 @@ function mount(
   };
 }
 
-interface MotionSource { surface: "page"; lifetime?: AbortSignal }
+interface MotionSource {
+  surface: "page";
+  lifetime?: AbortSignal;
+}
 export function MotionLayer(
   props: MotionSource & { runs: readonly PanelRun[]; clock?: AnimationClock },
 ) {

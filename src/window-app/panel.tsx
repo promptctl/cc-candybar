@@ -80,12 +80,14 @@ function standalone(bar: HTMLElement) {
     const hit = panel?.hit(event.clientX, event.clientY);
     if (!hit?.activate) return;
     event.preventDefault();
-    hit.activate({
-      button: event.button,
-      ctrl: event.ctrlKey,
-      shift: event.shiftKey,
-      alt: event.altKey,
-    }).catch(error=>console.warn(String(error)));
+    hit
+      .activate({
+        button: event.button,
+        ctrl: event.ctrlKey,
+        shift: event.shiftKey,
+        alt: event.altKey,
+      })
+      .catch((error) => console.warn(String(error)));
   });
   window.addEventListener(
     "pagehide",
