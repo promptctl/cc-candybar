@@ -11,6 +11,7 @@ import {
 } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
 import {
+  air,
   free,
   gather,
   grab,
@@ -490,5 +491,22 @@ it("does not split a tick when live text reselects stock", () => {
   reading.set("second");
   expect(w.sample(25)).toEqual(
     uninterrupted.sample(25, "explicit").observation,
+  );
+});
+
+it("accounts for a moving badge displacing shared air separately from capture", () => {
+  const w = rig<"badge">();
+  w.rules.use(
+    air({ columns: 24, rows: 12, spacing: 0.02 }),
+    solid("badge", surface),
+    supplied,
+  );
+  w.fit({ badge });
+  const before = energy(w.sample(0).pieces[0]!);
+  const flying = w.sample(50);
+  expect(flying.air!.solidWork).toBeLessThan(0);
+  expect(flying.captureWork + flying.air!.solidWork).toBeCloseTo(
+    energy(flying.pieces[0]!) - before,
+    7,
   );
 });

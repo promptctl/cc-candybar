@@ -81,6 +81,7 @@ function installConsumer(site: string) {
     ["tow", "Cut a moving tow"],
     ["beam", "Bend a loaded strip"],
     ["heat", "Cool a heated control"],
+    ["air", "Launch particles in a current"],
     ["rupture", "Break an overloaded support"],
     ["assembly", "Gather material on a live control"],
   ] as const) {
@@ -192,6 +193,7 @@ function installConsumer(site: string) {
     export { tow } from "./tow";
     export { suspendLoad } from "./beam";
     export { heatRow } from "./heat";
+    export { nozzle } from "./air";
     export { ruptureSupport } from "./rupture";
     export { badge } from "./assembly";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }

@@ -57,7 +57,10 @@ export function contactStress<K>(
 
 // [LAW:types-are-the-program] Discriminate rigid vs deformable contact sites
 // while sharing one pre-step ContactPose witness boundary.
-export type ContactSite<K> = Pick<ContactEndpoint<K>, "key" | "interval"> & {
+export type ContactSite<K> = Pick<
+  ContactEndpoint<K | null>,
+  "key" | "interval"
+> & {
   readonly partId: number;
   readonly collider: Collider;
   readonly body: RigidBody;
@@ -232,7 +235,7 @@ export class ContactPose {
       vx = (m.velocity.x + m.end.vx) / 2 - spin * (y - m.centre.y);
       vy = (m.velocity.y + m.end.vy) / 2 + spin * (x - m.centre.x);
     }
-    const endpoint: ContactEndpoint<K> = {
+    const endpoint: ContactEndpoint<K | null> = {
       key,
       interval: [...interval],
       work: jx * vx + jy * vy,
@@ -358,18 +361,21 @@ export class Contacts<K> {
       // Rapier can reuse a manifold's original distance across solves. The
       // local witnesses move with the material. Measure their gap at start.
       const separation = (q.x - p.x) * nx + (q.y - p.y) * ny - skinA - skinB;
-      this.pending.push({
-        point,
-        separation,
-        duration,
-        normalImpulse,
-        tangentImpulse,
-        a: p.endpoint,
-        b: q.endpoint,
-        time,
-        normal: [nx, ny],
-        slip: nx * (q.vy - p.vy) - ny * (q.vx - p.vx),
-      });
+      // Only controls have public layout keys. Anonymous grains still
+      // participate in the same impact and dissipation calculation.
+      if (p.endpoint.key !== null && q.endpoint.key !== null)
+        this.pending.push({
+          point,
+          separation,
+          duration,
+          normalImpulse,
+          tangentImpulse,
+          a: { ...p.endpoint, key: p.endpoint.key },
+          b: { ...q.endpoint, key: q.endpoint.key },
+          time,
+          normal: [nx, ny],
+          slip: nx * (q.vy - p.vy) - ny * (q.vx - p.vx),
+        });
       const loss = -(p.endpoint.work + q.endpoint.work);
       a.start.work += p.endpoint.work;
       b.start.work += q.endpoint.work;

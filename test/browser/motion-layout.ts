@@ -3014,7 +3014,105 @@ async function assembly(device: Device) {
   bar.remove();
 }
 
+export function airborne(device: Device) {
+  {
+    const root = host(),
+      other = host(900, 180);
+    const { world, clock, draw } = row(device, root);
+    const flight = {
+      radius: 0.002,
+      extent: [0.6, 0.12] as const,
+      color: 0x00ff00,
+    };
+    const jets = [72, 360].map((n) =>
+      api.population({ mass: n * 1e-8, area: 0.00001, flight }),
+    );
+    world.use(...jets, api.wind({ x: 0.5, y: 0 }));
+    draw([job("build", "launch")]);
+    const zoom = world.view(other, 1.5);
+    for (const [i, n] of [72, 360].entries())
+      world.emit(
+        jets[i]!,
+        Array.from({ length: n }, (_, j) => ({
+          at: [
+            0.15 + (j % 60) * 0.006,
+            0.05 + Math.floor(j / 60) * 0.006,
+          ] as const,
+        })),
+      );
+    clock.turn(9);
+    check(
+      frame(world)
+        .particles.map((b) => b.angles.length)
+        .join() === "72,360" &&
+        frame(world).particles === frame(zoom).particles,
+      "Launch counts or shared history changed",
+    );
+    check(
+      pixel(root, 150, 50)[1]! > 180 && pixel(other, 225, 75)[1]! > 180,
+      "Particle ink missing in scaled view",
+    );
+    world.use(
+      api.air({ columns: 30, rows: 6, spacing: 0.02 }),
+      api.fan({ at: [0.15, 0.05], x: 0.012, y: 0 }),
+    );
+    clock.turn(20);
+    const flow = frame(world).air!;
+    check(
+      flow === frame(zoom).air && flow.steps > 0 && flow.particleX > 0,
+      "Cameras must share coupled particle flow",
+    );
+    zoom.zoom(1);
+    check(frame(zoom).air === flow, "Zoom advanced the field");
+    world.dispose();
+    root.remove();
+    other.remove();
+  }
+  {
+    const root = host(480, 240);
+    const { world, clock, draw } = row(device, root);
+    const flight = { radius: 0.002, extent: [0.48, 0.24] as const };
+    const source = api.population({
+      mass: 0.00001,
+      area: 0.001,
+      flight: { ...flight, color: 0xff0000 },
+    });
+    const tracer = api.population({
+      mass: 1e-7,
+      area: 0.0001,
+      flight: { ...flight, color: 0x00ff00 },
+    });
+    world.use(
+      source,
+      tracer,
+      api.air({ columns: 24, rows: 12, spacing: 0.02 }),
+    );
+    draw([job("build", "jet")]);
+    for (const [p, x, v] of [
+      [source, 0.12, 2],
+      [tracer, 0.2, 0],
+    ] as const)
+      world.emit(
+        p,
+        Array.from({ length: 36 }, (_, i) => ({
+          at: [x, 0.06 + 0.002 * i] as const,
+          velocity: [v, 0] as const,
+        })),
+      );
+    for (let i = 0; i < 12; i++) clock.turn(1000 / 120);
+    const positions = frame(world).particles[1]!.positions;
+    const x = positions[0]! * 1000,
+      y = positions[1]! * 1000;
+    check(
+      x > 201 && pixel(root, x, y)[1]! > 180,
+      "The second swarm did not visibly deflect",
+    );
+    world.dispose();
+    root.remove();
+  }
+}
 export async function layouts(device: Device) {
+  airborne(device);
   await assembly(device);
   solidVane(device);
   await cutEdge(device);

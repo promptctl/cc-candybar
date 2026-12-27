@@ -116,15 +116,20 @@ export function deposit(
   items: readonly DepositSampleInput[],
   options: DepositOptions = {},
 ): Operation<never> {
+  return { [operation]: emission(into, items, options) };
+}
+export function emission(
+  into: Population,
+  items: readonly DepositSampleInput[],
+  options: DepositOptions = {},
+) {
   if (!isPopulation(into))
     throw new MotionError("Deposit requires a population rule handle");
   return {
-    [operation]: {
-      kind: "deposit",
-      population: into,
-      samples: admit(depositSamplesSchema, items, "Deposit.samples"),
-      options: admit(depositOptionsSchema, options, "Deposit"),
-    },
+    kind: "deposit" as const,
+    population: into,
+    samples: admit(depositSamplesSchema, items, "Deposit.samples"),
+    options: admit(depositOptionsSchema, options, "Deposit"),
   };
 }
 

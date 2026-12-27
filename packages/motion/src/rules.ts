@@ -13,6 +13,16 @@ import {
   admit,
   defaultAmbientKelvin,
   environmentSchema,
+  airSchema,
+  fanSchema,
+  type AirOptions,
+  type FanOptions,
+  type Atmosphere,
+  type Fan,
+  type AirSettings,
+  windSchema,
+  type Wind,
+  type WindOptions,
   force,
   gathering,
   pin,
@@ -161,6 +171,9 @@ type Choice<K> =
   | { kind: "kick"; key: K; source: Stream<Impulse> }
   | { kind: "initial"; key: K; offset: Vec }
   | { kind: "connection"; connection: Connection<K> }
+  | { kind: "air"; grid: AirSettings }
+  | { kind: "fan"; force: Fan }
+  | { kind: "wind"; velocity: Wind }
   | { kind: "environment"; kelvin: number }
   | { kind: "population"; handle: Population; properties: PopulationProperties }
   | { kind: "thermal"; key: K; settings: ThermalSettings }
@@ -440,6 +453,29 @@ export function environment(settings: EnvironmentOptions): Rule<never> {
   }));
 }
 
+/** One open, isothermal field in metres, shared by every camera. */
+export function air(options: AirOptions): Rule<never> {
+  const grid = admit(airSchema, options, "air");
+  return rule([], () => ({ kind: "air", grid }));
+}
+/** Thrust on the gas in newtons at a world point in metres. */
+export function fan(options: FanOptions): Rule<never> {
+  const { at, x, y } = admit(fanSchema, options, "fan");
+  return rule([], (read) => ({
+    kind: "fan",
+    force: { at, x: read(x, "fan.x"), y: read(y, "fan.y") },
+  }));
+}
+
+/** Prescribed gas velocity (m/s) and density (kg/m³). */
+export function wind(settings: WindOptions): Rule<never> {
+  const { x, y, density } = admit(windSchema, settings, "wind");
+  return rule([], (read) => ({
+    kind: "wind",
+    velocity: { x: read(x, "wind.x"), y: read(y, "wind.y"), density },
+  }));
+}
+
 /** Declare a batched population of small material samples with per-sample mass and area. */
 export function population(settings: PopulationOptions): Population {
   const properties = admit(populationSchema, settings, "population");
@@ -529,6 +565,8 @@ export interface Claims<K> {
   readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
   readonly connections: Connections<K>;
+  readonly air?: Atmosphere | undefined;
+  readonly wind?: Wind | undefined;
   readonly ambient: number;
   readonly thermals: ReadonlyMap<K, ThermalSettings>;
   readonly populations: ReadonlyMap<Population, ClaimedPopulation>;
@@ -558,6 +596,9 @@ export function resolve<K>(
   const materials = new Map<K, MaterialProperties>();
   const connections = new Map<Owner, Map<string, Connection<K>>>();
   const kicks: Kicks<K> = new Map();
+  let grid: AirSettings | undefined;
+  const fans: Fan[] = [];
+  let gas: Wind | undefined;
   let ambient: number | undefined;
   const thermals = new Map<K, ThermalSettings>();
   const rawPopulations = new Map<Population, PopulationProperties>();
@@ -640,6 +681,17 @@ export function resolve<K>(
             );
           materials.set(choice.key, choice.settings);
           break;
+        case "air":
+          if (grid) throw new RuleConflict("air", "Duplicate air field");
+          grid = choice.grid;
+          break;
+        case "fan":
+          fans.push(choice.force);
+          break;
+        case "wind":
+          if (gas) throw new RuleConflict("wind", "Duplicate wind");
+          gas = choice.velocity;
+          break;
         case "environment":
           if (ambient !== undefined)
             throw new RuleConflict("environment", "Duplicate environment");
@@ -669,6 +721,8 @@ export function resolve<K>(
       }
     }
   }
+  if (fans.length && !grid)
+    throw new RuleConflict("fan", "Fan requires an air field");
   for (const pop of rawPopulationThermals.keys()) {
     if (!rawPopulations.has(pop))
       throw new RuleConflict(
@@ -716,6 +770,8 @@ export function resolve<K>(
     grabs,
     materials,
     connections,
+    air: grid ? { grid, fans } : undefined,
+    wind: gas,
     ambient: ambient ?? defaultAmbientKelvin,
     thermals,
     populations,

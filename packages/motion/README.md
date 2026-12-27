@@ -384,6 +384,45 @@ export function pulse(world: World<"heater" | "plate">, sparks: Population) {
 
 Read `frame.thermal.bodies` and `samples(frame, sparks)` on completed observations. Impacts, elastic particle drag, damped joints and `transfer` mixing can still heat the affected material through mechanical energy loss. Cooling continues after rigid bodies sleep and stops scheduling frames at equilibrium. `frame.thermal.transfers` records discrete energy changes by target and source. For net energy added since the last frame, sum those signed joules and add `environmentJoules - emittedJoules`.
 
+## Launch particles in a current
+
+A signal supplies fan thrust in newtons. Each nozzle call adds a batch at the current world time. Stop calling it to close the nozzle. The existing grains keep flying. Remove the fan and the field carries the remaining wake.
+
+```ts
+import { air, fan, population, signal, thermal, type World } from "@promptctl/motion";
+
+export function nozzle(world: World<string>) {
+  const thrust = signal(0.004);
+  const grains = population({
+    mass: 1e-6, area: 0.0001,
+    flight: { radius: 0.002, color: 0xff9060, extent: [0.48, 0.24] },
+  });
+  const remove = world.use(
+    air({ columns: 24, rows: 12, spacing: 0.02 }),
+    grains, thermal(grains, { specificHeat: 400, convection: 12 }),
+  );
+  const stopFan = world.use(fan({ at: [0.11, 0.09], x: thrust, y: 0 }));
+  return {
+    thrust, stopFan,
+    launch(x: number) {
+      world.emit(grains, Array.from({ length: 36 }, (_, i) => ({
+        at: [x, 0.06 + i * 0.002] as const,
+        velocity: [0.2, 0] as const, angle: 0, spin: 3, kelvin: 400,
+      })));
+    },
+    dispose() { stopFan(); remove(); },
+  };
+}
+```
+
+World coordinates are metres right and down from the fit origin. One metre spans 1,000 CSS pixels at unit zoom. Velocity is in m/s, angle in radians and spin in rad/s. The disk radius controls ink and Rapier contact. Mass in kg, area in m² and the dimensionless drag coefficient determine the response to relative flow. Flight defaults to scene contacts. Set `contacts: "all"` for mutual collisions. A centre leaving the box from `origin` (default zero) to `origin + extent` exports its material. Camera crops leave its trajectory intact. Omit `flight` for stationary thermal samples. Use `world.commit(deposit(...))` for a reversible launch.
+
+Use `wind({ x, y })` to prescribe velocity instead of installing the field and fans. Outside a field this velocity also supplies the ambient gas, which defaults to still air. Removing the field and its fans isolates populations aerodynamically while preserving their gravity and contacts.
+
+The open field covers columns × rows from the world origin. Choose spacing small enough to resolve the obstacles and passages. A rigid `solid` intercepts links between cell centres. A feature missing every link has no resolved surface. Depth defaults to 0.16 m, density to 1.2 kg/m³ and isothermal pressure wave speed to 2.5 m/s, the compressible gas used in the Crosswind study. Each camera reads the same completed field through `frame.air?.at([x, y])`.
+
+`frame.particles` holds surviving batches in installation order with packed position and velocity pairs. Each thermal batch shares its particle batch ID. `frame.gas` reports prescribed reactions, drag dissipation and particle exports. `frame.air` reports current gas mass, momentum and moment about the origin. Since the previous sample, fan and support impulses enter the gas, particle and mobile solid impulses leave it, and exports cross open edges. Work is in joules. Sampling drains these interval totals once for all cameras.
+
 ## Break an overloaded support
 
 Add `fracture: { strength, toughness }` alongside `elastic` on `material` so local stress and available internal work decide whether a loaded support flexes intact or ruptures outward from an impact into irregular hot fragments.
