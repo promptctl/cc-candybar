@@ -1,5 +1,5 @@
 import type { Device } from "../../packages/motion/src/index";
-import { frame, host, pixel } from "./motion-layout";
+import { frame, host, pixel, settle } from "./motion-layout";
 import { handClock, until } from "./runner";
 
 declare const caller: {
@@ -168,6 +168,32 @@ function shadows(device: Device) {
     Math.abs(red(220) - dark) < 3,
     "The shadow camera clipped a vane 1 mm below the lamp",
   );
+  dispose();
+}
+
+function arrivingSupport(device: Device) {
+  const { root, clock, world, button, draw, dispose } = stage(device);
+  button("mount", 120, 32, 40, 16);
+  button("plate", 120, 120, 80, 16);
+  world.use(
+    caller.api.solid("mount", { friction: 0.25, restitution: 0.1 }),
+    caller.api.gather("mount", {
+      supply: { from: "stock", offset: [0, 0.056] },
+    }),
+    lamp(
+      { key: "mount", at: point(0.5, 0.5) },
+      { height: 0.12, candela: 0.32 },
+    ),
+  );
+  const incoming = draw();
+  const receiver = () => pixel(root, 120, 120)[0]!;
+  check(
+    incoming.pieces.some((p) => p.key === "mount" && p.status === "detached") &&
+      receiver() === 80,
+    "A loose piece carried a lamp before reaching its support",
+  );
+  settle(clock, "lamp assembly");
+  check(receiver() > 110, "Seating the support did not turn on its lamp");
   dispose();
 }
 
@@ -422,6 +448,7 @@ async function debris(device: Device, releaseLargeFirst: boolean) {
 
 export async function illumination(device: Device) {
   shadows(device);
+  arrivingSupport(device);
   raisedLamp(device);
   incandescence(device);
   await debris(device, true);

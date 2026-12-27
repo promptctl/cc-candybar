@@ -312,6 +312,8 @@ export interface Observation<K> {
   readonly fractures: ReadonlyArray<Fracture<K>>;
   /** Signed work in joules by force drives since the previous sample. */
   readonly driveWork: number;
+  /** Signed work in joules by gathering, including alignment, damping and support against gravity. */
+  readonly captureWork: number;
   readonly deformations: ReadonlyArray<Deformation<K>>;
   /** Signed change in elastic energy from changing the modulus, in joules. */
   readonly elasticWork: number;

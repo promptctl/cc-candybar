@@ -137,8 +137,8 @@ function canCool(settings: ThermalSettings) {
   return settings.convection > 0 || settings.emissivity > 0;
 }
 
-// [LAW:types-are-the-program] Only detached shards carry frozenSettings; live
-// and retiring control portions read their current rule from claims.thermals.
+// [LAW:types-are-the-program] Only unclaimed debris carries frozenSettings.
+// An approaching piece is detached for input but already has a live owner.
 export type PortionThermalDescriptor<K> = {
   readonly partId: number;
   readonly key: K;
@@ -146,7 +146,7 @@ export type PortionThermalDescriptor<K> = {
   readonly mass: number;
   readonly area: number;
 } & (
-  | { readonly status: "fitted" | "clipped" | "retiring" }
+  | { readonly status: Piece<K>["status"] }
   | {
       readonly status: "detached";
       readonly frozenSettings: ThermalSettings | undefined;
@@ -399,7 +399,7 @@ export class Thermal<K> {
     portions: ReadonlyArray<PortionThermalDescriptor<K>>,
   ): { readonly key: string; readonly message: string } | undefined {
     for (const p of portions) {
-      if (p.status === "detached") continue;
+      if ("frozenSettings" in p) continue;
       const next = claims.thermals.get(p.key);
       const existing = this.bodyByPart.get(p.partId);
       if (
@@ -513,7 +513,7 @@ export class Thermal<K> {
       // [LAW:composability] Severed detached debris carries its own frozen
       // thermal properties independent of subsequent unmounts or remounts of key.
       const settings =
-        p.status === "detached" ? p.frozenSettings : claims.thermals.get(p.key);
+        "frozenSettings" in p ? p.frozenSettings : claims.thermals.get(p.key);
       if (!settings) continue;
 
       let node = this.bodyByPart.get(p.partId);

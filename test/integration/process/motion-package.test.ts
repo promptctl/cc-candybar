@@ -84,6 +84,7 @@ function installConsumer(site: string) {
     ["light", "Light neighboring controls"],
     ["air", "Launch particles in a current"],
     ["rupture", "Break an overloaded support"],
+    ["assembly", "Gather material on a live control"],
   ] as const) {
     const source = example
       .split("## " + heading + "\n")[1]!
@@ -196,6 +197,7 @@ function installConsumer(site: string) {
     export { lightRow } from "./light";
     export { nozzle } from "./air";
     export { ruptureSupport } from "./rupture";
+    export { badge } from "./assembly";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";

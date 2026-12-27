@@ -273,6 +273,8 @@ class Layer<K> {
     const m = this.mesh.instanceMatrix.array;
     hitPoint.set(lamp.at[0], lamp.at[1], 0);
     for (let i = this.mesh.count - 1; i >= 0; --i) {
+      // Incoming material shares the fitted layer before it seats.
+      if (!this.interactives[i]) continue;
       const [a, b, c] = this.faces[i]!;
       // Undo the draw winding. The sheet decides edge ownership before
       // Three interpolates the selected face, just as it does for picking.

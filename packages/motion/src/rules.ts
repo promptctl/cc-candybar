@@ -28,6 +28,7 @@ import {
   type WindOptions,
   force,
   lampSchema,
+  gathering,
   pin,
   placement,
   populationSchema,
@@ -44,6 +45,8 @@ import {
   type ContactSurface,
   type ControlPoint,
   type EnvironmentOptions,
+  type GatherOptions,
+  type MaterialSupply,
   type Impulse,
   type LampOptions,
   type MaterialInput,
@@ -166,6 +169,7 @@ export function isPopulation(value: unknown): value is Population {
 type Choice<K> =
   | { kind: "lamp"; key: K; lamp: Lamp }
   | { kind: "elevation"; key: K; metres: number }
+  | { kind: "gather"; key: K; supply: MaterialSupply }
   | { kind: "material"; key: K; settings: MaterialProperties }
   | { kind: "solid"; key: K; settings: ContactSurface }
   | { kind: "observeTouches" }
@@ -362,6 +366,15 @@ export function elevation<K extends string>(
 /** Admit the body under gravity without a layout spring. */
 export function free<K extends string>(key: K): Rule<K> {
   return rule([key], () => ({ kind: "free", key }));
+}
+
+/** Draw this fit's loose pieces back, or supply its cuts at first admission. */
+export function gather<K extends string>(
+  key: K,
+  options: GatherOptions,
+): Rule<K> {
+  const { supply } = admit(gathering, options, `${key}.gather`);
+  return rule([key], () => ({ kind: "gather", key, supply }));
 }
 
 const defaultSpeed = speed.parse(1);
@@ -588,6 +601,7 @@ export interface ClaimedPopulation {
 export interface Claims<K> {
   readonly lamps: ReadonlyMap<K, readonly Lamp[]>;
   readonly elevations: ReadonlyMap<K, number>;
+  readonly gatherings: ReadonlyMap<K, MaterialSupply>;
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
   readonly solids: ReadonlyMap<K, ContactSurface>;
@@ -643,6 +657,7 @@ export function resolve<K>(
   const offsets = new Map<K, Vec>();
   const lamps = new Map<K, Lamp[]>();
   const elevations = new Map<K, number>();
+  const gatherings = new Map<K, MaterialSupply>();
   const drives = new Map<K, Drive>();
   const solids = new Map<K, ContactSurface>();
   let observeTouches = false;
@@ -675,6 +690,14 @@ export function resolve<K>(
               `Duplicate elevation on ${choice.key}`,
             );
           elevations.set(choice.key, choice.metres);
+          break;
+        case "gather":
+          if (gatherings.has(choice.key))
+            throw new RuleConflict(
+              String(choice.key),
+              `Duplicate gather on ${choice.key}`,
+            );
+          gatherings.set(choice.key, choice.supply);
           break;
         case "initial":
           if (offsets.has(choice.key))
@@ -801,9 +824,30 @@ export function resolve<K>(
     const claimed = drives.get(key);
     if (settings.elastic && claimed) elasticDrive(key, claimed);
   }
+  for (const [key, supply] of gatherings) {
+    if (!solids.has(key))
+      throw new RuleConflict(
+        String(key),
+        `Gather requires a solid surface on ${key}`,
+      );
+    // [LAW:parse-dont-validate] Stock supplies rigid pieces and owns their
+    // initial placement and drive. Recovery can coexist with driven remnants.
+    if (supply === "recover") continue;
+    if (materials.get(key)?.elastic)
+      throw new RuleConflict(
+        String(key),
+        `Gather supplies rigid material on ${key}`,
+      );
+    if (offsets.has(key) || drives.has(key))
+      throw new RuleConflict(
+        String(key),
+        `Gather supplies its own offset and drive on ${key}`,
+      );
+  }
   return {
     lamps,
     elevations,
+    gatherings,
     offsets,
     drives,
     solids,

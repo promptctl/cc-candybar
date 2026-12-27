@@ -33,16 +33,20 @@ import type { ContactSurface } from "./values.js";
 // Rapier stores group membership in the upper half and the accepted groups
 // in the lower half. Scene-only debris belongs to group 1 and excludes it.
 const debrisGroups = 0x0001fffe;
-export type ExposedSurface = ContactSurface & { readonly detached?: true };
+type FragmentRole = "loose" | { readonly backing: number };
+export type ExposedSurface = ContactSurface & {
+  readonly fragment?: FragmentRole;
+};
 
 export function detachedSurface(
   surface?: ContactSurface,
 ): ExposedSurface | undefined {
-  return surface && { ...surface, detached: true };
+  return surface && { ...surface, fragment: "loose" };
 }
 
 export interface SavedSolid {
   readonly retuned: boolean;
+  readonly fragment?: FragmentRole;
 }
 
 export interface Solid {
@@ -69,7 +73,10 @@ export type SolidTarget =
   | { readonly kind: "soft"; readonly soft: SoftBody };
 
 type Site<K> = ContactSite<K> &
-  SolidTarget & { readonly surface: MovingSurface };
+  SolidTarget & {
+    readonly surface: MovingSurface;
+    fragment: FragmentRole | undefined;
+  };
 type RigidSite<K> = Extract<Site<K>, { readonly kind: "rigid" }>;
 
 // [LAW:one-source-of-truth] Use the same non-overlapping faces as the
@@ -407,6 +414,7 @@ export class Solids<K> {
     const collider =
       target.kind === "soft" ? target.soft.meshCollider(0)! : target.collider;
     const base = {
+      fragment: properties.fragment,
       start: new ContactPose(),
       partId,
       key,
@@ -436,9 +444,10 @@ export class Solids<K> {
     // [LAW:single-enforcer] Both live updates and re-enabling before a step
     // must mark active rigid pairs in `retuned` so cached manifolds refresh.
     const applySurface = (next: ExposedSurface) => {
+      site.fragment = next.fragment;
       const reducedGrip = Math.fround(next.friction) < collider.friction();
       collider.setCollisionGroups(
-        next.detached && next.fragmentContacts === "scene"
+        next.fragment && next.fragmentContacts === "scene"
           ? debrisGroups
           : 0xffffffff,
       );
@@ -465,6 +474,7 @@ export class Solids<K> {
     bumpGeometry();
     return {
       capture: () => ({
+        fragment: site.fragment,
         retuned: site.kind === "rigid" && retuned.has(site),
       }),
       wakeNeighbors,
@@ -496,6 +506,63 @@ export class Solids<K> {
 
   private invalidatePose() {
     this.observed = undefined;
+  }
+
+  contactWork(collider: Collider) {
+    return this.sites.get(collider.handle)?.start.work ?? 0;
+  }
+
+  // [LAW:single-enforcer] Loose matter can collide but reserves no layout
+  // space. Query the intended footprint, including against other seats
+  // accepted in this same solve, in stable admission order.
+  clearSeats<T extends { collider: Collider; backing: Collider }>(
+    candidates: T[],
+  ): T[] {
+    // A lock can have a residual rotation even at rest. Reserve the exact
+    // backing: a pair of coincident cuboids can report zero depth otherwise.
+    const sites: Array<Site<K>> = [];
+    for (const site of this.sites.values()) {
+      if (site.fragment === "loose") continue;
+      sites.push(
+        site.fragment
+          ? {
+              ...site,
+              collider: this.solver.getCollider(site.fragment.backing),
+            }
+          : site,
+      );
+    }
+    const occupied = sites.length;
+    for (const { collider, backing } of candidates) {
+      const piece = this.sites.get(collider.handle)!;
+      sites.push({
+        ...piece,
+        kind: "rigid",
+        fragment: { backing: backing.handle },
+        collider: backing,
+        skin: 0,
+      });
+    }
+    return this.query(sites, (index, touch) => {
+      const accepted = new Set<number>();
+      return candidates.filter((_, i) => {
+        const seat = sites[occupied + i]!;
+        const hits = index.intersectionsWithAabbs(bounds([seat]));
+        for (let n = 0; n < hits.length; n += 2) {
+          const j = hits[n]!;
+          if (j >= occupied && !accepted.has(j)) continue;
+          const other = sites[j]!;
+          // [LAW:one-source-of-truth] Seats of one support partition its
+          // sheet by construction. Native compound contacts can report
+          // penetration along shared internal edges of those exact cuts.
+          if (other.fragment && other.key === seat.key) continue;
+          const gap = touch(seat, other)?.separation;
+          if (gap !== undefined && gap < -touchResolution) return false;
+        }
+        accepted.add(occupied + i);
+        return true;
+      });
+    });
   }
 
   dispose() {
