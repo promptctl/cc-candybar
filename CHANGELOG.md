@@ -1,3 +1,9 @@
+## [1.350.0](https://github.com/promptctl/cc-candybar/compare/v1.349.0...v1.350.0) (2026-12-27)
+
+### Features
+
+* **motion:** light neighboring controls from lamps and hot fracture debris ([#1307](https://github.com/promptctl/cc-candybar/issues/1307)) ([e585dc0](https://github.com/promptctl/cc-candybar/commit/e585dc02518b23287c4158fba9597533a70e142c))
+
 ## [1.349.0](https://github.com/promptctl/cc-candybar/compare/v1.348.2...v1.349.0) (2026-12-27)
 
 ### Features
