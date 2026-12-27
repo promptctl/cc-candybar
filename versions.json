@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b5b1fe3b3b375c608360bbd91d753c0a7d1da75e",
+      "timestamp": "2026-12-27T04:17:52.502Z",
+      "commits": [
+        {
+          "sha": "b5b1fe3b3b375c608360bbd91d753c0a7d1da75e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T04:14:14Z",
+          "message": "chore(release): set `package.json` to 1.348.1\n\n## [1.348.1](https://github.com/promptctl/cc-candybar/compare/v1.348.0...v1.348.1) (2026-12-27)\n\n### Bug Fixes\n\n* **motion:** preserve Rapier joints through fracture and restore ([#1302](https://github.com/promptctl/cc-candybar/issues/1302)) ([28a9d78](https://github.com/promptctl/cc-candybar/commit/28a9d78f0f891bc8d6315b2cd0c254bc05cc6989))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1301",
       "ref": "refs/pull/1301/merge",
       "sha": "969978c006f475633c82aeaccddd297020701445",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T20:56:52-07:00",
           "message": "fix(window): follow the live footer below echoed statusline rows\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
-      "timestamp": "2026-12-27T04:09:55.383Z",
-      "commits": [
-        {
-          "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:07:19-07:00",
-          "message": "fix(motion): preserve Rapier joints through fracture and restore (#1302)\n\nRetain attachment order and native joint state. Use Rapier's motor settings, retained loads, body properties and mesh projection, and read the current gap at the pre-step witnesses. Lit candybar-physical-motion-hmcb.n6s"
         }
       ]
     },
