@@ -255,6 +255,8 @@ export const press = z.readonly(
     speed: z._default(magnitude, 1),
     /** Applied pressure in Pa. */
     pressure: z._default(magnitude, 8000),
+    /** Target grain width in metres for compressed rigid stock. */
+    grainSize: z.optional(magnitude.brand<"Metres">()),
   }),
 );
 export type ShatterOptions = z.input<typeof press>;

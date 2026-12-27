@@ -41,7 +41,7 @@ export { contactStress } from "./contacts.js";
 // declarations. Consumers do not need Three.js declarations to use motion.
 export const three: (report: (event: Report) => void) => Promise<Device> =
   createDevice;
-export type { Layout, Stamp } from "./layout.js";
+export { pixelsPerMetre, type Layout, type Stamp } from "./layout.js";
 export { displayClock, displayWake, type DisplayClock } from "./scheduler.js";
 export { motion } from "./motion.js";
 export {
