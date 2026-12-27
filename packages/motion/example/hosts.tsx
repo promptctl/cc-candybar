@@ -148,6 +148,7 @@ function strip(
       selection: "release",
       fit,
       ink: state.ink,
+      fontFamily: getComputedStyle(buttons.launch).fontFamily,
       geometry: { cellPx: [cell, line], originPx: [x, (height - line) / 2] },
       action: (key) => ({
         generation: generation[key],

@@ -1,5 +1,6 @@
 // node proto-looks/build.mjs — proto-looks/out/renders.json → proto-looks/accent-looks.html (self-contained).
 import fs from "node:fs";
+import { buildSync } from "esbuild";
 import { JUMPS, KEYSTONES, OPENS, STATES, THEMES, variationOf } from "./axes.mjs";
 const OUT = "proto-looks/out";
 const colours = [], colourIdx = new Map();
@@ -47,9 +48,14 @@ for (const t of THEMES) {
 const unplaced = Object.keys(drawn.renders).filter((key) => !taken.has(key));
 if (unplaced.length > 0) throw new Error(`rendered but on no axis: ${unplaced.slice(0, 5).join(", ")} (${unplaced.length})`);
 const data = { jumps: JUMPS, keystones: KEYSTONES, opens: OPENS, states: STATES, themes: THEMES, colours, poles, renders, reference };
-const fonts = JSON.parse(fs.readFileSync("proto-looks/fonts.json", "utf8"));
+const fonts = buildSync({
+  entryPoints: ["scripts/bar-web/fonts/fonts.css"],
+  bundle: true, write: false, loader: { ".woff2": "dataurl" },
+}).outputFiles[0].text;
+const licenses = ["OFL.txt", "NERD-FONTS-LICENSE.txt"].map(name =>
+  fs.readFileSync("scripts/bar-web/fonts/" + name, "utf8")).join("\n");
 const page = fs.readFileSync("proto-looks/template.html", "utf8")
-  .replace("__FONT_REGULAR__", fonts.Regular).replace("__FONT_BOLD__", fonts.Bold)
+  .replace("__FONTS__", () => fonts + "\n/* " + licenses + " */")
   .replace("__DATA__", () => JSON.stringify(data));
 fs.writeFileSync("proto-looks/accent-looks.html", page);
 console.log(`proto-looks/accent-looks.html: ${Object.keys(renders).length} renders, ${colours.length} colours, ${(page.length / 1e6).toFixed(1)} MB`);

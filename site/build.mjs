@@ -165,7 +165,9 @@ const ctx = await context({
       // Add the Pages revision to local assets only in the published copy.
       build.onLoad({ filter: /release\.html$/ }, ({ path: file }) => ({
         loader: "copy",
-        contents: readFileSync(file, "utf8").replaceAll(/(?:href|src)="\.\/[^"]+\.(?:css|js)(?=")/g, "$&" + tag),
+        contents: readFileSync(file, "utf8")
+          .replace("</head>", '<link rel="stylesheet" href="./fonts.css">\n</head>')
+          .replaceAll(/(?:href|src)="\.\/[^"]+\.(?:css|js)(?=")/g, "$&" + tag),
       }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.
