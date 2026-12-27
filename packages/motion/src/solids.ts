@@ -377,7 +377,7 @@ export class Solids<K> {
   expose(
     current: Solid | undefined,
     partId: number,
-    key: K,
+    key: K | null,
     target: SolidTarget,
     interval: Vec,
     surface: MovingSurface,
@@ -397,7 +397,7 @@ export class Solids<K> {
 
   private add(
     partId: number,
-    key: K,
+    key: K | null,
     target: SolidTarget,
     interval: Vec,
     surface: MovingSurface,
@@ -560,7 +560,8 @@ export class Solids<K> {
   private touching(): ReadonlyArray<Touch<K>> {
     if (this.sites.size < 2) return [];
     if (this.observed) return this.observed;
-    const sites = Array.from(this.sites.values());
+    const sites = Array.from(this.sites.values()).filter((s) => s.key !== null);
+    if (sites.length < 2) return [];
     this.observed = this.query(sites, (index, touch) => {
       const pairs: Array<Touch<K>> = [];
       const candidates = index.intersectingPairs();
@@ -651,8 +652,8 @@ export class Solids<K> {
       }): SurfaceContact<K> => {
         const shift = a.skin - b.skin;
         return {
-          a: { key: a.key, interval: [...a.interval] },
-          b: { key: b.key, interval: [...b.interval] },
+          a: { key: a.key!, interval: [...a.interval] },
+          b: { key: b.key!, interval: [...b.interval] },
           point: [
             (point1.x + point2.x + normal1.x * shift) / 2,
             (point1.y + point2.y + normal1.y * shift) / 2,
