@@ -520,7 +520,7 @@ export const PER_RENDERER = {
       enumSetting(
         ANIMATION_SPEED_NAMES,
         isPolled(renderer) ? "1x" : "5x",
-        control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 }),
+        control(`${RENDERERS[renderer].label} speed`, "rendererOptions"),
       ),
     ),
   ),
@@ -535,9 +535,7 @@ export const PER_RENDERER = {
     perRenderer((renderer) =>
       boolSetting(
         !isPolled(renderer) && pushedTransitions,
-        control(`${RENDERERS[renderer].label} ${fadeLabel}`, "look", {
-          line: 3,
-        }),
+        control(`${RENDERERS[renderer].label} ${fadeLabel}`, "rendererOptions"),
       ),
     ),
   ),
@@ -566,6 +564,9 @@ const MEMBER_ROWS = Object.fromEntries(
 export function isMemberField(key: string): key is MemberField {
   return Object.hasOwn(MEMBER_ROWS, key);
 }
+
+export const rendererForField = (field: string): Renderer | undefined =>
+  MEMBERS.find(({ key }) => key === field)?.renderer;
 
 export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(
   MEMBERS.filter(({ renderer }) => !HOST_RENDERERS.includes(renderer)).map(
@@ -708,7 +709,7 @@ export const GLOBAL_FIELDS = {
     ...enumSetting(
       keyedBy(STARTUP_CHOICES).names,
       "auto",
-      control("startup", "look", { line: 4, previews: ["startup"] }),
+      control("startup", "look", { line: 2, previews: ["startup"] }),
       {
         optionDomain: "startupAnimations",
         labelOf: (key) => STARTUP_CHOICES[key].label,
@@ -720,7 +721,7 @@ export const GLOBAL_FIELDS = {
     ...enumSetting(
       keyedBy(SWITCH_CHOICES).names,
       DEFAULT_SWITCH,
-      control("switch", "look", { line: 4, previews: ["switch"] }),
+      control("switch", "look", { line: 2, previews: ["switch"] }),
       {
         optionDomain: "switchAnimations",
         labelOf: (key) => SWITCH_CHOICES[key].label,

@@ -137,6 +137,7 @@ import {
   type TabName,
 } from "./menu-places.js";
 import {
+  rendererForField,
   rendererUnavailableVar,
   settingControlDomain,
 } from "./globals-fields.js";
@@ -380,11 +381,20 @@ const availableWhen = (c: Pick<MenuControl, "name" | "unavailable">): string =>
 // control is never marked, and a mark never points at a control that cannot
 // act there.
 const anyResettable = (
-  controls: ReadonlyArray<Pick<MenuControl, "name" | "unavailable">>,
+  controls: readonly MenuControl[],
+  place?: Place,
 ): string =>
   controls.length === 0
     ? "false"
-    : `(or ${controls.map((c) => `(and ${availableWhen(c)} .${controlResettable(c.name)})`).join(" ")})`;
+    : `(or ${controls
+        .map((c) => {
+          // The options marker describes the open profile. Look and reset-all
+          // still account for changes across every profile.
+          const visible =
+            c.place === place && c.selectedWhen ? c.selectedWhen + " " : "";
+          return `(and ${visible}${availableWhen(c)} .${controlResettable(c.name)})`;
+        })
+        .join(" ")})`;
 
 // The renderer chooses which surface draws a session's frames. The daemon
 // reconciles the tmux bar pane and the window from it
@@ -411,6 +421,7 @@ const HELP: Partial<Record<SettingName, LayoutNode>> = {
 // generator made of that setting's declared domain.
 interface MenuControl extends SettingProjection {
   readonly name: SettingName;
+  readonly selectedWhen: string | undefined;
   readonly control: Affordance;
   readonly beneath: readonly UnresolvedSegmentDecl[];
   // What the menu lays right after it: its help, and the submenus beside it.
@@ -541,10 +552,15 @@ const menuControl = (name: SettingName): MenuControl => {
   const row: SettingProjection = SETTINGS[name];
   const place = PLACE[name];
   const domain = settingControlDomain(row.configKey);
+  const renderer = rendererForField(row.configKey);
   return {
     ...row,
     name,
     place,
+    selectedWhen:
+      renderer === undefined
+        ? undefined
+        : `(eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(renderer)})`,
     control: settingControl(
       {
         label: row.label,
@@ -578,6 +594,7 @@ const markedDisplay =
   (text: string): string =>
     `(print ${templateLiteral(text)} (ternary ${templateLiteral(DRIFT_MARK)} "" ${anyResettable(
       controlsUnder(place),
+      place,
     )}))`;
 // [LAW:single-enforcer] A control, its help and its submenus are drawn
 // wherever they are laid: whether each click can act is its action's own
@@ -585,7 +602,7 @@ const markedDisplay =
 // control that cannot act draws its rows without links.
 const nodesForControl = (name: SettingName): LayoutNode[] => {
   const c = CONTROL_BY_NAME[name];
-  return [
+  const children = [
     controlNode(c),
     ...c.help,
     ...c.submenus.map((s) =>
@@ -593,6 +610,16 @@ const nodesForControl = (name: SettingName): LayoutNode[] => {
     ),
     ...(name === "theme" ? [seg(DEAL_SEG)] : []),
   ];
+  return c.selectedWhen === undefined
+    ? children
+    : [
+        {
+          kind: "container",
+          direction: "horizontal",
+          when: `{{ ${c.selectedWhen} }}`,
+          children,
+        },
+      ];
 };
 
 // [LAW:one-source-of-truth] Every PLAIN key the settings menu writes — the
@@ -929,6 +956,7 @@ const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
     ],
     after: [],
   },
+  rendererOptions: { direction: "horizontal", content: [], after: [] },
   // One row per control `line`, each in declaration order.
   look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.

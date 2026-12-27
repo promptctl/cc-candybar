@@ -244,7 +244,7 @@ describe("the renderer", () => {
           (e) => e.verb === "ring-state" && e.args[1]!.includes(setting),
         ),
     );
-  test("under every renderer each renderer's speed is drawn, and its arrows step that renderer's speed alone", async () => {
+  test("options show and edit only the selected renderer, even when another draws the bar", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     // Each renderer's speed one step past the one the config starts it at.
     const started = globalsFor(r.config);
@@ -256,8 +256,16 @@ describe("the renderer", () => {
     );
     try {
       for (const [i, name] of RENDERER_NAMES.entries()) {
+        expect(textOf(r.render())).not.toMatch(/ speed ▶|fade in\/out/);
         await r.click(linkOf(r.render(), name)!.url);
+        const options = linksOf(r.render()).find((l) => l.text.includes("⚙ options"))!;
+        expect(options.text).not.toContain("•");
+        await r.click(options.url);
         const frame = r.render();
+        for (const renderer of RENDERER_NAMES) {
+          const key = PER_RENDERER.transitions.key(renderer);
+          expect(writesTo(r.config, frame, key)).toHaveLength(renderer === name ? 1 : 0);
+        }
         await r.click(
           stepsWriting(frame, PER_RENDERER.animationSpeed.key(name)).find((l) => l.text === "▶")!
             .url,
@@ -277,10 +285,15 @@ describe("the renderer", () => {
           ),
         }).toEqual({
           name,
-          speeds: RENDERER_NAMES.map(() => true),
-          steps: RENDERER_NAMES.map(() => 2),
+          speeds: RENDERER_NAMES.map((n) => n === name),
+          steps: RENDERER_NAMES.map((n) => (n === name ? 2 : 0)),
           picked: stepped.map((speed, j) => (j <= i ? speed : null)),
         });
+        const fade = PER_RENDERER.transitions.key(name);
+        await r.click(writesTo(r.config, r.render(), fade)[0]!);
+        expect(r.sessionState.get(SID, fade)).toBe(String(!started[fade]));
+        expect(textOf(r.render())).toContain("⚙ options •");
+        await r.click(linksOf(r.render()).find((l) => l.text.includes("📺 renderer"))!.url);
       }
     } finally {
       r.dispose();

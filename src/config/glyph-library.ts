@@ -2,7 +2,7 @@
 export const REMOVE_GLYPH = "✖";
 export const ADD_GLYPH = "✚";
 export const CONFIGURE_GLYPH = "🔧";
-export const ABOUT_GLYPH = "\u{EBE0}";
+export const ABOUT_GLYPH = "ⓘ";
 // Nerd Font nf-md-bug and nf-cod-bug, respectively.
 export const DEBUG_CLOSED_GLYPH = "\u{F00E4}";
 export const DEBUG_OPEN_GLYPH = "\u{EAAF}";
