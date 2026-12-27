@@ -2,24 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1302",
-      "ref": "refs/pull/1302/merge",
-      "sha": "c55f29ebb03d53b214a767e7238c7006049ce2d5",
-      "timestamp": "2026-12-27T04:04:19.887Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
+      "timestamp": "2026-12-27T04:09:55.383Z",
       "commits": [
         {
-          "sha": "c55f29ebb03d53b214a767e7238c7006049ce2d5",
+          "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:02:41-07:00",
-          "message": "Merge 1141e32530564bda26a49497a77b258f7f36ab74 into 0347992c72a9200d812303b62181a3e756abc3ca\n"
-        },
-        {
-          "sha": "1141e32530564bda26a49497a77b258f7f36ab74",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:01:57-07:00",
-          "message": "fix(motion): preserve Rapier joints through fracture and restore\n\nKeep handles and attachment order across checkpoints. Read native motor, mass, load and projection data and transfer surviving ends before retiring the old body. Measure live separation from the contact witnesses when a cached manifold still reports a predicted gap.\n\nLit candybar-physical-motion-hmcb.n6s\n"
+          "timestamp": "2026-12-26T21:07:19-07:00",
+          "message": "fix(motion): preserve Rapier joints through fracture and restore (#1302)\n\nRetain attachment order and native joint state. Use Rapier's motor settings, retained loads, body properties and mesh projection, and read the current gap at the pre-step witnesses. Lit candybar-physical-motion-hmcb.n6s"
         }
       ]
     },
@@ -49,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T20:56:52-07:00",
           "message": "fix(window): follow the live footer below echoed statusline rows\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "0347992c72a9200d812303b62181a3e756abc3ca",
-      "timestamp": "2026-12-27T02:49:57.432Z",
-      "commits": [
-        {
-          "sha": "0347992c72a9200d812303b62181a3e756abc3ca",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T02:46:48Z",
-          "message": "chore(release): set `package.json` to 1.348.0\n\n## [1.348.0](https://github.com/promptctl/cc-candybar/compare/v1.347.0...v1.348.0) (2026-12-27)\n\n### Features\n\n* **motion:** accelerate fracture and let the playground compare fragment collisions ([804d044](https://github.com/promptctl/cc-candybar/commit/804d0448f129dbd073d9b92ae1ef41cd2c06d664)), closes [#1300](https://github.com/promptctl/cc-candybar/issues/1300)\n"
         }
       ]
     },
