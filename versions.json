@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1300",
-      "ref": "refs/pull/1300/merge",
-      "sha": "25bb96b36bc690c8e0c5ab76a99de50b5185d3dd",
-      "timestamp": "2026-12-27T02:39:33.659Z",
-      "commits": [
-        {
-          "sha": "25bb96b36bc690c8e0c5ab76a99de50b5185d3dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T02:35:31Z",
-          "message": "Merge bd3d49f0e1b8a091428d287b12aef68703efc1d5 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
-        },
-        {
-          "sha": "bd3d49f0e1b8a091428d287b12aef68703efc1d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:35:19-07:00",
-          "message": "fix(site): return an explicit empty result while the thermal layout mounts\n"
-        },
-        {
-          "sha": "ff7ff651f48dabac6c120c630d49eb77071318a1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:34:30-07:00",
-          "message": "fix(motion): scope wake queries to eligible solids and undo queued hits first\n\nExclude scene-only debris before spatial queries for another such sleeper. Keep geometric observation independent. Enable the thermal commands only when their bodies exist and cancel an unpresented strike before changing history.\n"
-        },
-        {
-          "sha": "9c3e80ff5528968faa3268fac8af63347a75bbd7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:29:59-07:00",
-          "message": "fix(motion): keep the original fracture law and cancel orphaned frame input\n\nUse the original core radius and wave speed limit. Reject input without a live layout and drop callbacks that lost their selection. Retire the preset strikes once their target ruptures and test rapid clicks and fit rejection.\n"
-        },
-        {
-          "sha": "ce899c259fa63ffb81c2dec947dffd437874b7a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:20:43-07:00",
-          "message": "fix(site): wait for fitted spans before preparing strikes after a mode switch\n"
-        },
-        {
-          "sha": "b72c509812d3e0c774fdcd5ba11e6714251ffc5e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:19:48-07:00",
-          "message": "perf(motion): index fracture geometry and make debris contacts selectable\n\nKeep continuous collision detection against the scene. Use Rapier groups for optional scene-only debris. Warm the solver and known cuts at setup, apply input on the next presentation, and measure cold launches and ten-row workloads in headless Chrome.\n"
-        },
-        {
-          "sha": "caf76c6a1f656d43a426b4b56cd68dea0f72d4fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T16:53:19-07:00",
-          "message": "perf(motion)!: use Rapier for collisions and cool fragments independently\n\nRemove the impact predictor, solver filters and per-collision world steps. Use Rapier's native spatial queries for observations between solves. Pack only visible material into Three.js buffers and reuse geometry when cutting debris.\n\nRemove pairwise conduction, custom exchange and their public types. Integrate independent cooling and sum ambient losses without allocating per-spark transfer records. Update both hosts, the packaged examples and regression tests.\n"
-        },
-        {
-          "sha": "b5400420d2553015d3fe2c247a889bf862676e11",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T15:35:35-07:00",
-          "message": "feat(site): graph frame rate and peak frame latency in motion demos\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "33545ab33177f57fae45c35e6e3effbd2c327e57",
-      "timestamp": "2026-12-26T15:26:05.997Z",
+      "sha": "804d0448f129dbd073d9b92ae1ef41cd2c06d664",
+      "timestamp": "2026-12-27T02:42:14.305Z",
       "commits": [
         {
-          "sha": "33545ab33177f57fae45c35e6e3effbd2c327e57",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-26T15:23:12Z",
-          "message": "chore(release): set `package.json` to 1.347.0\n\n## [1.347.0](https://github.com/promptctl/cc-candybar/compare/v1.346.1...v1.347.0) (2026-12-26)\n\n### Features\n\n* **panel:** show triggering segment or candybar row above view panels ([#1299](https://github.com/promptctl/cc-candybar/issues/1299)) ([2c85be1](https://github.com/promptctl/cc-candybar/commit/2c85be1c37d8c6946ead83e1374caf4d185cb194))\n"
+          "sha": "804d0448f129dbd073d9b92ae1ef41cd2c06d664",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:40:14-07:00",
+          "message": "feat(motion): accelerate fracture and let the playground compare fragment collisions\n\nUse Rapier for collision timing, group loose debris on request, cool fragments independently, and reuse fracture geometry. Expose FPS and peak frame gaps in the demos. Keep queued inputs with the layout that accepted them. See #1300 for Motion API changes, cold-launch measurements and stress results."
         }
       ]
     },
