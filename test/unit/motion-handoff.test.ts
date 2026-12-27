@@ -3,6 +3,8 @@ import {
   type Observation,
 } from "../../packages/motion/src/contract";
 import { type Bounds } from "../../packages/motion/src/geometry";
+import { Dynamics } from "../../packages/motion/src/dynamics";
+import { unitsPerSecond } from "../../packages/motion/src/time";
 import {
   assemble,
   chain,
@@ -19,7 +21,7 @@ import {
 } from "../../packages/motion/src/rules";
 import { point, impulse } from "../../packages/motion/src/values";
 import { ready } from "../../packages/motion/src/ready";
-import { box, fit, rig } from "../helpers/motion";
+import { box, fit, fixedSettings, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {
@@ -229,6 +231,44 @@ it("takes the live reading at actual retirement and keeps the same imprint on la
   const visible = chips.materials.filter((m) => m.fragments.length);
   expect(visible.length).toBeGreaterThan(0);
   for (const m of visible) expect(m.sheet).toBe(latest);
+});
+
+it("imprints changing glyphs once when a restored display owes the seating step", () => {
+  const solver = new Dynamics<
+    string,
+    Bounds & { reading?: number; frozenAt?: number }
+  >(undefined, {
+    fit: (sheet) => sheet,
+    freeze: (sheet, instant) => ({ ...sheet, frozenAt: instant }),
+  });
+  atTestEnd("the changing badge", () => solver.dispose());
+  solver.configure(0, fixedSettings<string>([[assemble()]]));
+  const notice = (reading: number) => ({ ...box(0, 10, 160), reading });
+  solver.fit(0, { kind: "retired" });
+  solver.fit(0, replace({ notice: notice(2944) }));
+  solver.afterAssembly(0, pressOf(shatter({ speed: 0.06 })));
+  // Place a checkpoint just after retirement with the last display before it.
+  const forecast = solver.capture().open();
+  atTestEnd("the seating forecast", () => forecast.dispose());
+  const retirement = when(
+    forecast.sample(500, "explicit").observation,
+    "retirement",
+  );
+  solver.sample(retirement * 1000 - 20, "explicit");
+  const restored = solver.capture(retirement * 1000 + 5).open(1000);
+  atTestEnd("the restored badge", () => restored.dispose());
+  restored.reconcile(fit({ notice: notice(3379) }));
+  const { materials, observation } = restored.sample(1100, "explicit");
+  expect(when(observation, "retirement")).toBe(retirement);
+  expect(observation.fractures.length).toBeGreaterThan(1);
+  const imprints = new Set(
+    materials.filter((m) => m.fragments.length).map((m) => m.sheet),
+  );
+  expect(imprints.size).toBe(1);
+  expect([...imprints][0]).toMatchObject({
+    reading: 2944,
+    frozenAt: Math.round(retirement * unitsPerSecond),
+  });
 });
 
 it("keeps one-sided changes usable and rejects malformed authored choices before touching the world", () => {

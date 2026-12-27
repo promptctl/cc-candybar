@@ -6,6 +6,7 @@ import {
   type Piece,
   type Vec,
 } from "../../packages/motion/src/contract";
+import { Dynamics } from "../../packages/motion/src/dynamics";
 import {
   cut,
   cutArea,
@@ -27,7 +28,8 @@ import {
   weld,
 } from "../../packages/motion/src/rules";
 import { impulse, point } from "../../packages/motion/src/values";
-import { box, partIds, rig } from "../helpers/motion";
+import { unitsPerSecond } from "../../packages/motion/src/time";
+import { box, fit, fixedSettings, partIds, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {
@@ -617,6 +619,77 @@ describe("P09 fracture material laws and progressive rupture", () => {
     atTestEnd("the restored arm", () => restored.dispose());
     expect(restored.sample(1020, "explicit").observation).toEqual(
       w.sample(tick + 20),
+    );
+  });
+
+  it("freezes each chip at its split even when a display spans the whole crack", () => {
+    const solver = new Dynamics<
+      "bar",
+      Bounds & { released?: number; label?: string }
+    >(undefined, {
+      fit: (sheet) => sheet,
+      freeze: (sheet, instant) => ({ ...sheet, released: instant }),
+    });
+    atTestEnd("the dated fracture", () => solver.dispose());
+    solver.configure(
+      0,
+      fixedSettings<"bar">([
+        [
+          free("bar"),
+          material("bar", {
+            density: 2,
+            cuts: [],
+            elastic: brittleSheet,
+            fracture: { strength: 25_000, toughness: 0.6 },
+          }),
+        ],
+      ]),
+    );
+    // Lettering advances through idle time before the solver starts.
+    const idle = 40;
+    solver.fit(idle, fit({ bar: box(10, 20, 140, 24) }));
+    solver.kick(idle, "bar", point(0.5, 0.5), impulse(0, 0.045));
+    // Restore between two splits before the display has sampled either.
+    const restored = solver.capture(idle + 12).open(1000);
+    atTestEnd("the restored fracture", () => restored.dispose());
+    restored.reconcile({
+      kind: "refit",
+      members: new Map([
+        [
+          "bar",
+          {
+            status: "fitted",
+            sheet: { ...box(10, 20, 140, 24), label: "new" },
+          },
+        ],
+      ]),
+    });
+    const { materials, observation } = solver.sample(idle + 60);
+    const dates = observation.fractures.flatMap(({ time, detachedCount }) =>
+      Array<number>(detachedCount).fill(
+        Math.round((idle / 1000 + time) * unitsPerSecond),
+      ),
+    );
+    expect(new Set(dates).size).toBeGreaterThan(1);
+    expect(
+      materials.flatMap(({ sheet, fragments }) =>
+        fragments
+          .filter((f) => f.pose.status === "detached")
+          .map(() => sheet.released),
+      ),
+    ).toEqual(dates);
+    const resumed = restored.sample(1000 + 48);
+    expect(resumed.observation.fractures).toEqual(observation.fractures);
+    const labels = resumed.materials.flatMap(({ sheet, fragments }) =>
+      fragments
+        .filter((f) => f.pose.status === "detached")
+        .map(() => sheet.label),
+    );
+    expect(labels).toContain("new");
+    expect(labels).toEqual(
+      dates.map((t) =>
+        t < ((idle + 12) * unitsPerSecond) / 1000 ? undefined : "new",
+      ),
     );
   });
 

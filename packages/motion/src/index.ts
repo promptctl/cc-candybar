@@ -44,6 +44,12 @@ export const three: (report: (event: Report) => void) => Promise<Device> =
 export type { Layout, Stamp } from "./layout.js";
 export { displayClock, displayWake, type DisplayClock } from "./scheduler.js";
 export { motion } from "./motion.js";
+export {
+  scramble,
+  scrambleOut,
+  type Ink,
+  type ScrambleOptions,
+} from "./ink.js";
 export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";

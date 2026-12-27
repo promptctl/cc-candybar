@@ -72,6 +72,7 @@ function installConsumer(site: string) {
     example.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
   for (const [file, heading] of [
+    ["ink", "Resolve live lettering"],
     ["feed", "Connect live inputs"],
     ["row", "Push through a row of jobs"],
     ["load", "Change the load on a moving control"],
@@ -222,6 +223,7 @@ function installConsumer(site: string) {
     "react-jsx",
     "example.ts",
     "row.ts",
+    "ink.ts",
     "example/release.ts",
   );
   run(

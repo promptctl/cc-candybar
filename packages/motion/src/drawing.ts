@@ -25,13 +25,12 @@ import {
   type Cut,
   type Lamp,
   type MaterialPoint,
-  type MaterialSample,
 } from "./geometry.js";
-import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
+import { pixelsPerMetre, type Triangle } from "./layout.js";
 import { inscription, Lighting } from "./lighting.js";
 import type { Vec, ParticleBatch } from "./contract.js";
-
-export type Image<K> = MaterialSample<K, Sheet>;
+import type { Image } from "./ink.js";
+export type { Image } from "./ink.js";
 
 function textureFor(ink: HTMLCanvasElement) {
   const texture = new CanvasTexture(ink);
@@ -185,6 +184,7 @@ class Layer<K> {
       const order = depth + n;
       const [x, y] = pose.centre;
       const glow = this.lighting.local.emit(fragments[n]!, z, order);
+      const fitted = pose.status === "fitted";
       // Elastic vertices already carry the world pose. Reflect physical Y
       // in both the rigid rotation and the face basis.
       const triangles = surface?.worldPx ?? cut.triangles;
@@ -234,7 +234,7 @@ class Layer<K> {
         this.emission.setXYZW(i, glow.r, glow.g, glow.b, order);
         this.partIds[i] = partId;
         this.pieceIds[i] = pieceId;
-        this.fitted[i] = pose.status === "fitted";
+        this.fitted[i] = fitted;
         if (remap) {
           const [from, across, along] = cut.uv[j]!;
           this.origin.setXY(i, from[0], from[1]);
