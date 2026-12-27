@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "804d0448f129dbd073d9b92ae1ef41cd2c06d664",
-      "timestamp": "2026-12-27T02:42:14.305Z",
+      "sha": "0347992c72a9200d812303b62181a3e756abc3ca",
+      "timestamp": "2026-12-27T02:49:57.432Z",
       "commits": [
         {
-          "sha": "804d0448f129dbd073d9b92ae1ef41cd2c06d664",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:40:14-07:00",
-          "message": "feat(motion): accelerate fracture and let the playground compare fragment collisions\n\nUse Rapier for collision timing, group loose debris on request, cool fragments independently, and reuse fracture geometry. Expose FPS and peak frame gaps in the demos. Keep queued inputs with the layout that accepted them. See #1300 for Motion API changes, cold-launch measurements and stress results."
+          "sha": "0347992c72a9200d812303b62181a3e756abc3ca",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T02:46:48Z",
+          "message": "chore(release): set `package.json` to 1.348.0\n\n## [1.348.0](https://github.com/promptctl/cc-candybar/compare/v1.347.0...v1.348.0) (2026-12-27)\n\n### Features\n\n* **motion:** accelerate fracture and let the playground compare fragment collisions ([804d044](https://github.com/promptctl/cc-candybar/commit/804d0448f129dbd073d9b92ae1ef41cd2c06d664)), closes [#1300](https://github.com/promptctl/cc-candybar/issues/1300)\n"
         }
       ]
     },
