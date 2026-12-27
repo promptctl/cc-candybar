@@ -103,3 +103,15 @@ test("CCD catches a fast grain at a thin fitted floor and lets it sleep", () => 
   w.rules.use(wind({ x: 10, y: 0 }));
   expect(w.solver.active).toBe(true);
 });
+
+test("motion along the inclusive export boundary stays in the batch", () => {
+  const w = rig<"bar">(),
+    p = population({
+      mass: 0.001,
+      area: 0.001,
+      flight: { ...flight, extent: [0.1, 1] },
+    });
+  w.rules.use(p);
+  w.solver.deposit(0, p, [{ at: [0.1, 0.1] }], source);
+  expect(w.sample(9).gas.exported).toBe(0);
+});

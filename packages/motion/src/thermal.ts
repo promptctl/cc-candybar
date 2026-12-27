@@ -836,11 +836,17 @@ export class Thermal<K> {
     const replaced = new Set<number>();
     for (const [parent, children] of replacements)
       if (children.some((id) => this.bodyByPart.has(id))) replaced.add(parent);
+    const incident = new Set<number>();
+    for (const { partA, partB } of contacts) {
+      incident.add(partA);
+      incident.add(partB);
+    }
     const grains = new Map<number, { batch: PopulationBatch; index: number }>();
     for (const batch of this.batches.values())
       if (batch.thermal.kind === "equipped" && batch.swarm)
-        batch.swarm.items.forEach(({ id }, index) =>
-          grains.set(id, { batch, index }),
+        batch.swarm.items.forEach(
+          ({ id }, index) =>
+            incident.has(id) && grains.set(id, { batch, index }),
         );
     const equipped = (id: number) =>
       grains.has(id) || this.bodyByPart.has(id) || replaced.has(id);

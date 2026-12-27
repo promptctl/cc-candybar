@@ -170,12 +170,16 @@ export class Swarm {
       origin: [x, y],
       extent: [w, h],
     } = this.flight;
+    const left = Math.fround(x),
+      top = Math.fround(y),
+      right = Math.fround(x + w),
+      bottom = Math.fround(y + h);
     let n = 0,
       retired = 0;
     for (let i = 0; i < this.items.length; i++) {
       const item = this.items[i]!,
         p = item.body.translation(this.p);
-      if (p.x < x || p.y < y || p.x > x + w || p.y > y + h) {
+      if (p.x < left || p.y < top || p.x > right || p.y > bottom) {
         this.remove(solver, item, out);
         if (kelvin) retired += kelvin[i]!;
         continue;
