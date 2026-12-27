@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1322",
-      "ref": "refs/pull/1322/merge",
-      "sha": "16995dce8cbbf51f66a2f591f4da906f30c7f61a",
-      "timestamp": "2026-12-27T14:08:51.294Z",
-      "commits": [
-        {
-          "sha": "16995dce8cbbf51f66a2f591f4da906f30c7f61a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:06:14-07:00",
-          "message": "Merge 3794f59e339130f5908e2cea4eae5a71879d3a36 into 7e856824ddea969bab26365cb5e4dbb3ff35622d\n"
-        },
-        {
-          "sha": "3794f59e339130f5908e2cea4eae5a71879d3a36",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:05:51-07:00",
-          "message": "fix(webkit): bound Shatter fragments by fitted area and retire debris below the bar\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7e856824ddea969bab26365cb5e4dbb3ff35622d",
-      "timestamp": "2026-12-27T14:07:13.229Z",
+      "sha": "375d6f56b8db2292df66028647a4c2b7c934645b",
+      "timestamp": "2026-12-27T14:15:48.747Z",
       "commits": [
         {
-          "sha": "7e856824ddea969bab26365cb5e4dbb3ff35622d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T14:04:13Z",
-          "message": "chore(release): set `package.json` to 1.353.4\n\n## [1.353.4](https://github.com/promptctl/cc-candybar/compare/v1.353.3...v1.353.4) (2026-12-27)\n\n### Bug Fixes\n\n* **webkit:** retain the drawn panel behind other apps ([#1320](https://github.com/promptctl/cc-candybar/issues/1320)) ([eabc54b](https://github.com/promptctl/cc-candybar/commit/eabc54b64735f78c4c074c1bda88eb259a3657da))\n"
+          "sha": "375d6f56b8db2292df66028647a4c2b7c934645b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:13:27-07:00",
+          "message": "fix(webkit): keep large Shatter previews within the memory budget (#1322)\n\nScale the grain size of compressed stock with the row height and export loose material below the full bar. Cover replay, mass export, seating and idle for 48 labels with joiners."
         }
       ]
     },
