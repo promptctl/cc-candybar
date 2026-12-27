@@ -13,7 +13,7 @@ protocol DisplayClaimant: AnyObject {
 protocol BarSurface: AnyObject {
     // [LAW:dataflow-not-control-flow] Every placement that can be shown asks.
     // Whether it is shown is the answer, which it hears as its presence.
-    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, cell: CGSize,
                fit: PanelFit)
     func release(_ claimant: DisplayClaimant)
     // The document drawing this placement's bar, while it has one.
@@ -24,7 +24,7 @@ protocol BarSurface: AnyObject {
 // sessions, as the display drives it. Which session it shows is decided above.
 protocol DisplayWindow: AnyObject {
     var document: WKWebView? { get }
-    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, cell: CGSize,
                fit: PanelFit)
     func hide()
     func fill(_ configuration: WKWebViewConfiguration) -> WKWebView
@@ -76,10 +76,10 @@ final class PanelWindow: BarSurface, DisplayWindow {
     var document: WKWebView? { panel.contentView as? WKWebView }
 
     // A standalone window is its one placement's whenever that placement asks.
-    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, cell: CGSize,
                fit: PanelFit) {
         if panel.frame != frame { panel.setFrame(frame, display: true, animate: false) }
-        stacking.attach(to: terminal, area: area, cell: cell, fit: fit, report: { [weak claimant] in claimant?.state($0) },
+        stacking.attach(to: terminal, cell: cell, fit: fit, report: { [weak claimant] in claimant?.state($0) },
                         realign: { [weak claimant] in claimant?.realign() })
     }
 
@@ -142,10 +142,10 @@ final class PanelDisplay: BarSurface {
 
     init(_ window: DisplayWindow) { self.window = window }
 
-    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
+    func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, cell: CGSize,
                fit: PanelFit) {
         hold(claimant)
-        window.place(claimant, frame: frame, terminal: terminal, area: area, cell: cell, fit: fit)
+        window.place(claimant, frame: frame, terminal: terminal, cell: cell, fit: fit)
     }
 
     // [LAW:single-enforcer] The renderer holds one attachment, so only its

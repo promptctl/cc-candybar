@@ -213,10 +213,10 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             guard let child = panel.web else { return lost(source, "The bar was ready with no document in the display") }
             deliver(message(.ready), onError: { self.lost(source, $0) }) { self.display.acceptsInput(child) }
             panel.ready = true
-        case .obscured, .hidden, .unavailable:
+        case .hidden, .unavailable:
             panel.leave()
             waiting.removeAll { $0.panel === panel }
-            deliver(message(state == .covered ? .hidden : state), onError: { self.lost(source, $0) }) {}
+            deliver(message(state), onError: { self.lost(source, $0) }) {}
         }
     }
 

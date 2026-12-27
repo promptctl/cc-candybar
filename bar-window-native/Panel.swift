@@ -233,7 +233,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
             // so a half-point inset never leaves a strip of ANSI showing.
             let native = frame.flipped(within: primary.frame).integral
             // Placement may move while WebKit fits the first picture.
-            surface.place(self, frame: native, terminal: id, area: native.flipped(within: primary.frame), cell: cell, fit: fit)
+            surface.place(self, frame: native, terminal: id, cell: cell, fit: fit)
         }
     }
 
