@@ -39,25 +39,27 @@ export interface LayoutSpec<K extends string> {
 const stageInk = "#151522";
 const panelColumnPx = 10;
 
-type PadKey = `__pad_${number}`;
-
-// [LAW:one-source-of-truth] One row-width calculation governs both RichJS
-// wrapping and the centred stage coordinates of its accessible overlay buttons.
-function rowColumns<K extends string>(
-  row: ReadonlyArray<ControlCell<K>>,
-  separator: LayoutSpec<K>["separator"],
+function fitRows<K extends string>(
+  { rows, separator }: LayoutSpec<K>,
+  buttons: ReadonlyMap<K, HTMLButtonElement>,
 ) {
-  let items = 0;
-  let sum = 0;
-  for (const cell of row) {
-    if (cell.offsetColumns && cell.offsetColumns > 0) {
-      sum += cell.offsetColumns;
-      items++;
-    }
-    sum += cell.columns;
-    items++;
-  }
-  return sum + (separator === "powerline" ? Math.max(0, items - 1) : 0);
+  const entries = rows.map((row) =>
+    row.map(({ key, label, columns, color, offsetColumns }) => {
+      const bg = buttons.get(key)!.matches(":focus-visible") ? "#ffffff" : color;
+      return {
+        key,
+        spaceBefore: offsetColumns,
+        content: new RichText(label, {
+          style: `bold ${stageInk} on ${bg}`,
+          end: "",
+        }).align("center", columns),
+      };
+    }),
+  );
+  return FlexStrip.fitRows(entries, {
+    colorSystem: ColorDepth.TRUECOLOR,
+    separator: separator === "powerline" ? SEPARATOR_STYLES.powerline : undefined,
+  });
 }
 
 function mountPanel<K extends string>(
@@ -144,9 +146,8 @@ function mountStrip<K extends string>(
   activate: (key: K) => void,
   clock?: Clock,
 ) {
-  type StripKey = K | PadKey;
-  const commits = signal<RichCommit<StripKey>>({ state: "pending" });
-  const layout = rich<StripKey>(root, commits, clock);
+  const commits = signal<RichCommit<K>>({ state: "pending" });
+  const layout = rich<K>(root, commits, clock);
   const buttons = new Map<K, HTMLButtonElement>();
   for (const key of keys) {
     const node = layer.appendChild(document.createElement("button"));
@@ -166,87 +167,22 @@ function mountStrip<K extends string>(
     width = root.clientWidth;
     height = root.clientHeight;
     if (width <= 0 || height <= 0) return;
-    const { rows, separator, selection } = current;
+    const fit = fitRows(current, buttons);
     const maxWidth = Math.max(
       1,
-      ...rows.map((row) => rowColumns(row, separator)),
+      ...fit.lines.map((line) => line.at(-1)?.end ?? 0),
     );
     const cell = Math.min(10, Math.max(4, Math.floor((width - 24) / maxWidth)));
     const line = Math.round(cell * 2.5);
-    const pads = new Set<PadKey>();
-    const items: Array<{ key: StripKey; content: RichText }> = [];
-    const generations = new Map<K, number>();
-    const activeKeys = new Set<K>();
-
-    const addPad = (columns: number) => {
-      const key: PadKey = `__pad_${pads.size}`;
-      pads.add(key);
-      items.push({
-        key,
-        content: new RichText(" ".repeat(columns), {
-          style: `${stageInk} on ${stageInk}`,
-          end: "",
-        }),
-      });
-    };
-
-    rows.forEach((row, r) => {
-      let used = 0;
-      let count = 0;
-      const step = (cols: number) => {
-        used += cols + (separator === "powerline" && count > 0 ? 1 : 0);
-        count++;
-      };
-      for (const control of row) {
-        if (control.offsetColumns && control.offsetColumns > 0) {
-          addPad(control.offsetColumns);
-          step(control.offsetColumns);
-        }
-        const button = buttons.get(control.key)!;
-        const focused = button.matches(":focus-visible");
-        const bg = focused ? "#ffffff" : control.color;
-        items.push({
-          key: control.key,
-          content: new RichText(control.label, {
-            style: `bold ${stageInk} on ${bg}`,
-            end: "",
-          }).align("center", control.columns),
-        });
-        generations.set(control.key, control.generation);
-        activeKeys.add(control.key);
-        step(control.columns);
-      }
-      const remaining =
-        maxWidth - used - (separator === "powerline" && count > 0 ? 1 : 0);
-      if (r < rows.length - 1 && remaining > 0) addPad(remaining);
-    });
-
-    const fitted = FlexStrip.fit(items, {
-      maxWidth,
-      colorSystem: ColorDepth.TRUECOLOR,
-      ...(separator === "powerline"
-        ? { separator: SEPARATOR_STYLES.powerline }
-        : {}),
-    });
-
-    // [LAW:one-source-of-truth] Place background spacers ahead of interactive
-    // controls in spansByKey so moving controls render above stage padding.
-    const spansByKey = new Map<
-      StripKey,
-      NonNullable<ReturnType<typeof fitted.spansByKey.get>>
-    >();
-    for (const pad of pads) {
-      const span = fitted.spansByKey.get(pad);
-      if (span) spansByKey.set(pad, span);
-    }
-    for (const [key, span] of fitted.spansByKey)
-      if (!pads.has(key as PadKey)) spansByKey.set(key, span);
+    const generations = new Map(
+      current.rows.flat().map((c) => [c.key, c.generation]),
+    );
 
     const originX = Math.round((width - maxWidth * cell) / 2);
-    const originY = Math.round((height - fitted.lines.length * line) / 2);
+    const originY = Math.round((height - fit.lines.length * line) / 2);
     for (const [key, button] of buttons) {
-      const span = spansByKey.get(key)?.[0];
-      button.hidden = !span || !activeKeys.has(key);
+      const span = fit.spansByKey.get(key)?.[0];
+      button.hidden = !span;
       if (!span) continue;
       const style = button.style;
       style.left = `${originX + span.start * cell}px`;
@@ -258,20 +194,17 @@ function mountStrip<K extends string>(
     commits.set({
       state: "ready",
       revision: ++revision,
-      selection,
-      fit: { ...fitted, spansByKey },
+      selection: current.selection,
+      fit,
       geometry: { cellPx: [cell, line], originPx: [originX, originY] },
-      action: (key) =>
-        pads.has(key as PadKey)
-          ? null
-          : {
-              generation: generations.get(key as K) ?? 0,
-              activate() {
-                const node = buttons.get(key as K)!;
-                node.click();
-                node.focus({ preventScroll: true });
-              },
-            },
+      action: (key) => ({
+        generation: generations.get(key)!,
+        activate() {
+          const node = buttons.get(key)!;
+          node.click();
+          node.focus({ preventScroll: true });
+        },
+      }),
     });
   }
 
@@ -283,7 +216,7 @@ function mountStrip<K extends string>(
   layer.addEventListener("focusout", publish);
 
   return {
-    layout: layout as unknown as ReturnType<typeof elements<K>>,
+    layout,
     show(spec: LayoutSpec<K>) {
       current = spec;
       for (const row of spec.rows) {
