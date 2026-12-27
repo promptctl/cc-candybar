@@ -132,7 +132,11 @@ function ownership(
   if (printedFor !== session) return "rows-not-own";
   if (pid === null) return "rows-unattributed";
   if (inputs.requested(pid) !== session) return "ownership-stale";
-  return take.heard() && placed.printed !== null ? { pid } : "rows-unconfirmed";
+  if (!placed.printed) return "rows-unconfirmed";
+  // Keep only the old placement until the read confirms the new one.
+  return take.heard() || placed.printed.rows === take.previousRows
+    ? { pid }
+    : "rows-unconfirmed";
 }
 
 // [LAW:single-enforcer] The one site macOS shows the keyboard in: a terminal

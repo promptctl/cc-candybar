@@ -119,3 +119,18 @@ test("a late answer for a closed document is released without a redraw", async (
   expect(state.displayed.at).toBe(-1);
   expect(state.reads).toBe(1);
 });
+
+test("a live refresh keeps the last drawing until its replacement arrives", async () => {
+  const { state, refresh, reveal } = panel();
+  await reveal();
+  const previous = state.displayed;
+  const gate = Promise.withResolvers<void>();
+  state.gate = gate.promise;
+  refresh.owe();
+  const pending = refresh.current();
+  expect(state.displayed).toBe(previous);
+  expect(state.releases).toEqual([]);
+  gate.resolve();
+  await pending;
+  expect(state.displayed.at).toBe(previous.at + 1);
+});

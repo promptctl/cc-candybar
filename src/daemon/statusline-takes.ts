@@ -38,6 +38,8 @@ export interface Take {
   // [LAW:no-ambient-temporal-coupling] The rows a read of the site finds are
   // this take's only once a read made after it has been heard.
   readonly heard: Heard;
+  // A height refresh can keep displaying this owner's last measured rows.
+  readonly previousRows?: number;
 }
 
 const described = ({ pid, session, rows }: Printed): string =>
@@ -71,11 +73,21 @@ export class StatuslineTakes {
       this.takes.touch(key);
       return false;
     }
+    // Snapshot just the height. Several prints can arrive during one read.
+    const previousRows =
+      was &&
+      was.printed.session === printed.session &&
+      was.printed.pid === printed.pid &&
+      printed.rows > 0
+        ? was.heard()
+          ? was.printed.rows
+          : was.previousRows
+        : undefined;
     const heard = this.readAfter(
       site,
       `${siteLabel(site)} ${described(printed)} was=${was ? described(was.printed) : "-"}`,
     );
-    this.takes.set(key, { printed, heard });
+    this.takes.set(key, { printed, heard, previousRows });
     return was?.printed.session !== printed.session;
   }
 }

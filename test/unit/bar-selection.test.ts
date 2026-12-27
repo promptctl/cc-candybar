@@ -4,6 +4,7 @@ import {
   type SelectionFacts,
 } from "../../src/daemon/bar-selection";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { StatuslineTakes } from "../../src/daemon/statusline-takes";
 import type { HeldSite } from "../../src/daemon/print-sites";
 import type { KeyboardAt } from "../../src/bar-window/availability";
 
@@ -180,6 +181,43 @@ test.each<[string, Partial<SelectionFacts>]>([
     expect(selection.bound()).toBe(session);
     update(change);
     expect(selection.bound()).toBeNull();
+    expect(selection.layoutFor(session).placement).toBe("hidden");
+  } finally {
+    selection.close();
+  }
+});
+
+test("a pending height refresh retains the last confirmed layout only for its owner", () => {
+  const { selection, update } = setup();
+  const through = observable.box(0);
+  let issued = 0;
+  const takes = new StatuslineTakes(() => {
+    const ticket = ++issued;
+    return () => through.get() >= ticket;
+  });
+  const print = (rows: number, pid = 11) =>
+    takes.took({ site: pane, session, pid, rows });
+  try {
+    print(9);
+    update({ taken: (site) => takes.taken(site), requested: () => session });
+    selection.place(session, placed);
+    expect(selection.layoutFor(session).placement).toBe("hidden");
+    runInAction(() => through.set(1));
+    expect(selection.layoutFor(session)).toEqual(layout);
+    print(3);
+    print(2);
+    expect(selection.layoutFor(session)).toEqual(layout);
+    const next = { ...layout, row: 36, height: 2 };
+    runInAction(() => {
+      selection.place(session, {
+        ...placed,
+        placement: { kind: "inset", layout: next },
+        printed: { top: 36, rows: 2 },
+      });
+      through.set(3);
+    });
+    expect(selection.layoutFor(session)).toEqual(next);
+    print(4, 12);
     expect(selection.layoutFor(session).placement).toBe("hidden");
   } finally {
     selection.close();
