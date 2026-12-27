@@ -189,6 +189,7 @@ interface SavedRigid {
   readonly pieceId: number;
   readonly handle: number;
   readonly shape: Cut;
+  readonly remnantInk: Cut | undefined;
   readonly original: Cut;
   readonly measured: Bounds;
   readonly mass: number;
@@ -208,6 +209,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   readonly clamps = new Clamps();
   private collider!: Collider;
   private shape: Cut;
+  private remnantInk?: Cut;
   mass: number;
   area!: number;
   inertia!: number;
@@ -250,6 +252,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
         : solver.createRigidBody(initial.body);
     if ("handle" in initial) {
       this.mass = initial.mass;
+      this.remnantInk = initial.remnantInk;
       this.pin = initial.pin;
       this.collider = this.body.collider(0);
       this.measure(initial.measured);
@@ -281,6 +284,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       pieceId: this.pieceId,
       handle: this.body.handle,
       shape: this.shape,
+      remnantInk: this.remnantInk,
       original: this.original,
       measured: this.measured,
       mass: this.mass,
@@ -707,8 +711,14 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       if (idx < 0) return false;
       nextFaces.push(idx);
     }
-    this.shape = { ...this.shape, faces: nextFaces };
+    this.remnantInk = { ...this.shape, faces: nextFaces };
     return true;
+  }
+
+  // A remnant can wear another drawing while its collider still belongs
+  // to the admitted sheet. An arrival always draws its own fitted cut.
+  useFittedCut() {
+    this.remnantInk = undefined;
   }
 
   impulse(uv: Vec, [jx, jy]: Impulse) {
@@ -795,7 +805,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     const body = this.body;
     const pos = body.worldCom();
     return {
-      cut: this.shape,
+      cut: this.remnantInk ?? this.shape,
       pivotPx: this.pivotPxValue,
       radius: this.radius,
       partId: this.partId,
@@ -1404,7 +1414,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const jointsChanged = this.joints.wouldChange(
       this.claims.connections,
       next.connections,
-      (a) => this.endpoint(a),
+      (a) => this.endpoint(a, next),
     );
     const thermalInputChanged = !sameThermalClaims(this.claims, next);
     const released = this.withdraw(now, (key) => next.grabs.has(key));
@@ -1500,7 +1510,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:parse-dont-validate] A connection point on attached material must
   // land on it, as a strike must. Unmeasured, coasting, or ruptured-away
   // material answers no end, which suspends the connection until it returns.
-  private endpoint({ key, at }: Anchor<K>): EndpointReach {
+  private endpoint(
+    { key, at }: Anchor<K>,
+    claims = this.claims,
+  ): EndpointReach {
     const entry = this.entries.get(key);
     if (entry?.status !== "fitted" && entry?.status !== "clipped")
       return { kind: "awaiting" };
@@ -1508,10 +1521,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const portion = attachedPortions(entry.matter).findLast((p) =>
       p.covers(at),
     );
-    if (!portion)
-      return openMatter(entry.matter)
-        ? { kind: "awaiting" }
-        : { kind: "missing" };
+    if (!portion) {
+      if (!openMatter(entry.matter)) return { kind: "missing" };
+      // A receiving support can gain an endpoint during the solve.
+      // Absent supports remain suspended until a future layout edit.
+      return entry.status === "fitted" && claims.gatherings.has(key)
+        ? { kind: "receiving" }
+        : { kind: "awaiting" };
+    }
     return { kind: "attached", endpoint: portion.endpoint(at) };
   }
 
@@ -1857,6 +1874,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         !this.fitArrival(key, entry.matter, piece, entry.sheet)
       )
         return true;
+      piece.useFittedCut();
       piece.expose(
         this.solids,
         key,

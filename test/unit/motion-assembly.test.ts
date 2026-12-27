@@ -376,7 +376,7 @@ it("fits chips emitted before and after resizing a propagating fracture to the s
         expect(cut.faces[i]! < 2 ? v <= 0.5 : v >= 0.5).toBe(true);
 });
 
-it("keeps a grip on a seated tip when the opposite remnant loses its weld", () => {
+function brokenArm() {
   const w = rig<"wall" | "arm">();
   w.rules.use(
     hold("wall"),
@@ -399,6 +399,32 @@ it("keeps a grip on a seated tip when the opposite remnant loses its weld", () =
   const loose = w.solver.sample(80, "explicit").materials.find((m) => m.id)!
     .fragments[0]!;
   w.at(80);
+  return { w, loose, stop };
+}
+
+it("restores the admitted action faces when a remnant returns from a different drawing", () => {
+  const { w, stop } = brokenArm();
+  const wall = box(0, 20, 16, 24),
+    arm = box(16, 20, 140, 24);
+  w.fit({
+    wall,
+    arm: {
+      ...arm,
+      triangles: [...rectangle(0, 0, 140, 12), ...rectangle(0, 12, 140, 12)],
+    },
+  });
+  stop();
+  w.fit({ wall, arm });
+  w.rules.use(gather("arm", { supply: "recover" }));
+  const chips = w.solver
+    .sample(1800, "explicit")
+    .materials.find((m) => m.key === "arm")!.fragments;
+  expect(chips.every((f) => f.pose.status === "fitted")).toBe(true);
+  expect(new Set(chips.flatMap((f) => f.cut.faces))).toEqual(new Set([0, 1]));
+});
+
+it("keeps a grip on a seated tip when the opposite remnant loses its weld", () => {
+  const { w, stop, loose } = brokenArm();
   w.rules.use(gather("arm", { supply: "recover" }));
   w.sample(1600);
   const [a, b, c] = loose.cut.uv[0]!;
@@ -430,6 +456,24 @@ it("reserves a welded section before the other end seats", () => {
   expect(w.sample(1600).pieces.find((p) => p.key === "badge")!.status).toBe(
     "fitted",
   );
+});
+
+it("suspends the other weld while a support is absent", () => {
+  const w = rig<"strip" | "first" | "second">();
+  const section = { key: "strip", at: point(0, 0.5) } as const;
+  w.rules.use(
+    hold("first"),
+    hold("second"),
+    material("strip", { density: 2, cuts: [], elastic: brittle.elastic }),
+    weld(section, { key: "first", at: point(0.5, 0.5) }),
+    weld(section, { key: "second", at: point(0.5, 0.5) }),
+  );
+  const strip = box(20, 20, 120),
+    support = box(4, 20, 16);
+  w.fit({ strip, first: support });
+  w.sample(50);
+  w.fit({ strip, second: support });
+  expect(w.sample(100).deformations[0]!.withinLimit).toBe(true);
 });
 
 it("does not split a tick when live text reselects stock", () => {

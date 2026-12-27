@@ -41,7 +41,7 @@ export type ResolvedEndpoint = JointAnchor & {
 // material with nothing under the point misses it.
 export type EndpointReach =
   | { readonly kind: "attached"; readonly endpoint: ResolvedEndpoint }
-  | { readonly kind: "awaiting" | "missing" };
+  | { readonly kind: "awaiting" | "missing" | "receiving" };
 
 // [LAW:one-source-of-truth] Rapier's snapshot already stores every joint's
 // bodies, local anchors, motors, limits, and soft-body particle attachments;
@@ -87,6 +87,8 @@ function clamping(
   clamped: Map<number, Set<number>>,
 ): Clamp | undefined {
   if (jointKind !== "weld") return undefined;
+  if (reach.some((end) => end.kind === "awaiting" || end.kind === "missing"))
+    return;
   const [a, b] = reach.map((end) =>
     end.kind === "attached" ? end.endpoint : undefined,
   );
