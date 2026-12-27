@@ -1,3 +1,9 @@
+## [1.353.1](https://github.com/promptctl/cc-candybar/compare/v1.353.0...v1.353.1) (2026-12-27)
+
+### Bug Fixes
+
+* **daemon:** exit on install changes and start the recorded build on demand ([#1317](https://github.com/promptctl/cc-candybar/issues/1317)) ([7062e32](https://github.com/promptctl/cc-candybar/commit/7062e32ac11a4e9d5a280d0c5de027a6e6886a0b))
+
 ## [1.353.0](https://github.com/promptctl/cc-candybar/compare/v1.352.1...v1.353.0) (2026-12-27)
 
 ### Features
