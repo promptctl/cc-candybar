@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1319",
+      "ref": "refs/pull/1319/merge",
+      "sha": "7082703b11ef64e5e61154349e28e383b029b9fa",
+      "timestamp": "2026-12-27T13:28:28.211Z",
+      "commits": [
+        {
+          "sha": "7082703b11ef64e5e61154349e28e383b029b9fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:26:08-07:00",
+          "message": "Merge 078061a408521b613d322dc869eb9c3f9b277b1a into c5535dad633d723fd9f07a4284782d6521c9f7e2\n"
+        },
+        {
+          "sha": "078061a408521b613d322dc869eb9c3f9b277b1a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:25:57-07:00",
+          "message": "fix(webkit): keep the attached panel when focus leaves the terminal\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c5535dad633d723fd9f07a4284782d6521c9f7e2",
