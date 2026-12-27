@@ -1,3 +1,13 @@
+## [1.354.0](https://github.com/promptctl/cc-candybar/compare/v1.353.4...v1.354.0) (2026-12-27)
+
+### Features
+
+* **webkit:** bundle JetBrainsMono Nerd Font Mono for Candybar text ([#1321](https://github.com/promptctl/cc-candybar/issues/1321)) ([7e58ac5](https://github.com/promptctl/cc-candybar/commit/7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04))
+
+### Bug Fixes
+
+* **webkit:** keep large Shatter previews within the memory budget ([#1322](https://github.com/promptctl/cc-candybar/issues/1322)) ([375d6f5](https://github.com/promptctl/cc-candybar/commit/375d6f56b8db2292df66028647a4c2b7c934645b))
+
 ## [1.353.4](https://github.com/promptctl/cc-candybar/compare/v1.353.3...v1.353.4) (2026-12-27)
 
 ### Bug Fixes
