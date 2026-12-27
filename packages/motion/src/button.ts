@@ -1,3 +1,11 @@
+import { cellLen, graphemes } from "@promptctl/rich-js";
+import {
+  copyCanvas,
+  lettering,
+  type Ink,
+  type GlyphSlot,
+  type Lettering,
+} from "./ink.js";
 import { MotionError, type Vec } from "./contract.js";
 import type { box } from "./measure.js";
 
@@ -74,6 +82,7 @@ function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
 
 export interface ButtonInk {
   readonly signature: string;
+  readonly lettering?: Lettering;
   readonly ink: HTMLCanvasElement;
 }
 
@@ -86,10 +95,12 @@ export function inscribeButton(
   originPx: Vec,
   sizePx: Vec,
   previous: ButtonInk | undefined,
+  run?: Ink,
 ): ButtonInk {
   const { content, ...description } = text(node, style);
   const signature = JSON.stringify([sizePx, description]);
-  if (previous?.signature === signature) return previous;
+  if (previous?.signature === signature && previous.lettering?.run === run)
+    return previous;
   const { label, font, background, foreground, focus } = description;
   const doc = node.ownerDocument;
   const [w, h] = sizePx;
@@ -107,14 +118,21 @@ export function inscribeButton(
     ctx.getImageData(0, 0, 1, 1).data[3] !== 255
   )
     throw new MotionError("The button requires an opaque background");
+  if (focus) {
+    ctx.strokeStyle = foreground;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+  }
+  const paper = run && copyCanvas(ink).canvas;
   ctx.font = font;
   ctx.textBaseline = "middle";
   ctx.fillStyle = foreground;
   // [LAW:one-source-of-truth] Range gives each line's measured origin and
   // width after layout. Decline ink that cannot reproduce the line.
   const range = doc.createRange();
+  const slots: GlyphSlot[] = [];
   let start = 0;
-  for (const line of label.split("\n")) {
+  for (const [row, line] of label.split("\n").entries()) {
     if (line) {
       range.setStart(content, start);
       range.setEnd(content, start + line.length);
@@ -127,14 +145,37 @@ export function inscribeButton(
           "Canvas and the button disagree about the line width",
         );
       ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
+      if (run) {
+        // A terminal advance describes the replacement string. The browser
+        // alone knows the pixel advance in this particular button font.
+        let offset = start,
+          col = 0;
+        for (const glyph of graphemes(line)) {
+          range.setStart(content, offset);
+          offset += glyph.length;
+          range.setEnd(content, offset);
+          const box = host.measure(range.getBoundingClientRect());
+          slots.push({
+            glyph,
+            row,
+            col,
+            x: box.originPx[0] - originPx[0],
+            y: y - originPx[1],
+            width: box.sizePx[0],
+            height,
+            font,
+            foreground,
+          });
+          col += cellLen(glyph);
+        }
+      }
     }
     start += line.length + 1;
   }
-  if (focus) {
-    ctx.strokeStyle = foreground;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(1, 1, w - 2, h - 2);
-  }
 
-  return { signature, ink };
+  return {
+    signature,
+    ink,
+    lettering: run && paper && lettering(run, slots, paper),
+  };
 }

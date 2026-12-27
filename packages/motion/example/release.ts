@@ -66,7 +66,9 @@ function experiment(
     const input = controls(speed);
     const host = mountHost(kind, stage, device, input.setup, activate);
     const { world } = host;
-    const graph = frameGraph(section.querySelector<HTMLElement>(".frame-graph")!);
+    const graph = frameGraph(
+      section.querySelector<HTMLElement>(".frame-graph")!,
+    );
     let launched = false;
     let savedPulses = 0;
     let label: Label = "Launch";
@@ -159,7 +161,7 @@ function experiment(
       graph.present(view);
       compare.disabled = !sample(view);
       if (view.state === "current") {
-        const state = view.activity === "idle" ? "At rest" : "Moving";
+        const state = view.activity === "idle" ? "At rest" : "Running";
         if (activity.textContent !== state) activity.textContent = state;
         if (initial) {
           initial = false;
@@ -170,6 +172,8 @@ function experiment(
         activity.textContent = "Native controls";
       }
     });
+    section.querySelector<HTMLButtonElement>(".scramble")!.onclick =
+      host.scrambleChecks;
     compare.onclick = () => predict(false);
     compare.disabled = true;
     host.show(label, tight);

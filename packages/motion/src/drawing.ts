@@ -25,13 +25,12 @@ import {
   type Cut,
   type Lamp,
   type MaterialPoint,
-  type MaterialSample,
 } from "./geometry.js";
-import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
+import { pixelsPerMetre, type Triangle } from "./layout.js";
 import { inscription, Lighting } from "./lighting.js";
 import type { Vec, ParticleBatch } from "./contract.js";
-
-export type Image<K> = MaterialSample<K, Sheet>;
+import type { Image } from "./ink.js";
+export type { Image } from "./ink.js";
 
 function textureFor(ink: HTMLCanvasElement) {
   const texture = new CanvasTexture(ink);
@@ -68,7 +67,8 @@ class Layer<K> {
   private readonly pieces: Vec[] = [];
   private readonly partIds: number[] = [];
   private readonly pieceIds: number[] = [];
-  private readonly interactives: boolean[] = [];
+  private readonly fitted: boolean[] = [];
+  private resolved = true;
   private readonly sources: number[] = [];
   private readonly faces: Triangle[] = [];
   private mapped: readonly Cut[] = [];
@@ -156,11 +156,12 @@ class Layer<K> {
   }
 
   update(
-    { sheet, fragments, elevation }: Image<K>,
+    { sheet, fragments, elevation, unresolved }: Image<K>,
     inView: readonly number[],
     depth: number,
   ) {
     this.inscribe(sheet.ink);
+    this.resolved = !unresolved;
     const z = Math.fround(elevation * pixelsPerMetre);
     this.mesh.castShadow = z > 0;
     // [LAW:one-source-of-truth] Only new material coordinates change UVs.
@@ -183,7 +184,7 @@ class Layer<K> {
       const order = depth + n;
       const [x, y] = pose.centre;
       const glow = this.lighting.local.emit(fragments[n]!, z, order);
-      const interactive = pose.status === "fitted";
+      const fitted = pose.status === "fitted";
       // Elastic vertices already carry the world pose. Reflect physical Y
       // in both the rigid rotation and the face basis.
       const triangles = surface?.worldPx ?? cut.triangles;
@@ -233,7 +234,7 @@ class Layer<K> {
         this.emission.setXYZW(i, glow.r, glow.g, glow.b, order);
         this.partIds[i] = partId;
         this.pieceIds[i] = pieceId;
-        this.interactives[i] = interactive;
+        this.fitted[i] = fitted;
         if (remap) {
           const [from, across, along] = cut.uv[j]!;
           this.origin.setXY(i, from[0], from[1]);
@@ -274,7 +275,7 @@ class Layer<K> {
     hitPoint.set(lamp.at[0], lamp.at[1], 0);
     for (let i = this.mesh.count - 1; i >= 0; --i) {
       // Incoming material shares the fitted layer before it seats.
-      if (!this.interactives[i]) continue;
+      if (!this.fitted[i]) continue;
       const [a, b, c] = this.faces[i]!;
       // Undo the draw winding. The sheet decides edge ownership before
       // Three interpolates the selected face, just as it does for picking.
@@ -323,7 +324,7 @@ class Layer<K> {
       piece: this.pieces[i]!,
       partId: this.partIds[i]!,
       pieceId: this.pieceIds[i]!,
-      interactive: this.interactives[i]!,
+      interactive: this.resolved && this.fitted[i]!,
       face: this.sources[i]!,
       uv: onFace(this.faces[i]!, [u, v]),
     };

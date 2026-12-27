@@ -1,3 +1,4 @@
+import type { Ink } from "./ink.js";
 import { inscribeButton, type ButtonInk } from "./button.js";
 import { displayClock } from "./scheduler.js";
 import {
@@ -25,7 +26,7 @@ export interface Elements<K> extends Layout<K> {
   /** Return this stop from a React 19 callback ref. */
   bind(key: K, button: HTMLButtonElement, action?: ActionIdentity): Stop;
   /** Publish after all refs and the host layout have committed. */
-  commit(selection: string | null): void;
+  commit(selection: string | null, ink?: ReadonlyMap<K, Ink>): void;
 }
 
 interface Button {
@@ -46,6 +47,7 @@ function drawButton(
   view: Window,
   record: Button,
   isBound: () => boolean,
+  run?: Ink,
 ): Placement | null {
   const { node, action } = record;
   const style = view.getComputedStyle(node);
@@ -61,13 +63,15 @@ function drawButton(
     originPx,
     sizePx,
     record.drawing,
+    run,
   );
-  const { ink } = record.drawing;
+  const { ink, lettering } = record.drawing;
   const generation = node.matches(":disabled") ? null : action.get();
   return {
     originPx,
     sizePx,
     ink,
+    lettering,
     triangles: rectangle(0, 0, w, h),
     source: record.source,
     generation,
@@ -95,6 +99,7 @@ export function elements<K extends string>(
   const feed = signal<LayoutCommit<K>>({ state: "pending" });
   const buttons = new Map<K, Button>();
   let selection: string | null | undefined;
+  let ink: ReadonlyMap<K, Ink> | undefined;
   let revision = 0;
   let attempt = 0;
   let previous: ReturnType<typeof prepare> | undefined;
@@ -124,7 +129,9 @@ export function elements<K extends string>(
         throw new MotionError("A bound button left its layout");
       const bound = () =>
         buttons.get(key) === button && root.contains(button.node);
-      const sheet = host ? drawButton(host, view!, button, bound) : null;
+      const sheet = host
+        ? drawButton(host, view!, button, bound, ink?.get(key))
+        : null;
       placements.set(
         key,
         sheet ? { status: "fitted", sheet } : { status: "clipped" },
@@ -253,9 +260,10 @@ export function elements<K extends string>(
       }
       return () => unbind(key, button);
     },
-    commit(next) {
+    commit(next, runs) {
       ensureOpen();
       selection = next;
+      ink = runs;
       refresh();
     },
     [fitted]: {

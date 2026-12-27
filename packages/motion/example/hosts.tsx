@@ -8,6 +8,8 @@ import {
   elements,
   motion,
   rich,
+  scramble,
+  type Ink,
   signal,
   type Clock,
   type Device,
@@ -27,6 +29,7 @@ const colors = {
   gate: "#ffb37b",
 };
 const initial = {
+  ink: new Map<Command, Ink>(),
   labels: { launch: "Launch", checks: "Checks", gate: "Gate" },
   tight: false,
   generation: { launch: 0, checks: 0, gate: 0 },
@@ -76,7 +79,7 @@ function panel(
       );
       generation.launch.set(state.generation.launch);
       generation.gate.set(state.generation.gate);
-      layout.commit("release");
+      layout.commit("release", state.ink);
     },
     dispose() {
       app.unmount();
@@ -144,6 +147,7 @@ function strip(
       revision: ++revision,
       selection: "release",
       fit,
+      ink: state.ink,
       geometry: { cellPx: [cell, line], originPx: [x, (height - line) / 2] },
       action: (key) => ({
         generation: generation[key],
@@ -192,9 +196,17 @@ export function mountHost(
   let state = initial;
   return {
     world,
+    scrambleChecks() {
+      state = {
+        ...state,
+        ink: new Map([["checks", scramble({ seconds: 0.8 })]]),
+      };
+      host.show(state);
+    },
     show(label: Label, tight: boolean) {
       const { labels, generation } = state;
       state = {
+        ink: state.ink,
         labels: { ...labels, launch: label },
         tight,
         generation: {

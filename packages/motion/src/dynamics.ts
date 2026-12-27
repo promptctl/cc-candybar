@@ -892,12 +892,21 @@ interface ControlMaterial<S extends Bounds, M = Matter, G = Grips> {
   matter: M;
 }
 
+// A restore may still owe steps preceding the checkpoint. Only breakable
+// material can leave a permanent impression during that interval.
+interface EarlierReading<S> {
+  readonly until: number;
+  readonly sheet: S;
+  readonly previous?: EarlierReading<S>;
+}
+
 type AttachedEntry<S extends Bounds, M = Matter, G = Grips> = ControlMaterial<
   S,
   M,
   G
 > & {
   readonly status: "fitted" | "clipped";
+  earlier?: EarlierReading<S>;
 };
 
 type RetiringEntry<
@@ -1088,6 +1097,13 @@ function sameThermalClaims<K>(a: Claims<K>, b: Claims<K>): boolean {
   return true;
 }
 
+// [LAW:one-way-deps] An instantaneous sheet needs no lifecycle. The adapter
+// for changing ink supplies immutable values at the same material boundaries.
+interface SheetTimeline<S> {
+  fit(sheet: S, previous: S | undefined, instant: number): S;
+  freeze(sheet: S, instant: number): S;
+}
+
 export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly solver: Solver;
   private readonly solids: Solids<K>;
@@ -1111,6 +1127,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private remainder = 0;
   private untilTick = tick;
   private simulated = 0;
+  // Admitted time advances through sleep, too. Presentation can progress
+  // without asking Rapier or thermal to take another step.
+  private accepted = 0;
+  get acceptedTime() {
+    return this.accepted + this.remainder;
+  }
   private omitted = 0;
 
   private claims: Claims<K> = {
@@ -1130,19 +1152,22 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   };
   private pauses = 0;
 
-  constructor(saved?: {
-    bytes: Uint8Array;
-    origin: number;
-    nextPartId: number;
-    pending: ReadonlyArray<Contact<K>>;
-    exchanges: ReadonlyArray<Exchange<K>>;
-    fractures: ReadonlyArray<Fracture<K>>;
-    elasticWork: number;
-    driveWork: number;
-    captureWork: number;
-    dampingLoss: number;
-    thermal: SavedThermalState<K>;
-  }) {
+  constructor(
+    saved?: {
+      bytes: Uint8Array;
+      origin: number;
+      nextPartId: number;
+      pending: ReadonlyArray<Contact<K>>;
+      exchanges: ReadonlyArray<Exchange<K>>;
+      fractures: ReadonlyArray<Fracture<K>>;
+      elasticWork: number;
+      driveWork: number;
+      captureWork: number;
+      dampingLoss: number;
+      thermal: SavedThermalState<K>;
+    },
+    private readonly timeline?: SheetTimeline<S>,
+  ) {
     this.solver = saved
       ? Solver.restoreSnapshot(saved.bytes)
       : new Solver({ x: 0, y: gravity });
@@ -1269,6 +1294,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       remainder,
       untilTick,
       simulated,
+      accepted,
+      timeline,
       omitted,
       pauses,
     } = this;
@@ -1276,7 +1303,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       byteLength:
         saved.bytes.byteLength + thermalBytes + (this.air?.byteLength ?? 0),
       open(now?: number) {
-        const next = new Dynamics<K, S>(saved);
+        const next = new Dynamics<K, S>(saved, timeline);
         try {
           next.claims = claims;
           if (claims.air) next.air = new AirGrid(claims.air.grid, saved.air);
@@ -1289,6 +1316,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.remainder = remainder;
           next.untilTick = untilTick;
           next.simulated = simulated;
+          next.accepted = accepted;
           next.omitted = omitted;
           next.pauses = pauses;
           for (const [key, entry] of entries) next.reconnect(key, entry);
@@ -1630,14 +1658,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return this.moving || this.thermal.active;
   }
 
+  private admitTime(elapsed: number, mode: Advance) {
+    if (this.suspended) return 0;
+    return mode === "display" ? Math.min(elapsed, displayLimit) : elapsed;
+  }
+
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
   elapse(nowMs: number, mode: Advance = "display") {
     const instant = this.date.at(nowMs);
     this.hostMs = nowMs;
     const elapsed = instant - this.processed;
-    const limit = mode === "display" ? displayLimit : elapsed;
-    const admitted = this.suspended ? 0 : Math.min(elapsed, limit);
+    const admitted = this.admitTime(elapsed, mode);
     if (this.active) this.omitted += elapsed - admitted;
 
     // [LAW:no-ambient-temporal-coupling] A coasting body may be the last
@@ -1653,6 +1685,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (deadline <= instant) this.retireThrough(instant);
     this.processed = instant;
     if (!this.active) {
+      this.accepted += this.remainder;
       this.remainder = 0;
       this.untilTick = tick;
     }
@@ -1730,6 +1763,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           for (const body of rigidPortions(entry.matter))
             next = Math.min(next, body.arrival);
       });
+      this.accepted += next - this.simulated;
       this.integrate(this.simulated, next - this.simulated);
       this.simulated = next;
       this.driven((entry, drive) => {
@@ -1778,20 +1812,21 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:one-source-of-truth] Freeze an immutable DetachedShard value per
   // severed piece so future ink, surface, or thermal edits on surviving
   // remnants never clobber earlier detached debris.
-  private releaseShards(
-    key: K,
-    entry: Pick<ControlMaterial<S>, "admission">,
-    visible: boolean,
-    sheet: S,
-    pieces: readonly Rigid[],
-  ) {
+  private releaseShards(key: K, entry: LiveEntry<S>, pieces: readonly Rigid[]) {
     if (!pieces.length) return;
+    const visible = entry.status === "fitted";
+    let sheet = entry.sheet;
+    let earlier = visible ? entry.earlier : undefined;
+    while (earlier && this.accepted < earlier.until) {
+      sheet = earlier.sheet;
+      earlier = earlier.previous;
+    }
     const solidSurface = visible
       ? detachedSurface(this.claims.solids.get(key))
       : undefined;
     const exposure: ShardExposure<S> = {
       state: visible ? "visible" : "clipped",
-      sheet,
+      sheet: this.timeline?.freeze(sheet, this.accepted) ?? sheet,
     };
     const thermalSettings = this.claims.thermals.get(key);
     for (const piece of pieces) {
@@ -1933,13 +1968,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       return piece;
     });
     entry.grips.reconcile(originalPortions(matter));
-    this.releaseShards(
-      key,
-      entry,
-      entry.status === "fitted",
-      entry.sheet,
-      released,
-    );
+    this.releaseShards(key, entry, released);
   }
 
   private exposeArrivals(
@@ -1998,13 +2027,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     });
     if (lost.length) {
       matter.arrivals = retained;
-      this.releaseShards(
-        key,
-        prior,
-        prior.status === "fitted",
-        prior.sheet,
-        lost,
-      );
+      this.releaseShards(key, prior, lost);
     }
   }
 
@@ -2053,13 +2076,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         changed = true;
         entry.matter.remnants = kept;
         entry.grips.reconcile(attachedPortions(entry.matter));
-        this.releaseShards(
-          key,
-          entry,
-          entry.status === "fitted",
-          entry.sheet,
-          released,
-        );
+        this.releaseShards(key, entry, released);
         this.refreshRemnantDrive(key, entry.matter);
       }
     }
@@ -2176,13 +2193,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     };
     entry.matter = fractured;
     entry.grips.reconcile(result.remnants.map((r) => r.rigid));
-    this.releaseShards(
-      key,
-      entry,
-      entry.status === "fitted",
-      entry.sheet,
-      result.detached,
-    );
+    this.releaseShards(key, entry, result.detached);
     this.refreshRemnantDrive(key, fractured);
     return strip;
   }
@@ -2201,6 +2212,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     for (const entry of this.entries.values()) {
       if (entry.status !== "fitted" && entry.status !== "clipped") continue;
       if (!entry.properties.fracture) continue;
+      if (entry.earlier && this.accepted >= entry.earlier.until)
+        entry.earlier = undefined;
       const { matter } = entry;
       if (matter.kind === "elastic") incident.set(matter.strip.partId, []);
       if (matter.kind === "fractured")
@@ -2270,13 +2283,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       fractured.remnants = nextRemnants;
       if (replaced.length !== before) {
         entry.grips.reconcile(attachedPortions(fractured));
-        this.releaseShards(
-          key,
-          entry,
-          entry.status === "fitted",
-          entry.sheet,
-          newlyDetached,
-        );
+        this.releaseShards(key, entry, newlyDetached);
         this.refreshRemnantDrive(key, fractured);
       }
     }
@@ -2629,10 +2636,19 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
   }
 
+  private fittedSheet(sheet: S, previous?: S, now = this.acceptedTime) {
+    return this.timeline?.fit(sheet, previous, now) ?? sheet;
+  }
+
   // [LAW:one-source-of-truth] The saved material sets the geometry. The
   // live host supplies the current ink and stacking order. This is neither
   // a physical input nor a display turn, so leave unsampled time intact.
   reconcile({ members }: MaterialFit<K, S>) {
+    // A fresh reading starts at the checkpoint. Its first display still
+    // owes the solver any unsampled time preceding the checkpoint.
+    const gap = this.date.at(this.hostMs) - this.processed;
+    const instant = this.acceptedTime + this.admitTime(gap, "display");
+    const catchingUp = instant > this.acceptedTime && this.moving;
     const next = new Map<K, Entry<S>>();
     for (const [key, entry] of this.entries)
       if (entry.status === "retiring") next.set(key, entry);
@@ -2650,7 +2666,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         entry?.status === "fitted" &&
         refit(entry.sheet, member.sheet) === "ink"
       )
-        next.set(key, { ...entry, sheet: member.sheet });
+        next.set(key, {
+          ...entry,
+          sheet: this.fittedSheet(member.sheet, entry.sheet, instant),
+          earlier:
+            entry.properties.fracture && catchingUp
+              ? { until: instant, sheet: entry.sheet, previous: entry.earlier }
+              : undefined,
+        });
       else throw new MotionError(`Checkpoint layout differs at ${key}`);
     }
     this.entries = next;
@@ -2734,14 +2757,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           if (fractured.arrivals.length)
             changes.push(() => this.releaseArrivals(key, prior, fractured));
           if (fractured.kind === "fractured" && fractured.remnants.length > 0) {
-            const visible = prior.status === "fitted";
             changes.push(() => {
               const released = fractured.remnants.map(
                 (r) => this.arrestRemnant(r).rigid,
               );
               fractured.remnants = [];
               prior.grips.clear();
-              this.releaseShards(key, prior, visible, prior.sheet, released);
+              this.releaseShards(key, prior, released);
             });
           }
           continue;
@@ -2760,7 +2782,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         const retiring: RetiringEntry<S> = {
           admission: prior.admission,
           properties: prior.properties,
-          sheet: prior.sheet,
+          sheet:
+            this.timeline?.freeze(prior.sheet, this.acceptedTime) ??
+            prior.sheet,
           grips: prior.grips,
           matter: prior.matter,
           status: "retiring",
@@ -2793,7 +2817,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
             const added: AttachedEntry<S> = {
               admission,
               status: "fitted",
-              sheet: member.sheet,
+              sheet: this.fittedSheet(member.sheet),
               properties,
               grips: this.makeGrips(),
               matter: this.admitMatter(key, properties, member.sheet),
@@ -2807,7 +2831,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         const updated: AttachedEntry<S> = {
           admission: prior.admission,
           status: member.status,
-          sheet: plan.sheet,
+          sheet: this.fittedSheet(plan.sheet, prior.sheet),
           properties: prior.properties,
           grips: prior.grips,
           matter: prior.matter,
@@ -2852,13 +2876,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
               }
               if (lost.length > 0) {
                 matter.remnants = kept;
-                this.releaseShards(
-                  key,
-                  updated,
-                  prior.status === "fitted",
-                  prior.sheet,
-                  lost,
-                );
+                this.releaseShards(key, prior, lost);
                 this.refreshRemnantDrive(key, matter);
               }
             }
