@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1316",
-      "ref": "refs/pull/1316/merge",
-      "sha": "b0fdffd7d0ccbee967b2c4b966f61c2e17cddcf2",
-      "timestamp": "2026-12-27T08:01:39.605Z",
-      "commits": [
-        {
-          "sha": "b0fdffd7d0ccbee967b2c4b966f61c2e17cddcf2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:57:50Z",
-          "message": "Merge aae6c7204ca5d9d98567c51279b582dc333968f0 into 418eecb4c205561203fadb734ef54b570bbb9e03\n"
-        },
-        {
-          "sha": "aae6c7204ca5d9d98567c51279b582dc333968f0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:57:47-07:00",
-          "message": "Merge branch 'main' into motion/panel-content"
-        },
-        {
-          "sha": "de0190fe77d3b8759e13e3105557b1d4ed34b9f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:52:12-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/panel-content\n\n# Conflicts:\n#\tpackages/motion/src/dynamics.ts\n"
-        },
-        {
-          "sha": "7f50fb8d18c832a8fc4a569012e73d68c4272ad7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:44:49-07:00",
-          "message": "fix(webkit): retain running transitions across revisions and scope previews to bar controls\n"
-        },
-        {
-          "sha": "17469d2246cdf8721ea2dc4969432a8a3d931897",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T00:38:16-07:00",
-          "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "418eecb4c205561203fadb734ef54b570bbb9e03",
-      "timestamp": "2026-12-27T08:00:06.142Z",
+      "sha": "92d67395f1452b5543e6a4aefcdf09e8d0d20526",
+      "timestamp": "2026-12-27T08:05:00.971Z",
       "commits": [
         {
-          "sha": "418eecb4c205561203fadb734ef54b570bbb9e03",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T07:56:34Z",
-          "message": "chore(release): set `package.json` to 1.352.1\n\n## [1.352.1](https://github.com/promptctl/cc-candybar/compare/v1.352.0...v1.352.1) (2026-12-27)\n\n### Bug Fixes\n\n* **motion:** release grouped tips and decouple debris lifetime from transitions ([#1315](https://github.com/promptctl/cc-candybar/issues/1315)) ([f5afccb](https://github.com/promptctl/cc-candybar/commit/f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e))\n"
+          "sha": "92d67395f1452b5543e6a4aefcdf09e8d0d20526",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T01:03:14-07:00",
+          "message": "feat(webkit): render installed panels through Motion elements (#1316)\n\n* feat(webkit): bind the installed panel directly to Motion elements\n\n* fix(webkit): retain running transitions across revisions and scope previews to bar controls"
         }
       ]
     },
