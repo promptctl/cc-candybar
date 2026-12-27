@@ -133,7 +133,7 @@ function tryPolygon(pts: Float32Array): ConvexPolygon | undefined {
       const bx = Math.fround(pts[2 * next]! - pts[2 * i]!);
       const by = Math.fround(pts[2 * next + 1]! - pts[2 * i + 1]!);
       const turn = Math.fround(Math.fround(ax * by) - Math.fround(ay * bx));
-      if (!(turn > 0)) return undefined;
+      if (!(turn > 0) || collinear(ax, ay, bx, by)) return undefined;
     }
   }
   return new ConvexPolygon(pts, true);
@@ -143,6 +143,44 @@ function polygon(pts: Float32Array): ConvexPolygon {
   const poly = tryPolygon(pts);
   if (!poly) throw new MotionError("Cannot resolve a material face");
   return poly;
+}
+
+// Parry ConvexPolygon::from_convex_polyline removes a corner when
+// adjacent normals agree to sqrt(f32::EPSILON). On a triangle that loses
+// the entire shape. Compare squared cosines before constructing the fan.
+const parallel = (1 - Math.sqrt(2 ** -23)) ** 2;
+function collinear(ax: number, ay: number, bx: number, by: number) {
+  const dot = ax * bx + ay * by;
+  return (
+    dot > 0 && dot * dot > parallel * (ax * ax + ay * ay) * (bx * bx + by * by)
+  );
+}
+
+function appendFace(shapes: ConvexPolygon[], pts: Float32Array) {
+  for (let i = 0; i < 6; i += 2) {
+    const j = (i + 2) % 6,
+      k = (i + 4) % 6;
+    const ax = pts[i]!,
+      ay = pts[i + 1]!,
+      bx = pts[j]!,
+      by = pts[j + 1]!,
+      cx = pts[k]!,
+      cy = pts[k + 1]!;
+    if (!collinear(bx - ax, by - ay, cx - bx, cy - by)) continue;
+    // The altitude from the obtuse vertex divides the same face into
+    // two right triangles. Keep polygon mass properties for both.
+    const dx = cx - ax,
+      dy = cy - ay;
+    const u = ((bx - ax) * dx + (by - ay) * dy) / (dx * dx + dy * dy);
+    const x = ax + u * dx,
+      y = ay + u * dy;
+    shapes.push(
+      polygon(new Float32Array([ax, ay, bx, by, x, y])),
+      polygon(new Float32Array([x, y, bx, by, cx, cy])),
+    );
+    return;
+  }
+  shapes.push(polygon(pts));
 }
 
 // Each clipped cell can contribute several triangle fans. Only triangles
@@ -228,7 +266,7 @@ export function footprint(
       );
       i++;
     } else {
-      shapes.push(polygon(pointsOf(face)));
+      appendFace(shapes, pointsOf(face));
     }
   }
   if (shapes.length === 1) return new ColliderDesc(shapes[0]!);

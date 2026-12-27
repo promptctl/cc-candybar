@@ -16,11 +16,16 @@ interface Row<K, T> {
 // row cursor. A single short segment can pass the press on its first split.
 export class Departure<K, T> {
   private constructor(
-    readonly press: Press,
+    readonly press: Press | undefined,
     private readonly rows: Array<Row<K, T>>,
     readonly id: symbol,
     private remaining: number | "lastBreak" | "cold",
   ) {}
+
+  /** A withdrawn flight has no supports to load or gate to announce. */
+  static withdrawal<K, T>(id: symbol) {
+    return new Departure<K, T>(undefined, [], id, "lastBreak");
+  }
 
   get lastBreak() {
     return typeof this.remaining !== "number";

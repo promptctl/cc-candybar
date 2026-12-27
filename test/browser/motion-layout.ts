@@ -2964,11 +2964,19 @@ async function handoff(device: Device) {
   clock.turn(70);
   badge("2,944");
   check(!events.length, "Exit started before seating");
+  const changeInk = world.milestones.listen((e) => {
+    if (e.kind === "retirement") badge("3,379");
+  });
   for (let i = 0; i < 10 && !events.length; i++) clock.turn(30);
+  changeInk();
   check(events[0]?.kind === "retirement", "Seated badge never retired");
+  check(
+    events[1]?.kind === "lastBreak",
+    "Synchronous refit swallowed the break",
+  );
   const ink = () => root.querySelector("canvas")!.toDataURL();
   const frozen = ink();
-  badge("3,379");
+  badge("4,000");
   check(ink() === frozen, "An edit changed departing ink");
   await click(local(root, 20, 12));
   check(actions.length === 1, "Departing badge took input");

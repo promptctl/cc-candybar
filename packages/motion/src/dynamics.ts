@@ -908,6 +908,30 @@ function openMatter<R, E>(matter: Matter<R, E>): matter is OpenMatter<R> {
   return matter.kind === "assembly" || matter.kind === "fractured";
 }
 
+function seated(matter: OpenMatter) {
+  return (
+    !(matter.kind === "assembly" && matter.pending?.length) &&
+    matter.arrivals.every((a) => a.attachment.kind === "seated")
+  );
+}
+
+// [LAW:single-enforcer] The adhesive face remains a solid even if an
+// author withdraws a contact override while a stock cut is locked.
+function contactSurface<K>(claims: Claims<K>, key: K, matter: Matter) {
+  return (
+    claims.solids.get(key) ??
+    (matter.kind === "assembly" ? backingSurface : undefined)
+  );
+}
+
+function claimDelivery<K>(claims: Claims<K>, key: K) {
+  if (claims.gatherings.has(key) || claims.offsets.has(key))
+    throw new RuleConflict(
+      String(key),
+      `Layout delivery owns the supply and offset on ${String(key)}`,
+    );
+}
+
 // [LAW:types-are-the-program] A key can precede its first measurement.
 // Only intact measured material can coast in the 180 ms retiring window;
 // fractured controls release their remnants into loose debris on removal.
@@ -921,6 +945,7 @@ interface ControlMaterial<S extends Bounds, M = Matter, G = Grips> {
 }
 
 interface Frozen {
+  readonly drive: Drive | undefined;
   readonly id: symbol;
   readonly surface: ContactSurface;
   readonly heat: ThermalSettings;
@@ -1443,6 +1468,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // live entry in one place so pre-advance tick splitting and post-advance
   // solver mutation cannot diverge.
   private diffEntry(key: K, entry: LiveEntry<S>, next: Claims<K>) {
+    if (entry.matter.kind === "assembly" && entry.matter.pending)
+      claimDelivery(next, key);
     const proposal = next.materials.get(key);
     if (proposal && !sameMaterial(proposal, entry.properties))
       throw new RuleConflict(
@@ -1626,7 +1653,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           this.exposeArrivals(
             key,
             entry.matter,
-            diff.surfaceChange.surface,
+            contactSurface(next, key, entry.matter),
             entry.admission,
           );
       }
@@ -1647,6 +1674,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
     if (replaced.length)
       thermalChanged = this.syncTopology(replaced) || thermalChanged;
+    this.handoff();
     const progressed =
       this.simulated !== wasSimulated || this.active !== wasActive;
     return (
@@ -1836,14 +1864,19 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
-  // [LAW:single-enforcer] Only current claims on attached entries supply
-  // a drive or seat a body. A released body remains in the same solver.
+  // [LAW:single-enforcer] A support in transit keeps its drive until
+  // fracture. The new selection's claims can already reuse the same key.
   private driven(visit: (entry: AttachedEntry<S>, drive: Drive) => void) {
     for (const [key, drive] of this.claims.drives) {
       const entry = this.entries.get(key);
       if (entry?.status === "fitted" || entry?.status === "clipped")
         visit(entry, drive);
     }
+    for (const run of this.departures)
+      for (const [, part] of run.supports()) {
+        const drive = part.retiring.drive;
+        if (drive && !openMatter(part.matter)) visit(part, drive);
+      }
   }
 
   // [LAW:one-source-of-truth] A pin arrival changes prescribed motion.
@@ -1875,7 +1908,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       readonly participantGroups: ReadonlyArray<readonly number[]>;
       readonly readPower: () => number;
     }> = [];
-    for (const entry of this.entries.values()) {
+    for (const [, entry] of this.supports()) {
       if (entry.status !== "unmeasured" && entry.matter.kind === "elastic") {
         const { strip } = entry.matter;
         sources.push({
@@ -1908,14 +1941,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // remnants never clobber earlier detached debris.
   private releaseShards(
     key: K,
-    entry: Pick<ControlMaterial<S>, "admission" | "retiring">,
+    entry: ControlMaterial<S>,
     visible: boolean,
     sheet: S,
     pieces: readonly Rigid[],
   ) {
     if (!pieces.length) return;
     const solidSurface = visible
-      ? detachedSurface(entry.retiring?.surface ?? this.claims.solids.get(key))
+      ? detachedSurface(
+          entry.retiring?.surface ??
+            contactSurface(this.claims, key, entry.matter),
+        )
       : undefined;
     const exposure: ShardExposure<S> = {
       state: visible ? "visible" : "clipped",
@@ -1995,20 +2031,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const choice = this.claims.transition;
     const initial = this.selection === "initial";
     const live = this.selection === "live";
+    const instant = !choice && !this.destination && !this.departures.length;
     this.destination = undefined;
     this.queued = undefined;
-    if (initial || (!choice && !this.departures.length)) {
+    if (initial || instant) {
       this.discard();
     } else {
-      const run = live && choice?.exit ? this.depart(choice.exit) : undefined;
-      if (!run) {
-        this.joints.clear();
-        for (const entry of this.entries.values()) {
-          if (entry.status === "unmeasured") continue;
-          entry.grips.clear();
-          retireMatter(this.solver, entry.matter);
-        }
-      }
+      const run = live ? this.depart(choice?.exit) : undefined;
       this.entries.clear();
       if (!empty && (choice?.enter || this.departures.length)) {
         const supply = choice?.enter ?? "instant";
@@ -2030,10 +2059,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:no-ambient-temporal-coupling] Take the imprint here, at retirement.
   // Approaches lose their springs. Seats keep their locks until their own
   // press reaches them. No cut is manufactured to complete a partial badge.
-  private depart(press: Press) {
+  private depart(press: Press | undefined) {
     const id = Symbol("departure");
     const groups = new Map<K, Array<Pressed<S>>>();
-    this.joints.clear();
+    this.joints.sync(new Map(), (a) => this.endpoint(a));
     for (const [key, entry] of this.entries) {
       if (entry.status === "unmeasured") continue;
       entry.grips.clear();
@@ -2048,17 +2077,23 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       const portions: Matter[] = [];
       if (openMatter(matter)) {
         if (matter.kind === "assembly") dropFaces(this.solver, matter);
-        for (const arrival of matter.arrivals) {
-          if (arrival.attachment.kind === "seated")
-            portions.push({ kind: "assembly", arrivals: [arrival] });
-          else {
-            detach(this.solver, arrival.attachment);
-            arrival.piece.wake();
-            this.releaseShards(key, entry, entry.status === "fitted", sheet, [
-              arrival.piece,
-            ]);
-          }
-        }
+        matter.arrivals = matter.arrivals.filter((arrival) => {
+          if (arrival.attachment.kind === "seated") return true;
+          detach(this.solver, arrival.attachment);
+          arrival.piece.wake();
+          this.releaseShards(key, entry, entry.status === "fitted", sheet, [
+            arrival.piece,
+          ]);
+          return false;
+        });
+      }
+      if (!press) {
+        retireMatter(this.solver, matter);
+        continue;
+      }
+      if (openMatter(matter)) {
+        for (const arrival of matter.arrivals)
+          portions.push({ kind: "assembly", arrivals: [arrival] });
         if (matter.kind === "fractured" && matter.remnants.length)
           portions.push({ ...matter, arrivals: [] });
       } else if (matter.kind === "rigid") {
@@ -2067,14 +2102,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       } else portions.push(matter);
       const parts = portions.map((portion): Pressed<S> => {
         const frozen: Frozen = {
+          drive: this.claims.drives.get(key),
           id,
           heat,
           surface,
           speed: press.speed,
         };
-        if (entry.status === "fitted")
+        if (entry.status === "fitted") {
           for (const body of originalPortions(portion))
             body.expose(this.solids, key, surface);
+          if (openMatter(portion))
+            this.exposeArrivals(key, portion, surface, entry.admission);
+        }
         return {
           admission: Symbol("retiring layer"),
           sheet,
@@ -2100,18 +2139,27 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       entry.matter = { kind: "assembly", arrivals: [] };
     }
+    let withdrawal: symbol | undefined;
     this.detachedShards = this.detachedShards.map((shard) => {
       if (shard.departure) return shard;
+      const current = this.entries.get(shard.key);
+      const owned =
+        press &&
+        current &&
+        current.status !== "unmeasured" &&
+        current.admission === shard.admission;
       const { originPx, sizePx } = shard.exposure.sheet;
       return {
         ...shard,
-        departure: id,
+        departure: owned ? id : (withdrawal ??= Symbol("withdrawal")),
         outlet: Math.max(
           shard.piece.centre[1],
           (originPx[1] + sizePx[1]) / pixelsPerMetre,
         ),
       };
     });
+    if (withdrawal) this.departures.push(Departure.withdrawal(withdrawal));
+    if (!press) return;
     const run = Departure.layout(id, press, groups);
     this.departures.push(run);
     this.report(id, "retirement");
@@ -2199,29 +2247,33 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private settled() {
     for (const entry of this.entries.values()) {
       if (entry.status !== "fitted" || !openMatter(entry.matter)) continue;
-      const m = entry.matter;
-      if (
-        (m.kind === "assembly" && m.pending?.length) ||
-        m.arrivals.some((a) => a.attachment.kind === "approach")
-      )
-        return false;
+      if (!seated(entry.matter)) return false;
     }
     return true;
   }
 
   private handoff() {
+    this.advanceDepartures();
+    if (this.destination) this.receive(this.destination);
+    // Zero-offset stock can lock in receive at this very same date.
     if (this.queued && this.settled()) {
       this.depart(this.queued);
       this.destination = undefined;
       this.queued = undefined;
       this.selection = "departed";
       this.syncTopology();
+      this.advanceDepartures();
     }
+  }
+
+  private advanceDepartures() {
     if (this.departures.length) {
       const replaced: Portion[] = [];
       for (const run of this.departures) {
+        const press = run.press;
+        if (!press) continue;
         const last = run.advance(
-          (key, part) => this.press(key, part, run.press, replaced),
+          (key, part) => this.press(key, part, press, replaced),
           (part) => part.matter.kind === "fractured" && !part.matter.tip,
         );
         if (last) this.report(run.id, "lastBreak");
@@ -2231,11 +2283,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         if (!run.lastBreak || run.cold || this.thermal.hot(run.id)) continue;
         if (Array.from(run.supports()).some(([, p]) => hasMaterial(p.matter)))
           continue;
-        if (run.cool()) this.report(run.id, "cold");
+        if (run.cool() && run.press) this.report(run.id, "cold");
       }
       if (this.departures.some((run) => run.cold)) this.exportCold();
     }
-    if (this.destination) this.receive(this.destination);
   }
 
   private exportCold() {
@@ -2566,7 +2617,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // while physically held by a joint or active grip; otherwise it detaches.
   private releaseUnanchoredRemnants(): boolean {
     let changed = false;
-    for (const [key, entry] of this.entries) {
+    for (const [key, entry] of this.supports()) {
       if (
         (entry.status !== "fitted" && entry.status !== "clipped") ||
         entry.matter.kind !== "fractured" ||
@@ -2590,7 +2641,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           entry.sheet,
           released,
         );
-        this.refreshRemnantDrive(key, entry.matter);
+        if (!entry.retiring) this.refreshRemnantDrive(key, entry.matter);
       }
     }
     return changed;
@@ -2723,7 +2774,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return strip;
   }
 
-  private *breakable(): Generator<readonly [K, Entry<S>]> {
+  private *supports(): Generator<readonly [K, Entry<S>]> {
     yield* this.entries;
     for (const run of this.departures) yield* run.supports();
   }
@@ -2739,7 +2790,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // Index only material that can still break. A contact between two
     // breakable parts references one budget from both adjacency lists.
     const incident = new Map<number, ContactLossTicket[]>();
-    for (const [, entry] of this.breakable()) {
+    for (const [, entry] of this.supports()) {
       if (entry.status !== "fitted" && entry.status !== "clipped") continue;
       if (!entry.properties.fracture) continue;
       const { matter } = entry;
@@ -2754,7 +2805,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         incident.get(ticket.partB)?.push(ticket);
       }
 
-    for (const [key, entry] of this.breakable()) {
+    for (const [key, entry] of this.supports()) {
       if (
         (entry.status !== "fitted" && entry.status !== "clipped") ||
         entry.matter.kind !== "fractured" ||
@@ -2889,7 +2940,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private boundaries() {
     if (this.air) {
       this.air.begin();
-      for (const [, entry] of this.breakable()) {
+      for (const [, entry] of this.supports()) {
         if (entry.status === "unmeasured" || entry.matter.kind === "elastic")
           continue;
         for (const rigid of rigidPortions(entry.matter))
@@ -3115,12 +3166,14 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   ): Matter {
     if (this.selection === "departed")
       return { kind: "assembly", arrivals: [] };
-    if (this.destination)
+    if (this.destination) {
+      claimDelivery(this.claims, key);
       return {
         kind: "assembly",
         arrivals: [],
         pending: this.faces(sheet, properties),
       };
+    }
     const { cuts, density, elastic } = properties;
     const supply = this.claims.gatherings.get(key);
     if (supply) return this.supply(key, sheet, properties, supply);
@@ -3385,8 +3438,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           const drive = this.claims.drives.get(key);
           const surface =
             member.status === "fitted"
-              ? (this.claims.solids.get(key) ??
-                (prior.matter.kind === "assembly" ? backingSurface : undefined))
+              ? contactSurface(this.claims, key, prior.matter)
               : undefined;
           // [LAW:one-source-of-truth] Retiring already left material in the free
           // state; reinstall only when a non-free drive claims the reclaimed key.
@@ -3757,10 +3809,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           legible:
             !this.destination ||
             entry.matter.kind !== "assembly" ||
-            (!entry.matter.pending?.length &&
-              entry.matter.arrivals.every(
-                (a) => a.attachment.kind === "seated",
-              )),
+            seated(entry.matter),
           fragments,
         });
     }

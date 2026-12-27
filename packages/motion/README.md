@@ -541,6 +541,8 @@ Each row starts at the left. Releasing material at the tip presses the next supp
 
 Choose `"firstOpening"` to supply the first clear cut, `"lastBreak"` for the final support starting to break, or `"cold"` for the departure’s last hot material to cool. Every cut still needs space at supply and at seating. Stock offsets are in metres. Use `material` to divide an incoming control into multiple cuts. Detached matter can cross the new drawing. The default press uses cooling stock and scene-only fragment contact. Explicit `thermal` and `solid` rules set the material response, so an insulated hot exit can keep a cold gate closed.
 
+Layout delivery owns a receiving key’s stock and offset. Remove keyed `gather` and `initial` rules before admitting that key through a transition. As with other stock, arriving cuts are rigid. A later press uses the configured thickness, modulus and fracture law when present.
+
 For a badge sequence, start from null, commit the badge and call `retireWhenSeated()`. Keep publishing live readings under its selection. The exit takes its imprint when seating finishes. Subscribe with `world.milestones.listen(event => …)` to observe `"retirement"`, openings, breaks and cooling once per world. Match `event.departure` from retirement to its `"cold"` occurrence before publishing the next pair of badges. The returned function ends the subscription. Each event carries `time` in physical seconds and also appears in the frame’s `milestones`. Changing selection supersedes pending delivery and queued exits. A seated portion can break again and withdrawn material keeps its motion. The newly assembled label answers its current action once all its cuts seat.
 
 ## Refit a strip and inspect it at a second scale

@@ -201,10 +201,14 @@ export function motion<K extends string>(
       )
         present(view, completed);
     });
-    for (const event of completed.frame.milestones) {
-      if (stage !== session) break;
-      milestones.emit(event);
-    }
+    // [LAW:no-ambient-temporal-coupling] A listener may commit a new
+    // reading. The entire solved batch still belongs to the sample.
+    if (completed.frame.milestones.length)
+      runAll(
+        completed.frame.milestones.map((event) => () => {
+          if (session.state !== "disposed") milestones.emit(event);
+        }),
+      );
   }
 
   function active() {

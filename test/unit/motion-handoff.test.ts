@@ -10,7 +10,12 @@ import {
   shatter,
   thermal,
   pressOf,
+  free,
+  gather,
+  hold,
+  solid,
 } from "../../packages/motion/src/rules";
+import { point, impulse } from "../../packages/motion/src/values";
 import { ready } from "../../packages/motion/src/ready";
 import { box, fit, rig } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
@@ -245,4 +250,104 @@ it("keeps one-sided changes usable and rejects malformed authored choices before
   expect(w.sample(1220).pieces.length).toBeGreaterThan(0);
   expect(w.sample(2600).pieces).toEqual([]);
   expect(w.solver.active).toBe(false);
+});
+
+it("withdraws standalone stock and keeps its heat out of the next cold gate", () => {
+  const w = rig<string>();
+  const remove = w.rules.use(assemble());
+  w.rules.use(thermal("hot", { kelvin: 540, specificHeat: 10 }));
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ hot: rows.a }));
+  const inFlight = w.sample(50).pieces[0]!;
+  w.solver.fit(50, replace({ b: rows.b }));
+  const next = w.sample(50);
+  expect(next.pieces).toContainEqual(inFlight);
+  expect(next.thermal.bodies[0]!.kelvin).toBe(540);
+  w.sample(800);
+  remove();
+  w.rules.use(chain(shatter(), "cold", assemble()));
+  w.solver.fit(800, replace({ c: rows.c }));
+  const last = w.sample(1900);
+  expect(stock(last)[0]?.time).toBe(when(last, "cold"));
+  expect(last.pieces.some((p) => p.key === "hot")).toBe(true);
+  expect(last.pieces.find((p) => p.key === "c")?.status).toBe("fitted");
+});
+
+it("keeps a seat reserved across surface removal and a reused key", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(
+      shatter({ pressure: 100 }),
+      "firstOpening",
+      assemble({ offset: [0, 0] }),
+    ),
+  );
+  const remove = w.rules.use(solid("a", { friction: 0.3, restitution: 0.1 }));
+  w.solver.fit(0, { kind: "retired" });
+  w.solver.fit(0, replace({ a: rows.a }));
+  expect(w.sample(0).pieces[0]?.status).toBe("fitted");
+  remove();
+  w.solver.fit(0, replace({ a: rows.a }));
+  const waiting = w.sample(120);
+  expect(stock(waiting)).toEqual([]);
+  expect(waiting.pieces.map((p) => p.status)).toEqual(["retiring"]);
+});
+
+it("finishes a moving pin's trip after its key leaves the live drawing", () => {
+  const w = rig<string>();
+  w.rules.use(hold("a", { speed: 1 }), shatter({ pressure: 100 }));
+  w.fit({ a: box(0, 0, 40) });
+  w.fit({ a: box(100, 0, 40) });
+  w.solver.fit(50, { kind: "retired" });
+  const end = w.sample(500);
+  expect(end.pieces[0]!.centre[0]).toBeCloseTo(0.12, 5);
+  expect(end.pieces[0]!.velocity).toEqual([0, 0]);
+  expect(w.solver.active).toBe(false);
+});
+
+it("retires at the refit that lets the final waiting cut lock immediately", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(
+      shatter({ pressure: 100 }),
+      "firstOpening",
+      assemble({ offset: [0, 0] }),
+    ),
+    solid("badge", { friction: 0.2, restitution: 0 }),
+  );
+  w.fit({ wall: rows.a });
+  w.solver.fit(0, replace({ badge: rows.a }));
+  w.sample(0);
+  expect(() => w.rules.use(gather("badge", { supply: "recover" }))).toThrow(
+    /owns the supply/,
+  );
+  w.solver.afterAssembly(0, pressOf(shatter()));
+  w.solver.fit(0, fit({ badge: rows.c }));
+  const released = w.sample(0);
+  expect(when(released, "retirement")).toBe(when(released, "firstOpening"));
+  expect(released.fractures[0]?.key).toBe("badge");
+  expect(released.pieces.some((p) => p.status === "fitted")).toBe(false);
+});
+
+it("exports unheld remnants even when a running elastic fracture arrests after replacement", () => {
+  const w = rig<string>();
+  w.rules.use(
+    chain(shatter(), "cold", assemble()),
+    free("bar"),
+    material("bar", {
+      density: 2,
+      cuts: [],
+      elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
+      fracture: { strength: 25000, toughness: 780 },
+    }),
+  );
+  w.fit({ bar: box(10, 20, 140, 24) });
+  w.solver.kick(0, "bar", point(0.5, 0.5), impulse(0, 0.045));
+  expect(w.sample(0).fractures.length).toBeGreaterThan(0);
+  w.solver.fit(0, replace({ new: rows.a }));
+  const stopped = w.sample(100);
+  expect(stopped.pieces.some((p) => p.status === "retiring")).toBe(false);
+  const done = w.sample(2600);
+  expect(stock(done)[0]?.time).toBe(when(done, "cold"));
+  expect(done.pieces.map((p) => p.key)).toEqual(["new"]);
 });
