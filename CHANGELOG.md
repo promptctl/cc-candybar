@@ -1,3 +1,9 @@
+## [1.352.0](https://github.com/promptctl/cc-candybar/compare/v1.351.0...v1.352.0) (2026-12-27)
+
+### Features
+
+* **motion:** present fitted Candybar rows and controls through Motion ([#1308](https://github.com/promptctl/cc-candybar/issues/1308)) ([accfabc](https://github.com/promptctl/cc-candybar/commit/accfabc7acb06283b6c91dc23fd5b759118d9631))
+
 ## [1.351.0](https://github.com/promptctl/cc-candybar/compare/v1.350.0...v1.351.0) (2026-12-27)
 
 ### Features
