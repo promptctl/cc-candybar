@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
-      "timestamp": "2026-12-27T04:09:55.383Z",
-      "commits": [
-        {
-          "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:07:19-07:00",
-          "message": "fix(motion): preserve Rapier joints through fracture and restore (#1302)\n\nRetain attachment order and native joint state. Use Rapier's motor settings, retained loads, body properties and mesh projection, and read the current gap at the pre-step witnesses. Lit candybar-physical-motion-hmcb.n6s"
-        }
-      ]
-    },
-    {
       "version": "pr-1301",
       "ref": "refs/pull/1301/merge",
-      "sha": "79fce782fc49bae937107176cfc337466bab4cfe",
-      "timestamp": "2026-12-27T04:02:33.900Z",
+      "sha": "59ee76795bdf545b15e063e7927fd3cd29ccbb3a",
+      "timestamp": "2026-12-27T04:11:23.894Z",
       "commits": [
         {
-          "sha": "79fce782fc49bae937107176cfc337466bab4cfe",
+          "sha": "59ee76795bdf545b15e063e7927fd3cd29ccbb3a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:00:41-07:00",
-          "message": "Merge ef821066f321c80e408a4b30399c5f9646449d79 into 0347992c72a9200d812303b62181a3e756abc3ca\n"
+          "timestamp": "2026-12-26T21:09:09-07:00",
+          "message": "Merge c98a97c8806f263a4764df2726e63c683f2443d7 into 28a9d78f0f891bc8d6315b2cd0c254bc05cc6989\n"
+        },
+        {
+          "sha": "c98a97c8806f263a4764df2726e63c683f2443d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:09:06-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.8ui"
         },
         {
           "sha": "ef821066f321c80e408a4b30399c5f9646449d79",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T20:56:52-07:00",
           "message": "fix(window): follow the live footer below echoed statusline rows\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
+      "timestamp": "2026-12-27T04:09:55.383Z",
+      "commits": [
+        {
+          "sha": "28a9d78f0f891bc8d6315b2cd0c254bc05cc6989",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:07:19-07:00",
+          "message": "fix(motion): preserve Rapier joints through fracture and restore (#1302)\n\nRetain attachment order and native joint state. Use Rapier's motor settings, retained loads, body properties and mesh projection, and read the current gap at the pre-step witnesses. Lit candybar-physical-motion-hmcb.n6s"
         }
       ]
     },
