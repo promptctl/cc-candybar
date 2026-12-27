@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "accfabc7acb06283b6c91dc23fd5b759118d9631",
-      "timestamp": "2026-12-27T06:56:27.527Z",
+      "sha": "94c50b45365caf169a076bbe7660da18ebf28156",
+      "timestamp": "2026-12-27T07:06:00.182Z",
       "commits": [
         {
-          "sha": "accfabc7acb06283b6c91dc23fd5b759118d9631",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:54:14-07:00",
-          "message": "feat(motion): present fitted Candybar rows and controls through Motion (#1308)\n\n* Present fitted Candybar rows and their controls through Motion\n\n* Give the sampled numeral a fixed foreground across system color schemes"
+          "sha": "94c50b45365caf169a076bbe7660da18ebf28156",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T07:02:39Z",
+          "message": "chore(release): set `package.json` to 1.352.0\n\n## [1.352.0](https://github.com/promptctl/cc-candybar/compare/v1.351.0...v1.352.0) (2026-12-27)\n\n### Features\n\n* **motion:** present fitted Candybar rows and controls through Motion ([#1308](https://github.com/promptctl/cc-candybar/issues/1308)) ([accfabc](https://github.com/promptctl/cc-candybar/commit/accfabc7acb06283b6c91dc23fd5b759118d9631))\n"
         }
       ]
     },
