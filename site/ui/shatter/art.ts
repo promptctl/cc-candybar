@@ -1,5 +1,5 @@
 import { artwork, labels, letters, rowHeight } from "./fit";
-import { inkProgress, type Layer } from "./sequence";
+import { inkFrame, type Layer } from "./sequence";
 
 const font = '18px Powerline, Menlo, Consolas, "Liberation Mono", monospace';
 const density = 2;
@@ -48,7 +48,7 @@ export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: 
     base.fillStyle = paper;
     for (const row of site.rows) base.fillRect(row.x - box.x, row.y - box.y + i * rowHeight, row.w, row.h);
   }
-  const { bounds, width, height, extent, meter, button, sites } = art;
+  const { bounds } = art;
   function inscription(value: number) {
     const updated = value === tokens ? art.sections : labels(healthy, value, compact, grid.cell);
     if (updated.length !== bounds.length || updated.some((section, i) =>
@@ -56,13 +56,11 @@ export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: 
       throw Error("The reading changed the service layout");
     return updated.map((s) => letters(s, seed));
   }
-  return { sites, bounds, width, height, extent, meter, button, paper: base.canvas, inscription, reading: tokens };
+  return { ...art, paper: base.canvas, inscription };
 }
 
 export type Surface = ReturnType<typeof surface>;
 
-// [LAW:locality-or-seam] One inscription per occurrence. An outgoing
-// impression can coexist with a new live reading of the very same item.
 export function inkSheet(layer: Layer<Surface>) {
   const art = layer.item;
   const ink = canvas(art.width, art.height);
@@ -72,8 +70,7 @@ export function inkSheet(layer: Layer<Surface>) {
     if (cached?.reading !== reading) cached = { reading, labels: art.inscription(reading) };
     let dirty = false;
     for (const [index, label] of cached.labels.entries()) {
-      const progress = inkProgress(layer, layer.supports[index]!, time);
-      const text = progress !== undefined ? label.at(progress) : label.glyphs.map((g) => g.text);
+      const text = label.at(inkFrame(layer, layer.supports[index]!, time));
       const value = text.join("");
       if (previous[index] === value) continue;
       previous[index] = value;
