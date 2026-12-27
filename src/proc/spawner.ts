@@ -28,9 +28,6 @@ export type SpawnedChild = Pick<
   | "once"
   | "on"
   | "off"
-  | "send"
-  | "connected"
-  | "disconnect"
   | "ref"
   | "unref"
 >;

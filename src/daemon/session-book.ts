@@ -144,10 +144,6 @@ export class SessionBook {
     return held?.key === key ? held : null;
   }
 
-  flush(): Promise<void> {
-    return this.book.flush();
-  }
-
   close(): Promise<void> {
     return this.book.close();
   }

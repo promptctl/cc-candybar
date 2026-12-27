@@ -57,7 +57,6 @@ import { INHERIT_FROM_OWNER, OWNER_CONTEXT, overlaid } from "./launcher";
 import type { DrainEnd, LaunchStatsHandle } from "./stats-handle";
 import type {
   LaunchCategory,
-  DetachedPeer,
   LaunchOpts,
   AsyncLaunchOpts,
   LaunchResult,
@@ -1124,16 +1123,12 @@ function childVerdict(
 // the typed spawn outcome synchronously (so a failed spawn surfaces as
 // `ok: false` rather than a discarded Promise reporting success), and meters
 // through the stats handle so orphan spawns still show up in daemon-stats.
-function launchOrphan(
-  state: LaunchState,
-  opts: LaunchOpts,
-  connected?: (child: DetachedPeer) => void,
-): LaunchResult {
+function launchOrphan(state: LaunchState, opts: LaunchOpts): LaunchResult {
   const refused = admit(state, opts.category);
   if (refused !== null) return refused;
   const spawned = spawnMetered(state, opts, opts.bin, opts.args, {
     detached: true,
-    stdio: connected ? ["ignore", "ignore", "ignore", "ipc"] : "ignore",
+    stdio: "ignore",
   });
   if (spawned.kind === "failed") return spawnErrored(spawned.failure);
   // Nothing waits on an orphan: its launch is over once it has started.
@@ -1154,7 +1149,6 @@ function launchOrphan(
     });
   }
   child.unref();
-  connected?.(child);
   return { ok: true, stdout: "", stderr: "", exitCode: null };
 }
 
@@ -1504,8 +1498,7 @@ export function createLauncher(
     clock,
     launch: (opts) => track(state, launchWaited(state, opts)),
     launchChannel: (opts) => launchChannel(state, opts),
-    launchDetachedSync: (opts, connected) =>
-      launchOrphan(state, opts, connected),
+    launchDetachedSync: (opts) => launchOrphan(state, opts),
     launchJobSync: (opts, files) => launchJob(state, opts, files),
     launchForeground: (opts) => launchForeground(state, opts),
     jobGroupAlive: (pid) => spawner.signalJob(pid, 0),
