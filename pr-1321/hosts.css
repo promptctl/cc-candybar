@@ -15,7 +15,7 @@
   width: min(140px, 27%);
   height: 58px;
   color: #19192b;
-  font: bold clamp(14px, 4cqi, 20px)/1 monospace;
+  font: bold clamp(14px, 4cqi, 20px)/1 var(--mono, monospace);
   white-space: pre;
   cursor: pointer;
 }
