@@ -4,15 +4,22 @@
     {
       "version": "pr-1301",
       "ref": "refs/pull/1301/merge",
-      "sha": "59ee76795bdf545b15e063e7927fd3cd29ccbb3a",
-      "timestamp": "2026-12-27T04:11:23.894Z",
+      "sha": "969978c006f475633c82aeaccddd297020701445",
+      "timestamp": "2026-12-27T04:17:43.124Z",
       "commits": [
         {
-          "sha": "59ee76795bdf545b15e063e7927fd3cd29ccbb3a",
+          "sha": "969978c006f475633c82aeaccddd297020701445",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:09:09-07:00",
-          "message": "Merge c98a97c8806f263a4764df2726e63c683f2443d7 into 28a9d78f0f891bc8d6315b2cd0c254bc05cc6989\n"
+          "timestamp": "2026-12-27T04:15:23Z",
+          "message": "Merge adcedc5355799e552e245ab28dcaf04b40935314 into b5b1fe3b3b375c608360bbd91d753c0a7d1da75e\n"
+        },
+        {
+          "sha": "adcedc5355799e552e245ab28dcaf04b40935314",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:15:20-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.8ui"
         },
         {
           "sha": "c98a97c8806f263a4764df2726e63c683f2443d7",
