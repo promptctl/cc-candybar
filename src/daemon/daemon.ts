@@ -58,7 +58,7 @@ import { Pricing, type FetchPricing } from "./cache/pricing";
 import { runTeardown, type TeardownStep } from "../utils/teardown";
 import { waitWithin } from "../utils/reading";
 import { FileEventDelivery } from "./cache/file-events";
-import { sleep, timeoutSignal, type Timekeeper } from "../time";
+import { type Timekeeper } from "../time";
 import { type Acceptance } from "./foundations/request-event.js";
 import { RefreshLedger } from "../utils/refresh-ledger";
 import { SourceRuns } from "./source-runs";
@@ -162,7 +162,6 @@ import { sessionIdOf, type SessionId } from "./foundations/session-id.js";
 import type {
   RendererBoot,
   RequestId,
-  SessionConfig,
   Subscriptions,
   TurnRecord,
   Viewers,
@@ -286,21 +285,9 @@ export interface DaemonAdapters {
   readonly fetchPricing: FetchPricing;
 }
 
-export interface WarmSession {
-  readonly bundle: RendererName;
-  readonly reported: string;
-  readonly engine: RendererEngine;
-  readonly live: SessionConfig;
-}
-
 // What a daemon takes from the process that runs it: where its files are, what
 // it does to the machine, and the numbers it runs by.
 export interface DaemonInputs extends DaemonAdapters {
-  readonly storesClosed?: () => void;
-  readonly replace?: (
-    owner: ServedDaemon,
-    active: readonly WarmSession[],
-  ) => Promise<void>;
   // [LAW:effects-at-boundaries] An embedded view has no follower socket.
   // Its host owns the session until the view closes.
   readonly viewing?: (session: SessionId) => boolean;
@@ -368,15 +355,10 @@ export interface PreparedDaemon extends Pick<
   DaemonResources,
   "launcher" | "close" | "log"
 > {
-  warm(active: readonly WarmSession[]): Promise<void>;
   serve(): ServedDaemon;
 }
 
 export interface ServedDaemon extends DaemonResources {
-  drainForUpgrade(
-    active: readonly WarmSession[],
-    waitMs: number,
-  ): Promise<void>;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   readonly handle: (
     inbound: Inbound,
@@ -409,7 +391,6 @@ export interface ServedDaemon extends DaemonResources {
 // [LAW:one-source-of-truth] Draining seals admission immediately. The journal
 // barrier lets earlier clicks finish before closing cancels their launches.
 type DaemonPhase =
-  | { readonly kind: "warming"; readonly active: readonly WarmSession[] }
   | {
       readonly kind: "building" | "built" | "starting" | "serving" | "armed";
     }
@@ -429,8 +410,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:no-ambient-temporal-coupling] performance.now() starts again with
   // the host process. All renderers of this host share this clock identity.
   const hostClock = randomUUID();
-  const { bundle, memoryLimitBytes, clock, exit, paths, host, replace } =
-    inputs;
+  const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
   // Parsed once, here, and handed to everything that loads a config.
   const locs = locations(host);
   const instant = (): Instant => instantAt(clock);
@@ -778,9 +758,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       told: storeStanding,
       reported: storeReported,
     },
-    // A private start may read a view's settings, but cannot take the
-    // hold. Its first public input re-reads the predecessor's final writes.
-    (session) => (phase.kind === "warming" ? null : nameOf(session)),
+    (session) => nameOf(session),
   );
   // [LAW:no-ambient-temporal-coupling] Prepare the primary before any host
   // provider installs a timer. A failing session storage or renderer factory leaves
@@ -794,10 +772,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:no-ambient-temporal-coupling] Routes are observable, so what is
   // derived from where a session renders (the display it is bound to, the
   // helper that watches the keyboard) follows every writer of them.
-  const warmRoutes = observable.map<
-    SessionId,
-    { name: RendererName; origin: string }
-  >({}, { deep: false });
   // [LAW:one-source-of-truth] A session's accepted render request selects
   // the renderer that receives its subsequent world state and viewer inputs.
   const routes = observable.map<
@@ -815,9 +789,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     { node: RendererName; origin: string | null; ready: boolean }
   >();
   const nameOf = (session: SessionId): RendererName =>
-    routes.get(session)?.name ??
-    warmRoutes.get(session)?.name ??
-    inputs.rendererName;
+    routes.get(session)?.name ?? inputs.rendererName;
   const viewersOf = (name: RendererName, viewers: Viewers): Viewers =>
     Object.fromEntries(
       Object.entries(viewers).filter(
@@ -1208,9 +1180,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const ownWebkit = engineInstance(inputs.rendererName, "webkit");
   const stopChoosingKeyboardWatcher = reaction(
     () => {
-      const rendering = new Set(
-        [...routes.values(), ...warmRoutes.values()].map(({ name }) => name),
-      );
+      const rendering = new Set([...routes.values()].map(({ name }) => name));
       return (
         [ownWebkit, ...[...rendering].sort()].find(
           (name) =>
@@ -1338,22 +1308,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     targets: bundle.targets,
     intervalMs: 60 * 1000,
     stat: inputs.stat,
-    replace:
-      replace &&
-      (async () => {
-        const active = collector.liveSessions().map((live) => {
-          const session = live.context.sighting.sessionId;
-          const runtime = renderers.get(nameOf(session));
-          if (!runtime) throw new Error(`missing renderer for ${session}`);
-          return {
-            bundle: runtime.bundleName,
-            reported: runtime.reported,
-            engine: runtime.engine,
-            live,
-          };
-        });
-        await replace(served, active);
-      }),
     exit: () => exit(0),
     log,
   });
@@ -1436,7 +1390,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           handoffs.end(session, "session ended");
           runInAction(() => {
             routes.delete(session);
-            warmRoutes.delete(session);
           });
           bindingProbes.delete(session);
           suspendIfUnused(runtime);
@@ -1493,9 +1446,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       for (const [id, values] of Object.entries(subscription.sources)) {
         const sid = id as SessionId;
         if (routes.get(sid)?.name !== name) continue;
-        // The first poll selects a route before checkout yields a request.
-        // Keep restored demand for the replay after its first context.
-        if (warmRoutes.has(sid) && !collector.currentSession(sid)) continue;
         // [LAW:single-enforcer] A source read uses this renderer's admitted
         // folders. Another renderer holding the same path confers no access.
         sources[sid] = values.filter(
@@ -1668,7 +1618,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
       // mailbox and only rebuilds the sessions currently routed to it.
       start: async () => {
-        if (!serving() && phase.kind !== "warming") return;
+        if (!serving()) return;
         const started = await renderer.start(() => {
           const viewers = frameFeeds.viewers();
           if (renderers.size === 1) frameFeeds.handed(viewers);
@@ -1677,18 +1627,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             event: {
               kind: "start",
               viewers: viewersOf(name, viewers),
-              sessions:
-                phase.kind === "warming"
-                  ? phase.active
-                      .filter(
-                        (s) => s.bundle === bundleName && s.engine === engine,
-                      )
-                      .map((s) => s.live)
-                  : collector
-                      .liveSessions()
-                      .filter(
-                        ({ worldState }) => nameOf(worldState.session) === name,
-                      ),
+              sessions: collector
+                .liveSessions()
+                .filter(
+                  ({ worldState }) => nameOf(worldState.session) === name,
+                ),
             },
           };
         }, [["why", "renderer-start"]]);
@@ -1764,7 +1707,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             )
               changeEngine(session, route, selected);
           }
-          if (phase.kind !== "warming") aggregate();
+          aggregate();
         },
         frames: (frames, settled) => {
           const routed = frames.filter((frame) => {
@@ -1853,51 +1796,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const primary = connectRenderer(primaryPrepared);
   renderers.set(inputs.rendererName, primary);
 
-  // [LAW:no-ambient-temporal-coupling] Open views by the ordinary restart
-  // path, without admitting requests or starting their sources or placement.
-  // A command queues behind the entire start and rejects on start failure.
-  async function warm(active: readonly WarmSession[]): Promise<void> {
-    if (phase.kind !== "built") throw new DaemonClosing("serve");
-    phase = { kind: "warming", active };
-    for (const {
-      bundle,
-      reported,
-      engine,
-      live: { context },
-    } of active) {
-      // The primary always comes from this installation. A named worktree
-      // keeps the bundle its client bound, including its Node peer.
-      let node = renderers.get(bundle);
-      if (!node) {
-        node = connectRenderer(
-          prepareRenderer(bundle, reported, canonicalEntry(bundle, reported)),
-        );
-        renderers.set(bundle, node);
-      }
-      const name = engineInstance(bundle, engine);
-      if (!renderers.has(name))
-        renderers.set(
-          name,
-          connectRenderer(
-            prepareRenderer(name, node.reported, node.entry, engine, bundle),
-          ),
-        );
-      runInAction(() =>
-        warmRoutes.set(context.sighting.sessionId, {
-          name,
-          origin: originKey(context.requested),
-        }),
-      );
-    }
-    await Promise.all(
-      [...renderers.values()].map(async ({ link, renderer }) => {
-        link.serve();
-        link.arm();
-        await renderer.command({ kind: "stats" });
-      }),
-    );
-  }
-
   // [LAW:effects-at-boundaries] Resolve and validate a worktree bundle here,
   // once on its admission, so a tick whose binding is spelled as admitted
   // only finds it.
@@ -1920,9 +1818,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   function runtimeNeeded(runtime: RendererRuntime) {
     return (
       runtime.engine === "node" ||
-      [...warmRoutes.keys()].some(
-        (id) => nameOf(id) === runtime.renderer.name,
-      ) ||
       [...routes.values()].some((route) => route.name === runtime.renderer.name)
     );
   }
@@ -2057,19 +1952,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
 
     if (route === undefined || order >= route.order) {
-      const hint = warmRoutes.get(session);
-      const chosen =
-        hint &&
-        renderers.get(hint.name)?.bundleName === name &&
-        originKey(request.requested) === hint.origin
-          ? hint.name
-          : name;
-      const current = route?.bundle === name ? route.name : chosen;
+      const current = route?.bundle === name ? route.name : name;
       routeTo(session, { bundle: name, name: current, order });
-      if (hint && current !== hint.name) {
-        const previous = renderers.get(hint.name);
-        if (previous) retireUnlessRouted(previous, session);
-      }
       return (renderers.get(current) ?? target).renderer;
     }
     return (renderers.get(route.name) ?? target).renderer;
@@ -2223,19 +2107,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const route = routes.get(session);
       if (!previous || !route || route.bundle !== previous.bundleName)
         return { host: first, configured: turn };
-      // A new build or an edited config can already have declared a
-      // different engine during preparation, before the first route existed.
-      if (
-        runInAction(() => warmRoutes.delete(session)) &&
-        route.name === first.name &&
-        turn.kind === "answered"
-      ) {
-        // An unchanged declaration isn't re-sent on the first context.
-        // Subscribe now that this session has a real request and environment.
-        aggregate();
-        const lane = declared.get(first.name)?.lanes[session];
-        if (lane) changeEngine(session, route, lane.engine ?? "node");
-      }
       if (
         route.name === first.name &&
         previous.engine === "webkit" &&
@@ -2332,30 +2203,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const admit = <T>(run: () => T, refuse: () => T): T =>
     serving() ? run() : refuse();
   const served: ServedDaemon = {
-    // [LAW:one-source-of-truth] A request can be between its header and
-    // body, or already answered with the renderer's receipt still pending.
-    async drainForUpgrade(active, waitMs) {
-      const until = timeoutSignal(clock, "upgrade timeout", waitMs);
-      const idle = () =>
-        stats.inFlight === 0 &&
-        stats.unjudged() === 0 &&
-        [...renderers.values()].every(({ renderer }) => {
-          const { holder, queued } = renderer.stats();
-          return holder === null && queued === 0;
-        });
-      // Flush pending clicks while polls still go to the current owner.
-      // A new arrival during disk I/O keeps its place ahead of takeover.
-      do {
-        while (!idle()) await sleep(clock, "upgrade drain", 5, until);
-        await Promise.all([sessionStores.flush(), sessionBook.flush()]);
-        until.throwIfAborted();
-      } while (!idle());
-      for (const { live, engine, bundle } of active) {
-        const route = routes.get(live.worldState.session);
-        if (route && route.name !== engineInstance(bundle, engine))
-          throw new Error("renderer selection changed during upgrade");
-      }
-    },
     acknowledgeDisplayed,
     stats,
     launcher,
@@ -2428,8 +2275,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
 
   function serve(): ServedDaemon {
     if (serving()) return served;
-    const warmed = phase.kind === "warming";
-    if (!warmed && phase.kind !== "built") throw new DaemonClosing("serve");
+    if (phase.kind !== "built") throw new DaemonClosing("serve");
     const starting: DaemonPhase = { kind: "starting" };
     phase = starting;
     try {
@@ -2442,7 +2288,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // (server.ts), so a start whose telling found no daemon is read here.
       readFeederRefusals();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
-      if (!warmed) primary.link.serve();
+      primary.link.serve();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
       phase = { kind: "serving" };
       return served;
@@ -2562,9 +2408,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ),
       ["session stores close", () => sessionStores.close()],
       ["sessionBook close", () => sessionBook.close()],
-      // No file writer remains. A successor need not wait for the old
-      // renderer processes and log streams to exit.
-      ["release successor", () => inputs.storesClosed?.()],
       ["renderer recordings close", () => recordings?.close()],
       // [LAW:no-ambient-temporal-coupling] A closed daemon holds no events: a
       // throw from here on is logged as it comes, and each slot lets go as it
@@ -2629,5 +2472,5 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       );
   }
 
-  return { launcher, log, close, serve, warm };
+  return { launcher, log, close, serve };
 }
