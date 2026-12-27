@@ -20,6 +20,7 @@ import type {
   Clock,
   Device,
   Elements,
+  Geometry,
   Impulse,
   View,
   World,
@@ -175,7 +176,11 @@ export function pixel(root: HTMLElement, x: number, y: number) {
     ).data;
 }
 
-function row(device: Device, root: HTMLElement) {
+function row(
+  device: Device,
+  root: HTMLElement,
+  geometry: Geometry = { originPx: [0, 0], cellPx: [10, 24] },
+) {
   const clock = handClock(0);
   const commits = signal<RichCommit<string>>({ state: "pending" });
   const world = motion(rich(root, commits, clock.clock), device, (w) =>
@@ -205,7 +210,7 @@ function row(device: Device, root: HTMLElement) {
       fit,
       selection,
       terminal: caller.DEFAULT_TERMINAL_THEME,
-      geometry: { originPx: [0, 0], cellPx: [10, 24] },
+      geometry,
       action: (id, r, col) => {
         const job = jobs.find((j) => j.id === id)!;
         return {
@@ -2861,6 +2866,60 @@ async function fracturedRow(device: Device) {
   bar.remove();
 }
 
+async function slowHandoff(device: Device) {
+  const root = host(720, 230);
+  const { world, clock, draw } = row(device, root, {
+    originPx: [96, 54],
+    cellPx: [15, 32],
+  });
+  const actions: string[] = [];
+  const jobs = (...labels: string[]) =>
+    labels.map((label, i) => job("s" + i, " " + label + " ", actions));
+  world.use(
+    api.chain(
+      api.shatter({ speed: 0.045 }),
+      "firstOpening",
+      api.assemble({ offset: [-0.024, 0.094] }),
+    ),
+  );
+  const events: string[] = [];
+  const stop = world.milestones.listen((e) => events.push(e.kind));
+  const arrow = SEPARATOR_STYLES.powerline;
+  draw(
+    jobs("Prepare 41", "Build client", "7 tests passed", "Deploy now"),
+    arrow,
+    undefined,
+    "first",
+    31,
+  );
+  draw(
+    jobs("OK 41", "Package release", "Publish to staging"),
+    arrow,
+    undefined,
+    "second",
+    26,
+  );
+  for (let i = 0; i < 40 && clock.pending(); i++) clock.turn(100);
+  check(
+    events.join() === "retirement,firstOpening,lastBreak,cold",
+    "An arrested group swallowed the next strike: " + events,
+  );
+  check(!clock.pending(), "Offstage debris kept requesting frames");
+  const final = frame(world);
+  check(
+    final.pieces.filter((p) => p.status === "fitted").length === 3,
+    "A destination is missing",
+  );
+  await click(local(root, 175, 102));
+  check(
+    actions.join() === " Package release ",
+    "The obstructed label did not become usable",
+  );
+  stop();
+  world.dispose();
+  root.remove();
+}
+
 async function handoff(device: Device) {
   const root = host(),
     mirror = host();
@@ -3232,6 +3291,7 @@ export async function layouts(device: Device) {
   airborne(device);
   await assembly(device);
   await handoff(device);
+  await slowHandoff(device);
   solidVane(device);
   await cutEdge(device);
   hiddenDeadline(device);

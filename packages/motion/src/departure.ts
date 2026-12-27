@@ -3,8 +3,10 @@ import type { Press } from "./values.js";
 
 interface Segment<K, T> {
   readonly key: K;
-  readonly parts: T[];
-  state: "waiting" | "loaded" | "broken";
+  // [LAW:types-are-the-program] Each slot is a cut the press must break.
+  // An empty slot lost its material before the strike.
+  readonly parts: Array<T | undefined>;
+  loaded: boolean;
 }
 
 interface Row<K, T> {
@@ -16,27 +18,14 @@ interface Row<K, T> {
 // row cursor. A single short segment can pass the press on its first split.
 export class Departure<K, T> {
   private constructor(
-    readonly press: Press | undefined,
+    readonly press: Press,
     private readonly rows: Array<Row<K, T>>,
     readonly id: symbol,
-    private remaining: number | "lastBreak" | "cold",
+    private remaining: number | "lastBreak",
   ) {}
 
-  /** A withdrawn flight has no supports to load or gate to announce. */
-  static withdrawal<K, T>(id: symbol) {
-    return new Departure<K, T>(undefined, [], id, "lastBreak");
-  }
-
   get lastBreak() {
-    return typeof this.remaining !== "number";
-  }
-  get cold() {
-    return this.remaining === "cold";
-  }
-  cool() {
-    if (this.remaining !== "lastBreak") return false;
-    this.remaining = "cold";
-    return true;
+    return this.remaining === "lastBreak";
   }
 
   static layout<K, T extends { sheet: Bounds }>(
@@ -49,7 +38,7 @@ export class Departure<K, T> {
       const y = parts[0]!.sheet.originPx[1];
       let row = lines.get(y);
       if (!row) lines.set(y, (row = []));
-      row.push({ key, parts, state: "waiting" });
+      row.push({ key, parts, loaded: false });
     }
     return new Departure(
       press,
@@ -68,7 +57,20 @@ export class Departure<K, T> {
   *supports(): Generator<readonly [K, T]> {
     for (const row of this.rows)
       for (const { key, parts } of row.segments)
-        for (const part of parts) yield [key, part];
+        for (const part of parts) if (part !== undefined) yield [key, part];
+  }
+
+  // A load can leave the world intact. Losing the opportunity to press it
+  // is different from observing its fracture.
+  release(leaves: (key: K, part: T) => boolean) {
+    for (const { segments } of this.rows)
+      for (const segment of segments) {
+        const { parts, key } = segment;
+        for (const [i, part] of parts.entries()) {
+          if (part === undefined || !leaves(key, part)) continue;
+          parts[i] = undefined;
+        }
+      }
   }
 
   advance(load: (key: K, part: T) => boolean, passed: (part: T) => boolean) {
@@ -76,14 +78,17 @@ export class Departure<K, T> {
     for (const row of this.rows) {
       while (row.cursor < row.segments.length) {
         const segment = row.segments[row.cursor]!;
-        if (segment.state === "waiting") {
+        if (!segment.loaded) {
           let broken = true;
           for (const part of segment.parts)
-            if (!load(segment.key, part)) broken = false;
-          segment.state = broken ? "broken" : "loaded";
+            if (part === undefined || !load(segment.key, part)) broken = false;
+          segment.loaded = true;
           if (broken) this.remaining--;
         }
-        if (segment.state !== "broken" || !passed(segment.parts.at(-1)!)) break;
+        // A missing cut prevents lastBreak. Only the rightmost cut can
+        // transmit pressure, independently of what happened to its siblings.
+        const tip = segment.parts.at(-1);
+        if (tip === undefined || !passed(tip)) break;
         row.cursor++;
       }
     }
@@ -99,7 +104,9 @@ export class Departure<K, T> {
         cursor,
         segments: segments.map((s) => ({
           ...s,
-          parts: s.parts.map((p) => copy(s.key, p)),
+          parts: s.parts.map((p) =>
+            p === undefined ? undefined : copy(s.key, p),
+          ),
         })),
       })),
       this.id,

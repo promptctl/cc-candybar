@@ -197,6 +197,8 @@ export interface Fracture<K> {
 export interface MemberState<K> {
   readonly key: K;
   readonly status: "fitted" | "clipped";
+  /** Whether this admission has fractured, independent of older debris with the same key. */
+  readonly fractured: boolean;
 }
 
 /** State of a continuous elastic sheet in the current sample. */
