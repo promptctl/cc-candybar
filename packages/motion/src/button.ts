@@ -145,15 +145,14 @@ export function inscribeButton(
   )
     throw new MotionError("The button requires an opaque background");
   const range = doc.createRange();
-  // [LAW:one-source-of-truth] Shape the complete line once. A logical
-  // range can occupy several rectangles, in either visual direction.
-  // Hard stops color that same line without changing glyph advances.
-  let textColor: string | CanvasGradient = foreground;
+  // [LAW:one-source-of-truth] Measure each run on the complete label.
+  // Glyphs can overhang their box, so the ink belongs to the glyph that
+  // drew it, even at a boundary between two colors.
+  const spans: { left: number; color: ColorRange; text?: string }[] = [];
   let lineColor: string | CanvasGradient = description.lineColor;
   if (ranges) {
     if (label.includes("\n") || ranges.at(-1)?.end !== label.length)
       throw new MotionError("Color ranges must cover one button line");
-    const spans = [];
     let start = 0;
     for (const color of ranges) {
       if (
@@ -164,15 +163,19 @@ export function inscribeButton(
         throw new MotionError("Expected consecutive button color ranges");
       range.setStart(content, start);
       range.setEnd(content, color.end);
-      for (const rect of range.getClientRects()) {
+      const rects = range.getClientRects();
+      // A bidirectional range can be disjoint. Only the entire line
+      // has the visual order needed to draw those rectangles.
+      const text =
+        rects.length === 1 ? label.slice(start, color.end) : undefined;
+      for (const rect of rects) {
         if (!rect.width) continue;
         const left = host.measure(rect).originPx[0] - originPx[0];
-        spans.push({ left, color });
+        spans.push({ left, color, text });
       }
       start = color.end;
     }
     spans.sort((a, b) => a.left - b.left);
-    textColor = ctx.createLinearGradient(0, 0, w, 0);
     lineColor = ctx.createLinearGradient(0, 0, w, 0);
     for (const [i, { color, left }] of spans.entries()) {
       const from = i ? Math.round((left * ink.width) / w) : 0;
@@ -184,7 +187,6 @@ export function inscribeButton(
       ctx.fillRect((from * w) / ink.width, 0, ((to - from) * w) / ink.width, h);
       for (const edge of [from, to]) {
         const at = Math.min(1, Math.max(0, edge / ink.width));
-        textColor.addColorStop(at, color.foreground);
         lineColor.addColorStop(at, color.decoration ?? color.foreground);
       }
     }
@@ -214,7 +216,7 @@ export function inscribeButton(
   const paper = run && copyCanvas(ink).canvas;
   ctx.font = font;
   ctx.textBaseline = "middle";
-  ctx.fillStyle = textColor;
+  ctx.fillStyle = foreground;
   // [LAW:one-source-of-truth] Range gives each line's measured origin and
   // width after layout. Decline ink that cannot reproduce the line.
   const slots: GlyphSlot[] = [];
@@ -231,7 +233,20 @@ export function inscribeButton(
         throw new MotionError(
           "Canvas and the button disagree about the line width",
         );
-      ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
+      const middle = y - originPx[1] + height / 2;
+      if (!ranges) ctx.fillText(line, x - originPx[0], middle);
+      for (const [i, { left, color, text }] of spans.entries()) {
+        ctx.fillStyle = color.foreground;
+        if (text !== undefined) ctx.fillText(text, left, middle);
+        else {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(left, 0, (spans[i + 1]?.left ?? w) - left, h);
+          ctx.clip();
+          ctx.fillText(line, x - originPx[0], middle);
+          ctx.restore();
+        }
+      }
       for (const mark of description.lines) {
         if (mark === "none") continue;
         const left = x - originPx[0];

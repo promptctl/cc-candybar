@@ -106,6 +106,21 @@ async function exercise() {
     if (red !== green) throw Error("A concealed decoration is visible");
   }
 
+  // A Powerline triangle overhangs its advance. Across this join the
+  // second triangle and the field to its left share one red color.
+  panel.show([
+    {
+      runs: [
+        { ...link("\ue0b0"), bg: "#ff0000", fg: "#000000" },
+        { ...link("\ue0b0"), bg: "#0000ff", fg: "#ff0000" },
+      ],
+    },
+  ]);
+  clock.turn(16);
+  const seam = bar.querySelector("button")!.getBoundingClientRect().width / 2;
+  if (pixel(Math.floor(seam) - 1, 4)[0]! < 240)
+    throw Error("Dark seam between join glyphs");
+
   const menu = row("menu", label, "shatter");
   const body = row("bar", "Candy Sample", "piece");
   const original = [menu, body];
