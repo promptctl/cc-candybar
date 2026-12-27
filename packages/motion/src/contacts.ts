@@ -134,7 +134,6 @@ export class ContactPose {
   // stepId; sleeping or fixed sites reuse their settled pose only across
   // consecutive captured steps without intervening wake or imperative edits.
   capture(site: ContactSite<unknown>, stepId: number) {
-    this.work = 0;
     const wasMoving = this.moving;
     this.moving = active(site);
     const settled =
@@ -264,14 +263,18 @@ export class Contacts<K> {
     duration: number,
   ): readonly ContactLossTicket[] {
     const stepId = ++this.stepId;
-    if (sites.size < 2) {
+    // Record witnesses in the same pose Rapier will use after a refit.
+    const paired = sites.size >= 2;
+    if (paired) this.solver.propagateModifiedBodyPositionsToColliders();
+    for (const site of sites.values()) {
+      site.start.work = 0;
+      if (paired) site.start.capture(site, stepId);
+    }
+    if (!paired) {
       this.solver.step();
       return [];
     }
     const losses: ContactLossTicket[] = [];
-    // Record witnesses in the same pose Rapier will use after a refit.
-    this.solver.propagateModifiedBodyPositionsToColliders();
-    for (const site of sites.values()) site.start.capture(site, stepId);
     this.solver.step(this.events);
     const read = (a: ContactSite<K>, b: ContactSite<K>) =>
       this.solver.contactPair(a.collider, b.collider, (manifold, flipped) =>

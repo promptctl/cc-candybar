@@ -280,7 +280,7 @@ export function cutArea({ triangles }: Cut): number {
   return twicePx / (2 * pixelsPerMetre * pixelsPerMetre);
 }
 
-export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
+function sheetFaces(bounds: Bounds) {
   if (
     !bounds.triangles.length ||
     !bounds.triangles.every((face) => side(...face) > 0)
@@ -291,34 +291,47 @@ export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
   // a row edge, join or cut a point lies on.
   const [w, h] = bounds.extent ?? bounds.sizePx;
   const unit = ([x, y]: Vec): Vec => [x / w, y / h];
-  const source = bounds.triangles.map(
+  return bounds.triangles.map(
     ([a, b, c]): Triangle => [unit(a), unit(b), unit(c)],
   );
+}
+
+export function cutInterval(
+  bounds: Bounds,
+  [left, right]: Vec,
+  source = sheetFaces(bounds),
+): Cut | undefined {
   const project = (p: Vec) => pointPx(p, bounds.sizePx);
-  let left = 0;
-  return [...cuts, 1].map((right) => {
-    const uv: Triangle[] = [];
-    const faces: number[] = [];
-    for (const [index, face] of source.entries()) {
-      const loop = cuts.length
+  const uv: Triangle[] = [];
+  const faces: number[] = [];
+  for (const [index, face] of source.entries()) {
+    const loop =
+      left !== 0 || right !== 1
         ? clip(clip(face, left, true), right, false)
         : face;
-      for (let i = 2; i < loop.length; i++) {
-        const a = loop[0]!,
-          b = loop[i - 1]!,
-          c = loop[i]!;
-        if (side(a, b, c) > 0) {
-          uv.push([a, b, c]);
-          faces.push(index);
-        }
+    for (let i = 2; i < loop.length; i++) {
+      const a = loop[0]!,
+        b = loop[i - 1]!,
+        c = loop[i]!;
+      if (side(a, b, c) > 0) {
+        uv.push([a, b, c]);
+        faces.push(index);
       }
     }
-    if (!uv.length)
-      throw new MotionError("A cut left a portion with no material");
-    const triangles = uv.map(
-      ([a, b, c]): Triangle => [project(a), project(b), project(c)],
-    );
-    const part: Cut = { interval: [left, right], uv, triangles, faces };
+  }
+  if (!uv.length) return;
+  const triangles = uv.map(
+    ([a, b, c]): Triangle => [project(a), project(b), project(c)],
+  );
+  return { interval: [left, right], uv, triangles, faces };
+}
+
+export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
+  const source = sheetFaces(bounds);
+  let left = 0;
+  return [...cuts, 1].map((right) => {
+    const part = cutInterval(bounds, [left, right], source);
+    if (!part) throw new MotionError("A cut left a portion with no material");
     left = right;
     return part;
   });

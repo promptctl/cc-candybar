@@ -1,8 +1,21 @@
-import { MotionError, type Piece } from "../../packages/motion/src/contract";
+import {
+  signal,
+  MotionError,
+  type Piece,
+} from "../../packages/motion/src/contract";
+import {
+  indexAt,
+  rectangle,
+  type Bounds,
+  type Member,
+} from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
 import {
   free,
   gather,
+  grab,
+  hold,
+  weld,
   material,
   solid,
   thermal,
@@ -24,6 +37,12 @@ const surface = {
   restitution: 0.1,
   fragmentContacts: "scene",
 } as const;
+const brittle = {
+  density: 2,
+  cuts: [],
+  elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
+  fracture: { strength: 28000, toughness: 0.45 },
+};
 const supplied = gather("badge", {
   supply: { from: "stock", offset: [0, 0.055] },
 });
@@ -144,7 +163,12 @@ it("keeps a fitted gap at rest without a supply and refuses invalid declarations
   expect(() =>
     gather("badge", { supply: { from: " ", offset: [0, 0] } }),
   ).toThrow(MotionError);
-  w.rules.use(solid("badge", surface), recover);
+  w.rules.use(solid("badge", surface));
+  expect(() => w.rules.use(supplied, material("badge", brittle))).toThrow(
+    /rigid/,
+  );
+  expect(() => w.rules.use(supplied, hold("badge"))).toThrow(/drive/);
+  w.rules.use(recover);
   expect(() => w.rules.use(supplied)).toThrow(/Duplicate/);
   w.fit({ badge });
   expect(w.sample(500).pieces).toEqual([]);
@@ -179,12 +203,7 @@ it("returns a row of spinning P09 chips to live ink without resetting motion or 
       free(k),
       solid(k, surface),
       thermal(k, { specificHeat: 220, kelvin: 540 }),
-      material(k, {
-        density: 2,
-        cuts: [],
-        elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
-        fracture: { strength: 28000, toughness: 0.45 },
-      }),
+      material(k, brittle),
     );
   const row = (offset: number) => ({
     left: box(offset, 30, 100, 22),
@@ -233,16 +252,199 @@ it("reserves overlapping destinations once even when fragment collisions are fil
   for (const key of ["one", "two"] as const) {
     w.rules.use(
       solid(key, surface),
-      gather(key, { supply: { from: "press", offset: [0, 0.025] } }),
+      gather(key, { supply: { from: "press", offset: [0, 0.055] } }),
     );
   }
   w.fit({ one: badge, two: badge });
   const atRest = w.sample(1400);
   expect(atRest.contacts).toEqual([]);
   expect(atRest.pieces.map((p) => p.status)).toEqual(["fitted", "detached"]);
+  w.solver.fit(1400, {
+    kind: "refit",
+    members: new Map<"one" | "two", Member<Bounds>>([
+      ["one", { status: "clipped" }],
+      ["two", { status: "fitted", sheet: badge }],
+    ]),
+  });
+  expect(w.sample(2800).pieces.find((p) => p.key === "two")!.status).toBe(
+    "fitted",
+  );
+  w.fit({ one: badge, two: badge });
+  expect(w.sample(4200).pieces.map((p) => p.status)).toEqual([
+    "detached",
+    "fitted",
+  ]);
   w.fit({ one: box(180, 20, 120, 24), two: badge });
-  const separate = w.sample(2800);
+  const separate = w.sample(5600);
   expect(separate.pieces.map((p) => p.status)).toEqual(["fitted", "fitted"]);
   expect(separate.pieces[0]!.centre[0]).toBeCloseTo(0.24, 5);
   expect(w.solver.active).toBe(false);
+});
+
+it("charges the last collision once when the only obstacle disappears", () => {
+  const w = rig<"badge" | "stop">();
+  w.rules.use(solid("badge", surface), solid("stop", surface), supplied);
+  w.fit({ badge, stop: badge });
+  const impact = w.sample(50);
+  expect(impact.contacts.length).toBeGreaterThan(0);
+  const before = energy(impact.pieces.find((p) => p.key === "badge")!);
+  w.fit({ badge });
+  const fork = w.solver.capture().open();
+  atTestEnd("after the impact", () => fork.dispose());
+  const clear = w.sample(75);
+  expect(clear.contacts).toEqual([]);
+  expect(clear.captureWork).toBeCloseTo(energy(clear.pieces[0]!) - before, 8);
+  expect(fork.sample(75, "explicit").observation).toEqual(clear);
+});
+
+it("reveals loose material released while the control was clipped", () => {
+  const { w, remove } = supplyBadge();
+  w.fit({ badge });
+  w.sample(50);
+  w.solver.fit(50, {
+    kind: "refit",
+    members: new Map([["badge", { status: "clipped" }]]),
+  });
+  remove();
+  w.fit({ badge });
+  const loose = w.solver.sample(50, "explicit").materials.filter((m) => m.id);
+  expect(loose.flatMap((m) => m.fragments).map((f) => f.pose.status)).toEqual([
+    "detached",
+    "detached",
+  ]);
+});
+
+it("cuts incoming coverage at the current Powerline tip when a label grows", () => {
+  const tip = (n: number): Bounds => ({
+    extent: [n, 1],
+    originPx: [0, 0],
+    sizePx: [n * 10, 24],
+    triangles: [
+      ...rectangle(0, 0, n - 1, 1),
+      [
+        [n - 1, 0],
+        [n, 0.5],
+        [n - 1, 1],
+      ],
+    ],
+  });
+  const w = rig<"badge">();
+  w.rules.use(solid("badge", surface), supplied);
+  w.fit({ badge: tip(12) });
+  w.sample(50);
+  w.fit({ badge: tip(24) });
+  const { cut, pose } = w.solver.sample(1500, "explicit").materials[0]!
+    .fragments[0]!;
+  expect(pose.status).toBe("fitted");
+  expect(cut.faces[indexAt(cut.uv, [0.98, 0.5])]).toBe(2);
+  expect(cut.faces[indexAt(cut.uv, [0.95, 0.1])]).toBe(0);
+});
+
+it("fits chips emitted before and after resizing a propagating fracture to the same live faces", () => {
+  const w = rig<"badge">();
+  w.rules.use(
+    free("badge"),
+    solid("badge", surface),
+    material("badge", brittle),
+  );
+  w.fit({ badge: box(10, 30, 100, 22) });
+  w.solver.kick(0, "badge", point(0.5, 0.5), impulse(0, 0.052));
+  w.rules.use(recover);
+  const first = w.sample(0).pieces.length;
+  w.fit({
+    badge: {
+      ...box(10, 30, 200, 22),
+      triangles: [...rectangle(0, 0, 200, 11), ...rectangle(0, 11, 200, 11)],
+    },
+  });
+  const at20 = w.sample(20);
+  expect(at20.pieces.length).toBeGreaterThan(first);
+  for (const p of at20.pieces)
+    expect(p.size[0]).toBeCloseTo(0.2 * (p.interval[1] - p.interval[0]), 7);
+  const fork = w.solver.capture().open();
+  atTestEnd("refitted chips", () => fork.dispose());
+  expect(fork.sample(20, "explicit").materials).toEqual(
+    w.solver.sample(20, "explicit").materials,
+  );
+  const end = w.solver.sample(1600, "explicit");
+  expect(
+    end.observation.pieces.filter((p) => p.status !== "fitted"),
+  ).toHaveLength(0);
+  for (const { cut } of end.materials[0]!.fragments)
+    for (const [i, triangle] of cut.uv.entries())
+      for (const [, v] of triangle)
+        expect(cut.faces[i]! < 2 ? v <= 0.5 : v >= 0.5).toBe(true);
+});
+
+it("keeps a grip on a seated tip when the opposite remnant loses its weld", () => {
+  const w = rig<"wall" | "arm">();
+  w.rules.use(
+    hold("wall"),
+    free("arm"),
+    grab("arm"),
+    solid("arm", surface),
+    material("arm", {
+      ...brittle,
+      fracture: { strength: 25000, toughness: 320 },
+    }),
+  );
+  const stop = w.rules.use(
+    weld(
+      { key: "wall", at: point(0.5, 0.5) },
+      { key: "arm", at: point(0, 0.5) },
+    ),
+  );
+  w.fit({ wall: box(0, 20, 16, 24), arm: box(16, 20, 140, 24) });
+  w.solver.kick(0, "arm", point(0.88, 0.5), impulse(0, 0.048));
+  const loose = w.solver.sample(80, "explicit").materials.find((m) => m.id)!
+    .fragments[0]!;
+  w.at(80);
+  w.rules.use(gather("arm", { supply: "recover" }));
+  w.sample(1600);
+  const [a, b, c] = loose.cut.uv[0]!;
+  const grip = w.solver.pick({
+    key: "arm",
+    partId: loose.partId,
+    uv: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3],
+  })!;
+  grip.move(1600, [0.12, 0.04]);
+  stop();
+  expect(grip.valid).toBe(true);
+  expect(w.solver.heldGrips().has(grip.id)).toBe(true);
+});
+
+it("reserves a welded section before the other end seats", () => {
+  const w = rig<"base" | "strip" | "badge">();
+  const section = { key: "strip", at: point(0, 0.5) } as const;
+  w.rules.use(
+    solid("badge", surface),
+    supplied,
+    hold("base"),
+    material("strip", { density: 2, cuts: [], elastic: brittle.elastic }),
+    weld({ key: "base", at: point(0.5, 0.5) }, section),
+  );
+  w.fit({ base: box(170, 20, 16), strip: box(186, 20, 120), badge });
+  expect(() =>
+    w.rules.use(weld(section, { key: "badge", at: point(0.5, 0.5) })),
+  ).toThrow(/welded once/);
+  expect(w.sample(1600).pieces.find((p) => p.key === "badge")!.status).toBe(
+    "fitted",
+  );
+});
+
+it("does not split a tick when live text reselects stock", () => {
+  const w = rig<"badge">();
+  const reading = signal("first");
+  w.rules.use(solid("badge", surface));
+  w.rules.select(reading, () => [
+    gather("badge", { supply: { from: "stock", offset: [0, 0.055] } }),
+  ]);
+  w.fit({ badge });
+  const uninterrupted = w.solver.capture().open();
+  atTestEnd("unchanged stock", () => uninterrupted.dispose());
+  w.at(4);
+  reading.set("second");
+  expect(w.sample(25)).toEqual(
+    uninterrupted.sample(25, "explicit").observation,
+  );
 });

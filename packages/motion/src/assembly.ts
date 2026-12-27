@@ -17,7 +17,7 @@ interface Material {
 }
 
 // [LAW:types-are-the-program] The handle values belong to the same snapshot
-// as the piece. Only a free approach has a receiving face to test.
+// as the piece. A lock keeps the exact receiving face reserved.
 export type Attachment =
   | {
       readonly kind: "approach";
@@ -25,7 +25,11 @@ export type Attachment =
       readonly backing: number;
       readonly centre: Vec;
     }
-  | { readonly kind: "seated"; readonly lock: number };
+  | {
+      readonly kind: "seated";
+      readonly lock: number;
+      readonly backing: number;
+    };
 
 export interface Arrival<R> {
   readonly piece: R;
@@ -95,14 +99,21 @@ export function attract(
   return { kind: "approach", springs, backing: backing.handle, centre: [x, y] };
 }
 
+function removeSprings(
+  solver: World,
+  approach: Extract<Attachment, { kind: "approach" }>,
+) {
+  for (const handle of approach.springs)
+    solver.removeImpulseJoint(solver.getImpulseJoint(handle), true);
+}
+
 export function detach(solver: World, attachment: Attachment) {
+  solver.removeCollider(solver.getCollider(attachment.backing), false);
   if (attachment.kind === "seated") {
     solver.removeImpulseJoint(solver.getImpulseJoint(attachment.lock), true);
     return;
   }
-  for (const handle of attachment.springs)
-    solver.removeImpulseJoint(solver.getImpulseJoint(handle), true);
-  solver.removeCollider(solver.getCollider(attachment.backing), false);
+  removeSprings(solver, attachment);
 }
 
 export interface Candidate {
@@ -115,7 +126,7 @@ export function candidate<R extends Material>(
   solver: World,
   origin: RigidBody,
   arrival: Arrival<R>,
-  seated: () => void,
+  seated: (seat: Extract<Attachment, { kind: "seated" }>) => void,
 ): Candidate | undefined {
   const {
     attachment,
@@ -140,14 +151,18 @@ export function candidate<R extends Material>(
     collider,
     backing,
     seat() {
-      detach(solver, attachment);
+      removeSprings(solver, attachment);
       body.setLinearDamping(0);
       body.setAngularDamping(0);
       body.setGravityScale(1, false);
       const joint = JointData.fixed({ x, y }, 0, body.localCom(), 0);
       const lock = solver.createImpulseJoint(joint, origin, body, true);
-      arrival.attachment = { kind: "seated", lock: lock.handle };
-      seated();
+      arrival.attachment = {
+        kind: "seated",
+        lock: lock.handle,
+        backing: backing.handle,
+      };
+      seated(arrival.attachment);
     },
   };
 }

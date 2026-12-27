@@ -33,7 +33,7 @@ import type { ContactSurface } from "./values.js";
 // Rapier stores group membership in the upper half and the accepted groups
 // in the lower half. Scene-only debris belongs to group 1 and excludes it.
 const debrisGroups = 0x0001fffe;
-type FragmentRole = "loose" | "seated";
+type FragmentRole = "loose" | { readonly backing: number };
 export type ExposedSurface = ContactSurface & {
   readonly fragment?: FragmentRole;
 };
@@ -46,7 +46,7 @@ export function detachedSurface(
 
 export interface SavedSolid {
   readonly retuned: boolean;
-  readonly fragment: FragmentRole | undefined;
+  readonly fragment?: FragmentRole;
 }
 
 export interface Solid {
@@ -518,16 +518,27 @@ export class Solids<K> {
   clearSeats<T extends { collider: Collider; backing: Collider }>(
     candidates: T[],
   ): T[] {
-    const sites = Array.from(this.sites.values()).filter(
-      (site) => site.fragment !== "loose",
-    );
+    // A lock can have a residual rotation even at rest. Reserve the exact
+    // backing: a pair of coincident cuboids can report zero depth otherwise.
+    const sites: Site<K>[] = [];
+    for (const site of this.sites.values()) {
+      if (site.fragment === "loose") continue;
+      sites.push(
+        site.fragment
+          ? {
+              ...site,
+              collider: this.solver.getCollider(site.fragment.backing),
+            }
+          : site,
+      );
+    }
     const occupied = sites.length;
     for (const { collider, backing } of candidates) {
       const piece = this.sites.get(collider.handle)!;
       sites.push({
         ...piece,
         kind: "rigid",
-        fragment: "seated",
+        fragment: { backing: backing.handle },
         collider: backing,
         skin: 0,
       });
@@ -544,14 +555,8 @@ export class Solids<K> {
           // [LAW:one-source-of-truth] Seats of one support partition its
           // sheet by construction. Native compound contacts can report
           // penetration along shared internal edges of those exact cuts.
-          if (other.fragment === "seated" && other.key === seat.key) continue;
-          // Rapier can return zero depth for coincident faces when the
-          // first cuboid has a residual solver rotation. Query from the
-          // exact receiving frame. Filled soft sheets use the shared query.
-          const gap =
-            other.kind === "rigid"
-              ? seat.collider.contactCollider(other.collider, 0)?.distance
-              : touch(seat, other)?.separation;
+          if (other.fragment && other.key === seat.key) continue;
+          const gap = touch(seat, other)?.separation;
           if (gap !== undefined && gap < -touchResolution) return false;
         }
         accepted.add(occupied + i);

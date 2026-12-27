@@ -687,11 +687,24 @@ export function resolve<K>(
     const claimed = drives.get(key);
     if (settings.elastic && claimed) elasticDrive(key, claimed);
   }
-  for (const key of gatherings.keys()) {
+  for (const [key, supply] of gatherings) {
     if (!solids.has(key))
       throw new RuleConflict(
         String(key),
         `Gather requires a solid surface on ${key}`,
+      );
+    // [LAW:parse-dont-validate] Stock supplies rigid pieces and owns their
+    // initial placement and drive. Recovery can coexist with driven remnants.
+    if (supply === "recover") continue;
+    if (materials.get(key)?.elastic)
+      throw new RuleConflict(
+        String(key),
+        `Gather supplies rigid material on ${key}`,
+      );
+    if (offsets.has(key) || drives.has(key))
+      throw new RuleConflict(
+        String(key),
+        `Gather supplies its own offset and drive on ${key}`,
       );
   }
   return {

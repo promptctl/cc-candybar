@@ -29,6 +29,7 @@ import {
   contains,
   coordinates,
   cut,
+  cutInterval,
   indexAt,
   pixelsPerMetre,
   pointPx,
@@ -47,6 +48,7 @@ import {
   evaluateInitiation,
   executeSplit,
   remnantDeformation,
+  refitChip,
   type SpawnedRigidHandle,
   type SplitCarrier,
   type SplitRemnant,
@@ -187,6 +189,8 @@ interface SavedRigid {
   readonly pieceId: number;
   readonly handle: number;
   readonly shape: Cut;
+  readonly original: Cut;
+  readonly measured: Bounds;
   readonly mass: number;
   readonly pin: Pin | undefined;
   readonly solid: SavedSolid | undefined;
@@ -210,7 +214,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   private pivotPxValue: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
-  private sizePx: Vec = [0, 0];
+  readonly original: Cut;
+  measured!: Bounds;
   radius = 0;
   private solid?: Solid;
   private pin?: Pin;
@@ -238,6 +243,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     this.partId = initial.partId;
     this.pieceId = initial.pieceId;
     this.shape = initial.shape;
+    this.original = "original" in initial ? initial.original : initial.shape;
     this.body =
       "handle" in initial
         ? solver.getRigidBody(initial.handle)
@@ -246,7 +252,7 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       this.mass = initial.mass;
       this.pin = initial.pin;
       this.collider = this.body.collider(0);
-      this.measure(bounds);
+      this.measure(initial.measured);
       this.target(bounds);
       return;
     }
@@ -275,6 +281,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
       pieceId: this.pieceId,
       handle: this.body.handle,
       shape: this.shape,
+      original: this.original,
+      measured: this.measured,
       mass: this.mass,
       pin: this.pin,
       solid: this.solid?.capture(),
@@ -318,7 +326,10 @@ class Rigid implements SpawnedRigidHandle, GripHost {
         throw new MotionError("Cannot represent the fitted mass and inertia");
     const [w, h] = bounds.sizePx,
       [a, b] = shape.interval;
-    this.sizePx = bounds.sizePx;
+    // The physical sheet can outlive a reflow. Keep its geometry without
+    // retaining the host's retired ink or action closures.
+    const { sizePx, extent, originPx, triangles } = bounds;
+    this.measured = { sizePx, extent, originPx, triangles };
     let minY = Infinity,
       maxY = -Infinity;
     this.pivotPxValue = [
@@ -418,7 +429,11 @@ class Rigid implements SpawnedRigidHandle, GripHost {
   }
 
   worldPoint(point: Vec): Vec {
-    const [x, y] = coordinates(point, this.sizePx, this.shape.interval);
+    const [x, y] = coordinates(
+      point,
+      this.measured.sizePx,
+      this.shape.interval,
+    );
     const world = this.body.worldPoint({ x, y });
     return [world.x, world.y];
   }
@@ -459,8 +474,8 @@ class Rigid implements SpawnedRigidHandle, GripHost {
     return {
       body: this.body,
       local: coordinates(
-        pointPx(uv, this.sizePx),
-        this.sizePx,
+        pointPx(uv, this.measured.sizePx),
+        this.measured.sizePx,
         this.shape.interval,
       ),
     };
@@ -1307,8 +1322,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       | { readonly surface: ContactSurface | undefined }
       | undefined;
     const portions = originalPortions(entry.matter);
+    // [LAW:no-ambient-temporal-coupling] Stock parameters apply only to
+    // future admissions. Re-selecting stock must not split a live tick.
     const gatherChanged =
-      next.gatherings.get(key) !== this.claims.gatherings.get(key);
+      typeof next.gatherings.get(key) !==
+      typeof this.claims.gatherings.get(key);
     if (entry.status !== "retiring") {
       if (portions.length > 0) {
         const mobile = portions.some((p) => p.mobile);
@@ -1804,12 +1822,30 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
+  // [LAW:single-enforcer] A progressing fracture still splits on the
+  // admitted sheet. The current ink on a loose chip need not describe
+  // its collider. Refit late releases and existing arrivals identically.
+  private fitArrival(key: K, matter: OpenMatter, piece: Rigid, sheet: S) {
+    if (refit(piece.measured, sheet) !== "shape") return true;
+    const shape =
+      matter.kind === "assembly"
+        ? cutInterval(sheet, piece.original.interval)
+        : refitChip(piece.original, sheet);
+    if (!shape) return false;
+    this.exchange(key, piece, sheet, {
+      shape,
+      prior: piece.measured,
+      drive: unconstrained,
+    });
+    return true;
+  }
+
   // [LAW:one-source-of-truth] A fracture assigns the exact cut once. Only
   // the admission that lost it can reclaim it, without reseeding or matching
   // horizontal intervals (which can be identical for different cells).
   private recover() {
     this.detachedShards = this.detachedShards.filter((shard) => {
-      const { key, admission, piece, exposure, thermalSettings } = shard;
+      const { key, admission, piece, thermalSettings } = shard;
       if (this.claims.gatherings.get(key) !== "recover") return true;
       const entry = this.entries.get(key);
       if (
@@ -1818,7 +1854,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         !openMatter(entry.matter) ||
         thermalSettings?.specificHeat !==
           this.claims.thermals.get(key)?.specificHeat ||
-        refit(exposure.sheet, entry.sheet) === "shape"
+        !this.fitArrival(key, entry.matter, piece, entry.sheet)
       )
         return true;
       piece.expose(
@@ -1858,12 +1894,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     surface: ContactSurface | undefined,
   ) {
     const loose = detachedSurface(surface);
-    const seated = surface && { ...surface, fragment: "seated" as const };
     for (const { piece, attachment } of matter.arrivals)
       piece.expose(
         this.solids,
         key,
-        attachment.kind === "seated" ? seated : loose,
+        attachment.kind === "seated" && surface
+          ? { ...surface, fragment: attachment }
+          : loose,
       );
   }
 
@@ -1876,45 +1913,33 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   ) {
     const delta = refit(prior.sheet, sheet);
     const lost: Rigid[] = [];
+    const loose = detachedSurface(surface);
     const retained = matter.arrivals.filter((arrival) => {
       const { piece, attachment } = arrival;
-      if (delta === "ink") {
-        piece.wake();
-        return true;
-      }
-      if (delta === "position" && attachment.kind === "approach") {
-        arrival.attachment = attract(
-          this.solver,
-          this.origin,
-          piece,
-          sheet,
-          attachment,
-        );
-        return true;
-      }
-      if (delta === "shape") {
-        if (!piece.rebindSheetFaces(sheet)) {
-          detach(this.solver, attachment);
+      if (attachment.kind === "approach" && delta !== "shape") {
+        if (delta === "ink") piece.wake();
+        else {
+          arrival.attachment = attract(
+            this.solver,
+            this.origin,
+            piece,
+            sheet,
+            attachment,
+          );
+          // Moving an exposed destination leaves the collider and its
+          // cached contact manifolds untouched.
+          if (prior.status === "fitted") return true;
+        }
+      } else {
+        detach(this.solver, attachment);
+        if (delta === "shape" && !this.fitArrival(key, matter, piece, sheet)) {
           piece.wake();
           lost.push(piece);
           return false;
         }
-        const triangles = piece.cut.uv.map(
-          ([a, b, c]) =>
-            [
-              pointPx(a, sheet.sizePx),
-              pointPx(b, sheet.sizePx),
-              pointPx(c, sheet.sizePx),
-            ] as const,
-        );
-        this.exchange(key, piece, sheet, {
-          shape: { ...piece.cut, triangles },
-          prior: prior.sheet,
-          drive: unconstrained,
-        });
+        arrival.attachment = attract(this.solver, this.origin, piece, sheet);
       }
-      detach(this.solver, attachment);
-      arrival.attachment = attract(this.solver, this.origin, piece, sheet);
+      piece.expose(this.solids, key, loose);
       return true;
     });
     if (lost.length) {
@@ -1927,7 +1952,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         lost,
       );
     }
-    this.exposeArrivals(key, matter, surface);
   }
 
   private refreshRemnantDrive(key: K, fractured: FracturedMatter) {
@@ -1974,7 +1998,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (released.length > 0) {
         changed = true;
         entry.matter.remnants = kept;
-        entry.grips.reconcile(kept.map((r) => r.rigid));
+        entry.grips.reconcile(attachedPortions(entry.matter));
         this.releaseShards(
           key,
           entry,
@@ -2252,10 +2276,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       const entry = this.entries.get(key);
       if (entry?.status !== "fitted" || !openMatter(entry.matter)) continue;
       for (const arrival of entry.matter.arrivals) {
-        const ready = candidate(this.solver, this.origin, arrival, () =>
+        const ready = candidate(this.solver, this.origin, arrival, (seat) =>
           arrival.piece.expose(this.solids, key, {
             ...this.claims.solids.get(key)!,
-            fragment: "seated",
+            fragment: seat,
           }),
         );
         if (ready) candidates.push(ready);
@@ -2560,7 +2584,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const statusChanged = prior.status !== member.status;
     const needsExposure =
       statusChanged &&
-      (this.claims.solids.has(key) || prior.matter.kind === "fractured");
+      (this.claims.solids.has(key) || openMatter(prior.matter));
     const needsGeometry = delta !== "ink" && hasMaterial(prior.matter);
     return {
       sheet,
@@ -2721,11 +2745,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           if (prior.status === "retiring" && drive && drive.kind !== "free")
             this.applyMatterDrive(key, updated.matter, drive);
           const { matter } = updated;
-          if (openMatter(matter)) {
-            this.refitArrivals(key, matter, prior, plan.sheet, surface);
-            updated.grips.reconcile(attachedPortions(matter));
-            if (matter.kind === "assembly") return;
-          }
           if (matter.kind === "fractured") {
             if (plan.delta === "position") {
               for (const r of matter.remnants)
@@ -2753,7 +2772,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
               }
               if (lost.length > 0) {
                 matter.remnants = kept;
-                updated.grips.reconcile(attachedPortions(matter));
                 this.releaseShards(
                   key,
                   updated,
@@ -2767,9 +2785,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
             if (plan.statusChanged) {
               for (const r of matter.remnants)
                 r.rigid.expose(this.solids, key, surface);
-              if (member.status === "fitted")
-                this.revealClippedShards(key, updated.admission, surface);
             }
+          }
+          if (openMatter(matter)) {
+            this.refitArrivals(key, matter, prior, plan.sheet, surface);
+            updated.grips.reconcile(attachedPortions(matter));
+            if (plan.statusChanged && member.status === "fitted")
+              this.revealClippedShards(key, updated.admission, surface);
             return;
           }
           const shapes =

@@ -83,16 +83,30 @@ function axisOf(axis: "x" | "y"): Vector {
 // selected cross section rather than only its average cluster frame.
 function clamping(
   jointKind: Joint["kind"],
-  a: ResolvedEndpoint,
-  b: ResolvedEndpoint,
+  reach: readonly [EndpointReach, EndpointReach],
+  clamped: Map<number, Set<number>>,
 ): Clamp | undefined {
   if (jointKind !== "weld") return undefined;
+  const [a, b] = reach.map((end) =>
+    end.kind === "attached" ? end.endpoint : undefined,
+  );
   const elastic =
-    a.kind === "elastic" ? a : b.kind === "elastic" ? b : undefined;
+    a?.kind === "elastic" ? a : b?.kind === "elastic" ? b : undefined;
   if (!elastic) return undefined;
   const support = elastic === a ? b : a;
-  if (support.kind === "elastic")
+  if (support?.kind === "elastic")
     throw new MotionError("An elastic weld needs a rigid support");
+  // [LAW:single-enforcer] A weld claims the section even while the
+  // other end is approaching. Reject conflicts at the edit, before a
+  // later lock could overwrite a particle attachment during a step.
+  const used = clamped.get(elastic.soft.handle) ?? new Set<number>();
+  for (const id of elastic.clampParticles) {
+    if (used.has(id))
+      throw new MotionError("A cross section can only be welded once");
+    used.add(id);
+  }
+  clamped.set(elastic.soft.handle, used);
+  if (!support) return;
   return {
     strip: elastic.soft,
     particles: elastic.clampParticles,
@@ -454,21 +468,10 @@ export class Joints<K> {
             }
           }
         }
+        const clamp = clamping(connection.joint.kind, reach, clamped);
         const [a, b] = reach;
         if (a.kind !== "attached" || b.kind !== "attached") continue;
-        const clamp = clamping(connection.joint.kind, a.endpoint, b.endpoint);
         if (a.endpoint.body.handle === b.endpoint.body.handle) continue;
-        if (clamp) {
-          // [LAW:single-enforcer] Check every clamped particle in the cross
-          // section so overlapping welds cannot overwrite Rapier attachments.
-          const used = clamped.get(clamp.strip.handle) ?? new Set<number>();
-          for (const id of clamp.particles) {
-            if (used.has(id))
-              throw new MotionError("A cross section can only be welded once");
-            used.add(id);
-          }
-          clamped.set(clamp.strip.handle, used);
-        }
         const pairs = items.get(owner) ?? new Map<string, ResolvedLink>();
         pairs.set(
           pair,

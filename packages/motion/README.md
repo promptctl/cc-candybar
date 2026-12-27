@@ -430,7 +430,7 @@ For a predictable strike location, a [checkpoint fork](../../site/ui/motion-scen
 
 ## Gather material on a live control
 
-Install this on a new key before its first fit. Its two pieces start 56 mm below the reading. Move the control during flight or put a solid across one end. Unobstructed pieces can seat independently. Remove the obstruction to let the others finish.
+Install this on a new key before its first fit. External supply creates rigid material and owns its initial offset and drive. Its two pieces start 56 mm below the reading. Move the control during flight or put a solid across one end. Unobstructed pieces can seat independently. Remove the obstruction to let the others finish.
 
 ```ts
 import { gather, material, solid, type Setup } from "@promptctl/motion";
