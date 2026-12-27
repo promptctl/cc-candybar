@@ -1,3 +1,5 @@
+import { settingNameOf } from "../../../src/config/globals-fields";
+import { settingPath } from "../../helpers/setting-path";
 import { buildSync } from "esbuild";
 import { strFromU8, unzipSync } from "fflate";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -89,7 +91,12 @@ const land = (stage: Stage, chain: string) => run(built(), stage, chain);
 describeChrome("Fitted browser transitions", () => {
 
   test("the live renderer menu hands the terminal back with one bar", async () => {
-    await land(PHASES, `.then(enter("switchRenderers", () => switchRenderers(guide)))`);
+    const paths = {
+      startup: settingPath(settingNameOf("startupAnimation")).map(step => step.label),
+      switch: settingPath(settingNameOf("switchAnimation")).map(step => step.label),
+      renderer: settingPath("renderer").map(step => step.label),
+    };
+    await land(PHASES, `.then(enter("switchRenderers", () => switchRenderers(guide, ${JSON.stringify(paths)})))`);
   }, 90_000);
 
   test("a reading the light crosses stays legible in a dark and a light palette", async () => {
