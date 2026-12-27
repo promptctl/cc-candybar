@@ -1,3 +1,11 @@
+## [1.349.0](https://github.com/promptctl/cc-candybar/compare/v1.348.2...v1.349.0) (2026-12-27)
+
+### Features
+
+* **motion:** exercise two-way liquid coupling in a 42% tank ([#1305](https://github.com/promptctl/cc-candybar/issues/1305)) ([1c95f5f](https://github.com/promptctl/cc-candybar/commit/1c95f5fe96389929f891b9300ab6fad668a23597))
+* **motion:** gather and seat material at moving destinations ([#1304](https://github.com/promptctl/cc-candybar/issues/1304)) ([12b1e7c](https://github.com/promptctl/cc-candybar/commit/12b1e7cdc5f148c322a360c61ea00adeaea51680))
+* **motion:** launch streaming particles and exchange momentum through shared air ([#1306](https://github.com/promptctl/cc-candybar/issues/1306)) ([e5e9a32](https://github.com/promptctl/cc-candybar/commit/e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e))
+
 ## [1.348.2](https://github.com/promptctl/cc-candybar/compare/v1.348.1...v1.348.2) (2026-12-27)
 
 ### Bug Fixes
