@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1309",
+      "ref": "refs/pull/1309/merge",
+      "sha": "c2cd707861780c433c663a3844244d3f54065612",
+      "timestamp": "2026-12-27T06:09:37.121Z",
+      "commits": [
+        {
+          "sha": "c2cd707861780c433c663a3844244d3f54065612",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:06:42Z",
+          "message": "Merge bc12b89c11d0637f1e7b90af69b2f4d82e0ae130 into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
+        },
+        {
+          "sha": "bc12b89c11d0637f1e7b90af69b2f4d82e0ae130",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:46:28-07:00",
+          "message": "fix(motion): transfer the whole clock and couple finite-mass wall reactions\n"
+        },
+        {
+          "sha": "b291e21b7bb2e2f373c699c7f40392ddb23e662c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:11-07:00",
+          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1311",
       "ref": "refs/pull/1311/merge",
       "sha": "b88495dfe9d2092796b29f2636485fead25435eb",
@@ -170,35 +199,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1309",
-      "ref": "refs/pull/1309/merge",
-      "sha": "bfb9191897192dd4eb8578aade647f2f360a6f26",
-      "timestamp": "2026-12-27T05:57:40.121Z",
-      "commits": [
-        {
-          "sha": "bfb9191897192dd4eb8578aade647f2f360a6f26",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:55:08Z",
-          "message": "Merge 1eb68d703cf73f639395ade586d3a4fc20f933ad into e1f6108fff7a8daa2da5043bbbeba2f47d9f7719\n"
-        },
-        {
-          "sha": "1eb68d703cf73f639395ade586d3a4fc20f933ad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:46:28-07:00",
-          "message": "fix(motion): transfer the whole clock and couple finite-mass wall reactions\n"
-        },
-        {
-          "sha": "e9c277dbc380eed802563cd76e4b29b6eec56d20",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:33:11-07:00",
-          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
         }
       ]
     },
