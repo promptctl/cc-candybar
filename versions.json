@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "eabc54b64735f78c4c074c1bda88eb259a3657da",
-      "timestamp": "2026-12-27T13:55:08.256Z",
+      "sha": "7e856824ddea969bab26365cb5e4dbb3ff35622d",
+      "timestamp": "2026-12-27T14:07:13.229Z",
       "commits": [
         {
-          "sha": "eabc54b64735f78c4c074c1bda88eb259a3657da",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:52:48-07:00",
-          "message": "fix(webkit): retain the drawn panel behind other apps (#1320)\n\n* fix(webkit): keep the panel and document mounted behind other apps\n\n* fix(webkit): hold the last confirmed layout through same-owner refreshes"
+          "sha": "7e856824ddea969bab26365cb5e4dbb3ff35622d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T14:04:13Z",
+          "message": "chore(release): set `package.json` to 1.353.4\n\n## [1.353.4](https://github.com/promptctl/cc-candybar/compare/v1.353.3...v1.353.4) (2026-12-27)\n\n### Bug Fixes\n\n* **webkit:** retain the drawn panel behind other apps ([#1320](https://github.com/promptctl/cc-candybar/issues/1320)) ([eabc54b](https://github.com/promptctl/cc-candybar/commit/eabc54b64735f78c4c074c1bda88eb259a3657da))\n"
         }
       ]
     },
