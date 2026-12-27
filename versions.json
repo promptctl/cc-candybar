@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1307",
+      "ref": "refs/pull/1307/merge",
+      "sha": "266ed967e08a33445827e64ae0a3754228a9cf20",
+      "timestamp": "2026-12-27T05:04:16.577Z",
+      "commits": [
+        {
+          "sha": "266ed967e08a33445827e64ae0a3754228a9cf20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:00:46-07:00",
+          "message": "Merge ae83e21ff63d34574a0e4dd1bf4fe4df57db50ae into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
+        },
+        {
+          "sha": "ae83e21ff63d34574a0e4dd1bf4fe4df57db50ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:54:13-07:00",
+          "message": "feat(motion): light neighboring controls from lamps and hot fracture debris\n\nMount Three spotlights on fitted material and light nearby ink with a tiled index of radiating portions. Keep physical elevation separate from draw order, use the same faces for shadows and picking, and carry accepted temperatures through retirement, refits and graphics recovery.\n\nExercise P08 heat and P09 fracture in the playground and check displayed pixels in a packaged consumer. P14b will connect P13 emissions.\n\nTicket candybar-physical-motion-hmcb.otz\n"
+        },
+        {
+          "sha": "f81779aa75e9040d7ba3e82ba6eadce2eb13b511",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:54:07-07:00",
+          "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1304",
       "ref": "refs/pull/1304/merge",
       "sha": "fc65cae148bc3534fd2f7e860f83e08ed22ce9be",
