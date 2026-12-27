@@ -126,3 +126,58 @@ describeChrome("The window page's engine", () => {
     });
   }, 30_000);
 });
+
+describeChrome("Motion panel", () => {
+  test("fitted controls follow the accepted material across samples, scrolling and refits", async () => {
+    const site = testDir("ccb-motion-panel-");
+    buildSync({
+      entryPoints: [path.resolve("test/browser/motion-panel.ts")],
+      bundle: true,
+      outfile: path.join(site, "probe.js"),
+      tsconfig: path.resolve("tsconfig.browser.json"),
+      define: { "process.env.NODE_ENV": '"production"' },
+    });
+    copyFileSync(
+      path.resolve("src/window-app/panel.css"),
+      path.join(site, "panel.css"),
+    );
+    copyFileSync(
+      path.resolve("scripts/bar-web/rich-powerline.woff2"),
+      path.join(site, "rich-powerline.woff2"),
+    );
+    const result = await runChrome(site, {
+      html: () => '<!doctype html><body><script src="probe.js"></script>',
+      query: "",
+      webgl: true,
+      size: { width: 360, height: 240 },
+    });
+    expect(JSON.parse(result)).toEqual({
+      before: [255, 0, 0],
+      seam: [
+        [255, 0, 0],
+        [0, 68, 255],
+      ],
+      inert: true,
+      hover: "meter",
+      action: "reading",
+      presses: [
+        {
+          kind: "press",
+          revision: 7,
+          at: { row: 1, run: 1 },
+          button: 2,
+          ctrl: true,
+          shift: false,
+          alt: true,
+        },
+      ],
+      after: [0, 255, 0],
+      numeral: true,
+      stale: false,
+      idle: true,
+      reused: true,
+      disposed: true,
+      faults: [],
+    });
+  });
+});

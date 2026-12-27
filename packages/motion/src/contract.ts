@@ -1,3 +1,4 @@
+import type { MaterialPoint } from "./geometry.js";
 import type { AirSample } from "./air.js";
 import type { Trigger } from "./values.js";
 export type Vec = readonly [number, number];
@@ -350,6 +351,8 @@ export type Presentation<K> =
   | { state: "failed"; revision: number | null; error: MotionError };
 
 export interface View<K> {
+  /** Frontmost accepted material at client coordinates in this view's document. */
+  hit(clientX: number, clientY: number): MaterialPoint<K> | null;
   readonly presentation: Reading<Presentation<K>>;
   retry(): void;
   dispose(): void;

@@ -1,4 +1,4 @@
-import { displayClock } from "./scheduler.js";
+import { artwork } from "./sheets.js";
 import {
   ColorSpec,
   type TerminalColors,
@@ -15,7 +15,6 @@ import {
   type Vec,
 } from "./contract.js";
 import {
-  fitted,
   type Layout,
   type Placement,
   type Member,
@@ -375,25 +374,5 @@ export function rich<K extends string>(
   commits: Reading<RichCommit<K>>,
   clock?: Clock,
 ): Layout<K> {
-  const view = root.ownerDocument.defaultView;
-  if (!view) throw new MotionError("The motion root needs a browser window");
-  return {
-    root,
-    clock: clock ?? displayClock(view),
-    [fitted]: {
-      get() {
-        const commit = commits.get();
-        if (commit.state !== "ready") return commit;
-        const { selection, revision } = commit;
-        if (selection === null) return { state: "retired", revision };
-        return {
-          state: "ready",
-          selection,
-          revision,
-          prepare: () => prepare(root.ownerDocument, commit),
-        };
-      },
-      subscribe: (refresh) => commits.subscribe(refresh),
-    },
-  };
+  return artwork(root, commits, prepare<K>, clock);
 }
