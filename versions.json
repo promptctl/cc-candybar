@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04",
-      "timestamp": "2026-12-27T14:23:05.670Z",
+      "sha": "a4e78294516c9c861c7c9fab93e602a784b85710",
+      "timestamp": "2026-12-27T14:31:03.517Z",
       "commits": [
         {
-          "sha": "7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:20:39-07:00",
-          "message": "feat(webkit): bundle JetBrainsMono Nerd Font Mono for Candybar text (#1321)\n\n* feat(webkit): bundle JetBrainsMono Nerd Font Mono for Candybar text and animations\n\n* fix(webkit): keep Motion button typography supported and report paint failures in the page probe\n\n* fix(previews): share the bundled faces with offline theme comparisons and hosted Motion demos\n\n* fix(previews): embed the stylesheet from esbuild output files"
+          "sha": "a4e78294516c9c861c7c9fab93e602a784b85710",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T14:27:27Z",
+          "message": "chore(release): set `package.json` to 1.354.0\n\n## [1.354.0](https://github.com/promptctl/cc-candybar/compare/v1.353.4...v1.354.0) (2026-12-27)\n\n### Features\n\n* **webkit:** bundle JetBrainsMono Nerd Font Mono for Candybar text ([#1321](https://github.com/promptctl/cc-candybar/issues/1321)) ([7e58ac5](https://github.com/promptctl/cc-candybar/commit/7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04))\n\n### Bug Fixes\n\n* **webkit:** keep large Shatter previews within the memory budget ([#1322](https://github.com/promptctl/cc-candybar/issues/1322)) ([375d6f5](https://github.com/promptctl/cc-candybar/commit/375d6f56b8db2292df66028647a4c2b7c934645b))\n"
         }
       ]
     },
