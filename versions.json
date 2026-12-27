@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1323",
+      "ref": "refs/pull/1323/merge",
+      "sha": "bb80df93e5159996e1151da880511c0074c342dc",
+      "timestamp": "2026-12-27T22:48:33.906Z",
+      "commits": [
+        {
+          "sha": "bb80df93e5159996e1151da880511c0074c342dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:45:44-07:00",
+          "message": "Merge 0c6bcf0db6e0b9a46b3eacd260e74fb7d0ab0152 into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+        },
+        {
+          "sha": "0c6bcf0db6e0b9a46b3eacd260e74fb7d0ab0152",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:45:29-07:00",
+          "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a4e78294516c9c861c7c9fab93e602a784b85710",
