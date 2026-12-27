@@ -52,7 +52,7 @@ interface Report {
 // is not probed here. The engine runs for real in a child window of headless
 // Chrome, and the probe counts its canvas requests.
 describeChrome("The window page's engine", () => {
-  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, a change to the bar's rows repaints it, a switch's copy stands where the bar shows, and each move to another display ratio repaints the bar at that ratio", async () => {
+  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, content changes reach Motion, the Motion surface follows the bar through switches, and each move to another display ratio repaints the bar at that ratio", async () => {
     const site = testDir("ccb-engine-viewport-");
     buildSync({
       entryPoints: [path.resolve("test/browser/engine-viewport.ts")],

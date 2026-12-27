@@ -36,3 +36,7 @@ main {
 .row .bold { font-weight: bold; }
 .row .italic { font-style: italic; }
 .row .conceal { color: transparent !important; }
+
+.row .frame, .row .encircle { outline: 1px solid currentColor; outline-offset: -1px; }
+.row .encircle { border-radius: 50%; }
+.row .blank { color: transparent !important; background: Canvas !important; text-decoration: none !important; }

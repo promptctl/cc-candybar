@@ -1,5 +1,6 @@
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
 import { changesTo, serveViews } from "../../src/window-app/renderer-link.js";
+import { partKey } from "../../src/render/part.js";
 import type { PanelRow } from "../../src/render/picture.js";
 import type {
   RendererBridge,
@@ -128,11 +129,13 @@ async function measure(): Promise<string> {
   );
   // Holders, so the engine's callbacks fill them and narrowing does not hide that.
   const seen: { page?: RendererPage } = {};
+  let preview: PanelView["preview"];
+  let choice: "letters" | "shatter" = "shatter";
   const engine: WindowEngine = {
     receive() {},
     paintFailed: (_, { line }) => warnings.push(line),
     height: () => rows.length,
-    view: () => viewOf(rows),
+    view: () => ({ ...viewOf(rows), preview, switchAnimation: choice }),
   };
   // [LAW:effects-at-boundaries] Loop the two owners' messages through the
   // production link, so viewport changes race the same asynchronous replies.
@@ -451,6 +454,21 @@ async function measure(): Promise<string> {
     handoff: { direction: "juiced", seed: 7, frame: terminal },
   });
   await until(
+    "first accepted terminal image",
+    () =>
+      told.some((e) => e.kind === "presented" && e.revision === 33) ||
+      warnings.length > 0,
+  );
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: {
+      direction: "juiced",
+      seed: 7,
+      frame: { ...terminal, revision: 34, rows: [line("Updated", "terminal")] },
+    },
+  });
+  await until(
     "Motion departure",
     () =>
       told.some((e) => e.kind === "handoffEnded" && e.seed === 7) ||
@@ -469,10 +487,63 @@ async function measure(): Promise<string> {
   if (
     !told.some(
       (e) =>
-        e.kind === "press" && e.revision === 33 && e.ctrl && e.button === 2,
+        e.kind === "press" && e.revision === 34 && e.ctrl && e.button === 2,
     )
   )
     throw Error("Missing terminal chord");
+  await state("covered");
+  choice = "letters";
+  rows = [line("Lamp", "lamp")];
+  Object.assign(rows[0]!.runs[0]!, {
+    [partKey]: {
+      kind: "body",
+      key: "lamp",
+      motion: { transitions: true, light: { kind: "fill", fraction: 0.5 } },
+    },
+  });
+  changed(SESSION);
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: { direction: "web", seed: 8, frame: terminal },
+  });
+  await state("ready");
+  await until(
+    "letters return",
+    () =>
+      told.some((e) => e.kind === "handoffEnded" && e.seed === 8) ||
+      warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  if (rowRun(0).textContent !== "Lamp")
+    throw Error("Web control did not return");
+  rows = [line("Preview", "menu"), line("Test", "bar")];
+  changed(SESSION);
+  await until(
+    "preview menu",
+    () => reports().at(-1) === "menu" || rowRun(0).textContent === "Preview",
+  );
+  await nextFrame();
+  const beforePreview = requests.length;
+  preview = { id: "backspaceOut", seed: 9, rate: 0.5, barRows: [1] };
+  changed(SESSION);
+  await until(
+    "preview animation",
+    () => requests.length >= beforePreview + 3 || warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
+  if (reports().at(-1) !== "menu") throw Error("Preview moved its own menu");
+  const beforeReplay = requests.length;
+  preview = { id: "shatter", seed: 9, rate: 1, barRows: [1] };
+  changed(SESSION);
+  await until(
+    "a different preview with the same session seed",
+    () => requests.length >= beforeReplay + 4 || warnings.length > 0,
+  );
+  if (warnings.length) throw Error(warnings.join(" "));
+  bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
+  if (reports().at(-1) !== "menu") throw Error("Shatter hid the preview menu");
   panel.dispose();
   if (bar.querySelector("[data-motion-view]"))
     throw Error("Motion view leaked");

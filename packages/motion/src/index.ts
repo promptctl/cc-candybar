@@ -108,6 +108,7 @@ export {
   grab,
   hold,
   initial,
+  instant,
   kick,
   lamp,
   material,

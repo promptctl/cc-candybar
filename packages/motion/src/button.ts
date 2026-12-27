@@ -15,6 +15,10 @@ type Host = NonNullable<ReturnType<typeof box>>;
 // Anything else stays under the host's native renderer.
 function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
   const content = node.firstChild;
+  const ring =
+    style.outlineStyle === "solid" &&
+    style.outlineWidth === "1px" &&
+    style.outlineOffset === "-1px";
   if (
     node.childNodes.length !== 1 ||
     !content ||
@@ -28,8 +32,8 @@ function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
     style.maskImage !== "none" ||
     style.mixBlendMode !== "normal" ||
     style.textOverflow !== "clip" ||
-    !["none", "auto"].includes(style.outlineStyle) ||
-    style.borderRadius !== "0px" ||
+    (!ring && !["none", "auto"].includes(style.outlineStyle)) ||
+    (style.borderRadius !== "0px" && !(ring && style.borderRadius === "50%")) ||
     [
       style.borderTopWidth,
       style.borderBottomWidth,
@@ -65,6 +69,8 @@ function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
       style.fontFamily,
     ].join(" "),
     foreground: style.color,
+    outline: ring ? style.outlineColor : undefined,
+    ellipse: style.borderRadius === "50%",
     lines: style.textDecorationLine.split(" "),
     lineStyle: style.textDecorationStyle,
     lineColor: style.textDecorationColor,
@@ -124,6 +130,23 @@ export function inscribeButton(
     ctx.strokeStyle = foreground;
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, w - 2, h - 2);
+  }
+  if (description.outline) {
+    ctx.strokeStyle = description.outline;
+    ctx.lineWidth = 1;
+    if (description.ellipse) {
+      ctx.beginPath();
+      ctx.ellipse(
+        w / 2,
+        h / 2,
+        Math.max(0, (w - 1) / 2),
+        Math.max(0, (h - 1) / 2),
+        0,
+        0,
+        2 * Math.PI,
+      );
+      ctx.stroke();
+    } else ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
   }
   const paper = run && copyCanvas(ink).canvas;
   ctx.font = font;

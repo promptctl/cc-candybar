@@ -178,6 +178,7 @@ type Choice<K> =
   | { kind: "lamp"; key: K; lamp: Lamp }
   | { kind: "elevation"; key: K; metres: number }
   | { kind: "transition"; change: Transition }
+  | { kind: "instant"; key: K }
   | { kind: "gather"; key: K; supply: MaterialSupply }
   | { kind: "material"; key: K; settings: MaterialProperties }
   | { kind: "solid"; key: K; settings: ContactSurface }
@@ -236,6 +237,11 @@ export interface Assemble extends Rule<never> {
 
 function transition(change: Transition) {
   return rule<never>([], () => ({ kind: "transition", change }));
+}
+
+/** Replace this member immediately while other controls shatter or assemble. */
+export function instant<K extends string>(key: K): Rule<K> {
+  return rule([key], () => ({ kind: "instant", key }));
 }
 
 /** Press each fitted row from left to right on a selection change. */
@@ -660,6 +666,7 @@ export interface Claims<K> {
   readonly lamps: ReadonlyMap<K, readonly Lamp[]>;
   readonly elevations: ReadonlyMap<K, number>;
   readonly gatherings: ReadonlyMap<K, MaterialSupply>;
+  readonly instant: ReadonlySet<K>;
   readonly transition?: Transition | undefined;
   readonly offsets: ReadonlyMap<K, Vec>;
   readonly drives: ReadonlyMap<K, Drive>;
@@ -717,6 +724,7 @@ export function resolve<K>(
   const lamps = new Map<K, Lamp[]>();
   const elevations = new Map<K, number>();
   const gatherings = new Map<K, MaterialSupply>();
+  const instant = new Set<K>();
   let change: Transition | undefined;
   const drives = new Map<K, Drive>();
   const solids = new Map<K, ContactSurface>();
@@ -750,6 +758,9 @@ export function resolve<K>(
               `Duplicate elevation on ${choice.key}`,
             );
           elevations.set(choice.key, choice.metres);
+          break;
+        case "instant":
+          instant.add(choice.key);
           break;
         case "transition":
           if (change)
@@ -913,6 +924,7 @@ export function resolve<K>(
     lamps,
     elevations,
     gatherings,
+    instant,
     transition: change,
     offsets,
     drives,

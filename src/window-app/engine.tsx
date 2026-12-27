@@ -3,7 +3,7 @@ import {
   type SwitchAnimation,
 } from "../config/animation-settings.js";
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
-import { controls, device } from "./controls.js";
+import { controls, device, type Effect } from "./controls.js";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
 import type { PanelPresence } from "../bar-window/panel-protocol.js";
 import { animatePanel } from "./animation-scheduler.js";
@@ -154,36 +154,51 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       };
       let presence: PanelPresence = "hidden";
       let freezing: PanelFreeze | undefined;
-      const phase = () => panelPhase(presence, freezing, current.height);
+      const phase = () =>
+        panelPhase(
+          presence,
+          current.revision ? freezing : undefined,
+          current.height,
+        );
       let panel: ReturnType<typeof controls> | undefined;
       let paint: PanelPaint | undefined;
       let command: PanelHandoff | undefined;
       let terminal: PanelHandoff["frame"];
-      let playing: number | undefined;
+      let playing: Effect | undefined;
       let erasing = false;
       let finished: number | undefined;
-      let preview: number | undefined;
+      let preview: Effect | undefined;
+      let previewing: Effect | undefined;
       let stopAnimation = () => {};
       let live: DisplayView | undefined;
       let presented = false;
-      const first = Promise.withResolvers<void>();
+      let completion = Promise.withResolvers<void>();
+      let acceptedOnce = false;
       const reduced = child.matchMedia("(prefers-reduced-motion: reduce)");
       function failed(error: Error) {
-        first.reject(error);
+        if (!acceptedOnce) completion.reject(error);
+        else completion.resolve();
         tell({ ...source, kind: "panelLost", reason: String(error) });
         engine
           .paintFailed(source.session, { why: "refused", line: String(error) })
           .catch((error) => warn(String(error)));
       }
       function accepted() {
-        first.resolve();
+        completion.resolve();
         if (erasing) {
           if (panel?.idle()) {
             erasing = false;
             terminal = undefined;
             show();
           }
+          reportPointer();
           return;
+        }
+        if (previewing && panel?.idle()) {
+          previewing = undefined;
+          queueMicrotask(() => {
+            if (!events.signal.aborted && !playing && !previewing) show();
+          });
         }
         if (!presented) {
           presented = true;
@@ -201,11 +216,15 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           }
         }
         if (playing !== undefined && panel?.idle()) {
-          const seed = playing;
+          const { seed } = playing;
           playing = undefined;
           finished = seed;
           command = undefined;
           tell({ ...source, kind: "handoffEnded", seed, reason: "complete" });
+          if (!terminal)
+            queueMicrotask(() => {
+              if (!events.signal.aborted && !command) show();
+            });
         }
         reportPointer();
       }
@@ -213,7 +232,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (!panel || !current.revision) return;
         const view = current.view;
         const next = command;
-        let effect;
+        if (erasing && previewing && view?.preview && view.preview !== preview)
+          erasing = false;
+        if (erasing) return;
+        let effect = playing;
         if (next?.frame && next.direction !== "hold" && playing === undefined) {
           const id = switchName(
             next.direction === "web" ? "webkit" : "ansi",
@@ -231,12 +253,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           } else if (presence === "ready") {
             if (id === "backspaceOut" && terminal) {
               erasing = true;
-              panel.erase({ id, seed: next.seed });
+              panel.show(terminal.rows, terminal.rows, metrics.width, {
+                id: "erase",
+                seed: next.seed,
+              });
               return;
             }
             terminal = next.direction === "juiced" ? next.frame : undefined;
-            playing = next.seed;
-            effect = { id, seed: next.seed };
+            playing = effect = { id, seed: next.seed };
           } else if (next.direction === "web") terminal = next.frame;
         }
         if (
@@ -244,11 +268,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           view?.preview &&
           phase().clock &&
           !reduced.matches &&
-          preview !== view.preview.seed
+          preview !== view.preview
         ) {
-          preview = view.preview.seed;
-          effect = view.preview;
+          preview = view.preview;
+          previewing = effect = view.preview;
+          if (effect.id === "backspaceOut") erasing = true;
         }
+        if (!next && previewing) effect = previewing;
         const rows = terminal?.rows ??
           paint?.rows ?? [
             {
@@ -261,14 +287,16 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               ],
             },
           ];
+        if (presented && acceptedOnce)
+          completion = Promise.withResolvers<void>();
         presented = false;
         panel.show(
           rows,
           terminal?.rows ?? view?.rows,
           terminal ? metrics.width : undefined,
-          effect,
+          erasing && effect ? { ...effect, id: "erase" } : effect,
         );
-        if (!rows.length) first.resolve();
+        if (!rows.length) completion.resolve();
       }
       // WebKit suspends animation frames in a hidden document. A posted
       // change still needs to reach a returning panel before its first press.
@@ -342,6 +370,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         tell({ ...source, kind: "panelPointer", action });
       };
       const on = { signal: events.signal };
+      reduced.addEventListener(
+        "change",
+        () => {
+          if (reduced.matches) {
+            playing = undefined;
+            erasing = false;
+            terminal = undefined;
+            previewing = undefined;
+          }
+          show();
+        },
+        on,
+      );
       const remeasure = () => panel?.refit();
       const viewportMoved = () => reportPointer();
       child.addEventListener("resize", viewportMoved, on);
@@ -414,6 +455,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           // thawed one reaches the view on screen, which native shows only
           // once the page has drawn it.
           const hit = panel?.hit(event.clientX, event.clientY);
+          if (previewing) {
+            previewing = undefined;
+            erasing = false;
+            show();
+          }
           event.stopPropagation();
           if (!hit?.clickable) return;
           if (terminal) {
@@ -479,7 +525,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           panel = controls(bar, gpu, accepted, failed);
           if (current.revision) show();
           await refresh.current();
-          await first.promise;
+          await completion.promise;
+          acceptedOnce = true;
         },
         update(event): void | Promise<void> {
           if (event.kind === "panelHandoff") {
@@ -489,6 +536,17 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               (next.direction === "cancel" && next.seed !== command?.seed)
             )
               return;
+            if (
+              playing?.seed === next.seed &&
+              next.direction === "juiced" &&
+              next.frame
+            ) {
+              terminal = next.frame;
+              command = next;
+              show();
+              return;
+            }
+            previewing = undefined;
             command = next.direction === "cancel" ? undefined : next;
             terminal = undefined;
             playing = undefined;
@@ -507,7 +565,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             // once per change of it. The viewport may still hold the rows of
             // an earlier frame and never sizes the type.
             sizeBar(bar, metrics);
-            remeasure();
+            if (terminal) show();
+            else remeasure();
           } else if (event.kind === "panelState") {
             const showState = () => {
               if (events.signal.aborted) return;
@@ -515,7 +574,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               settle();
               if (presence === "ready") show();
             };
-            if (event.state === "ready") return refresh.ready(showState);
+            if (event.state === "ready")
+              return Promise.resolve(refresh.ready(showState)).then(
+                () => completion.promise,
+              );
             showState();
           } else if (event.action === reportedHover && event.action !== hover) {
             hover = event.action;
@@ -525,7 +587,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         dispose() {
           tasks.port1.close();
           tasks.port2.close();
-          first.resolve();
+          completion.resolve();
           stopAnimation();
           events.abort();
           stop();

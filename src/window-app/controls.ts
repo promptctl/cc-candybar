@@ -1,5 +1,7 @@
 import {
   elements,
+  displayClock,
+  instant,
   motion,
   three,
   chain,
@@ -65,7 +67,22 @@ export function controls(
   const source = doc.createElement("div");
   source.className = "controls";
   bar.append(source);
-  const layout = elements<string>(bar);
+  const win = doc.defaultView!;
+  const reduced = win.matchMedia("(prefers-reduced-motion: reduce)");
+  const clock = displayClock(win);
+  // Rebase before changing preview rate so the solver never sees time jump.
+  let origin = clock.performance.now(),
+    date = origin,
+    rate = 1;
+  const now = () => date + (clock.performance.now() - origin) * rate;
+  function playback(speed: number) {
+    if (rate === speed) return;
+    const at = clock.performance.now();
+    date += (at - origin) * rate;
+    origin = at;
+    rate = speed;
+  }
+  const layout = elements<string>(bar, { ...clock, performance: { now } });
   const world = motion(layout, gpu, () => {});
   const nodes = new Map<
     string,
@@ -84,7 +101,50 @@ export function controls(
     }
   >();
   let readings = new Map<string, FittedWebMotion>();
-  const win = doc.defaultView!;
+  const flowing = new Map<
+    string,
+    {
+      position: ReturnType<typeof signal<number>>;
+      start: number;
+      speed: number;
+      stop: Stop;
+      beat: number;
+    }
+  >();
+  let flowFrame: Stop | undefined;
+  function move() {
+    flowFrame = undefined;
+    if (!flowing.size) return;
+    const at = now();
+    for (const flow of flowing.values()) {
+      flow.position.set((((at - flow.start) * flow.speed) / 8250) % 1);
+    }
+    flowFrame = world.beforeFrame(move);
+  }
+  function clearFlow(key: string) {
+    flowing.get(key)?.stop();
+    flowing.delete(key);
+  }
+  function flow(key: string, beat: number, clock: FittedWebMotion["clock"]) {
+    const old = flowing.get(key);
+    if (old?.beat === beat && old.speed === (clock?.speed ?? 1)) return;
+    clearFlow(key);
+    const position = signal(0.5);
+    const stop = world.select(position, (x) => [
+      lamp({ key, at: point(x, 0.5) }, { height: 0.018, candela: 0.00035 }),
+    ]);
+    const speed = clock?.speed ?? 1;
+    flowing.set(key, {
+      position,
+      stop,
+      beat,
+      speed,
+      start: now() - ((clock?.at ?? 0) * 1000) / (speed || 1),
+    });
+  }
+  let currentEffect: Effect | undefined;
+  let letters: Ink | undefined;
+
   function removeLight(key: string) {
     const light = lights.get(key);
     if (!light) return;
@@ -121,10 +181,11 @@ export function controls(
         light.timer = undefined;
         if (power) light.power.set(power);
         else removeLight(key);
-      }, 180);
+      }, 180 / rate);
     } else if (!light.timer) light.power.set(power);
   }
   let waiting = false;
+  let recoilPending = false;
   function publish() {
     const state = world.presentation.get();
     if (state.state === "failed" || state.state === "stale")
@@ -135,17 +196,28 @@ export function controls(
     }
   }
   const stop = world.presentation.subscribe(publish);
+  const blinking = new Map<HTMLButtonElement, number>();
+  let blinkTimer: number | undefined;
+  function blink() {
+    win.clearTimeout(blinkTimer);
+    if (!blinking.size) return;
+    const elapsed = win.performance.now();
+    let delay = Infinity;
+    for (const [button, period] of blinking) {
+      button.classList.toggle("blank", Math.floor(elapsed / period) % 2 === 1);
+      delay = Math.min(delay, period - (elapsed % period));
+    }
+    blinkTimer = win.setTimeout(() => {
+      blink();
+      commit();
+    }, delay);
+  }
   function commit() {
     waiting = true;
     layout.commit(String(selection), ink);
     if (waiting && world.presentation.get().state === "current") publish();
   }
   return {
-    erase(effect: Effect) {
-      const blank = backspace({ seconds: 0.36, speed: effect.rate });
-      ink = new Map([...nodes.keys()].map((key) => [key, blank]));
-      commit();
-    },
     show(
       rows: readonly PanelRow[],
       original = rows,
@@ -153,27 +225,26 @@ export function controls(
       effect?: Effect,
     ) {
       const keep = new Set<string>();
-      end?.();
-      end = undefined;
-      ink = undefined;
-      if (
-        effect?.id === "shatter" ||
-        effect?.id === "scrambleIn" ||
-        effect?.id === "backspaceOut"
-      ) {
-        end = world.use(
-          effect.id === "shatter"
-            ? chain(shatter(), "firstOpening", assemble())
-            : effect.id === "scrambleIn"
-              ? shatter()
-              : assemble(),
-        );
-        selection++;
+      blinking.clear();
+      const start = effect !== currentEffect;
+      if (start) {
+        playback(effect?.rate ?? 1);
+        currentEffect = effect;
+        if (end) {
+          end();
+          selection++;
+        }
+        end = undefined;
+        letters =
+          effect?.id === "erase"
+            ? backspace({ seconds: 0.36 })
+            : effect?.id === "scrambleIn"
+              ? scramble({ seed: effect.seed, seconds: 0.55 })
+              : undefined;
       }
-      const lettering =
-        effect?.id === "scrambleIn"
-          ? scramble({ seed: effect.seed, speed: effect.rate, seconds: 0.55 })
-          : undefined;
+      ink = undefined;
+      const excluded: string[] = [];
+      const moving = new Set<string>();
       const active = new Set<string>();
       const next = new Map<string, FittedWebMotion>();
       const pushes: string[] = [];
@@ -208,14 +279,17 @@ export function controls(
           offset = 0;
         runs.forEach((run, x) => {
           // Samples may split one control into several differently styled runs.
-          while (
-            base &&
-            index < base.length &&
-            offset >= base[index]!.text.length
-          )
-            offset -= base[index++]!.text.length;
+          if (rows === original) index = x;
+          else {
+            while (base && index < base.length) {
+              const width = cellLen(base[index]!.text);
+              if (offset < width) break;
+              offset -= width;
+              index++;
+            }
+            offset += cellLen(run.text);
+          }
           const owner = base?.[index];
-          offset += run.text.length;
           if (!run.text) return;
           const key = y + "/" + x;
           const reading = owner && motionOf(owner);
@@ -224,6 +298,7 @@ export function controls(
             reading && prior?.signal && revealSignal(prior.signal, reading);
           const preview =
             effect && (!effect.barRows || effect.barRows.includes(y));
+          if (effect?.barRows && !preview) excluded.push(key);
           const response = changed && reading.signal?.on;
           const effects =
             response &&
@@ -231,16 +306,21 @@ export function controls(
             response.to === reading?.signal?.value
               ? response.effects
               : undefined;
-          const flash = !!(
-            (preview && effect.id === "flash") ||
-            (changed &&
-              (!effects ||
-                effects.includes("flash") ||
-                effects.includes("reflection"))) ||
-            (reading?.signal && traces.has(reading.signal.name))
-          );
+          const flash =
+            !reduced.matches &&
+            !!(
+              (start && preview && effect.id === "flash") ||
+              (changed &&
+                (!effects ||
+                  effects.includes("flash") ||
+                  effects.includes("reflection"))) ||
+              (reading?.signal && traces.has(reading.signal.name))
+            );
           const light = reading?.light;
-          if (flash || light) {
+          if (light?.kind === "flow" && !reduced.matches && !effect) {
+            moving.add(key);
+            flow(key, light.beat, reading?.clock);
+          } else if (flash || light) {
             active.add(key);
             illuminate(
               key,
@@ -254,8 +334,9 @@ export function controls(
             );
           }
           if (
-            (preview && effect.id === "recoil") ||
-            effects?.includes("recoil")
+            !reduced.matches &&
+            ((start && preview && effect.id === "recoil") ||
+              effects?.includes("recoil"))
           )
             pushes.push(key);
           const target = {
@@ -274,11 +355,21 @@ export function controls(
           bound.target = target;
           const { button } = bound;
           if (button.textContent !== run.text) button.textContent = run.text;
-          button.disabled = !target.clickable;
-          button.dataset.run = String(index);
-          if (target.action) button.dataset.action = target.action;
-          else delete button.dataset.action;
-          button.className = run.attrs.join(" ");
+          if (button.disabled === target.clickable)
+            button.disabled = !target.clickable;
+          if (button.dataset.run !== String(index))
+            button.dataset.run = String(index);
+          if (button.dataset.action !== target.action) {
+            if (target.action) button.dataset.action = target.action;
+            else if (button.dataset.action) delete button.dataset.action;
+          }
+          const attrs = run.attrs.join(" ");
+          if (button.className !== attrs) button.className = attrs;
+          if (
+            !reduced.matches &&
+            (run.attrs.includes("blink") || run.attrs.includes("rapidBlink"))
+          )
+            blinking.set(button, run.attrs.includes("rapidBlink") ? 300 : 600);
           const style = styleOf(run);
           Object.assign(button.style, style, {
             backgroundColor:
@@ -292,8 +383,7 @@ export function controls(
               ? cellLen(run.text) * terminalWidth + "px"
               : "",
           });
-          if (lettering && (!effect?.barRows || effect.barRows.includes(y)))
-            (ink ??= new Map()).set(key, lettering);
+          if (letters && preview) (ink ??= new Map()).set(key, letters);
         });
       });
       for (const [key, item] of nodes)
@@ -305,11 +395,35 @@ export function controls(
       while (source.children.length > rows.length) source.lastChild!.remove();
       for (const key of lights.keys())
         if (!active.has(key) && !lights.get(key)?.timer) removeLight(key);
+      for (const key of flowing.keys()) if (!moving.has(key)) clearFlow(key);
+      if (!moving.size) {
+        flowFrame?.();
+        flowFrame = undefined;
+      }
       readings = next;
+      if (
+        start &&
+        (effect?.id === "shatter" ||
+          effect?.id === "scrambleIn" ||
+          effect?.id === "backspaceOut")
+      ) {
+        const transition =
+          effect.id === "shatter"
+            ? chain(shatter(), "firstOpening", assemble())
+            : effect.id === "scrambleIn"
+              ? shatter()
+              : assemble();
+        end = world.use(transition, ...excluded.map(instant));
+        selection++;
+      }
+      blink();
       if (rows.length) {
+        recoilPending = pushes.length > 0;
         commit();
+        if (flowing.size && !flowFrame) flowFrame = world.beforeFrame(move);
         if (pushes.length)
           world.beforeFrame(() => {
+            recoilPending = false;
             for (const key of pushes)
               if (nodes.has(key))
                 world.impulse(key, point(0.5, 0.5), impulse(0, -0.00003));
@@ -327,11 +441,14 @@ export function controls(
     },
     idle: () => {
       const p = world.presentation.get();
-      return p.state === "current" && p.activity === "idle";
+      return !recoilPending && p.state === "current" && p.activity === "idle";
     },
     dispose() {
       stop();
+      win.clearTimeout(blinkTimer);
       end?.();
+      flowFrame?.();
+      for (const key of flowing.keys()) clearFlow(key);
       for (const key of lights.keys()) removeLight(key);
       world.dispose();
       source.remove();
