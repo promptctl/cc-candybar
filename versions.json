@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1313",
+      "ref": "refs/pull/1313/merge",
+      "sha": "5549d21162aad6077163957f9a574ca9b6860064",
+      "timestamp": "2026-12-27T06:17:16.428Z",
+      "commits": [
+        {
+          "sha": "5549d21162aad6077163957f9a574ca9b6860064",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:07:58Z",
+          "message": "Merge 69c8caf7f61ea40cd05132a94fdbcd9e065386f8 into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
+        },
+        {
+          "sha": "69c8caf7f61ea40cd05132a94fdbcd9e065386f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:07:47-07:00",
+          "message": "docs(motion): use the packaged RichJS peer range for the rehearsal\n"
+        },
+        {
+          "sha": "725ecc0c76a21a76f3eb8f23b012cc4ae9a05bc7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:58:40-07:00",
+          "message": "feat(motion): resolve live glyphs on moving and cut material\n\nSample RichJS transitions on accepted world time, share impressions across pieces, and freeze separated material at its release. Keep unresolved readings out of pointer actions.\n\ncandybar-physical-motion-hmcb.bu5\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1312",
       "ref": "refs/pull/1312/merge",
       "sha": "c0b8db0efef045e622593e64673b2d74da7eec48",
@@ -133,28 +162,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1313",
-      "ref": "refs/pull/1313/merge",
-      "sha": "886ce17d7a6fa67e70a7d113e8c2e79b006ede90",
-      "timestamp": "2026-12-27T06:10:54.868Z",
-      "commits": [
-        {
-          "sha": "886ce17d7a6fa67e70a7d113e8c2e79b006ede90",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:06:30-07:00",
-          "message": "Merge 725ecc0c76a21a76f3eb8f23b012cc4ae9a05bc7 into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
-        },
-        {
-          "sha": "725ecc0c76a21a76f3eb8f23b012cc4ae9a05bc7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:58:40-07:00",
-          "message": "feat(motion): resolve live glyphs on moving and cut material\n\nSample RichJS transitions on accepted world time, share impressions across pieces, and freeze separated material at its release. Keep unresolved readings out of pointer actions.\n\ncandybar-physical-motion-hmcb.bu5\n"
         }
       ]
     },
