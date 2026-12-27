@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1312",
+      "ref": "refs/pull/1312/merge",
+      "sha": "a7a0681007095f1d403e16e0f66eff13dd925cad",
+      "timestamp": "2026-12-27T06:23:21.398Z",
+      "commits": [
+        {
+          "sha": "a7a0681007095f1d403e16e0f66eff13dd925cad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:19:25-07:00",
+          "message": "Merge fc64522d48cfab17067e2a2d26548d7aa0ca6044 into 8e243f5fcbffaa298f6ecff9bb7ee566c9520093\n"
+        },
+        {
+          "sha": "fc64522d48cfab17067e2a2d26548d7aa0ca6044",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:19:14-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/p11-handoff\n"
+        },
+        {
+          "sha": "a22c55b05afbaad5813364bc1c73a9f6741b6a73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:07:47-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/p11-handoff\n"
+        },
+        {
+          "sha": "e74e3614bd6edbd4f5f23bafc5c918c4d129ea14",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:07:47-07:00",
+          "message": "fix(motion): end retired loads and keep withdrawn flights independent of admission\n"
+        },
+        {
+          "sha": "31f151d71df135bb7ed3d9b5cd233a752780aca2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:03:37-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/p11-handoff\n"
+        },
+        {
+          "sha": "dcee80b448bc2a8da831d57cb3eab7c853a06d77",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:03:36-07:00",
+          "message": "fix(motion): preserve interrupted stock, retiring constraints and immediate seat events\n"
+        },
+        {
+          "sha": "4f31e5f33a9f16e6fea282902cf6e7a0009656d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:52:12-07:00",
+          "message": "test(motion): exercise a live two-row switch and queued badge through the installed API\n"
+        },
+        {
+          "sha": "8757e32396a6bb9a5b8fe59f826ba0e60feb46b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:47:20-07:00",
+          "message": "feat(motion): hand off live drawings on solved fracture and thermal milestones\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8e243f5fcbffaa298f6ecff9bb7ee566c9520093",
@@ -99,63 +163,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:58:40-07:00",
           "message": "feat(motion): resolve live glyphs on moving and cut material\n\nSample RichJS transitions on accepted world time, share impressions across pieces, and freeze separated material at its release. Keep unresolved readings out of pointer actions.\n\ncandybar-physical-motion-hmcb.bu5\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1312",
-      "ref": "refs/pull/1312/merge",
-      "sha": "c0b8db0efef045e622593e64673b2d74da7eec48",
-      "timestamp": "2026-12-27T06:14:06.989Z",
-      "commits": [
-        {
-          "sha": "c0b8db0efef045e622593e64673b2d74da7eec48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:08:05Z",
-          "message": "Merge a22c55b05afbaad5813364bc1c73a9f6741b6a73 into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
-        },
-        {
-          "sha": "a22c55b05afbaad5813364bc1c73a9f6741b6a73",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:07:47-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/p11-handoff\n"
-        },
-        {
-          "sha": "e74e3614bd6edbd4f5f23bafc5c918c4d129ea14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:07:47-07:00",
-          "message": "fix(motion): end retired loads and keep withdrawn flights independent of admission\n"
-        },
-        {
-          "sha": "31f151d71df135bb7ed3d9b5cd233a752780aca2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:03:37-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/p11-handoff\n"
-        },
-        {
-          "sha": "dcee80b448bc2a8da831d57cb3eab7c853a06d77",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:03:36-07:00",
-          "message": "fix(motion): preserve interrupted stock, retiring constraints and immediate seat events\n"
-        },
-        {
-          "sha": "4f31e5f33a9f16e6fea282902cf6e7a0009656d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:52:12-07:00",
-          "message": "test(motion): exercise a live two-row switch and queued badge through the installed API\n"
-        },
-        {
-          "sha": "8757e32396a6bb9a5b8fe59f826ba0e60feb46b3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:47:20-07:00",
-          "message": "feat(motion): hand off live drawings on solved fracture and thermal milestones\n"
         }
       ]
     },
