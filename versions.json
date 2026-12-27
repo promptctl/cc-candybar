@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1309",
+      "ref": "refs/pull/1309/merge",
+      "sha": "8a0e256ee248c29a6c9c6426fd5354614fb6c00c",
+      "timestamp": "2026-12-27T05:40:38.894Z",
+      "commits": [
+        {
+          "sha": "8a0e256ee248c29a6c9c6426fd5354614fb6c00c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:36:12Z",
+          "message": "Merge 61376aa551579084661281ce56a843ffa9254981 into c8f4a102800b87031ea3f205d52bb5a48ba8364f\n"
+        },
+        {
+          "sha": "61376aa551579084661281ce56a843ffa9254981",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:11-07:00",
+          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1308",
       "ref": "refs/pull/1308/merge",
       "sha": "bacf2eace252a63ee8f0c6d9b30c54000e0bbebb",
@@ -156,28 +178,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-27T05:33:40Z",
           "message": "chore(release): set `package.json` to 1.349.0\n\n## [1.349.0](https://github.com/promptctl/cc-candybar/compare/v1.348.2...v1.349.0) (2026-12-27)\n\n### Features\n\n* **motion:** exercise two-way liquid coupling in a 42% tank ([#1305](https://github.com/promptctl/cc-candybar/issues/1305)) ([1c95f5f](https://github.com/promptctl/cc-candybar/commit/1c95f5fe96389929f891b9300ab6fad668a23597))\n* **motion:** gather and seat material at moving destinations ([#1304](https://github.com/promptctl/cc-candybar/issues/1304)) ([12b1e7c](https://github.com/promptctl/cc-candybar/commit/12b1e7cdc5f148c322a360c61ea00adeaea51680))\n* **motion:** launch streaming particles and exchange momentum through shared air ([#1306](https://github.com/promptctl/cc-candybar/issues/1306)) ([e5e9a32](https://github.com/promptctl/cc-candybar/commit/e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1309",
-      "ref": "refs/pull/1309/merge",
-      "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
-      "timestamp": "2026-12-27T05:36:26.692Z",
-      "commits": [
-        {
-          "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:33:25-07:00",
-          "message": "Merge fc297ed27dfad23a7118c1c21cb91286457c2fb5 into 12b1e7cdc5f148c322a360c61ea00adeaea51680\n"
-        },
-        {
-          "sha": "fc297ed27dfad23a7118c1c21cb91286457c2fb5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:33:11-07:00",
-          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
         }
       ]
     },
