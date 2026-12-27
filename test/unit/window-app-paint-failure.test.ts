@@ -1,17 +1,8 @@
-import { paintWarnings } from "../../src/render/paint-failure";
+import { describeFailure, motionFailure } from "../../src/render/paint-failure";
 
-test("the panel reports the first affected row once per cause", () => {
-  const warnings: string[] = [];
-  const report = paintWarnings(({ line }) => warnings.push(line));
-
-  report({ why: "run-count", row: 1, expected: 8, found: 7 });
-  report({ why: "run-count", row: 3, expected: 5, found: 2 });
-  report({ why: "short-row", row: 1, column: 0 });
-  report({ why: "glyph-text", row: 0, slot: 3 });
-
-  expect(warnings).toEqual([
-    "Canvas paint failed. Row 2: expected 8 runs, found 7",
-    "Canvas paint failed. Row 2: missing text at column 1",
-    "Canvas paint failed. Row 1: glyph mismatch in slot 4",
-  ]);
+test("the renderer reports the graphics error and the guide identifies the missing cell", () => {
+  expect(motionFailure(Error("lost context")).line).toContain("lost context");
+  expect(describeFailure({ why: "short-row", row: 1, column: 0 })).toBe(
+    "Row 2: missing text at column 1",
+  );
 });

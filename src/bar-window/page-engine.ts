@@ -25,8 +25,7 @@ export interface PanelPaint {
   readonly rows: readonly PanelRow[];
   readonly nextChangeMs: number;
 }
-// [LAW:types-are-the-program] Whether a view paints on the canvas, decided
-// where it is drawn: a still one is drawn through React alone.
+// A fitted view can supply fresh readings until its next layout change.
 export type PanelCanvas =
   | {
       readonly kind: "sampled";

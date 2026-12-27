@@ -27,16 +27,14 @@ export function mountPrismWake(
   const context = ink;
   const lifetimeEvents = new AbortController();
   const on = { signal: lifetimeEvents.signal };
-  const lifetime = 580;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const trail: Array<{ x: number; y: number; time: number; distance: number }> =
-    [];
+  const wake = prism();
   let frame = 0;
 
   function clear() {
     window.cancelAnimationFrame(frame);
     frame = 0;
-    trail.length = 0;
+    wake.clear();
     context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
   }
 
@@ -56,51 +54,8 @@ export function mountPrismWake(
     }
     context.setTransform(scale, 0, 0, scale, 0, 0);
     context.clearRect(0, 0, width, height);
-    while (trail[0] && now - trail[0].time >= lifetime) trail.shift();
-    const tip = trail[trail.length - 1];
-    const tail = trail[0];
-    if (!tip || !tail || tip === tail) return;
-    const fade = 1 - Math.max(0, now - tip.time) / lifetime;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    strands.forEach((paintStrand, strand) => {
-      context.beginPath();
-      trail.forEach((point, i) => {
-        const before = trail[i - 1] ?? point;
-        const after = trail[i + 1] ?? point;
-        const dx = after.x - before.x;
-        const dy = after.y - before.y;
-        const length = Math.hypot(dx, dy) || 1;
-        const behind = tip.distance - point.distance;
-        const spread = Math.min(8, height * 0.28, behind * 0.18);
-        const wave =
-          spread *
-          Math.sin(
-            behind / 23 - (now - point.time) / 120 + (strand * 2 * Math.PI) / 3,
-          );
-        const x = point.x - (wave * dy) / length;
-        const y = point.y + (wave * dx) / length;
-        if (i === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-      });
-      const light = context.createRadialGradient(
-        tip.x,
-        tip.y,
-        0,
-        tip.x,
-        tip.y,
-        tip.distance - tail.distance,
-      );
-      context.strokeStyle = paintStrand(light);
-      context.lineWidth = 4;
-      context.globalAlpha = 0.17 * fade;
-      context.stroke();
-      context.lineWidth = 1.25;
-      context.globalAlpha = 0.95 * fade;
-      context.stroke();
-    });
-    context.globalAlpha = 1;
-    frame = window.requestAnimationFrame(paint);
+    if (wake.paint(context, height, now))
+      frame = window.requestAnimationFrame(paint);
   }
 
   (scope ?? document.documentElement).addEventListener(
@@ -117,7 +72,30 @@ export function mountPrismWake(
       const box = scope && canvas.getBoundingClientRect();
       const x = event.clientX - (box?.left ?? 0);
       const y = event.clientY - (box?.top ?? 0);
-      const now = event.timeStamp;
+      if (wake.move(x, y, event.timeStamp) && !frame)
+        frame = window.requestAnimationFrame(paint);
+    },
+    on,
+  );
+  return () => {
+    lifetimeEvents.abort();
+    clear();
+  };
+}
+
+export function prism() {
+  const lifetime = 580;
+
+  const trail: Array<{ x: number; y: number; time: number; distance: number }> =
+    [];
+  return {
+    clear() {
+      trail.length = 0;
+    },
+    get active() {
+      return trail.length > 1;
+    },
+    move(x: number, y: number, now: number) {
       const last = trail[trail.length - 1];
       if (!last || now - last.time >= lifetime) {
         trail.length = 0;
@@ -139,12 +117,56 @@ export function mountPrismWake(
           distance: last.distance + distance * t,
         });
       }
-      if (!frame) frame = window.requestAnimationFrame(paint);
+      return true;
     },
-    on,
-  );
-  return () => {
-    lifetimeEvents.abort();
-    clear();
+    paint(context: CanvasRenderingContext2D, height: number, now: number) {
+      while (trail[0] && now - trail[0].time >= lifetime) trail.shift();
+      const tip = trail[trail.length - 1];
+      const tail = trail[0];
+      if (!tip || !tail || tip === tail) return;
+      const fade = 1 - Math.max(0, now - tip.time) / lifetime;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      strands.forEach((paintStrand, strand) => {
+        context.beginPath();
+        trail.forEach((point, i) => {
+          const before = trail[i - 1] ?? point;
+          const after = trail[i + 1] ?? point;
+          const dx = after.x - before.x;
+          const dy = after.y - before.y;
+          const length = Math.hypot(dx, dy) || 1;
+          const behind = tip.distance - point.distance;
+          const spread = Math.min(8, height * 0.28, behind * 0.18);
+          const wave =
+            spread *
+            Math.sin(
+              behind / 23 -
+                (now - point.time) / 120 +
+                (strand * 2 * Math.PI) / 3,
+            );
+          const x = point.x - (wave * dy) / length;
+          const y = point.y + (wave * dx) / length;
+          if (i === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        const light = context.createRadialGradient(
+          tip.x,
+          tip.y,
+          0,
+          tip.x,
+          tip.y,
+          tip.distance - tail.distance,
+        );
+        context.strokeStyle = paintStrand(light);
+        context.lineWidth = 4;
+        context.globalAlpha = 0.17 * fade;
+        context.stroke();
+        context.lineWidth = 1.25;
+        context.globalAlpha = 0.95 * fade;
+        context.stroke();
+      });
+      context.globalAlpha = 1;
+      return true;
+    },
   };
 }

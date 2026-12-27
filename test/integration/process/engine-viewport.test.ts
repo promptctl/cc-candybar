@@ -30,12 +30,12 @@ interface Report {
   hovered: Array<string | null>;
   scroll: { requests: Span; reported: Array<string | null> };
   resize: { requests: Span; bar: [Box, Box] };
-  content: { requests: Span; text: string | null };
+  content: { requests: Span; red: number };
   // The ink canvas before any move, then the two moves: to ratio 2, then to 3.
   ratio: { before: Box; moves: [toTwo: Move, toThree: Move] };
   placed: { scrolled: Placement; bottom: Placement };
   spareMenuSuppressed: boolean;
-  returned: { spare: string | null; hover: string | null; text: string };
+  returned: { spare: string | null; hover: string | null };
   // The control reported last, the control under the pointer after a cell change,
   // and the control reported after it.
   hover: {
@@ -66,18 +66,19 @@ describeChrome("The window page's engine", () => {
       path.resolve("src/window-app/panel.css"),
       path.join(site, "panel.css"),
     );
+    copyFileSync(
+      path.resolve("scripts/bar-web/rich-powerline.woff2"),
+      path.join(site, "rich-powerline.woff2"),
+    );
     const landed = await runChrome(site, {
+      webgl: true,
       html: () =>
         '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden"><script src="probe.js"></script>',
       query: "",
       size: { width: 360, height: 240 },
     });
     const report: Report = JSON.parse(landed);
-    // The counts mean something only if the palette's install asked for both of
-    // its named layers and painted without a warning.
-    expect(report.initial).toEqual(
-      expect.arrayContaining(["candybar-ink", "candybar-paper"]),
-    );
+    expect(report.initial).toContain("motion");
     expect(report.warnings).toEqual([]);
     expect(report.hovered.at(-1)).toBe("first");
     // A scroll asks for no canvas, and reports the control now under the pointer.
@@ -87,7 +88,7 @@ describeChrome("The window page's engine", () => {
     expect(report.resize.bar[1]).toEqual(report.resize.bar[0]);
     expect(report.resize.requests[1]).toBe(report.resize.requests[0]);
     // A change to the bar's rows asks for its canvases again.
-    expect(report.content.text).toBe("row 3 changed");
+    expect(report.content.red).toBe(255);
     expect(report.content.requests[1]).toBeGreaterThan(
       report.content.requests[0],
     );
@@ -122,7 +123,6 @@ describeChrome("The window page's engine", () => {
     expect(report.returned).toEqual({
       spare: null,
       hover: "replacement",
-      text: "returned",
     });
   }, 30_000);
 });
@@ -179,5 +179,30 @@ describeChrome("Motion panel", () => {
       disposed: true,
       faults: [],
     });
+  });
+});
+
+describeChrome("Installed Motion switches", () => {
+  test("held readings, departures and arrivals share the accepted surface and its hit coordinates", async () => {
+    const site = testDir("ccb-motion-switch-");
+    buildSync({
+      entryPoints: [path.resolve("test/browser/installed-handoff.ts")],
+      bundle: true,
+      outfile: path.join(site, "probe.js"),
+      tsconfig: path.resolve("tsconfig.browser.json"),
+    });
+    const result = await runChrome(site, {
+      html: () => '<!doctype html><body><script src="probe.js"></script>',
+      query: "",
+      webgl: true,
+      size: { width: 360, height: 240 },
+    });
+    expect(JSON.parse(result)).toEqual([
+      "complete",
+      "resized",
+      "motion disabled",
+      "motion disabled",
+      "complete",
+    ]);
   });
 });

@@ -1,188 +1,247 @@
-import {
-  motion,
-  rectangle,
-  sheets,
-  signal,
-  type Device,
-  type Sheet,
-} from "@promptctl/motion";
-import {
-  pictureOf,
-  type PanelRow,
-  type PanelRun,
-  type Glyph,
-} from "../render/picture.js";
-import { bodyOf, partOf } from "../render/part.js";
-import { palette } from "./impact.js";
-import { sizeBar, type CellSize } from "./terminal.js";
+import { motion, sheets, signal, three, type Device } from "@promptctl/motion";
+import { partOf, bodyOf } from "../render/part.js";
+import type { PanelRow } from "../render/picture.js";
+import type { PanelHandoff } from "../bar-window/panel-protocol.js";
 import type { DisplayView } from "./renderer-link.js";
+import { sizeBar, type CellSize } from "./cell.js";
+import { artwork, type Material, type Artwork } from "./panel-ink.js";
+import { installedHandoff } from "./handoff.js";
 
 type Press = Parameters<DisplayView["activate"]>[0];
 type Gesture = Pick<Press, "button" | "ctrl" | "shift" | "alt">;
-interface Control {
-  at: Press["at"];
-  run: PanelRun;
-}
-interface Patch extends Control {
-  from: number;
-  to: number;
-  glyphs: Array<Glyph<PanelRun>>;
-}
-interface PanelSheet extends Sheet {
-  faces: readonly Control[];
-}
-
-// [LAW:one-source-of-truth] Samples can split a run for paint. Only the
-// original fitted runs supply the faces and their press addresses.
-function patches(
-  rows: readonly PanelRow[],
-  sample: readonly PanelRow[],
-  colors: ReturnType<typeof palette>,
-) {
-  const fitted = pictureOf(
-    rows.map(({ runs }, row) => ({
-      runs: runs.map((run, i) => ({ ...run, at: { row, run: i } })),
-    })),
-  );
-  const painted = pictureOf(sample, colors);
-  if (painted.lines.length !== fitted.lines.length)
-    throw Error("Sample changed the fitted rows");
-  const groups = new Map<string, Patch[]>();
-  for (const [row, line] of fitted.lines.entries()) {
-    let patch: Patch | undefined;
-    const ink = painted.lines[row];
-    if (!ink || ink.length !== line.length)
-      throw Error("Sample changed the fitted row");
-    for (const [i, cell] of line.entries()) {
-      const glyph = ink[i]!;
-      if (glyph.from !== cell.from || glyph.to !== cell.to)
-        throw Error("Sample changed the fitted columns");
-      const { run, from, to } = cell;
-      if (!patch || patch.run !== run) {
-        const body = bodyOf(run);
-        const key =
-          body === undefined ? `run:${row}:${run.at.run}` : `body:${body}`;
-        const group = groups.get(key) ?? [];
-        patch = { run, at: run.at, from, to, glyphs: [] };
-        group.push(patch);
-        groups.set(key, group);
-      }
-      patch.to = to;
-      patch.glyphs.push(glyph);
-    }
-  }
-  return groups;
-}
-
-function inscribe(
-  root: HTMLElement,
-  cell: CellSize,
-  rows: readonly PanelRow[],
-  sample: readonly PanelRow[],
-) {
-  const win = root.ownerDocument.defaultView!;
-  const { fontSize, fontFamily } = win.getComputedStyle(root);
-  const materials = new Map<string, PanelSheet>();
-  for (const [key, group] of patches(rows, sample, palette(root))) {
-    const spans = group.filter((p) => p.to > p.from);
-    if (!spans.length) continue;
-    const left = Math.min(...spans.map((p) => p.from)),
-      right = Math.max(...spans.map((p) => p.to));
-    const top = spans[0]!.at.row,
-      bottom = spans.at(-1)!.at.row + 1;
-    const width = (right - left) * cell.width,
-      height = (bottom - top) * cell.height;
-    const ink = root.ownerDocument.createElement("canvas");
-    ink.width = Math.ceil(width * win.devicePixelRatio);
-    ink.height = Math.ceil(height * win.devicePixelRatio);
-    const pen = ink.getContext("2d");
-    if (!pen) throw Error("Cannot inscribe panel material");
-    pen.scale(ink.width / width, ink.height / height);
-    pen.textBaseline = "middle";
-    const faces: Control[] = [];
-    const triangles = spans.flatMap((p) => {
-      const y = (p.at.row - top) * cell.height;
-      for (const glyph of p.glyphs) {
-        const x = (glyph.from - left) * cell.width,
-          w = (glyph.to - glyph.from) * cell.width;
-        if (glyph.paper) {
-          pen.fillStyle = glyph.paper;
-          pen.fillRect(x, y, w, cell.height);
-        }
-        const { attrs } = glyph.run;
-        if (attrs.includes("conceal")) continue;
-        pen.font = `${attrs.includes("italic") ? "italic" : ""} ${attrs.includes("bold") ? "bold" : ""} ${fontSize} ${fontFamily}`;
-        pen.fillStyle = glyph.foreground;
-        pen.fillText(glyph.text, x, y + cell.height / 2);
-      }
-      const pair = rectangle(p.from - left, p.at.row - top, p.to - p.from, 1);
-      faces.push(...pair.map(() => ({ at: p.at, run: p.run })));
-      return pair;
-    });
-    materials.set(key, {
-      ink,
-      triangles,
-      faces,
-      extent: [right - left, bottom - top],
-      originPx: [left * cell.width, top * cell.height],
-      sizePx: [width, height],
-    });
-  }
-  return materials;
-}
-
+export type Content = Pick<
+  DisplayView,
+  "rows" | "activate" | "transitions" | "switchAnimation" | "preview"
+>;
 interface Frame {
-  view: DisplayView;
+  view: Content;
   revision: Press["revision"];
   selection: string;
   cell: CellSize;
   sample?: readonly PanelRow[];
+  ready?: boolean;
+  frozen?: boolean;
+  accepted?(): void;
+}
+type Submission =
+  | { state: "pending" }
+  | {
+      state: "ready";
+      revision: number;
+      selection: string;
+      frame: Frame;
+      sheets: ReadonlyMap<string, Material>;
+      terminal?: number;
+      moving: boolean;
+      landed?: () => boolean;
+    };
+
+// [LAW:carrying-cost] The opener owns the GPU context. A visit leases
+// only a world and its surface, including across child window replacement.
+export function panelDevice(owner: Window) {
+  let pending: Promise<Device> | undefined;
+  owner.addEventListener(
+    "pagehide",
+    () => {
+      pending?.then(
+        (device) => device.dispose(),
+        () => {},
+      );
+      pending = undefined;
+    },
+    { once: true },
+  );
+  return () => {
+    pending ??= three((event) => {
+      if (event.kind === "skipped" && event.error) console.warn(event.error);
+    }).catch((error) => {
+      pending = undefined;
+      throw error;
+    });
+    return pending;
+  };
 }
 
-export function motionPanel(root: HTMLElement, device: Device) {
-  type Submission =
-    | { state: "pending" }
-    | {
-        state: "ready";
-        revision: number;
-        selection: string;
-        view: DisplayView;
-        panelRevision: Press["revision"];
-        sheets: ReadonlyMap<string, PanelSheet>;
-      };
+export function motionPanel(
+  root: HTMLElement,
+  device: Device,
+  ended: (seed: number, reason: string) => void = () => {},
+  failed: (e: unknown) => void = () => {},
+) {
+  const doc = root.ownerDocument,
+    win = doc.defaultView!;
+  const surface = doc.createElement("div");
+  surface.style.cssText = "position:absolute;inset:0;pointer-events:none";
+  root.append(surface);
   const commits = signal<Submission>({ state: "pending" });
-  const world = motion(sheets(root, commits), device, () => {});
+  const world = motion(sheets(surface, commits), device, () => {});
+  const ink = artwork(root);
+  const handoff = installedHandoff(root, ended);
+  const reduce = win.matchMedia("(prefers-reduced-motion: reduce)");
+  const events = new AbortController();
+  const on = { signal: events.signal };
   let serial = 0;
-  return {
-    presentation: world.presentation,
-    present(frame: Frame) {
-      const { cell, view, selection, sample } = frame;
-      if (world.presentation.get().state === "disposed")
-        throw Error("Panel has been disposed");
-      sizeBar(root, cell);
-      root.style.height = view.rows.length * cell.height + "px";
-      let materials;
-      try {
-        materials = inscribe(root, cell, view.rows, sample ?? view.rows);
-      } catch (error) {
-        commits.set({ state: "pending" });
-        throw error;
+  let fit: Artwork | undefined;
+  let last: Frame | undefined;
+  let web: ReturnType<Artwork["draw"]> | undefined;
+  let cancel: (() => void) | undefined;
+  let accepted = 0;
+  function queue() {
+    if (cancel || !last || events.signal.aborted) return;
+    cancel = world.beforeFrame(() => {
+      cancel = undefined;
+      if (last)
+        try {
+          present(last);
+        } catch (error) {
+          failed(error);
+        }
+    });
+  }
+  function present(frame: Frame) {
+    if (events.signal.aborted) throw Error("Panel has been disposed");
+    cancel?.();
+    cancel = undefined;
+    const {
+      cell,
+      view,
+      selection,
+      sample,
+      ready = true,
+      frozen = false,
+    } = frame;
+    const now = win.performance.now();
+    try {
+      if (!fit || last?.view.rows !== view.rows || last.cell !== cell) {
+        sizeBar(root, cell);
+        root.style.height = view.rows.length * cell.height + "px";
+        fit = ink.fit(view.rows, cell);
+        web = undefined;
       }
-      const id = ++serial;
-
+      last = frame;
+      if (!web || !frozen)
+        web = fit.draw(sample ?? view.rows, now, reduce.matches);
+      const stage = view.rows.length
+        ? handoff.draw(
+            fit,
+            web.materials,
+            {
+              ready,
+              transitions: view.transitions,
+              choice: view.switchAnimation,
+              preview: frozen ? undefined : view.preview,
+            },
+            now,
+            reduce.matches,
+          )
+        : undefined;
+      surface.style.position = stage?.viewport ? "fixed" : "absolute";
+      const revision = ++serial;
       commits.set({
         state: "ready",
-        revision: id,
+        revision,
         selection,
-        view,
-        panelRevision: frame.revision,
-        sheets: materials,
+        frame,
+        sheets: stage?.materials ?? web.materials,
+        terminal: stage?.revision,
+        landed: stage?.accepted,
+        moving: stage?.moving ?? (web.moving && ready && !frozen),
       });
-      return id;
+      return revision;
+    } catch (error) {
+      commits.set({ state: "pending" });
+      throw error;
+    }
+  }
+  function refresh() {
+    if (last) {
+      fit = undefined;
+      present(last);
+    }
+  }
+  const stop = world.presentation.subscribe(() => {
+    const state = world.presentation.get(),
+      input = commits.get();
+    if (state.state === "failed" || state.state === "stale") {
+      failed(state.error);
+      return;
+    }
+    if (
+      state.state !== "current" ||
+      input.state !== "ready" ||
+      state.frame.revision !== input.revision ||
+      accepted === input.revision
+    )
+      return;
+    accepted = input.revision;
+    const resume = input.landed?.();
+    input.frame.accepted?.();
+    if (commits.get() === input && (resume || input.moving)) queue();
+  });
+  function settled() {
+    return new Promise<void>((resolve, reject) => {
+      const check = () => {
+        const p = world.presentation.get();
+        if (p.state === "pending") return;
+        done();
+        if (p.state === "stale" || p.state === "failed") reject(p.error);
+        else resolve();
+      };
+      const done = world.presentation.subscribe(check);
+      check();
+    });
+  }
+  function stopPreview() {
+    if (handoff.stopPreview()) queue();
+  }
+  doc.addEventListener("pointerdown", stopPreview, on);
+  doc.addEventListener("keydown", stopPreview, on);
+  doc.addEventListener("visibilitychange", stopPreview, on);
+  win.addEventListener("resize", stopPreview, on);
+  doc.addEventListener(
+    "pointermove",
+    (event) => {
+      if (
+        !last ||
+        last.frozen ||
+        last.ready === false ||
+        reduce.matches ||
+        handoff.switching
+      )
+        return;
+      if (ink.wake.move(event.clientX, event.clientY, win.performance.now()))
+        queue();
+    },
+    on,
+  );
+  const clear = () => {
+    if (ink.wake.active) queue();
+    ink.wake.clear();
+  };
+  doc.documentElement.addEventListener("pointerenter", clear, on);
+  reduce.addEventListener(
+    "change",
+    () => {
+      clear();
+      queue();
+    },
+    on,
+  );
+  return {
+    presentation: world.presentation,
+    present,
+    settled,
+    refresh,
+    beforeFrame: world.beforeFrame,
+    handoff(next: PanelHandoff) {
+      handoff.update(next);
+    },
+    moved() {
+      if (handoff.switching && last) present(last);
     },
     hit(x: number, y: number) {
-      const submitted = commits.get();
-      const current = world.presentation.get();
+      const submitted = commits.get(),
+        current = world.presentation.get();
       if (
         current.state !== "current" ||
         submitted.state !== "ready" ||
@@ -191,12 +250,14 @@ export function motionPanel(root: HTMLElement, device: Device) {
         return;
       const point = world.hit(x, y);
       if (!point?.interactive) return;
-      const control = submitted.sheets.get(point.key)?.faces[point.face];
+      const control = submitted.sheets.get(point.key)?.control(point);
       if (!control || partOf(control.run)?.kind === "join") return;
-      const { view, panelRevision: revision } = submitted;
+      const { view, revision } = submitted.frame;
       const { at, run } = control;
       return {
         at,
+        revision,
+        terminal: submitted.terminal,
         action: run.action,
         body: bodyOf(run),
         activate: run.clickable
@@ -212,8 +273,13 @@ export function motionPanel(root: HTMLElement, device: Device) {
       };
     },
     dispose() {
+      events.abort();
+      cancel?.();
+      stop();
       world.dispose();
+      surface.remove();
       commits.set({ state: "pending" });
+      last = fit = web = undefined;
     },
   };
 }

@@ -1,213 +1,326 @@
+import { rectangle } from "@promptctl/motion";
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
-import type { PanelPaint } from "../bar-window/page-engine.js";
+import { impact, type ImpactFrame } from "../render/impact.js";
+import { bodyOf, partKey } from "../render/part.js";
+import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
+import {
+  switchMotion,
+  previewMotion,
+  type WindowPreview,
+} from "../render/animations.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
-import { switchMotion } from "../render/animations.js";
-import { viewportOf } from "./geometry.js";
-import { graphical, mountImpact, palette, settledBodies } from "./impact.js";
-import { terminalDrawing, type CellSize } from "./terminal.js";
-import { scheduleAnimation } from "../render/animation-scheduler.js";
+import { project, type Artwork, type Material } from "./panel-ink.js";
+import { placement } from "./placement.js";
+import { letter, texture } from "./type-ink.js";
+import { sparks } from "./sparks.js";
 
-interface View {
+type Picture = Artwork["picture"];
+interface Side {
+  picture: Picture;
+  ink: HTMLCanvasElement;
+}
+interface Flight {
+  start: number;
+  width: number;
+  height: number;
+  before: Side;
+  after: Side;
+  motion: ReturnType<typeof impact>;
+  air: ReturnType<typeof sparks>;
+  sparks: HTMLCanvasElement;
+}
+function tiles(
+  pen: CanvasRenderingContext2D,
+  frame: ImpactFrame,
+  flight: Flight,
+  font: string,
+) {
+  const { width, height } = flight;
+  if (frame.whole) {
+    pen.drawImage(flight[frame.whole].ink, 0, 0, width, height);
+    return;
+  }
+  for (const {
+    solid: { section },
+    source,
+    paint,
+    shift,
+    strain,
+  } of frame.faces) {
+    pen.save();
+    const first = section.boxes[0]!;
+    const center = first.y + first.h / 2;
+    pen.translate(0, center + shift);
+    pen.scale(1, 1 - 0.09 * strain);
+    pen.translate(0, -center);
+    if (paint.kind === "letters") {
+      for (const glyph of section.glyphs) {
+        const text = paint.text.get(glyph.id);
+        if (text == null) continue;
+        const { x, y, w, h } = glyph.box;
+        pen.save();
+        pen.beginPath();
+        pen.rect(x, y, w, h);
+        pen.clip();
+        if (glyph.paper) {
+          pen.fillStyle = glyph.paper;
+          pen.fillRect(x, y, w, h);
+        }
+        letter(pen, font, glyph, glyph.box, text);
+        pen.restore();
+      }
+    } else {
+      pen.beginPath();
+      for (const b of paint.kind === "whole" ? section.boxes : paint.tiles)
+        pen.rect(b.x, b.y, b.w, b.h);
+      pen.clip();
+      pen.drawImage(flight[source].ink, 0, 0, width, height);
+    }
+    pen.restore();
+  }
+}
+
+interface Options {
   ready: boolean;
-  metrics?: CellSize;
-  current?: PanelPaint;
   transitions: boolean;
-  switchAnimation?: SwitchAnimation;
-}
-interface Playing {
-  readonly start: number;
-  readonly width: number;
-  readonly height: number;
-  readonly motion: ReturnType<typeof mountImpact>;
+  choice?: SwitchAnimation;
+  preview?: WindowPreview;
 }
 
-// [LAW:composability] The child owns its visible area and its clock. The
-// same material, launches and settlement rules run in the guide and here.
 export function installedHandoff(
   bar: HTMLElement,
-  read: () => View,
   ended: (seed: number, reason: string) => void,
 ) {
-  const doc = bar.ownerDocument;
-  const win = doc.defaultView!;
-  const reduce = win.matchMedia("(prefers-reduced-motion: reduce)");
-  const stage = doc.createElement("div");
-  stage.className = "handoff";
-  stage.inert = true;
-  let playing: Playing | undefined;
-  let command: PanelHandoff | undefined;
-  let finished: number | undefined;
-  let terminal: ReturnType<typeof terminalDrawing> | undefined;
-  let settled = new Set<string | null>();
-  let cancel = () => {};
-  const now = () => win.performance.now();
-
-  function reveal() {
-    doc.body.removeAttribute("data-switching");
-    stage.style.background = "transparent";
-  }
-  function clear() {
-    cancel();
-    playing = command = terminal = undefined;
-    settled.clear();
-    stage.remove();
-    stage.replaceChildren();
-    reveal();
+  const win = bar.ownerDocument.defaultView!;
+  let command: PanelHandoff | undefined,
+    preview: WindowPreview | undefined,
+    seen: WindowPreview | undefined;
+  let flight: Flight | undefined, finished: number | undefined;
+  let destination: Side | undefined;
+  let last: Artwork | undefined;
+  let lastTop = 0;
+  let terminal: Side | undefined;
+  let final = false;
+  function reset() {
+    command = flight = preview = destination = last = terminal = undefined;
+    final = false;
   }
   function finish(reason: string) {
     const id = command?.seed;
     if (id !== undefined) finished = id;
-    // Keep the last fitted Juiced picture until the native panel detaches.
-    // Restoring the old graphical bar here would flash it over the terminal.
     if (command?.direction === "juiced" && reason === "complete") {
-      cancel();
-      command = playing = undefined;
-    } else clear();
+      final = true;
+      flight = undefined;
+    } else reset();
     if (id !== undefined) ended(id, reason);
   }
-  function failed(error: unknown) {
-    finish("drawing failed: " + String(error));
-  }
-  function draw(event: Playing, elapsed: number) {
-    if (playing !== event) return;
-    try {
-      const frame = event.motion.at(elapsed);
-      // The panel's regular view can take over under the cooling layer.
-      // For Juiced, keep presenting the current terminal cells underneath
-      // the sparks until the whole panel goes away.
-      event.motion.draw(
-        frame,
-        command?.direction === "web" ? reveal : undefined,
-      );
-      settled = settledBodies(frame);
-      if (frame.done) return finish("complete");
-      const tick = () => draw(event, now() - event.start);
-      cancel = scheduleAnimation(win, 0, tick);
-    } catch (error) {
-      failed(error);
-    }
-  }
-
-  function present() {
-    if (!command) return;
-    const { metrics, ready, current, transitions, switchAnimation } = read();
-    if (reduce.matches) return finish("motion disabled");
-    if (!current?.rows.length) return;
-    if (!transitions) return finish("motion disabled");
-    if (command.direction === "hold" || !command.frame) return;
-    // [LAW:one-source-of-truth] The stage is fixed over the viewport: the
-    // rows Claude printed, where the terminal's own cells are. The bar can
-    // stand taller than the viewport and scrolled under it, so the switch
-    // plays in the viewport and takes the bar as it shows there. This box is
-    // the one statement of that: the stage and the copy are placed from it.
-    const viewport = viewportOf(win);
-    const width = viewport.right - viewport.left,
-      height = viewport.bottom - viewport.top;
-    if (!metrics || !width || !height) return;
-    try {
-      if (playing && (width !== playing.width || height !== playing.height))
-        return finish("resized");
-      const intoTerminal = command.direction === "juiced";
-      // [LAW:one-source-of-truth] The terminal's drawing is measured at one frame
-      // revision, one cell and one palette. A change to any of them redraws it. The
-      // palette is the bar's own colours, which a colour scheme changes.
-      const colours = palette(bar);
-      if (
-        !terminal ||
-        terminal.revision !== command.frame.revision ||
-        terminal.cell !== metrics ||
-        terminal.colours.foreground !== colours.foreground ||
-        terminal.colours.background !== colours.background
-      ) {
-        terminal = terminalDrawing(bar, command.frame, metrics);
-      }
-      // The native window waits for metrics delivery before ordering in.
-      // Install the old drawing then. Visibility alone starts its clock.
-      if (!ready) {
-        if (!intoTerminal && !playing) {
-          stage.style.fontSize = bar.style.fontSize;
-          stage.replaceChildren(terminal.element);
-          doc.body.append(stage);
-          doc.body.setAttribute("data-switching", "");
-        }
-        return;
-      }
-      const web = () => graphical(bar, current.rows, viewport);
-      const destination = intoTerminal ? terminal : web();
-      if ("unmeasured" in destination)
-        return finish(`Destination: ${destination.unmeasured}`);
-      if (playing) {
-        cancel();
-        const ms = now() - playing.start;
-        playing.motion.refit(ms, destination);
-        draw(playing, ms);
-        return;
-      }
-      const selected = switchMotion(
-        intoTerminal ? "ansi" : "webkit",
-        switchAnimation,
-      );
-      if (!selected) return finish("motion disabled");
-      const before = intoTerminal ? web() : terminal;
-      if ("unmeasured" in before) return finish(`Source: ${before.unmeasured}`);
-      stage.style.fontSize = bar.style.fontSize;
-      stage.replaceChildren();
-      stage.style.background = "Canvas";
-      doc.body.append(stage);
-      const motion = mountImpact(
-        stage,
-        before,
-        destination,
-        {
-          x: viewport.left,
-          y: viewport.top,
-          w: width,
-          h: height,
-        },
-        {
-          motion: selected,
-          seed: command.seed,
-        },
-      );
-      doc.body.setAttribute("data-switching", "");
-      playing = { motion, width, height, start: now() };
-      draw(playing, 0);
-    } catch (error) {
-      failed(error);
-    }
-  }
-
-  const onPreference = () => {
-    if (reduce.matches) finish("motion disabled");
-  };
-  reduce.addEventListener("change", onPreference);
   return {
-    present,
     update(next: PanelHandoff) {
       if (next.seed === finished) return;
       if (next.direction === "cancel") {
-        if (command?.seed === next.seed) clear();
+        if (next.seed === command?.seed || final) reset();
         return;
       }
-      if (command?.seed !== next.seed) clear();
+      if (next.seed !== command?.seed) reset();
       command = next;
-      present();
+      terminal = undefined;
     },
-    webControl(body: string | null) {
-      return (
-        !command ||
-        (command.direction === "web" &&
-          (!doc.body.hasAttribute("data-switching") || settled.has(body)))
-      );
+    stopPreview() {
+      if (!preview) return false;
+      reset();
+      return true;
     },
-    terminalControl(x: number, y: number) {
-      if (!terminal || command?.direction !== "juiced") return;
-      const at = terminal.hit(x, y, settled);
-      return at && { revision: terminal.revision, at };
+    get switching() {
+      return !!command;
     },
-    close() {
-      reduce.removeEventListener("change", onPreference);
-      clear();
+    draw(
+      fit: Artwork,
+      materials: ReadonlyMap<string, Material>,
+      options: Options,
+      now: number,
+      reduce: boolean,
+    ) {
+      if (options.ready && options.preview && seen !== options.preview) {
+        seen = options.preview;
+        if (!command && !reduce) {
+          reset();
+          preview = seen;
+        }
+      }
+      if (!command && !preview) return;
+      if (reduce || (command && !options.transitions)) {
+        finish("motion disabled");
+        return;
+      }
+      if (command && !command.frame) return;
+      if (command?.direction === "hold") return;
+      const intoTerminal = command?.direction === "juiced";
+      const width = preview ? fit.width : win.innerWidth,
+        height = preview ? fit.height : win.innerHeight;
+      if (!width || !height) return;
+      if (flight && (flight.width !== width || flight.height !== height)) {
+        finish("resized");
+        return;
+      }
+      const top = preview ? 0 : bar.getBoundingClientRect().top;
+      const { cell, colors, font } = fit;
+      const changed = fit !== last || lastTop !== top;
+      last = fit;
+      lastTop = top;
+      const web = (): Side => {
+        const pen = texture(bar, width, height);
+        for (const m of materials.values()) {
+          const [x, y] = m.originPx;
+          pen.drawImage(m.ink, x, y + top, ...m.sizePx);
+        }
+        const picture: Picture = {
+          units: "pixels",
+          lines: fit.picture.lines.map((line) =>
+            line.map((g) => ({ ...g, box: { ...g.box, y: g.box.y + top } })),
+          ),
+        };
+        return { ink: pen.canvas, picture };
+      };
+      if (command?.frame && (!terminal || changed)) {
+        const rows = command.frame.rows.map((row) => ({
+          runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
+        }));
+        const picture = project(
+          rows,
+          cell,
+          colors,
+          CLAUDE_STATUSLINE_INSET * cell.width,
+        );
+        const pen = texture(bar, width, height);
+        for (const line of picture.lines)
+          for (const glyph of line) {
+            const { x, y, w, h } = glyph.box;
+            if (glyph.paper) {
+              pen.fillStyle = glyph.paper;
+              pen.fillRect(x, y, w, h);
+            }
+            letter(pen, font, glyph, glyph.box);
+          }
+        terminal = { ink: pen.canvas, picture };
+      }
+      if (!options.ready && intoTerminal) return;
+      const dest = intoTerminal
+        ? terminal!
+        : changed || !destination
+          ? web()
+          : destination;
+      const rows = preview?.barRows;
+      const moving = (s: Side): Side =>
+        rows
+          ? {
+              ...s,
+              picture: {
+                units: "pixels",
+                lines: rows.map((i) => s.picture.lines[i]!).filter(Boolean),
+              },
+            }
+          : s;
+      const pen = texture(bar, width, height);
+      const settled = new Set<string | null>();
+      let done = false,
+        whole = false;
+      if (!options.ready || final) {
+        pen.drawImage(terminal!.ink, 0, 0, width, height);
+      } else {
+        if (!flight) {
+          const motion = preview
+            ? previewMotion(preview.id)
+            : switchMotion(intoTerminal ? "ansi" : "webkit", options.choice);
+          if (!motion) {
+            finish("motion disabled");
+            return;
+          }
+          const before = moving(
+            preview ? dest : intoTerminal ? web() : terminal!,
+          );
+          const after = moving(dest);
+          const air = bar.ownerDocument.createElement("canvas");
+          flight = {
+            start: now,
+            width,
+            height,
+            before,
+            after,
+            motion: impact(before.picture, after.picture, {
+              motion,
+              seed: (preview ?? command)!.seed,
+              floor: height,
+            }),
+            sparks: air,
+            air: sparks(
+              air,
+              { x: 0, y: 0, w: width, h: height },
+              win.devicePixelRatio,
+            ),
+          };
+        } else if (destination !== dest) {
+          flight.after = moving(dest);
+          flight.motion.refit(
+            (now - flight.start) * (preview?.rate ?? 1),
+            flight.after.picture,
+          );
+        }
+        destination = dest;
+        const frame = flight.motion.at(
+          (now - flight.start) * (preview?.rate ?? 1),
+        );
+        if (rows) {
+          pen.drawImage(dest.ink, 0, 0, width, height);
+          pen.beginPath();
+          for (const i of rows)
+            pen.rect(0, i * cell.height, width, cell.height);
+          pen.clip();
+          pen.clearRect(0, 0, width, height);
+        }
+        tiles(pen, frame, flight, font);
+        flight.air(frame);
+        pen.drawImage(flight.sparks, 0, 0, width, height);
+        done = frame.done;
+        whole = frame.whole === "after";
+        for (const { source, solid } of frame.faces)
+          if (
+            source === "after" &&
+            solid.phase === "settled" &&
+            solid.section.glyphs.some((g) => g.part?.kind !== "join")
+          )
+            settled.add(solid.section.key);
+      }
+      const material: Material = {
+        ink: pen.canvas,
+        sizePx: [width, height],
+        originPx: [0, 0],
+        triangles: rectangle(0, 0, width, height),
+        control({ uv: [u, v] }) {
+          const x = u * width,
+            y = v * height;
+          const line =
+            dest.picture.lines[
+              Math.floor((y - (intoTerminal ? 0 : top)) / cell.height)
+            ];
+          const g = line?.find(({ box }) => box.x <= x && x < box.x + box.w);
+          if (g && (rows || whole || settled.has(bodyOf(g.run) ?? null)))
+            return { run: g.run, at: g.run.at };
+          return undefined;
+        },
+      };
+      const revision = intoTerminal ? command?.frame?.revision : undefined;
+      return {
+        viewport: !preview,
+        materials: new Map([["transition", material]]),
+        moving: options.ready && !done && !final,
+        revision,
+        accepted: done
+          ? () => {
+              finish("complete");
+              return !final;
+            }
+          : undefined,
+      };
     },
   };
 }

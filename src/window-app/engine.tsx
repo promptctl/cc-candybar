@@ -1,21 +1,14 @@
+import { motionFailure } from "../render/paint-failure.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
-import { installedHandoff } from "./handoff.js";
-import { MotionLayer } from "./motion.js";
-import { useWindowPreview } from "./preview.js";
-import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
-import { observable, runInAction } from "mobx";
-import { observer } from "mobx-react-lite";
-import { useLayoutEffect } from "react";
+import { motionPanel, panelDevice, type Content } from "./motion-panel.js";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
-import type { PanelPresence } from "../bar-window/panel-protocol.js";
+import type {
+  PanelPresence,
+  PanelHandoff,
+} from "../bar-window/panel-protocol.js";
 import { animatePanel } from "./animation-scheduler.js";
 import { panelRefresh } from "./panel-refresh.js";
-import { mountPrismWake } from "./prism-wake.js";
-import { preparePalette } from "./paint.js";
-import { paintWarnings } from "../render/paint-failure.js";
-import { nothing } from "../utils/nothing.js";
-import { FrameRows } from "./rows.js";
+import type { CellSize } from "./cell.js";
 import {
   listeners,
   receiveChanges,
@@ -24,15 +17,6 @@ import {
 } from "./renderer-link.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 import { panelPhase, type PanelFreeze } from "./panel-phase.js";
-import { sizeBar, type CellSize } from "./terminal.js";
-
-interface Painter {
-  paintNext(): PanelPaint | undefined;
-  presented(): PanelPaint;
-  restore(): void;
-  replay(): void;
-}
-
 // [LAW:types-are-the-program] A view is current for the changes counted when
 // it was sampled, until the moment its frame says it next changes. A failed
 // read shows its error on one row, which no time changes.
@@ -64,6 +48,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
   const warn = (reason: string): void => console.warn(reason);
   const { toRenderer } = window.webkit.messageHandlers;
   const now = () => window.performance.timeOrigin + window.performance.now();
+  const device = panelDevice(window);
   const engine = remoteViews((text) => toRenderer.postMessage(text), now, warn);
   const { listen, changed } = listeners((sessions) => {
     engine
@@ -126,12 +111,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       });
       doc.head.append(sheet);
       const bar = doc.createElement("main");
-      const canvas = doc.createElement("canvas");
-      canvas.id = "prism-wake";
-      canvas.setAttribute("aria-hidden", "true");
-      doc.body.append(bar, canvas);
-      const stopWake = mountPrismWake(child, canvas);
-      const root = createRoot(bar);
+      doc.body.append(bar);
       let hover: string | null = null;
       let reportedHover: string | null = null;
       let pointer: { x: number; y: number } | undefined;
@@ -162,249 +142,164 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           };
         }
       };
-      const result = observable.box<Sample>(
-        {
-          revision: 0,
-          at: -1,
-          until: Infinity,
-          height: 0,
-          view: undefined,
-          error: "",
-        },
-        { deep: false },
-      );
-      const presence = observable.box<PanelPresence>("hidden");
-      const freezing = observable.box<PanelFreeze | undefined>(undefined, {
-        deep: false,
-      });
-      const phase = () =>
-        panelPhase(presence.get(), freezing.get(), result.get().height);
-      // [LAW:types-are-the-program] With no measured painter, React owns
-      // the display and the next animation tick draws a fitted view.
-      let paint: Painter | undefined;
-      const reportFailure = paintWarnings((warning) => {
+
+      let result: Sample = {
+        revision: 0,
+        at: -1,
+        until: Infinity,
+        height: 0,
+        view: undefined,
+        error: "",
+      };
+      let presence: PanelPresence = "hidden";
+      let freezing: PanelFreeze | undefined;
+      let transfer: PanelHandoff | undefined;
+      const phase = () => panelPhase(presence, freezing, result.height);
+      let panel: ReturnType<typeof motionPanel> | undefined;
+      let sampled: PanelPaint | undefined;
+      let cancel = () => {};
+      let failed = false;
+      let opened = false;
+      const fault = (error: unknown) => {
+        if (failed || events.signal.aborted) return;
+        failed = true;
+        cancel();
+        const warning = motionFailure(error);
         engine
           .paintFailed(source.session, warning)
-          .catch((error) => warn(String(error)));
-      });
-      function painterOf(
-        view: DisplayView,
-        current?: PanelPaint,
-      ): Painter | undefined {
-        const { canvas } = view;
-        if (canvas.kind === "still") return undefined;
-        const palette = preparePalette(
-          bar,
-          view,
-          child.devicePixelRatio,
-          current,
-        );
-        if (palette.kind === "passing") return undefined;
-        if (palette.kind === "lasting") {
-          reportFailure(palette);
-          return undefined;
-        }
-        return {
-          presented: palette.presented,
-          replay: palette.replay,
-          paintNext: () => {
-            const frame = canvas.sample();
-            return frame && palette.paint(frame) ? frame : undefined;
-          },
-          restore: palette.restore,
-        };
-      }
-      function installPalette(view: DisplayView, current?: PanelPaint) {
-        paint?.restore();
-        paint = painterOf(view, current);
-      }
-      // WebKit suspends animation frames in a hidden document. A posted
-      // change still needs to reach a returning panel before its first press.
+          .catch((e) => warn(String(e)));
+        if (opened)
+          tell({ ...source, kind: "panelLost", reason: warning.line });
+      };
+      const on = { signal: events.signal };
       const tasks = new MessageChannel();
-      const refresh = panelRefresh({
+      const refresh = panelRefresh<Sample>({
         now,
         phase,
         sample,
-        closed: () => events.signal.aborted,
-        displayed: () => result.get(),
+        closed: () => events.signal.aborted || failed,
+        displayed: () => result,
         display(next) {
-          const previous = result.get();
-          paint?.restore();
-          paint = undefined;
-          flushSync(() => runInAction(() => result.set(next)));
+          const previous = result;
+          result = next;
+          sampled = undefined;
+          if (!previous.revision || next.height !== previous.height)
+            tell({ ...source, kind: "contentHeight", rows: next.height });
+          show();
           previous.view?.release();
         },
         post: () => tasks.port2.postMessage(null),
       });
-      function settle(change: () => void = nothing) {
-        flushSync(() => runInAction(change));
-        refresh.settle();
-      }
-      const redraw = () => {
-        refresh.changed();
-        settle();
-      };
       tasks.port1.onmessage = () => {
-        if (refresh.owed()) settle();
+        if (refresh.owed()) refresh.settle();
       };
       let heldByHost = false;
-      const freeze = (leaving?: SwitchAnimation) =>
-        settle(() =>
-          freezing.set({
-            departure: freezing.get()?.departure ?? leaving,
-          }),
-        );
-      const handoff = installedHandoff(
-        bar,
-        () => {
-          const { view } = result.get();
-          return {
-            // The handoff plays over a frozen bar, so it asks whether the
-            // panel is on screen, which the page's phase does not say.
-            ready: presence.get() === "ready",
-            metrics,
-            current: paint?.presented() ?? view,
-            transitions: view?.transitions === true,
-            switchAnimation: freezing.get()?.departure ?? view?.switchAnimation,
-          };
-        },
-        (seed, reason) =>
-          tell({ ...source, kind: "handoffEnded", seed, reason }),
-      );
-      // [LAW:no-ambient-temporal-coupling] Only a live view owns a clock.
-      // Its visibility listener and its one outstanding tick end together.
-      function animate(until: number) {
-        return animatePanel(child, now, until, () => {
-          if (refresh.owed()) return;
-          const frame = paint?.paintNext();
-          if (!frame) {
-            redraw();
-            return;
-          }
-          frame.commit?.();
-          handoff.present();
-          return frame.nextChangeMs;
-        });
+      function freeze(leaving?: SwitchAnimation) {
+        freezing = { departure: freezing?.departure ?? leaving };
+        show();
       }
       const reportPointer = () => {
-        const hit =
-          pointer &&
-          doc
-            .elementFromPoint(pointer.x, pointer.y)
-            ?.closest<HTMLElement>("[data-run]");
-        const action =
-          phase().kind !== "frozen" &&
-          handoff.webControl(hit?.dataset.motion ?? null)
-            ? (hit?.dataset.action ?? null)
-            : null;
+        const hit = pointer && panel?.hit(pointer.x, pointer.y);
+        const action = phase().kind === "frozen" ? null : (hit?.action ?? null);
+        bar.style.cursor = hit?.activate ? "pointer" : "";
         if (action === reportedHover) return;
         reportedHover = action;
         tell({ ...source, kind: "panelPointer", action });
       };
-      const on = { signal: events.signal };
-      function Content({
-        sample: { view, until },
-        phase,
-      }: {
-        sample: Extract<Sample, { view: DisplayView }>;
-        phase: ReturnType<typeof panelPhase>;
-      }) {
-        const { samples, clock } = phase;
-        // [LAW:single-enforcer] Native waits for a painted picture on return.
-        // Keep an idle or frozen page on its last accepted frame.
-        useLayoutEffect(() => {
-          if (samples) installPalette(view);
-        }, [view, samples]);
-        useLayoutEffect(() => {
-          if (!clock) return;
-          view.commit("presentation");
-          handoff.present();
-          return animate(until);
-        }, [view, clock, until]);
-        useWindowPreview(
-          clock ? events.signal : undefined,
-          view.preview,
-          () => ({ bar, rows: view.rows }),
-        );
-        return (
-          <>
-            <FrameRows
-              rows={view.rows}
-              paintable={view.canvas.kind === "sampled"}
-            />
-            {(clock || phase.kind === "frozen") && (
-              <MotionLayer
-                surface="panel"
-                phase={phase.kind}
-                runs={view.rows.flatMap((row) => row.runs)}
-              />
-            )}
-          </>
-        );
+      function animate(view: DisplayView, until: number) {
+        let pending: (() => void) | undefined;
+        const stopClock = animatePanel(child, now, until, () => {
+          if (refresh.owed() || !panel) return;
+          if (view.canvas.kind === "sampled") {
+            const next = view.canvas.sample();
+            if (next) {
+              pending?.();
+              pending = panel.beforeFrame(() => {
+                pending = undefined;
+                if (result.view !== view || !phase().clock || refresh.owed())
+                  return;
+                sampled = next;
+                submit(next.commit);
+              });
+              return next.nextChangeMs;
+            }
+          }
+          refresh.changed();
+          refresh.settle();
+          return;
+        });
+        return () => {
+          stopClock();
+          pending?.();
+        };
       }
-      const Bar = observer(function Bar() {
-        const current = result.get();
+      function submit(accepted?: () => void) {
+        if (!panel || !result.revision || failed) return;
+        const { view, revision } = result;
+        const content: Content = view ?? {
+          rows: [
+            { runs: [{ text: result.error, attrs: [], clickable: false }] },
+          ],
+          transitions: false,
+          activate: async () => undefined,
+        };
+        let acknowledged = false;
+        try {
+          panel.present({
+            revision,
+            selection: source.session,
+            view: freezing?.departure
+              ? { ...content, switchAnimation: freezing.departure }
+              : content,
+            sample: sampled?.rows,
+            cell: metrics ?? defaultCell,
+            ready: presence === "ready",
+            frozen: !!freezing,
+            accepted() {
+              if (!acknowledged) {
+                acknowledged = true;
+                accepted?.();
+              }
+              reportPointer();
+            },
+          });
+        } catch (error) {
+          fault(error);
+        }
+      }
+      // A direct, offscreen peer has no terminal metrics. Production
+      // replaces this with the actual grid before ordering the panel in.
+      const defaultCell = { width: 8, height: 16 };
+      function show() {
+        cancel();
         const duty = phase();
-        const rows = current.height;
-        useLayoutEffect(() => {
-          bar.dataset.phase = duty.kind;
-        }, [duty]);
-        useLayoutEffect(() => {
-          if (current.revision)
-            tell({ ...source, kind: "contentHeight", rows });
-        }, [rows, !!current.revision]);
-        useLayoutEffect(reportPointer, [current]);
-        if (!current.revision) return null;
-        return current.view ? (
-          <Content sample={current} phase={duty} />
-        ) : (
-          <div role="alert">{current.error}</div>
-        );
+        bar.dataset.phase = duty.kind;
+        const { view, until } = result;
+        submit(() => {
+          if (!view || !duty.clock || !phase().clock) return;
+          view.commit("presentation");
+          cancel = animate(view, until);
+        });
+      }
+      function remeasure() {
+        try {
+          panel?.refresh();
+        } catch (error) {
+          fault(error);
+        }
+      }
+      let width = bar.clientWidth;
+      const resize = new ResizeObserver(() => {
+        if (width === bar.clientWidth) return;
+        width = bar.clientWidth;
+        remeasure();
       });
-      flushSync(() => root.render(<Bar />));
-      const refit = () => {
-        // [LAW:dataflow-not-control-flow] exception: a bar with no width or no
-        // rows has nothing to fit, so it keeps its last paint until it has both.
-        if (!bar.clientWidth || !bar.clientHeight) return;
-        const { view } = result.get();
-        if (!phase().samples || !view) return handoff.present();
-        // Refit the accepted frame without advancing the clock.
-        const previous = paint;
-        installPalette(view, previous?.presented());
-        // [LAW:no-ambient-temporal-coupling] Preserve the last accepted glyphs
-        // while the replacement crosses the link, including canvas advances.
-        if (previous && !paint) {
-          previous.replay();
-          paint = previous;
-          redraw();
-        } else handoff.present();
-      };
-      // [LAW:single-enforcer] Every refit reports the hover again after it. The rows
-      // under a pointer that has not moved change with the cell height, the bar's
-      // rows, the fonts, the palette and the display's scale, and a refit can end a
-      // switch, so the report comes after it.
-      const remeasure = (): void => {
-        refit();
-        reportPointer();
-      };
-      // [LAW:one-source-of-truth] The bar's own box is its rows at the cell
-      // height, so only its rows and its width move what is painted. The
-      // ResizeObserver hears of those.
-      const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
-      // [LAW:no-ambient-temporal-coupling] A viewport resize moves the bar, which sits
-      // at the foot of the viewport, under a pointer that has not moved. The switch
-      // is presented first, since presenting can end it, and the hover is reported
-      // from the state it leaves.
-      const viewportMoved = (): void => {
-        handoff.present();
+      const viewportMoved = () => {
+        panel?.moved();
         reportPointer();
       };
       child.addEventListener("resize", viewportMoved, on);
-      // [LAW:one-source-of-truth] The canvases are drawn at the display's
-      // scale. A move to a display of another scale changes that and nothing
-      // in the bar's box, so the scale has its own query, re-armed for the
-      // next change.
       const watchScale = (): void => {
         child
           .matchMedia(`(resolution: ${child.devicePixelRatio}dppx)`)
@@ -421,7 +316,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       };
       watchScale();
       doc.fonts.addEventListener("loadingdone", remeasure, on);
-      sheet.addEventListener("load", remeasure, on);
+
       // [LAW:one-source-of-truth] Scrolling moves the viewport over the bar,
       // whose paint and motion stay where they are. What lies under the
       // pointer changes, and a switch in the viewport is presented again, placed
@@ -458,45 +353,29 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       doc.addEventListener(
         "pointerdown",
         (event) => {
-          if (presence.get() !== "ready") return;
+          if (presence !== "ready") return;
           const gesture = {
             button: event.button,
             ctrl: event.ctrlKey,
             shift: event.shiftKey,
             alt: event.altKey,
           };
-          // [LAW:types-are-the-program] A frozen bar shows the handoff's
-          // terminal drawing, so a press reaches its terminal controls. A
-          // thawed one reaches the view on screen, which native shows only
-          // once the page has drawn it.
+          const hit = panel?.hit(event.clientX, event.clientY);
+          if (!hit?.activate) return;
           if (phase().kind === "frozen") {
-            const hit = handoff.terminalControl(event.clientX, event.clientY);
-            if (hit) tell({ kind: "press", ...hit, ...gesture });
+            if (hit.terminal !== undefined)
+              tell({
+                kind: "press",
+                revision: hit.terminal,
+                at: hit.at,
+                ...gesture,
+              });
             return;
           }
-          // Events belong to the child document. A parent's instanceof check
-          // would reject every legitimate child element.
-          const { view, revision } = result.get();
-          const item = (event.target as Element | null)?.closest?.<HTMLElement>(
-            "[data-run]",
-          );
-          if (
-            !item?.parentElement ||
-            !view ||
-            !handoff.webControl(item.dataset.motion ?? null)
-          )
-            return;
           event.preventDefault();
+          const { revision } = hit;
           const sequence = nextPress();
-          const target = view.activate({
-            kind: "press",
-            revision,
-            at: {
-              row: Number(item.parentElement.dataset.row),
-              run: Number(item.dataset.run),
-            },
-            ...gesture,
-          });
+          const target = hit.activate(gesture);
           // [LAW:no-ambient-temporal-coupling] Capture the view at pointer-down. Deliver replies in press
           // order even when a replacement becomes current in between.
           presses = presses
@@ -518,67 +397,91 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const stop = listen(source.session, (leaving) => {
         // A renderer departure can precede the host hold. Its replacement
         // cancels that early freeze, but cannot end an actual host handoff.
-        if (leaving && presence.get() === "ready" && result.get().view) {
+        if (leaving && presence === "ready" && result.view) {
           refresh.changed();
           freeze(leaving);
         } else {
           refresh.owe();
-          if (!heldByHost && freezing.get())
-            settle(() => freezing.set(undefined));
+          if (!heldByHost && freezing) {
+            freezing = undefined;
+            refresh.settle();
+            show();
+          }
         }
       });
+
+      async function accepted() {
+        if (!failed && panel && result.revision) await panel.settled();
+        if (failed) throw Error("Motion panel unavailable");
+      }
       return {
         async ready() {
-          await styled;
-          if (events.signal.aborted) return;
-          await doc.fonts.load('12px "Candybar Powerline"', "\uE0B0");
-          if (events.signal.aborted) return;
-          await refresh.current();
-          if (!events.signal.aborted) remeasure();
+          try {
+            await styled;
+            if (events.signal.aborted) return;
+            const [gpu] = await Promise.all([
+              device(),
+              doc.fonts.load('12px "Candybar Powerline"', "\uE0B0"),
+              refresh.current(),
+            ]);
+            if (events.signal.aborted) return;
+            panel = motionPanel(
+              bar,
+              gpu,
+              (seed, reason) =>
+                tell({ ...source, kind: "handoffEnded", seed, reason }),
+              fault,
+            );
+            if (transfer) panel.handoff(transfer);
+            show();
+            await accepted();
+            opened = true;
+          } catch (error) {
+            fault(error);
+            throw error;
+          }
         },
-        update(event): void | Promise<void> {
+        async update(event) {
           if (event.kind === "panelHandoff") {
-            const { direction } = event.handoff;
+            transfer = event.handoff;
+            const { direction, frame } = transfer;
             heldByHost = direction === "hold" || direction === "juiced";
-            if (heldByHost) freeze();
-            else settle(() => freezing.set(undefined));
-            handoff.update(event.handoff);
-            if (direction === "juiced" && event.handoff.frame)
-              tell({
-                kind: "presented",
-                revision: event.handoff.frame.revision,
-              });
+            if (heldByHost) freezing ??= { departure: undefined };
+            else freezing = undefined;
+            panel?.handoff(transfer);
+            show();
+            refresh.settle();
+            await accepted();
+            if (direction === "juiced" && frame && !events.signal.aborted)
+              tell({ kind: "presented", revision: frame.revision });
           } else if (event.kind === "panelMetrics") {
             metrics = event.metrics;
-            // [LAW:one-source-of-truth] The terminal's cell sizes every row,
-            // once per change of it. The viewport may still hold the rows of
-            // an earlier frame and never sizes the type.
-            sizeBar(bar, metrics);
-            remeasure();
-          } else if (event.kind === "panelState") {
-            const show = () => {
-              if (events.signal.aborted) return;
-              settle(() => presence.set(event.state));
-              handoff.present();
-            };
-            if (event.state === "ready") return refresh.ready(show);
             show();
+            await accepted();
+          } else if (event.kind === "panelState") {
+            const change = () => {
+              if (events.signal.aborted) return;
+              presence = event.state;
+              show();
+              refresh.settle();
+            };
+            if (event.state === "ready") await refresh.ready(change);
+            else change();
+            await accepted();
           } else if (event.action === reportedHover && event.action !== hover) {
             hover = event.action;
             refresh.owe();
           }
         },
         dispose() {
+          events.abort();
+          cancel();
           tasks.port1.close();
           tasks.port2.close();
-          handoff.close();
-          stopWake();
-          events.abort();
           resize.disconnect();
           stop();
-          paint = undefined;
-          result.get().view?.release();
-          root.unmount();
+          panel?.dispose();
+          result.view?.release();
           doc.body.replaceChildren();
         },
       };

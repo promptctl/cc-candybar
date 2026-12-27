@@ -1,75 +1,106 @@
-import { useLayoutEffect } from "react";
-import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
-import { observable, runInAction } from "mobx";
-import { observer } from "mobx-react-lite";
 import {
   windowMessageOf,
-  type PanelEvent,
   type PanelFrame,
+  type PanelEvent,
 } from "../bar-window/panel-protocol.js";
-import { mountPrismWake } from "./prism-wake.js";
-import { FrameRows } from "./rows.js";
 import { bindWebKitEngine, suppressPageMenu } from "./engine.js";
-import { sizeBar } from "./terminal.js";
 import { RendererBridge } from "./renderer-bridge.js";
+import { panelDevice, motionPanel } from "./motion-panel.js";
+import { partKey } from "../render/part.js";
+import { placement } from "./placement.js";
 
-const legacyCanvas = document.querySelector<HTMLCanvasElement>("#prism-wake");
-if (legacyCanvas && !window.webkit?.messageHandlers.renderer)
-  mountPrismWake(window, legacyCanvas);
-const bar = document.querySelector("main");
-if (!bar) throw new Error("Missing main element in the bar window");
-
-// [LAW:one-source-of-truth] The legacy frame is one atomic input until the
-// host binds this surface directly to the renderer in the same page.
-const frame = observable.box<PanelFrame | null>(null, { deep: false });
-const tell = (message: PanelEvent) =>
-  window.webkit.messageHandlers.panel.postMessage(message);
-let revision = 0;
-let pointer: { x: number; y: number } | null = null;
-let lastHover: string | null = null;
-
-function hit(element: EventTarget | null) {
-  const item =
-    element instanceof Element ? element.closest("[data-run]") : null;
-  if (!(item instanceof HTMLElement) || !item.parentElement) return null;
-  return {
-    at: {
-      row: Number(item.parentElement.dataset.row),
-      run: Number(item.dataset.run),
-    },
-    action: item.dataset.action || null,
+// The standalone native fixture receives whole frames instead of an attachment.
+function standalone(bar: HTMLElement) {
+  const device = panelDevice(window);
+  let panel: ReturnType<typeof motionPanel> | undefined;
+  let cell = { width: 8, height: 16 };
+  let latest: PanelFrame | undefined;
+  let pointer: { x: number; y: number } | undefined;
+  let lastHover: string | undefined;
+  const tell = (message: PanelEvent) =>
+    window.webkit.messageHandlers.panel.postMessage(message);
+  const hover = () => {
+    const hit = pointer && panel?.hit(pointer.x, pointer.y);
+    bar.style.cursor = hit?.activate ? "pointer" : "";
+    if (latest && hit?.action !== lastHover) {
+      lastHover = hit?.action;
+      tell({ kind: "hover", revision: latest.revision, at: hit?.at ?? null });
+    }
   };
-}
-
-function hover() {
-  const target = pointer
-    ? hit(document.elementFromPoint(pointer.x, pointer.y))
-    : null;
-  const action = target?.action ?? null;
-  if (action !== lastHover) {
-    lastHover = action;
-    tell({ kind: "hover", revision, at: target?.at ?? null });
-  }
-}
-
-const Bar = observer(function Bar() {
-  const shown = frame.get();
-  useLayoutEffect(() => {
-    if (!shown) return;
-    // [LAW:effects-at-boundaries] Native hit tests may use this revision
-    // only once its row and run coordinates exist in the document.
-    revision = shown.revision;
-    tell({ kind: "presented", revision });
+  window.present = async (frame) => {
+    latest = frame;
+    const [gpu] = await Promise.all([
+      device(),
+      document.fonts.load('12px "Candybar Powerline"', "\uE0B0"),
+    ]);
+    if (latest !== frame) return;
+    panel ??= motionPanel(bar, gpu);
+    const rows = frame.rows.map((row) => ({
+      ...row,
+      runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
+    }));
+    panel.present({
+      view: {
+        rows,
+        transitions: false,
+        async activate(press) {
+          tell(press);
+          return undefined;
+        },
+      },
+      selection: "standalone",
+      revision: frame.revision,
+      cell,
+    });
+    await panel.settled();
+    if (latest === frame) {
+      tell({ kind: "presented", revision: frame.revision });
+      hover();
+    }
+  };
+  window.metrics = (height, width) => {
+    cell = { height, width };
+    if (latest) return window.present(latest);
+    return undefined;
+  };
+  suppressPageMenu(document);
+  document.body.addEventListener("scroll", hover);
+  window.addEventListener("resize", () => {
+    panel?.refresh();
+  });
+  document.addEventListener("pointermove", (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
     hover();
-  }, [shown]);
-  return shown && <FrameRows rows={shown.rows} />;
-});
-
-const root = createRoot(bar);
-flushSync(() => root.render(<Bar />));
-window.present = (next) => flushSync(() => runInAction(() => frame.set(next)));
-window.metrics = (height, width) => sizeBar(bar, { height, width });
+  });
+  document.documentElement.addEventListener("pointerleave", () => {
+    pointer = undefined;
+    hover();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const hit = panel?.hit(event.clientX, event.clientY);
+    if (!hit?.activate) return;
+    event.preventDefault();
+    hit.activate({
+      button: event.button,
+      ctrl: event.ctrlKey,
+      shift: event.shiftKey,
+      alt: event.altKey,
+    }).catch(error=>console.warn(String(error)));
+  });
+  window.addEventListener(
+    "pagehide",
+    () => {
+      latest = undefined;
+      panel?.dispose();
+    },
+    { once: true },
+  );
+}
+if (!window.webkit?.messageHandlers.renderer) {
+  const bar = document.querySelector("main");
+  if (!bar) throw Error("Missing panel root");
+  standalone(bar);
+}
 const peer = new RendererBridge();
 Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
 window.bindRenderer = (renderer) => peer.bind(renderer);
@@ -96,36 +127,8 @@ window.receiveWindow = (value) => {
     ],
     "page command",
   );
-  if (message.kind === "frame") window.present(message);
+  if (message.kind === "frame") return window.present(message);
   else if (message.kind === "metrics")
-    window.metrics(message.height, message.width);
+    return window.metrics(message.height, message.width);
   else return peer.receive(message);
 };
-// [LAW:one-source-of-truth] The pointer belongs to the viewport. The bar
-// can move under a stationary pointer or leave spare rows above it.
-document.body.addEventListener("scroll", hover);
-window.addEventListener("resize", hover);
-document.addEventListener("mousemove", (event) => {
-  pointer = { x: event.clientX, y: event.clientY };
-  hover();
-});
-document.documentElement.addEventListener("mouseleave", () => {
-  pointer = null;
-  hover();
-});
-// [LAW:single-enforcer] The spare rows above the bar are this page too.
-suppressPageMenu(document);
-bar.addEventListener("mousedown", (event) => {
-  const target = hit(event.target);
-  if (!target) return;
-  event.preventDefault();
-  tell({
-    kind: "press",
-    revision,
-    at: target.at,
-    button: event.button,
-    ctrl: event.ctrlKey,
-    alt: event.altKey,
-    shift: event.shiftKey,
-  });
-});

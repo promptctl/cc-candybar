@@ -53,17 +53,21 @@ final class Check: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         if (engine.kind !== 'built') throw new Error(JSON.stringify(engine));
         const fonts = await document.fonts.load('12px "Candybar Powerline"', '\u{e0b0}');
         if (!fonts.length) throw new Error('powerline font did not load');
+        window.metrics(20,8);
         for (const revision of [1, 2]) {
-            window.present({ kind: 'frame', revision, rows: [{ runs: [
+            await window.present({ kind: 'frame', revision, rows: [{ runs: [
                 { text: 'door ', clickable: false, attrs: [] },
                 { text: 'wheel ' + revision, clickable: true, action: 'wheel', attrs: ['reverse', 'bold'],
                   fg: '#ff0000', bg: '#00ff00', underline: 'curly' }
             ] }] });
-            const target = document.querySelector('[role=button]');
-            if (target.textContent !== 'wheel ' + revision || target.dataset.action !== 'wheel'
-                || target.style.color !== 'rgb(0, 255, 0)' || target.style.textDecorationStyle !== 'wavy'
-                || !target.classList.contains('bold')) throw new Error('incorrect styled control: ' + target.outerHTML);
-            if (revision === 2) target.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, ctrlKey: true}));
+            const target = document.querySelector("canvas[data-motion-view]");
+            const box = target.getBoundingClientRect();
+            const ctx = target.getContext("2d");
+            const scale = target.width / box.width;
+            const data = ctx.getImageData(40*scale,0,56*scale,target.height).data;
+            if (!data.some((v,i)=>i%4===0&&v>200) || !data.some((v,i)=>i%4===1&&v>150))
+                throw new Error("Missing reversed red paper or green text");
+            if (revision === 2) target.dispatchEvent(new PointerEvent("pointerdown", {bubbles:true,ctrlKey:true,clientX:box.left+44,clientY:box.top+10}));
         }
         return true;
         """

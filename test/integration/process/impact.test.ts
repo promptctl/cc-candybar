@@ -19,7 +19,6 @@ const PHASES: Stage = {
   query: "",
   imports: [
     from("guide", "./transport.js"),
-    from("installed", phase("installed-handoff.tsx")),
     from("probe", phase("impact.tsx")),
     from("recovery", phase("recovery.tsx")),
     from("switchRenderers", phase("handoff.tsx")),

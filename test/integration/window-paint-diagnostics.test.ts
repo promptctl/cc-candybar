@@ -1,4 +1,4 @@
-import { paintWarnings } from "../../src/render/paint-failure";
+import { motionFailure } from "../../src/render/paint-failure";
 import { windowEngineOf } from "../../src/renderer/window-engine";
 import {
   rendererLineOf,
@@ -43,16 +43,11 @@ test("paint failures reach the daemon once per session alongside turn diagnostic
       () => 0,
       fail,
     );
-    const deliveries: Promise<unknown>[] = [];
-    const attached = (session: string) =>
-      paintWarnings((warning) => {
-        deliveries.push(panel.paintFailed(session, warning));
-      });
-    attached("s1")({ why: "row-text", row: 1 });
-    attached("s2")({ why: "row-text", row: 3 });
-    // The first session reattaches before either warning has been delivered.
-    attached("s1")({ why: "row-text", row: 5 });
-    await Promise.all(deliveries);
+    await Promise.all([
+      panel.paintFailed("s1", motionFailure("context lost")),
+      panel.paintFailed("s2", motionFailure("device unavailable")),
+      panel.paintFailed("s1", motionFailure("second failure")),
+    ]);
 
     const output = answered(
       await handIn(renderer, {
@@ -64,15 +59,15 @@ test("paint failures reach the daemon once per session alongside turn diagnostic
       }),
     );
     const paint = ({ line }: { line: string }) =>
-      line.startsWith("Canvas paint failed.");
+      line.startsWith("Motion could not present the panel.");
     expect(output.diagnostics?.filter(paint)).toEqual([
       {
         level: "warn",
-        line: 'Canvas paint failed. Row 2: text mismatch (session="s1")',
+        line: 'Motion could not present the panel. context lost (session="s1")',
       },
       {
         level: "warn",
-        line: 'Canvas paint failed. Row 4: text mismatch (session="s2")',
+        line: 'Motion could not present the panel. device unavailable (session="s2")',
       },
     ]);
     expect(output.diagnostics).toContainEqual({

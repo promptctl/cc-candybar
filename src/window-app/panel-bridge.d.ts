@@ -17,7 +17,7 @@ declare global {
             message:
               | PanelEvent
               | PanelInput
-              | Extract<PeerEvent, { kind: "contentHeight" }>,
+              | Extract<PeerEvent, { kind: "contentHeight" | "panelLost" }>,
           ): void;
         };
         readonly panel: { postMessage(message: PanelEvent): void };
@@ -26,7 +26,7 @@ declare global {
     receiveLink(text: string): string;
     bindRenderer(renderer: RendererPage): void;
     receiveWindow(message: unknown): void | Promise<void>;
-    present(frame: PanelFrame): void;
-    metrics(height: number, width: number): void;
+    present(frame: PanelFrame): Promise<void>;
+    metrics(height: number, width: number): void | Promise<void>;
   }
 }

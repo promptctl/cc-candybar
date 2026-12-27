@@ -9,10 +9,13 @@ document.body.append(marker);
 const ink = marker.getContext("2d");
 if (!ink) throw new Error("Cannot create capture marker");
 const draw = window.present;
-window.present = (frame) => {
+/** @type {Parameters<typeof draw>[0] | undefined} */
+let displayed;
+window.present = async (frame) => {
   if (frame.revision > 0xffffff)
     throw new Error("Revision exceeds the capture marker");
-  draw(frame);
+  await draw(frame);
+  displayed = frame;
   const code = 0xa000000 + frame.revision;
   for (let i = 0; i < 28; ++i) {
     ink.fillStyle = code & (1 << (27 - i)) ? "white" : "black";
@@ -42,25 +45,25 @@ Reflect.set(window, "benchmarkDrainClock", () => intervals.splice(0));
 // Exercise the actual event handler and hit target in the frame on screen.
 // Styled runs may split one control's label into several spans.
 Reflect.set(window, "benchmarkClick", (/** @type {string} */ label) => {
-  for (const row of document.querySelectorAll("main .row")) {
-    const offset = row.textContent.indexOf(label);
+  const bar = document.querySelector("main");
+  if (!bar || !displayed) throw Error("No panel frame");
+  const box = bar.getBoundingClientRect();
+  const style = getComputedStyle(bar);
+  const cell = parseFloat(style.fontSize) * 0.60205;
+  const height = parseFloat(style.lineHeight);
+  for (const [index, row] of displayed.rows.entries()) {
+    const text = row.runs.map((run) => run.text).join("");
+    const offset = text.indexOf(label);
     if (offset < 0) continue;
-    let end = 0;
-    for (const run of row.children) {
-      end += run.textContent.length;
-      if (end <= offset) continue;
-      const box = run.getBoundingClientRect();
-      const target = document.elementFromPoint(
-        box.x + box.width / 2,
-        box.y + box.height / 2,
-      );
-      if (target !== run || !run.hasAttribute("role"))
-        throw new Error("Control is not hittable: " + label);
-      target.dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, button: 0 }),
-      );
-      return;
-    }
+    bar.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        button: 0,
+        clientX: box.left + (offset + 0.5) * cell,
+        clientY: box.top + (index + 0.5) * height,
+      }),
+    );
+    return;
   }
   throw new Error("No displayed control matches " + label);
 });

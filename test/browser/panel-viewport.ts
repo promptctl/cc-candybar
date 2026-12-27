@@ -1,53 +1,61 @@
-import { centre, click, land, until, wheel } from "./runner";
-
-// The panel's page, laid out by its own stylesheet. The body is the viewport;
-// the bar lays out every fitted row at the terminal's cell height, whatever
-// part of it the viewport holds. This probe reads layout only: it opens no
-// window and draws no canvas.
-const CELL = 16;
-
-function fit(bar: HTMLElement, count: number): HTMLElement[] {
-  bar.replaceChildren();
-  return Array.from({ length: count }, (_, index) => {
-    const row = document.createElement("div");
-    row.className = "row";
-    row.textContent = `row ${index}`;
-    bar.append(row);
-    return row;
-  });
-}
+import { click, land, until, wheel } from "./runner";
 
 async function measure() {
-  const bar = document.querySelector("main")!;
-  const body = document.body;
-  bar.style.lineHeight = `${CELL}px`;
-  const viewport = innerHeight;
-  // Twelve fitted rows, taller than the viewport.
-  const tall = fit(bar, 12);
+  const win = globalThis.window;
+  const doc = win.document;
+  let pressed: string | null = null;
+  Object.defineProperty(win, "webkit", {
+    value: {
+      messageHandlers: {
+        panel: {
+          postMessage(event: { kind: string; at?: { row: number } }) {
+            if (event.kind === "press") pressed = "row " + event.at!.row;
+          },
+        },
+      },
+    },
+  });
+  await import("../../src/window-app/panel.js");
+  const bar = doc.querySelector("main")!;
+  const body = doc.body;
+  const cell = 16;
+  await win.metrics(cell, 8);
+  const fit = (count: number) =>
+    win.present({
+      kind: "frame",
+      revision: count,
+      rows: Array.from({ length: count }, (_, i) => ({
+        runs: [
+          {
+            text: "row " + i,
+            attrs: [],
+            clickable: true,
+            action: "row " + i,
+            bg: i % 2 ? "#0000ff" : "#ff0000",
+          },
+        ],
+      })),
+    });
+  const viewport = win.innerHeight;
+  await fit(12);
+  const canvas = bar.querySelector("canvas")!;
   const tallHeight = bar.getBoundingClientRect().height;
   const scrollRange = body.scrollHeight - body.clientHeight;
-  // Where the bar stands in the scrolling content, and how tall it is. A scroll
-  // moves the viewport over the bar and leaves its place in the content alone.
-  // offsetTop cannot show that, since layout does not move with a scroll.
-  const content = () =>
-    [bar.getBoundingClientRect().top + body.scrollTop, bar.getBoundingClientRect().height].join();
+  const content = () => bar.getBoundingClientRect().top + body.scrollTop;
   const before = content();
-  // A person reaches the last row with the wheel and presses it: the browser
-  // scrolls the body and hit-tests the press, as WebKit does in the panel.
-  await wheel({ x: innerWidth / 2, y: innerHeight / 2 }, 1000);
-  await until("the wheel to scroll the bar to its last row", () => body.scrollTop >= scrollRange);
+  await wheel({ x: win.innerWidth / 2, y: viewport / 2 }, 1000);
+  await until("last Motion row visible", () => body.scrollTop >= scrollRange);
   const after = content();
-  const last = tall.at(-1)!;
-  const lastRowVisible = last.getBoundingClientRect().bottom <= innerHeight;
-  let pressed: string | null = null;
-  document.addEventListener("pointerdown", (event) => (pressed = (event.target as Element).textContent), { once: true });
-  await click(centre(last));
-  const cellHeights = tall.every((row) => row.getBoundingClientRect().height === CELL);
-  // Two fitted rows in the same viewport: spare space lies above the bar, so
-  // its last row stays on the bottom edge.
+  const lastRowVisible = canvas.getBoundingClientRect().bottom <= viewport;
+  await click({ x: 10, y: viewport - 8 });
+  const ctx = canvas.getContext("2d")!;
+  const cellHeights = Array.from(
+    { length: 12 },
+    (_, i) =>
+      ctx.getImageData(1, i * cell + 1, 1, 1).data[i % 2 ? 2 : 0] === 255,
+  ).every(Boolean);
   body.scrollTop = 0;
-  const short = fit(bar, 2);
-  const shortBottom = short.at(-1)!.getBoundingClientRect().bottom;
+  await fit(2);
   return {
     viewport,
     tallHeight,
@@ -56,8 +64,7 @@ async function measure() {
     lastRowVisible,
     lastRowPressed: pressed,
     cellHeights,
-    shortBottom,
+    shortBottom: canvas.getBoundingClientRect().bottom,
   };
 }
-
 land(measure().then((result) => JSON.stringify(result)));

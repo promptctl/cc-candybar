@@ -1,9 +1,6 @@
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
 import { changesTo, serveViews } from "../../src/window-app/renderer-link.js";
-import { graphical } from "../../src/window-app/impact.js";
-import { viewportOf } from "../../src/window-app/geometry.js";
 import type { PanelRow } from "../../src/render/picture.js";
-import type { CanvasDocument } from "../../src/window-app/paint.js";
 import type {
   RendererBridge,
   RendererPage,
@@ -14,16 +11,7 @@ import type {
 } from "../../src/bar-window/page-engine.js";
 import { land, nextFrame, until } from "./runner";
 
-// The window page's engine, run as the panel runs it. The engine binds to a
-// renderer, the renderer attaches a child window, and the engine paints the bar
-// into that window. Four borders are faked, and only these: the bridge, the
-// native message transport, the child's named CSS canvases, which WebKit provides
-// and Chrome does not, and the display's ratio with the resolution query that
-// reports its change. The engine's own listeners, remeasure and handoff run as
-// shipped. Collect paint warnings at the renderer and local transport errors
-// at the console.
-// [LAW:locality-or-seam] The fake is exactly the engine's four borders.
-
+// Run the production link and child renderer with a controlled display ratio.
 const WIDTH = 320;
 // [LAW:one-source-of-truth] The terminal's cell sizes every row, so the bar's
 // own box is its rows at this height. Only its rows and its width move what
@@ -80,7 +68,7 @@ function viewOf(current: readonly PanelRow[]): PanelView {
     transitions: false,
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
-    target: () => undefined,
+    target: ({ at }) => current[at.row]?.runs[at.run]?.action,
   };
 }
 
@@ -177,19 +165,18 @@ async function measure(): Promise<string> {
   const child = need(frame.contentWindow, "child window");
   const doc = child.document;
 
-  // [LAW:single-enforcer] Every named canvas the engine asks the child for lands
-  // here, so each request is counted once and the palette's layers are named.
-  // The canvases are real, so the palette paints into them.
+  // Count actual accepted copies on the child, excluding offscreen texture work.
   const requests: string[] = [];
-  const named = new Map<string, HTMLCanvasElement>();
-  (doc as CanvasDocument).getCSSCanvasContext = (type, name, width, height) => {
-    requests.push(name);
-    const canvas = named.get(name) ?? doc.createElement("canvas");
-    named.set(name, canvas);
-    canvas.width = width;
-    canvas.height = height;
-    return canvas.getContext(type);
-  };
+  const prototype = (child as Window & typeof globalThis)
+    .CanvasRenderingContext2D.prototype;
+  const draw = prototype.drawImage;
+  prototype.drawImage = function (
+    this: CanvasRenderingContext2D,
+    ...args: Parameters<typeof draw>
+  ) {
+    if (this.canvas.hasAttribute("data-motion-view")) requests.push("motion");
+    draw.apply(this, args);
+  } as typeof draw;
 
   // [LAW:locality-or-seam] The display's ratio is the child's border: its device
   // pixel ratio, and the resolution query the engine arms for it. Headless Chrome
@@ -237,73 +224,41 @@ async function measure(): Promise<string> {
   );
   await until("the panel's stylesheet to load", () => sheet.sheet !== null);
   const bar = need(doc.querySelector("main"), "bar");
-  panel.update({
+  await panel.update({
     ...source,
     kind: "panelMetrics",
     metrics: { height: CELL, width: CELL_WIDTH },
   });
-  await until(
-    "the bar to take the cell's line height",
-    () => bar.style.lineHeight === `${CELL}px`,
-  );
-  // The panel is on screen. Its state change installs the palette, which asks for
-  // its two named layers. A late load of the sheet or of the fonts measures again and
-  // asks once more, so the page has settled when its requests hold still for two
-  // rendering updates.
-  panel.update({
+  await panel.update({
+    ...source,
+    kind: "panelState",
+    state: "covered",
+    reason: "waiting",
+  });
+  await panel.ready();
+  await panel.update({
     ...source,
     kind: "panelState",
     state: "ready",
     reason: "on screen",
   });
-  let held = -1;
-  let still = 0;
-  await until("the palette's two named layers to settle", () => {
-    if (
-      !requests.includes("candybar-ink") ||
-      !requests.includes("candybar-paper")
-    )
-      return false;
-    still = requests.length === held ? still + 1 : 0;
-    held = requests.length;
-    return still >= 2;
-  });
+  const canvas = need(bar.querySelector("canvas"), "Motion canvas");
   const initial = [...requests];
-
   const box = (): [number, number] => [bar.clientWidth, bar.clientHeight];
-  const rowRun = (row: number) =>
-    need(
-      doc.querySelector(`[data-row="${row}"] [data-run]`),
-      `run of row ${row}`,
-    );
-  const pointAt = (element: Element) => {
-    const { left, top, width, height } = element.getBoundingClientRect();
-    return {
-      clientX: left + width / 2,
-      clientY: top + height / 2,
-      bubbles: true,
-    };
-  };
-  const pointed = pointAt(rowRun(POINTER_ROW));
+  const pointed = { clientX: 5, clientY: 8, bubbles: true };
+  bar.dispatchEvent(
+    new PointerEvent("pointerdown", { ...pointed, ctrlKey: true }),
+  );
+  await until("the first ready press", () =>
+    told.some((e) => e.kind === "panelActivate" && e.target === "first"),
+  );
   bar.dispatchEvent(new PointerEvent("pointermove", pointed));
   const hovered = reports();
-
-  // [LAW:one-source-of-truth] A switch's copy is measured from the viewport and
-  // must stand where the bar shows, so both are read from the same origin here.
   const placed = (): Placement => {
-    const viewport = viewportOf(child);
-    const shown = graphical(bar, rows, viewport);
-    if ("unmeasured" in shown) throw Error(shown.unmeasured);
-    const stage = doc.createElement("div");
-    stage.className = "handoff";
-    stage.append(shown.element);
-    doc.body.append(stage);
-    const copy = shown.element.getBoundingClientRect();
-    stage.remove();
-    const real = bar.getBoundingClientRect();
+    const copy = canvas.getBoundingClientRect(),
+      real = bar.getBoundingClientRect();
     return { copy: [copy.left, copy.top], bar: [real.left, real.top] };
   };
-
   // A scroll of the body moves the viewport over the bar and nothing the bar paints.
   const body = doc.body;
   const requestsBeforeScroll = requests.length;
@@ -346,7 +301,9 @@ async function measure(): Promise<string> {
 
   // A change to the bar's rows asks for its canvases again.
   rows = rows.map((row, index) =>
-    index === CHANGED_ROW ? line(`row ${index} changed`) : row,
+    index === CHANGED_ROW
+      ? { runs: [{ ...line("changed").runs[0]!, bg: "#ff0000" }] }
+      : row,
   );
   const requestsBeforeContent = requests.length;
   changed(SESSION);
@@ -356,8 +313,8 @@ async function measure(): Promise<string> {
   );
   const content = {
     requests: [requestsBeforeContent, requests.length],
-    text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row")
-      .textContent,
+    red: canvas.getContext("2d")!.getImageData(1, CHANGED_ROW * CELL + 1, 1, 1)
+      .data[0],
   };
 
   // A bar shorter than the viewport is pushed to its bottom edge, off the origin.
@@ -384,7 +341,6 @@ async function measure(): Promise<string> {
   // [LAW:dataflow-not-control-flow] Each move runs the same steps; only the ratio it
   // moves to differs. The second move repaints only if the first re-armed the query.
   const inkSize = (): [number, number] => {
-    const canvas = need(named.get("candybar-ink"), "ink canvas");
     return [canvas.width, canvas.height];
   };
   const inkBefore = inkSize();
@@ -411,24 +367,10 @@ async function measure(): Promise<string> {
   // A cell change moves the rows under the pointer, which has not moved, so the control
   // now under it is reported again. The pointer first rests on a control the page shows
   // now, since the scroll and the resize moved the first point off every control.
-  const resting = Array.from(
-    doc.querySelectorAll<HTMLElement>("[data-run][data-action]"),
-  ).find((run) => {
-    const { left, top, width, height } = run.getBoundingClientRect();
-    return (
-      doc
-        .elementFromPoint(left + width / 2, top + height / 2)
-        ?.closest("[data-run]") === run
-    );
-  });
-  const rest = pointAt(need(resting, "a control the page shows"));
+  const rest = { ...pointed, clientY: TALL - 1.5 * CELL };
   bar.dispatchEvent(new PointerEvent("pointermove", rest));
   const hoverBefore = reports().at(-1) ?? null;
-  const underPointer = (): string | null =>
-    doc
-      .elementFromPoint(rest.clientX, rest.clientY)
-      ?.closest<HTMLElement>("[data-run]")?.dataset.action ?? null;
-  panel.update({
+  await panel.update({
     ...source,
     kind: "panelMetrics",
     metrics: { height: CELL * 2, width: CELL_WIDTH },
@@ -439,7 +381,7 @@ async function measure(): Promise<string> {
   );
   const hover = {
     before: hoverBefore,
-    under: underPointer(),
+    under: rows[1]!.runs[0]!.action ?? null,
     reported: reports().at(-1) ?? null,
   };
 
@@ -459,9 +401,10 @@ async function measure(): Promise<string> {
   const returned = {
     spare,
     hover: reports().at(-1) ?? null,
-    text: rowRun(0).textContent,
   };
 
+  panel.dispose();
+  if (doc.querySelector("canvas")) throw Error("Child retained its surface");
   return JSON.stringify({
     initial,
     warnings,

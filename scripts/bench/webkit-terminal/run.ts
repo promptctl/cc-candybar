@@ -302,7 +302,18 @@ async function probe(operation: string, marker: string) {
   const id = String(++probes);
   const reply = path.join(page, "reply.json");
   const ask = path.join(page, "probe.json");
-  fs.writeFileSync(`${ask}.tmp`, JSON.stringify({ id, operation, marker }));
+  fs.writeFileSync(
+    `${ask}.tmp`,
+    JSON.stringify({
+      id,
+      operation,
+      marker,
+      frame:
+        operation === "show"
+          ? { x: 40, y: 300, width: 640, height: 24 }
+          : undefined,
+    }),
+  );
   fs.renameSync(`${ask}.tmp`, ask);
   await until(() => fs.existsSync(reply), `probe ${operation} answered`);
   const answer = JSON.parse(fs.readFileSync(reply, "utf8")) as Record<
