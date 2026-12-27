@@ -1,3 +1,9 @@
+## [1.353.4](https://github.com/promptctl/cc-candybar/compare/v1.353.3...v1.353.4) (2026-12-27)
+
+### Bug Fixes
+
+* **webkit:** retain the drawn panel behind other apps ([#1320](https://github.com/promptctl/cc-candybar/issues/1320)) ([eabc54b](https://github.com/promptctl/cc-candybar/commit/eabc54b64735f78c4c074c1bda88eb259a3657da))
+
 ## [1.353.3](https://github.com/promptctl/cc-candybar/compare/v1.353.2...v1.353.3) (2026-12-27)
 
 ### Bug Fixes
