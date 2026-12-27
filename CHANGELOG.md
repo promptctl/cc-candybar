@@ -1,3 +1,9 @@
+## [1.352.1](https://github.com/promptctl/cc-candybar/compare/v1.352.0...v1.352.1) (2026-12-27)
+
+### Bug Fixes
+
+* **motion:** release grouped tips and decouple debris lifetime from transitions ([#1315](https://github.com/promptctl/cc-candybar/issues/1315)) ([f5afccb](https://github.com/promptctl/cc-candybar/commit/f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e))
+
 ## [1.352.0](https://github.com/promptctl/cc-candybar/compare/v1.351.0...v1.352.0) (2026-12-27)
 
 ### Features
