@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1308",
+      "ref": "refs/pull/1308/merge",
+      "sha": "83d4456d6a9e54d2f85c607ced6a582963a18971",
+      "timestamp": "2026-12-27T05:11:16.508Z",
+      "commits": [
+        {
+          "sha": "83d4456d6a9e54d2f85c607ced6a582963a18971",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:06:44Z",
+          "message": "Merge 912af7957bcafd8cea465d63f8ae82c4207d8765 into e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e\n"
+        },
+        {
+          "sha": "912af7957bcafd8cea465d63f8ae82c4207d8765",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:06:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n\n# Conflicts:\n#\tpackages/motion/src/contract.ts\n"
+        },
+        {
+          "sha": "44c02dca86df649360285e396b86c159d4f0c409",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:05:05-07:00",
+          "message": "Present fitted Candybar rows and their controls through Motion\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1307",
       "ref": "refs/pull/1307/merge",
       "sha": "ebef173e6c6f8fa383917193a76d566dfe2a7da7",
@@ -78,28 +107,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:58-07:00",
           "message": "feat(motion): launch streaming particles and exchange momentum through shared air (#1306)\n\nStream thermal and unheated particles, launch Rapier disks through prescribed wind and resolve two-way momentum transfer with shared air and moving rigid boundaries. Includes the package example and packaged browser checks."
-        }
-      ]
-    },
-    {
-      "version": "pr-1308",
-      "ref": "refs/pull/1308/merge",
-      "sha": "a666858030002ea6bbeeebcbf2633530f7e70817",
-      "timestamp": "2026-12-27T05:08:04.654Z",
-      "commits": [
-        {
-          "sha": "a666858030002ea6bbeeebcbf2633530f7e70817",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:05:25-07:00",
-          "message": "Merge 44c02dca86df649360285e396b86c159d4f0c409 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
-        },
-        {
-          "sha": "44c02dca86df649360285e396b86c159d4f0c409",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:05:05-07:00",
-          "message": "Present fitted Candybar rows and their controls through Motion\n"
         }
       ]
     },
