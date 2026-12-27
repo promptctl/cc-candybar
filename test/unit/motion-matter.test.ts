@@ -163,6 +163,20 @@ test.each([
     inertia: (0.5 * 80 * 20e-6 * (0.08 ** 2 + 0.02 ** 2)) / 18,
   },
   {
+    name: "nearly flat chip",
+    triangles: [[[0, 0], [48, 0], [24, 0.1]]] as Bounds["triangles"],
+    area: 2.4e-6,
+    com: [0.024, 0.0001 / 3],
+    inertia: (2.4e-6 * (0.048 ** 2 + 2 * (0.024 ** 2 + 0.0001 ** 2))) / 36,
+  },
+  {
+    name: "chip at the float32 normal threshold",
+    triangles: [[[4, 0], [44, 0], [24, 0.262804]]] as Bounds["triangles"],
+    area: 0.02 * 0.000262804,
+    com: [0.024, 0.000262804 / 3],
+    inertia: (0.02 * 0.000262804 * (0.04 ** 2 + 2 * (0.02 ** 2 + 0.000262804 ** 2))) / 36,
+  },
+  {
     name: "L-notch",
     triangles: [...rectangle(0, 0, 24, 18), ...rectangle(24, 9, 24, 9)],
     area: (24 * 18 + 24 * 9) * 1e-6,

@@ -60,6 +60,10 @@ declare const caller: Pick<
     sparks: import("../../packages/motion/src/index").Population;
   };
   badge(w: Setup<string>, key: string): Installation<string>;
+  switchDrawings(w: World<string>): {
+    retireWhenSeated(): void;
+    dispose(): void;
+  };
   ruptureSupport(w: Setup<string>): {
     strength: { set(n: number): void };
     toughness: { set(n: number): void };
@@ -182,7 +186,7 @@ function row(device: Device, root: HTMLElement) {
     jobs: Job[],
     separator?: typeof SEPARATOR_STYLES.powerline,
     positions?: string[],
-    selection = "release",
+    selection: string | null = "release",
     maxWidth = 60,
   ) {
     const fit = FlexStrip.fit(
@@ -2857,6 +2861,134 @@ async function fracturedRow(device: Device) {
   bar.remove();
 }
 
+async function handoff(device: Device) {
+  const root = host(),
+    mirror = host();
+  const { world, clock, draw } = row(device, root);
+  const camera = world.view(mirror);
+  const switches = caller.switchDrawings(world);
+  const actions: string[] = [];
+  const events: import("../../packages/motion/src/index").Milestone[] = [];
+  const stop = world.milestones.listen((e) => events.push(e));
+  const arrow = SEPARATOR_STYLES.powerline;
+  const from = [" Prepare ", " Build 42 ", " Deploy ", " Checks 7 "].map(
+    (name, i) => job("s" + i, name, actions),
+  );
+  const to = (current: string) => [
+    job("s0", current, actions),
+    job("package", " Package ", actions),
+    job("publish", " Publish now ", actions),
+  ];
+  const old = draw(from, arrow, undefined, "old", 24);
+  check(
+    old.lines.length === 2 && frame(world).pieces.length === 4,
+    "Missing instant two-row fit",
+  );
+  const held = await hold(clock, local(root, 21, 12));
+  draw(to(" New "), arrow, undefined, "new", 24);
+  const start = frame(world);
+  check(
+    new Set(start.fractures.map((f) => f.key)).size === 2,
+    "Both row heads must fracture",
+  );
+  check(
+    frame(camera).sample === start.sample && events.length === 1,
+    "Cameras repeated a departure",
+  );
+  await held.release();
+  const saved = world.checkpoint();
+  const draft = saved.fork();
+  const predicted = draft.advance(0.05);
+  draft.dispose();
+  saved.dispose();
+  let rejected = false;
+  try {
+    world.commit(
+      api.afterAssembly(api.shatter()),
+      api.strike("missing", point(0.5, 0.5), impulse(0, 0.01)),
+    );
+  } catch (error) {
+    rejected = error instanceof api.MotionError;
+  }
+  check(rejected, "Invalid queued exit transaction succeeded");
+  clock.turn(50);
+  check(
+    frame(world).fractures.length === predicted.fractures.length,
+    "A fork lost the two fronts",
+  );
+  draw(to(" Live "), arrow, undefined, "new", 21);
+  settle(clock, "two-row switch");
+  check(
+    frame(world).pieces.length === 3 &&
+      frame(world).pieces.every((p) => p.status === "fitted"),
+    "Refit did not seat all three controls",
+  );
+  check(!actions.length, "Old press activated a reused key");
+  await click(local(root, 24, 12));
+  check(actions.join() === " Live ", "Wrong current action after handoff");
+  check(
+    events.filter((e) => e.kind === "cold").length === 1,
+    "Departure did not cool exactly once",
+  );
+  draw(to(" Live "), arrow, undefined, null);
+  check(
+    frame(world).pieces.length > 0 &&
+      root.hasAttribute("data-motion-presented"),
+    "Null hid departing ink",
+  );
+  settle(clock, "outgoing-only frame");
+  check(
+    !frame(world).pieces.length && !root.hasAttribute("data-motion-presented"),
+    "Null exit failed to clear",
+  );
+  events.length = 0;
+  const badge = (reading: string) =>
+    draw([job("badge", reading, actions)], undefined, undefined, "notice");
+  badge("1,204");
+  switches.retireWhenSeated();
+  clock.turn(70);
+  badge("2,944");
+  check(!events.length, "Exit started before seating");
+  const changeInk = world.milestones.listen((e) => {
+    if (e.kind === "retirement") badge("3,379");
+  });
+  for (let i = 0; i < 10 && !events.length; i++) clock.turn(30);
+  changeInk();
+  check(events[0]?.kind === "retirement", "Seated badge never retired");
+  check(
+    events[1]?.kind === "lastBreak",
+    "Synchronous refit swallowed the break",
+  );
+  const ink = () => root.querySelector("canvas")!.toDataURL();
+  const frozen = ink();
+  badge("4,000");
+  check(ink() === frozen, "An edit changed departing ink");
+  await click(local(root, 20, 12));
+  check(actions.length === 1, "Departing badge took input");
+  settle(clock, "badge cooling");
+  check(
+    events.some(
+      (e) => e.kind === "cold" && e.departure === events[0]!.departure,
+    ),
+    "Missing badge completion",
+  );
+  draw(
+    [job("badge", "Issue 8", actions), job("review", "Review", actions)],
+    arrow,
+    undefined,
+    "pair",
+  );
+  settle(clock, "badge pair");
+  await click(local(root, 22, 12));
+  check(actions.at(-1) === "Issue 8", "The final badge missed its action");
+  stop();
+  switches.dispose();
+  camera.dispose();
+  world.dispose();
+  root.remove();
+  mirror.remove();
+}
+
 async function assembly(device: Device) {
   const root = host(600, 168);
   root.className = "release";
@@ -3099,6 +3231,7 @@ export function airborne(device: Device) {
 export async function layouts(device: Device) {
   airborne(device);
   await assembly(device);
+  await handoff(device);
   solidVane(device);
   await cutEdge(device);
   hiddenDeadline(device);

@@ -92,6 +92,7 @@ export class DissipationBudget {
 }
 
 interface BodyNode<K> {
+  departure?: symbol | undefined;
   readonly partId: number;
   readonly key: K;
   interval: Vec;
@@ -148,7 +149,8 @@ export type PortionThermalDescriptor<K> = {
 } & (
   | { readonly status: Piece<K>["status"] }
   | {
-      readonly status: "detached";
+      readonly status: "detached" | "retiring";
+      readonly departure?: symbol | undefined;
       readonly frozenSettings: ThermalSettings | undefined;
     }
 );
@@ -179,6 +181,18 @@ export class Thermal<K> {
   // by unique portion partId so 2D fragments sharing horizontal intervals and
   // coexisting detached/fitted generations of the same key never alias.
   private bodyByPart = new Map<number, BodyNode<K>>();
+  private readonly hotDepartures = new Set<symbol>();
+
+  // [LAW:one-source-of-truth] Rebuild membership during the thermal
+  // traversal that already sees each change, including ambient and reheating.
+  private track(node: BodyNode<K>) {
+    if (node.departure && node.kelvin > this.ambient)
+      this.hotDepartures.add(node.departure);
+  }
+
+  hot(departure: symbol) {
+    return this.hotDepartures.has(departure);
+  }
   private readonly batches = new Map<object, PopulationBatch>();
   private nextBatchOrdinal = 0;
 
@@ -508,6 +522,7 @@ export class Thermal<K> {
   ): boolean {
     let changed = false;
     const nextByPart = new Map<number, BodyNode<K>>();
+    this.hotDepartures.clear();
 
     for (const p of portions) {
       // [LAW:composability] Severed detached debris carries its own frozen
@@ -563,6 +578,8 @@ export class Thermal<K> {
           changed = true;
         }
       }
+      node.departure = "frozenSettings" in p ? p.departure : undefined;
+      this.track(node);
       nextByPart.set(p.partId, node);
     }
 
@@ -977,7 +994,8 @@ export class Thermal<K> {
 
   step(seconds: number) {
     if (!(seconds > 0)) return;
-    for (const node of this.bodyByPart.values())
+    this.hotDepartures.clear();
+    for (const node of this.bodyByPart.values()) {
       node.kelvin = this.cool(
         node.kelvin,
         node.capacity,
@@ -985,6 +1003,8 @@ export class Thermal<K> {
         node.settings,
         seconds,
       );
+      this.track(node);
+    }
     for (const { properties, thermal } of this.batches.values()) {
       if (thermal.kind !== "equipped") continue;
       const { kelvin, settings } = thermal;

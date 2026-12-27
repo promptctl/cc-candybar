@@ -249,6 +249,43 @@ export const gathering = z.strictObject({
 });
 export type GatherOptions = z.input<typeof gathering>;
 export type MaterialSupply = z.output<typeof gathering>["supply"];
+export const press = z.readonly(
+  z.strictObject({
+    front: z.optional(z.literal("left-to-right")),
+    speed: z._default(magnitude, 1),
+    /** Applied pressure in Pa. */
+    pressure: z._default(magnitude, 8000),
+  }),
+);
+export type ShatterOptions = z.input<typeof press>;
+export type Press = z.output<typeof press>;
+export const stock = z.strictObject({
+  supply: z.optional(z.literal("new")),
+  from: z._default(endpoint, "stock"),
+  offset: z._default(vector, [-0.025, 0.055]),
+});
+export type AssembleOptions = z.input<typeof stock>;
+export type Stock = Exclude<MaterialSupply, "recover">;
+export const trigger = z.enum(["firstOpening", "lastBreak", "cold"]);
+export type Trigger = z.output<typeof trigger>;
+
+// A rigid carrier stores compression during a press, without acquiring
+// a deformable lattice between loads.
+export const pressedSheet = {
+  depth: magnitude.brand<"Metres">().parse(0.008),
+  modulus: magnitude.brand<"Pascals">().parse(40000),
+  maxStrain: 0.2,
+  drag: solverNumber.brand<"PerSecond">().parse(0),
+} satisfies Elasticity;
+export const brittle = {
+  strength: 5000,
+  toughness: 0.1,
+} satisfies FractureSettings;
+export const backingSurface = {
+  fragmentContacts: "scene",
+  friction: solverNumber.brand<"Friction">().parse(0.3),
+  restitution: solverNumber.brand<"Restitution">().parse(0.1),
+} satisfies ContactSurface;
 export const defaultAmbientKelvin = 293.15;
 export const kelvin = positive.brand<"Kelvin">();
 
