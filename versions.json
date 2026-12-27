@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "6f6118a9bb66e0038482894592e07cb682aeb5f2",
+      "timestamp": "2026-12-27T06:28:31.713Z",
+      "commits": [
+        {
+          "sha": "6f6118a9bb66e0038482894592e07cb682aeb5f2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:26:02-07:00",
+          "message": "feat(motion): resolve live glyphs on moving and cut material (#1313)\n\n* feat(motion): resolve live glyphs on moving and cut material\n\nSample RichJS transitions on accepted world time, share impressions across pieces, and freeze separated material at its release. Keep unresolved readings out of pointer actions.\n\ncandybar-physical-motion-hmcb.bu5\n\n* docs(motion): use the packaged RichJS peer range for the rehearsal"
+        }
+      ]
+    },
+    {
       "version": "pr-1308",
       "ref": "refs/pull/1308/merge",
       "sha": "7ae3dfd8fd9ef4ab19de10ccaf3e6cf20b09b047",
@@ -151,21 +166,6 @@
       ]
     },
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8e243f5fcbffaa298f6ecff9bb7ee566c9520093",
-      "timestamp": "2026-12-27T06:21:01.251Z",
-      "commits": [
-        {
-          "sha": "8e243f5fcbffaa298f6ecff9bb7ee566c9520093",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:17:43-07:00",
-          "message": "feat(motion): restore a coupled splash across fresh runtimes (#1309)\n\n* feat(motion): restore a coupled splash across fresh runtimes\n\n* fix(motion): transfer the whole clock and couple finite-mass wall reactions"
-        }
-      ]
-    },
-    {
       "version": "pr-1311",
       "ref": "refs/pull/1311/merge",
       "sha": "d4734d8bdfe5685a3b0a442e018c0114a80019c1",
@@ -212,42 +212,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:39:05-07:00",
           "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1313",
-      "ref": "refs/pull/1313/merge",
-      "sha": "5b05c6f5ed23a4e09371707bb4d1732595b34b2c",
-      "timestamp": "2026-12-27T06:20:33.299Z",
-      "commits": [
-        {
-          "sha": "5b05c6f5ed23a4e09371707bb4d1732595b34b2c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:18:16Z",
-          "message": "Merge 5abbb37fb78d2f6ac10a348c8c348018b427f7a8 into 8e243f5fcbffaa298f6ecff9bb7ee566c9520093\n"
-        },
-        {
-          "sha": "5abbb37fb78d2f6ac10a348c8c348018b427f7a8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:18:13-07:00",
-          "message": "Merge branch 'main' into motion/rich-spacing-and-live-ink"
-        },
-        {
-          "sha": "69c8caf7f61ea40cd05132a94fdbcd9e065386f8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T23:07:47-07:00",
-          "message": "docs(motion): use the packaged RichJS peer range for the rehearsal\n"
-        },
-        {
-          "sha": "725ecc0c76a21a76f3eb8f23b012cc4ae9a05bc7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:58:40-07:00",
-          "message": "feat(motion): resolve live glyphs on moving and cut material\n\nSample RichJS transitions on accepted world time, share impressions across pieces, and freeze separated material at its release. Keep unresolved readings out of pointer actions.\n\ncandybar-physical-motion-hmcb.bu5\n"
         }
       ]
     },
