@@ -1124,7 +1124,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       instance: (pid) => claudeInstances.view(pid),
       keyboard: keyboardFocus.current(),
       sites: () => windowDemands.sites(),
-      follows: (session) => windowDemands.get(session)?.kind === "follow",
+      siteFor: (session) => {
+        const demand = windowDemands.get(session);
+        return demand?.kind === "follow" ? demand.site : undefined;
+      },
       clientPanes: (socket) => paneVisibility.clientPanes(socket),
       taken: (site) => statuslineTakes.taken(site),
       requested: (pid) => continuity.requested(pid),
