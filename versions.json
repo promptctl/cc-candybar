@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1322",
+      "ref": "refs/pull/1322/merge",
+      "sha": "16995dce8cbbf51f66a2f591f4da906f30c7f61a",
+      "timestamp": "2026-12-27T14:08:51.294Z",
+      "commits": [
+        {
+          "sha": "16995dce8cbbf51f66a2f591f4da906f30c7f61a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:06:14-07:00",
+          "message": "Merge 3794f59e339130f5908e2cea4eae5a71879d3a36 into 7e856824ddea969bab26365cb5e4dbb3ff35622d\n"
+        },
+        {
+          "sha": "3794f59e339130f5908e2cea4eae5a71879d3a36",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:05:51-07:00",
+          "message": "fix(webkit): bound Shatter fragments by fitted area and retire debris below the bar\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7e856824ddea969bab26365cb5e4dbb3ff35622d",
