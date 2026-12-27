@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1318",
-      "ref": "refs/pull/1318/merge",
-      "sha": "9239585045d7402250f627abf4a4b131be7571a5",
-      "timestamp": "2026-12-27T13:14:46.784Z",
-      "commits": [
-        {
-          "sha": "9239585045d7402250f627abf4a4b131be7571a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T13:12:23Z",
-          "message": "Merge 73982b2d7992bdd23e850fe6e6e0973e7c228adb into a750383b92b14c35baf198b6688586b1e86f65a0\n"
-        },
-        {
-          "sha": "73982b2d7992bdd23e850fe6e6e0973e7c228adb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:12:13-07:00",
-          "message": "test(browser): drive transition setup from the fixture and follow declared menu paths\n"
-        },
-        {
-          "sha": "56ee6a2e8a624871bbaef73f214c59f370e5c882",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:03:27-07:00",
-          "message": "test(menu): exercise disclosures and edits without freezing the shipped layout\n"
-        },
-        {
-          "sha": "e7b5183ccfeae4d03a5dbfd0d7397799f4308c7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:56:22-07:00",
-          "message": "test(site): check each renderer’s options in the live demo\n"
-        },
-        {
-          "sha": "b11d146f5aa30945e6e9dd2841f2ddf42d6b13d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:52:13-07:00",
-          "message": "fix(settings): show options for the selected renderer and use a portable About icon\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a750383b92b14c35baf198b6688586b1e86f65a0",
-      "timestamp": "2026-12-27T12:32:27.456Z",
+      "sha": "c5535dad633d723fd9f07a4284782d6521c9f7e2",
+      "timestamp": "2026-12-27T13:20:49.145Z",
       "commits": [
         {
-          "sha": "a750383b92b14c35baf198b6688586b1e86f65a0",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T12:28:52Z",
-          "message": "chore(release): set `package.json` to 1.353.1\n\n## [1.353.1](https://github.com/promptctl/cc-candybar/compare/v1.353.0...v1.353.1) (2026-12-27)\n\n### Bug Fixes\n\n* **daemon:** exit on install changes and start the recorded build on demand ([#1317](https://github.com/promptctl/cc-candybar/issues/1317)) ([7062e32](https://github.com/promptctl/cc-candybar/commit/7062e32ac11a4e9d5a280d0c5de027a6e6886a0b))\n"
+          "sha": "c5535dad633d723fd9f07a4284782d6521c9f7e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:18:23-07:00",
+          "message": "fix(settings): show options for the selected renderer and use a portable About icon (#1318)\n\n* fix(settings): show options for the selected renderer and use a portable About icon\n\n* test(site): check each renderer’s options in the live demo\n\n* test(menu): exercise disclosures and edits without freezing the shipped layout\n\n* test(browser): drive transition setup from the fixture and follow declared menu paths"
         }
       ]
     },

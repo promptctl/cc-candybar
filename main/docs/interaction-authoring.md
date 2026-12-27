@@ -992,7 +992,7 @@ An action reads the editable value throughout the spin. For example, when a shad
 
 To label a button with the passing shade and pin the landing, use `{{ action "pin" .shade.shown .shade.effective }}`. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so `{{ action "pin" .shade.shown }}` deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.
 
-Each renderer has its own **fade in/out** checkbox in **🎨 look**. Check **native statusline fade in/out** or set `globals.nativeTransitions` to `true` to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set `juicedTransitions`, `tmuxTransitions` or `webTransitions` in `globals`. Replace the old `globals.transitions` key with the settings you want for each renderer. The bar drops an old shared session pick.
+In **🎨 look**, choose a **📺 renderer** and open **⚙ options** for its speed and **fade in/out** checkbox. Check **native statusline fade in/out** or set `globals.nativeTransitions` to `true` to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set `juicedTransitions`, `tmuxTransitions` or `webTransitions` in `globals`. Replace the old `globals.transitions` key with the settings you want for each renderer. The bar drops an old shared session pick.
 
 Templates can read `.transitions.effective`, `.animationSpeed.effective` and `.engine.effective` for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use `.tmuxTransitions.effective` to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.
 
@@ -1740,12 +1740,11 @@ theme and style are picked in this session and not yet saved, and the
 theme's `⚙` is open:
 
 ```
-✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
+✖ ⓘ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ◀ 📺 renderer ▶ (?)
-  ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
-  ☐ native statusline fade in/out   ☑ juiced statusline fade in/out   ☑ tmux pane fade in/out   ☑ WebKit window fade in/out
+  ◀ 📺 renderer ▶ (?)   ⚙ options
+  ◀ startup ▶   ◀ switch ▶
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
 
@@ -1787,11 +1786,11 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   variation, shade, and `⤓ default for <theme>` while the look differs from
   the theme's default), the endcaps and the effect. On its
   second row, `📺 renderer` selects how the bar is drawn (`globals.renderer`: `native`,
-  `juiced`, `tmux` or `web`). Its third row sets each renderer's
+  `juiced`, `tmux` or `web`). Open `⚙ options` beside the picker to adjust only the selected renderer’s
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the
-  renderers that push their own frames at `5x`). The fourth row switches fades and reels on or off for each renderer. The bar animates at the speed of
+  renderers that push their own frames at `5x`). The checkbox beside the speed toggles fades and reels for that renderer. The bar animates at the speed of
   the renderer drawing it. A slot-machine deal runs in real seconds. A renderer not drawing the bar keeps its speed for
   when it does. A renderer chosen whose lane is not drawing the session (a
   tmux pane outside tmux, or one still starting) leaves the bar to the native

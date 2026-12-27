@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=a750383b92b1">
+  <link rel="stylesheet" href="../style.css?v=c5535dad633d">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -968,7 +968,7 @@ truncates rather than staying reachable past a new edit).</p>
 <h3 id="animate-a-settings-change"><a href="#animate-a-settings-change">Animate a settings change</a></h3><p>Add <code>animate: &#39;reel&#39;</code> to an action to show each changed setting spinning through its own options and braking onto the value the click chose. The concert action above animates the bar’s shade and the clock’s two endcaps. The <strong>?</strong> in the bundled theme swatch row uses the same reel for a single theme pick. The reel supports settings whose controls list individual choices, including booleans and named options such as themes and endcaps. The host starts the spin when it receives the click, so a button that has been on screen for a while still plays its spin.</p>
 <p>An action reads the editable value throughout the spin. For example, when a shade click has chosen <code>muted</code>, <code>.shade.effective</code> already reads <code>muted</code>. A label can display the passing shade with <code>.shade.shown</code>. For a placement, <code>.settings.leftEndcap</code> reads the editable end and <code>.shownSettings.leftEndcap</code> reads the end drawn in this frame. At rest the two reads agree.</p>
 <p>To label a button with the passing shade and pin the landing, use <code>{{ action &quot;pin&quot; .shade.shown .shade.effective }}</code>. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so <code>{{ action &quot;pin&quot; .shade.shown }}</code> deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.</p>
-<p>Each renderer has its own <strong>fade in/out</strong> checkbox in <strong>🎨 look</strong>. Check <strong>native statusline fade in/out</strong> or set <code>globals.nativeTransitions</code> to <code>true</code> to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set <code>juicedTransitions</code>, <code>tmuxTransitions</code> or <code>webTransitions</code> in <code>globals</code>. Replace the old <code>globals.transitions</code> key with the settings you want for each renderer. The bar drops an old shared session pick.</p>
+<p>In <strong>🎨 look</strong>, choose a <strong>📺 renderer</strong> and open <strong>⚙ options</strong> for its speed and <strong>fade in/out</strong> checkbox. Check <strong>native statusline fade in/out</strong> or set <code>globals.nativeTransitions</code> to <code>true</code> to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set <code>juicedTransitions</code>, <code>tmuxTransitions</code> or <code>webTransitions</code> in <code>globals</code>. Replace the old <code>globals.transitions</code> key with the settings you want for each renderer. The bar drops an old shared session pick.</p>
 <p>Templates can read <code>.transitions.effective</code>, <code>.animationSpeed.effective</code> and <code>.engine.effective</code> for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use <code>.tmuxTransitions.effective</code> to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.</p>
 <p>An ordinary setting change follows the speed of the renderer drawing the bar, such as <code>globals.nativeSpeed</code> on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.</p>
 <h3 id="choose-an-entrance-and-a-switch"><a href="#choose-an-entrance-and-a-switch">Choose an entrance and a switch</a></h3><p>Open <strong>🍫 → 🎨 look</strong>. Open <strong>startup</strong> or <strong>switch</strong>, choose a treatment, then use <strong>▶ Preview</strong> or one of the two direction buttons. Preview closes the menu and plays once on your bar. Use <strong>💾 save</strong> to keep the choices. <strong>↶</strong> undoes a change and <strong>↺</strong> resets one setting.</p>
@@ -1660,12 +1660,11 @@ theme and style are picked in this session and not yet saved, and the
 theme&#39;s <code>⚙</code> is open:</p>
 <figure class="sample ">
     <figcaption><button type="button" hidden data-copy>Copy</button></figcaption>
-    <pre><code>✖ ◁ ▾ 🎨 look •   📚 saves &amp; presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
+    <pre><code>✖ ⓘ ◁ ▾ 🎨 look •   📚 saves &amp; presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ◀ 📺 renderer ▶ (?)
-  ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
-  ☐ native statusline fade in/out   ☑ juiced statusline fade in/out   ☑ tmux pane fade in/out   ☑ WebKit window fade in/out
+  ◀ 📺 renderer ▶ (?)   ⚙ options
+  ◀ startup ▶   ◀ switch ▶
 polled   host   directory   gitaculous    ← the bar, less the door</code></pre></figure>
 <p>Every row an open disclosure drops leads with a <code>✕</code> that closes <strong>that</strong>
 disclosure, in the same state colour its trigger wears while open: the
@@ -1705,11 +1704,11 @@ setting holds a draft or your config file holds a value for it.</li>
 variation, shade, and <code>⤓ default for &lt;theme&gt;</code> while the look differs from
 the theme&#39;s default), the endcaps and the effect. On its
 second row, <code>📺 renderer</code> selects how the bar is drawn (<code>globals.renderer</code>: <code>native</code>,
-<code>juiced</code>, <code>tmux</code> or <code>web</code>). Its third row sets each renderer&#39;s
+<code>juiced</code>, <code>tmux</code> or <code>web</code>). Open <code>⚙ options</code> beside the picker to adjust only the selected renderer’s
 animation speed (<code>globals.nativeSpeed</code>, <code>juicedSpeed</code>, <code>tmuxSpeed</code>,
 <code>webSpeed</code>: <code>1x</code>, <code>5x</code>, <code>10x</code> or <code>20x</code>; the bundled default draws the
 native statusline at <code>1x</code>, which its slow polling draws smoothly, and the
-renderers that push their own frames at <code>5x</code>). The fourth row switches fades and reels on or off for each renderer. The bar animates at the speed of
+renderers that push their own frames at <code>5x</code>). The checkbox beside the speed toggles fades and reels for that renderer. The bar animates at the speed of
 the renderer drawing it. A slot-machine deal runs in real seconds. A renderer not drawing the bar keeps its speed for
 when it does. A renderer chosen whose lane is not drawing the session (a
 tmux pane outside tmux, or one still starting) leaves the bar to the native
