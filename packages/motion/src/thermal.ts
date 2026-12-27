@@ -92,7 +92,7 @@ export class DissipationBudget {
 }
 
 interface BodyNode<K> {
-  departure?:symbol | undefined;
+  departure?: symbol | undefined;
   readonly partId: number;
   readonly key: K;
   interval: Vec;
@@ -150,7 +150,7 @@ export type PortionThermalDescriptor<K> = {
   | { readonly status: Piece<K>["status"] }
   | {
       readonly status: "detached" | "retiring";
-      readonly departure?:symbol|undefined;
+      readonly departure?: symbol | undefined;
       readonly frozenSettings: ThermalSettings | undefined;
     }
 );
@@ -185,11 +185,12 @@ export class Thermal<K> {
 
   // [LAW:one-source-of-truth] Rebuild membership during the thermal
   // traversal that already sees each change, including ambient and reheating.
-  private track(node:BodyNode<K>) {
-    if(node.departure && node.kelvin>this.ambient) this.hotDepartures.add(node.departure);
+  private track(node: BodyNode<K>) {
+    if (node.departure && node.kelvin > this.ambient)
+      this.hotDepartures.add(node.departure);
   }
 
-  hot(departure:symbol) {
+  hot(departure: symbol) {
     return this.hotDepartures.has(departure);
   }
   private readonly batches = new Map<object, PopulationBatch>();
@@ -577,7 +578,7 @@ export class Thermal<K> {
           changed = true;
         }
       }
-      node.departure="frozenSettings" in p ? p.departure : undefined;
+      node.departure = "frozenSettings" in p ? p.departure : undefined;
       this.track(node);
       nextByPart.set(p.partId, node);
     }

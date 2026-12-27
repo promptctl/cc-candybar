@@ -54,7 +54,10 @@ export interface DepositCommand {
   readonly options: DepositConfig;
 }
 
-interface QueuedExit {readonly kind:"afterAssembly";readonly press:Press}
+interface QueuedExit {
+  readonly kind: "afterAssembly";
+  readonly press: Press;
+}
 
 export type PhysicalAction<K> =
   | QueuedExit
@@ -75,8 +78,8 @@ export interface Operation<K> {
     | DepositCommand;
 }
 /** Retire this selection as soon as its requested material is seated. */
-export function afterAssembly(exit:Shatter):Operation<never> {
-  return {[operation]:{kind:"afterAssembly",press:pressOf(exit)}};
+export function afterAssembly(exit: Shatter): Operation<never> {
+  return { [operation]: { kind: "afterAssembly", press: pressOf(exit) } };
 }
 
 export function replace<K>(

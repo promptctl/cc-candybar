@@ -1,4 +1,5 @@
 import type { AirSample } from "./air.js";
+import type { Trigger } from "./values.js";
 export type Vec = readonly [number, number];
 export type Stop = () => void;
 
@@ -295,14 +296,14 @@ export interface GasExchange {
 }
 
 export interface Milestone {
-  readonly departure:symbol;
-  readonly kind: "retirement" | import("./values.js").Trigger;
+  readonly departure: symbol;
+  readonly kind: "retirement" | Trigger;
   /** Accepted physical date in seconds. */
-  readonly time:number;
+  readonly time: number;
 }
 
 export interface Observation<K> {
-  readonly milestones:readonly Milestone[];
+  readonly milestones: readonly Milestone[];
   readonly air?: AirSample | undefined;
   readonly particles: readonly ParticleBatch[];
   readonly gas: GasExchange;

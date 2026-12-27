@@ -40,14 +40,20 @@ const frequency = 40; // rad/s
 
 // [LAW:one-source-of-truth] Clearance and attachment both address the
 // physical cut in sheet coordinates, even when its centre of mass is offset.
-export function receivingFace(solver:World,cut:Cut,sheet:Bounds) {
-  const [a,b]=cut.interval;
-  const [w,h]=sheet.sizePx;
-  const face=footprint(cut,sheet);
-  return solver.createCollider(face.setTranslation(
-    (sheet.originPx[0]+(a+b)*w/2)/pixelsPerMetre+face.translation.x,
-    (sheet.originPx[1]+h/2)/pixelsPerMetre+face.translation.y,
-  ).setSensor(true).setCollisionGroups(0));
+export function receivingFace(solver: World, cut: Cut, sheet: Bounds) {
+  const [a, b] = cut.interval;
+  const [w, h] = sheet.sizePx;
+  const face = footprint(cut, sheet);
+  return solver.createCollider(
+    face
+      .setTranslation(
+        (sheet.originPx[0] + ((a + b) * w) / 2) / pixelsPerMetre +
+          face.translation.x,
+        (sheet.originPx[1] + h / 2) / pixelsPerMetre + face.translation.y,
+      )
+      .setSensor(true)
+      .setCollisionGroups(0),
+  );
 }
 
 export function attract(
@@ -98,7 +104,7 @@ export function attract(
 
   // The adhesive face lies behind the flight plane. It can receive
   // material anywhere on its actual cut without obstructing the path.
-  const backing = receivingFace(solver,cut,sheet);
+  const backing = receivingFace(solver, cut, sheet);
   return { kind: "approach", springs, backing: backing.handle, centre: [x, y] };
 }
 

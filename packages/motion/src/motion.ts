@@ -1,5 +1,5 @@
 import { emission } from "./edit.js";
-import {events} from "./events.js";
+import { events } from "./events.js";
 import { bind, type Fit } from "./admission.js";
 import {
   MotionError,

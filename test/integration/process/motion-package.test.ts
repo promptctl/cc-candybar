@@ -85,6 +85,7 @@ function installConsumer(site: string) {
     ["air", "Launch particles in a current"],
     ["rupture", "Break an overloaded support"],
     ["assembly", "Gather material on a live control"],
+    ["handoff", "Switch drawings at a fracture milestone"],
   ] as const) {
     const source = example
       .split("## " + heading + "\n")[1]!
@@ -198,6 +199,7 @@ function installConsumer(site: string) {
     export { nozzle } from "./air";
     export { ruptureSupport } from "./rupture";
     export { badge } from "./assembly";
+    export { switchDrawings } from "./handoff";
     export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";

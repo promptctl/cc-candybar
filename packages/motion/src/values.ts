@@ -249,12 +249,14 @@ export const gathering = z.strictObject({
 });
 export type GatherOptions = z.input<typeof gathering>;
 export type MaterialSupply = z.output<typeof gathering>["supply"];
-export const press = z.readonly(z.strictObject({
-  front: z.optional(z.literal("left-to-right")),
-  speed: z._default(magnitude, 1),
-  /** Applied pressure in Pa. */
-  pressure: z._default(magnitude, 8000),
-}));
+export const press = z.readonly(
+  z.strictObject({
+    front: z.optional(z.literal("left-to-right")),
+    speed: z._default(magnitude, 1),
+    /** Applied pressure in Pa. */
+    pressure: z._default(magnitude, 8000),
+  }),
+);
 export type ShatterOptions = z.input<typeof press>;
 export type Press = z.output<typeof press>;
 export const stock = z.strictObject({
@@ -275,7 +277,10 @@ export const pressedSheet = {
   maxStrain: 0.2,
   drag: solverNumber.brand<"PerSecond">().parse(0),
 } satisfies Elasticity;
-export const brittle = {strength: 5000, toughness: 0.1} satisfies FractureSettings;
+export const brittle = {
+  strength: 5000,
+  toughness: 0.1,
+} satisfies FractureSettings;
 export const backingSurface = {
   fragmentContacts: "scene",
   friction: solverNumber.brand<"Friction">().parse(0.3),

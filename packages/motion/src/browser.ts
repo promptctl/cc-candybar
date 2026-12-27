@@ -1,4 +1,5 @@
-import type { Camera, MotionError, Stop, View } from "./contract.js";
+import type { Camera, Milestone, MotionError, Stop, View } from "./contract.js";
+import type { Stream } from "./events.js";
 import type { Editor } from "./edit.js";
 import type { Setup, Population } from "./rules.js";
 import type {
@@ -32,7 +33,7 @@ export type Report = {
 
 export interface World<K> extends Setup<K>, View<K>, Editor<K> {
   /** Solved occurrences published once after all cameras have sampled. */
-  readonly milestones: import("./events.js").Stream<import("./contract.js").Milestone>;
+  readonly milestones: Stream<Milestone>;
   /** Another camera over the same physical history, attached at the top left. */
   view(root: HTMLElement, scale?: number): Camera<K>;
   /** Local point in [0,1)² of the fitted control, impulse in N s. */

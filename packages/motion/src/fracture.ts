@@ -930,34 +930,53 @@ function rupturePattern(
   return { coreRadius, parentPerimeter, initial, cells };
 }
 
-function crackSpeed(peakStress:number, arealDensity:number,{modulus,depth:h}:Elasticity) {
+function crackSpeed(
+  peakStress: number,
+  arealDensity: number,
+  { modulus, depth: h }: Elasticity,
+) {
   const waveSpeed = Math.sqrt((modulus * h) / Math.max(1e-6, arealDensity));
   const rawCrackSpeed =
     0.38 * Math.sqrt((peakStress * h) / Math.max(1e-6, arealDensity));
-  return Math.max(0.45,Math.min(Math.max(1.1, 0.48 * waveSpeed), rawCrackSpeed));
+  return Math.max(
+    0.45,
+    Math.min(Math.max(1.1, 0.48 * waveSpeed), rawCrackSpeed),
+  );
 }
 
 // Opposing jaws load a brittle cut through its thickness. Their impulses
 // cancel. Integrating the linear stress-strain law gives the available
 // compression work. The ordinary split still has to pay for every crack.
-export function compress<R extends SpawnedRigidHandle & {cut:Cut;measured:Bounds}>(
-  key:string,rigid:R, pressure:number, elastic:Elasticity, fracture:FractureSettings,
+export function compress<
+  R extends SpawnedRigidHandle & { cut: Cut; measured: Bounds },
+>(
+  key: string,
+  rigid: R,
+  pressure: number,
+  elastic: Elasticity,
+  fracture: FractureSettings,
 ) {
-  if(pressure<fracture.strength) return;
-  const {cut,measured,mass,area}=rigid;
-  const [w,h]=measured.sizePx;
-  const uv:Vec=[rigid.pivotPx[0]/w,rigid.pivotPx[1]/h];
-  const pattern=new FractureGeometry(cut,measured).at(key,uv);
-  if(!pattern) return;
-  const work=pressure**2*area*elastic.depth/(2*elastic.modulus);
+  if (pressure < fracture.strength) return;
+  const { cut, measured, mass, area } = rigid;
+  const [w, h] = measured.sizePx;
+  const uv: Vec = [rigid.pivotPx[0] / w, rigid.pivotPx[1] / h];
+  const pattern = new FractureGeometry(cut, measured).at(key, uv);
+  if (!pattern) return;
+  const work = (pressure ** 2 * area * elastic.depth) / (2 * elastic.modulus);
   return {
-    carrier:{
-      kind:"remnant",
-      epicentrePx:rigid.pivotPx,
-      remnant:{state:"propagating",rigid, perimeter:pattern.parentPerimeter, cells:pattern.cells, storedElastic:work},
+    carrier: {
+      kind: "remnant",
+      epicentrePx: rigid.pivotPx,
+      remnant: {
+        state: "propagating",
+        rigid,
+        perimeter: pattern.parentPerimeter,
+        cells: pattern.cells,
+        storedElastic: work,
+      },
     } satisfies SplitCarrier<R>,
-    coreRadius:pattern.coreRadius,
-    frontSpeed:crackSpeed(pressure,mass/area,elastic),
+    coreRadius: pattern.coreRadius,
+    frontSpeed: crackSpeed(pressure, mass / area, elastic),
     work,
   };
 }
@@ -1075,7 +1094,7 @@ export function evaluateInitiation(
   const pattern = part.fractureGeometry.at(key, bestUv);
   if (!pattern) return undefined;
 
-  const frontSpeed = crackSpeed(peakStress,arealDensity,elasticLaw);
+  const frontSpeed = crackSpeed(peakStress, arealDensity, elasticLaw);
 
   return {
     kind: "elastic",

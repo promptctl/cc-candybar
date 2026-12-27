@@ -156,7 +156,7 @@ class Layer<K> {
   }
 
   update(
-    { sheet, fragments, elevation,legible=true }: Image<K>,
+    { sheet, fragments, elevation, legible = true }: Image<K>,
     inView: readonly number[],
     depth: number,
   ) {
