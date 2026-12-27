@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1309",
+      "ref": "refs/pull/1309/merge",
+      "sha": "9800ab59ba0b45611555e5c6b51337dfcb35b161",
+      "timestamp": "2026-12-27T05:51:26.296Z",
+      "commits": [
+        {
+          "sha": "9800ab59ba0b45611555e5c6b51337dfcb35b161",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:46:57-07:00",
+          "message": "Merge a849aea430c5446037e05e8435fa31329a8d1688 into e585dc02518b23287c4158fba9597533a70e142c\n"
+        },
+        {
+          "sha": "a849aea430c5446037e05e8435fa31329a8d1688",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:46:28-07:00",
+          "message": "fix(motion): transfer the whole clock and couple finite-mass wall reactions\n"
+        },
+        {
+          "sha": "1cf707f280974b276e6ad133d63807779c1c64ad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:11-07:00",
+          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1310",
       "ref": "refs/pull/1310/merge",
       "sha": "f9affc787fda20e9f1441bd9ef0bfb119ac42c60",
@@ -64,28 +93,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:39:05-07:00",
           "message": "feat(site): tune and save seeded Shatter transitions\n\nAlternate the fitted WebKit and Juiced bars using Candybar's segment timings. Keep the playhead through edits and let each label scramble at full rate until its own pieces land. Separate stagger, speed and easing controls and store the seed with each named or exported preset.\n\nExercise both loop boundaries and preset restoration against WebGL frames, including frame pacing and graphics recovery.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1309",
-      "ref": "refs/pull/1309/merge",
-      "sha": "8a0e256ee248c29a6c9c6426fd5354614fb6c00c",
-      "timestamp": "2026-12-27T05:40:38.894Z",
-      "commits": [
-        {
-          "sha": "8a0e256ee248c29a6c9c6426fd5354614fb6c00c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:36:12Z",
-          "message": "Merge 61376aa551579084661281ce56a843ffa9254981 into c8f4a102800b87031ea3f205d52bb5a48ba8364f\n"
-        },
-        {
-          "sha": "61376aa551579084661281ce56a843ffa9254981",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:33:11-07:00",
-          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
         }
       ]
     },
