@@ -250,6 +250,8 @@ function installConsumer(site: string) {
 }
 
 describeChrome("Packed motion library", () => {
+  // The timeout covers packing, a fresh install, strict tsc and two cold
+  // Chrome sessions. CI renders both sessions with software WebGL.
   test("a fitted button carries a live wide glyph, momentum and its current action", async () => {
     const site = testDir("ccb-motion-caller-");
     const example = installConsumer(site);
@@ -285,5 +287,5 @@ describeChrome("Packed motion library", () => {
       webgl: true,
     });
     expect(rehearsal).toBe("independent histories");
-  }, 60_000); // Includes packing, a fresh install, strict tsc and a cold Chrome start.
+  }, 120_000);
 });
