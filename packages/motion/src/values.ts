@@ -1,3 +1,4 @@
+import { Oklch } from "@promptctl/rich-js";
 import * as z from "zod/mini";
 import { MotionError, type Reading, type Vec } from "./contract.js";
 
@@ -260,6 +261,14 @@ export type PopulationOptions = z.input<typeof populationSchema>;
 const nonnegativeFinite = finite.check(
   z.gte(0, "Expected a nonnegative value"),
 );
+
+export const elevationSetting = setting(nonnegativeFinite.brand<"Metres">());
+export const lampSchema = z.strictObject({
+  height: setting(magnitude.brand<"Metres">()),
+  candela: setting(nonnegativeFinite.brand<"Candela">()),
+  color: z._default(z.instanceof(Oklch), new Oklch(1, 0, 0)),
+});
+export type LampOptions = z.input<typeof lampSchema>;
 
 export const thermalSchema = z.strictObject({
   specificHeat: positive.brand<"JoulesPerKgKelvin">(),

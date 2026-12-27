@@ -58,6 +58,7 @@ import { driveStep, redistribute } from "./matter.js";
 import {
   RuleConflict,
   elasticDrive,
+  sameLighting,
   sameMaterial,
   sameSurface,
   type Anchor,
@@ -1005,6 +1006,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private omitted = 0;
 
   private claims: Claims<K> = {
+    lamps: new Map(),
+    elevations: new Map(),
     offsets: new Map(),
     drives: new Map(),
     solids: new Map(),
@@ -1294,13 +1297,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     let driveChanged = false;
     // [LAW:no-ambient-temporal-coupling] Changing observations needs a frame
     // even at rest, without splitting a physics tick or waking a body.
-    let touchesChanged = this.claims.observeTouches !== next.observeTouches;
+    let redraw =
+      this.claims.observeTouches !== next.observeTouches ||
+      !sameLighting(this.claims, next);
     for (const [key, entry] of this.liveEntriesAt(cutoff)) {
       const diff = this.diffEntry(key, entry, next);
       if (!diff) continue;
       hasEntryChanges = true;
       if (diff.driveToApply) driveChanged = true;
-      if (diff.surfaceChange && next.observeTouches) touchesChanged = true;
+      if (diff.surfaceChange && next.observeTouches) redraw = true;
     }
 
     const jointsChanged = this.joints.wouldChange(
@@ -1315,7 +1320,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // fit). Without a physics edit or release, preflight is already final.
     if (!physical && !released) {
       this.claims = next;
-      return touchesChanged;
+      return redraw;
     }
     if (!released) this.change(now);
 
@@ -1381,7 +1386,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return (
       released ||
       driveChanged ||
-      touchesChanged ||
+      redraw ||
       thermalChanged ||
       replaced.length > 0 ||
       progressed ||
@@ -2646,12 +2651,21 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K, S>> = [];
     const members: Array<MemberState<K>> = [];
+    const samplePortion = (
+      portion: Portion,
+      key: K,
+      status: Piece<K>["status"],
+    ) => {
+      const fragment = portion.sample(key, status);
+      const radiation = this.thermal.radiation(fragment.partId);
+      return radiation ? { ...fragment, radiation } : fragment;
+    };
 
     // Detached loose debris paints beneath current controls, just as retiring
     // material does, grouped into one draw layer per unique (key, sheet).
     const shardSamples = new Map<symbol, MaterialSample<K, S>>();
     for (const shard of this.detachedShards) {
-      const frag = shard.piece.sample(shard.key, "detached");
+      const frag = samplePortion(shard.piece, shard.key, "detached");
       pieces.push(frag.pose);
       if (shard.exposure.state !== "visible") continue;
       const layerId = this.shardLayerId(shard.key, shard.exposure.sheet);
@@ -2659,6 +2673,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (!group) {
         group = {
           id: layerId,
+          elevation: this.claims.elevations.get(shard.key) ?? 0,
           key: shard.key,
           sheet: shard.exposure.sheet,
           fragments: [],
@@ -2677,7 +2692,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       }
       if (status !== "retiring") members.push({ key, status });
       const fragments = matterPortions(entry.matter).map((p) =>
-        p.sample(key, status),
+        samplePortion(p, key, status),
       );
       for (const fragment of fragments) {
         pieces.push(fragment.pose);
@@ -2699,6 +2714,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (coverage === "fitted" && fragments.length > 0)
         materials.push({
           key,
+          elevation: this.claims.elevations.get(key) ?? 0,
+          lamps: status === "fitted" ? this.claims.lamps.get(key) : undefined,
           sheet: entry.sheet,
           fragments,
         });

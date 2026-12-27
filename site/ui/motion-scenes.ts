@@ -15,6 +15,7 @@ import {
   hold,
   impulse,
   kick,
+  lamp,
   material,
   pivot,
   point,
@@ -1714,15 +1715,18 @@ function createFractureScene(): SceneRuntime {
   const heatModes = [
     { value: "off", label: "Fracture only" },
     { value: "cooling", label: "Individual cooling" },
+    { value: "hot", label: "White-hot strike" },
   ] as const;
   let heatMode: (typeof heatModes)[number]["value"] = "cooling";
   const state = observable({
     strengthKpa: 28,
     toughness: 0.45,
     strikeImpulseMNs: 46,
+    candela: 0,
   });
   const strengthReading = observe(() => state.strengthKpa * 1000);
   const toughnessReading = observe(() => state.toughness);
+  const lampPower = observe(() => state.candela);
 
   const knobs: readonly SceneKnob[] = [
     {
@@ -1768,6 +1772,20 @@ function createFractureScene(): SceneRuntime {
         }),
     },
     {
+      kind: "slider",
+      id: "fracture-lamp",
+      label: "Anvil lamp",
+      min: 0,
+      max: 0.12,
+      step: 0.005,
+      read: () => state.candela,
+      format: (v) => `${v.toFixed(3)} cd`,
+      write: (v) =>
+        runInAction(() => {
+          state.candela = v;
+        }),
+    },
+    {
       kind: "choice",
       id: "fracture-contacts",
       label: "Fragment collisions",
@@ -1802,8 +1820,12 @@ function createFractureScene(): SceneRuntime {
     title: "Progressive Fracture",
     eyebrow: "P09 · Outward Rupture",
     summary:
-      "Strike a span or shatter both at once. Fragments always hit the anvil and intact spans. Turn on collisions between fragments to see them pile up, then compare frame times. Changing either mode restarts both scenes.",
+      "Choose White-hot strike and shatter the row. Watch the light move across the anvil as the chips cool. Turn up the anvil lamp and raise the floor to carry its light with it.",
     notes: [
+      {
+        title: "Light and heat",
+        body: "White-hot strike heats each target to 2,700 K just before impact. The chips keep that heat plus their share of fracture work. The lamp changes the lighting independently. Changing the heat or collision mode resets both scenes.",
+      },
       {
         title: "Strength & Griffith Work",
         body: "Below strength or fracture toughness, supports flex elastically with zero mass loss. Past threshold, a cohesive crack front sweeps outward from the strike site.",
@@ -1815,7 +1837,10 @@ function createFractureScene(): SceneRuntime {
     ],
     knobs,
     subscribeKnobs: (listener) =>
-      subscribeReadings([strengthReading, toughnessReading], listener),
+      subscribeReadings(
+        [strengthReading, toughnessReading, lampPower],
+        listener,
+      ),
     mountRevision: () => `fracture:${heatMode}:${fragmentContacts}`,
     mountBench: bindBench<Key>((onError) => ({
       keys,
@@ -1862,6 +1887,7 @@ function createFractureScene(): SceneRuntime {
           }),
           weld(end("spanB", 0.98), end("pinR")),
           hold("anvil", { speed: 1.8 }),
+          lamp(end("anvil", 0.22), { height: 0.14, candela: lampPower }),
           solid("anvil", surface),
           material("anvil", { density: 4, cuts: [] }),
         );
@@ -1959,7 +1985,7 @@ function createFractureScene(): SceneRuntime {
         }
 
         function launch(
-          targets: Span[],
+          targets: [Span, ...Span[]],
           message: string,
           first: Operation<Key>,
           ...rest: Operation<Key>[]
@@ -1971,7 +1997,16 @@ function createFractureScene(): SceneRuntime {
           const stop = world.beforeFrame(() => {
             forget();
             try {
-              world.commit(first, ...rest);
+              if (heatMode === "hot") {
+                const preheat = (key: Span) =>
+                  heat(key, { kelvin: 2700, from: "torch" });
+                world.commit(
+                  preheat(targets[0]),
+                  ...targets.slice(1).map(preheat),
+                  first,
+                  ...rest,
+                );
+              } else world.commit(first, ...rest);
               note = message;
               notify();
             } catch (error) {

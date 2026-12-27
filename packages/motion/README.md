@@ -384,6 +384,36 @@ export function pulse(world: World<"heater" | "plate">, sparks: Population) {
 
 Read `frame.thermal.bodies` and `samples(frame, sparks)` on completed observations. Impacts, elastic particle drag, damped joints and `transfer` mixing can still heat the affected material through mechanical energy loss. Cooling continues after rigid bodies sleep and stops scheduling frames at equilibrium. `frame.thermal.transfers` records discrete energy changes by target and source. For net energy added since the last frame, sum those signed joules and add `environmentJoules - emittedJoules`.
 
+## Light neighboring controls
+
+Mount a lamp on a moving control. A vane 60 mm above the other controls casts a shadow across them. With the lamp 120 mm above the receivers, sliding the vane 10 mm moves its shadow 20 mm. Set `vaneHeight.set(0)` to lower it out of the beam, or change `power` to dim the lamp.
+
+```ts
+import { Oklch } from "@promptctl/rich-js";
+import { elevation, hold, lamp, point, signal, thermal, type Setup } from "@promptctl/motion";
+
+export function lightRow(w: Setup<"carrier" | "vane" | "plate" | "chip">) {
+  const power = signal(0.24);
+  const vaneHeight = signal(0.06);
+  w.use(
+    hold("carrier"), hold("vane"), elevation("vane", vaneHeight),
+    lamp({ key: "carrier", at: point(0.5, 0.5) }, {
+      height: 0.12, candela: power, color: new Oklch(0.94, 0.04, 85),
+    }),
+    thermal("chip", { specificHeat: 220, emissivity: 0.8, kelvin: 2700 }),
+  );
+  return { power, vaneHeight };
+}
+```
+
+The white default spotlight points straight down. Its height is measured in metres above the anchor's sheet. Height and intensity accept numbers or live readings. Each lamp follows its material point through motion and bending. It shines while the point belongs to fitted material. Multiple lamps can share a support. `elevation` raises a keyed layer toward the camera for lighting, overlap and picking. It leaves planar contacts unchanged.
+
+All opaque sheets receive light. The original sRGB ink supplies the ambient appearance and the diffuse reflectance. Direct light adds in linear RGB. Black ink absorbs it. Each raised face can interrupt the light from one source while another still reaches the same point.
+
+Heat from a pulse, contact or fracture lights nearby material as well as the hot piece itself. Visible emission rises from deep red above 700 K through amber to white near 2,700 K. Intensity follows emissivity and the fourth power of temperature. Each portion casts light from its centre with power proportional to area. The point sits one equivalent disk radius above the sheet and fades out at ten radii. This display uses the existing thermal state without changing energy or motion.
+
+In the Motion playground, choose **Progressive Fracture**, **White-hot strike**, then **Shatter row**. Raise the floor while the chips fall, or adjust **Anvil lamp** to compare the light carried by the floor.
+
 ## Break an overloaded support
 
 Add `fracture: { strength, toughness }` alongside `elastic` on `material` so local stress and available internal work decide whether a loaded support flexes intact or ruptures outward from an impact into irregular hot fragments.
