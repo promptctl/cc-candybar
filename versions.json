@@ -4,58 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b5b1fe3b3b375c608360bbd91d753c0a7d1da75e",
-      "timestamp": "2026-12-27T04:17:52.502Z",
+      "sha": "4d369c6a6cb7eff784a2715d5411366fe68c083a",
+      "timestamp": "2026-12-27T04:25:35.792Z",
       "commits": [
         {
-          "sha": "b5b1fe3b3b375c608360bbd91d753c0a7d1da75e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T04:14:14Z",
-          "message": "chore(release): set `package.json` to 1.348.1\n\n## [1.348.1](https://github.com/promptctl/cc-candybar/compare/v1.348.0...v1.348.1) (2026-12-27)\n\n### Bug Fixes\n\n* **motion:** preserve Rapier joints through fracture and restore ([#1302](https://github.com/promptctl/cc-candybar/issues/1302)) ([28a9d78](https://github.com/promptctl/cc-candybar/commit/28a9d78f0f891bc8d6315b2cd0c254bc05cc6989))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1301",
-      "ref": "refs/pull/1301/merge",
-      "sha": "969978c006f475633c82aeaccddd297020701445",
-      "timestamp": "2026-12-27T04:17:43.124Z",
-      "commits": [
-        {
-          "sha": "969978c006f475633c82aeaccddd297020701445",
+          "sha": "4d369c6a6cb7eff784a2715d5411366fe68c083a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T04:15:23Z",
-          "message": "Merge adcedc5355799e552e245ab28dcaf04b40935314 into b5b1fe3b3b375c608360bbd91d753c0a7d1da75e\n"
-        },
-        {
-          "sha": "adcedc5355799e552e245ab28dcaf04b40935314",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:15:20-07:00",
-          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.8ui"
-        },
-        {
-          "sha": "c98a97c8806f263a4764df2726e63c683f2443d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:09:06-07:00",
-          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.8ui"
-        },
-        {
-          "sha": "ef821066f321c80e408a4b30399c5f9646449d79",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:00:31-07:00",
-          "message": "fix(window): require a full marked span and re-place height changes\n"
-        },
-        {
-          "sha": "34221850ed8cb78b07a0116d936b6ea882d16ad2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T20:56:52-07:00",
-          "message": "fix(window): follow the live footer below echoed statusline rows\n"
+          "timestamp": "2026-12-26T21:22:58-07:00",
+          "message": "fix(window): follow the live footer below echoed statusline rows (#1301)\n\n* fix(window): follow the live footer below echoed statusline rows\n\n* fix(window): require a full marked span and re-place height changes"
         }
       ]
     },
