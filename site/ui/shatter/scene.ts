@@ -257,7 +257,7 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     let count = 0;
     for (const layer of world.layers) {
       if (!drawings.has(layer)) drawings.set(layer, drawing(layer));
-      count += drawings.get(layer)!.update(world.time, layer.retired?.impression.reading ?? reading);
+      count += drawings.get(layer)!.update(world.time, reading);
     }
     renderer.setRenderTarget(emission);
     renderer.clear();

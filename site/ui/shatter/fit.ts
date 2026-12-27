@@ -1,13 +1,12 @@
-import { ColorDepth, EASES, FlexStrip, RichText, SEPARATOR_STYLES, scramble, type GlyphCell,
-  type StripPart } from "@promptctl/rich-js";
+import { ColorDepth, FlexStrip, RichText, SEPARATOR_STYLES, type StripPart } from "@promptctl/rich-js";
 import { partKey, type Part } from "../../../src/render/part";
 import { pictureOf, inPixels, type Rect } from "../../../src/render/picture";
 import { placementsOf, type Section } from "../../../src/render/sections";
 import { textOn } from "../../../src/themes/decor";
 import { cut } from "./matter";
-import { referenceSeed } from "./sequence";
+import { referenceSeed, type InkFrame } from "./sequence";
 import { paletteForThemeName } from "../../../src/themes/palette-resolvers";
-import { draws, seedFraction } from "../../../src/utils/seed";
+import { seedByCodePoint, seedIndex } from "../../../src/utils/seed";
 
 export const rowHeight = 30;
 export const budget = 4096;
@@ -89,7 +88,8 @@ export function labels(healthy: boolean, tokens: number, compact: boolean, cell:
 // Its silhouette belongs to the left and its complement to the right.
 // Each row interval is used for mass, visibility AND vacant-space queries.
 export function artwork(healthy: boolean, tokens: number, compact: boolean, cell: number, tip: number[], seed = referenceSeed) {
-  const sections = labels(healthy, tokens, compact, cell);
+  const picture = service(healthy, tokens, cell, compact);
+  const sections = [...placementsOf(picture).values()];
   const bounds: Rect[] = [], bodies: Rect[] = [];
   const sites = sections.map((section) => {
     const box = section.boxes[0]!;
@@ -104,26 +104,27 @@ export function artwork(healthy: boolean, tokens: number, compact: boolean, cell
   });
   const meter = sections.findIndex(({ key }) => key === "tokens");
   if (meter < 0) throw Error("The fitted service row has no token meter");
-  return { sections, sites, bounds, meter, button: bodies[meter]!,
+  return { picture, sections, sites, bounds, meter, button: bodies[meter]!,
     width: Math.max(...bounds.map((b) => b.w)),
     extent: Math.max(...bounds.flatMap((b) => [Math.abs(b.x), b.x + b.w])) * 2,
     height: rowHeight * sections.length,
   };
 }
 
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+<=>?@";
+
 export function letters(section: Section, seed: number) {
-  const glyphs = section.glyphs.filter((g) => g.part?.kind === "body");
-  const noise = draws(seed);
-  const cells: GlyphCell[] = glyphs.map(({ text, row, from }, index) => ({
-    glyph: text, row, col: from, index, seed: noise(row + ":" + from),
-    anchor: undefined, boxFrame: undefined,
-  }));
-  // [LAW:one-source-of-truth] The layer owns elapsed seconds. Sample the
-  // RichJS curve on its unit interval, including custom entrance durations.
-  const effect = scramble({ seconds: 1, ease: EASES.linear }, seedFraction(seed))
-    .effect({ cells, asciiOnly: false });
-  return { glyphs, at(progress: number) {
-    const paint = effect.at(progress);
-    return cells.map((cell) => paint(cell));
+  // [LAW:decomposition] RichJS ties flicker to its transition clock.
+  // Sample by draw number instead, keeping the fitted width of wide glyphs.
+  let length = 0;
+  const glyphs = section.glyphs.filter((g) => g.part?.kind === "body").map((g) => {
+    const keys = Array.from({ length: g.to - g.from }, (_, i) => seedByCodePoint(seed, g.row + ":" + (g.from + i)));
+    return { ...g, keys, order: g.ink ? ++length : 0 };
+  });
+  return { glyphs, at(frame?: InkFrame) {
+    if (!frame) return glyphs.map((g) => g.text);
+    const settled = Math.floor(length * frame.resolved);
+    return glyphs.map(({ order, text, keys }) => order <= settled ? text :
+      keys.map((key) => alphabet[seedIndex(key + frame.draw, alphabet.length)]).join(""));
   } };
 }

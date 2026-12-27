@@ -74,7 +74,12 @@ export interface Chip {
   ax: number; ay: number;
 }
 
-interface Blast { readonly speed: number; readonly energy: number }
+export interface Timing {
+  readonly speed: number;
+  // Seconds from this operation's start, in the item's own fitted order.
+  readonly delay?: (index: number) => number;
+}
+interface Blast extends Timing { readonly energy: number }
 interface Press { at: number; blast: Blast; impulse: number; arm: number }
 
 export interface Support {
@@ -91,7 +96,7 @@ export interface Support {
   y: number; vy: number;
   rupture?: { time: number; workPerChip: number; frontSpeed: number };
   opening?: number;
-  start?: number;
+  arrival?: { readonly start: number; seatedAt?: number };
 }
 
 export function mount(site: Site, seed: number, present: boolean, pickupSpeed: number): Support {
@@ -146,12 +151,15 @@ export function firstAlongRail<T>(items: readonly T[], siteOf: (item: T) => Site
 // [LAW:domain-language] On removal a waiting chip has never entered the
 // world. An incoming one loses only its attachment. Neither is a new spark.
 export function remove(supports: Support[], now: number, blast: Blast) {
-  for (const s of supports) {
+  const { delay } = blast;
+  for (const [index, s] of supports.entries()) {
     for (const p of s.chips) {
       if (p.state === "waiting") p.state = "gone";
       if (p.state === "arriving") p.state = "debris";
     }
+    if (delay && holds(s)) s.press = { at: now + delay(index), blast, impulse: 0, arm: 0 };
   }
+  if (delay) return;
   // [LAW:domain-language] Each break trips the next press on its rail.
   // A lighter neighbor cannot overtake a resisting one. The host can
   // deliver the same controls in any key order.
@@ -243,7 +251,7 @@ function material(s: Support, time: number) {
   const c = Math.cos(s.angle), sin = Math.sin(s.angle);
   for (const [i, p] of s.chips.entries()) {
     const { piece } = p;
-    if (p.state === "waiting" && s.start !== undefined && time - s.start >= p.delay) supply(s, p, i);
+    if (p.state === "waiting" && s.arrival && time - s.arrival.start >= p.delay) supply(s, p, i);
     if (p.state !== "bonded") continue;
     const dx = piece.cx - s.site.center.x, dy = piece.cy - s.site.center.y;
     const x = c * dx - sin * dy, y = sin * dx + c * dy;
@@ -372,6 +380,7 @@ export function advance(groups: readonly Support[][], time: number, gravity: num
         if (p.state === "debris" || p.state === "arriving") impulse += fly(p, s, gravity);
       }
       if (impulse) s.vy += impulse / attached(s).mass;
+      if (s.arrival && s.arrival.seatedAt === undefined && seated(s)) s.arrival.seatedAt = time;
     }
   }
 }
