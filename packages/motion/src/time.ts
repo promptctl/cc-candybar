@@ -17,7 +17,8 @@ export class PhysicalTime {
     private readonly originMs = 0,
   ) {}
 
-  private position(nowMs: number) {
+  // Save this unrounded value across runtimes. Structured cloning drops class methods.
+  position(nowMs: number) {
     return this.originMs + (nowMs - this.hostMs);
   }
 

@@ -4,11 +4,13 @@ import {
   Grips,
   type Grip,
   type GripHost,
+  type SavedGrip,
 } from "../../../../packages/motion/src/grip";
 import { constraint } from "../../../../packages/motion/src/joints";
 import type { Vec } from "../../../../packages/motion/src/contract";
 
-export const dt = 1 / 120,
+export const hz = 120,
+  dt = 1 / hz,
   width = 1.8,
   height = 1,
   wall = 0.1,
@@ -24,9 +26,9 @@ export const halfStage = 2.15,
 export type Load = "water" | "dense" | "ballast";
 export type Payload = "tag" | "drop" | "miss";
 export interface Setup {
-  load: Load;
-  payload: Payload;
-  density: number;
+  readonly load: Load;
+  readonly payload: Payload;
+  readonly density: number;
 }
 export const initial: Setup = { load: "water", payload: "tag", density: 1750 };
 
@@ -47,9 +49,15 @@ function water(world: R.World, load: Exclude<Load, "ballast">) {
   return { pipeline, id, radius };
 }
 
+// At 10× count the impact can drive a sample through the base in one
+// interval. Integrate the wall and liquid together at the finer resolution.
+function steps(load: Load) {
+  return load === "dense" ? 3 : 1;
+}
+
 export function tank(setup: Setup) {
   const world = new R.World({ x: 0, y: -9.81 });
-  world.timestep = dt;
+  world.timestep = dt / steps(setup.load);
   const origin = world.createRigidBody(R.RigidBodyDesc.fixed());
   const liquid =
     setup.load === "ballast" ? undefined : water(world, setup.load);
@@ -122,33 +130,53 @@ export function tank(setup: Setup) {
         true,
       )
     : undefined;
-  return new Tank(world, origin, vessel, body, joint, liquid);
+  return new Tank(setup, world, origin, vessel, body, joint, liquid);
 }
 
-type Drive =
-  | { kind: "hand"; grip: Grip; position: Vec; target: Vec }
-  | {
-      kind: "shake" | "turn";
-      start: number;
-      center: Vec;
-      pulls: Grip[];
-    };
+type Drive<P> =
+  | { kind: "hand"; grip: P; position: Vec; target: Vec }
+  | { kind: "shake" | "turn"; start: number; center: Vec; pulls: [P, P] };
+
+function mapDrive<A, B>(
+  drive: Drive<A> | undefined,
+  map: (pull: A) => B,
+): Drive<B> | undefined {
+  if (!drive) return;
+  if (drive.kind === "hand") return { ...drive, grip: map(drive.grip) };
+  return { ...drive, pulls: [map(drive.pulls[0]), map(drive.pulls[1])] };
+}
+type Pull = Omit<SavedGrip, "id">;
+export interface TankState {
+  setup: Setup;
+  rigid: Uint8Array;
+  liquid?: { bytes: Uint8Array; id: R.FluidHandle; radius: number };
+  origin: number;
+  vessel: number;
+  body: number;
+  joint?: number;
+  drive?: Drive<Pull>;
+  tick: number;
+  quiet: number;
+  reference?: Float32Array;
+}
 export class Tank {
   readonly grips: Grips;
   private host: GripHost;
-  private drive?: Drive;
+  private drive?: Drive<Grip>;
   tick = 0;
   private quiet = 0;
   private reference?: Float32Array;
   constructor(
+    readonly setup: Setup,
     readonly world: R.World,
     readonly origin: R.RigidBody,
     readonly vessel: R.RigidBody,
     readonly body: R.RigidBody,
     public joint: R.ImpulseJoint | undefined,
     readonly liquid: ReturnType<typeof water> | undefined,
+    saved?: TankState,
   ) {
-    this.grips = new Grips(world, origin);
+    this.setup = { ...setup };
     this.host = {
       partId: vessel.handle,
       dynamic: true,
@@ -156,6 +184,78 @@ export class Tank {
       frame: (local) => ({ body: vessel, local }),
       wake: () => vessel.wakeUp(),
     };
+    const grips: SavedGrip[] = [];
+    const ids = mapDrive(structuredClone(saved?.drive), (pull) => {
+      const id = Symbol("grip");
+      grips.push({ ...pull, id });
+      return id;
+    });
+    this.grips = new Grips(world, origin, undefined, {
+      grips,
+      resolveHost: (partId) =>
+        partId === vessel.handle ? this.host : undefined,
+    });
+    this.drive = mapDrive(ids, (id) => this.grips.get(id, () => this.wake())!);
+    if (saved) {
+      this.tick = saved.tick;
+      this.quiet = saved.quiet;
+      this.reference = saved.reference?.slice();
+    }
+  }
+  capture(): TankState {
+    const pulls = this.grips.capture();
+    const liquid = this.liquid;
+    return {
+      setup: { ...this.setup },
+      rigid: this.world.takeSnapshot(),
+      liquid: liquid && {
+        bytes: liquid.pipeline.takeSnapshot(),
+        id: liquid.id,
+        radius: liquid.radius,
+      },
+      origin: this.origin.handle,
+      vessel: this.vessel.handle,
+      body: this.body.handle,
+      joint: this.joint?.handle,
+      drive: structuredClone(
+        mapDrive(this.drive, (grip) => {
+          const { partId, uv, handle } = pulls!.find((p) => p.id === grip.id)!;
+          return { partId, uv, handle };
+        }),
+      ),
+      tick: this.tick,
+      quiet: this.quiet,
+      reference: this.reference?.slice(),
+    };
+  }
+  static open(saved: TankState): Tank {
+    const world = R.World.restoreSnapshot(saved.rigid);
+    let liquid: Tank["liquid"];
+    try {
+      const fluid = saved.liquid;
+      if (fluid)
+        liquid = {
+          id: fluid.id,
+          radius: fluid.radius,
+          pipeline: R.FluidsPipeline.restoreSnapshot(world, fluid.bytes),
+        };
+      return new Tank(
+        saved.setup,
+        world,
+        world.getRigidBody(saved.origin),
+        world.getRigidBody(saved.vessel),
+        world.getRigidBody(saved.body),
+        saved.joint === undefined
+          ? undefined
+          : world.getImpulseJoint(saved.joint),
+        liquid,
+        saved,
+      );
+    } catch (error) {
+      liquid?.pipeline.free();
+      world.free();
+      throw error;
+    }
   }
   get idle() {
     return this.quiet >= 3;
@@ -242,6 +342,9 @@ export class Tank {
       center: [p.x, p.y],
       pulls: [this.pull([-0.7, 0.5]), this.pull([0.7, 0.5])],
     };
+    // Attach both springs at the command boundary. A save before the
+    // first integration now has the same joint identities as a later save.
+    this.steer();
   }
   private steer() {
     const drive = this.drive;
@@ -279,11 +382,16 @@ export class Tank {
   positions() {
     return this.liquid?.pipeline.positions(this.liquid.id);
   }
-  step() {
+  step(observe?: (pipeline: R.FluidsPipeline) => void) {
     if (this.idle) return;
     this.steer();
-    this.liquid?.pipeline.step();
-    this.world.step();
+    for (let i = 0; i < steps(this.setup.load); i++) {
+      if (this.liquid) {
+        this.liquid.pipeline.step();
+        observe?.(this.liquid.pipeline);
+      }
+      this.world.step();
+    }
     this.tick++;
     this.rest();
   }
