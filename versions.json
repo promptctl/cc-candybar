@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "4d369c6a6cb7eff784a2715d5411366fe68c083a",
-      "timestamp": "2026-12-27T04:25:35.792Z",
+      "sha": "b37eb4f8f194cc62f6467821872d584e9b0d22e4",
+      "timestamp": "2026-12-27T04:36:09.103Z",
       "commits": [
         {
-          "sha": "4d369c6a6cb7eff784a2715d5411366fe68c083a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:22:58-07:00",
-          "message": "fix(window): follow the live footer below echoed statusline rows (#1301)\n\n* fix(window): follow the live footer below echoed statusline rows\n\n* fix(window): require a full marked span and re-place height changes"
+          "sha": "b37eb4f8f194cc62f6467821872d584e9b0d22e4",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T04:32:39Z",
+          "message": "chore(release): set `package.json` to 1.348.2\n\n## [1.348.2](https://github.com/promptctl/cc-candybar/compare/v1.348.1...v1.348.2) (2026-12-27)\n\n### Bug Fixes\n\n* **window:** follow the live footer below echoed statusline rows ([#1301](https://github.com/promptctl/cc-candybar/issues/1301)) ([4d369c6](https://github.com/promptctl/cc-candybar/commit/4d369c6a6cb7eff784a2715d5411366fe68c083a))\n"
         }
       ]
     },
