@@ -4,15 +4,22 @@
     {
       "version": "pr-1323",
       "ref": "refs/pull/1323/merge",
-      "sha": "eea260b9b1e312f50b7bc43bb94ed4f00ca5c0b5",
-      "timestamp": "2026-12-27T22:52:25.229Z",
+      "sha": "8e8d257822757180d75268ac6b53d4eaa18071dc",
+      "timestamp": "2026-12-27T22:55:33.660Z",
       "commits": [
         {
-          "sha": "eea260b9b1e312f50b7bc43bb94ed4f00ca5c0b5",
+          "sha": "8e8d257822757180d75268ac6b53d4eaa18071dc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:49:35Z",
-          "message": "Merge a46b4f9f6e0e5a1d0b16a39062d2cac7b0728adf into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+          "timestamp": "2026-12-27T15:52:23-07:00",
+          "message": "Merge 3fab8f2fb8163aa0183553af247feff0e8ed88cf into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+        },
+        {
+          "sha": "3fab8f2fb8163aa0183553af247feff0e8ed88cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:52:13-07:00",
+          "message": "fix(motion): keep overhanging glyphs in their own ink\n\nA Prism triangle extends into the preceding color interval. Keep that stroke with its glyph and retain visual clipping for disjoint bidirectional ranges.\n"
         },
         {
           "sha": "a46b4f9f6e0e5a1d0b16a39062d2cac7b0728adf",
