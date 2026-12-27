@@ -180,6 +180,10 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(stream.lifetime.aborted,false);
       assert.equal(stream.transitions,true);
       assert.ok(stream.lines.length>narrow.display.lines.length,"the menu wraps");
+      await activate("⚙ options");
+      const options=text(await until("transitions"));
+      assert.match(options,/☑ juiced statusline .*transitions/);
+      assert.doesNotMatch(options,/WebKit window/);
       await activate("✖");
       const write=term.write.bind(term);
       let flush;
@@ -426,10 +430,11 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("look");
     // Deal shares its gate with fades. The default window must spin on
     // first use without requiring a visitor to discover that dependency.
-    const look=text(await until("transitions"));
-    assert.match(look,/☑ WebKit window transitions/);
-    assert.match(look,/☑ juiced statusline transitions/);
-    assert.doesNotMatch(look,/(native statusline|tmux pane) (speed|transitions)/);
+    assert.doesNotMatch(text(await until("⚙ options")),/transitions/);
+    await activate("⚙ options");
+    const options=text(await until("transitions"));
+    assert.match(options,/☑ WebKit window transitions/);
+    assert.doesNotMatch(options,/(native statusline|tmux pane|juiced statusline) (speed|transitions)/);
     await activate("renderer");
     const picker=await until("WebKit window");
     assert.match(text(picker),/local display/);
