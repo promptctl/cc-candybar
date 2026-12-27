@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1307",
+      "ref": "refs/pull/1307/merge",
+      "sha": "ebef173e6c6f8fa383917193a76d566dfe2a7da7",
+      "timestamp": "2026-12-27T05:10:49.871Z",
+      "commits": [
+        {
+          "sha": "ebef173e6c6f8fa383917193a76d566dfe2a7da7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:07:58-07:00",
+          "message": "Merge 50f30d3ba8bb0a77e5c750ba20de1e0f764f89e3 into e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e\n"
+        },
+        {
+          "sha": "50f30d3ba8bb0a77e5c750ba20de1e0f764f89e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:07:48-07:00",
+          "message": "Merge main to keep particle batches and lighting in the same camera sample\n"
+        },
+        {
+          "sha": "ae83e21ff63d34574a0e4dd1bf4fe4df57db50ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:54:13-07:00",
+          "message": "feat(motion): light neighboring controls from lamps and hot fracture debris\n\nMount Three spotlights on fitted material and light nearby ink with a tiled index of radiating portions. Keep physical elevation separate from draw order, use the same faces for shadows and picking, and carry accepted temperatures through retirement, refits and graphics recovery.\n\nExercise P08 heat and P09 fracture in the playground and check displayed pixels in a packaged consumer. P14b will connect P13 emissions.\n\nTicket candybar-physical-motion-hmcb.otz\n"
+        },
+        {
+          "sha": "f81779aa75e9040d7ba3e82ba6eadce2eb13b511",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:54:07-07:00",
+          "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1305",
       "ref": "refs/pull/1305/merge",
       "sha": "aff6e7e0521b0ea1edfcf89ee769de8c129bbdc5",
@@ -114,35 +150,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:48:45-07:00",
           "message": "feat(motion): gather loose or supplied material at live fitted seats\n\nGive each cut a damped approach and a Rapier lock after contact and local clearance. Carry the original chip, heat and pending work through world edits and gate the current action on seated coverage.\n\ncandybar-physical-motion-hmcb.7fa\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1307",
-      "ref": "refs/pull/1307/merge",
-      "sha": "266ed967e08a33445827e64ae0a3754228a9cf20",
-      "timestamp": "2026-12-27T05:04:16.577Z",
-      "commits": [
-        {
-          "sha": "266ed967e08a33445827e64ae0a3754228a9cf20",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:00:46-07:00",
-          "message": "Merge ae83e21ff63d34574a0e4dd1bf4fe4df57db50ae into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
-        },
-        {
-          "sha": "ae83e21ff63d34574a0e4dd1bf4fe4df57db50ae",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:54:13-07:00",
-          "message": "feat(motion): light neighboring controls from lamps and hot fracture debris\n\nMount Three spotlights on fitted material and light nearby ink with a tiled index of radiating portions. Keep physical elevation separate from draw order, use the same faces for shadows and picking, and carry accepted temperatures through retirement, refits and graphics recovery.\n\nExercise P08 heat and P09 fracture in the playground and check displayed pixels in a packaged consumer. P14b will connect P13 emissions.\n\nTicket candybar-physical-motion-hmcb.otz\n"
-        },
-        {
-          "sha": "f81779aa75e9040d7ba3e82ba6eadce2eb13b511",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:54:07-07:00",
-          "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
         }
       ]
     },
