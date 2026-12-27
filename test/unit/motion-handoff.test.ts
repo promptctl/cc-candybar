@@ -1,5 +1,6 @@
 import {
   MotionError,
+  signal,
   type Observation,
 } from "../../packages/motion/src/contract";
 import { type Bounds } from "../../packages/motion/src/geometry";
@@ -473,6 +474,112 @@ it.each(["rigid", "elastic"])(
     expect(done.pieces).toEqual([]);
     expect(done.exchanges).toHaveLength(1);
     expect(done.exchanges[0]?.outgoing?.mass).toBeCloseTo(before.mass, 8);
+    expect(w.solver.active).toBe(false);
+  },
+);
+
+it("keeps the mass of a fracturing bar through an instant selection change", () => {
+  const w = rig<string>();
+  w.rules.use(free("bar"), material("bar", arresting));
+  w.fit({ bar: box(10, 20, 140, 24) });
+  w.solver.kick(0, "bar", point(0.5, 0.5), impulse(0, 0.045));
+  const before = w.sample(0);
+  expect(before.pieces.some((p) => p.status === "fitted")).toBe(true);
+  w.solver.fit(0, { kind: "retired" });
+  const after = w.sample(0);
+  expect(after.pieces.every((p) => p.status === "detached")).toBe(true);
+  expect(after.pieces.reduce((s, p) => s + p.mass, 0)).toBeCloseTo(
+    before.fractures[0]!.before.mass,
+    9,
+  );
+  expect(after.milestones).toEqual([]);
+});
+
+it("collects chips created below the outlet before admitting the next support at the same instant", () => {
+  const w = rig<string>();
+  w.rules.use(shatter({ speed: 0.0001 }), debris({ bottom: 0 }));
+  w.fit({ a: rows.a, b: rows.b });
+  w.solver.fit(0, { kind: "retired" });
+  const out = w.sample(0);
+  expect(out.fractures.map((f) => f.key)).toEqual(["a", "b"]);
+  expect(out.pieces).toEqual([]);
+  expect(out.milestones.map((m) => m.kind)).toEqual([
+    "retirement",
+    "lastBreak",
+    "cold",
+  ]);
+  expect(w.solver.active).toBe(false);
+});
+
+it("exports a falling group with its stored energy even while a slow crack is advancing", () => {
+  const w = rig<string>();
+  const bottom = signal(2);
+  w.rules.use(shatter({ speed: 0.0001 }), debris({ bottom }));
+  w.fit({ a: rows.a });
+  w.solver.fit(0, { kind: "retired" });
+  const start = w.sample(0);
+  const { mass, energy, elasticEnergy } = start.fractures[0]!.after;
+  expect(elasticEnergy).toBeGreaterThan(0);
+  expect(w.solver.active).toBe(true);
+  bottom.set(0);
+  const out = w.sample(0);
+  expect(out.pieces).toHaveLength(0);
+  expect(out.exchanges.reduce((n, e) => n + e.outgoing!.mass, 0)).toBeCloseTo(
+    mass,
+    9,
+  );
+  expect(out.exchanges.reduce((n, e) => n + e.outgoing!.energy, 0)).toBeCloseTo(
+    energy + elasticEnergy,
+    8,
+  );
+  expect(out.milestones.map((e) => e.kind)).toEqual(["cold"]);
+  expect(w.solver.active).toBe(false);
+});
+
+it("still presses the surviving cut when its neighbor falls away before the strike", () => {
+  const w = rig<string>();
+  w.rules.use(
+    shatter({ speed: 0.08 }),
+    free("b"),
+    material("b", { density: 1, cuts: [0.5] }),
+  );
+  w.fit({ a: rows.a, b: box(1000, 20, 92, 24), c: box(1200, 20, 92, 24) });
+  w.solver.kick(0, "b", point(0.25, 0.5), impulse(0, 0.1));
+  w.solver.fit(0, { kind: "retired" });
+  const result = w.sample(400);
+  const departed = result.exchanges.find(
+    (e) => e.key === "b" && e.interval[0] === 0,
+  )!;
+  expect(departed.interval).toEqual([0, 0.5]);
+  expect(starts(result, "b")).toBeGreaterThan(departed.time);
+  expect(starts(result, "c")).toBeGreaterThanOrEqual(starts(result, "b"));
+  expect(result.milestones.map((e) => e.kind)).toEqual(["retirement"]);
+});
+
+it.each(["replace", "afterAssembly"])(
+  "exports a sleeping load already beyond the outlet at %s without waiting for a tick",
+  (mode) => {
+    const w = rig<string>();
+    const exit = shatter({ pressure: 100 });
+    const surface = { friction: 0.5, restitution: 0 };
+    w.rules.use(
+      exit,
+      debris({ bottom: 0.08 }),
+      free("load"),
+      solid("load", surface),
+      solid("floor", surface),
+    );
+    w.fit({ load: box(0, 100, 48, 20), floor: box(-24, 121, 96, 20) });
+    const before = w.sample(3000);
+    expect(before.pieces).toHaveLength(2);
+    expect(w.solver.active).toBe(false);
+    if (mode === "replace") w.solver.fit(3000, { kind: "retired" });
+    else w.solver.afterAssembly(3000, pressOf(exit));
+    const result = w.sample(3000);
+    expect(result.exchanges.map((e) => e.key)).toEqual(["load"]);
+    expect(result.exchanges[0]!.time).toBe(when(result, "retirement"));
+    expect(result.pieces.map((p) => p.key)).toEqual(["floor"]);
+    expect(result.milestones.map((e) => e.kind)).toEqual(["retirement"]);
     expect(w.solver.active).toBe(false);
   },
 );

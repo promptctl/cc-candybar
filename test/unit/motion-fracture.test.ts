@@ -1396,14 +1396,30 @@ describe("P09 fracture material laws and progressive rupture", () => {
     expect(
       heldAt180.pieces.filter((p) => p.status === "detached").length,
     ).toBeGreaterThanOrEqual(2);
-    // Releasing handGrip immediately detaches that unanchored remnant at the same instant:
-    expect(handGrip.release(180)).toBe(true);
-    const afterGripRelease = wGripOnly.sample(180);
+    const original = wGripOnly.solver.capture().open();
+    atTestEnd("the original outlet", () => original.dispose());
+    const [hand] = original.heldGrips();
+    expect(original.grip("freeArm", hand!)!.release(180)).toBe(true);
+    const afterGripRelease = original.sample(180, "explicit").observation;
     expect(afterGripRelease.pieces.every((p) => p.status === "detached")).toBe(
       true,
     );
     expect(
       afterGripRelease.thermal.bodies.every((b) => b.status === "detached"),
     ).toBe(true);
+    // Moving the outlet above the held stub cannot take it from the hand.
+    wGripOnly.rules.use(debris({ bottom: -1 }));
+    const held = wGripOnly.sample(180);
+    expect(held.pieces).toHaveLength(1);
+    expect(held.pieces[0]!.status).toBe("fitted");
+    expect(handGrip.release(180)).toBe(true);
+    const gone = wGripOnly.sample(180);
+    expect(gone.pieces).toEqual([]);
+    expect(gone.thermal.bodies).toEqual([]);
+    expect(gone.exchanges).toHaveLength(1);
+    expect(gone.exchanges[0]!.outgoing!.mass).toBeCloseTo(
+      held.pieces[0]!.mass,
+      9,
+    );
   });
 });

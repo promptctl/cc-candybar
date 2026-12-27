@@ -98,7 +98,39 @@ async function verify() {
         !warm(anvil) && anvil.every((v, i) => i % 4 !== 3 || v === 255),
         kind + " anvil did not occlude chips",
       );
+      if (gaps === 2) {
+        // Rewind the strike before checking an empty gap at the other height.
+        await until(
+          "recorded " + kind + " strike",
+          () => !action("undo").disabled,
+        );
+        action("undo").click();
+        await until("restored " + kind + " floor", () => {
+          turn();
+          return !action("shatter-row").disabled && read().pieces.length === 5;
+        });
+      }
     }
+    action("reset-spans").click();
+    await until("fresh spans over old debris in " + kind, () => {
+      turn();
+      return (
+        !action("shatter-row").disabled &&
+        read().members.every((m) => !m.fractured)
+      );
+    });
+    check(
+      read().pieces.some((p) => p.status === "detached") &&
+        read().pieces.filter((p) => p.status === "fitted").length === 5,
+      kind + " discarded old chips while replacing the spans",
+    );
+    action("shatter-row").click();
+    turn();
+    check(
+      read().fractures.some((f) => f.key === "spanA") &&
+        read().fractures.some((f) => f.key === "spanB"),
+      kind + " missed a strike on fresh spans",
+    );
   }
   benches.length = 0;
   document.querySelector<HTMLButtonElement>("[data-scene=impacts]")!.click();

@@ -1971,17 +1971,13 @@ function createFractureScene(): SceneRuntime {
         type Span = keyof typeof spots;
         const strikes = new Map<Span, () => void>();
 
-        // The preset impact points belong to the intact spans. Once a span
-        // breaks, even a fitted remnant may have a hole at the strike point.
+        // [LAW:one-source-of-truth] An old chip can outlive the span whose
+        // name it carries. Only the current span owns this strike point.
         function canStrike(target: Span) {
-          if (!lastFrame || strikes.has(target)) return false;
-          let intact = false;
-          for (const p of lastFrame.pieces) {
-            if (p.key !== target) continue;
-            if (intact || p.status !== "fitted") return false;
-            intact = true;
-          }
-          return intact;
+          const span = lastFrame?.members.find((m) => m.key === target);
+          return (
+            span?.status === "fitted" && !span.fractured && !strikes.has(target)
+          );
         }
 
         function launch(
@@ -2094,7 +2090,7 @@ function createFractureScene(): SceneRuntime {
           history?.dispose();
           history = null;
           syncLayout(layout());
-          note = "Admitted fresh intact spans";
+          note = "Fresh spans in place. New run clears the debris.";
           notify();
         }
 
