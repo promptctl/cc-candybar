@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1321",
+      "ref": "refs/pull/1321/merge",
+      "sha": "9cbe757727b3031092b4a4190e68f5123f4b7aea",
+      "timestamp": "2026-12-27T16:10:02.218Z",
+      "commits": [
+        {
+          "sha": "9cbe757727b3031092b4a4190e68f5123f4b7aea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:03:46-07:00",
+          "message": "Merge feba26a033b1663cd030edfe2edb6fea054cef37 into eabc54b64735f78c4c074c1bda88eb259a3657da\n"
+        },
+        {
+          "sha": "feba26a033b1663cd030edfe2edb6fea054cef37",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:02:51-07:00",
+          "message": "fix(webkit): keep Motion button typography supported and report paint failures in the page probe\n"
+        },
+        {
+          "sha": "06010da9eb773ffae3e97c1790ec476029f76710",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T07:02:09-07:00",
+          "message": "feat(webkit): bundle JetBrainsMono Nerd Font Mono for Candybar text and animations\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a4e78294516c9c861c7c9fab93e602a784b85710",
