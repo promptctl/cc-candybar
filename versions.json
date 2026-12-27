@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1c95f5fe96389929f891b9300ab6fad668a23597",
+      "timestamp": "2026-12-27T05:21:16.231Z",
+      "commits": [
+        {
+          "sha": "1c95f5fe96389929f891b9300ab6fad668a23597",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:19:05-07:00",
+          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank (#1305)\n\n* feat(motion): exercise two-way liquid coupling in a 42% tank\n\n* fix(motion): carry quick throws through release and contain fast spray"
+        }
+      ]
+    },
+    {
       "version": "pr-1307",
       "ref": "refs/pull/1307/merge",
       "sha": "9f0c64ec477e3ac0f6eb6eadba7ed5a7213a2630",
@@ -127,50 +142,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:05:05-07:00",
           "message": "Present fitted Candybar rows and their controls through Motion\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1305",
-      "ref": "refs/pull/1305/merge",
-      "sha": "aff6e7e0521b0ea1edfcf89ee769de8c129bbdc5",
-      "timestamp": "2026-12-27T05:09:38.220Z",
-      "commits": [
-        {
-          "sha": "aff6e7e0521b0ea1edfcf89ee769de8c129bbdc5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:06:13Z",
-          "message": "Merge 36bdce5bdc4b108e154a35d9f712abb4a2954ac5 into e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e\n"
-        },
-        {
-          "sha": "36bdce5bdc4b108e154a35d9f712abb4a2954ac5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:02:44-07:00",
-          "message": "fix(motion): carry quick throws through release and contain fast spray\n"
-        },
-        {
-          "sha": "905d139e285dc6503541cee80401105fa8f59249",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:57:37-07:00",
-          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e",
-      "timestamp": "2026-12-27T05:08:42.247Z",
-      "commits": [
-        {
-          "sha": "e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:05:58-07:00",
-          "message": "feat(motion): launch streaming particles and exchange momentum through shared air (#1306)\n\nStream thermal and unheated particles, launch Rapier disks through prescribed wind and resolve two-way momentum transfer with shared air and moving rigid boundaries. Includes the package example and packaged browser checks."
         }
       ]
     },
