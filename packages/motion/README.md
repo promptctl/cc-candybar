@@ -467,6 +467,28 @@ Severed pieces appear in `frame.pieces` and `frame.thermal.bodies` with `status:
 
 For a predictable strike location, a [checkpoint fork](../../site/ui/motion-scenes.ts) can exercise the impact while the scene loads. Each intact sheet retains the last two cut patterns used at exact material coordinates. A later strike checks current stress and available work before using the geometry. The fork owns its poses, velocities and heat. Dispose the fork and checkpoint when preparation finishes. This trades setup time for lower first-input latency.
 
+## Gather material on a live control
+
+Install this on a new key before its first fit. External supply creates rigid material and owns its initial offset and drive. Its two pieces start 56 mm below the reading. Move the control during flight or put a solid across one end. Unobstructed pieces can seat independently. Remove the obstruction to let the others finish.
+
+```ts
+import { gather, material, solid, type Setup } from "@promptctl/motion";
+
+export function badge(world: Setup<string>, key: string) {
+  world.use(
+    material(key, { density: 2, cuts: [0.5] }),
+    solid(key, { friction: 0.25, restitution: 0.1, fragmentContacts: "scene" }),
+  );
+  return world.use(gather(key, { supply: { from: "stock", offset: [0, 0.056] } }));
+}
+```
+
+To recover hot chips after a break, keep the fitted key and its solid surface and install `world.use(gather("beam", { supply: "recover" }))`. Each piece returns to its own cut on that admission. It keeps its velocity, spin and heat. An empty admission, missing material or incompatible heat capacity leaves a gap. Choose `fragmentContacts: "scene"` for dense fragments that need to pass each other. With full contact chips can jam on the way back.
+
+The fitted drawing acts as a planar adhesive backing. Two damped springs align each cut. A fixed joint engages when the piece touches the backing, aligns and slows on a clear footprint. Incoming ink follows the live drawing, but only seated coverage answers a click. Moving the fit releases the old seats and draws the pieces to their new positions. Calling the returned disposer or removing the key releases the material under gravity. A later admission has its own supply.
+
+Read `frame.exchanges` for the mass delivered from the named source once at admission. `frame.captureWork` reports net work in joules during approach, including damping and the support carrying the weight. It measures the change in kinetic and gravitational potential energy less work done by solid contacts. It can be negative when the drive brakes fast debris.
+
 ## Refit a strip and inspect it at a second scale
 
 Send the next `FlexStrip.fit` result in one revision. Use each key once per fit. During a reorder or wrap the keys keep their material. `frame.members` records layout order, including keys admitted as `clipped` before they have any visible area. `frame.pieces` lists actual material. A visible separator can give an empty label material. A fully clipped first admission creates none. Removal cancels input immediately. The last control in the fit paints above its neighbors. Only the foremost material can receive a press, including when it covers an active control with a separator. Removing a visible control with a drive releases it, exactly as ending the drive first would. Pinned material keeps the velocity of its trip, and all of it coasts under gravity as `retiring` for 180 ms. The coasting material passes behind the current controls. A later admission starts at the new target. A successfully admitted selection replaces everything immediately. An unsupported proposal withdraws the image and input, preserving the last accepted selection’s motion and action generations until a valid commit.

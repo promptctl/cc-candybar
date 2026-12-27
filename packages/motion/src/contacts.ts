@@ -115,6 +115,9 @@ type PoseMotion =
 // Rapier's world-space solver contacts have already moved when step returns.
 // Recover both material points from their local witnesses at the starting poses.
 export class ContactPose {
+  // [LAW:one-source-of-truth] Keep the signed work of all impulses on this
+  // part, even predictive ones that create no dissipative loss ticket.
+  work = 0;
   private readonly origin = { x: 0, y: 0 };
   private angle = 0;
   private valid = false;
@@ -263,14 +266,18 @@ export class Contacts<K> {
     duration: number,
   ): readonly ContactLossTicket[] {
     const stepId = ++this.stepId;
-    if (sites.size < 2) {
+    // Record witnesses in the same pose Rapier will use after a refit.
+    const paired = sites.size >= 2;
+    if (paired) this.solver.propagateModifiedBodyPositionsToColliders();
+    for (const site of sites.values()) {
+      site.start.work = 0;
+      if (paired) site.start.capture(site, stepId);
+    }
+    if (!paired) {
       this.solver.step();
       return [];
     }
     const losses: ContactLossTicket[] = [];
-    // Record witnesses in the same pose Rapier will use after a refit.
-    this.solver.propagateModifiedBodyPositionsToColliders();
-    for (const site of sites.values()) site.start.capture(site, stepId);
     this.solver.step(this.events);
     const read = (a: ContactSite<K>, b: ContactSite<K>) =>
       this.solver.contactPair(a.collider, b.collider, (manifold, flipped) =>
@@ -370,6 +377,8 @@ export class Contacts<K> {
           slip: nx * (q.vy - p.vy) - ny * (q.vx - p.vx),
         });
       const loss = -(p.endpoint.work + q.endpoint.work);
+      a.start.work += p.endpoint.work;
+      b.start.work += q.endpoint.work;
       if (separation > touchResolution || !(loss > 0)) continue;
       losses.push({
         point,

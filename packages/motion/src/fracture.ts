@@ -14,6 +14,8 @@ import {
   clipToTriangle,
   contains,
   cutArea,
+  cut,
+  pointPx,
   dedupePolygonLoop,
   faceAt,
   pixelsPerMetre,
@@ -372,6 +374,26 @@ function buildCutFromFaces(faces: readonly RawCellFace[]): Cut | undefined {
     faces.map((f) => f.triPx),
     faces.map((f) => f.sourceFace),
   );
+}
+
+// [LAW:one-source-of-truth] A chip can straddle several live ink faces
+// after reflow. Intersect its original cells with the current drawing using
+// the same clipping and float32 admission as the initial rupture.
+export function refitChip(original: Cut, sheet: Bounds): Cut | undefined {
+  const [w, h] = sheet.sizePx;
+  const live = cut(sheet, [])[0]!;
+  const faces: RawCellFace[] = [];
+  for (const triangle of original.uv) {
+    const projected = triangle.map((p) => pointPx(p, sheet.sizePx));
+    for (const [index, face] of live.triangles.entries()) {
+      const loop = clipConvexToSheetTriangle(projected, face);
+      if (!loop.length) continue;
+      const parts = triangulateClippedLoop(loop, w, h, index);
+      if (!parts) return;
+      faces.push(...parts);
+    }
+  }
+  return buildCutFromFaces(faces);
 }
 
 // [LAW:no-silent-failure] Every admitted VoronoiCell already holds everywhere-valid
