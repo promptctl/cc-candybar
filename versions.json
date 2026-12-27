@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1318",
+      "ref": "refs/pull/1318/merge",
+      "sha": "d5ba679a7d634e2fb2e503d1676ebfedb3337679",
+      "timestamp": "2026-12-27T12:54:59.888Z",
+      "commits": [
+        {
+          "sha": "d5ba679a7d634e2fb2e503d1676ebfedb3337679",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:52:24-07:00",
+          "message": "Merge b11d146f5aa30945e6e9dd2841f2ddf42d6b13d3 into a750383b92b14c35baf198b6688586b1e86f65a0\n"
+        },
+        {
+          "sha": "b11d146f5aa30945e6e9dd2841f2ddf42d6b13d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T05:52:13-07:00",
+          "message": "fix(settings): show options for the selected renderer and use a portable About icon\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a750383b92b14c35baf198b6688586b1e86f65a0",
