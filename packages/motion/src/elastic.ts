@@ -123,6 +123,7 @@ export class Elastic {
   readonly admittedShape: Cut;
   readonly depth: number;
   private solid?: Solid;
+  private resultant?: { x: number; y: number };
   readonly lattice: Lattice;
   private renderCut: StampedLatticeCut;
   private readonly limit: number;
@@ -301,6 +302,7 @@ export class Elastic {
   // Lattice.particleMasses across both grid and custom polygon meshes.
   driveWith(drive: ElasticDrive, wake = true) {
     this.soft.resetForces(false);
+    this.resultant = undefined;
     if (drive.kind === "drive") {
       const masses = this.lattice.particleMasses;
       const total = this.lattice.totalMass;
@@ -316,20 +318,23 @@ export class Elastic {
     if (wake) wakeJoined(this.solver, this.soft, this.solid);
   }
 
-  // [LAW:one-source-of-truth] Derive the float32-quantized total force Rapier
-  // integrates on the particles directly from the portion's mass-scaled drive.
-  drive({ x, y }: { readonly x: number; readonly y: number }) {
-    let fx = 0,
-      fy = 0;
-    const masses = this.lattice.particleMasses;
-    const total = this.lattice.totalMass;
-    for (let i = 0; i < masses.length; i++) {
-      const share = masses[i]! / total;
-      fx += Math.fround(x * share);
-      fy += Math.fround(y * share);
+  // [LAW:one-source-of-truth] Rapier retains particle forces between steps.
+  // Sum its accepted values once per load, including after snapshot restore.
+  private sumForces() {
+    const forces = this.soft.particleForces();
+    let x = 0,
+      y = 0;
+    for (let i = 0; i < forces.length; i += 2) {
+      x += forces[i]!;
+      y += forces[i + 1]!;
     }
+    return { x, y };
+  }
+
+  drive() {
+    this.resultant ??= this.sumForces();
     return driveStep(
-      { x: fx, y: fy },
+      this.resultant,
       () => this.soft.centerOfMass(),
       () => this.wake(),
     );
@@ -411,7 +416,8 @@ export class Elastic {
         this.soft.material().youngModulus,
         this.depth,
       ),
-      at: (uv: Vec) => this.lattice.kinematicsAt(uv, p, v, kin.spin),
+      at: (index: number, uv: Vec) =>
+        this.lattice.kinematicsAt(index, uv, p, v, kin.spin),
     };
   }
 

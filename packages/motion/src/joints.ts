@@ -12,7 +12,6 @@ import { MotionError, type Vec } from "./contract.js";
 import {
   RuleConflict,
   type Anchor,
-  type Connection,
   type Connections,
   type Joint,
   type Owner,
@@ -46,12 +45,10 @@ export type EndpointReach =
 
 // [LAW:one-source-of-truth] Rapier's snapshot already stores every joint's
 // bodies, local anchors, motors, limits, and soft-body particle attachments;
-// Motion persists only the handle binding each rule key to its ImpulseJoint.
-interface SavedJoint {
-  readonly owner: Owner;
-  readonly pair: string;
-  readonly handle: number;
-}
+// Motion retains each rule's binding in attachment order. A clamp has no
+// joint handle, but can become a rigid weld in the same slot after rupture.
+type SavedBinding = number | "clamp";
+type SavedJoints = ReadonlyMap<Owner, ReadonlyMap<string, SavedBinding>>;
 
 interface Clamp {
   readonly strip: SoftBody;
@@ -65,7 +62,7 @@ type ResolvedLink =
   | {
       readonly kind: "joint";
       readonly joint: Joint;
-      readonly anchors: readonly [JointAnchor, JointAnchor];
+      readonly anchors: readonly [ResolvedEndpoint, ResolvedEndpoint];
     };
 
 type Mounted = { readonly kind: "clamp" } & Clamp;
@@ -74,15 +71,6 @@ type Attachment =
   | { readonly kind: "joint"; readonly joint: ImpulseJoint }
   | Mounted;
 
-const planBrand = Symbol("jointPlan");
-export interface JointPlan {
-  readonly [planBrand]: ReadonlyArray<{
-    readonly owner: Owner;
-    readonly pair: string;
-    readonly resolved: ResolvedLink;
-  }>;
-}
-
 function at([x, y]: Vec): Vector {
   return { x, y };
 }
@@ -90,8 +78,6 @@ function at([x, y]: Vec): Vector {
 function axisOf(axis: "x" | "y"): Vector {
   return axis === "x" ? { x: 1, y: 0 } : { x: 0, y: 1 };
 }
-
-const f32Eq = (a: number, b: number) => Math.fround(a) === Math.fround(b);
 
 // [LAW:one-source-of-truth] A weld on an elastic strip holds the whole
 // selected cross section rather than only its average cluster frame.
@@ -115,11 +101,21 @@ function clamping(
   };
 }
 
-function constraint(joint: Joint, a: JointAnchor, b: JointAnchor) {
+// A rigid weld holds the second body's origin and orientation in the
+// first body's frame. Refit that frame only when an endpoint changes body.
+function weldFrame(first: RigidBody, second: RigidBody): [Vector, number] {
+  return [
+    first.localPoint(second.translation()),
+    second.rotation() - first.rotation(),
+  ];
+}
+
+export function constraint(joint: Joint, a: JointAnchor, b: JointAnchor) {
   const from = at(a.local),
     to = at(b.local);
   switch (joint.kind) {
     case "spring":
+    case "damper":
       return JointData.spring(
         joint.length,
         joint.stiffness,
@@ -127,96 +123,66 @@ function constraint(joint: Joint, a: JointAnchor, b: JointAnchor) {
         from,
         to,
       );
-    case "damper":
-      return JointData.spring(0, 0, joint.damping, from, to);
     case "cord":
       return JointData.rope(joint.length, from, to);
     case "pivot":
       return JointData.revolute(from, to);
     case "rail":
       return JointData.prismatic(from, to, axisOf(joint.axis));
-    case "weld": {
-      // The two points select pieces, even on a cut sheet. A rigid link
-      // holds the entire relative pose, so any common frame will do.
-      const first = a.body,
-        second = b.body;
-      const p = first.translation(),
-        q = second.translation();
-      const dx = q.x - p.x,
-        dy = q.y - p.y;
-      const angle = first.rotation(),
-        c = Math.cos(angle),
-        s = Math.sin(angle);
-      return JointData.fixed(
-        { x: c * dx + s * dy, y: c * dy - s * dx },
-        second.rotation() - angle,
-        { x: 0, y: 0 },
-        0,
-      );
-    }
+    case "weld":
+      return JointData.fixed(...weldFrame(a.body, b.body), { x: 0, y: 0 }, 0);
   }
-}
-
-function sameBodies(joint: ImpulseJoint, a: JointAnchor, b: JointAnchor) {
-  return (
-    joint.isValid() &&
-    joint.body1().handle === a.body.handle &&
-    joint.body2().handle === b.body.handle
-  );
 }
 
 function sameAnchor(actual: Vector, [x, y]: Vec) {
   return actual.x === Math.fround(x) && actual.y === Math.fround(y);
 }
 
-function sameAnchors(
+// Joint setters invalidate the solver even when given the current value.
+// Compare in Rapier's precision and defer only the writes that matter.
+function settingsEdit(
   joint: ImpulseJoint,
-  kind: Joint["kind"],
-  a: JointAnchor,
-  b: JointAnchor,
-) {
-  if (kind === "weld") return true;
-  return (
-    sameAnchor(joint.anchor1(), a.local) && sameAnchor(joint.anchor2(), b.local)
-  );
-}
-
-function sameJointSettings(joint: ImpulseJoint, prior: Joint, next: Joint) {
-  if (prior.kind !== next.kind) return false;
-  switch (next.kind) {
+  rule: Joint,
+): (() => void) | undefined {
+  switch (rule.kind) {
     case "spring":
-      return (
-        joint instanceof SpringImpulseJoint &&
-        prior.kind === "spring" &&
-        f32Eq(prior.length, next.length) &&
-        f32Eq(prior.stiffness, next.stiffness) &&
-        f32Eq(prior.damping, next.damping)
-      );
-    case "damper":
-      return (
-        joint instanceof SpringImpulseJoint &&
-        prior.kind === "damper" &&
-        f32Eq(prior.damping, next.damping)
-      );
+    case "damper": {
+      if (!(joint instanceof SpringImpulseJoint))
+        throw new MotionError("Expected a spring joint");
+      const motor = joint.motor();
+      const { length, stiffness, damping } = rule;
+      if (
+        motor?.targetPos === Math.fround(length) &&
+        motor.stiffness === Math.fround(stiffness) &&
+        motor.damping === Math.fround(damping)
+      )
+        return;
+      return () => joint.configureMotorPosition(length, stiffness, damping);
+    }
     case "cord":
-      return (
-        joint instanceof RopeImpulseJoint &&
-        joint.limitsMax() === Math.fround(next.length)
-      );
+      if (!(joint instanceof RopeImpulseJoint))
+        throw new MotionError("Expected a rope joint");
+      if (joint.limitsMax() === Math.fround(rule.length)) return;
+      return () => joint.setLimits(0, rule.length);
     case "rail": {
-      const expected = axisOf(next.axis);
-      const a1 = joint.localAxis1(),
-        a2 = joint.localAxis2();
-      return (
-        a1.x === expected.x &&
-        a1.y === expected.y &&
-        a2.x === expected.x &&
-        a2.y === expected.y
-      );
+      const dir = axisOf(rule.axis);
+      const first = joint.localAxis1(),
+        second = joint.localAxis2();
+      if (
+        first.x === dir.x &&
+        first.y === dir.y &&
+        second.x === dir.x &&
+        second.y === dir.y
+      )
+        return;
+      return () => {
+        joint.setLocalAxis1(dir);
+        joint.setLocalAxis2(dir);
+      };
     }
     case "pivot":
     case "weld":
-      return true;
+      return;
   }
 }
 
@@ -233,18 +199,6 @@ function sameClamp(a: Mounted, b: Clamp) {
     a.particles.length === b.particles.length &&
     a.particles.every((p, i) => p === b.particles[i]) &&
     isClampLive(a)
-  );
-}
-
-function sameAttachment(link: Attachment, prior: Joint, next: ResolvedLink) {
-  if (next.kind === "clamp")
-    return link.kind === "clamp" && sameClamp(link, next.clamp);
-  const [a, b] = next.anchors;
-  return (
-    link.kind === "joint" &&
-    sameBodies(link.joint, a, b) &&
-    sameJointSettings(link.joint, prior, next.joint) &&
-    sameAnchors(link.joint, next.joint.kind, a, b)
   );
 }
 
@@ -293,84 +247,92 @@ function detachAttachment(solver: World, link: Attachment) {
   solver.removeImpulseJoint(link.joint, false);
 }
 
-function syncAttachment(
+// [LAW:single-enforcer] Layout joints move both ends. For a pointer spring
+// the second end belongs to the pointer and only its material end refits.
+export function jointEdit(
   solver: World,
-  existing: Attachment | undefined,
-  prior: Joint | undefined,
+  joint: ImpulseJoint,
+  rule: Joint,
+  a: JointAnchor,
+  b?: JointAnchor,
+): (() => void) | undefined {
+  const oldA = joint.body1(),
+    oldB = joint.body2();
+  const rebind =
+    oldA.handle !== a.body.handle || (b && oldB.handle !== b.body.handle);
+  const weld = rule.kind === "weld";
+  const moveA = !weld && !sameAnchor(joint.anchor1(), a.local);
+  const moveB = !weld && b && !sameAnchor(joint.anchor2(), b.local);
+  const edit = settingsEdit(joint, rule);
+  if (!rebind && !moveA && !moveB && !edit) return;
+  return () => {
+    if (rebind) {
+      const second = b?.body ?? oldB;
+      if (!joint.setBodies(a.body, second, false))
+        throw new MotionError("Cannot transfer a detached joint");
+      if (weld) joint.setLocalFrame1(...weldFrame(a.body, second));
+      if (oldA.handle !== a.body.handle) wakeBody(solver, oldA);
+      if (b && oldB.handle !== b.body.handle) wakeBody(solver, oldB);
+    }
+    if (moveA) joint.setAnchor1(at(a.local));
+    if (moveB) joint.setAnchor2(at(b.local));
+    edit?.();
+    wakeBody(solver, a.body);
+    if (b) wakeBody(solver, b.body);
+  };
+}
+
+type Mount = () => Attachment;
+
+function reconcile(
+  solver: World,
+  link: Attachment | undefined,
   next: ResolvedLink,
-): Attachment {
+): Mount | undefined {
   if (next.kind === "clamp") {
-    if (existing) return existing;
-    for (const id of next.clamp.particles)
-      next.clamp.strip.attachParticle(id, next.clamp.support);
-    solver.wakeUpSoftBody(next.clamp.strip, true);
-    wakeBody(solver, next.clamp.support);
-    return next.clamp.clamps.adopt(next.clamp);
+    const clamp = next.clamp;
+    if (link?.kind === "clamp" && sameClamp(link, clamp)) return;
+    return () => {
+      for (const id of clamp.particles)
+        clamp.strip.attachParticle(id, clamp.support);
+      solver.wakeUpSoftBody(clamp.strip, true);
+      wakeBody(solver, clamp.support);
+      return clamp.clamps.adopt(clamp);
+    };
   }
+
   const [a, b] = next.anchors;
   const rule = next.joint;
-  const joint = existing?.kind === "joint" ? existing.joint : undefined;
-  if (
-    existing &&
-    joint &&
-    prior?.kind === rule.kind &&
-    sameBodies(joint, a, b)
-  ) {
-    const equalSettings = sameJointSettings(joint, prior, rule);
-    if (equalSettings && sameAnchors(joint, rule.kind, a, b)) return existing;
-    if (rule.kind !== "weld") {
-      if (!sameAnchor(joint.anchor1(), a.local)) joint.setAnchor1(at(a.local));
-      if (!sameAnchor(joint.anchor2(), b.local)) joint.setAnchor2(at(b.local));
-    }
-    if (!equalSettings) {
-      if (rule.kind === "spring" && joint instanceof SpringImpulseJoint)
-        joint.configureMotorPosition(rule.length, rule.stiffness, rule.damping);
-      else if (rule.kind === "damper" && joint instanceof SpringImpulseJoint)
-        joint.configureMotorPosition(0, 0, rule.damping);
-      else if (rule.kind === "cord" && joint instanceof RopeImpulseJoint)
-        joint.setLimits(0, rule.length);
-      else if (rule.kind === "rail") {
-        const dir = axisOf(rule.axis);
-        joint.setLocalAxis1(dir);
-        joint.setLocalAxis2(dir);
-      }
-    }
+  if (link?.kind === "joint" && link.joint.isValid()) {
+    const edit = jointEdit(solver, link.joint, rule, a, b);
+    if (!edit) return;
+    return () => {
+      edit();
+      return link;
+    };
+  }
+  return () => {
+    const joint = solver.createImpulseJoint(
+      constraint(rule, a, b),
+      a.body,
+      b.body,
+      false,
+    );
     wakeBody(solver, a.body);
     wakeBody(solver, b.body);
-    return existing;
-  }
-  if (existing) detachAttachment(solver, existing);
-  const created = solver.createImpulseJoint(
-    constraint(rule, a, b),
-    a.body,
-    b.body,
-    false,
-  );
-  wakeBody(solver, a.body);
-  wakeBody(solver, b.body);
-  return { kind: "joint", joint: created };
+    return { kind: "joint", joint };
+  };
 }
 
 function pointMotion(body: RigidBody, local: Vector) {
-  const origin = body.translation();
-  const angle = body.rotation(),
-    c = Math.cos(angle),
-    s = Math.sin(angle);
-  const point = {
-    x: origin.x + c * local.x - s * local.y,
-    y: origin.y + s * local.x + c * local.y,
-  };
+  const point = body.worldPoint(local);
   return { point, velocity: body.velocityAtPoint(point) };
 }
 
-function dampingPower(rule: Joint, link: Attachment) {
-  if (
-    link.kind !== "joint" ||
-    !("damping" in rule) ||
-    !rule.damping ||
-    !link.joint.isValid()
-  )
-    return 0;
+function dampingPower(
+  damping: number,
+  link: Extract<Attachment, { kind: "joint" }>,
+) {
   const from = pointMotion(link.joint.body1(), link.joint.anchor1()),
     to = pointMotion(link.joint.body2(), link.joint.anchor2());
   const dx = to.point.x - from.point.x,
@@ -380,7 +342,7 @@ function dampingPower(rule: Joint, link: Attachment) {
   const dot =
     dx * (to.velocity.x - from.velocity.x) +
     dy * (to.velocity.y - from.velocity.y);
-  return (rule.damping * dot * dot) / square;
+  return (damping * dot * dot) / square;
 }
 
 // [LAW:decomposition] [LAW:no-ambient-temporal-coupling] Encapsulate live
@@ -388,57 +350,63 @@ function dampingPower(rule: Joint, link: Attachment) {
 // ordering, and snapshot reconnection inside one owner so callers cannot
 // misorder particle detachments or forget clamp restoration.
 export class Joints<K> {
-  private links = new Map<Owner, Map<string, Attachment>>();
-  private installed: Connections<K> = new Map();
+  private readonly links = new Map<Owner, Map<string, Attachment>>();
+  // [LAW:one-source-of-truth] Bind thermal participants at topology edits.
+  // Rapier's motor impulse includes spring work. Only its viscous term
+  // dissipates heat, sampled at the actual pre- and post-step velocities.
+  private readonly sources: Array<{
+    readonly kind: "damping";
+    readonly participantGroups: ReadonlyArray<readonly number[]>;
+    readonly readPower: () => number;
+  }> = [];
 
   constructor(private readonly solver: World) {}
 
-  clear() {
-    this.links.clear();
+  get dampingSources(): Readonly<typeof this.sources> {
+    return this.sources;
   }
 
-  capture(): SavedJoint[] {
-    const out: SavedJoint[] = [];
-    for (const [owner, owned] of this.links)
+  clear() {
+    this.links.clear();
+    this.sources.length = 0;
+  }
+
+  capture(): SavedJoints {
+    const handles = new Map<Owner, Map<string, SavedBinding>>();
+    for (const [owner, owned] of this.links) {
+      const pairs = new Map<string, SavedBinding>();
       for (const [pair, link] of owned) {
-        if (link.kind !== "joint") continue;
-        if (!link.joint.isValid())
+        if (link.kind === "joint" && !link.joint.isValid())
           throw new MotionError("Cannot capture a detached joint");
-        out.push({ owner, pair, handle: link.joint.handle });
+        pairs.set(pair, link.kind === "joint" ? link.joint.handle : "clamp");
       }
-    return out;
+      handles.set(owner, pairs);
+    }
+    return handles;
   }
 
   restore(
-    savedJoints: readonly SavedJoint[],
+    handles: SavedJoints,
     connections: Connections<K>,
     resolveEndpoint: (anchor: Anchor<K>) => EndpointReach,
   ) {
-    this.installed = connections;
     const attachments = new Map<SoftBody, Map<number, number>>();
-    const bind = (owner: Owner, pair: string, link: Attachment) => {
-      const owned = this.links.get(owner) ?? new Map<string, Attachment>();
-      owned.set(pair, link);
-      this.links.set(owner, owned);
-    };
-    for (const { owner, pair, handle } of savedJoints) {
-      const joint = this.solver.getImpulseJoint(handle) as ImpulseJoint | null;
-      if (!joint || joint.handle !== handle)
-        throw new MotionError(`A saved connection lost joint ${pair}`);
-      bind(owner, pair, { kind: "joint", joint });
-    }
-    for (const [owner, rules] of connections) {
-      for (const [pair, connection] of rules) {
-        if (
-          connection.joint.kind !== "weld" ||
-          this.links.get(owner)?.has(pair)
-        )
+    const desired = this.resolve(connections, resolveEndpoint);
+    // Adopt the snapshot's native attachments without even a same-value write.
+    for (const [owner, pairs] of handles) {
+      const owned = new Map<string, Attachment>();
+      for (const [pair, handle] of pairs) {
+        const next = desired.get(owner)?.get(pair);
+        if (handle !== "clamp") {
+          const joint = this.solver.getImpulseJoint(handle);
+          if (next?.kind !== "joint" || !joint || joint.handle !== handle)
+            throw new MotionError(`A saved connection lost joint ${pair}`);
+          owned.set(pair, { kind: "joint", joint });
           continue;
-        const a = resolveEndpoint(connection.ends[0]),
-          b = resolveEndpoint(connection.ends[1]);
-        if (a.kind !== "attached" || b.kind !== "attached") continue;
-        const clamp = clamping("weld", a.endpoint, b.endpoint);
-        if (!clamp) continue;
+        }
+        if (next?.kind !== "clamp")
+          throw new MotionError(`A saved connection lost clamp ${pair}`);
+        const { clamp } = next;
         let byParticle = attachments.get(clamp.strip);
         if (!byParticle) {
           byParticle = new Map();
@@ -455,21 +423,19 @@ export class Joints<K> {
           )
         )
           throw new MotionError(`A saved connection lost clamp ${pair}`);
-        bind(owner, pair, clamp.clamps.adopt(clamp));
+        owned.set(pair, clamp.clamps.adopt(clamp));
       }
+      this.links.set(owner, owned);
     }
+    this.bindDamping(desired);
   }
 
-  plan(
+  private resolve(
     connections: Connections<K>,
     resolveEndpoint: (anchor: Anchor<K>) => EndpointReach,
-    rejectNewMisses = false,
-  ): JointPlan {
-    const items: Array<{
-      readonly owner: Owner;
-      readonly pair: string;
-      readonly resolved: ResolvedLink;
-    }> = [];
+    previous?: Connections<K>,
+  ) {
+    const items = new Map<Owner, Map<string, ResolvedLink>>();
     const clamped = new Map<number, Set<number>>();
     for (const [owner, owned] of connections) {
       for (const [pair, connection] of owned) {
@@ -477,12 +443,9 @@ export class Joints<K> {
           resolveEndpoint(connection.ends[0]),
           resolveEndpoint(connection.ends[1]),
         ] as const;
-        if (rejectNewMisses) {
+        if (previous && !previous.get(owner)?.has(pair)) {
           for (const [i, end] of reach.entries()) {
-            if (
-              end.kind === "missing" &&
-              !this.installed.get(owner)?.has(pair)
-            ) {
+            if (end.kind === "missing") {
               const { key } = connection.ends[i]!;
               throw new RuleConflict(
                 String(key),
@@ -502,113 +465,106 @@ export class Joints<K> {
           for (const id of clamp.particles) {
             if (used.has(id))
               throw new MotionError("A cross section can only be welded once");
+            used.add(id);
           }
-          for (const id of clamp.particles) used.add(id);
           clamped.set(clamp.strip.handle, used);
         }
-        items.push({
-          owner,
+        const pairs = items.get(owner) ?? new Map<string, ResolvedLink>();
+        pairs.set(
           pair,
-          resolved: clamp
+          clamp
             ? { kind: "clamp", clamp }
             : {
                 kind: "joint",
                 joint: connection.joint,
                 anchors: [a.endpoint, b.endpoint],
               },
+        );
+        items.set(owner, pairs);
+      }
+    }
+    return items;
+  }
+
+  // Validate every endpoint before advancing. An advance can split material,
+  // so apply only a fresh reconciliation against the resulting topology.
+  wouldChange(
+    previous: Connections<K>,
+    connections: Connections<K>,
+    resolveEndpoint: (a: Anchor<K>) => EndpointReach,
+  ) {
+    return (
+      this.changes(this.resolve(connections, resolveEndpoint, previous))
+        .length !== 0
+    );
+  }
+
+  private changes(desired: Map<Owner, Map<string, ResolvedLink>>) {
+    const release: Array<() => void> = [];
+    const apply: Array<() => void> = [];
+    for (const [owner, owned] of this.links) {
+      for (const [pair, link] of owned) {
+        if (desired.get(owner)?.has(pair)) continue;
+        release.push(() => {
+          detachAttachment(this.solver, link);
+          owned.delete(pair);
+          if (!owned.size) this.links.delete(owner);
         });
       }
     }
-    return { [planBrand]: items };
-  }
-
-  wouldChange(plan: JointPlan): boolean {
-    let kept = 0;
-    for (const { owner, pair, resolved } of plan[planBrand]) {
-      const prior = this.links.get(owner)?.get(pair);
-      const priorRule = this.installed.get(owner)?.get(pair);
-      if (
-        !prior ||
-        !priorRule ||
-        !sameAttachment(prior, priorRule.joint, resolved)
-      )
-        return true;
-      kept++;
+    for (const [owner, pairs] of desired) {
+      for (const [pair, target] of pairs) {
+        const link = this.links.get(owner)?.get(pair);
+        const mount = reconcile(this.solver, link, target);
+        if (!mount) continue;
+        // detachParticle removes every attachment on that particle. Release
+        // all replaced clamps before the first successor can be installed.
+        if (link && (link.kind === "clamp" || target.kind === "clamp"))
+          release.push(() => detachAttachment(this.solver, link));
+        apply.push(() => {
+          const owned = this.links.get(owner) ?? new Map<string, Attachment>();
+          owned.set(pair, mount());
+          this.links.set(owner, owned);
+        });
+      }
     }
-    let live = 0;
-    for (const owned of this.links.values())
-      for (const link of owned.values())
-        if (link.kind === "clamp" ? isClampLive(link) : link.joint.isValid())
-          live++;
-    return live !== kept;
+    return release.concat(apply);
   }
 
   sync(
     connections: Connections<K>,
     resolveEndpoint: (anchor: Anchor<K>) => EndpointReach,
   ) {
-    const items = this.plan(connections, resolveEndpoint)[planBrand];
-    const planned = new Map<Owner, Map<string, ResolvedLink>>();
-    for (const { owner, pair, resolved } of items) {
-      const pairs = planned.get(owner) ?? new Map<string, ResolvedLink>();
-      pairs.set(pair, resolved);
-      planned.set(owner, pairs);
-    }
-    // Release removed rules and changed particle clamps before installing
-    // successors so particle-indexed soft-body attachments never collide.
-    for (const [owner, owned] of this.links) {
-      const keep = planned.get(owner);
-      for (const [pair, link] of owned) {
-        const nextLink = keep?.get(pair);
-        const replaceClamp =
-          link.kind === "clamp" &&
-          (nextLink?.kind !== "clamp" || !sameClamp(link, nextLink.clamp));
-        if (nextLink && !replaceClamp) continue;
-        detachAttachment(this.solver, link);
-        owned.delete(pair);
-      }
-      if (!owned.size) this.links.delete(owner);
-    }
-    const next = new Map<Owner, Map<string, Attachment>>();
-    for (const { owner, pair, resolved } of items) {
-      const prior = this.links.get(owner)?.get(pair);
-      const priorJoint = this.installed.get(owner)?.get(pair)?.joint;
-      const owned = next.get(owner) ?? new Map<string, Attachment>();
-      owned.set(pair, syncAttachment(this.solver, prior, priorJoint, resolved));
-      next.set(owner, owned);
-    }
-    this.links = next;
-    this.installed = connections;
+    const desired = this.resolve(connections, resolveEndpoint);
+    const edits = this.changes(desired);
+    if (!edits.length) return;
+    for (const apply of edits) apply();
+    this.bindDamping(desired);
   }
 
-  dampingSources(resolveEndpoint: (anchor: Anchor<K>) => EndpointReach) {
-    if (!this.links.size) return [];
-    const sources: Array<{
-      readonly kind: "damping";
-      readonly participantGroups: ReadonlyArray<readonly number[]>;
-      readonly readPower: () => number;
-    }> = [];
-    for (const [owner, owned] of this.links) {
-      const rules = this.installed.get(owner)!;
-      for (const [pair, link] of owned) {
-        const connection: Connection<K> = rules.get(pair)!;
-        if (!("damping" in connection.joint) || !connection.joint.damping)
-          continue;
-        const participantGroups: Array<readonly number[]> = [];
-        for (const anchor of connection.ends) {
-          const reach = resolveEndpoint(anchor);
-          if (reach.kind === "attached")
-            participantGroups.push([reach.endpoint.partId]);
-        }
-        const joint = connection.joint;
-        sources.push({
-          kind: "damping",
-          participantGroups,
-          readPower: () => dampingPower(joint, link),
-        });
-      }
-    }
-    return sources;
+  // A selector can reorder unchanged rules without changing the physical
+  // world. Sample and report transfers in the world's attachment order.
+  private bindDamping(desired: Map<Owner, Map<string, ResolvedLink>>) {
+    this.sources.length = 0;
+    for (const [owner, pairs] of this.links)
+      for (const [pair, link] of pairs)
+        this.observeDamping(link, desired.get(owner)!.get(pair)!);
+  }
+
+  private observeDamping(link: Attachment, target: ResolvedLink) {
+    if (
+      link.kind !== "joint" ||
+      target.kind !== "joint" ||
+      !(link.joint instanceof SpringImpulseJoint)
+    )
+      return;
+    const damping = link.joint.motor()?.damping;
+    if (!damping) return;
+    this.sources.push({
+      kind: "damping",
+      participantGroups: target.anchors.map(({ partId }) => [partId]),
+      readPower: () => dampingPower(damping, link),
+    });
   }
 }
 

@@ -1,4 +1,8 @@
 import {
+  PointProjection,
+  RotationOps,
+  TriMesh,
+  VectorOps,
   SoftBodyCellModel,
   SoftBodyDesc,
   SoftBodyMaterial,
@@ -10,7 +14,6 @@ import {
 import { MotionError, type Vec } from "./contract.js";
 import {
   clipHalfPlane,
-  cutArea,
   dedupePolygonLoop,
   faceAt,
   indexAt,
@@ -21,6 +24,7 @@ import {
   type Cut,
   type Triangle,
 } from "./geometry.js";
+import { footprint } from "./solids.js";
 import type { Elasticity } from "./values.js";
 
 // [LAW:domain-language] A bounded strip mesh. Two elements through the
@@ -310,56 +314,6 @@ export function stiffness(law: Elasticity) {
   return value;
 }
 
-// [LAW:one-source-of-truth] Integrate exact 2D continuum area, centre of mass,
-// and polar moment of inertia over the fitted triangle footprint so soft-body
-// particle masses match post-fracture rigid fragment mass and Steiner inertia.
-function continuumMoments(
-  shape: Cut,
-  width: number,
-  height: number,
-  density: number,
-) {
-  let area = 0,
-    firstX = 0,
-    firstY = 0,
-    secondOrigin = 0;
-  for (const [ua, ub, uc] of shape.uv) {
-    const ax = ua[0] * width,
-      ay = ua[1] * height;
-    const bx = ub[0] * width,
-      by = ub[1] * height;
-    const cx = uc[0] * width,
-      cy = uc[1] * height;
-    const triArea = 0.5 * ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
-    if (!(triArea > 0)) continue;
-    area += triArea;
-    firstX += (triArea * (ax + bx + cx)) / 3;
-    firstY += (triArea * (ay + by + cy)) / 3;
-    const normSum =
-      ax * ax +
-      ay * ay +
-      bx * bx +
-      by * by +
-      cx * cx +
-      cy * cy +
-      ax * bx +
-      ay * by +
-      bx * cx +
-      by * cy +
-      cx * ax +
-      cy * ay;
-    secondOrigin += (triArea * normSum) / 6;
-  }
-  const comX = area > 0 ? firstX / area : width / 2;
-  const comY = area > 0 ? firstY / area : height / 2;
-  const mass = density * area;
-  const polarArea = Math.max(
-    0,
-    secondOrigin - area * (comX * comX + comY * comY),
-  );
-  return { mass, comX, comY, polarInertia: density * polarArea };
-}
-
 function solveSymmetric3x3(
   a00: number,
   a01: number,
@@ -399,7 +353,9 @@ function momentMatchedMasses(
   targetPolarInertia: number,
 ): Float32Array {
   const n = priorWeights.length;
-  const radSq = targetMass > 0 ? targetPolarInertia / targetMass : 0;
+  if (!(Math.fround(targetMass / n) > 0 && Number.isFinite(targetMass)))
+    throw new MotionError("Cannot represent the elastic mass");
+  const radSq = targetPolarInertia / targetMass;
   const rScale = radSq > 1e-18 ? Math.sqrt(radSq) : 1;
   const xi = new Float64Array(n);
   const eta = new Float64Array(n);
@@ -554,10 +510,15 @@ export function admitStrip(
     return soft;
   };
 
+  // Match the same cuboid or compound that the rigid material uses. A
+  // triangle mesh is suitable for projection, but has different inertia.
+  const desc = footprint(shape, sheet);
+  const { mass, localCom, principalInertia } =
+    desc.shape.massProperties(density);
+  const [left, right] = shape.interval;
+  const cx = ((left + right) * width) / 2 + desc.translation.x + localCom.x;
+  const cy = height / 2 + desc.translation.y + localCom.y;
   if (isUnitRectangle(shape)) {
-    const mass = Math.fround(width * height * density);
-    if (!(Math.fround(mass / gridParticles) > 0 && Number.isFinite(mass)))
-      throw new MotionError("Cannot represent the elastic mass");
     const simpsonPrior = new Float64Array(gridParticles);
     for (let i = 0; i < gridParticles; i++) {
       simpsonPrior[i] =
@@ -569,9 +530,9 @@ export function admitStrip(
       width,
       height,
       mass,
-      width / 2,
-      height / 2,
-      (mass * (width * width + height * height)) / 12,
+      cx,
+      cy,
+      principalInertia,
     );
     return finishStrip(
       SoftBodyDesc.grid(
@@ -590,9 +551,6 @@ export function admitStrip(
 
   const mesh = getConnectedMesh(shape);
   const count = mesh.uvs.length;
-  const totalMass = density * cutArea(shape);
-  if (!(Math.fround(totalMass / count) > 0 && Number.isFinite(totalMass)))
-    throw new MotionError("Cannot represent the elastic mass");
 
   const positions = new Float32Array(count * 2);
   const originX = x / pixelsPerMetre + offset[0];
@@ -624,9 +582,8 @@ export function admitStrip(
     priorWeights[d]! += share;
   }
   for (let i = 0; i < count; i++)
-    priorWeights[i] = Math.max(totalMass / (count * 64), priorWeights[i]!);
+    priorWeights[i] = Math.max(mass / (count * 64), priorWeights[i]!);
 
-  const moments = continuumMoments(shape, width, height, density);
   return finishStrip(
     new SoftBodyDesc(positions).setCells(mesh.cells),
     momentMatchedMasses(
@@ -634,10 +591,10 @@ export function admitStrip(
       mesh.uvs,
       width,
       height,
-      totalMass,
-      moments.comX,
-      moments.comY,
-      moments.polarInertia,
+      mass,
+      cx,
+      cy,
+      principalInertia,
     ),
     mesh.clusters,
   );
@@ -695,36 +652,6 @@ function measureCell(
     maxStrain: (Math.abs(sum) + difference) / 2,
     quad: (area * (sum * sum + difference * difference)) / 4,
   };
-}
-
-function closestPointOnSegment(a: Vec, b: Vec, p: Vec): Vec {
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1];
-  const lenSq = dx * dx + dy * dy;
-  if (!(lenSq > 0)) return a;
-  const t = Math.max(
-    0,
-    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lenSq),
-  );
-  return [a[0] + t * dx, a[1] + t * dy];
-}
-
-function closestPointOnTriangle([a, b, c]: Triangle, p: Vec): Vec {
-  let best = a;
-  let bestDistSq = Infinity;
-  for (const [e0, e1] of [
-    [a, b],
-    [b, c],
-    [c, a],
-  ] as const) {
-    const cand = closestPointOnSegment(e0, e1, p);
-    const d2 = (cand[0] - p[0]) ** 2 + (cand[1] - p[1]) ** 2;
-    if (d2 < bestDistSq) {
-      bestDistSq = d2;
-      best = cand;
-    }
-  }
-  return best;
 }
 
 export interface CellStrainObservation {
@@ -930,25 +857,39 @@ export class Lattice {
     return i;
   }
 
-  // [LAW:one-source-of-truth] Resolve interior continuum points directly and
-  // project non-convex fragment centres of mass (such as a Powerline V-notch)
-  // onto the nearest boundary triangle of the admitted lattice.
-  private projectToCell(at: Vec): { readonly index: number; readonly uv: Vec } {
-    const hit = indexAt(this.cut.uv, at);
-    if (hit >= 0) return { index: hit, uv: at };
-    let bestIndex = 0;
-    let bestUv = this.cut.uv[0]![0];
-    let bestDistSq = Infinity;
-    for (let i = 0; i < this.cut.uv.length; i++) {
-      const cand = closestPointOnTriangle(this.cut.uv[i]!, at);
-      const d2 = (cand[0] - at[0]) ** 2 + (cand[1] - at[1]) ** 2;
-      if (d2 < bestDistSq) {
-        bestDistSq = d2;
-        bestIndex = i;
-        bestUv = cand;
-      }
+  // Project all child centres through one rest mesh. A concave fragment's
+  // centre may lie in a notch. Nearest means distance in metres, not UVs.
+  project<T>(
+    children: ReadonlyArray<{ readonly pivotPx: Vec }>,
+    at: (index: number, uv: Vec) => T,
+  ): T[] {
+    const [width, height] = this.size;
+    const vertices = new Float32Array(this.particleUvs.length * 2);
+    for (const [i, [u, v]] of this.particleUvs.entries()) {
+      vertices[i * 2] = u * width;
+      vertices[i * 2 + 1] = v * height;
     }
-    return { index: bestIndex, uv: bestUv };
+    const shape = new TriMesh(vertices, this.soft.cells()).intoRaw();
+    const origin = VectorOps.intoRaw(VectorOps.zeros());
+    const rotation = RotationOps.intoRaw(0);
+    const point = VectorOps.intoRaw(VectorOps.zeros());
+    const hit = new PointProjection(VectorOps.zeros(), false);
+    try {
+      return children.map(({ pivotPx: [x, y] }) => {
+        point.x = x / pixelsPerMetre;
+        point.y = y / pixelsPerMetre;
+        PointProjection.fromBuffer(
+          shape.projectPoint(origin, rotation, point, true),
+          hit,
+        );
+        return at(hit.subshape, [hit.point.x / width, hit.point.y / height]);
+      });
+    } finally {
+      point.free();
+      rotation.free();
+      origin.free();
+      shape.free();
+    }
   }
 
   // [LAW:one-source-of-truth] Observe Rapier's corotated linear law at
@@ -988,12 +929,12 @@ export class Lattice {
   }
 
   kinematicsAt(
-    rawUv: Vec,
+    idx: number,
+    uv: Vec,
     p: Float32Array,
     v: Float32Array,
     fallbackSpin: number,
   ): LatticeKinematicsSample {
-    const { index: idx, uv } = this.projectToCell(rawUv);
     const { a, b, c, xx, xy, yx, yy } = this.cells[idx]!;
     const [pa, pb, pc] = this.cut.uv[idx]!;
     const cross = (s: Vec, t: Vec) =>

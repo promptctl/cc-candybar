@@ -7,10 +7,16 @@ import {
   cut,
   cutArea,
   pixelsPerMetre,
+  pointPx,
   rectangle,
   type Bounds,
   type Triangle,
 } from "../../packages/motion/src/geometry";
+import { admitStrip, Lattice } from "../../packages/motion/src/lattice";
+import { rapier, ready } from "../../packages/motion/src/ready";
+import { material } from "../../packages/motion/src/rules";
+import { fixedSettings } from "../helpers/motion";
+import { atTestEnd } from "../helpers/test-end";
 
 function fracture(w: number, h: number, triangles = rectangle(0, 0, w, h)) {
   const sheet: Bounds = {
@@ -47,6 +53,64 @@ function outline(triangles: readonly Triangle[]) {
 }
 
 describe("fracture geometry", () => {
+  it("projects a fragment centre in a Powerline notch onto the nearest material in physical space", async () => {
+    jest.useFakeTimers();
+    try {
+      await ready();
+    } finally {
+      jest.useRealTimers();
+    }
+    const world = new rapier.World({ x: 0, y: 0 });
+    atTestEnd("notched strip", () => world.free());
+    const sheet: Bounds = {
+      originPx: [0, 0],
+      sizePx: [120, 24],
+      triangles: [
+        [
+          [0, 0],
+          [12, 0],
+          [12, 12],
+        ],
+        [
+          [12, 12],
+          [12, 24],
+          [0, 24],
+        ],
+        ...rectangle(12, 0, 108, 24),
+      ],
+    };
+    const shape = cut(sheet, [])[0]!;
+    const rule = material("strip", {
+      density: 1,
+      cuts: [],
+      elastic: { depth: 0.008, modulus: 40000, drag: 0, maxStrain: 0.15 },
+    });
+    const { density, elastic } = fixedSettings([[rule]]).materials.get(
+      "strip",
+    )!;
+    const soft = admitStrip(world, sheet, shape, density, elastic!, [0, 0]);
+    const lattice = new Lattice(soft, [0.12, 0.024], shape);
+    const hits = lattice.project(
+      [{ pivotPx: [2, 8] }, { pivotPx: [76, 7] }],
+      (index, uv) => ({
+        point: pointPx(uv, sheet.sizePx),
+        face: lattice.cut.triangles[index]!,
+      }),
+    );
+    // The perpendicular from (2, 8) to y = x lands at (5, 5). Normalizing
+    // the axes first would shift it nearly three pixels toward the apex.
+    const expected = [
+      [5, 5],
+      [76, 7],
+    ] as const;
+    for (const [i, [x, y]] of expected.entries()) {
+      const { point, face } = hits[i]!;
+      expect(point[0]).toBeCloseTo(x, 4);
+      expect(point[1]).toBeCloseTo(y, 4);
+      expect(contains([face], [x, y])).toBe(true);
+    }
+  });
+
   it("covers a long strip through both ends with reciprocal neighbors", () => {
     const cells = fracture(320, 24);
     expect(cells.length).toBeGreaterThan(120);

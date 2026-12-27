@@ -55,6 +55,8 @@ export interface SpawnedRigidHandle {
   readonly angle: number;
   readonly velocity: Vec;
   readonly spin: number;
+  readonly kineticEnergy: number;
+  worldPoint(pointPx: Vec): Vec;
   velocityAtPoint(centre: Vec): Vec;
   setCentreAndAngle(centre: Vec, angle: number): Vec;
   setKinematics(
@@ -100,10 +102,7 @@ export type SplitCarrier<R extends SpawnedRigidHandle> =
       readonly epicentrePx: Vec;
     };
 
-function sampleCarrier<R extends SpawnedRigidHandle>(
-  carrier: SplitCarrier<R>,
-  sizePx: Vec,
-) {
+function sampleCarrier<R extends SpawnedRigidHandle>(carrier: SplitCarrier<R>) {
   if (carrier.kind === "elastic") {
     const { strip, originWorld, elasticEnergy, kin, at } = carrier;
     return {
@@ -117,30 +116,16 @@ function sampleCarrier<R extends SpawnedRigidHandle>(
       internalKineticEnergy: kin.internalKineticEnergy,
       elasticEnergy,
       originWorld,
-      sampleChild: (pivotPx: Vec) => {
-        const s = at([
-          Math.max(0, Math.min(1, pivotPx[0] / sizePx[0])),
-          Math.max(0, Math.min(1, pivotPx[1] / sizePx[1])),
-        ]);
-        return {
-          centre: s.world,
-          angle: s.angle,
-          velocity: s.velocity,
-          spin: s.spin,
-        };
-      },
+      sampleChildren: (children: readonly R[]) =>
+        strip.lattice.project(children, (index, uv) => {
+          const { world: centre, angle, velocity, spin } = at(index, uv);
+          return { centre, angle, velocity, spin };
+        }),
     };
   }
   const { remnant, epicentrePx } = carrier;
   const { rigid } = remnant;
-  const { mass, velocity: vel, spin, angle, centre, pivotPx } = rigid;
-  const c = Math.cos(angle),
-    s = Math.sin(angle);
-  const toWorld = (ptPx: Vec): Vec => {
-    const dx = (ptPx[0] - pivotPx[0]) / pixelsPerMetre;
-    const dy = (ptPx[1] - pivotPx[1]) / pixelsPerMetre;
-    return [centre[0] + (c * dx - s * dy), centre[1] + (s * dx + c * dy)];
-  };
+  const { mass, velocity: vel, spin, angle, centre } = rigid;
   // [LAW:one-source-of-truth] Transform the material-frame epicentre through
   // the splitting remnant's live rigid pose for frame-indifferent propagation.
   return {
@@ -150,21 +135,20 @@ function sampleCarrier<R extends SpawnedRigidHandle>(
     centre,
     momentum: [mass * vel[0], mass * vel[1]] as Vec,
     angularMomentumCm: rigid.inertia * spin,
-    totalKineticEnergy:
-      0.5 * mass * (vel[0] * vel[0] + vel[1] * vel[1]) +
-      0.5 * rigid.inertia * spin * spin,
+    totalKineticEnergy: rigid.kineticEnergy,
     internalKineticEnergy: 0,
     elasticEnergy: remnant.storedElastic,
-    originWorld: toWorld(epicentrePx),
-    sampleChild: (ptPx: Vec) => {
-      const childCentre = toWorld(ptPx);
-      return {
-        centre: childCentre,
-        angle,
-        velocity: rigid.velocityAtPoint(childCentre),
-        spin,
-      };
-    },
+    originWorld: rigid.worldPoint(epicentrePx),
+    sampleChildren: (children: readonly R[]) =>
+      children.map(({ pivotPx }) => {
+        const childCentre = rigid.worldPoint(pivotPx);
+        return {
+          centre: childCentre,
+          angle,
+          velocity: rigid.velocityAtPoint(childCentre),
+          spin,
+        };
+      }),
   };
 }
 
@@ -999,12 +983,10 @@ export function evaluateInitiation(
   if (strike) {
     const jMag = Math.hypot(strike.impulse[0], strike.impulse[1]);
     if (jMag > 0 && plugMass > 0) {
-      const strikeSample = at(strike.uv);
+      const face = faceAt(part.lattice.cut.uv, strike.uv);
+      const strikeSample = at(face, strike.uv);
       addPulse(strikeSample.world, impedance * (jMag / plugMass), true);
-      if (
-        cellStress[faceAt(part.lattice.cut.uv, strike.uv)]! >=
-        fractureLaw.strength
-      ) {
+      if (cellStress[face]! >= fractureLaw.strength) {
         bestUv = strike.uv;
         bestWorld = strikeSample.world;
       }
@@ -1229,7 +1211,7 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
     contactTickets,
     spawnRigid,
   } = options;
-  const source = sampleCarrier(carrier, sizePx);
+  const source = sampleCarrier(carrier);
   const {
     partId: parentPartId,
     parentPerimeter,
@@ -1319,13 +1301,13 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
   try {
     let rawSumMx = 0,
       rawSumMy = 0;
-    const samples: Array<ReturnType<typeof source.sampleChild>> = [];
     for (let q = 0; q < count; q++) {
       const desc = descriptors[q]!;
       const child = spawnRigid(desc.cut, masses[q]!, desc.isRemnant);
       children.push(child);
-      const sample = source.sampleChild(child.pivotPx);
-      samples.push(sample);
+    }
+    const samples = source.sampleChildren(children);
+    for (const [q, sample] of samples.entries()) {
       rawSumMx += masses[q]! * sample.centre[0];
       rawSumMy += masses[q]! * sample.centre[1];
     }
@@ -1524,12 +1506,7 @@ export function executeSplit<K, R extends SpawnedRigidHandle>(options: {
           mq *
             (rxArr[q]! * actual.velocity[1] - ryArr[q]! * actual.velocity[0]) +
           iq * actual.spin;
-        keSum +=
-          0.5 *
-            mq *
-            (actual.velocity[0] * actual.velocity[0] +
-              actual.velocity[1] * actual.velocity[1]) +
-          0.5 * iq * actual.spin * actual.spin;
+        keSum += children[q]!.kineticEnergy;
       };
       for (let q = 0; q < count; q++) {
         if (q === heaviestIdx) continue;
@@ -1689,11 +1666,7 @@ export function remnantDeformation<K, R extends SpawnedRigidHandle>(
     const localStrain =
       denom > 0 ? Math.sqrt((2 * rem.storedElastic) / denom) : 0;
     if (localStrain > strain) strain = localStrain;
-    const vel = rem.rigid.velocity;
-    const spin = rem.rigid.spin;
-    ke +=
-      0.5 * rem.rigid.mass * (vel[0] * vel[0] + vel[1] * vel[1]) +
-      0.5 * rem.rigid.inertia * spin * spin;
+    ke += rem.rigid.kineticEnergy;
   }
   if (!(energy > 0)) return undefined;
   return {
