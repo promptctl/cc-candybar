@@ -74,16 +74,19 @@ export function reserveStatusline<Link>(
   return { ...frame, rows: [...padding, ...frame.rows] };
 }
 
-// [LAW:one-source-of-truth] The row a pane shows its statusline from: the
-// topmost line holding the row mark, which pads every cell of the bar, or `-`
-// while the pane is in a mode and shows something else.
-export const PRINTED_TOP = `#{?pane_in_mode,-,#{C:${ROW_MARK}}}`;
+// The last consecutive run of marked rows. It can include an adjacent
+// transcript copy, or be shorter than the footer if it is clipped.
+export interface MarkedRows {
+  readonly bottom: number;
+  readonly count: number;
+}
 
-// [LAW:parse-dont-validate] tmux's C format numbers lines from 1, or returns
-// zero for a miss: the top row from 0, or null for none shown.
-export function printedTop(sample: string): number | null {
-  const line = /^\d+$/.test(sample) ? Number(sample) : 0;
-  return line === 0 ? null : line - 1;
+export function markedRows(lines: readonly string[]): MarkedRows | null {
+  const bottom = lines.findLastIndex((line) => line.includes(ROW_MARK));
+  if (bottom < 0) return null;
+  let first = bottom;
+  while (first > 0 && lines[first - 1]!.includes(ROW_MARK)) first--;
+  return { bottom, count: bottom + 1 - first };
 }
 
 // Where a statusline shows: the row it starts on, from 0, and how many rows
@@ -93,10 +96,12 @@ export interface PrintedRows {
   readonly rows: number;
 }
 
-// [LAW:one-source-of-truth] The rows a statusline shows: from the top row a
-// read finds, as many as the answer taken there printed. None without both.
+// [LAW:one-source-of-truth] Both readers locate the final marked cell.
+// Only the answer taken at this site says how far up the footer extends.
 export const printedRows = (
-  top: number | null,
+  marked: MarkedRows | null,
   printed: number,
 ): PrintedRows | null =>
-  top === null || printed === 0 ? null : { top, rows: printed };
+  marked === null || printed === 0 || marked.count < printed
+    ? null
+    : { top: marked.bottom + 1 - printed, rows: printed };

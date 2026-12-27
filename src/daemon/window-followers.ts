@@ -1,7 +1,7 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import {
   printedRows,
-  printedTop,
+  type MarkedRows,
   type PrintedRows,
 } from "../render/printed-statusline.js";
 import {
@@ -95,19 +95,19 @@ interface Screen {
 const UNREAD: Screen = { asked: 0, served: 0, marks: { kind: "unread" } };
 
 // [LAW:parse-dont-validate] A helper's report of one screen read: the row
-// its topmost mark is on, or why it read none, and what the log says of it.
+// its bottommost mark is on, or why it read none, and what the log says of it.
 const marksOf = ({
-  top,
+  run,
   failure,
 }: {
-  readonly top: number | null;
+  readonly run: MarkedRows | null;
   readonly failure: string | null;
 }): {
   readonly read: Exclude<ScreenMarks, { kind: "unread" }>;
   readonly said: string;
 } =>
   failure === null
-    ? { read: { kind: "read", top }, said: topSaid(top, "on screen") }
+    ? { read: { kind: "read", run }, said: marksSaid(run, "on screen") }
     : { read: { kind: "failed", reason: failure }, said: `failed ${failure}` };
 
 interface Following {
@@ -131,10 +131,9 @@ interface Binding {
   readonly site: HeldSite;
 }
 
-const topSaid = (top: number | null, none: string): string =>
-  top === null ? `none ${none}` : `top=${top}`;
-const paneSaid = (footer: string | undefined): string =>
-  topSaid(printedTop(footer ?? ""), `sample=${footer ?? "unread"}`);
+const marksSaid = (run: MarkedRows | null, none: string): string =>
+  run === null ? `none ${none}` : `bottom=${run.bottom} marked=${run.count}`;
+const paneSaid = (run: MarkedRows | null): string => marksSaid(run, "in pane");
 
 // A pane follower whose pane closed stands until its session takes it back.
 const closed = (follower: Following): boolean =>
@@ -214,6 +213,7 @@ export class WindowFollowers {
     // [LAW:one-source-of-truth] The answer last taken at each site: how many
     // rows Claude printed there.
     private readonly takes: Pick<StatuslineTakes, "taken">,
+    private readonly followPane: (pane: TmuxHint | null) => void,
   ) {
     this.stopLogging = logIssueChanges(
       log,
@@ -435,7 +435,7 @@ export class WindowFollowers {
   }
 
   // [LAW:one-source-of-truth] A follower places from what its own reading
-  // knows: the top a pane's tmux server or a terminal's screen reads, and as
+  // knows: the bottom a pane's tmux server or a terminal's screen reads, and as
   // many rows as the answer taken there printed.
   // [LAW:one-source-of-truth] Rows count only while the panel has content:
   // an empty panel takes none, whichever reader found them.
@@ -476,7 +476,7 @@ export class WindowFollowers {
       session,
       follower,
       { clients: [client], selected: client, placement },
-      hasContent && marks.kind === "read" ? printedRows(marks.top, rows) : null,
+      hasContent && marks.kind === "read" ? printedRows(marks.run, rows) : null,
     );
   }
 
@@ -515,10 +515,7 @@ export class WindowFollowers {
     if (view?.kind !== "ok" || !place)
       return hide("Claude's tmux pane has not been read yet");
     const printed = hasContent
-      ? printedRows(
-          printedTop(place.footer ?? ""),
-          this.printedAt(siteOf(reading)),
-        )
+      ? printedRows(place.run, this.printedAt(siteOf(reading)))
       : null;
     this.publish(
       session,
@@ -536,19 +533,19 @@ export class WindowFollowers {
 
   private measured(pane: TmuxHint) {
     const view = this.servers.geometry(pane.socket);
-    return view ? paneIn(view, pane)?.footer : undefined;
+    return (view && paneIn(view, pane)?.run) ?? null;
   }
 
-  // The rows shown at a site, whoever follows it: from the top a pane's tmux
+  // The rows shown at a site, whoever follows it: from the bottom a pane's tmux
   // server or a terminal's screen last read, as many as the answer taken
   // there printed.
   printed(site: SiteHold): PrintedRows | null {
     if (site.kind === "refused") return null;
     const rows = this.printedAt(site);
     if (site.kind === "pane")
-      return printedRows(printedTop(this.measured(site.pane) ?? ""), rows);
+      return printedRows(this.measured(site.pane), rows);
     const { marks } = this.screen(site.tty);
-    return marks.kind === "read" ? printedRows(marks.top, rows) : null;
+    return marks.kind === "read" ? printedRows(marks.run, rows) : null;
   }
 
   // [LAW:single-enforcer] The host's one observer of a tmux server says when
@@ -631,6 +628,7 @@ export class WindowFollowers {
           ? "window bound none"
           : `window bound sid=${JSON.stringify(binding.session)} ${siteLabel(binding.site)}`,
       );
+      this.followPane(binding?.site.kind === "pane" ? binding.site.pane : null);
       if (binding === null) return this.watched.set(null);
       const { session, site } = binding;
       const prior = this.followerOf(session);

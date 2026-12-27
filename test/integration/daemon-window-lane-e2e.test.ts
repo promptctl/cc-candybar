@@ -120,7 +120,7 @@ const serverRead = (ids: number[]) =>
       `W @${id}|b25d,80x24,0,0,${id}|`,
       `P %${id} $0 1 0 1 1 ${id + 10} /dev/pts/${id}`,
       `L %${id}|$0|@${id}|0|0|80|24|0|1|1|`,
-      `R %${id} 22:0:23`,
+      `R %${id} 0`,
     ]),
     "C $0 terminal",
     "C $9 no-output",

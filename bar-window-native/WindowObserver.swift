@@ -377,18 +377,18 @@ private final class TerminalSampler {
     // waiting. The grid it was read against stands.
     private func readScreen(_ served: Int, to printed: (WindowPrintedMarks) -> Void) {
         guard case let .visible(_, _, .measured(grid)) = last else { return }
-        let top = text.flatMap { text in
+        let marks = text.flatMap { text in
             visibleText(text).map { visible in
-                markedTop(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
+                markedRows(text: visible.string, location: visible.location, grid: grid, bounds: { boundsOf(text, $0) })
             }
         }
-        let read: (top: Int?, failure: String?) = switch top {
+        let read: (run: WindowMarkedRows?, failure: String?) = switch marks {
         case nil: (nil, "Accessibility could not read \(terminal.name)'s screen text")
         case .unplaced?: (nil, "Accessibility would not place the statusline's mark on \(terminal.name)'s screen")
         case .absent?: (nil, nil)
-        case let .row(row)?: (row, nil)
+        case let .rows(run)?: (run, nil)
         }
-        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, top: read.top, served: served, failure: read.failure))
+        printed(WindowPrintedMarks(pid: Int(client.pid), tty: client.tty, run: read.run, served: served, failure: read.failure))
     }
 
     // Runs the lookup the tab question decided on, if it decided on one.

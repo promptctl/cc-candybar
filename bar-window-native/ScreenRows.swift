@@ -59,25 +59,36 @@ struct ReadGate {
 }
 
 // What a screen's text shows of the row mark the host pads the bar's cells
-// with (src/render/row-marks.ts): the grid row of the topmost one, none, or
+// with (src/render/row-marks.ts): the grid row of the bottommost one, none, or
 // one Accessibility would not place.
-enum MarkedTop: Equatable {
-    case row(Int)
+enum ScreenMarks: Equatable {
+    case rows(WindowMarkedRows)
     case absent
     case unplaced
 }
 
-// [LAW:one-source-of-truth] The topmost row mark, as tmux's search finds it in
-// a pane: the first in the screen's text, which runs row by row, on the row
+// [LAW:one-source-of-truth] The bottommost row mark, as tmux captures it in
+// a pane: the last in the screen's text, which runs row by row, on the row
 // Accessibility draws it on, in the same Accessibility points the grid was
 // measured in. Ranges are UTF-16 offsets from `location`, as Accessibility
 // counts text.
-func markedTop(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> MarkedTop {
+func markedRows(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> ScreenMarks {
     let mark = WindowConstants.rowMark.utf16
-    guard let at = text.utf16.firstIndex(of: mark.first!) else { return .absent }
+    guard let at = text.utf16.lastIndex(of: mark.first!) else { return .absent }
     let range = CFRange(location: location + text.utf16.distance(from: text.utf16.startIndex, to: at), length: mark.count)
     guard let box = bounds(range), box.height > 0 else { return .unplaced }
-    return .row(Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down)))
+    let bottom = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
+    // Terminal and iTerm separate physical rows by LF. Stop at the first
+    // unmarked line, including an empty one, without asking AX per row.
+    var count = 1
+    var prefix = text.utf16[..<at]
+    while let newline = prefix.lastIndex(of: 10) {
+        prefix = prefix[..<newline]
+        let line = prefix.reversed().prefix { $0 != 10 }
+        guard line.contains(mark.first!) else { break }
+        count += 1
+    }
+    return .rows(WindowMarkedRows(bottom: bottom, count: count))
 }
 
 // The visible text of a terminal's text area, and the offset it starts at.

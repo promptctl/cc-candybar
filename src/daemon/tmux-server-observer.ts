@@ -1,3 +1,4 @@
+import { markedRows, type MarkedRows } from "../render/printed-statusline.js";
 import { OWNER_CONTEXT, whyFailed, type Launcher } from "../proc/launcher.js";
 import {
   saysServerAbsent,
@@ -34,6 +35,12 @@ export interface TmuxObservation {
   close(): void;
 }
 
+export interface PaneMarks {
+  readonly pane: string;
+  readonly server: number;
+  readonly run: MarkedRows | null;
+}
+
 export interface TmuxServerObserver {
   // Hears `format` as the server at `socket` expands it, each time it may
   // have changed, until the client ends or the observation closes. A closed
@@ -42,7 +49,7 @@ export interface TmuxServerObserver {
     socket: string,
     format: string,
     events: {
-      snapshot: (raw: string, through: number) => void;
+      snapshot: (raw: string, through: number, footer?: PaneMarks) => void;
       lost: (loss: ObservationLoss) => void;
     },
   ): TmuxObservation;
@@ -64,6 +71,7 @@ const FOCUS = new Set([
 ]);
 
 export interface TmuxReads {
+  follow(pane: TmuxHint | null): void;
   retain(socket: string): () => void;
   name(hint: TmuxHint): Promise<string>;
   managed(hint: TmuxHint, marker: string): Promise<string>;
@@ -72,7 +80,8 @@ export interface TmuxReads {
 type Events = Parameters<TmuxServerObserver["observe"]>[2];
 interface Subscription {
   readonly events: Events;
-  read(): void;
+  notice(raw: string): void;
+  read(resubscribe?: boolean): void;
   // The reads sent, and the last one answered.
   sent: number;
   through: number;
@@ -102,14 +111,15 @@ function connect(launcher: ClientLauncher, socket: string, server: Server) {
     for (const answer of pending.splice(0)) answer([], loss.reason);
     server.subscription?.events.lost(loss);
   }
-  let block: { client: boolean; rows: string[] } | undefined;
+  let block: { id: string; client: boolean; rows: string[] } | undefined;
   const stdout = lineSplitter((line) => {
     if (!open) return;
     const word = line.split(" ", 1)[0]!;
-    if (word === "%begin") {
-      block = { client: line.endsWith(" 1"), rows: [] };
+    if (!block && word === "%begin") {
+      block = { id: line.slice(6), client: line.endsWith(" 1"), rows: [] };
     } else if (block) {
-      if (word !== "%end" && word !== "%error") {
+      // A captured transcript can itself contain tmux control lines.
+      if (line !== "%end" + block.id && line !== "%error" + block.id) {
         block.rows.push(line);
         return;
       }
@@ -119,11 +129,7 @@ function connect(launcher: ClientLauncher, socket: string, server: Server) {
       if (client) pending.shift()?.(rows, error);
       else if (error) stop({ kind: "failed", reason: error });
     } else if (word === "%subscription-changed") {
-      const subscription = server.subscription;
-      subscription?.events.snapshot(
-        line.slice(line.indexOf(" : ") + 3),
-        subscription.through,
-      );
+      server.subscription?.notice(line.slice(line.indexOf(" : ") + 3));
     } else if (FOCUS.has(word)) server.subscription?.read();
   });
   let said = "";
@@ -202,6 +208,7 @@ export function productionTmuxServerObserver(
   log: DaemonLogger,
 ): TmuxServerObserver & TmuxReads {
   const servers = new Map<string, Server>();
+  let followed: TmuxHint | null = null;
   function retain(socket: string) {
     const server: Server = servers.get(socket) ?? { users: 0 };
     servers.set(socket, server);
@@ -238,6 +245,13 @@ export function productionTmuxServerObserver(
   }
   return {
     retain,
+    follow(pane) {
+      const prior = followed;
+      followed = pane;
+      if (prior && prior.socket !== pane?.socket)
+        servers.get(prior.socket)?.subscription?.read();
+      if (pane) servers.get(pane.socket)?.subscription?.read();
+    },
     async name(hint) {
       const [row] = await query(hint, [
         "display-message",
@@ -267,8 +281,21 @@ export function productionTmuxServerObserver(
       const release = retain(socket);
       const server = servers.get(socket)!;
       const connection = client(socket);
-      const subscribe =
-        spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
+      const target = () => (followed?.socket === socket ? followed : null);
+      // [LAW:carrying-cost] Watch output only where the one panel follows.
+      // Older tmux releases expose activity for the window as a whole.
+      const subscribe = () => {
+        const pane = target();
+        // Match the leading % with ? to keep it out of tmux time expansion.
+        const activity = pane
+          ? `\tA #{S:#{W:#{P:#{?#{m:?${pane.pane.slice(1)},#{pane_id}},#{?pane_last_output_time,#{pane_last_output_time},#{window_activity}},}}}}`
+          : "";
+        return (
+          spelled([["refresh-client", "-B", `ccb::${format}${activity}`]]) +
+          "\n"
+        );
+      };
+      let trailing: (() => void) | undefined;
       const expand = spelled([["display-message", "-p", format]]) + "\n";
       // A subscription is answered with nothing; its values come as notices.
       const subscribed: Reply = (_rows, error) => {
@@ -281,22 +308,58 @@ export function productionTmuxServerObserver(
         events,
         sent: 0,
         through: 0,
-        read: () => {
+        notice(raw) {
+          if (!target()) {
+            events.snapshot(raw.split("\tA ", 1)[0]!, subscription.through);
+            return;
+          }
+          // [LAW:no-ambient-temporal-coupling] A second repaint in the
+          // same timestamp second produces no notice. Read once past it.
+          subscription.read(false);
+          trailing?.();
+          trailing = launcher.clock.after(
+            "tmux footer " + socket,
+            1000,
+            () => {
+              trailing = undefined;
+              if (target()) subscription.read(false);
+            },
+            { unref: true },
+          );
+        },
+        read: (resubscribe = true) => {
           const read = ++subscription.sent;
+          const pane = target();
+          let footer: PaneMarks | undefined;
           // [LAW:no-silent-failure] An expansion always names its server, so
           // an empty reply reaches the snapshot's reader as the defect it is.
           const expanded: Reply = (rows, error) => {
             if (server.subscription !== subscription) return;
             if (error)
               return connection.stop({ kind: "failed", reason: error });
+            if (pane !== target()) return;
             subscription.through = read;
-            events.snapshot(rows.join("\n"), read);
+            events.snapshot(rows.join("\n"), read, footer);
           };
-          connection.send(expand + subscribe, expanded, subscribed);
+          // [LAW:no-ambient-temporal-coupling] Queue the capture and its
+          // geometry together. Publish only once both replies have arrived.
+          const commands = resubscribe ? expand + subscribe() : expand;
+          const answers = resubscribe ? [expanded, subscribed] : [expanded];
+          if (!pane) return connection.send(commands, ...answers);
+          const capture = spelled([["capture-pane", "-p", "-t", pane.pane]]);
+          const captured: Reply = (lines, error) => {
+            if (error) log("warn", `tmux capture ${pane.pane}: ${error}`);
+            footer = {
+              pane: pane.pane,
+              server: pane.server,
+              run: error ? null : markedRows(lines),
+            };
+          };
+          connection.send(capture + "\n" + commands, captured, ...answers);
         },
       };
       server.subscription = subscription;
-      connection.send(subscribe, subscribed);
+      connection.send(subscribe(), subscribed);
       let early: (() => void) | undefined;
       const label = `visibility socket=${JSON.stringify(socket)} early read`;
       return {
@@ -321,6 +384,7 @@ export function productionTmuxServerObserver(
         close() {
           if (server.subscription !== subscription) return;
           delete server.subscription;
+          trailing?.();
           if (early) {
             early();
             log("info", `${label} dropped with its observation`);

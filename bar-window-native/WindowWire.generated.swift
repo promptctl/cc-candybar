@@ -294,15 +294,30 @@ extension WindowReadRows {
         seq = try fields.windowInteger(forKey: .seq)
     }
 }
+struct WindowMarkedRows: Codable, Equatable {
+    let bottom: Int
+    let count: Int
+    enum CodingKeys: String, CodingKey { case bottom, count }
+    var webFields: [String: Any] {
+        ["bottom": bottom, "count": count]
+    }
+}
+extension WindowMarkedRows {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        bottom = try fields.windowInteger(forKey: .bottom)
+        count = try fields.windowInteger(forKey: .count)
+    }
+}
 struct WindowPrintedMarks: Codable, Equatable {
     let pid: Int
     let tty: String
-    let top: Int?
+    let run: WindowMarkedRows?
     let served: Int
     let failure: String?
-    enum CodingKeys: String, CodingKey { case pid, tty, top, served, failure }
+    enum CodingKeys: String, CodingKey { case pid, tty, run, served, failure }
     var webFields: [String: Any] {
-        ["pid": pid, "tty": tty, "top": top.map { $0 as Any } ?? NSNull(), "served": served, "failure": failure.map { $0 as Any } ?? NSNull()]
+        ["pid": pid, "tty": tty, "run": run.map { $0.webFields as Any } ?? NSNull(), "served": served, "failure": failure.map { $0 as Any } ?? NSNull()]
     }
 }
 extension WindowPrintedMarks {
@@ -310,7 +325,7 @@ extension WindowPrintedMarks {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         pid = try fields.windowInteger(forKey: .pid)
         tty = try fields.decode(String.self, forKey: .tty)
-        top = try fields.windowInteger(forKey: .top)
+        run = try fields.decode(WindowMarkedRows?.self, forKey: .run)
         served = try fields.windowInteger(forKey: .served)
         failure = try fields.decode(String?.self, forKey: .failure)
     }
@@ -318,7 +333,7 @@ extension WindowPrintedMarks {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(pid, forKey: .pid)
         try fields.encode(tty, forKey: .tty)
-        try fields.encode(top, forKey: .top)
+        try fields.encode(run, forKey: .run)
         try fields.encode(served, forKey: .served)
         try fields.encode(failure, forKey: .failure)
     }

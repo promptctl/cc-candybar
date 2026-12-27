@@ -89,13 +89,14 @@ export const windowRecords = {
   },
   // Ask a screen client to read its rows; `seq` counts the asks.
   ReadRows: { properties: { seq: integer } },
-  // The grid row of the topmost row mark a screen client's terminal shows, or
+  MarkedRows: { properties: { bottom: integer, count: integer } },
+  // The last run of marked rows a screen client shows, or
   // null for none, and the last ask a read made after it arrived has served.
-  // A read that failed names why in `failure`, and its top is null.
+  // A read that failed names why in `failure`, and its run is null.
   PrintedMarks: {
     properties: {
       ...viewer,
-      top: { ...integer, nullable: true },
+      run: { ref: "MarkedRows", nullable: true },
       served: integer,
       failure: { ...text, nullable: true },
     },

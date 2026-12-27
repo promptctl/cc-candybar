@@ -1,8 +1,11 @@
+import { markedRows, printedRows } from "../../src/render/printed-statusline";
+import { ROW_MARK } from "../../src/render/row-marks";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
 import { spawnErrored } from "../../src/proc/launch";
 import {
   productionTmuxServerObserver,
   type ObservationLoss,
+  type PaneMarks,
 } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
 
@@ -28,6 +31,7 @@ function observed() {
   const write = jest.fn(),
     end = jest.fn();
   const snapshots: string[] = [];
+  const footers: (PaneMarks | undefined)[] = [];
   const throughs: number[] = [];
   const lost: ObservationLoss[] = [];
   const logged: string[] = [];
@@ -45,7 +49,8 @@ function observed() {
     },
   );
   const { close, readEarly } = observer.observe("/tmp/tmux-1/default", FORMAT, {
-    snapshot: (raw, through) => {
+    snapshot: (raw, through, footer) => {
+      footers.push(footer);
       snapshots.push(raw);
       throughs.push(through);
     },
@@ -60,6 +65,7 @@ function observed() {
     end,
     snapshots,
     throughs,
+    footers,
     lost,
     logged,
     close,
@@ -284,4 +290,72 @@ test("a client exit during discovery cannot be mistaken for an empty pane list",
   await finish(OK);
   await expect(discovery).rejects.toThrow("ended");
   expect(timers.due()).toEqual([]);
+});
+
+test("a stationary transcript copy cannot pin a moving two-row footer", () => {
+  const { observer, say, footers, timers, write } = observed();
+  const bar = [ROW_MARK + "Model", ROW_MARK + "Cost"];
+  const reply = (id: number, ...lines: string[]) =>
+    say(`%begin 1 ${id} 1`, ...lines, `%end 1 ${id} 1`);
+  reply(1);
+  observer.follow(pane);
+  expect(write.mock.calls.flat().join("")).toContain(
+    "'capture-pane' '-p' '-t' '%2'",
+  );
+  reply(2, ...bar, ...bar, "");
+  reply(3, READ);
+  reply(4);
+  const placed = () => printedRows(footers.at(-1)!.run, 2);
+  expect(placed()).toEqual({ top: 2, rows: 2 });
+
+  say(`%subscription-changed ccb $2 - - - : ${READ}\tA 123`);
+  reply(5, ...bar, "%begin 1 2 1", "%end 1 2 1", ...bar, "");
+  reply(6, READ);
+  expect(placed()).toEqual({ top: 4, rows: 2 });
+  // A final repaint within the same timestamp second produces no notice.
+  timers.fire();
+  reply(7, ...bar, "more", ...bar, "");
+  reply(8, READ);
+  expect(placed()).toEqual({ top: 3, rows: 2 });
+  expect(timers.due()).toEqual([]);
+  observer.follow(null);
+  reply(9, READ);
+  reply(10);
+  expect(footers.at(-1)).toBeUndefined();
+});
+
+test("a capture cannot place a pane after the follower switches", () => {
+  const { observer, say, footers } = observed();
+  observer.follow(pane);
+  observer.follow({ ...pane, pane: "%3" });
+  say(
+    "%begin 1 1 1",
+    "%end 1 1 1",
+    "%begin 1 2 1",
+    ROW_MARK,
+    "%end 1 2 1",
+    "%begin 1 3 1",
+    READ,
+    "%end 1 3 1",
+    "%begin 1 4 1",
+    "%end 1 4 1",
+    "%begin 1 5 1",
+    "no visible footer",
+    "%end 1 5 1",
+    "%begin 1 6 1",
+    READ,
+    "%end 1 6 1",
+  );
+  expect(footers).toEqual([{ server: 7, pane: "%3", run: null }]);
+});
+
+test("a clipped footer cannot borrow an unmarked prompt row", () => {
+  const visible = markedRows([
+    ROW_MARK + "echo",
+    "",
+    "prompt",
+    ROW_MARK + "first",
+  ]);
+  expect(printedRows(visible, 2)).toBeNull();
+  expect(printedRows(visible, 1)).toEqual({ top: 3, rows: 1 });
 });

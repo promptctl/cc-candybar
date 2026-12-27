@@ -1,3 +1,4 @@
+import { printedRows } from "../../src/render/printed-statusline";
 import { autorun, compareStructural, reaction } from "mobx";
 import { PaneVisibility, readServer } from "../../src/daemon/pane-visibility";
 import type {
@@ -141,6 +142,7 @@ test("the layout places each pane once however many sessions link its window", (
           active: true,
           running: true,
           floating: null,
+          run: null,
           windowLayout: { kind: "pane", pane: "%1" },
         },
       ],
@@ -637,4 +639,52 @@ test("every loss is logged with how many came in a row", () => {
     ["warn", 'visibility socket="/a" lost=1 failed: tmux control client ended'],
     ["warn", 'visibility socket="/a" lost=2 failed: tmux control client ended'],
   ]);
+});
+
+test("the last marked row belongs only to its live pane outside copy mode", () => {
+  const bottom = (mode: number, server: number) => {
+    const result = readServer(
+      snapshot(
+        7,
+        row,
+        "W @1|b25d,80x24,0,0,1|",
+        "L %1|$1|@1|0|0|80|24|0|1|1|",
+        `R %1 ${mode}`,
+      ),
+      { server, pane: "%1", run: { bottom: 15, count: 2 } },
+    );
+    if (result.kind !== "read" || result.geometry.kind !== "ok")
+      throw new Error("expected a tiled pane");
+    return result.geometry.value.panes.get("%1")!.run?.bottom ?? null;
+  };
+  expect(bottom(0, 7)).toBe(15);
+  expect(bottom(1, 7)).toBeNull();
+  expect(bottom(0, 8)).toBeNull();
+});
+
+test("a new take can change the height inside an unchanged run of marks", () => {
+  const { visibility, registrations, moved } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const raw = snapshot(7, row, "W @1|b25d,80x24,0,0,1|",
+    "L %1|$1|@1|0|0|80|24|0|1|1|", "R %1 0");
+  const read = (through: number) => registrations[0]!.events.snapshot(
+    raw, through, { server: 7, pane: "%1", run: { bottom: 22, count: 4 } },
+  );
+  let height = 2;
+  const placed: unknown[] = [];
+  moved.mockImplementation(() => {
+    const marks = visibility.geometry("/a")!.panes.get("%1")!.run;
+    placed.push(printedRows(marks, height));
+  });
+  read(1);
+  height = 4;
+  registrations[0]!.readEarly.mockReturnValueOnce(2).mockReturnValueOnce(3);
+  visibility.readEarly("/a", "pane %1 height changed");
+  // Read 2 has been sent. A background pane asks before its reply arrives.
+  visibility.readEarly("/a", "pane %2 height changed");
+  read(2);
+  expect(placed.at(-1)).toEqual({ top: 19, rows: 4 });
+  read(3);
+  read(4);
+  expect(placed).toEqual([{ top: 21, rows: 2 }, { top: 19, rows: 4 }]);
 });
