@@ -3,7 +3,10 @@ import {
   signal,
   type Observation,
 } from "../../packages/motion/src/contract";
-import { type Bounds } from "../../packages/motion/src/geometry";
+import {
+  pixelsPerMetre,
+  type Bounds,
+} from "../../packages/motion/src/geometry";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { unitsPerSecond } from "../../packages/motion/src/time";
 import {
@@ -137,6 +140,44 @@ it("front speed changes tip passage while the first released chip and unobstruct
   expect(slow.last).toBeGreaterThan(fast.last);
   expect(slow.chip).toEqual(fast.chip);
   expect(slow.delivery).toEqual(fast.delivery);
+});
+
+it("breaks and reassembles 48 labels and their narrow joiners within the grain budget, including on replay", () => {
+  const w = rig<string>();
+  const bar: Record<string, Bounds> = {};
+  for (let i = 0; i < 48; i++) {
+    const x = (i % 8) * 128;
+    const y = Math.floor(i / 8) * 16;
+    bar[`label${i}`] = box(x, y, 120, 16);
+    bar[`join${i}`] = box(x + 120, y, 8, 16);
+  }
+  w.rules.use(
+    chain(
+      shatter({ grainSize: 16 / pixelsPerMetre }),
+      "firstOpening",
+      assemble(),
+    ),
+    debris({ bottom: 96 / pixelsPerMetre }),
+  );
+  w.solver.fit(0, replace(bar));
+  const keys = Object.keys(bar);
+  const mass = w.sample(0).pieces.reduce((sum, p) => sum + p.mass, 0);
+  // [LAW:behavior-not-structure] Replay presses the seated stock. A blocked
+  // row can also sleep, so account for the entire outgoing drawing.
+  for (const start of [0, 2000]) {
+    w.solver.fit(start, replace(bar));
+    const end = w.sample(start + 2000);
+    expect(new Set(end.fractures.map((f) => f.key))).toEqual(new Set(keys));
+    const spent = end.exchanges.flatMap((e) =>
+      e.outgoing ? [e.outgoing] : [],
+    );
+    // A 120 × 16 label fits eight grains, an 8 × 16 joiner splits in two.
+    expect(spent.length).toBeLessThanOrEqual(48 * (8 + 2));
+    expect(spent.reduce((sum, p) => sum + p.mass, 0)).toBeCloseTo(mass, 7);
+    expect(end.pieces.map((p) => p.key)).toEqual(keys);
+    expect(end.pieces.every((p) => p.status === "fitted")).toBe(true);
+    expect(w.solver.active).toBe(false);
+  }
 });
 
 it("an insufficient strike cannot pass a tip, release a blocked same-key face or report a break", () => {
@@ -282,6 +323,7 @@ it("imprints changing glyphs once when a restored display owes the seating step"
 
 it("keeps one-sided changes usable and rejects malformed authored choices before touching the world", () => {
   expect(() => shatter({ speed: 0 })).toThrow(MotionError);
+  expect(() => shatter({ grainSize: 0 })).toThrow(MotionError);
   expect(() => chain(shatter(), "late" as "cold", assemble())).toThrow(
     MotionError,
   );

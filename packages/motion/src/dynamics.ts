@@ -2260,13 +2260,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
     const piece =
       matter.kind === "rigid" ? matter.pieces[0]! : matter.arrivals[0]!.piece;
-    const strike = compress(
-      String(key),
-      piece,
-      load.pressure,
-      elastic,
-      fracture,
-    );
+    const strike = compress(String(key), piece, load, elastic, fracture);
     if (!strike) return false;
     const result = this.commitSplit(
       key,
