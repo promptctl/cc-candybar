@@ -4,15 +4,22 @@
     {
       "version": "pr-1300",
       "ref": "refs/pull/1300/merge",
-      "sha": "76b153da1af05c557470873f4adb200ec2dccc6d",
-      "timestamp": "2026-12-27T02:37:21.605Z",
+      "sha": "25bb96b36bc690c8e0c5ab76a99de50b5185d3dd",
+      "timestamp": "2026-12-27T02:39:33.659Z",
       "commits": [
         {
-          "sha": "76b153da1af05c557470873f4adb200ec2dccc6d",
+          "sha": "25bb96b36bc690c8e0c5ab76a99de50b5185d3dd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T19:34:40-07:00",
-          "message": "Merge ff7ff651f48dabac6c120c630d49eb77071318a1 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+          "timestamp": "2026-12-27T02:35:31Z",
+          "message": "Merge bd3d49f0e1b8a091428d287b12aef68703efc1d5 into 33545ab33177f57fae45c35e6e3effbd2c327e57\n"
+        },
+        {
+          "sha": "bd3d49f0e1b8a091428d287b12aef68703efc1d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T19:35:19-07:00",
+          "message": "fix(site): return an explicit empty result while the thermal layout mounts\n"
         },
         {
           "sha": "ff7ff651f48dabac6c120c630d49eb77071318a1",
