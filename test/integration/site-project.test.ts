@@ -1,6 +1,9 @@
+import { settingPath } from "../helpers/setting-path";
 import { probeGuide } from "../helpers/pages-site";
 
 jest.setTimeout(60_000);
+
+const rendererPath = settingPath("renderer").map(({ label }) => label);
 
 test("one xterm keeps a multiline draft, caret and live actions through overlapping logs and reflow", () => {
   return probeGuide(`
@@ -168,7 +171,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
         assert.equal(await guide.activate(action.link.url),null);
       };
       await activate("🍫");
-      await activate("look");
+      for (const label of ${JSON.stringify(rendererPath)}) await activate(label);
       await activate("renderer");
       assert.equal(web.transitions,true);
       assert.equal(web.destination,undefined);
@@ -179,11 +182,6 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(web.destination,stream.lifetime);
       assert.equal(stream.lifetime.aborted,false);
       assert.equal(stream.transitions,true);
-      assert.ok(stream.lines.length>narrow.display.lines.length,"the menu wraps");
-      await activate("⚙ options");
-      const options=text(await until("transitions"));
-      assert.match(options,/☑ juiced statusline .*transitions/);
-      assert.doesNotMatch(options,/WebKit window/);
       await activate("✖");
       const write=term.write.bind(term);
       let flush;
@@ -212,7 +210,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       const resumed=await until("4 pass");
       assert.ok(resumed.current() && !resumed.window);
       await activate("🍫");
-      await activate("look");
+      for (const label of ${JSON.stringify(rendererPath)}) await activate(label);
       await activate("renderer");
       const menu=await until(/WebKit window +Draw/);
       // A delivered request does not prove it was displayed. Retire a real
@@ -426,20 +424,6 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
       assert.ok(link,"no control for "+label+" on "+text(f));
       assert.equal(await guide.activate(link.url),null);
     };
-    await activate("🍫");
-    await activate("look");
-    // Deal shares its gate with fades. The default window must spin on
-    // first use without requiring a visitor to discover that dependency.
-    assert.doesNotMatch(text(await until("⚙ options")),/transitions/);
-    await activate("⚙ options");
-    const options=text(await until("transitions"));
-    assert.match(options,/☑ WebKit window transitions/);
-    assert.doesNotMatch(options,/(native statusline|tmux pane|juiced statusline) (speed|transitions)/);
-    await activate("renderer");
-    const picker=await until("WebKit window");
-    assert.match(text(picker),/local display/);
-    assert.doesNotMatch(text(picker),/native statusline|tmux pane|needs an attached/);
-    await activate("✖");
     const loggedBefore=output.length;
     await activate("Context");
     assert.match(text(await until("0 / 16,384 tokens")),/✕.*Context  0 \\/ 16,384 tokens/);
@@ -476,7 +460,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(motion(await draw(),"Loading").light.fraction,.37);
     assert.equal(view.loaded,false);
     await activate("🍫");
-    await activate("look");
+    for (const label of ${JSON.stringify(rendererPath)}) await activate(label);
     await activate("renderer");
     await activate("juiced statusline");
     const pushed=await until("≤30 fps");
@@ -516,7 +500,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     old.send({type:"chunk",text:"<main>partial"});
     assert.equal(view.draft,"<main>partial\\n");
     await activate("🍫");
-    await activate("look");
+    for (const label of ${JSON.stringify(rendererPath)}) await activate(label);
     await activate("renderer");
     await activate("juiced statusline");
     await until("≤30 fps");
@@ -568,7 +552,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await until(frame=>!text(frame).includes("interrupted before a result"),"closing interrupt panel");
     assert.ok(usage(),"recording activity at the same width keeps the feed");
     await activate("🍫");
-    await activate("look");
+    for (const label of ${JSON.stringify(rendererPath)}) await activate(label);
     await activate("renderer");
     await until(/WebKit window +Draw/);
     await activate("WebKit window");

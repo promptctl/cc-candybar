@@ -179,7 +179,6 @@ describe("slash controls and the session's tmux pane", () => {
     "%s: the menu's tray and auto-compact controls stay, take no click and say what they need",
     async (_name, hints) => {
       const { text, lines } = await bar(hints, { menu: true });
-      expect(text).toContain("🎨 look");
       expect(lines).toEqual([]);
       expect(occurrences(text, `/compact /model /clear ${NEEDS}`)).toBe(2);
       expect(text).toMatch(new RegExp(`⇲ 400\\.0K( [−+↺])+ ${NEEDS}`));

@@ -312,7 +312,7 @@ const submenuSeg = (name: SubmenuName): string => `${SETTINGS_NS}${name}`;
 const submenuToggle = (name: SubmenuName): string =>
   `${submenuSeg(name)}.toggle`;
 // The accordion every list and submenu laid in `place` joins.
-const accordionOf = (place: Place): string =>
+export const accordionOf = (place: Place): string =>
   isSubmenu(place)
     ? sharedMenuStateKey(`${SETTINGS_NS}${place}Pickers`)
     : PICKER_KEY;

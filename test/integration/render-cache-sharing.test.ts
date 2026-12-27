@@ -1,3 +1,4 @@
+import { TABS } from "../../src/config/menu-places";
 import { debugSampleLabel } from "../../src/config/about-labels";
 import { ABOUT_GLYPH as ABOUT_BUTTON, DEBUG_CLOSED_GLYPH } from "../../src/config/glyph-library";
 import type { DebugSamples } from "../../src/config/debug-segments";
@@ -45,7 +46,7 @@ import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
 import { instantOf } from "../../src/utils/instant";
-import { effectsOf, CLICK_VERBS } from "../helpers/click";
+import { effectsOf, menuTriggerOf, CLICK_VERBS } from "../helpers/click";
 import { clickVerb, recordRender, testVerbContext } from "../helpers/click";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { parseEffects, VERB_DISPATCH } from "../../src/click/wire";
@@ -776,34 +777,34 @@ const walkMenu = async (
   recordRender(sessionState, view.sessionId);
   const ctx = testVerbContext(sessionState, undefined, config);
   let last = drawnBytes(view);
-  for (const text of labels) {
-    const hit = linksOf(last).find((l) => l.text === text);
-    if (hit === undefined)
-      throw new Error(`no link "${text}" in:\n${textOf(last)}`);
-    const { verb, value } = linkClick(hit.url);
+  const follow = async (url: string) => {
+    const { verb, value } = linkClick(url);
     const effects =
       verb === VERB_DISPATCH ? parseEffects(value) : [{ verb, value }];
     for (const e of effects) await CLICK_VERBS.get(e.verb)!(e.value, ctx);
     last = drawnBytes(view);
+  };
+  for (const text of labels) {
+    const hit = linksOf(last).find((l) => l.text === text);
+    if (hit === undefined)
+      throw new Error(`no link "${text}" in:\n${textOf(last)}`);
+    await follow(hit.url);
+    if (!TABS.some((tab) => tab.label === text)) continue;
+    // Exercise the lists this tab offers, wherever the settings live.
+    const visited = new Set<string>();
+    for (;;) {
+      const next = linksOf(last)
+        .map(({ url }) => ({ url, trigger: menuTriggerOf(config, effectsOf(url)) }))
+        .find(({ trigger }) => trigger && !visited.has(trigger.member));
+      if (!next?.trigger) break;
+      visited.add(next.trigger.member);
+      await follow(next.url);
+    }
   }
   return last;
 };
 
-// Every tab, with the theme's and the preset's lists and the gear's opened
-// inside theirs.
-const TAB_WALK = [
-  "🍫",
-  "🎨 look",
-  "🎨 theme",
-  "⚙",
-  "◐ style ▀▀▀",
-  "🎼 variation",
-  "🔆 shade",
-  "📚 saves & presets",
-  "▦ preset",
-  "⚙ config",
-  "⚡ session",
-];
+const TAB_WALK = ["🍫", ...TABS.map(({ label }) => label)];
 
 // [LAW:verifiable-goals] What a steady daemon holds stays what it held: once
 // every session has drawn, drawing again builds nothing, retires nothing and

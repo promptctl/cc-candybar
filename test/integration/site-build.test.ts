@@ -1,3 +1,4 @@
+import { DOOR_CLOSE_GLYPH } from "../../src/config/glyph-library";
 import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createServer } from "node:http";
@@ -207,12 +208,12 @@ test("the built site renders, clicks, and seeks its scenario with no server", as
   expect(r.first).toContain("~/c/tidepool");
   expect(r.first).toContain("fix-cache-timer");
   expect(r.refused).toBeNull();
-  expect(r.opened).toContain("🎨 look");
+  expect(r.opened).toContain(DOOR_CLOSE_GLYPH);
   // Turn 1, mid-work: the todo list and the tools the transcript says are running.
   expect(r.working).toMatch(/2\/3 Finding the race/);
   expect(r.working).toContain("Bash");
   // The seek moved the scenario, not the session: the menu the click opened is still open.
-  expect(r.working).toContain("🎨 look");
+  expect(r.working).toContain(DOOR_CLOSE_GLYPH);
   expect(r.copied).toMatch(/^the browser did not copy .*; the text: \S+$/);
 });
 

@@ -62,8 +62,7 @@ test("pnpm bar draws the bar and follows a click on the door to the menu", () =>
     const { stdout } = await run(["bar", "--cwd", checkout, DOOR_GLYPH]);
     const [closed, opened] = stdout.split(`--- ${DOOR_GLYPH}\n`);
     expect(closed).toContain("--- closed");
-    expect(closed).not.toContain("🎨 look");
-    expect(opened).toContain("🎨 look");
+    expect(closed).not.toContain(DOOR_CLOSE_GLYPH);
     expect(opened).toContain(DOOR_CLOSE_GLYPH);
   }));
 

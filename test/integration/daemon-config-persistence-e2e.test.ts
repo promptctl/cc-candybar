@@ -38,9 +38,14 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
+import { type Effect, effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
 import { effectsOf } from "../helpers/click";
-import { sharedMenuStateKey } from "../../src/config/menu-keys";
+import { pickerKey, settingPath } from "../helpers/setting-path";
+
+const reveal = (sid: string, setting: "theme" | "padding"): Effect[] =>
+  settingPath(setting).map(({ key, member }) => ({
+    verb: VERB_SET_STATE, args: [sid, key, member],
+  }));
 
 // The theme picker on the door's first line, open, naming `theme` beside its swatch
 // (brandon-theme-swatch-8v9r), read off the visible text.
@@ -48,7 +53,7 @@ const showsTheme = (out: Frame, theme: string): boolean =>
   textOf(out).includes(`${theme} ▀▀▀`);
 // Opening the theme picker: the write its label's click makes.
 const OPEN_THEME_PICKER = [
-  sharedMenuStateKey("candybar.pickers"),
+  pickerKey("theme"),
   "candybar.apply.theme",
 ];
 import { listResolvablePaletteNames } from "../../src/themes/policy";
@@ -121,20 +126,19 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
         ),
       );
 
-      // The theme picker sits in the 🎨 look tab.
       await click(
         daemon,
         drawnLink(
           daemon,
           effectsUrl([
-            { verb: VERB_SET_STATE, args: [SID, "candybar.tab", "look"] },
+            ...reveal(SID, "theme"),
           ]),
         ),
       );
 
       const menuOpen = await render(daemon, SID, projectDir);
 
-      // The look tab shows the theme picker, `🎨 theme ▀▀▀`, not its row of
+      // The menu shows the theme picker, `🎨 theme ▀▀▀`, not its row of
       // swatches: the label is the row's toggle (a set-state write on the
       // pickers accordion key, whose member is the apply action's name, with
       // the row's page cursor beside it). Click it before any per-theme
@@ -144,7 +148,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
           landsAt(
             BUNDLED,
             e,
-            sharedMenuStateKey("candybar.pickers"),
+            pickerKey("theme"),
             "candybar.apply.theme",
           ),
         ),
@@ -231,7 +235,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
               verb: VERB_SET_STATE,
               args: [OTHER_SID, "candybar.menu", "open"],
             },
-            { verb: VERB_SET_STATE, args: [OTHER_SID, "candybar.tab", "look"] },
+            ...reveal(OTHER_SID, "theme"),
             { verb: VERB_SET_STATE, args: [OTHER_SID, ...OPEN_THEME_PICKER] },
           ]),
         ),
@@ -257,13 +261,12 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
       );
       expect(targetThemeUrl).toBeDefined();
       await click(daemon, targetThemeUrl!);
-      // The padding stepper sits in the ⚙ config tab.
       await click(
         daemon,
         drawnLink(
           daemon,
           effectsUrl([
-            { verb: VERB_SET_STATE, args: [SID, "candybar.tab", "config"] },
+            ...reveal(SID, "padding"),
           ]),
         ),
       );
@@ -313,7 +316,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
         drawnLink(
           daemon,
           effectsUrl([
-            { verb: VERB_SET_STATE, args: [SID, "candybar.tab", "look"] },
+            ...reveal(SID, "theme"),
             { verb: VERB_SET_STATE, args: [SID, ...OPEN_THEME_PICKER] },
           ]),
         ),
@@ -364,7 +367,7 @@ describe("candybar-config-engine-71o.5: a daemon's click → persist → restart
               verb: VERB_SET_STATE,
               args: [FRESH_SID, "candybar.menu", "open"],
             },
-            { verb: VERB_SET_STATE, args: [FRESH_SID, "candybar.tab", "look"] },
+            ...reveal(FRESH_SID, "theme"),
             { verb: VERB_SET_STATE, args: [FRESH_SID, ...OPEN_THEME_PICKER] },
           ]),
         ),

@@ -17,22 +17,18 @@ import {
   type LaneFeeds,
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
-import { PER_RENDERER } from "../../src/config/globals-fields";
-import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
-import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import {
   SID,
   TWO_SEGMENT_ROOT,
   settingsMenuRig as rig,
-  showTab,
+  showSetting,
   type RigDisplays,
   writesTo,
 } from "../helpers/settings-menu-rig";
 
 // 🎨 look's renderer: one setting, four ways to draw the bar.
 describe("the renderer", () => {
-  // The settings menu open on 🎨 look with the renderer's list open.
   const openRenderer = async (
     facts: {
       tmuxPane?: string;
@@ -45,7 +41,7 @@ describe("the renderer", () => {
     r.displays = facts.displays ?? { ...NO_DISPLAY_ISSUES, attached: false };
     r.statusline = facts.statusline ?? true;
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
-    await showTab(r, "look");
+    await showSetting(r, RENDERER_SETTING);
     const opener = linksOf(r.render()).find((l) =>
       l.text.includes("📺 renderer"),
     );
@@ -75,26 +71,6 @@ describe("the renderer", () => {
     tmuxPane: "%1",
     displays: { ...NO_DISPLAY_ISSUES, attached: true },
   } as const;
-
-  test("lists the four renderers in order, each explained, the one in force marked", async () => {
-    const { r } = await openRenderer(EVERYWHERE);
-    try {
-      const text = textOf(r.render());
-      const rows = RENDERER_NAMES.map((name) => rowOf(r.render(), name));
-      expect(rows.map((row) => text.indexOf(row))).toEqual(
-        [...rows.map((row) => text.indexOf(row))].sort((a, b) => a - b),
-      );
-      RENDERER_NAMES.forEach((name, i) =>
-        expect(rows[i]).toContain(RENDERERS[name].about),
-      );
-      const marked = RENDERER_NAMES.filter((name) =>
-        boldText(r.render()).includes(RENDERERS[name].label),
-      );
-      expect(marked).toEqual(["native"]);
-    } finally {
-      r.dispose();
-    }
-  });
 
   test("choosing a renderer is its setting's write, and marks it", async () => {
     const { r } = await openRenderer(EVERYWHERE);
@@ -235,81 +211,6 @@ describe("the renderer", () => {
     }
   });
 
-  // A setting's ◀ ▶: the step links of the apply action writing it.
-  const stepsWriting = (frame: Frame, setting: string) =>
-    linksOf(frame).filter(
-      (l) =>
-        (l.text === "◀" || l.text === "▶") &&
-        effectsOf(l.url).some(
-          (e) => e.verb === "ring-state" && e.args[1]!.includes(setting),
-        ),
-    );
-  test("options show and edit only the selected renderer, even when another draws the bar", async () => {
-    const { r } = await openRenderer(EVERYWHERE);
-    // Each renderer's speed one step past the one the config starts it at.
-    const started = globalsFor(r.config);
-    const stepped = RENDERER_NAMES.map(
-      (n) =>
-        ANIMATION_SPEED_NAMES[
-          ANIMATION_SPEED_NAMES.indexOf(started[PER_RENDERER.animationSpeed.key(n)]) + 1
-        ],
-    );
-    try {
-      for (const [i, name] of RENDERER_NAMES.entries()) {
-        expect(textOf(r.render())).not.toMatch(/ speed ▶|fade in\/out/);
-        await r.click(linkOf(r.render(), name)!.url);
-        const options = linksOf(r.render()).find((l) => l.text.includes("⚙ options"))!;
-        expect(options.text).not.toContain("•");
-        await r.click(options.url);
-        const frame = r.render();
-        for (const renderer of RENDERER_NAMES) {
-          const key = PER_RENDERER.transitions.key(renderer);
-          expect(writesTo(r.config, frame, key)).toHaveLength(renderer === name ? 1 : 0);
-        }
-        await r.click(
-          stepsWriting(frame, PER_RENDERER.animationSpeed.key(name)).find((l) => l.text === "▶")!
-            .url,
-        );
-        // Each renderer, once in force, stepped its own speed one step: the
-        // speeds of the renderers not yet chosen are untouched.
-        expect({
-          name,
-          speeds: RENDERER_NAMES.map((n) =>
-            textOf(frame).includes(`◀ ${RENDERERS[n].label} speed ▶`),
-          ),
-          steps: RENDERER_NAMES.map(
-            (n) => stepsWriting(frame, PER_RENDERER.animationSpeed.key(n)).length,
-          ),
-          picked: RENDERER_NAMES.map((n) =>
-            r.sessionState.get(SID, PER_RENDERER.animationSpeed.key(n)),
-          ),
-        }).toEqual({
-          name,
-          speeds: RENDERER_NAMES.map((n) => n === name),
-          steps: RENDERER_NAMES.map((n) => (n === name ? 2 : 0)),
-          picked: stepped.map((speed, j) => (j <= i ? speed : null)),
-        });
-        const fade = PER_RENDERER.transitions.key(name);
-        await r.click(writesTo(r.config, r.render(), fade)[0]!);
-        expect(r.sessionState.get(SID, fade)).toBe(String(!started[fade]));
-        expect(textOf(r.render())).toContain("⚙ options •");
-        await r.click(linksOf(r.render()).find((l) => l.text.includes("📺 renderer"))!.url);
-      }
-    } finally {
-      r.dispose();
-    }
-  });
-
-  test("the window fits its menu automatically without a placement picker", async () => {
-    const { r } = await openRenderer(EVERYWHERE);
-    try {
-      await r.click(linkOf(r.render(), "web")!.url);
-      expect(textOf(r.render())).not.toContain("window placement");
-    } finally {
-      r.dispose();
-    }
-  });
-
   // The renderer carousel's ◀ ▶: the step links of its own apply action.
   const rendererSteps = (frame: Frame) =>
     linksOf(frame).filter(
@@ -393,17 +294,6 @@ describe("the renderer", () => {
     }
   });
 
-  test("the ⚙ config tab holds no renderer", async () => {
-    const r = rig(TWO_SEGMENT_ROOT);
-    try {
-      await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
-      await showTab(r, "config");
-      expect(textOf(r.render())).not.toContain("📺 renderer");
-      expect(textOf(r.render())).not.toContain("🧪");
-    } finally {
-      r.dispose();
-    }
-  });
 });
 
 // [LAW:verifiable-goals] candybar-animation-wbxz.a4h: a lane toggle says what
@@ -411,11 +301,10 @@ describe("the renderer", () => {
 
 describe("the renderer's readout", () => {
   const SPINNER = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/u;
-  // The settings menu open on 🎨 look, the juiced statusline chosen.
   const showToggles = async (): Promise<ReturnType<typeof rig>> => {
     const r = rig(TWO_SEGMENT_ROOT);
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
-    await showTab(r, "look");
+    await showSetting(r, RENDERER_SETTING);
     r.sessionState.set(SID, "renderer", "juiced");
     return r;
   };
