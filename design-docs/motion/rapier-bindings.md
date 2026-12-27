@@ -1,6 +1,6 @@
 # Investigating Rapier bindings
 
-**Only expose functionality Rapier already provides upstream.** A binding gives JavaScript access to an existing native operation or result. Keep bindings in [our fork](https://github.com/brandon-fryslie/rapier) and build them to the quality required for upstream review. [Do not open Rapier pull requests.](../../AGENTS.md#rapier)
+**Only expose functionality Rapier already provides upstream.** A binding gives JavaScript access to an existing native operation or result. Keep bindings in [our fork](https://github.com/promptctl/rapier) and build them to the quality required for upstream review. [Do not open Rapier pull requests.](../../AGENTS.md#rapier)
 
 Start with the smallest scene that answers the caller's question. Can unmodified upstream Rapier already produce the needed result? Can the installed JavaScript package read it?
 
@@ -27,6 +27,14 @@ Keep the engine unchanged. This includes solver, event, collision, storage and l
 - Exercise the rebuilt JavaScript package against the same native operation with the same inputs. Check the returned data and side effects. A read must leave the simulation unchanged. Test shared bindings in both 2D and 3D.
 - Run formatting on clean sources before generating packages. Follow the [bindings CI workflow](https://github.com/dimforge/rapier/blob/master/.github/workflows/typescript-bindings.yml) for the full build. The compatibility tests import the **deterministic** builds. Test the ordinary 2D compatibility build separately for Candybar.
 - When Candybar needs a change from the fork, pin a reproducible build and link the tested revision.
+
+## Optional fluid build
+
+Use [the Salva compatibility build](https://github.com/promptctl/rapier/tree/930975bc6e78089baa0dd6f0c09c86596f4d3e91/bindings/typescript/salva) for the entire fluid scene. Two WASM modules cannot share Rapier handles. Keep the ordinary npm alias for other applications. The fluid workspace has its own lockfile and inherits the .10 bindings on the [unmodified engine](https://github.com/dimforge/rapier/tree/475caa3ff4646fd9a796b67d14116256f4962bc7).
+
+Run `salva/build.sh` and `salva/test.sh` from `bindings/typescript` after installing the tools in the linked README. Check the printed reverse dependency tree for one local `rapier2d 0.36.1`. The test installs the packed tarball and compares the same free wall and water with native Rust before advancing the rigid world. The uncoupled wall keeps its velocity. Moving a wall away, removing it or reusing its slot must also leave the fluid free of its former samples.
+
+Call `liquid.step()` before `world.step()` on the same clock. Salva already applies the reaction. The [Salva fork](https://github.com/promptctl/salva/compare/34eda88e...f4d5e132) retires orphaned boundaries before grid insertion and commits DFSPH advection to the fluid. Otherwise removing a fluid and adding another before the next step transfers the old velocity change to the new particles.
 
 ## Example — soft contact impulses
 
