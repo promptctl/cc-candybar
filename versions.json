@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e",
+      "timestamp": "2026-12-27T05:08:42.247Z",
+      "commits": [
+        {
+          "sha": "e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:05:58-07:00",
+          "message": "feat(motion): launch streaming particles and exchange momentum through shared air (#1306)\n\nStream thermal and unheated particles, launch Rapier disks through prescribed wind and resolve two-way momentum transfer with shared air and moving rigid boundaries. Includes the package example and packaged browser checks."
+        }
+      ]
+    },
+    {
       "version": "pr-1308",
       "ref": "refs/pull/1308/merge",
       "sha": "a666858030002ea6bbeeebcbf2633530f7e70817",
@@ -128,21 +143,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:54:07-07:00",
           "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8fb9ddec5ef48f390279b6d76c69d7a029a4bf11",
-      "timestamp": "2026-12-27T04:49:00.087Z",
-      "commits": [
-        {
-          "sha": "8fb9ddec5ef48f390279b6d76c69d7a029a4bf11",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:47:06-07:00",
-          "message": "docs(motion): pin the optional Salva and Rapier build (#1303)"
         }
       ]
     },
