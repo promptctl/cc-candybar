@@ -1,11 +1,11 @@
 import { readPanelView, type PanelView } from "../bar-window/layout.js";
-import { PRINTED_TOP } from "../render/printed-statusline.js";
 import { compareStructural, observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type {
   ObservationLoss,
+  PaneBottom,
   TmuxObservation,
   TmuxServerObserver,
 } from "./tmux-server-observer.js";
@@ -70,7 +70,7 @@ export interface TmuxServerView {
 export const SERVER_READ =
   `B #{pid}\t#{S:#{W:W ${WINDOW_LAYOUT}|#{?window_zoomed_flag,#{window_visible_layout},}\t#{P:P #{pane_id} #{session_id} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}\tL ` +
   PANE_LAYOUT +
-  `\tR #{pane_id} ${PRINTED_TOP}\t}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}\tK ${CLIENT_LAYOUT}|#{client_activity}\t,}}}E #{pid}`;
+  `\tR #{pane_id} #{pane_in_mode}\t}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}\tK ${CLIENT_LAYOUT}|#{client_activity}\t,}}}E #{pid}`;
 
 // [LAW:decomposition] Where each pane of a server is tiled, read from the
 // rows window followers lay out from. Apart from the view, so a pane that
@@ -86,7 +86,7 @@ export interface ServerGeometry {
 // A pane's place, with the tiled layout of the window it stands in.
 export type TiledPane = PaneGeometry & {
   readonly windowLayout: LayoutCell;
-  readonly footer?: string;
+  readonly bottom: number | null;
 };
 
 // The pane each client of a server would type into: the active pane of the
@@ -130,6 +130,7 @@ export const clientPanesOf = (read: ServerRead): ClientPanes | null => {
 // and a read can never say its server is gone.
 export function readServer(
   raw: string,
+  footer?: PaneBottom,
 ): ServerRead | (ObservationLoss & { readonly kind: "failed" | "defect" }) {
   const defect = (reason: string) => ({ kind: "defect", reason }) as const;
   const rows = raw.split("\t");
@@ -143,6 +144,7 @@ export function readServer(
   const controlled = new Set<string>();
   let clients = 0;
   const rowsOfPanes: RegExpExecArray[] = [];
+  let marked: PaneBottom | undefined;
   const layout: string[] = [];
   const clientRows: string[] = [];
   for (const row of rows) {
@@ -153,7 +155,18 @@ export function readServer(
       layout.push(row.replace(/\|\d+$/, ""));
       continue;
     }
-    if (/^[LWR] /.test(row)) {
+    if (row.startsWith("R ")) {
+      const [, pane, mode] = row.split(" ");
+      if (
+        footer?.server === serverPid &&
+        pane === footer.pane &&
+        mode === "0" &&
+        footer.bottom !== null
+      )
+        marked = footer;
+      continue;
+    }
+    if (/^[LW] /.test(row)) {
       layout.push(row);
       continue;
     }
@@ -227,7 +240,10 @@ export function readServer(
   let geometry: Asked<ServerGeometry>;
   const visible = new Map<string, string>();
   try {
-    geometry = { kind: "ok", value: readGeometry(serverPid, layout, visible) };
+    geometry = {
+      kind: "ok",
+      value: readGeometry(serverPid, layout, visible, marked),
+    };
   } catch (err) {
     geometry = {
       kind: "failed",
@@ -256,7 +272,8 @@ export function readServer(
     panels,
     view: { serverPid, panes },
     geometry,
-    layout: layout.join("\n"),
+    layout:
+      layout.join("\n") + (marked ? `\nR ${marked.pane} ${marked.bottom}` : ""),
   };
 }
 
@@ -266,20 +283,16 @@ function readGeometry(
   serverPid: number,
   rows: readonly string[],
   visible: Map<string, string>,
+  marked: PaneBottom | undefined,
 ): ServerGeometry {
   const places = new Map<string, PaneGeometry>();
   const windows = new Map<string, LayoutCell>();
-  const footers = new Map<string, string>();
   for (const row of rows) {
     // A row per session the pane's window is linked into, each placing the
     // pane alike; and so for a window's layout.
     if (row.startsWith("L ")) {
       const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
       places.set(place.pane, place);
-    }
-    if (row.startsWith("R ")) {
-      const [, pane, sample] = row.split(" ");
-      if (pane && sample) footers.set(pane, sample);
     }
     if (row.startsWith("W ")) {
       const fields = row.slice(2).split("|");
@@ -293,7 +306,11 @@ function readGeometry(
     const windowLayout = windows.get(place.window);
     if (!windowLayout)
       throw new Error("tmux listed a pane in a window it gave no layout for");
-    panes.set(pane, { ...place, windowLayout, footer: footers.get(pane) });
+    panes.set(pane, {
+      ...place,
+      windowLayout,
+      bottom: marked?.pane === pane ? marked.bottom : null,
+    });
   }
   return { serverPid, panes };
 }
@@ -598,9 +615,9 @@ export class PaneVisibility {
     try {
       const client = this.observer.observe(socket, SERVER_READ, {
         lost,
-        snapshot: (raw, through) => {
+        snapshot: (raw, through, footer) => {
           if (!current()) return;
-          const read = readServer(raw);
+          const read = readServer(raw, footer);
           if (read.kind !== "read") return lost(read);
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;

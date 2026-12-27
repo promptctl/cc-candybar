@@ -178,6 +178,7 @@ export class TmuxWindow {
           active: places.size === 0,
           running: true,
           floating: null,
+          bottom: null,
         });
         return { t: "p", ...box, I: cell.pane };
       }

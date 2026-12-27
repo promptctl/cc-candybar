@@ -417,31 +417,34 @@ func checkScreenAsks() {
     expect(served == [1, 3], "The trailing read serves the latest ask")
 }
 
-// The host's mark on a screen: the topmost one, on the row its own cell is
+// The host's mark on a screen: the bottommost one, on the row its own cell is
 // drawn on, with offsets counted in UTF-16 as Accessibility counts them.
 do {
     let mark = WindowConstants.rowMark
     let grid = CellGrid(firstCell: CGRect(x: 0, y: 100, width: 10, height: 20), columns: 80, rows: 30)
     let lines = ["$ claude", "> fix 🛠️ it", "\u{E0B0}" + mark + "Model" + mark, "\u{E0B0}" + mark + "Cost" + mark]
-    let text = lines.joined(separator: "\n")
-    // The row a UTF-16 offset is on, from where each line starts.
-    var starts = [Int]()
-    var at = 40
-    for line in lines {
-        starts.append(at)
-        at += line.utf16.count + 1
+    for gap in [[], ["transcript", "more"]] as [[String]] {
+        let echoed = lines + gap + lines.suffix(2)
+        let text = echoed.joined(separator: "\n")
+        // The row a UTF-16 offset is on, from where each line starts.
+        var starts = [Int]()
+        var at = 40
+        for line in echoed {
+            starts.append(at)
+            at += line.utf16.count + 1
+        }
+        let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
+        var asked = [Int]()
+        let found = markedBottom(text: text, location: 40, grid: grid) { range in
+            asked.append(range.location)
+            return CGRect(x: 10, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
+        }
+        expect(found == .row(echoed.count - 1), "The bottommost mark is found on its own row")
+        expect(asked == [at - 2], "Only the bottommost mark is placed, by its own cell")
+        expect(markedBottom(text: text, location: 40, grid: grid) { _ in nil } == .unplaced,
+               "A mark Accessibility will not place is said to be unplaced")
     }
-    let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
-    var asked = [Int]()
-    let found = markedTop(text: text, location: 40, grid: grid) { range in
-        asked.append(range.location)
-        return CGRect(x: 10, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
-    }
-    expect(found == .row(2), "The topmost mark is found on its own row")
-    expect(asked == [starts[2] + 1], "Only the topmost mark is placed, by its own cell")
-    expect(markedTop(text: text, location: 40, grid: grid) { _ in nil } == .unplaced,
-           "A mark Accessibility will not place is said to be unplaced")
-    expect(markedTop(text: lines[0], location: 0, grid: grid) { _ in nil } == .absent,
+    expect(markedBottom(text: lines[0], location: 0, grid: grid) { _ in nil } == .absent,
            "A screen with no mark shows no statusline")
 }
 

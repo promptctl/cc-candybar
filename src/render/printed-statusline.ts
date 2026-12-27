@@ -74,16 +74,11 @@ export function reserveStatusline<Link>(
   return { ...frame, rows: [...padding, ...frame.rows] };
 }
 
-// [LAW:one-source-of-truth] The row a pane shows its statusline from: the
-// topmost line holding the row mark, which pads every cell of the bar, or `-`
-// while the pane is in a mode and shows something else.
-export const PRINTED_TOP = `#{?pane_in_mode,-,#{C:${ROW_MARK}}}`;
-
-// [LAW:parse-dont-validate] tmux's C format numbers lines from 1, or returns
-// zero for a miss: the top row from 0, or null for none shown.
-export function printedTop(sample: string): number | null {
-  const line = /^\d+$/.test(sample) ? Number(sample) : 0;
-  return line === 0 ? null : line - 1;
+// [LAW:one-source-of-truth] Claude draws below the transcript. A copy
+// above the footer can carry every mark, even on an adjacent row.
+export function markedBottom(lines: readonly string[]): number | null {
+  const row = lines.findLastIndex((line) => line.includes(ROW_MARK));
+  return row < 0 ? null : row;
 }
 
 // Where a statusline shows: the row it starts on, from 0, and how many rows
@@ -93,10 +88,12 @@ export interface PrintedRows {
   readonly rows: number;
 }
 
-// [LAW:one-source-of-truth] The rows a statusline shows: from the top row a
-// read finds, as many as the answer taken there printed. None without both.
+// [LAW:one-source-of-truth] Both readers locate the final marked cell.
+// Only the answer taken at this site says how far up the footer extends.
 export const printedRows = (
-  top: number | null,
+  bottom: number | null,
   printed: number,
 ): PrintedRows | null =>
-  top === null || printed === 0 ? null : { top, rows: printed };
+  bottom === null || printed === 0 || bottom + 1 < printed
+    ? null
+    : { top: bottom + 1 - printed, rows: printed };

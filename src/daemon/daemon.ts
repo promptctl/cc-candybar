@@ -1173,6 +1173,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     },
     barSelection,
     statuslineTakes,
+    tmux.follow,
   );
   const displayBinding = new DisplayBinding<RendererName>(log, (name) => {
     const link = renderers.get(name)?.link;

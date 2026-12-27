@@ -145,14 +145,14 @@ export function readPanelView(
 }
 
 // What a terminal's screen last showed of Claude's statusline: nothing yet,
-// the row its topmost mark is on or null for none, or why the read failed.
+// the row its bottommost mark is on or null for none, or why the read failed.
 export type ScreenMarks =
   | { readonly kind: "unread" }
-  | { readonly kind: "read"; readonly top: number | null }
+  | { readonly kind: "read"; readonly bottom: number | null }
   | { readonly kind: "failed"; readonly reason: string };
 
 // [LAW:types-are-the-program] Where a panel goes over a terminal tab that
-// holds only Claude: the rows Claude printed, from its marked top, across the
+// holds only Claude: the rows Claude printed, ending at its marked bottom, across the
 // whole grid. The tab's own observation says whether it shows, and the mark
 // says where the rows start.
 export function placeScreen(
@@ -186,7 +186,7 @@ function placeMarks(
       reason: "Claude's terminal screen has not been read yet",
     };
   if (marks.kind === "failed") return { kind: "failed", issue: marks.reason };
-  const statusline = printedRows(marks.top, printed);
+  const statusline = printedRows(marks.bottom, printed);
   if (!statusline)
     return {
       kind: "hidden",

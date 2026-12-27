@@ -141,6 +141,7 @@ test("the layout places each pane once however many sessions link its window", (
           active: true,
           running: true,
           floating: null,
+          bottom: null,
           windowLayout: { kind: "pane", pane: "%1" },
         },
       ],
@@ -637,4 +638,25 @@ test("every loss is logged with how many came in a row", () => {
     ["warn", 'visibility socket="/a" lost=1 failed: tmux control client ended'],
     ["warn", 'visibility socket="/a" lost=2 failed: tmux control client ended'],
   ]);
+});
+
+test("the last marked row belongs only to its live pane outside copy mode", () => {
+  const bottom = (mode: number, server: number) => {
+    const result = readServer(
+      snapshot(
+        7,
+        row,
+        "W @1|b25d,80x24,0,0,1|",
+        "L %1|$1|@1|0|0|80|24|0|1|1|",
+        `R %1 ${mode}`,
+      ),
+      { server, pane: "%1", bottom: 15 },
+    );
+    if (result.kind !== "read" || result.geometry.kind !== "ok")
+      throw new Error("expected a tiled pane");
+    return result.geometry.value.panes.get("%1")!.bottom;
+  };
+  expect(bottom(0, 7)).toBe(15);
+  expect(bottom(1, 7)).toBeNull();
+  expect(bottom(0, 8)).toBeNull();
 });
