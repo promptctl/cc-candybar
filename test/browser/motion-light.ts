@@ -51,14 +51,15 @@ function stage(device: Device) {
     world.dispose();
     root.remove();
   }
-  return { root, clock, world, button, draw, dispose };
+  return { root, clock, world, layout, button, draw, dispose };
 }
 
 // At half height, the shadow falls at twice the vane position minus
 // the lamp position. The receivers and the lamp remain fixed.
 function shadows(device: Device) {
-  const { root, clock, world, button, draw, dispose } = stage(device);
+  const { root, clock, world, layout, button, draw, dispose } = stage(device);
   const mount = button("mount", 160, 20, 18, 12);
+  mount.node.textContent = "A";
   const vane = button("vane", 130, 70, 18, 16);
   button("side", 50, 90, 12, 12);
   button("left", 100, 120, 100, 24);
@@ -90,6 +91,16 @@ function shadows(device: Device) {
       JSON.stringify(lit.pieces) === JSON.stringify(initial.pieces),
     "A lamp disturbed resting material",
   );
+  // A pointer cannot activate unresolved ink, but its fitted support still
+  // carries the same lamp.
+  const brightness = red(220);
+  layout.commit("light", new Map([["mount", caller.api.scramble()]]));
+  clock.turn(0);
+  check(
+    clock.pending() && red(220) === brightness && brightness > dark,
+    "Scrambling the support switched off its lamp",
+  );
+  draw();
   const gl = device.canvas.getContext("webgl2")!;
   const original = gl.bufferSubData;
   let uploads = 0;

@@ -14,6 +14,7 @@ import { fitted, type Layout, type Sheet } from "./layout.js";
 import type { Setup } from "./rules.js";
 import type { Device, World } from "./browser.js";
 import { groups } from "./groups.js";
+import { inkTimeline, presentInk } from "./ink.js";
 import { history } from "./history.js";
 import { timeline } from "./time.js";
 import { requireStrike } from "./values.js";
@@ -123,8 +124,8 @@ export function motion<K extends string>(
       views.has(view);
     view.paint(completed, live);
     // [LAW:single-enforcer] Losing a camera can release a sleeping grip.
-    // Sustain mechanical or thermal evolution only if a camera displayed this sample.
-    if (!live() || !dynamics.active) return;
+    // Keep ink and physics running only while a camera displays this sample.
+    if (!live() || (completed.activity === "idle" && !dynamics.active)) return;
     for (const camera of views) {
       const shown = camera.presentation.get();
       if (
@@ -170,7 +171,11 @@ export function motion<K extends string>(
     const id = ++sample;
     let completed: Sample<K>;
     try {
-      const { materials, observation } = update((now) => dynamics.sample(now));
+      const { materials, observation, animating } = update((now) => {
+        const { materials, observation } = dynamics.sample(now);
+        const animating = presentInk(materials, dynamics.acceptedTime);
+        return { materials, observation, animating };
+      });
       completed = {
         fit,
         materials,
@@ -180,7 +185,7 @@ export function motion<K extends string>(
           ...observation,
           simulationMs: pendingCostMs,
         },
-        activity: dynamics.active ? "running" : "idle",
+        activity: animating || dynamics.active ? "running" : "idle",
       };
     } catch (cause) {
       stale(failure("Cannot sample motion", cause));
@@ -387,7 +392,7 @@ export function motion<K extends string>(
     runAll(cleanup.splice(0).reverse());
   }
   try {
-    dynamics = new Dynamics<K, Sheet>();
+    dynamics = new Dynamics<K, Sheet>(undefined, inkTimeline);
     cleanup.push(() => dynamics.dispose());
     main = new Viewport<K>(root, device, pick);
     views.add(main);

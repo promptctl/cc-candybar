@@ -1,4 +1,5 @@
 import { illumination } from "./motion-light";
+import { animatedInk } from "./motion-ink";
 import { cutCells } from "./motion-cells";
 import { behaviors } from "./motion-inputs";
 import { frame, hold, layouts, settle } from "./motion-layout";
@@ -319,6 +320,10 @@ async function visit() {
   interruptStep(root, device);
   refitBeforePaint(root, device);
   compareFlights(root, device);
+  refuses(() => api.scramble({ seconds: 0 }));
+  refuses(() => api.scrambleOut({ speed: -1 }));
+  refuses(() => api.scramble({ seed: NaN }));
+  await animatedInk(device);
   cutCells();
   await layouts(device);
   await illumination(device);

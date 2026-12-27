@@ -23,6 +23,7 @@ import {
   type Triangle,
 } from "./layout.js";
 
+import { copyCanvas, lettering, type Ink, type GlyphSlot } from "./ink.js";
 import { rectangle } from "./geometry.js";
 
 export interface Geometry {
@@ -31,6 +32,7 @@ export interface Geometry {
 }
 interface Fitted<K> {
   readonly fit: FlexStripFit<K>;
+  readonly ink?: ReadonlyMap<K, Ink>;
   readonly geometry: Geometry;
   readonly action: ActionAt<K>;
   readonly terminal?: TerminalColors;
@@ -63,11 +65,14 @@ function paint(
 
 function inscribe(
   ctx: CanvasRenderingContext2D,
-  segment: Segment,
-  start: number,
+  patch: Patch,
+  left: number,
+  top: number,
   [cw, ch]: Vec,
   terminal: TerminalColors | undefined,
+  deferred?: Array<(slots: GlyphSlot[]) => void>,
 ) {
+  const { segment, start, offset, end, row } = patch;
   const style = segment.style;
   const { bold, italic, reverse, ...unsupported } = style?.attributes ?? {};
   if (
@@ -80,30 +85,54 @@ function inscribe(
 
   const foreground = paint(style?.color, terminal, true);
   const background = paint(style?.bgcolor, terminal, false);
-  const x = start * cw;
-  const width = segment.cellLength * cw;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, 0, width, ch);
-  ctx.clip();
+  const x = (start - left) * cw,
+    y = (row - top) * ch;
+  const width = (end - start) * cw;
   ctx.fillStyle = reverse ? foreground : background;
-  ctx.fillRect(x, 0, width, ch);
-  ctx.fillStyle = reverse ? background : foreground;
-  // One terminal row leaves room for descenders.
-  ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  let column = start;
-  for (const glyph of graphemes(segment.text)) {
-    // [LAW:one-source-of-truth] RichJS supplies advances. One glyph can cover
-    // two cells and survive a physical cut through its middle.
-    const advance = cellLen(glyph);
-    ctx.fillText(glyph, (column + advance / 2) * cw, ch / 2, advance * cw);
-    column += advance;
+  ctx.fillRect(x, y, width, ch);
+  // Keep the original segment clip, including a fractional divider at a
+  // join. Only animated body text waits for the bare paper to be saved.
+  function write(slots?: GlyphSlot[]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, ch);
+    ctx.clip();
+    ctx.fillStyle = reverse ? background : foreground;
+    ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const first = start - left + offset;
+    let column = first;
+    for (const glyph of graphemes(segment.text)) {
+      // [LAW:one-source-of-truth] RichJS supplies advances. One glyph can
+      // cover two cells and survive a physical cut through its middle.
+      const advance = cellLen(glyph);
+      ctx.fillText(
+        glyph,
+        (column + advance / 2) * cw,
+        y + ch / 2,
+        advance * cw,
+      );
+      if (slots && advance > 0)
+        slots.push({
+          glyph,
+          row: row - top,
+          col: column,
+          x: column * cw,
+          y,
+          width: advance * cw,
+          height: ch,
+          font: ctx.font,
+          foreground: ctx.fillStyle,
+        });
+      column += advance;
+    }
+    ctx.restore();
+    if (column !== first + segment.cellLength)
+      throw new MotionError("Glyph advances do not match the fitted cells");
   }
-  ctx.restore();
-  if (column !== start + segment.cellLength)
-    throw new MotionError("Glyph advances do not match the fitted cells");
+  if (deferred && patch.part === "body") deferred.push(write);
+  else write();
 }
 
 // [LAW:one-source-of-truth] A cut is a fraction of the sheet's width. It
@@ -209,6 +238,8 @@ function sheet<K extends string>(
   const lines = Math.max(...patches.map((p) => p.row)) + 1 - top;
   const height = lines * ch;
   const width = columns * cw;
+  const run = host.ink?.get(key);
+  const deferred: Array<(slots: GlyphSlot[]) => void> | undefined = run && [];
   const ink = doc.createElement("canvas");
   // Keep diagonal edges and rotated strokes sharp without changing mass.
   ink.width = Math.ceil(2 * width);
@@ -266,13 +297,14 @@ function sheet<K extends string>(
     if (part === "divider")
       for (const triangle of rectangle(start - left, row - top, end - start, 1))
         face(triangle, null);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.beginPath();
-    ctx.rect(0, 0, w, ch);
-    ctx.clip();
-    inscribe(ctx, segment, patch.offset, cellPx, terminal);
-    ctx.restore();
+    inscribe(ctx, patch, left, top, cellPx, terminal, deferred);
+  }
+  let letters;
+  if (run && deferred) {
+    const paper = copyCanvas(ink).canvas;
+    const slots: GlyphSlot[] = [];
+    for (const write of deferred) write(slots);
+    letters = lettering(run, slots, paper);
   }
   for (const { row, start, end } of spans) {
     const cells = new Map<number, Region>();
@@ -296,6 +328,7 @@ function sheet<K extends string>(
     sizePx: [width, height],
     extent: [columns, lines],
     ink,
+    lettering: letters,
     triangles,
     source: key,
     generation,
