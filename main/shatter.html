@@ -7,7 +7,7 @@
   <title>Shatter · Motion studies · cc-candybar</title>
   <link rel="icon" href="./icon.svg">
   <link rel="preload" href="./rich-powerline.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./shatter.css?v=6f6118a9bb66">
+  <link rel="stylesheet" href="./shatter.css?v=ba7cc50d306e">
 </head>
 <body>
   <header>
@@ -20,28 +20,58 @@
         <span class="eyebrow">Motion studies <b>/</b> 02</span>
         <h1>Shatter<span>.</span></h1>
       </div>
-      <p>Follow the impact from left to right. Tune the burst and choose when the next bar starts to assemble.</p>
+      <p>WebKit and Juiced trade places segment by segment. Each label scrambles at full speed until its last piece lands.</p>
     </div>
-    <div class="choices">
-      <div role="group" aria-label="Play an example">
-        <button data-example="shatter" disabled>Shatter</button>
-        <button data-example="assemble" disabled>Assemble</button>
-        <button data-example="chain" disabled>Chain</button>
-      </div>
-      <label class="handoff" hidden>Start assembly
-        <select id="handoff" disabled>
-          <option value="first">At first opening</option>
-          <option value="last" selected>At last break</option>
-          <option value="cold">After last ember</option>
+    <div class="tools">
+      <div class="presets">
+        <select id="preset" aria-label="Saved presets" disabled>
+          <option value="" disabled selected>Saved presets</option>
         </select>
-      </label>
-      <span class="frame-graph"></span>
+        <button id="import" disabled>Import JSON</button>
+        <input type="file" id="presetFile" accept=".json,application/json" hidden>
+        <button id="export" disabled>Export JSON</button>
+      </div>
+      <div class="seed">
+        <label for="seed">Seed
+          <input id="seed" type="number" inputmode="numeric" min="0" max="4294967295" step="1" required disabled
+            title="Enter a whole number from 0 to 4294967295">
+        </label>
+        <button id="shuffle" title="Shuffle seed" disabled>Shuffle ⤨</button>
+      </div>
+      <div class="options">
+        <label class="check">Scramble <input type="checkbox" id="scramble" checked disabled></label>
+        <label class="handoff">Start assembly
+          <select id="handoff" disabled>
+            <option value="first" selected>Per segment</option>
+            <option value="last">At last break</option>
+            <option value="cold">After last ember</option>
+          </select>
+        </label>
+      </div>
     </div>
+    <div id="presetStatus" role="status"></div>
+    <dialog id="saveDialog" aria-labelledby="saveTitle">
+      <form id="saveForm">
+        <h2 id="saveTitle">Save preset</h2>
+        <label for="presetName">Preset name</label>
+        <input type="text" id="presetName" autocomplete="off" required autofocus>
+        <p>Settings and seed are saved in this browser. Export JSON to keep a file you can load anywhere.</p>
+        <div id="saveError" role="alert"></div>
+        <div class="actions">
+          <button type="button" id="cancelSave">Cancel</button>
+          <button type="submit" class="primary" id="savePreset">Save</button>
+        </div>
+      </form>
+    </dialog>
     <section aria-label="Shatter and assemble" class="studio">
       <div id="stage">
         <canvas aria-label="A two-row service statusline breaks apart and reassembles." role="img"></canvas>
         <button id="meter" title="Pin this token reading" disabled>Pin token count</button>
-        <div class="legend"><span id="state">Loading…</span><span id="population"></span></div>
+        <div class="legend">
+          <span id="state">Loading…</span>
+          <span class="frame-graph"></span>
+          <span id="population"></span>
+        </div>
         <p role="alert" id="error" hidden></p>
         <noscript>Enable JavaScript to run Shatter.</noscript>
       </div>
@@ -54,42 +84,54 @@
         </button>
         <input aria-label="Playhead in seconds" id="time" type="range" min="0" step=".001" disabled>
         <output for="time" id="elapsed">0.00 s</output>
-        <button id="strike" title="Add an animation to the current playback" disabled>+ Assemble</button>
+        <button class="primary" id="save" disabled>Save preset</button>
       </div>
     </section>
     <section aria-label="Controls" class="settings">
-      <label>Shatter speed <output for="shatter" id="shatterValue"></output>
-        <input type="range" id="shatter" min=".25" max="2" step=".05" value="1" disabled>
+      <label for="shatter">Shatter speed <output for="shatter" id="shatterValue"></output>
+        <input type="range" id="shatter" name="shatterSpeed" min=".25" max="2" step=".05" value="1" disabled>
       </label>
-      <label>Burst energy <output for="energy" id="energyValue"></output>
-        <input type="range" id="energy" min=".2" max="2" step=".05" value="1" disabled>
+      <label for="shatterStagger" title="Spacing between strikes. At 0× all segments start together.">Shatter stagger <output for="shatterStagger" id="shatterStaggerValue"></output>
+        <input type="range" id="shatterStagger" name="shatterStagger" min="0" max="4" step=".05" value="1" disabled>
       </label>
-      <label>Assemble speed <output for="assemble" id="assembleValue"></output>
-        <input type="range" id="assemble" min=".5" max="2" step=".05" value="1" disabled>
+      <label for="assemble">Assemble speed <output for="assemble" id="assembleValue"></output>
+        <input type="range" id="assemble" name="assembleSpeed" min=".5" max="2" step=".05" value="1" disabled>
       </label>
-      <div class="lettering">
-        <label class="check">Scramble <input type="checkbox" id="scramble" checked disabled></label>
-        <output for="duration" id="durationValue"></output>
-        <input aria-label="Scramble duration in seconds" type="range" id="duration" min=".2" max="2" step=".02" value=".94" disabled>
-      </div>
-      <label>Playback speed <output for="speed" id="rate"></output>
-        <input type="range" id="speed" min=".1" max="1.5" step=".05" value="1" disabled>
+      <label for="assembleStagger" title="Spacing between assembly starts. At 0× each segment starts as soon as its space is clear after handoff.">Assemble stagger <output for="assembleStagger" id="assembleStaggerValue"></output>
+        <input type="range" id="assembleStagger" name="assembleStagger" min="0" max="4" step=".05" value="1" disabled>
       </label>
-      <label>Gravity <output for="gravity" id="pull"></output>
-        <input type="range" id="gravity" min=".35" max="2" step=".05" value="1" disabled>
+      <label for="scrambleSpeed">Scramble speed <output for="scrambleSpeed" id="scrambleSpeedValue"></output>
+        <input type="range" id="scrambleSpeed" name="scrambleHz" data-unit=" Hz" min="5" max="90" step="1" disabled>
       </label>
-      <label>Tokens <output for="tokens" id="reading"></output>
-        <input type="range" id="tokens" min="1000" value="1317" disabled>
+      <label for="speedEase">Speed ease-out <output for="speedEase" id="speedEaseValue"></output>
+        <input type="range" id="speedEase" name="speedEasePercent" data-unit="%" min="0" max="100" step="1" disabled>
       </label>
-      <button id="reset" disabled>Reset effects</button>
+      <label for="letterEase">Letter ease-out <output for="letterEase" id="letterEaseValue"></output>
+        <input type="range" id="letterEase" name="letterEasePercent" data-unit="%" min="0" max="100" step="1" disabled>
+      </label>
+      <label for="duration">Resolve time <output for="duration" id="durationValue"></output>
+        <input aria-label="Resolve time after landing in seconds" type="range" id="duration" name="resolveSeconds" data-unit=" s" min=".2" max="2" step=".02" disabled>
+      </label>
+      <label for="energy">Burst energy <output for="energy" id="energyValue"></output>
+        <input type="range" id="energy" name="burstEnergy" min=".2" max="2" step=".05" value="1" disabled>
+      </label>
+      <label for="gravity">Gravity <output for="gravity" id="pull"></output>
+        <input type="range" id="gravity" name="gravityG" min=".35" max="2" step=".05" value="1" disabled>
+      </label>
+      <label for="speed">Playback speed <output for="speed" id="rate"></output>
+        <input type="range" id="speed" name="playbackSpeed" min=".1" max="1.5" step=".05" value="1" disabled>
+      </label>
+      <label for="tokens">Tokens <output for="tokens" id="reading"></output>
+        <input type="range" id="tokens" name="tokens" min="1000" value="1317" disabled>
+      </label>
     </section>
-    <pre aria-label="Most recent call"><code id="code"></code></pre>
+    <pre aria-label="Current animation"><code id="code"></code></pre>
     <footer>
       <span id="note" role="status">Change Tokens during assembly. Click the finished segment to pin a reading.</span>
-      <button id="seed" title="Change seed and replay" disabled>Shuffle <span></span> ⤨</button>
+      <button id="reset" disabled>Reset effects</button>
     </footer>
   </main>
-  <script type="module" src="./shatter.js?v=6f6118a9bb66"></script>
+  <script type="module" src="./shatter.js?v=ba7cc50d306e"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   var MANIFEST_URL = "../versions.json";
