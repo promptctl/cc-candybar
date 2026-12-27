@@ -1,0 +1,264 @@
+import { rapier as R } from "../../../../packages/motion/src/ready";
+export { ready } from "../../../../packages/motion/src/ready";
+import {
+  Grips,
+  type Grip,
+  type GripHost,
+} from "../../../../packages/motion/src/grip";
+import { constraint } from "../../../../packages/motion/src/joints";
+import type { Vec } from "../../../../packages/motion/src/contract";
+
+export const dt = 1 / 120,
+  width = 1.8,
+  height = 1,
+  wall = 0.1,
+  fill = 0.42;
+export const area = width * height * fill,
+  density = 1000;
+export const anchor = { x: 0, y: 2.2 },
+  length = 0.66,
+  tagRadius = 0.145;
+export const halfStage = 2.15,
+  top = 2.32,
+  floor = -wall;
+export type Load = "water" | "dense" | "ballast";
+export type Payload = "tag" | "drop" | "miss";
+export interface Setup {
+  load: Load;
+  payload: Payload;
+  density: number;
+}
+export const initial: Setup = { load: "water", payload: "tag", density: 1750 };
+
+function water(world: R.World, load: Exclude<Load, "ballast">) {
+  const [columns, rows] = load === "water" ? [30, 7] : [100, 21];
+  const count = columns * rows;
+  // Salva's default 2D volume is 0.8 times the enclosing square.
+  const radius = Math.sqrt(area / (3.2 * count));
+  const pipeline = new R.FluidsPipeline(world, radius, 2);
+  const xy = new Float32Array(count * 2);
+  const dx = (width - 4 * radius) / (columns - 1);
+  const dy = area / count / dx;
+  for (let i = 0; i < count; i++) {
+    xy[2 * i] = ((i % columns) - (columns - 1) / 2) * dx;
+    xy[2 * i + 1] = 2 * radius + Math.floor(i / columns) * dy;
+  }
+  const id = pipeline.addFluid(xy, density, { fluid: 0.5, boundary: 1 });
+  return { pipeline, id, radius };
+}
+
+export function tank(setup: Setup) {
+  const world = new R.World({ x: 0, y: -9.81 });
+  world.timestep = dt;
+  const origin = world.createRigidBody(R.RigidBodyDesc.fixed());
+  const liquid =
+    setup.load === "ballast" ? undefined : water(world, setup.load);
+  const dynamic = () => R.RigidBodyDesc.dynamic().setCcdEnabled(true);
+  const vessel = world.createRigidBody(dynamic().setAngularDamping(0.6));
+  function box(body: R.RigidBody, x: number, y: number, w: number, h: number) {
+    const shape = R.ColliderDesc.cuboid(w / 2, h / 2)
+      .setTranslation(x, y)
+      .setDensity(1300)
+      .setFriction(0.028);
+    const collider = world.createCollider(shape, body);
+    liquid?.pipeline.couple(collider);
+  }
+  box(origin, 0, floor - 0.2, 2 * halfStage + 0.4, 0.4);
+  box(origin, 0, top + 0.1, 2 * halfStage + 0.4, 0.2);
+  for (const sign of [-1, 1]) {
+    box(origin, sign * (halfStage + 0.1), top / 2, 0.2, top + 1);
+    box(vessel, (sign * (width + wall)) / 2, height / 2, wall, height);
+  }
+  box(vessel, 0, -wall / 2, width + 2 * wall, wall);
+  if (!liquid) {
+    world.createCollider(
+      R.ColliderDesc.cuboid(width / 2, (height * fill) / 2)
+        .setTranslation(0, (height * fill) / 2)
+        .setDensity(density),
+      vessel,
+    );
+  }
+  const angle = -0.74;
+  const hanging = setup.payload === "tag";
+  const body = world.createRigidBody(
+    dynamic()
+      .setTranslation(
+        hanging
+          ? anchor.x + length * Math.sin(angle)
+          : setup.payload === "miss"
+            ? 1.56
+            : 0.24,
+        hanging ? anchor.y - length * Math.cos(angle) : 1.98,
+      )
+      .setRotation(hanging ? angle : 0)
+      .setLinearDamping(hanging ? 0.95 : 0)
+      .setAngularDamping(hanging ? 1.4 : 9),
+  );
+  const tag = world.createCollider(
+    R.ColliderDesc.ball(tagRadius)
+      .setDensity(setup.density)
+      .setRestitution(0.08),
+    body,
+  );
+  liquid?.pipeline.couple(tag);
+  const joint = hanging
+    ? world.createImpulseJoint(
+        constraint(
+          { kind: "pivot" },
+          { body: origin, local: [anchor.x, anchor.y] },
+          { body, local: [0, length] },
+        ),
+        origin,
+        body,
+        true,
+      )
+    : undefined;
+  return new Tank(world, origin, vessel, body, joint, liquid);
+}
+
+type Drive = {
+  kind: "shake" | "turn";
+  start: number;
+  center: Vec;
+  pulls: Grip[];
+};
+export class Tank {
+  readonly grips: Grips;
+  private host: GripHost;
+  private drive?: Drive;
+  tick = 0;
+  private quiet = 0;
+  private reference?: Float32Array;
+  constructor(
+    readonly world: R.World,
+    readonly origin: R.RigidBody,
+    readonly vessel: R.RigidBody,
+    readonly body: R.RigidBody,
+    public joint: R.ImpulseJoint | undefined,
+    readonly liquid: ReturnType<typeof water> | undefined,
+  ) {
+    this.grips = new Grips(world, origin);
+    this.host = {
+      partId: vessel.handle,
+      dynamic: true,
+      covers: () => true,
+      frame: (local) => ({ body: vessel, local }),
+      wake: () => vessel.wakeUp(),
+    };
+  }
+  get idle() {
+    return this.quiet >= 3;
+  }
+  private wake() {
+    this.quiet = 0;
+    this.reference = undefined;
+  }
+  // Resolve sustained motion at the panel scale. Instantaneous velocities
+  // include pressure jitter even in a settled pool.
+  private rest() {
+    if (this.tick % 30 || this.grips.held) return;
+    const xy = this.positions();
+    const state = new Float32Array(6 + (xy?.length ?? 0));
+    const a = this.vessel.translation(),
+      b = this.body.translation();
+    state.set([
+      a.x,
+      a.y,
+      this.vessel.rotation(),
+      b.x,
+      b.y,
+      this.body.rotation() * tagRadius,
+    ]);
+    if (xy) state.set(xy, 6);
+    const last = this.reference;
+    this.reference = state;
+    if (!last) return;
+    let sum = 0;
+    for (let i = 0; i < state.length; i++) {
+      const d = state[i]! - last[i]!;
+      if (Math.abs(d) > (i < 6 ? 0.005 : 0.01)) {
+        this.quiet = 0;
+        return;
+      }
+      sum += d * d;
+    }
+    this.quiet = sum / state.length < 0.0025 ** 2 ? this.quiet + 1 : 0;
+  }
+  cut() {
+    if (!this.joint) return;
+    this.world.removeImpulseJoint(this.joint, true);
+    this.joint = undefined;
+    this.body.setAngularDamping(9);
+    this.body.setLinearDamping(0);
+    this.wake();
+  }
+  private pull(local: Vec) {
+    return this.grips.pick(this.host, local, () => this.wake());
+  }
+  grab(x: number, y: number) {
+    const local = this.vessel.localPoint({ x, y });
+    if (
+      Math.abs(local.x) > width / 2 + wall ||
+      local.y < floor ||
+      local.y > height
+    )
+      return;
+    this.release();
+    const grip = this.pull([local.x, local.y]);
+    grip.move(this.tick * dt * 1000, [x, y]);
+    return grip;
+  }
+  release() {
+    this.grips.clear();
+    this.drive = undefined;
+    this.wake();
+  }
+  driveVessel(kind: Drive["kind"]) {
+    this.release();
+    const p = this.vessel.worldPoint({ x: 0, y: height / 2 });
+    this.drive = {
+      kind,
+      start: this.tick,
+      center: [p.x, p.y],
+      pulls: [this.pull([-0.7, 0.5]), this.pull([0.7, 0.5])],
+    };
+  }
+  private steer() {
+    const drive = this.drive;
+    if (!drive) return;
+    const t = (this.tick - drive.start) * dt;
+    if (t >= 1) {
+      this.release();
+      return;
+    }
+    const wave = Math.sin(t * Math.PI);
+    const tilt = drive.kind === "turn" ? 0.88 * wave : 0;
+    const dx =
+      drive.kind === "shake" ? 0.225 * Math.sin(4 * Math.PI * t) * wave : 0;
+    drive.pulls.forEach((grip, i) => {
+      const arm = i === 0 ? -0.7 : 0.7;
+      grip.move(this.tick * dt * 1000, [
+        drive.center[0] + dx + arm * Math.cos(tilt),
+        drive.center[1] +
+          (drive.kind === "turn" ? 0.72 : 0.15) * wave +
+          arm * Math.sin(tilt),
+      ]);
+    });
+  }
+  positions() {
+    return this.liquid?.pipeline.positions(this.liquid.id);
+  }
+  step() {
+    if (this.idle) return;
+    this.steer();
+    this.liquid?.pipeline.step();
+    this.world.step();
+    this.tick++;
+    this.rest();
+  }
+  dispose() {
+    this.release();
+    this.liquid?.pipeline.free();
+    this.world.free();
+  }
+}
