@@ -1,5 +1,7 @@
+import type { Sheet } from "./ink.js";
+export type { Sheet } from "./ink.js";
 import type { Clock, Reading } from "./contract.js";
-import type { Bounds, Member, Touch } from "./geometry.js";
+import type { Member, Touch } from "./geometry.js";
 
 export { pixelsPerMetre, type Member, type Triangle } from "./geometry.js";
 
@@ -7,12 +9,6 @@ export interface Region {
   readonly row: number;
   readonly cell: number;
   activate(): void;
-}
-
-// [LAW:decomposition] A retiring sheet can keep its ink and geometry
-// without retaining the application, its original control or its action.
-export interface Sheet extends Bounds {
-  readonly ink: HTMLCanvasElement;
 }
 
 export interface Placement extends Sheet {
