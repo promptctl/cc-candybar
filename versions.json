@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1309",
+      "ref": "refs/pull/1309/merge",
+      "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
+      "timestamp": "2026-12-27T05:36:26.692Z",
+      "commits": [
+        {
+          "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:25-07:00",
+          "message": "Merge fc297ed27dfad23a7118c1c21cb91286457c2fb5 into 12b1e7cdc5f148c322a360c61ea00adeaea51680\n"
+        },
+        {
+          "sha": "fc297ed27dfad23a7118c1c21cb91286457c2fb5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:11-07:00",
+          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1307",
       "ref": "refs/pull/1307/merge",
       "sha": "919273a8b75ad375ce98729bde94026a22c68236",
