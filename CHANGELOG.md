@@ -1,3 +1,9 @@
+## [1.353.3](https://github.com/promptctl/cc-candybar/compare/v1.353.2...v1.353.3) (2026-12-27)
+
+### Bug Fixes
+
+* **webkit:** keep the attached panel when focus leaves the terminal ([#1319](https://github.com/promptctl/cc-candybar/issues/1319)) ([f845380](https://github.com/promptctl/cc-candybar/commit/f8453802395c0e6f57b0f0d745fdd803889e5854))
+
 ## [1.353.2](https://github.com/promptctl/cc-candybar/compare/v1.353.1...v1.353.2) (2026-12-27)
 
 ### Bug Fixes
