@@ -910,7 +910,7 @@ function rupturePattern(
   );
   const coreRadius = Math.max(
     // A central hit must be able to break across the full strip.
-    gaugeM / 2,
+    0.58 * gaugeM,
     sortedDists[minCoreCount - 1]! + 1e-6,
   );
 
@@ -1042,11 +1042,9 @@ export function evaluateInitiation(
   const waveSpeed = Math.sqrt((modulus * h) / Math.max(1e-6, arealDensity));
   const rawCrackSpeed =
     0.38 * Math.sqrt((peakStress * h) / Math.max(1e-6, arealDensity));
-  // The crack trails the elastic wave. At UI scale this gives the first
-  // chips time to separate before the next ring loses cohesion.
   const frontSpeed = Math.max(
     0.45,
-    Math.min(Math.max(1.1, waveSpeed / 6), rawCrackSpeed),
+    Math.min(Math.max(1.1, 0.48 * waveSpeed), rawCrackSpeed),
   );
 
   return {

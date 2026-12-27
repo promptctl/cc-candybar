@@ -218,12 +218,17 @@ async function visit() {
   await until("full contact restarts both hosts with cooling", () =>
     fresh(true),
   );
-  document
-    .querySelector<HTMLButtonElement>('#panel [data-action="shatter-row"]')!
-    .click();
+  const shatter = document.querySelector<HTMLButtonElement>(
+    '#panel [data-action="shatter-row"]',
+  )!;
+  shatter.click();
+  shatter.click();
   await until(
-    "full contact shatters the React row",
-    () => healthy() && parseInt(metric("panel", "Detached"), 10) > 0,
+    "full contact shatters the React row and retires the strike targets",
+    () =>
+      healthy() &&
+      shatter.disabled &&
+      parseInt(metric("panel", "Detached"), 10) > 0,
   );
   collisions.value = "scene";
   collisions.dispatchEvent(new Event("change", { bubbles: true }));

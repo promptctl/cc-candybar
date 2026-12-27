@@ -1642,6 +1642,10 @@ async function bindingChanges(device: Device) {
       moving.velocity[0] > 0,
     "Restoring a panel reset momentum",
   );
+  let replayed = false;
+  world.beforeFrame(() => {
+    replayed = true;
+  });
   button.style.textDecoration = "underline";
   layout.commit("controls");
   check(
@@ -1649,9 +1653,19 @@ async function bindingChanges(device: Device) {
       !root.hasAttribute("data-motion-presented"),
     "Unsupported text decoration was hidden",
   );
+  let refused = false;
+  try {
+    world.beforeFrame(() => {
+      replayed = true;
+    });
+  } catch (error) {
+    refused = error instanceof caller.api.MotionError;
+  }
+  check(refused, "A failed layout accepted frame input");
   button.style.textDecoration = "";
   layout.commit("controls");
   clock.turn(0);
+  check(!replayed, "Frame input escaped from a rejected layout");
   check(
     part(world, "send").velocity[0] === moving.velocity[0],
     "A rejected drawing destroyed momentum",

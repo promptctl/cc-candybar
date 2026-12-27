@@ -1696,7 +1696,7 @@ function createThermalScene(): SceneRuntime {
 function createFractureScene(): SceneRuntime {
   const contactModes = [
     { value: "scene", label: "Scene only" },
-    { value: "all", label: "Scene + other fragments" },
+    { value: "all", label: "Scene + fragments" },
   ] as const;
   let fragmentContacts: (typeof contactModes)[number]["value"] = "scene";
   const heatModes = [
@@ -1758,7 +1758,7 @@ function createFractureScene(): SceneRuntime {
     {
       kind: "choice",
       id: "fracture-contacts",
-      label: "Fragment collisions · new run",
+      label: "Fragment collisions",
       options: contactModes,
       read: () => fragmentContacts,
       write: (value) => {
@@ -1770,7 +1770,7 @@ function createFractureScene(): SceneRuntime {
     {
       kind: "choice",
       id: "fracture-heat",
-      label: "Heat model · new run",
+      label: "Heat model",
       options: heatModes,
       read: () => heatMode,
       write: (value) => {
@@ -1929,16 +1929,32 @@ function createFractureScene(): SceneRuntime {
           };
         }
 
-        const strikes = new Set<() => void>();
+        const spots = { spanA: 0.5, spanB: 0.78 };
+        type Span = keyof typeof spots;
+        const strikes = new Map<Span, () => void>();
+
+        // The preset impact points belong to the intact spans. Once a span
+        // breaks, even a fitted remnant may have a hole at the strike point.
+        function canStrike(target: Span) {
+          if (!lastFrame || strikes.has(target)) return false;
+          let intact = false;
+          for (const p of lastFrame.pieces) {
+            if (p.key !== target) continue;
+            if (intact || p.status !== "fitted") return false;
+            intact = true;
+          }
+          return intact;
+        }
 
         function launch(
+          targets: Span[],
           message: string,
           first: Operation<Key>,
           ...rest: Operation<Key>[]
         ) {
-          if (!lastFrame) return;
+          if (!targets.every(canStrike)) return;
           const cancel = world.beforeFrame(() => {
-            strikes.delete(cancel);
+            for (const key of targets) strikes.delete(key);
             try {
               world.commit(first, ...rest);
               note = message;
@@ -1947,12 +1963,10 @@ function createFractureScene(): SceneRuntime {
               onError(error);
             }
           });
-          strikes.add(cancel);
+          for (const key of targets) strikes.set(key, cancel);
         }
 
-        const spots = { spanA: 0.5, spanB: 0.78 };
-
-        function spanStrike(target: keyof typeof spots) {
+        function spanStrike(target: Span) {
           return strike(
             target,
             point(spots[target], 0.5),
@@ -1960,8 +1974,9 @@ function createFractureScene(): SceneRuntime {
           );
         }
 
-        function strikeSpan(target: keyof typeof spots) {
+        function strikeSpan(target: Span) {
           launch(
+            [target],
             `Struck ${target} at u=${spots[target].toFixed(2)} (${state.strikeImpulseMNs} mN·s)`,
             spanStrike(target),
           );
@@ -2001,6 +2016,7 @@ function createFractureScene(): SceneRuntime {
 
         function shatterRow() {
           launch(
+            ["spanA", "spanB"],
             "Simultaneous row strike on Span Alpha & Span Beta",
             ...rowStrike(),
           );
@@ -2015,8 +2031,9 @@ function createFractureScene(): SceneRuntime {
         }
 
         function resetSpans() {
-          for (const cancel of strikes) cancel();
+          for (const cancel of strikes.values()) cancel();
           strikes.clear();
+          lastFrame = null;
           resetSeq += 1;
           totalCrackM = 0;
           totalDamageJ = 0;
@@ -2047,14 +2064,11 @@ function createFractureScene(): SceneRuntime {
             else if (key === "anvil") toggleFloor();
           },
           onFrame(frame) {
+            lastFrame = frame;
             if (!history) {
               // React can present the empty layout before its child root
               // binds the buttons. Only fitted spans can accept a strike.
-              const fitted = (key: Key) =>
-                frame.pieces.some(
-                  (p) => p.key === key && p.status === "fitted",
-                );
-              if (!fitted("spanA") || !fitted("spanB")) return;
+              if (!canStrike("spanA") || !canStrike("spanB")) return;
               try {
                 history = world.record({ limit: 8 });
                 prepareStrikes();
@@ -2062,7 +2076,6 @@ function createFractureScene(): SceneRuntime {
                 onError(error);
               }
             }
-            lastFrame = frame;
             for (const f of frame.fractures) {
               totalCrackM += f.crackLength;
               totalDamageJ += f.damageEnergy;
@@ -2070,6 +2083,8 @@ function createFractureScene(): SceneRuntime {
             }
           },
           snapshot(): BenchSnapshot {
+            const alpha = canStrike("spanA");
+            const beta = canStrike("spanB");
             const detachedCount =
               lastFrame?.pieces.filter((p) => p.status === "detached").length ??
               0;
@@ -2090,19 +2105,19 @@ function createFractureScene(): SceneRuntime {
                   id: "strike-centre",
                   label: "Strike centre",
                   tone: "accent",
-                  disabled: !lastFrame,
+                  disabled: !alpha,
                   run: () => strikeSpan("spanA"),
                 },
                 {
                   id: "strike-offcentre",
                   label: "Strike off-centre",
-                  disabled: !lastFrame,
+                  disabled: !beta,
                   run: () => strikeSpan("spanB"),
                 },
                 {
                   id: "shatter-row",
                   label: "Shatter row",
-                  disabled: !lastFrame,
+                  disabled: !alpha || !beta,
                   run: shatterRow,
                 },
                 {

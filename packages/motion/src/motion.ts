@@ -90,7 +90,10 @@ export function motion<K extends string>(
   function accept(fit: Fit<K>) {
     try {
       update((now) => dynamics.fit(now, fit));
-      if (fit.kind !== "refit") changes.reset();
+      if (fit.kind !== "refit") {
+        inputs.clear();
+        changes.reset();
+      }
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
       // rejection before installation leaves the previous supports intact.
@@ -106,6 +109,7 @@ export function motion<K extends string>(
 
   function reject(revision: number | null, error: MotionError) {
     loop.cancel();
+    inputs.clear();
     session = { state: "failed", revision, error };
     publish((view) => view.reject(revision, error));
     device.report({ kind: "fault", root, revision, error });
@@ -415,7 +419,8 @@ export function motion<K extends string>(
       time.batch(commands);
     },
     beforeFrame(commands) {
-      open();
+      if (active().fit.kind === "retired")
+        throw new MotionError("Frame input requires a live layout");
       const run = () => commands();
       inputs.add(run);
       wake();
