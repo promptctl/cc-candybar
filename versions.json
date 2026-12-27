@@ -4,22 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7062e32ac11a4e9d5a280d0c5de027a6e6886a0b",
-      "timestamp": "2026-12-27T12:23:07.509Z",
+      "sha": "a750383b92b14c35baf198b6688586b1e86f65a0",
+      "timestamp": "2026-12-27T12:32:27.456Z",
       "commits": [
         {
-          "sha": "7062e32ac11a4e9d5a280d0c5de027a6e6886a0b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:20:35-07:00",
-          "message": "fix(daemon): exit on install changes and start the recorded build on demand (#1317)\n\nfix(daemon): exit on install changes and let the next client start the recorded build"
-        },
-        {
-          "sha": "70252da1a708f6c70bf523b2f987ab28083328cc",
-          "author_name": "GitHub Action",
-          "author_email": "action@github.com",
-          "timestamp": "2026-12-27T08:17:02Z",
-          "message": "chore: update pricing data 2026-12-27 [skip ci]\n"
+          "sha": "a750383b92b14c35baf198b6688586b1e86f65a0",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T12:28:52Z",
+          "message": "chore(release): set `package.json` to 1.353.1\n\n## [1.353.1](https://github.com/promptctl/cc-candybar/compare/v1.353.0...v1.353.1) (2026-12-27)\n\n### Bug Fixes\n\n* **daemon:** exit on install changes and start the recorded build on demand ([#1317](https://github.com/promptctl/cc-candybar/issues/1317)) ([7062e32](https://github.com/promptctl/cc-candybar/commit/7062e32ac11a4e9d5a280d0c5de027a6e6886a0b))\n"
         }
       ]
     },
