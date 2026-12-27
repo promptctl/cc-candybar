@@ -1,3 +1,4 @@
+import { loadBarFonts } from "./fonts.js";
 import {
   switchName,
   type SwitchAnimation,
@@ -518,7 +519,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         async ready() {
           await styled;
           if (events.signal.aborted) return;
-          await doc.fonts.load('12px "Candybar Powerline"', "\uE0B0");
+          await loadBarFonts(doc);
           if (events.signal.aborted) return;
           const gpu = await device();
           if (events.signal.aborted) return;

@@ -37,6 +37,7 @@ interface Fitted<K> {
   readonly geometry: Geometry;
   readonly action: ActionAt<K>;
   readonly terminal?: TerminalColors;
+  readonly fontFamily?: string;
 }
 
 export type RichCommit<K> =
@@ -71,6 +72,7 @@ function inscribe(
   top: number,
   [cw, ch]: Vec,
   terminal: TerminalColors | undefined,
+  fontFamily: string,
   deferred?: Array<(slots: GlyphSlot[]) => void>,
 ) {
   const { segment, start, offset, end, row } = patch;
@@ -99,7 +101,7 @@ function inscribe(
     ctx.rect(x, y, width, ch);
     ctx.clip();
     ctx.fillStyle = reverse ? background : foreground;
-    ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
+    ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const first = start - left + offset;
@@ -298,7 +300,16 @@ function sheet<K extends string>(
     if (part === "divider")
       for (const triangle of rectangle(start - left, row - top, end - start, 1))
         face(triangle, null);
-    inscribe(ctx, patch, left, top, cellPx, terminal, deferred);
+    inscribe(
+      ctx,
+      patch,
+      left,
+      top,
+      cellPx,
+      terminal,
+      host.fontFamily ?? "monospace",
+      deferred,
+    );
   }
   let letters;
   if (run && deferred) {

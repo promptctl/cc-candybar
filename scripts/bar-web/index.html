@@ -14,18 +14,11 @@
   integrity="sha384-AQLWHRKAgdTxkolJcLOELg4E9rE89CPE2xMy3tIRFn08NcGKPTsELdvKomqji+DL" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xterm-addon-unicode11@0.6.0/lib/xterm-addon-unicode11.js"
   integrity="sha384-TRFd6VMCxgysJR064ejrzKZhZopm7WydOdc8FpH326xQa+kikhTCovIdbypt3L+p" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="./fonts.css">
 <style>
-  /* rich-js's Powerline subset: arrows and caps without a patched font (FONT-LICENSE). */
-  @font-face {
-    font-family: "Rich Powerline";
-    src: url("./rich-powerline.woff2") format("woff2");
-    unicode-range: U+E0A0-E0D7;
-    font-display: block;
-  }
   :root {
     --page: #101118; --panel: #181a24; --line: #2a2d3d; --text: #d5d8e6; --muted: #858aa3;
     --accent: #7aa2f7; --bad: #f7768e;
-    --mono: "Rich Powerline", "JetBrains Mono", "SF Mono", Menlo, monospace;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -261,8 +254,8 @@ document.querySelectorAll("[data-ground]").forEach((b) => b.addEventListener("cl
   press("[data-ground]", b);
 }));
 
-// Measure cells only once the Powerline face is loaded, or the arrows are measured in a fallback.
-document.fonts.load(`${term.options.fontSize}px 'Rich Powerline'`, "").then(() => {
+// xterm caches the metrics it measures when the terminal opens.
+Promise.all(Array.from(document.fonts, face => face.load())).then(() => {
   frame.style.setProperty("--ground", GROUNDS.dark.background);
   term.open($("term"));
   term.resize(fitCols(), term.rows);

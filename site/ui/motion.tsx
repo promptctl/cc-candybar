@@ -1,3 +1,4 @@
+import { loadBarFonts } from "../../src/window-app/fonts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { three, type Device } from "@promptctl/motion";
@@ -433,6 +434,7 @@ export async function boot(host: HTMLElement) {
   let initialFault = "";
   const faultListeners = new Set<(message: string) => void>();
   try {
+    await loadBarFonts(document);
     device = await three((event) => {
       if (event.kind === "fault") {
         const msg = errorText(event.error);

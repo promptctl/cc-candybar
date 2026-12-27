@@ -17,10 +17,10 @@ export interface CellSize {
 
 // [LAW:one-source-of-truth] The one rule that sizes a bar's type from the
 // terminal's cell: a line is the cell's height, and the type is the cell's
-// width over the font's advance ratio.
+// width over JetBrains Mono’s 600-unit advance per 1000-unit em.
 export function sizeBar(bar: HTMLElement, cell: CellSize): void {
   bar.style.lineHeight = cell.height + "px";
-  bar.style.fontSize = cell.width / 0.60205 + "px";
+  bar.style.fontSize = cell.width / 0.6 + "px";
 }
 type TerminalFrame = NonNullable<PanelHandoff["frame"]>;
 
@@ -84,7 +84,6 @@ export function terminalProjection(
       const span = doc.createElement("span");
       span.textContent = text;
       if (/^\p{Extended_Pictographic}$/u.test(text)) {
-        span.style.fontFamily = '"Apple Color Emoji"';
         span.style.fontSize = "min(1em," + box.w + "px)";
       }
       span.className = run.attrs.join(" ");

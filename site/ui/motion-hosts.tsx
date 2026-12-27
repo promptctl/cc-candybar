@@ -196,6 +196,7 @@ function mountStrip<K extends string>(
       revision: ++revision,
       selection: current.selection,
       fit,
+      fontFamily: getComputedStyle(root).getPropertyValue("--mono").trim(),
       geometry: { cellPx: [cell, line], originPx: [originX, originY] },
       action: (key) => ({
         generation: generations.get(key)!,

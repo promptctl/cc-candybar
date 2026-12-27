@@ -17,7 +17,7 @@
 
 `pnpm build` produces the TypeScript client in `dist/bar-window`. The native helper loads its local HTML. The panel bundles React and MobX. The helper runs the same audited renderer module that the CLI imports on a JavaScriptCore thread. The standalone check loads that renderer explicitly in the page. The baseline fixture uses the legacy frame, metrics and gesture interface. Product windows draw from the WebKit renderer and send scoped input to the host.
 
-On macOS, the following smoke check boots that renderer with fixed regional settings, loads the bundled powerline font, paints two frames, checks reversed colours and curly underline, and sends a modified press to the second run. It also runs with the screen locked.
+On macOS, the following smoke check boots that renderer with fixed regional settings, loads the bundled JetBrainsMono Nerd Font Mono faces, paints two frames, checks reversed colours and curly underline, and sends a modified press to the second run. It also runs with the screen locked.
 
 ```sh
 pnpm build

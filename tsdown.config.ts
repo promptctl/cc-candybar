@@ -106,7 +106,7 @@ export default defineConfig([{
 	// install stages dist/cc-extra with dist/index.mjs.
 	copy: [
         { from: 'vendor/cc-extra', to: 'dist', flatten: false },
-        { from: ['src/window-app/index.html', 'src/window-app/panel.css', 'scripts/bar-web/rich-powerline.woff2', 'scripts/bar-web/FONT-LICENSE'], to: 'dist/bar-window' },
+        { from: ['src/window-app/index.html', 'src/window-app/panel.css', 'scripts/bar-web/fonts/*'], to: 'dist/bar-window' },
     ],
 }, ...Object.entries({
     panel: 'src/window-app/panel.tsx',

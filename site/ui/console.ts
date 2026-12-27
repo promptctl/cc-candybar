@@ -45,7 +45,7 @@ export function openConsole(
       cursor: "#c9afff",
       selectionBackground: "#544576",
     },
-    fontFamily: 'Powerline, Menlo, Consolas, "Liberation Mono", monospace',
+    fontFamily: getComputedStyle(host).getPropertyValue("--mono").trim(),
     fontSize: fontSize(),
     lineHeight: 1.36,
     cursorBlink: true,

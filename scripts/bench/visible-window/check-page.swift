@@ -51,8 +51,26 @@ final class Check: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         });
         const engine = CandybarRenderer.mainRendererOf(boot);
         if (engine.kind !== 'built') throw new Error(JSON.stringify(engine));
-        const fonts = await document.fonts.load('12px "Candybar Powerline"', '\u{e0b0}');
-        if (!fonts.length) throw new Error('powerline font did not load');
+        function checkFonts(target) {
+            const family = getComputedStyle(target).fontFamily;
+            if (!family.includes('Candybar JetBrains Mono')) throw Error('Unexpected font ' + family);
+            const glyph = document.createElement('canvas');
+            glyph.width = glyph.height = 48;
+            const pen = glyph.getContext('2d');
+            for (const style of ['normal', 'bold', 'italic', 'italic bold']) {
+                pen.font = style + ' 32px ' + family;
+                if (!document.fonts.check(pen.font)) throw Error('Unloaded font ' + pen.font);
+                const pictures = new Set();
+                for (const icon of ['\u{f00e4}', '\u{eaaf}', '\u{f0143}', '\u{f013f}', '\u{f0dbc}', '\u{e0b0}']) {
+                    pen.clearRect(0, 0, 48, 48);
+                    pen.fillText(icon, 4, 36);
+                    const pixels = pen.getImageData(0, 0, 48, 48).data;
+                    if (!pixels.some(value => value)) throw Error('Empty glyph ' + icon);
+                    pictures.add(glyph.toDataURL());
+                }
+                if (pictures.size !== 6) throw Error('Missing or duplicate glyphs in ' + pen.font);
+            }
+        }
         for (const revision of [1, 2]) {
             window.present({ kind: 'frame', revision, rows: [{ runs: [
                 { text: 'door ', clickable: false, attrs: [] },
@@ -62,6 +80,7 @@ final class Check: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             while(document.querySelector('main').dataset.presented !== String(revision))
                 await new Promise(resolve => setTimeout(resolve,10));
             const target = document.querySelector('button:enabled');
+            if (revision === 1) checkFonts(target);
             const {x,y,width,height}=target.getBoundingClientRect();
             const canvas=document.querySelector('[data-motion-view]');
             if(!canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3&&v))

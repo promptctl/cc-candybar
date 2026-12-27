@@ -1,3 +1,4 @@
+import { FONT_ASSETS } from "../bar-window/fonts.js";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,8 +14,7 @@ export const WINDOW_ASSETS = [
   "renderer.js",
   "terminal-engine.js",
   "panel.css",
-  "rich-powerline.woff2",
-  "FONT-LICENSE",
+  ...FONT_ASSETS,
 ] as const;
 
 export function installedWindowHelper(bundle: string): string | undefined {

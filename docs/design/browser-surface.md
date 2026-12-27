@@ -100,7 +100,7 @@ A menu button or CLI command opens a page for its own session directly.
 
 ### Packaging
 
-The page, its script and `rich-powerline.woff2` are embedded in the bundle, so the page's version always equals the renderer's and nothing new needs staging. `FONT-LICENSE` must still ship. The source lives under `src/` so `sourceDigest` covers it, with its own typing, since `tsconfig.json` has no DOM lib. tsdown's `loader` option for embedding is untested.
+The page, its script and the bundled JetBrainsMono Nerd Font Mono faces are embedded in the bundle, so the page's version always equals the renderer's and nothing new needs staging. `FONT-LICENSE` must still ship. The source lives under `src/` so `sourceDigest` covers it, with its own typing, since `tsconfig.json` has no DOM lib. tsdown's `loader` option for embedding is untested.
 
 The font covers U+E0A0–E0D7 only, so other Nerd Font glyphs need a decision when the page is built. `site/` isn't a starting point: it bundles the whole daemon with shims and loads xterm from a CDN.
 
