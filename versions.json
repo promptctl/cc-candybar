@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ba0c4a6368470534c7477180550f35c00605a720",
+      "timestamp": "2026-12-27T13:30:23.815Z",
+      "commits": [
+        {
+          "sha": "ba0c4a6368470534c7477180550f35c00605a720",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T13:26:59Z",
+          "message": "chore(release): set `package.json` to 1.353.2\n\n## [1.353.2](https://github.com/promptctl/cc-candybar/compare/v1.353.1...v1.353.2) (2026-12-27)\n\n### Bug Fixes\n\n* **settings:** show options for the selected renderer and use a portable About icon ([#1318](https://github.com/promptctl/cc-candybar/issues/1318)) ([c5535da](https://github.com/promptctl/cc-candybar/commit/c5535dad633d723fd9f07a4284782d6521c9f7e2))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1319",
       "ref": "refs/pull/1319/merge",
       "sha": "7082703b11ef64e5e61154349e28e383b029b9fa",
@@ -20,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T06:25:57-07:00",
           "message": "fix(webkit): keep the attached panel when focus leaves the terminal\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c5535dad633d723fd9f07a4284782d6521c9f7e2",
-      "timestamp": "2026-12-27T13:20:49.145Z",
-      "commits": [
-        {
-          "sha": "c5535dad633d723fd9f07a4284782d6521c9f7e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:18:23-07:00",
-          "message": "fix(settings): show options for the selected renderer and use a portable About icon (#1318)\n\n* fix(settings): show options for the selected renderer and use a portable About icon\n\n* test(site): check each renderer’s options in the live demo\n\n* test(menu): exercise disclosures and edits without freezing the shipped layout\n\n* test(browser): drive transition setup from the fixture and follow declared menu paths"
         }
       ]
     },
