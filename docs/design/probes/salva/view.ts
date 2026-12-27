@@ -301,6 +301,15 @@ export function view(canvas: HTMLCanvasElement) {
       y: top - ((event.clientY - rect.top) / h) * rise,
     };
   }
+  async function prepare(t: Tank) {
+    fit();
+    renderer.initRenderTarget(ink);
+    await Promise.all([
+      renderer.compileAsync(field, camera),
+      renderer.compileAsync(scene, camera),
+    ]);
+    draw(t, t.positions(), t.setup.density < 1000);
+  }
   function dispose() {
     const resources = new Set<T.Material | T.BufferGeometry>();
     for (const group of [field, scene])
@@ -314,5 +323,5 @@ export function view(canvas: HTMLCanvasElement) {
     ink.dispose();
     renderer.dispose();
   }
-  return { draw, locate, dispose };
+  return { prepare, draw, locate, dispose };
 }
