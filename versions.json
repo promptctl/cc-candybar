@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1308",
+      "ref": "refs/pull/1308/merge",
+      "sha": "cf6c0163f284c54888849344412bcd2b20719e94",
+      "timestamp": "2026-12-27T06:11:50.699Z",
+      "commits": [
+        {
+          "sha": "cf6c0163f284c54888849344412bcd2b20719e94",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:07:25Z",
+          "message": "Merge 1a60817070f1a9fafac18f82674ada632c468bc3 into eb24acc6c66af0f1da5e7887b118cfabda723bb9\n"
+        },
+        {
+          "sha": "1a60817070f1a9fafac18f82674ada632c468bc3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T23:07:22-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
+        },
+        {
+          "sha": "b52bdc02d775741804d742c5afb9daf4f48d514f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:57:14-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
+        },
+        {
+          "sha": "7d5eab525a84299f7119e51ae6107f4f8366dc5c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:47:02-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
+        },
+        {
+          "sha": "6b47960bf70a28d1198df78f96e8c54da9ce72d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:36:55-07:00",
+          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
+        },
+        {
+          "sha": "e838d2de5fe216cb8483ed57799995a0aafabfb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:28:42-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
+        },
+        {
+          "sha": "efbb7e2cf7cb325e227a824d38ee382e16cee25e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:20:23-07:00",
+          "message": "Give the sampled numeral a fixed foreground across system color schemes\n"
+        },
+        {
+          "sha": "8524469ddd95969ecc54561082f748a94153920c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:20:13-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
+        },
+        {
+          "sha": "912af7957bcafd8cea465d63f8ae82c4207d8765",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:06:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n\n# Conflicts:\n#\tpackages/motion/src/contract.ts\n"
+        },
+        {
+          "sha": "44c02dca86df649360285e396b86c159d4f0c409",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:05:05-07:00",
+          "message": "Present fitted Candybar rows and their controls through Motion\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1313",
       "ref": "refs/pull/1313/merge",
       "sha": "886ce17d7a6fa67e70a7d113e8c2e79b006ede90",
@@ -150,77 +228,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T22:47:20-07:00",
           "message": "feat(motion): hand off live drawings on solved fracture and thermal milestones\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1308",
-      "ref": "refs/pull/1308/merge",
-      "sha": "6d0eeec0f9ecd9c279fd03bfd2cabeb58aa00fb3",
-      "timestamp": "2026-12-27T06:00:17.521Z",
-      "commits": [
-        {
-          "sha": "6d0eeec0f9ecd9c279fd03bfd2cabeb58aa00fb3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:57:17Z",
-          "message": "Merge b52bdc02d775741804d742c5afb9daf4f48d514f into e1f6108fff7a8daa2da5043bbbeba2f47d9f7719\n"
-        },
-        {
-          "sha": "b52bdc02d775741804d742c5afb9daf4f48d514f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:57:14-07:00",
-          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
-        },
-        {
-          "sha": "7d5eab525a84299f7119e51ae6107f4f8366dc5c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:47:02-07:00",
-          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
-        },
-        {
-          "sha": "6b47960bf70a28d1198df78f96e8c54da9ce72d6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:36:55-07:00",
-          "message": "Merge branch 'main' into candybar-webkit-bar-dq9j.und"
-        },
-        {
-          "sha": "e838d2de5fe216cb8483ed57799995a0aafabfb4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:28:42-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
-        },
-        {
-          "sha": "efbb7e2cf7cb325e227a824d38ee382e16cee25e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:20:23-07:00",
-          "message": "Give the sampled numeral a fixed foreground across system color schemes\n"
-        },
-        {
-          "sha": "8524469ddd95969ecc54561082f748a94153920c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:20:13-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n"
-        },
-        {
-          "sha": "912af7957bcafd8cea465d63f8ae82c4207d8765",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:06:33-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into candybar-webkit-bar-dq9j.und\n\n# Conflicts:\n#\tpackages/motion/src/contract.ts\n"
-        },
-        {
-          "sha": "44c02dca86df649360285e396b86c159d4f0c409",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:05:05-07:00",
-          "message": "Present fitted Candybar rows and their controls through Motion\n"
         }
       ]
     },
