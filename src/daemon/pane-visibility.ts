@@ -1,3 +1,4 @@
+import type { MarkedRows } from "../render/printed-statusline.js";
 import { readPanelView, type PanelView } from "../bar-window/layout.js";
 import { compareStructural, observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
@@ -5,7 +6,7 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type {
   ObservationLoss,
-  PaneBottom,
+  PaneMarks,
   TmuxObservation,
   TmuxServerObserver,
 } from "./tmux-server-observer.js";
@@ -86,7 +87,7 @@ export interface ServerGeometry {
 // A pane's place, with the tiled layout of the window it stands in.
 export type TiledPane = PaneGeometry & {
   readonly windowLayout: LayoutCell;
-  readonly bottom: number | null;
+  readonly run: MarkedRows | null;
 };
 
 // The pane each client of a server would type into: the active pane of the
@@ -130,7 +131,7 @@ export const clientPanesOf = (read: ServerRead): ClientPanes | null => {
 // and a read can never say its server is gone.
 export function readServer(
   raw: string,
-  footer?: PaneBottom,
+  footer?: PaneMarks,
 ): ServerRead | (ObservationLoss & { readonly kind: "failed" | "defect" }) {
   const defect = (reason: string) => ({ kind: "defect", reason }) as const;
   const rows = raw.split("\t");
@@ -144,7 +145,7 @@ export function readServer(
   const controlled = new Set<string>();
   let clients = 0;
   const rowsOfPanes: RegExpExecArray[] = [];
-  let marked: PaneBottom | undefined;
+  let marked: PaneMarks | undefined;
   const layout: string[] = [];
   const clientRows: string[] = [];
   for (const row of rows) {
@@ -161,7 +162,7 @@ export function readServer(
         footer?.server === serverPid &&
         pane === footer.pane &&
         mode === "0" &&
-        footer.bottom !== null
+        footer.run !== null
       )
         marked = footer;
       continue;
@@ -273,7 +274,10 @@ export function readServer(
     view: { serverPid, panes },
     geometry,
     layout:
-      layout.join("\n") + (marked ? `\nR ${marked.pane} ${marked.bottom}` : ""),
+      layout.join("\n") +
+      (marked
+        ? `\nR ${marked.pane} ${marked.run?.bottom} ${marked.run?.count}`
+        : ""),
   };
 }
 
@@ -283,7 +287,7 @@ function readGeometry(
   serverPid: number,
   rows: readonly string[],
   visible: Map<string, string>,
-  marked: PaneBottom | undefined,
+  marked: PaneMarks | undefined,
 ): ServerGeometry {
   const places = new Map<string, PaneGeometry>();
   const windows = new Map<string, LayoutCell>();
@@ -309,7 +313,7 @@ function readGeometry(
     panes.set(pane, {
       ...place,
       windowLayout,
-      bottom: marked?.pane === pane ? marked.bottom : null,
+      run: marked?.pane === pane ? marked.run : null,
     });
   }
   return { serverPid, panes };
@@ -377,6 +381,10 @@ interface Observation {
   panels: Asked<PanelView> | null;
   // What window followers were last woken for on this server.
   layout: string | null;
+  // The earliest outstanding ask. A later take on this server cannot
+  // postpone placement when the earlier reply confirms the focused pane.
+  // Placement always reads the latest take, including any later change.
+  requested?: number;
   // Why the last layout read could not be read, if it could not.
   unreadable: string | null;
   // Observations of this server lost in a row, this one's included once lost.
@@ -488,6 +496,7 @@ export class PaneVisibility {
           read: held.client.readEarly(),
         }
       : { kind: "next-observation", after: this.started };
+    if (held && ticket.kind === "read") held.requested ??= ticket.read;
     this.log(
       "info",
       `visibility socket=${JSON.stringify(socket)} early read ${ticket.kind === "read" ? `asked read=${ticket.read}` : "unheard"} ${why}`,
@@ -670,8 +679,14 @@ export class PaneVisibility {
               );
               this.heard.changed(socket, view);
             }
-            if (moved) this.heard.moved(socket);
             const heard = this.heardThrough.get(socket);
+            // [LAW:no-ambient-temporal-coupling] An adjacent echo can keep
+            // the marked run fixed while a new take changes the footer's
+            // height. Place that take before this read confirms it.
+            const served =
+              held.requested !== undefined && through >= held.requested;
+            if (served) delete held.requested;
+            if (moved || (served && footer)) this.heard.moved(socket);
             if (heard?.generation !== held.generation || heard.read !== through)
               this.heardThrough.set(socket, {
                 generation: held.generation,

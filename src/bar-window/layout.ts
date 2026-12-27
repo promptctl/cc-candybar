@@ -8,7 +8,11 @@ import {
 import { PANE_ID } from "../tmux-hint.js";
 import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
-import { printedRows, type PrintedRows } from "../render/printed-statusline.js";
+import {
+  printedRows,
+  type MarkedRows,
+  type PrintedRows,
+} from "../render/printed-statusline.js";
 
 export type InsetLayout = PanelLayout & { readonly placement: "inset" };
 
@@ -148,7 +152,7 @@ export function readPanelView(
 // the row its bottommost mark is on or null for none, or why the read failed.
 export type ScreenMarks =
   | { readonly kind: "unread" }
-  | { readonly kind: "read"; readonly bottom: number | null }
+  | { readonly kind: "read"; readonly run: MarkedRows | null }
   | { readonly kind: "failed"; readonly reason: string };
 
 // [LAW:types-are-the-program] Where a panel goes over a terminal tab that
@@ -186,7 +190,7 @@ function placeMarks(
       reason: "Claude's terminal screen has not been read yet",
     };
   if (marks.kind === "failed") return { kind: "failed", issue: marks.reason };
-  const statusline = printedRows(marks.bottom, printed);
+  const statusline = printedRows(marks.run, printed);
   if (!statusline)
     return {
       kind: "hidden",

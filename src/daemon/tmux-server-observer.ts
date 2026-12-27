@@ -1,4 +1,4 @@
-import { markedBottom } from "../render/printed-statusline.js";
+import { markedRows, type MarkedRows } from "../render/printed-statusline.js";
 import { OWNER_CONTEXT, whyFailed, type Launcher } from "../proc/launcher.js";
 import {
   saysServerAbsent,
@@ -35,10 +35,10 @@ export interface TmuxObservation {
   close(): void;
 }
 
-export interface PaneBottom {
+export interface PaneMarks {
   readonly pane: string;
   readonly server: number;
-  readonly bottom: number | null;
+  readonly run: MarkedRows | null;
 }
 
 export interface TmuxServerObserver {
@@ -49,7 +49,7 @@ export interface TmuxServerObserver {
     socket: string,
     format: string,
     events: {
-      snapshot: (raw: string, through: number, footer?: PaneBottom) => void;
+      snapshot: (raw: string, through: number, footer?: PaneMarks) => void;
       lost: (loss: ObservationLoss) => void;
     },
   ): TmuxObservation;
@@ -330,7 +330,7 @@ export function productionTmuxServerObserver(
         read: (resubscribe = true) => {
           const read = ++subscription.sent;
           const pane = target();
-          let footer: PaneBottom | undefined;
+          let footer: PaneMarks | undefined;
           // [LAW:no-silent-failure] An expansion always names its server, so
           // an empty reply reaches the snapshot's reader as the defect it is.
           const expanded: Reply = (rows, error) => {
@@ -352,7 +352,7 @@ export function productionTmuxServerObserver(
             footer = {
               pane: pane.pane,
               server: pane.server,
-              bottom: error ? null : markedBottom(lines),
+              run: error ? null : markedRows(lines),
             };
           };
           connection.send(capture + "\n" + commands, captured, ...answers);

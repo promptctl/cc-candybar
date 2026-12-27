@@ -61,8 +61,8 @@ struct ReadGate {
 // What a screen's text shows of the row mark the host pads the bar's cells
 // with (src/render/row-marks.ts): the grid row of the bottommost one, none, or
 // one Accessibility would not place.
-enum MarkedBottom: Equatable {
-    case row(Int)
+enum ScreenMarks: Equatable {
+    case rows(WindowMarkedRows)
     case absent
     case unplaced
 }
@@ -72,12 +72,23 @@ enum MarkedBottom: Equatable {
 // Accessibility draws it on, in the same Accessibility points the grid was
 // measured in. Ranges are UTF-16 offsets from `location`, as Accessibility
 // counts text.
-func markedBottom(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> MarkedBottom {
+func markedRows(text: String, location: Int, grid: CellGrid, bounds: (CFRange) -> CGRect?) -> ScreenMarks {
     let mark = WindowConstants.rowMark.utf16
     guard let at = text.utf16.lastIndex(of: mark.first!) else { return .absent }
     let range = CFRange(location: location + text.utf16.distance(from: text.utf16.startIndex, to: at), length: mark.count)
     guard let box = bounds(range), box.height > 0 else { return .unplaced }
-    return .row(Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down)))
+    let bottom = Int(((box.midY - grid.firstCell.minY) / grid.firstCell.height).rounded(.down))
+    // Terminal and iTerm separate physical rows by LF. Stop at the first
+    // unmarked line, including an empty one, without asking AX per row.
+    var count = 1
+    var prefix = text.utf16[..<at]
+    while let newline = prefix.lastIndex(of: 10) {
+        prefix = prefix[..<newline]
+        let line = prefix.reversed().prefix { $0 != 10 }
+        guard line.contains(mark.first!) else { break }
+        count += 1
+    }
+    return .rows(WindowMarkedRows(bottom: bottom, count: count))
 }
 
 // The visible text of a terminal's text area, and the offset it starts at.

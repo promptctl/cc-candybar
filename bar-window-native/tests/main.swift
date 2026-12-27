@@ -435,16 +435,16 @@ do {
         }
         let rowOf = { (location: Int) in starts.lastIndex { $0 <= location }! }
         var asked = [Int]()
-        let found = markedBottom(text: text, location: 40, grid: grid) { range in
+        let found = markedRows(text: text, location: 40, grid: grid) { range in
             asked.append(range.location)
             return CGRect(x: 10, y: 100 + CGFloat(rowOf(range.location)) * 20 + 2, width: 10, height: 16)
         }
-        expect(found == .row(echoed.count - 1), "The bottommost mark is found on its own row")
+        expect(found == .rows(WindowMarkedRows(bottom: echoed.count - 1, count: gap.isEmpty ? 4 : 2)), "The bottommost mark is found on its own row")
         expect(asked == [at - 2], "Only the bottommost mark is placed, by its own cell")
-        expect(markedBottom(text: text, location: 40, grid: grid) { _ in nil } == .unplaced,
+        expect(markedRows(text: text, location: 40, grid: grid) { _ in nil } == .unplaced,
                "A mark Accessibility will not place is said to be unplaced")
     }
-    expect(markedBottom(text: lines[0], location: 0, grid: grid) { _ in nil } == .absent,
+    expect(markedRows(text: lines[0], location: 0, grid: grid) { _ in nil } == .absent,
            "A screen with no mark shows no statusline")
 }
 

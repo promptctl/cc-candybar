@@ -1,11 +1,11 @@
-import { printedRows } from "../../src/render/printed-statusline";
+import { markedRows, printedRows } from "../../src/render/printed-statusline";
 import { ROW_MARK } from "../../src/render/row-marks";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
 import { spawnErrored } from "../../src/proc/launch";
 import {
   productionTmuxServerObserver,
   type ObservationLoss,
-  type PaneBottom,
+  type PaneMarks,
 } from "../../src/daemon/tmux-server-observer";
 import { handTimers } from "../helpers/hand-timers";
 
@@ -31,7 +31,7 @@ function observed() {
   const write = jest.fn(),
     end = jest.fn();
   const snapshots: string[] = [];
-  const footers: (PaneBottom | undefined)[] = [];
+  const footers: (PaneMarks | undefined)[] = [];
   const throughs: number[] = [];
   const lost: ObservationLoss[] = [];
   const logged: string[] = [];
@@ -305,7 +305,7 @@ test("a stationary transcript copy cannot pin a moving two-row footer", () => {
   reply(2, ...bar, ...bar, "");
   reply(3, READ);
   reply(4);
-  const placed = () => printedRows(footers.at(-1)!.bottom, 2);
+  const placed = () => printedRows(footers.at(-1)!.run, 2);
   expect(placed()).toEqual({ top: 2, rows: 2 });
 
   say(`%subscription-changed ccb $2 - - - : ${READ}\tA 123`);
@@ -346,5 +346,16 @@ test("a capture cannot place a pane after the follower switches", () => {
     READ,
     "%end 1 6 1",
   );
-  expect(footers).toEqual([{ server: 7, pane: "%3", bottom: null }]);
+  expect(footers).toEqual([{ server: 7, pane: "%3", run: null }]);
+});
+
+test("a clipped footer cannot borrow an unmarked prompt row", () => {
+  const visible = markedRows([
+    ROW_MARK + "echo",
+    "",
+    "prompt",
+    ROW_MARK + "first",
+  ]);
+  expect(printedRows(visible, 2)).toBeNull();
+  expect(printedRows(visible, 1)).toEqual({ top: 3, rows: 1 });
 });

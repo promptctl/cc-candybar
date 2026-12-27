@@ -74,11 +74,19 @@ export function reserveStatusline<Link>(
   return { ...frame, rows: [...padding, ...frame.rows] };
 }
 
-// [LAW:one-source-of-truth] Claude draws below the transcript. A copy
-// above the footer can carry every mark, even on an adjacent row.
-export function markedBottom(lines: readonly string[]): number | null {
-  const row = lines.findLastIndex((line) => line.includes(ROW_MARK));
-  return row < 0 ? null : row;
+// The last consecutive run of marked rows. It can include an adjacent
+// transcript copy, or be shorter than the footer if it is clipped.
+export interface MarkedRows {
+  readonly bottom: number;
+  readonly count: number;
+}
+
+export function markedRows(lines: readonly string[]): MarkedRows | null {
+  const bottom = lines.findLastIndex((line) => line.includes(ROW_MARK));
+  if (bottom < 0) return null;
+  let first = bottom;
+  while (first > 0 && lines[first - 1]!.includes(ROW_MARK)) first--;
+  return { bottom, count: bottom + 1 - first };
 }
 
 // Where a statusline shows: the row it starts on, from 0, and how many rows
@@ -91,9 +99,9 @@ export interface PrintedRows {
 // [LAW:one-source-of-truth] Both readers locate the final marked cell.
 // Only the answer taken at this site says how far up the footer extends.
 export const printedRows = (
-  bottom: number | null,
+  marked: MarkedRows | null,
   printed: number,
 ): PrintedRows | null =>
-  bottom === null || printed === 0 || bottom + 1 < printed
+  marked === null || printed === 0 || marked.count < printed
     ? null
-    : { top: bottom + 1 - printed, rows: printed };
+    : { top: marked.bottom + 1 - printed, rows: printed };
