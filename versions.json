@@ -2,54 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c8f4a102800b87031ea3f205d52bb5a48ba8364f",
-      "timestamp": "2026-12-27T05:36:57.221Z",
-      "commits": [
-        {
-          "sha": "c8f4a102800b87031ea3f205d52bb5a48ba8364f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T05:33:40Z",
-          "message": "chore(release): set `package.json` to 1.349.0\n\n## [1.349.0](https://github.com/promptctl/cc-candybar/compare/v1.348.2...v1.349.0) (2026-12-27)\n\n### Features\n\n* **motion:** exercise two-way liquid coupling in a 42% tank ([#1305](https://github.com/promptctl/cc-candybar/issues/1305)) ([1c95f5f](https://github.com/promptctl/cc-candybar/commit/1c95f5fe96389929f891b9300ab6fad668a23597))\n* **motion:** gather and seat material at moving destinations ([#1304](https://github.com/promptctl/cc-candybar/issues/1304)) ([12b1e7c](https://github.com/promptctl/cc-candybar/commit/12b1e7cdc5f148c322a360c61ea00adeaea51680))\n* **motion:** launch streaming particles and exchange momentum through shared air ([#1306](https://github.com/promptctl/cc-candybar/issues/1306)) ([e5e9a32](https://github.com/promptctl/cc-candybar/commit/e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1309",
-      "ref": "refs/pull/1309/merge",
-      "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
-      "timestamp": "2026-12-27T05:36:26.692Z",
-      "commits": [
-        {
-          "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:33:25-07:00",
-          "message": "Merge fc297ed27dfad23a7118c1c21cb91286457c2fb5 into 12b1e7cdc5f148c322a360c61ea00adeaea51680\n"
-        },
-        {
-          "sha": "fc297ed27dfad23a7118c1c21cb91286457c2fb5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T22:33:11-07:00",
-          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1307",
       "ref": "refs/pull/1307/merge",
-      "sha": "919273a8b75ad375ce98729bde94026a22c68236",
-      "timestamp": "2026-12-27T05:31:56.252Z",
+      "sha": "38a7841ab49900a115d5d02dd9c62b6607c9f8e2",
+      "timestamp": "2026-12-27T05:38:49.141Z",
       "commits": [
         {
-          "sha": "919273a8b75ad375ce98729bde94026a22c68236",
+          "sha": "38a7841ab49900a115d5d02dd9c62b6607c9f8e2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T05:29:25Z",
-          "message": "Merge 90d124b61c3f130fa0fcab897b60881ba6bf4324 into 12b1e7cdc5f148c322a360c61ea00adeaea51680\n"
+          "timestamp": "2026-12-27T05:34:46Z",
+          "message": "Merge 2a20aeffad6ecfc97bc8719ca98be162bb7e688b into c8f4a102800b87031ea3f205d52bb5a48ba8364f\n"
+        },
+        {
+          "sha": "2a20aeffad6ecfc97bc8719ca98be162bb7e688b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:34:43-07:00",
+          "message": "Merge branch 'main' into motion/light-neighboring-controls"
         },
         {
           "sha": "90d124b61c3f130fa0fcab897b60881ba6bf4324",
@@ -92,6 +62,43 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-26T21:54:07-07:00",
           "message": "fix(motion): start the playground hammer in contact with the plate\n\nRapier can stop the hammer across the gap with a predictive impulse, leaving no contact work for the thermal ledger. Start the strike against the plate so a display turn between physics ticks still produces contact heat.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c8f4a102800b87031ea3f205d52bb5a48ba8364f",
+      "timestamp": "2026-12-27T05:36:57.221Z",
+      "commits": [
+        {
+          "sha": "c8f4a102800b87031ea3f205d52bb5a48ba8364f",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T05:33:40Z",
+          "message": "chore(release): set `package.json` to 1.349.0\n\n## [1.349.0](https://github.com/promptctl/cc-candybar/compare/v1.348.2...v1.349.0) (2026-12-27)\n\n### Features\n\n* **motion:** exercise two-way liquid coupling in a 42% tank ([#1305](https://github.com/promptctl/cc-candybar/issues/1305)) ([1c95f5f](https://github.com/promptctl/cc-candybar/commit/1c95f5fe96389929f891b9300ab6fad668a23597))\n* **motion:** gather and seat material at moving destinations ([#1304](https://github.com/promptctl/cc-candybar/issues/1304)) ([12b1e7c](https://github.com/promptctl/cc-candybar/commit/12b1e7cdc5f148c322a360c61ea00adeaea51680))\n* **motion:** launch streaming particles and exchange momentum through shared air ([#1306](https://github.com/promptctl/cc-candybar/issues/1306)) ([e5e9a32](https://github.com/promptctl/cc-candybar/commit/e5e9a3267ae7b289a82a3459d2b8dcc318fa5d9e))\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1309",
+      "ref": "refs/pull/1309/merge",
+      "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
+      "timestamp": "2026-12-27T05:36:26.692Z",
+      "commits": [
+        {
+          "sha": "94be6274e62bd5d02bcd76e570e6a6b4e1a1979c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:25-07:00",
+          "message": "Merge fc297ed27dfad23a7118c1c21cb91286457c2fb5 into 12b1e7cdc5f148c322a360c61ea00adeaea51680\n"
+        },
+        {
+          "sha": "fc297ed27dfad23a7118c1c21cb91286457c2fb5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T22:33:11-07:00",
+          "message": "feat(motion): restore a coupled splash across fresh runtimes\n"
         }
       ]
     },
