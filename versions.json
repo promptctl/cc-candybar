@@ -4,15 +4,22 @@
     {
       "version": "pr-1323",
       "ref": "refs/pull/1323/merge",
-      "sha": "bb80df93e5159996e1151da880511c0074c342dc",
-      "timestamp": "2026-12-27T22:48:33.906Z",
+      "sha": "eea260b9b1e312f50b7bc43bb94ed4f00ca5c0b5",
+      "timestamp": "2026-12-27T22:52:25.229Z",
       "commits": [
         {
-          "sha": "bb80df93e5159996e1151da880511c0074c342dc",
+          "sha": "eea260b9b1e312f50b7bc43bb94ed4f00ca5c0b5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T15:45:44-07:00",
-          "message": "Merge 0c6bcf0db6e0b9a46b3eacd260e74fb7d0ab0152 into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+          "timestamp": "2026-12-27T22:49:35Z",
+          "message": "Merge a46b4f9f6e0e5a1d0b16a39062d2cac7b0728adf into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+        },
+        {
+          "sha": "a46b4f9f6e0e5a1d0b16a39062d2cac7b0728adf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T15:49:23-07:00",
+          "message": "fix(webkit): keep measured text, hit regions and system colors together\n\nUse the visual rectangles of logical ranges for ink and links. Preserve glyph shaping, concealment and color scheme changes while keeping the fitted button stable.\n"
         },
         {
           "sha": "0c6bcf0db6e0b9a46b3eacd260e74fb7d0ab0152",
