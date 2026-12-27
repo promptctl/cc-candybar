@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "418eecb4c205561203fadb734ef54b570bbb9e03",
-      "timestamp": "2026-12-27T08:00:06.142Z",
-      "commits": [
-        {
-          "sha": "418eecb4c205561203fadb734ef54b570bbb9e03",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T07:56:34Z",
-          "message": "chore(release): set `package.json` to 1.352.1\n\n## [1.352.1](https://github.com/promptctl/cc-candybar/compare/v1.352.0...v1.352.1) (2026-12-27)\n\n### Bug Fixes\n\n* **motion:** release grouped tips and decouple debris lifetime from transitions ([#1315](https://github.com/promptctl/cc-candybar/issues/1315)) ([f5afccb](https://github.com/promptctl/cc-candybar/commit/f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1316",
       "ref": "refs/pull/1316/merge",
-      "sha": "82a910a5328e32ed1c414fbe3a354c4016c21970",
-      "timestamp": "2026-12-27T07:54:34.759Z",
+      "sha": "b0fdffd7d0ccbee967b2c4b966f61c2e17cddcf2",
+      "timestamp": "2026-12-27T08:01:39.605Z",
       "commits": [
         {
-          "sha": "82a910a5328e32ed1c414fbe3a354c4016c21970",
+          "sha": "b0fdffd7d0ccbee967b2c4b966f61c2e17cddcf2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T07:52:31Z",
-          "message": "Merge de0190fe77d3b8759e13e3105557b1d4ed34b9f5 into f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e\n"
+          "timestamp": "2026-12-27T07:57:50Z",
+          "message": "Merge aae6c7204ca5d9d98567c51279b582dc333968f0 into 418eecb4c205561203fadb734ef54b570bbb9e03\n"
+        },
+        {
+          "sha": "aae6c7204ca5d9d98567c51279b582dc333968f0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T00:57:47-07:00",
+          "message": "Merge branch 'main' into motion/panel-content"
         },
         {
           "sha": "de0190fe77d3b8759e13e3105557b1d4ed34b9f5",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T00:38:16-07:00",
           "message": "feat(webkit): bind the installed panel directly to Motion elements\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "418eecb4c205561203fadb734ef54b570bbb9e03",
+      "timestamp": "2026-12-27T08:00:06.142Z",
+      "commits": [
+        {
+          "sha": "418eecb4c205561203fadb734ef54b570bbb9e03",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-27T07:56:34Z",
+          "message": "chore(release): set `package.json` to 1.352.1\n\n## [1.352.1](https://github.com/promptctl/cc-candybar/compare/v1.352.0...v1.352.1) (2026-12-27)\n\n### Bug Fixes\n\n* **motion:** release grouped tips and decouple debris lifetime from transitions ([#1315](https://github.com/promptctl/cc-candybar/issues/1315)) ([f5afccb](https://github.com/promptctl/cc-candybar/commit/f5afccb3a9700da14bd8bac7a9b11f74d4e07f9e))\n"
         }
       ]
     },
