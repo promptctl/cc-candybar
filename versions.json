@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1305",
+      "ref": "refs/pull/1305/merge",
+      "sha": "b56c5ebe5161ed84e5f9204f2bc55ae02cfa51f3",
+      "timestamp": "2026-12-27T04:59:55.104Z",
+      "commits": [
+        {
+          "sha": "b56c5ebe5161ed84e5f9204f2bc55ae02cfa51f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:57:48-07:00",
+          "message": "Merge 5e20115a3e60f5391c2a95df01c441dc15c2f472 into 8fb9ddec5ef48f390279b6d76c69d7a029a4bf11\n"
+        },
+        {
+          "sha": "5e20115a3e60f5391c2a95df01c441dc15c2f472",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:57:37-07:00",
+          "message": "feat(motion): exercise two-way liquid coupling in a 42% tank\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1304",
       "ref": "refs/pull/1304/merge",
       "sha": "30fad4e17b3a005ffad874ee5493cea0def26698",
