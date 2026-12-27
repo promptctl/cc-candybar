@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1319",
-      "ref": "refs/pull/1319/merge",
-      "sha": "856a4dfb71ec0fb6b9e38fdeebb1bd7a3312a4cf",
-      "timestamp": "2026-12-27T13:31:41.182Z",
-      "commits": [
-        {
-          "sha": "856a4dfb71ec0fb6b9e38fdeebb1bd7a3312a4cf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T13:28:13Z",
-          "message": "Merge 20de47e3743731ad163d3a561e3c06efdb705c15 into ba0c4a6368470534c7477180550f35c00605a720\n"
-        },
-        {
-          "sha": "20de47e3743731ad163d3a561e3c06efdb705c15",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:28:09-07:00",
-          "message": "Merge branch 'main' into fix/retain-panel"
-        },
-        {
-          "sha": "078061a408521b613d322dc869eb9c3f9b277b1a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T06:25:57-07:00",
-          "message": "fix(webkit): keep the attached panel when focus leaves the terminal\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ba0c4a6368470534c7477180550f35c00605a720",
-      "timestamp": "2026-12-27T13:30:23.815Z",
+      "sha": "f8453802395c0e6f57b0f0d745fdd803889e5854",
+      "timestamp": "2026-12-27T13:39:20.595Z",
       "commits": [
         {
-          "sha": "ba0c4a6368470534c7477180550f35c00605a720",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T13:26:59Z",
-          "message": "chore(release): set `package.json` to 1.353.2\n\n## [1.353.2](https://github.com/promptctl/cc-candybar/compare/v1.353.1...v1.353.2) (2026-12-27)\n\n### Bug Fixes\n\n* **settings:** show options for the selected renderer and use a portable About icon ([#1318](https://github.com/promptctl/cc-candybar/issues/1318)) ([c5535da](https://github.com/promptctl/cc-candybar/commit/c5535dad633d723fd9f07a4284782d6521c9f7e2))\n"
+          "sha": "f8453802395c0e6f57b0f0d745fdd803889e5854",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T06:37:09-07:00",
+          "message": "fix(webkit): keep the attached panel when focus leaves the terminal (#1319)"
         }
       ]
     },
