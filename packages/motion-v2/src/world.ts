@@ -217,7 +217,7 @@ function proposal<W extends symbol>(
   const added = new Map<Admission, Addition>();
   const locals = new Map<Local, Admission>();
   const retired = new Map<Admission, string>();
-  const facts = emissions();
+  let facts: ReturnType<typeof emissions> | undefined;
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
@@ -369,7 +369,7 @@ function proposal<W extends symbol>(
         for (const { event, offsetNs } of result.events ?? []) {
           if (offsetNs < 0n || offsetNs > interval.stepNs)
             return reject(item.ref, "physical instant", "outside interval");
-          facts.emit(item.ref, event, offsetNs);
+          (facts ??= emissions()).emit(item.ref, event, offsetNs);
         }
         continuous.add(item);
         changes.set(item.ref, { ...member, computation: result.next });
@@ -481,7 +481,7 @@ function proposal<W extends symbol>(
       if (!ref) return;
       if (!members.has(ref) && !added.has(ref))
         failure = Admission.rejection(ref, instance);
-      else facts.emit(ref, event, 0n);
+      else (facts ??= emissions()).emit(ref, event, 0n);
     },
     replace<Id extends symbol, T>(
       target: Admission<W>,
@@ -635,7 +635,18 @@ function proposal<W extends symbol>(
     return publish(bindings as Bindings<R>, next, plan, values);
   }
 
-  return { draft, compute, commit, added, retired, changes, movements, facts };
+  return {
+    draft,
+    compute,
+    commit,
+    added,
+    retired,
+    changes,
+    movements,
+    get facts() {
+      return facts;
+    },
+  };
 }
 
 export function createWorld<W extends symbol>(
@@ -729,7 +740,7 @@ export function createWorld<W extends symbol>(
         release(old),
         pending.movements.publish(revision, clock.tick),
       );
-      delivery.publish(at, values, pending.facts.publish(at), pending.retired);
+      delivery.publish(at, values, pending.facts, pending.retired);
       return outcome;
     });
   }
@@ -909,7 +920,7 @@ export function createWorld<W extends symbol>(
       requirements = new Map();
       execution = empty();
       revision++;
-      delivery.publish({ revision, tick: clock.tick }, [], new Map(), retired);
+      delivery.publish({ revision, tick: clock.tick }, [], undefined, retired);
       return delivery.reported(accepted(undefined, release(old)));
     },
   };

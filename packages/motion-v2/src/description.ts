@@ -119,19 +119,23 @@ export interface Boundary {
 
 // [LAW:types-are-the-program] Only the channel that knows how to capture
 // its payload can construct an emission. The world transports it opaquely.
-const channel = Symbol();
-export interface Emission {
-  readonly [channel]: object;
-  readonly read: () => unknown;
+class Captured {
+  constructor(
+    readonly stream: object,
+    private readonly copy: () => unknown,
+  ) {}
+  read() {
+    return this.copy();
+  }
 }
+export type Emission = Captured;
 
 export class Events<T> {
   constructor(private readonly capture: Operation<T, T>) {}
   readonly of = (input: T): Emission => {
     const value = this.capture(input);
-    return Object.freeze({ [channel]: this, read: () => this.capture(value) });
+    const event = new Captured(this, () => this.capture(value));
+    Object.freeze(event);
+    return event;
   };
-  static matches<T>(events: Events<T>, emission: Emission) {
-    return emission[channel] === events;
-  }
 }

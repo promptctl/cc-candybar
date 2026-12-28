@@ -1,4 +1,4 @@
-import { Events, type Emission, type Tick } from "./description.js";
+import type { Events, Emission, Tick } from "./description.js";
 import type { Admission, Rejection, Outcome } from "./binding.js";
 
 interface Publication {
@@ -93,7 +93,13 @@ function subscriptions<T>() {
         for (const listener of bySubject.get(ref) ?? []) found.add(listener);
     return found;
   }
-  return { add, select };
+  return {
+    add,
+    select,
+    get active() {
+      return bySubject.size > 0;
+    },
+  };
 }
 
 export function observations() {
@@ -174,7 +180,7 @@ export function observations() {
       const found: Entry[] = [];
       for (const ref of live)
         for (const entry of batch.get(ref) ?? [])
-          if (Events.matches(events, entry.value)) found.push(entry);
+          if (entry.value.stream === events) found.push(entry);
       // The set visits producers in declared order, then each batch in
       // local order. A stable time sort retains exactly those ties.
       found.sort((a, b) =>
@@ -231,21 +237,29 @@ export function observations() {
   function publish(
     at: Publication,
     values: Iterable<Admission>,
-    batch: Batch,
+    facts: ReturnType<typeof emissions> | undefined,
     causes: ReadonlyMap<Admission, string>,
   ) {
+    if (!watches.active && !cursors.active) return;
     const retiring = new Map<Admission, Retirement>();
     for (const [subject, cause] of causes)
       retiring.set(
         subject,
         Object.freeze({ ...at, kind: "retired", subject, cause }),
       );
-    for (const deliver of cursors.select(batch.keys(), causes.keys()))
-      deliver(batch, retiring);
-    dispatch(() => {
-      for (const listener of watches.select(values, causes.keys()))
-        notify(() => listener(at, retiring));
-    });
+    if (cursors.active) {
+      const batch = facts?.publish(at) ?? new Map();
+      for (const deliver of cursors.select(batch.keys(), causes.keys()))
+        deliver(batch, retiring);
+    }
+    if (watches.active) {
+      const listeners = watches.select(values, causes.keys());
+      if (listeners.size)
+        dispatch(() => {
+          for (const listener of listeners)
+            notify(() => listener(at, retiring));
+        });
+    }
   }
   return { cursor, watch, publish, respond, reported };
 }

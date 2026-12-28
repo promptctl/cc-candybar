@@ -250,6 +250,11 @@ if (false) {
   view.edit(() => ({}));
   // @ts-expect-error An event stream cannot be read as a current value.
   view.read(completed);
+  lab.edit((d) => {
+    // @ts-expect-error Copying a packet cannot change the payload type.
+    d.emit(b, { ...completion, read: () => "different" });
+    return {};
+  });
   // @ts-expect-error Order needs a producer.
   view.occurrences(completed, []);
   // @ts-expect-error This stream carries a load.
@@ -289,3 +294,33 @@ if (
 )
   throw Error("response order or lost callback failure");
 for (const result of await Promise.all(pending)) value(result);
+
+const donation = value(
+  ordered.edit((d) => ({
+    donor: d.receiver(reading(1), () => ({
+      kind: "retire",
+      cause: "absorbed",
+    })),
+  })),
+);
+const left = value(ordered.observer.occurrences(completed, [donation.donor]));
+const right = value(ordered.observer.occurrences(completed, [donation.donor]));
+value(
+  ordered.edit((d) => {
+    d.emit(donation.donor, completion);
+    d.external({ amount: { unit: "kg", value: -1 } }, donation.donor, {
+      kind: "outlet",
+      cause: "collector",
+    });
+    return {};
+  }),
+);
+const [final, retired] = left.take();
+if (
+  final?.kind !== "event" ||
+  retired?.kind !== "retired" ||
+  retired.subject !== donation.donor ||
+  retired.cause !== "absorbed" ||
+  retired !== right.take()[1]
+)
+  throw Error("receiver retirement");
