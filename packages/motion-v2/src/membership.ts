@@ -5,6 +5,7 @@ import {
   type Location,
   type Reading,
   type Reference,
+  type Query,
   type Local,
 } from "./access.js";
 import {
@@ -12,6 +13,8 @@ import {
   type Declarations,
   type Endpoints,
 } from "./requirements.js";
+import type { Operation } from "./description.js";
+import type { Projection } from "./operation.js";
 import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
@@ -217,6 +220,36 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     edit,
+
+    bind<
+      I,
+      O,
+      const D extends Declarations,
+      const P extends Endpoints<W, NoInfer<D>>,
+    >(
+      operation: Operation<I, O>,
+      roles: D,
+      provider: P,
+      project: NoInfer<Projection<D, P, I>>,
+    ): Outcome<Query<W, O>> {
+      return one(provider, (draft) =>
+        draft.bind(operation, roles, provider, project),
+      );
+    },
+
+    evaluate<T>(query: Query<W, T>) {
+      const at = revision;
+      return resolve(query, members.query(query), (evaluate) =>
+        accepted(
+          evaluate((ref) => {
+            const source = members.value(ref);
+            if (!source) throw Error("lost required reading");
+            return source.read();
+          }),
+          at,
+        ),
+      );
+    },
 
     connect<
       const D extends Declarations,

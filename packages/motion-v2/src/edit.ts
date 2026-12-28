@@ -73,6 +73,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     install(description, ...policy) {
       return adding().install(description, ...policy);
     },
+    bind(operation, roles, provider, project) {
+      return adding().bind(operation, roles, provider, project);
+    },
     connect(roles, provider) {
       return adding().connect(roles, provider);
     },
