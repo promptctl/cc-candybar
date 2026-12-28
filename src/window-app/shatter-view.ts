@@ -33,14 +33,24 @@ const projection = `
     return vec4(screen.x*2.-1.,1.-2.*screen.y,z,1.);
   }
 `;
+const lettering = `
+  uniform sampler2D palette;
+  uniform vec2 page;
+  vec2 cellAt(vec2 uv) {
+    return vec2(uv.x,1.-uv.y)*page;
+  }
+  ivec2 colorAt(vec2 p) {
+    return ivec2(int(p.x),int(p.y/${rowHeight}.)*2);
+  }
+`;
 const attributes =
   projection +
+  lettering +
   `
   attribute vec4 tile;
   attribute vec4 pose;
   attribute vec4 intensity;
   attribute vec4 velocity;
-  uniform vec2 page;
   varying vec2 ink;
   varying vec4 tint;
   // Attached faces carry their compression. Free faces carry the scale
@@ -74,7 +84,11 @@ const solidVertex =
     turn=abs(cosTilt);
   }
 `;
-const solidFragment = `
+const solidFragment =
+  lettering +
+  `
+  uniform sampler2D letters;
+  uniform sampler2D choices;
   uniform sampler2D paint;
   uniform sampler2D lightMap;
   uniform vec2 resolution;
@@ -85,6 +99,15 @@ const solidFragment = `
   void main() {
     vec4 material=texture2D(paint,ink);
     if(material.a<.48)discard;
+    vec2 p = cellAt(ink);
+    ivec2 cell = colorAt(p);
+    vec3 glyph = texelFetch(choices,ivec2(cell.x,cell.y/2),0).xyz;
+    if(glyph.z>0.){
+      vec2 uv = vec2(glyph.x+p.x*glyph.z,glyph.y+mod(p.y,${rowHeight}.));
+      float alpha = texture2D(letters,uv*2./vec2(textureSize(letters,0))).a;
+      material.rgb=mix(texelFetch(palette,cell,0).rgb,
+                       texelFetch(palette,cell+ivec2(0,1),0).rgb,alpha);
+    }
     vec3 incident=texture2D(lightMap,gl_FragCoord.xy/resolution).rgb;
     bool spark=freeFace>1.5;
     vec3 pigment=spark ? vec3(.004,.004,.008) : material.rgb*(.35+.65*turn);
@@ -104,7 +127,6 @@ const lightVertex =
   `
   varying vec3 local;
   varying vec3 light;
-  uniform sampler2D paint;
   void main(){
     float speed=length(velocity.xy);
     vec2 direction=velocity.xy/max(speed,.001);
@@ -113,7 +135,7 @@ const lightVertex =
     local=vec3(position.x*(${2 * spread}.+trail)-trail*.5,position.y*${2 * spread}.,trail);
     vec2 offset=local.x*direction+local.y*vec2(-direction.y,direction.x);
     light=intensity.rgb*pow(intensity.a,.8);
-    if(velocity.w>0.)light+=(texture2D(paint,uvOf(vec2(.5))).rgb+.14)*velocity.w;
+    if(velocity.w>0.)light+=(texelFetch(palette,colorAt(tile.xy+tile.zw*.5),0).rgb+.14)*velocity.w;
     gl_Position=projectPoint(pose.xy+offset*sizeOnScreen()*min(1.,(intensity.a+velocity.w)*500.),0.);
   }
 `;
@@ -193,6 +215,9 @@ export function stage(canvas: HTMLCanvasElement) {
     const uniforms = {
       ...globals,
       paint: { value: null as T.DataTexture | null },
+      letters: { value: null as T.DataTexture | null },
+      palette: { value: null as T.DataTexture | null },
+      choices: { value: null as T.DataTexture | null },
       page: { value: new T.Vector2() },
     };
     const faces = new T.ShaderMaterial({
@@ -224,17 +249,31 @@ export function stage(canvas: HTMLCanvasElement) {
   const outgoing = shaders(),
     incoming = shaders();
   function sheet(surface: Surface, layer: ReturnType<typeof shaders>) {
-    let atlas = surface.atlas();
-    const paint = new T.DataTexture(
-      null,
-      atlas.pixels.width,
-      atlas.pixels.height,
-    );
+    const scramble = layer === incoming;
+    let atlas = surface.atlas(scramble);
+    function texture(image: typeof atlas.pixels) {
+      const map = new T.DataTexture(image.data, image.width, image.height);
+      map.magFilter = map.minFilter = T.LinearFilter;
+      map.colorSpace = T.SRGBColorSpace;
+      map.needsUpdate = true;
+      return map;
+    }
+    const paint = texture(atlas.pixels);
     paint.flipY = true;
-    paint.magFilter = T.LinearFilter;
-    paint.colorSpace = T.SRGBColorSpace;
-    paint.generateMipmaps = false;
-    paint.minFilter = T.LinearFilter;
+    const palette = texture(atlas.palette);
+    let letters = texture(atlas.letters);
+    const { data: indices, width, height } = atlas.choices;
+    const choices = new T.DataTexture(
+      indices,
+      width,
+      height,
+      T.RGBAFormat,
+      T.FloatType,
+    );
+    choices.needsUpdate = true;
+    layer.uniforms.palette.value = palette;
+    layer.uniforms.letters.value = letters;
+    layer.uniforms.choices.value = choices;
     const geom = new T.InstancedBufferGeometry();
     geom.setIndex(quad.index!.clone());
     for (const name of ["position", "uv"])
@@ -258,14 +297,19 @@ export function stage(canvas: HTMLCanvasElement) {
       faces: mesh(geom, layer.faces),
       write(art: Surface, segments: VisibleSegment[], time: number) {
         if (art !== surface) {
+          // An equal-layout update preserves the instance buffers and
+          // sheet dimensions. Only the set of font faces can change size.
           surface = art;
-          atlas = art.atlas();
+          atlas = art.atlas(scramble);
+          paint.image.data = atlas.pixels.data;
+          palette.image.data = atlas.palette.data;
+          choices.image.data = atlas.choices.data;
+          paint.needsUpdate = palette.needsUpdate = choices.needsUpdate = true;
+          letters.dispose();
+          letters = texture(atlas.letters);
+          layer.uniforms.letters.value = letters;
         }
-        const pixels = atlas.update(segments);
-        if (pixels) {
-          paint.image.data = pixels;
-          paint.needsUpdate = true;
-        }
+        if (atlas.update(segments)) choices.needsUpdate = true;
         const view = globals.view.value;
         const depth = Math.min(1, view.w / 330);
         const center = view.y + view.w * 0.5;
@@ -359,6 +403,12 @@ export function stage(canvas: HTMLCanvasElement) {
       },
       dispose() {
         paint.dispose();
+        choices.dispose();
+        palette.dispose();
+        letters.dispose();
+        layer.uniforms.palette.value = null;
+        layer.uniforms.letters.value = null;
+        layer.uniforms.choices.value = null;
         geom.dispose();
         layer.uniforms.paint.value = null;
       },

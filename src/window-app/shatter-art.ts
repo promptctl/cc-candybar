@@ -146,7 +146,8 @@ export function panelSurface(
   const surface = {
     seed,
     segments,
-    atlas: () => atlas(doc, segments, labels, seed, paint, grid),
+    atlas: (scramble: boolean) =>
+      atlas(doc, segments, labels, seed, paint, grid, scramble),
   };
   return { surface, origin };
 }
@@ -198,9 +199,10 @@ function atlas(
   seed: number,
   { background, font }: { background: string; font: string },
   grid: Grid,
+  scramble: boolean,
 ) {
-  // A scramble uploads the whole atlas. Fill gaps beside shorter labels
-  // before growing it. Leave a gutter for linear texture filtering.
+  // Fill gaps beside shorter labels before growing the sheet. Leave a
+  // gutter for linear texture filtering.
   const width = Math.max(...segments.map((s) => s.box.w));
   const ends: number[] = [];
   const slots = segments.map(({ box }) => {
@@ -211,83 +213,136 @@ function atlas(
     return { x, y: row * rowHeight };
   });
   const height = ends.length * rowHeight;
-  const canvas = doc.createElement("canvas");
-  canvas.width = 2 * width;
-  canvas.height = 2 * height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.scale(2, 2);
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  const rows = labels.map(({ glyphs }, i) => {
-    const { box, rows } = segments[i]!;
-    const base = glyphs[0]!.paper ?? background;
+  const ctx = page(doc, width, height);
+  const palette = page(doc, width, ends.length * 2, 1);
+  const fonts = new Map<string, number>();
+  const choices = new Float32Array(width * ends.length * 4);
+  let widest = 0;
+  const selectors = labels.map(({ glyphs }, i) => {
+    const { box, rows, group } = segments[i]!;
     const { x, y } = slots[i]!;
+    const row = y / rowHeight;
     const mask = new Path2D();
     rows.forEach(({ left, right }, n) =>
       mask.rect(x + left - box.x, y + n, right - left, 1),
     );
+    ctx.save();
+    ctx.clip(mask);
+    const base = glyphs[0]!.paper ?? background;
+    ctx.fillStyle = base;
+    ctx.fillRect(x, y, box.w, rowHeight);
     let count = 0;
-    const cells = glyphs.map((g) => ({
-      x: x + g.box.x - box.x,
-      w: g.box.w,
-      fg: g.foreground,
-      bg: g.paper ?? background,
-      ink: g.ink,
-      text: g.text,
-      font:
+    const cells = [];
+    for (const g of glyphs) {
+      const left = x + g.box.x - box.x;
+      const w = g.box.w;
+      const paper = g.paper ?? background;
+      if (paper !== base) {
+        ctx.fillStyle = paper;
+        ctx.fillRect(left, y, w, rowHeight);
+      }
+      // Both sides of a join share a cell. Each segment emits the
+      // pigment on its side of the cut, including the last arrow tip.
+      const arrow =
+        g.ink &&
+        g.part?.kind === "join" &&
+        ((g.text === "\ue0b0" && g.part.left === group) ||
+          (g.text === "\ue0b2" && g.part.right === group));
+      palette.fillStyle = arrow ? g.foreground : paper;
+      palette.fillRect(left, row * 2, w, 1);
+      if (!g.ink) continue;
+      ctx.fillStyle = g.foreground;
+      if (g.text === "\ue0b0" || g.text === "\ue0b2") {
+        // Dividers and the cut geometry share the same fitted contour.
+        grid.forEach((fraction, line) => {
+          const reach = Math.round(fraction * w * 2) * 0.5;
+          ctx.fillRect(
+            g.text === "\ue0b0" ? left : left + w - reach,
+            y + line,
+            reach,
+            1,
+          );
+        });
+        continue;
+      }
+      const face =
         (g.run.attrs?.includes("italic") ? "italic " : "") +
         (g.run.attrs?.includes("bold") ? "bold " : "") +
-        font,
-      order: g.ink && g.part?.kind === "body" ? ++count : 0,
-      keys: Array.from({ length: g.to - g.from }, (_, n) =>
-        seedByCodePoint(seed, g.row + ":" + (g.from + n)),
-      ),
-    }));
-    let cached = "";
+        font;
+      ctx.font = face;
+      ctx.fillText(g.text, left + w / 2, y + rowHeight / 2 + 1, w);
+      if (!scramble || g.part?.kind !== "body") continue;
+      const order = ++count;
+      palette.fillStyle = g.foreground;
+      palette.fillRect(left, row * 2 + 1, w, 1);
+      if (!fonts.has(face)) fonts.set(face, fonts.size);
+      const style = fonts.get(face)!;
+      const columns = g.to - g.from;
+      // A double-width glyph becomes two independently seeded letters.
+      for (let n = 0; n < columns; n++) {
+        const a = left + Math.round((w * n) / columns);
+        const b = left + Math.round((w * (n + 1)) / columns);
+        if (b <= a) continue;
+        widest = Math.max(widest, b - a);
+        cells.push({
+          order,
+          style,
+          start: row * width + a,
+          end: row * width + b,
+          center: (a + b) / 2,
+          width: b - a,
+          seed: seedByCodePoint(seed, g.row + ":" + (g.from + n)),
+        });
+      }
+    }
+    ctx.restore();
+    return { count, cells };
+  });
+
+  // Cache coverage independently of the foreground and paper. A gradient
+  // can have a different color in every cell but needs only one alphabet.
+  ctx.font = font;
+  const advance = ctx.measureText("M").width;
+  // Wide fallback cells must sample blank space beside a letter, even
+  // when the panel font is narrower than the terminal grid.
+  const stride = Math.ceil(Math.max(advance, widest)) + 2;
+  const letters = page(
+    doc,
+    fonts.size ? stride * alphabet.length : 1,
+    fonts.size ? fonts.size * rowHeight : 1,
+  );
+  for (const [face, index] of fonts) {
+    letters.font = face;
+    for (let n = 0; n < alphabet.length; n++)
+      letters.fillText(
+        alphabet[n]!,
+        (n + 0.5) * stride,
+        (index + 0.5) * rowHeight + 1,
+      );
+  }
+  const updates = selectors.map(({ count, cells }) => {
+    let draw: number | undefined;
+    let resolved = count;
     return (clock?: Lettering) => {
-      const resolved = clock ? Math.floor(count * clock.resolved) : count;
-      const stamp =
-        clock && resolved < count ? clock.draw + "/" + resolved : "live";
-      if (cached === stamp) return false;
-      cached = stamp;
-      ctx.clearRect(x, y, box.w, rowHeight);
-      ctx.save();
-      ctx.clip(mask);
-      ctx.fillStyle = base;
-      ctx.fillRect(x, y, box.w, rowHeight);
-      for (const cell of cells) {
-        if (cell.bg !== base) {
-          ctx.fillStyle = cell.bg;
-          ctx.fillRect(cell.x, y, cell.w, rowHeight);
+      const next = clock ? Math.floor(count * clock.resolved) : count;
+      const tick = next < count ? clock?.draw : undefined;
+      if (tick === draw && next === resolved) return false;
+      for (const c of cells) {
+        if (!clock || c.order <= next) {
+          if (c.order > resolved) choices.fill(0, c.start * 4, c.end * 4);
+          continue;
         }
-        if (!cell.ink) continue;
-        const text =
-          clock && cell.order > resolved
-            ? cell.keys
-                .map(
-                  (k) => alphabet[seedIndex(k + clock.draw, alphabet.length)],
-                )
-                .join("")
-            : cell.text;
-        ctx.fillStyle = cell.fg;
-        // The material boundary and all painted dividers share one outline.
-        if (text === "\ue0b0" || text === "\ue0b2") {
-          grid.forEach((fraction, line) => {
-            const w = Math.round(fraction * cell.w * 2) * 0.5;
-            const x = text === "\ue0b0" ? cell.x : cell.x + cell.w - w;
-            ctx.fillRect(x, y + line, w, 1);
-          });
-        } else {
-          ctx.font = cell.font;
-          ctx.fillText(
-            text,
-            cell.x + cell.w / 2,
-            y + rowHeight / 2 + 1,
-            cell.w,
-          );
+        const glyph = seedIndex(c.seed + clock.draw, alphabet.length);
+        const scale = Math.max(1, advance / c.width);
+        const offset = (glyph + 0.5) * stride - c.center * scale;
+        for (let j = c.start * 4; j < c.end * 4; j += 4) {
+          choices[j] = offset;
+          choices[j + 1] = c.style * rowHeight;
+          choices[j + 2] = scale;
         }
       }
-      ctx.restore();
+      draw = tick;
+      resolved = next;
       return true;
     };
   });
@@ -295,17 +350,36 @@ function atlas(
     width,
     height,
     slots,
-    pixels: { width: canvas.width, height: canvas.height },
+    pixels: pixels(ctx),
+    palette: pixels(palette),
+    letters: pixels(letters),
+    choices: { data: choices, width, height: ends.length },
     update(state: ReadonlyArray<{ lettering?: Lettering }>) {
       let dirty = false;
-      rows.forEach((paint, i) => {
-        if (paint(state[i]!.lettering)) dirty = true;
+      updates.forEach((update, i) => {
+        if (update(state[i]!.lettering)) dirty = true;
       });
-      if (!dirty) return;
-      // Transfer the pixels directly. Uploading a canvas as a WebGL
-      // texture forces WebKit to synchronize both rendering contexts.
-      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      return new Uint8Array(pixels.data.buffer);
+      return dirty;
     },
+  };
+}
+
+function page(doc: Document, width: number, height: number, ratio = 2) {
+  const canvas = doc.createElement("canvas");
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.scale(ratio, ratio);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  return ctx;
+}
+
+function pixels(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas;
+  return {
+    width,
+    height,
+    data: new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer),
   };
 }

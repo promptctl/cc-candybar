@@ -642,8 +642,10 @@ async function measure(): Promise<string> {
     },
   });
   await switchFrames(10, "red");
-  const menuRow = { ...line("Menu", "menu"), role: "menu" as const };
-  menuRow.runs[0]!.bg = "#00c040";
+  const menuRow = {
+    runs: [{ ...line("Menu", "menu").runs[0]!, bg: "#00c040" }],
+    role: "menu" as const,
+  };
   const webButton = rowRun(1);
   for (const open of [true, false]) {
     rows = open ? [menuRow, status] : [status];
