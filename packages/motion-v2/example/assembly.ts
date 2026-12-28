@@ -251,3 +251,13 @@ for (const reason of ["required endpoint", "inactive reference"] as const) {
     result(world.withdraw(positions[0]));
   }
 }
+
+const group = result(
+  world.edit((d) => {
+    const end = d.install(point);
+    const uses = [0, 1, 2].map(() => d.connect(["end"], { end }));
+    return [end, ...uses] as const;
+  }),
+);
+if (result(world.read(group[0])) !== 4 || group.length !== 4)
+  throw Error("lost the first position");
