@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1326",
-      "ref": "refs/pull/1326/merge",
-      "sha": "da1ce33ffde832da065939cf59566e5a1bf64fe6",
-      "timestamp": "2026-12-28T04:35:16.240Z",
-      "commits": [
-        {
-          "sha": "da1ce33ffde832da065939cf59566e5a1bf64fe6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:33:17-07:00",
-          "message": "Merge 6e08df82a8058ea334c9ef91fb3d53de47f7e3de into 9e0a44bafbcd19a0501aca28ccc44232fb475d43\n"
-        },
-        {
-          "sha": "6e08df82a8058ea334c9ef91fb3d53de47f7e3de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:32:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-single-purpose\n"
-        },
-        {
-          "sha": "2f3d227cf420d7923dbc9edd8716d910aeb6a5c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:09:49-07:00",
-          "message": "refactor(motion): bind each offered choice once and resolve shared files in every owning project\n"
-        },
-        {
-          "sha": "fa3f40a0c290bbd0d84fa1e468d7e90ae54921e5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:01:39-07:00",
-          "message": "test(motion): isolate each import control with a complete checkout\n"
-        },
-        {
-          "sha": "1d053d1aaf3c9c87d17daa596fb054345dcec68d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:00:01-07:00",
-          "message": "refactor(motion): narrow author operations and separate import resolution from boundary policy\n"
-        },
-        {
-          "sha": "c14fca592b10d7bd70c56cb2442058345da44fea",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:54:30-07:00",
-          "message": "test(motion): exercise the same measurement on a physical panel and a bare stencil\n"
-        },
-        {
-          "sha": "927f73dd2177a00520cfb7d8d03ad8d3ec7d15a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:53:45-07:00",
-          "message": "refactor(motion): judge full consistency passes by single-purpose design and exercised changes\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9e0a44bafbcd19a0501aca28ccc44232fb475d43",
-      "timestamp": "2026-12-28T03:54:44.507Z",
+      "sha": "24e3b3d2684a6d219533039df2f80004a034c220",
+      "timestamp": "2026-12-28T04:40:55.947Z",
       "commits": [
         {
-          "sha": "9e0a44bafbcd19a0501aca28ccc44232fb475d43",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T03:51:45Z",
-          "message": "chore(release): set `package.json` to 1.356.0\n\n## [1.356.0](https://github.com/promptctl/cc-candybar/compare/v1.355.0...v1.356.0) (2026-12-28)\n\n### Features\n\n* **motion:** type CandyMotion subjects, mechanical loads and geometry selections ([#1325](https://github.com/promptctl/cc-candybar/issues/1325)) ([1df1013](https://github.com/promptctl/cc-candybar/commit/1df10132e146f01728e0497cb6f84be8cd3652d4))\n"
+          "sha": "24e3b3d2684a6d219533039df2f80004a034c220",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T21:38:50-07:00",
+          "message": "refactor(motion): keep independent operations free of unrelated subject data (#1326)\n\n* refactor(motion): judge full consistency passes by single-purpose design and exercised changes\n\n* test(motion): exercise the same measurement on a physical panel and a bare stencil\n\n* refactor(motion): narrow author operations and separate import resolution from boundary policy\n\n* test(motion): isolate each import control with a complete checkout\n\n* refactor(motion): bind each offered choice once and resolve shared files in every owning project"
         }
       ]
     },
