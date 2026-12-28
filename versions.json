@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1329",
+      "ref": "refs/pull/1329/merge",
+      "sha": "68b2a8ef93b059eba5ab6540c26c572c1c9bfc12",
+      "timestamp": "2026-12-28T05:22:04.900Z",
+      "commits": [
+        {
+          "sha": "68b2a8ef93b059eba5ab6540c26c572c1c9bfc12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:18:55-07:00",
+          "message": "Merge bc7c0ee6751479e6ed95a2e1abc9dfd0076a7f7a into 84b22ac698435b392315d1ccf17d5133594a670e\n"
+        },
+        {
+          "sha": "bc7c0ee6751479e6ed95a2e1abc9dfd0076a7f7a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:18:24-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-atomic-edits-qkb\n"
+        },
+        {
+          "sha": "dd837a87d18bc423520c816e8cda81106eb3512e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:18:07-07:00",
+          "message": "refactor(motion): keep each provider request with its proposed binding\n"
+        },
+        {
+          "sha": "94996db5181ce78f468c623e6c891022284de500",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:16:38-07:00",
+          "message": "refactor(motion): check each changed input through its surviving uses\n"
+        },
+        {
+          "sha": "e1aaa2e7d755fc3e940f2adfecb9ee4a80ccdc58",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:14:56-07:00",
+          "message": "feat(motion): admit connected changes and capacity claims together\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "84b22ac698435b392315d1ccf17d5133594a670e",
