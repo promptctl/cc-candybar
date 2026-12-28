@@ -1,7 +1,9 @@
+export { propose } from "./description.js";
 export type {
   Operation,
   Point,
   Quantity,
+  Receiver,
   Relationship,
   State,
   Subject,
@@ -15,3 +17,10 @@ export * from "./attachment.js";
 export * from "./material.js";
 export type { Reading, Reference, Lifetime, Location } from "./access.js";
 export type { Requirement, Declarations, Endpoints } from "./requirements.js";
+export type { Projection } from "./operation.js";
+export type { Local, Query } from "./access.js";
+export type { Edit, Bindings } from "./edit.js";
+export type { Description, Capture } from "./values.js";
+export { claim, type Reservation } from "./requirements.js";
+export type { Slot, Claimable } from "./access.js";
+export type { Provider } from "./requirements.js";

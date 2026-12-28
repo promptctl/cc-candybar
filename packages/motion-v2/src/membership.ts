@@ -1,19 +1,23 @@
+import { provision, Refusal } from "./provision.js";
 import {
   registry,
   type Lifetime,
   type Location,
   type Reading,
   type Reference,
-  type Retire,
-  type Stored,
+  type Query,
+  type Local,
 } from "./access.js";
 import {
   requirements,
-  select,
   type Declarations,
   type Endpoints,
+  type Provider,
 } from "./requirements.js";
-import type { Operation, Subject } from "./description.js";
+import type { Operation } from "./description.js";
+import type { Projection } from "./operation.js";
+import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
+import type { Description, Capture } from "./values.js";
 
 type Busy =
   | "checking requirements"
@@ -21,11 +25,23 @@ type Busy =
   | "provider read in progress";
 
 export type Outcome<T> =
+  | {
+      readonly accepted: false;
+      readonly cause: "provider refused";
+      readonly target: object;
+      readonly error: unknown;
+      readonly revision: number;
+    }
   | { readonly accepted: true; readonly result: T; readonly revision: number }
   | {
       readonly accepted: false;
       readonly target: object;
-      readonly cause: "inactive reference" | Busy;
+      readonly cause:
+        | "disposed world"
+        | "inactive reference"
+        | "foreign local"
+        | "conflicting writes"
+        | Busy;
       readonly revision: number;
     }
   | {
@@ -33,6 +49,8 @@ export type Outcome<T> =
       readonly target: object;
       readonly role: PropertyKey;
       readonly cause:
+        | "slot occupied"
+        | "not a slot"
         | "missing role"
         | "missing endpoint"
         | "inactive endpoint"
@@ -42,37 +60,14 @@ export type Outcome<T> =
       readonly revision: number;
     };
 
-type Scalar = string | number | bigint | boolean | symbol | null | undefined;
-type Description<T> = Subject<symbol, { initial: T }>;
-type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
-
-// [LAW:locality-or-seam] The value owner controls copying. Its operation
-// receives just the input, with no access to another admission's storage.
-function hold<T>(
-  initial: T,
-  capture: Operation<T, T> = (value) => value,
-): Stored<T> {
-  let value = capture(initial);
-  return {
-    read: () => capture(value),
-    prepare(next: T) {
-      const captured = capture(next);
-      return {
-        read: () => capture(captured),
-        publish() {
-          value = captured;
-        },
-      };
-    },
-  };
-}
-
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
 export function createWorld<W extends symbol>(_scope: W) {
   const members = registry<W>();
   const required = requirements<W>();
   let revision = 0;
+  let disposed = false;
+  const interrupted = Symbol("disposed during preparation");
   let busy: Busy | undefined;
 
   function exclusive<T>(cause: Busy, perform: () => T): T {
@@ -85,7 +80,16 @@ export function createWorld<W extends symbol>(_scope: W) {
     }
   }
 
+  function ended(target: object) {
+    return {
+      accepted: false,
+      cause: "disposed world",
+      target,
+      revision,
+    } as const;
+  }
   function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    if (disposed) return ended(target);
     if (busy)
       return {
         accepted: false,
@@ -115,32 +119,15 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  function releasable<R>(
-    target: Lifetime<W>,
-    next: (member: Retire) => Outcome<R>,
-  ): Outcome<R> {
-    return resolve(target, members.get(target), (member) => {
-      const use = required.first(target);
-      if (use)
-        return {
-          accepted: false,
-          target,
-          role: use.role,
-          cause: "required endpoint",
-          revision,
-        };
-      return next(member);
-    });
-  }
-
-  function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
-    return releasable(target, (member) => {
-      return commit(() => {
-        members.delete(target);
-        member.retire();
-        return next();
-      });
-    });
+  // Capture can publish an independent edit. Stamp all observations before
+  // handing any selected input to the application.
+  function observe<Input, T>(
+    target: object,
+    source: Input | undefined,
+    read: (value: Input) => T,
+  ) {
+    const at = revision;
+    return resolve(target, source, (value) => accepted(read(value), at));
   }
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
@@ -153,72 +140,127 @@ export function createWorld<W extends symbol>(_scope: W) {
     });
   }
 
+  function change<const R extends Selection<W>>(
+    target: object,
+    describe: (edit: Edit<W>) => R,
+  ): Outcome<Bindings<R>> {
+    return access<Bindings<R>>(target, () => {
+      const resources = provision(
+        () => {
+          if (disposed) throw interrupted;
+        },
+        (action) => exclusive("publication in progress", action),
+        (action) => exclusive("provider read in progress", action),
+      );
+      try {
+        const plan = proposal<W, R>(members, required, resources, describe);
+        if (disposed) return ended(target);
+        if (plan.cause) return { accepted: false, ...plan, revision };
+        const conflict = exclusive("checking requirements", plan.check);
+        if (conflict) return { accepted: false, ...conflict, revision };
+        resources.accept();
+        return commit(plan.publish);
+      } catch (error) {
+        if (error === interrupted) return ended(target);
+        if (!(error instanceof Refusal)) throw error;
+        return {
+          accepted: false,
+          cause: "provider refused",
+          target: error.target,
+          error: error.error,
+          revision,
+        };
+      } finally {
+        resources.rollback();
+      }
+    });
+  }
+
+  function one<T extends Lifetime<W>>(
+    target: object,
+    add: (edit: Edit<W>) => Local<T>,
+  ): Outcome<T> {
+    const changed = change(target, (d) => [add(d)] as const);
+    return changed.accepted ? accepted(changed.result[0]) : changed;
+  }
+
+  function edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
+  function edit<const R extends ReadonlyArray<Local<Lifetime<W>>>>(
+    describe: (draft: Edit<W>) => R,
+  ): Outcome<Bindings<R>>;
+  function edit(describe: (draft: Edit<W>) => Selection<W>): Outcome<unknown> {
+    return change(describe, describe);
+  }
+
+  function dispose(): Outcome<undefined> {
+    return access(dispose, () =>
+      commit(() => {
+        disposed = true;
+        members.dispose();
+        return undefined;
+      }),
+    );
+  }
+
   return {
+    dispose,
     get revision() {
       return revision;
     },
 
+    slot<T>(description: Description<T>, ...policy: Capture<T>) {
+      return one(description, (draft) => draft.slot(description, ...policy));
+    },
+
     install<T>(description: Description<T>, ...policy: Capture<T>) {
-      return access(description, () => {
-        const prepared = hold(description.initial, policy[0]);
-        return commit(() => members.enroll(prepared));
-      });
+      return one(description, (draft) => draft.install(description, ...policy));
     },
 
     admit<T>(allocate: () => Location<T>) {
-      return access(allocate, () =>
-        commit(() => {
-          const location = allocate();
-          return members.enroll<T>(
-            {
-              read: () =>
-                exclusive("provider read in progress", () => location.read()),
-              prepare: (next) => location.prepare(next),
-            },
-            () => location.retire(),
-          );
-        }),
-      );
+      return one(allocate, (draft) => draft.admit(allocate));
     },
 
     read<T>(target: Reading<W, T>) {
-      const at = revision;
-      return resolve(target, members.value(target), (stored) =>
-        accepted(stored.read(), at),
-      );
+      return observe(target, members.value(target), (stored) => stored.read());
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
-      return resolve(target, members.value(target), (stored) => {
-        const prepared = stored.prepare(next);
-        // Preparation can edit membership or add a new constraint on this value.
-        return resolve(target, members.value(target), () => {
-          const conflict = exclusive("checking requirements", () =>
-            required.checkChange(target, prepared),
-          );
-          if (conflict) return { accepted: false, ...conflict, revision };
-          return commit(() => prepared.publish());
-        });
-      });
+      return change(target, (edit) => edit.set(target, next));
     },
 
-    connect<
+    edit,
+
+    bind<
+      I,
+      O,
       const D extends Declarations,
-      Provider extends Endpoints<W, NoInfer<D>>,
-    >(roles: D, provider: Provider): Outcome<Lifetime<W>> {
-      return access<Lifetime<W>>(provider, () => {
-        const selection = select<W, D>(roles, provider);
-        if (selection.cause) return { accepted: false, ...selection, revision };
-        const conflict = exclusive("checking requirements", () =>
-          required.checkConnection(selection.uses, members.value),
-        );
-        if (conflict) return { accepted: false, ...conflict, revision };
-        return commit(() => members.link(required.retain(selection.uses)));
-      });
+      const P extends Endpoints<W, NoInfer<D>>,
+    >(
+      operation: Operation<I, O>,
+      roles: D,
+      provider: Provider<D, P>,
+      project: NoInfer<Projection<D, P, I>>,
+    ): Outcome<Query<W, O>> {
+      return one(provider, (draft) =>
+        draft.bind(operation, roles, provider, project),
+      );
+    },
+
+    evaluate<T>(query: Query<W, T>) {
+      return observe(query, members.query(query), (evaluate) =>
+        evaluate(members.sample),
+      );
+    },
+
+    connect<const D extends Declarations, P extends Endpoints<W, NoInfer<D>>>(
+      roles: D,
+      provider: Provider<D, P>,
+    ): Outcome<Lifetime<W>> {
+      return one(provider, (draft) => draft.connect(roles, provider));
     },
 
     withdraw(target: Lifetime<W>) {
-      return retire(target, () => undefined);
+      return change(target, (draft) => draft.withdraw(target));
     },
 
     replace<U>(
@@ -226,10 +268,19 @@ export function createWorld<W extends symbol>(_scope: W) {
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {
-      return releasable(target, () => {
-        const prepared = hold(replacement.initial, policy[0]);
-        return retire(target, () => members.enroll(prepared));
-      });
+      // A single replacement already has its complete withdrawal set.
+      // In a grouped edit a later withdrawal can release the same target.
+      return resolve<unknown, Reference<W, U>>(
+        target,
+        members.get(target),
+        () => {
+          const conflict = required.releaseConflict(new Set([target]));
+          if (conflict) return { accepted: false, ...conflict, revision };
+          return one(target, (draft) =>
+            draft.replace(target, replacement, ...policy),
+          );
+        },
+      );
     },
   };
 }

@@ -1,0 +1,156 @@
+import type { provision } from "./provision.js";
+import type {
+  Local,
+  registry,
+  Lifetime,
+  Reference,
+  Reading,
+} from "./access.js";
+import { additions, type Additions } from "./additions.js";
+import type { requirements } from "./requirements.js";
+import type { Description, Capture } from "./values.js";
+import { writes, type Writes } from "./writes.js";
+
+export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
+  withdraw(target: Lifetime<W>): undefined;
+  replace<T>(
+    target: Lifetime<W>,
+    description: Description<T>,
+    ...policy: Capture<T>
+  ): Local<Reference<W, T>>;
+}
+
+export type Selection<W extends symbol> =
+  | ReadonlyArray<Local<Lifetime<W>>>
+  | undefined;
+type Bound<T> = T extends Local<infer Ref> ? Ref : never;
+// Only numeric positions are published. An author can attach arbitrary
+// metadata to the input tuple without making it part of the output.
+type Issued<R> = { readonly [K in keyof R]: Bound<R[K]> };
+type Positions<
+  R extends readonly unknown[],
+  A extends readonly unknown[] = readonly [],
+> = number extends R["length"]
+  ? readonly [...Issued<R>]
+  : A["length"] extends R["length"]
+    ? A
+    : Positions<R, readonly [...A, Bound<R[A["length"]]>]>;
+export type Bindings<R> = R extends readonly unknown[]
+  ? Positions<R>
+  : undefined;
+
+// [LAW:locality-or-seam] Names and their proposed authorities live together
+// until acceptance. Only explicitly returned positions cross that boundary.
+export function proposal<W extends symbol, const R extends Selection<W>>(
+  members: ReturnType<typeof registry<W>>,
+  required: ReturnType<typeof requirements<W>>,
+  resources: ReturnType<typeof provision>,
+  describe: (draft: Edit<W>) => R,
+) {
+  let open = true;
+  function checkOpen() {
+    if (!open) throw Error("edit already submitted");
+    resources.checkActive();
+  }
+  const retiring = new Set<Lifetime<W>>();
+  let repeated: Lifetime<W> | undefined;
+  const changes = writes(members, checkOpen);
+  let added: ReturnType<typeof additions<W>> | undefined;
+  function adding() {
+    checkOpen();
+    return (added ??= additions<W>(resources)).commands;
+  }
+
+  function withdraw(target: Lifetime<W>): undefined {
+    checkOpen();
+    if (retiring.has(target)) repeated = target;
+    retiring.add(target);
+  }
+
+  const draft: Edit<W> = {
+    ...changes.commands,
+    withdraw,
+    replace(target, description, ...policy) {
+      withdraw(target);
+      return draft.install(description, ...policy);
+    },
+    admit(allocate) {
+      return adding().admit(allocate);
+    },
+    slot(description, ...policy) {
+      return adding().slot(description, ...policy);
+    },
+    install(description, ...policy) {
+      return adding().install(description, ...policy);
+    },
+    bind(operation, roles, provider, project) {
+      return adding().bind(operation, roles, provider, project);
+    },
+    connect(roles, provider) {
+      return adding().connect(roles, provider);
+    },
+  };
+  let returned: R;
+  try {
+    returned = describe(draft);
+  } finally {
+    open = false;
+  }
+
+  // A declaration or any one output getter may have ended the world.
+  const outputs: Array<Lifetime<W>> = [];
+  if (returned) {
+    const count = resources.get(returned, "length");
+    for (let i = 0; i < count; i++) {
+      const name = resources.get(returned, i);
+      const binding = name && added?.binding(name);
+      if (!binding)
+        return { cause: "foreign local", target: name ?? returned } as const;
+      outputs.push(binding);
+    }
+  }
+  function checkMembership() {
+    const departing: ReadonlySet<object> = retiring;
+    if (repeated)
+      return { cause: "conflicting writes", target: repeated } as const;
+    for (const target of retiring)
+      if (!members.get(target))
+        return { cause: "inactive reference", target } as const;
+    return (
+      changes.check(retiring) ??
+      required.releaseConflict(retiring) ??
+      added?.checkMembership(
+        required,
+        retiring,
+        (ref) => !!members.value(ref) && !departing.has(ref),
+      )
+    );
+  }
+  const invalid = checkMembership();
+  if (invalid) return invalid;
+  added?.prepare();
+  const selection = changes.prepare(resources);
+  if (selection.cause) return selection;
+  const { prepared } = selection;
+  function reading(ref: Reading<W, unknown>) {
+    return prepared.get(ref) ?? added?.value(ref) ?? members.value(ref);
+  }
+  return {
+    check() {
+      // Every preparation may have changed membership or installed new rules.
+      const inactive = checkMembership();
+      if (inactive) return inactive;
+      for (const [ref, value] of prepared) {
+        const conflict = required.checkChange(ref, value, retiring);
+        if (conflict) return conflict;
+      }
+      return added?.check(required, reading);
+    },
+    publish() {
+      for (const value of prepared.values()) value.publish();
+      added?.publish(members, required);
+      for (const target of retiring) members.retire(target);
+      return (returned && outputs) as unknown as Bindings<R>;
+    },
+  } as const;
+}
