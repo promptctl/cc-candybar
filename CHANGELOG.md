@@ -1,3 +1,9 @@
+## [1.375.0](https://github.com/promptctl/cc-candybar/compare/v1.374.0...v1.375.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate bound operations at one accepted revision ([#1347](https://github.com/promptctl/cc-candybar/issues/1347)) ([98bd035](https://github.com/promptctl/cc-candybar/commit/98bd035dffb09bc833b67434046278d6c916686e))
+
 ## [1.374.0](https://github.com/promptctl/cc-candybar/compare/v1.373.0...v1.374.0) (2026-12-28)
 
 ### Features
