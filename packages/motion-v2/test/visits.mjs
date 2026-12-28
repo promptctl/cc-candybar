@@ -525,6 +525,9 @@ function observations(size, motion) {
   };
 }
 
+/** @returns {import("../src/index.js").Tick} */
+const tick = (value) => ({ unit: "simulation tick", value });
+
 /** @param {Motion} motion */
 function deadlines(size, motion, shared = false) {
   const world = motion.createTimedWorld(Symbol(), {
@@ -534,8 +537,6 @@ function deadlines(size, motion, shared = false) {
   const { time } = world;
   const width = ok(world.admit(location));
   const period = 600000;
-  /** @returns {import("../src/index.js").Tick} */
-  const tick = (value) => ({ unit: "simulation tick", value });
   /** @returns {import("../src/index.js").Evolution<number, number, readonly [number], never, "width">} */
   const rule = (delay) => ({
     initial: 0,
@@ -638,6 +639,66 @@ function deadlines(size, motion, shared = false) {
 }
 
 /** @param {Motion} motion */
+function alarms(size, motion) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const { time } = world;
+  const alarm = (at) =>
+    ok(
+      world.edit(
+        (d) => /** @type {const} */ ([d.emitAt(tick(at), "contact", "tap")]),
+      ),
+    )[0];
+  for (let i = 0; i < size; i++) ok(world.subscribe(alarm(1000000 + i)));
+  const skip = alarm(1);
+  const cancelled = ok(world.subscribe(skip));
+  const add = measure(() => alarm(360002));
+  const cancel = measure(() => ok(world.withdraw(skip)));
+  assert.deepEqual(
+    cancelled.read().map((e) => e.kind),
+    ["retirement"],
+  );
+  assert.equal(time.wake?.tick.value, 360002);
+  const idle = measure(() => ok(time.advance(360000)));
+  assert.equal(idle.visits, 0);
+  assert.deepEqual(
+    measure(() => ok(time.advance(1))),
+    idle,
+  );
+
+  /** @param {import("../src/index.js").Cursor<"tap">[]} readers */
+  function dispatch(...readers) {
+    // Reading a cursor is a separate consumer cost.
+    const events = [];
+    const cost = measure(() => {
+      const report = time.advance(1);
+      ok(report);
+      events.push(...report.occurrences);
+    });
+    assert.equal(events.length, 1);
+    let retirement;
+    for (const reader of readers) {
+      const records = reader.read();
+      assert.equal(records.length, 2);
+      assert.equal(records[0], events[0]);
+      assert.equal(records[1]?.kind, "retirement");
+      retirement ??= records[1];
+      assert.equal(records[1], retirement);
+    }
+    return cost;
+  }
+  const none = dispatch();
+  const one = dispatch(ok(world.subscribe(alarm(time.tick.value + 1))));
+  const next = alarm(time.tick.value + 1);
+  const two = dispatch(ok(world.subscribe(next)), ok(world.subscribe(next)));
+  assert.ok(two.visits > one.visits && one.visits > none.visits);
+  assert.equal(time.wake?.tick.value, size ? 1000000 : undefined);
+  return { add, cancel, idle, none, one, two };
+}
+
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
   const extra = (size) =>
     active(size, true, motion).visits - active(size, false, motion).visits;
@@ -652,6 +713,7 @@ export function verifyVisits(motion) {
     incremental,
     advance,
     transfers,
+    alarms,
     deadlines,
     (size, motion) => deadlines(size, motion, true),
   ]) {

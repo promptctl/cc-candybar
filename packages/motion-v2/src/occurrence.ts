@@ -192,7 +192,27 @@ function recording(publish: (event: Occurrence) => void) {
   const bindings: Array<
     AcceptedBindings & { revision: number; interval: Interval }
   > = [];
+  function emit(
+    origin: Occurrence["origin"],
+    tick: Tick,
+    offset: Occurrence["offset"],
+    payload: Scalar,
+    revision: number,
+  ) {
+    const fact = Object.freeze({
+      kind: "occurrence" as const,
+      origin,
+      offset,
+      payload,
+      id: Symbol(),
+      tick,
+      revision,
+    });
+    occurrences.push(fact);
+    publish(fact);
+  }
   return {
+    emit,
     record(evidence: Evidence, interval: Interval, revision: number) {
       const tick = interval.end;
       for (const entry of evidence.returned)
@@ -205,17 +225,7 @@ function recording(publish: (event: Occurrence) => void) {
       for (const movement of evidence.transfers)
         transfers.push({ ...movement, id: Symbol(), interval, revision });
       for (const { origin, offset, payload } of emissions) {
-        const fact = Object.freeze({
-          kind: "occurrence" as const,
-          origin,
-          offset,
-          payload,
-          id: Symbol(),
-          tick,
-          revision,
-        });
-        occurrences.push(fact);
-        publish(fact);
+        emit(origin, tick, offset, payload, revision);
       }
     },
     report(outcome: Outcome<undefined>): Report {

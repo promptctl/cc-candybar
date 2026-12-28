@@ -89,6 +89,11 @@ export interface EvolutionEdit<W extends symbol> {
     target: Reference<W, T> | Local<Reference<W, T>>,
     update: Operation<NoInfer<T>, NoInfer<T>>,
   ): Local<Lifetime<W>>;
+  emitAt<const E extends Scalar>(
+    tick: Tick,
+    cause: string,
+    payload: E,
+  ): Local<Lifetime<W> & Events<W, E>>;
   queue: EvolutionEdit<W>["at"];
   queueRelease(
     tick: Tick,

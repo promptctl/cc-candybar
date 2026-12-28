@@ -783,6 +783,11 @@ A response takes its place behind already queued edits at that tick.
 A response to one source can still cancel a later source. Cancelling a pending
 source leaves earlier effects in place. See `example/queued.ts`.
 
+Use `draft.emitAt(tick, "contact", "tap")` for a one-shot occurrence.
+It publishes at the requested instant and retires in that revision. The
+advance report and each subscriber see the same fact. It needs no output
+value or subsequent solver interval. See `example/timed-emission.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

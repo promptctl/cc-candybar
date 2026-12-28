@@ -92,7 +92,7 @@ type Member<W extends symbol> = Retire &
         version: number;
         readonly storage: Source<unknown>;
       }
-    | { readonly kind: "link" }
+    | { readonly kind: "link" | "producer" }
     | { readonly kind: "query"; readonly evaluate: Evaluation<W, unknown> }
   );
 
@@ -189,13 +189,14 @@ export function registry<W extends symbol>() {
         },
       };
     },
+    emits: (target: object) => members.get(target)?.kind === "producer",
     reserveLink<Capability = unknown>() {
       const ref = new Access<W, Retire & Capability>();
       Object.freeze(ref);
       return {
         ref,
-        enroll(retire: () => undefined) {
-          members.set(ref, { kind: "link", retire });
+        enroll(retire: () => undefined, kind: "link" | "producer" = "link") {
+          members.set(ref, { kind, retire });
         },
       };
     },
