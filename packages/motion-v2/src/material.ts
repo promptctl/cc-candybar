@@ -1,0 +1,102 @@
+import { Local, type Lifetime, type Reading } from "./access.js";
+import type { MaterialEdit } from "./declaration.js";
+import type { MaterialTransfer } from "./contribution.js";
+import type { provision } from "./provision.js";
+
+import type { AcceptedBindings } from "./occurrence.js";
+
+export function material<W extends symbol>(
+  resources: ReturnType<typeof provision>,
+  binding: (name: Local<Lifetime<W>>) => Lifetime<W> | undefined,
+) {
+  type Value = Reading<W, unknown>;
+  const transfers: MaterialTransfer[] = [];
+  const returned: AcceptedBindings[] = [];
+  const movements: Array<{
+    solver: Lifetime<W>;
+    withdrawals: ReadonlySet<object>;
+    from: Value;
+    to?: Value | Local<Value & Lifetime<W>>;
+    prepare: (to?: Lifetime<W> | Value) => MaterialTransfer;
+  }> = [];
+  return {
+    transfers,
+    returned,
+    commands(
+      solver: Lifetime<W>,
+      checkOpen: () => void,
+      withdrawals: ReadonlySet<object>,
+    ): Pick<MaterialEdit<W>, "move" | "exit"> {
+      return {
+        move(from, to, source, amount, ...policy) {
+          checkOpen();
+          movements.push({
+            solver,
+            withdrawals,
+            from,
+            to,
+            prepare(target) {
+              if (!target) throw Error("missing recipient");
+              return {
+                solver,
+                kind: "material",
+                from,
+                to: target,
+                source,
+                amount: policy[0] ? policy[0](amount) : amount,
+              };
+            },
+          });
+        },
+        exit(from, source, amount, ...policy) {
+          checkOpen();
+          movements.push({
+            solver,
+            withdrawals,
+            from,
+            prepare: () => ({
+              solver,
+              kind: "exit",
+              from,
+              source,
+              amount: policy[0] ? policy[0](amount) : amount,
+            }),
+          });
+        },
+      };
+    },
+    check(written: (ref: Value, owner: object) => boolean) {
+      const donors = new Set<Value>();
+      for (const { from, to, solver, withdrawals } of movements) {
+        if (donors.has(from))
+          return { cause: "conflicting writes", target: from } as const;
+        donors.add(from);
+        if (!withdrawals.has(from) && (!to || !written(from, solver)))
+          return {
+            cause: "inactive endpoint",
+            role: "donor",
+            target: from,
+          } as const;
+        if (
+          to &&
+          (to === from ||
+            (to instanceof Local ? !binding(to) : !written(to, solver)))
+        )
+          return {
+            cause: "inactive endpoint",
+            role: "recipient",
+            target: to,
+          } as const;
+      }
+      return undefined;
+    },
+    prepare() {
+      for (const { from, to, prepare } of movements)
+        transfers.push(
+          resources.prepare(from, () =>
+            prepare(to instanceof Local ? binding(to) : to),
+          ),
+        );
+    },
+  };
+}

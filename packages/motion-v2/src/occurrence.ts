@@ -1,8 +1,13 @@
 import type { Outcome } from "./outcome.js";
-import type { Identity } from "./access.js";
+import type { Identity, Transformation, Lifetime } from "./access.js";
 import type { Tick, Interval } from "./description.js";
 import type { Applied, Transfer } from "./contribution.js";
+export interface AcceptedBindings {
+  readonly owner: Identity<symbol>;
+  readonly bindings: ReadonlyArray<Lifetime<symbol>>;
+}
 export interface Evidence {
+  readonly returned: readonly AcceptedBindings[];
   readonly emissions: readonly Emission[];
   readonly transfers: readonly Applied[];
 }
@@ -22,6 +27,13 @@ export interface Occurrence {
 }
 
 export type Report = Outcome<undefined> & {
+  readonly bindings: <R>(
+    owner: Transformation<symbol, R>,
+  ) => ReadonlyArray<{
+    readonly interval: Interval;
+    readonly revision: number;
+    readonly result: R;
+  }>;
   readonly occurrences: readonly Occurrence[];
   readonly transfers: readonly Transfer[];
 };
@@ -29,9 +41,14 @@ export type Report = Outcome<undefined> & {
 export function recording() {
   const occurrences: Occurrence[] = [];
   const transfers: Transfer[] = [];
+  const bindings: Array<
+    AcceptedBindings & { revision: number; interval: Interval }
+  > = [];
   return {
     record(evidence: Evidence, interval: Interval, revision: number) {
       const tick = interval.end;
+      for (const entry of evidence.returned)
+        bindings.push({ ...entry, revision, interval });
       const { emissions } = evidence;
       for (const movement of evidence.transfers)
         transfers.push({ ...movement, id: Symbol(), interval, revision });
@@ -40,7 +57,20 @@ export function recording() {
           occurrences.push({ origin, payload, id: Symbol(), tick, revision });
     },
     report(outcome: Outcome<undefined>): Report {
-      return { ...outcome, occurrences, transfers };
+      return {
+        ...outcome,
+        occurrences,
+        transfers,
+        bindings<R>(owner: Transformation<symbol, R>) {
+          return bindings
+            .filter((entry) => entry.owner === owner)
+            .map(({ interval, revision, bindings }) => ({
+              interval,
+              revision,
+              result: bindings as R,
+            }));
+        },
+      };
     },
   };
 }

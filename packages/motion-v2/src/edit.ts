@@ -1,54 +1,20 @@
+import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
-import type {
-  Local,
-  registry,
-  Lifetime,
-  Reference,
-  Reading,
-} from "./access.js";
+import type { registry, Lifetime, Reading } from "./access.js";
 import type { Interval, Step } from "./description.js";
-import {
-  additions,
-  type Additions,
-  type BatchEdit,
-  type EvolutionEdit,
-} from "./additions.js";
+import { additions } from "./additions.js";
+import type {
+  Edit,
+  EvolutionEdit,
+  TimedEdit,
+  Selection,
+  Bindings,
+  MaterialEdit,
+} from "./declaration.js";
 import type { requirements } from "./requirements.js";
-import type { Description, Capture } from "./values.js";
-import { writes, type Writes } from "./writes.js";
-
-export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
-  withdraw(target: Lifetime<W>): undefined;
-  replace<T>(
-    target: Lifetime<W>,
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Reference<W, T>>;
-}
-
-export type TimedEdit<W extends symbol> = Edit<W> &
-  BatchEdit<W> &
-  Omit<EvolutionEdit<W>, "receive">;
-
-export type Selection<W extends symbol> =
-  | ReadonlyArray<Local<Lifetime<W>>>
-  | undefined;
-type Bound<T> = T extends Local<infer Ref> ? Ref : never;
-// Only numeric positions are published. An author can attach arbitrary
-// metadata to the input tuple without making it part of the output.
-type Issued<R> = { readonly [K in keyof R]: Bound<R[K]> };
-type Positions<
-  R extends readonly unknown[],
-  A extends readonly unknown[] = readonly [],
-> = number extends R["length"]
-  ? readonly [...Issued<R>]
-  : A["length"] extends R["length"]
-    ? A
-    : Positions<R, readonly [...A, Bound<R[A["length"]]>]>;
-export type Bindings<R> = R extends readonly unknown[]
-  ? Positions<R>
-  : undefined;
+import { writes } from "./writes.js";
+export type { Edit, TimedEdit, Selection, Bindings } from "./declaration.js";
 
 // [LAW:locality-or-seam] Names and their proposed authorities live together
 // until acceptance. Only explicitly returned positions cross that boundary.
@@ -70,20 +36,25 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, checkOpen, resources);
   let added: ReturnType<typeof additions<W>> | undefined;
-  function adding() {
-    checkOpen();
-    return (added ??= additions<W>(resources, step)).commands;
-  }
+  function declaration(
+    guard = checkOpen,
+    owner?: Lifetime<W>,
+    withdrawals?: Set<object>,
+  ) {
+    function adding() {
+      guard();
+      return (added ??= additions<W>(resources, step)).commands;
+    }
 
-  function withdraw(target: Lifetime<W>): undefined {
-    checkOpen();
-    if (retiring.has(target)) repeated = target;
-    retiring.add(target);
-  }
+    function withdraw(target: Lifetime<W>): undefined {
+      guard();
+      withdrawals?.add(target);
+      if (retiring.has(target)) repeated = target;
+      retiring.add(target);
+    }
 
-  function declaration() {
     const draft: Edit<W> & EvolutionEdit<W> = {
-      ...changes.commands,
+      ...changes.declare(guard, owner),
       withdraw,
       replace(target, description, ...policy) {
         withdraw(target);
@@ -115,6 +86,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           ...policy,
         );
       },
+      transform(rule, roles, provider, project, resolve) {
+        return adding().transform(rule, roles, provider, project, resolve);
+      },
       onInterval(operation) {
         return adding().onInterval(operation);
       },
@@ -136,11 +110,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     };
     return draft;
   }
+  let effects: ReturnType<typeof material<W>> | undefined;
   let returned: R | undefined;
   let round: ReturnType<typeof graph.evaluate> | undefined;
   try {
     if (describe) returned = describe(declaration());
-    else
+    else {
       round = graph.evaluate(
         changes.commands,
         members.sample,
@@ -149,22 +124,56 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         resources,
         interval,
       );
+      const invalid = round.check();
+      if (invalid) return invalid;
+      for (const { owner, resolve } of round.evidence?.consequences ?? []) {
+        const stale = round.check();
+        if (stale) return stale;
+        effects ??= material<W>(resources, (name) => added?.binding(name));
+        let active = true;
+        const guard = () => {
+          if (!active) throw Error("consequence already submitted");
+          checkOpen();
+        };
+        const withdrawals = new Set<object>();
+        const draft: MaterialEdit<W> = {
+          ...declaration(guard, owner, withdrawals),
+          ...effects.commands(owner, guard, withdrawals),
+        };
+        let selected;
+        try {
+          selected = resources.prepare(owner, () => resolve(draft));
+        } finally {
+          active = false;
+        }
+        const result = bindings(selected);
+        if (result.cause) return result;
+        if (selected)
+          effects.returned.push({ owner, bindings: result.outputs });
+      }
+    }
   } finally {
     open = false;
   }
 
   // A declaration or any one output getter may have ended the world.
-  const outputs: Array<Lifetime<W>> = [];
-  if (returned) {
-    const count = resources.get(returned, "length");
-    for (let i = 0; i < count; i++) {
-      const name = resources.get(returned, i);
-      const binding = name && added?.binding(name);
-      if (!binding)
-        return { cause: "foreign local", target: name ?? returned } as const;
-      outputs.push(binding);
+  function bindings(returned: Selection<W>) {
+    const outputs: Array<Lifetime<W>> = [];
+    if (returned) {
+      const count = resources.get(returned, "length");
+      for (let i = 0; i < count; i++) {
+        const name = resources.get(returned, i);
+        const binding = name && added?.binding(name);
+        if (!binding)
+          return { cause: "foreign local", target: name ?? returned } as const;
+        outputs.push(binding);
+      }
     }
+    return { outputs, cause: undefined } as const;
   }
+  const result = bindings(returned);
+  if (result.cause) return result;
+  const { outputs } = result;
   let topology: { current: () => boolean; publish: () => void } | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
@@ -175,7 +184,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         return { cause: "inactive reference", target } as const;
     const invalid =
       round?.check() ??
-      changes.check(retiring) ??
+      changes.check(retiring, graph.occupied) ??
+      effects?.check(changes.written) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(
         required,
@@ -196,6 +206,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   const invalid = checkMembership();
   if (invalid) return invalid;
+  effects?.prepare();
   added?.prepare();
   const selection = changes.prepare(round?.check);
   if (selection.cause) return selection;
@@ -206,7 +217,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let invalidate: (() => void) | undefined;
   return {
     cause: undefined,
-    evidence: round?.evidence,
+    evidence: round?.evidence && {
+      emissions: round.evidence.emissions,
+      transfers: effects
+        ? round.evidence.transfers.concat(effects.transfers)
+        : round.evidence.transfers,
+      returned: effects?.returned ?? [],
+    },
     check() {
       // Every preparation may have changed membership or installed new rules.
       const inactive = checkMembership();
@@ -228,9 +245,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     publish() {
       for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
+      round?.publish();
       topology?.publish();
       if (added) for (const item of added.contributions) graph.submit(item);
-      round?.publish();
       invalidate?.();
       for (const target of retiring) members.retire(target);
       return (returned && outputs) as unknown as Bindings<R>;

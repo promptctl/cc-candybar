@@ -62,9 +62,9 @@ export type Evolution<S, I, O> = {
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
 
-export interface PreparedEvolution extends Activity {
+export interface PreparedEvolution<O = readonly unknown[]> extends Activity {
   readonly exchanges?: readonly Exchange[];
-  readonly output: readonly unknown[];
+  readonly output: O;
   readonly publish?: () => void;
 }
 
@@ -104,7 +104,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
 
 // Each installation owns its accepted history. Preparing a result does
 // not replace that history until the entire interval commits.
-export function history<S, I, O extends readonly unknown[], U = never>(
+export function history<S, I, O, U = never>(
   owner: object,
   rule: Evolution<S, I, O>,
   checkWorld: () => void,
@@ -132,7 +132,7 @@ export function history<S, I, O extends readonly unknown[], U = never>(
       check: () => void,
       interval: Interval,
       batch: readonly unknown[],
-    ): PreparedEvolution {
+    ): PreparedEvolution<O> {
       const value = input(sample, check, batch);
       check();
       const read = checkedAccess(check);

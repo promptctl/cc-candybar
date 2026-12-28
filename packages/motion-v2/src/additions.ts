@@ -8,37 +8,28 @@ import {
   type Supply,
 } from "./contribution.js";
 import type { Receiver } from "./description.js";
-import { Portion, type Output } from "./output.js";
+import { Portion } from "./output.js";
 import { selection, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
 import type { Step, Interval } from "./description.js";
-import {
-  history,
-  periodic,
-  type Activity,
-  type Evolution,
-} from "./evolution.js";
+import { history, periodic, type Evolution } from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
   registry,
   type Inlet,
-  type Receiving,
+  type Produces,
   type Identity,
-  type Query,
   type Reading,
   type Read,
   type Lifetime,
   type Location,
-  type Slot,
   type Storage,
   type Reference,
 } from "./access.js";
 import {
   select,
   type Declarations,
-  type Endpoints,
-  type Provider,
   type Use,
   type requirements,
 } from "./requirements.js";
@@ -52,148 +43,16 @@ import {
 } from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
-// A joint operation chooses one fixed output layout. The operation and
-// its destinations cannot independently choose arms of a tuple union.
-type Alternative<T, Whole = T> = T extends unknown
-  ? [Whole] extends [T]
-    ? false
-    : true
-  : never;
-type Layout<W extends symbol, T extends readonly unknown[]> = {
-  readonly [K in keyof T]: Output<W, T[K]>;
-} & (number extends T["length"]
-  ? never
-  : true extends Alternative<T> | Alternative<T["length"]>
-    ? never
-    : unknown);
-type Roles = readonly [PropertyKey, ...PropertyKey[]];
-type Sources<W extends symbol, D extends Roles> = Readonly<
-  Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
->;
-type Integration<S, R, I, T, D extends Roles, P> =
-  | [rule: Evolution<S, R | undefined, T>]
-  | [
-      roles: D,
-      provider: P,
-      project: (batch: R | undefined, ...inputs: Inputs<D, P>) => I,
-      rule: Evolution<S, I, T>,
-    ];
-export interface BatchEdit<W extends symbol> {
-  receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
-    targets: Layout<W, T>,
-    receiver: Receiver<Q, R>,
-    rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>>,
-  ): Local<Receiving<W, Q>>;
-  receive<
-    const T extends readonly [unknown, ...unknown[]],
-    Q,
-    R,
-    S,
-    I,
-    const D extends Roles,
-    const P extends Sources<W, D>,
-  >(
-    targets: Layout<W, T>,
-    receiver: Receiver<Q, R>,
-    roles: D,
-    provider: P,
-    project: (batch: NoInfer<R> | undefined, ...inputs: Inputs<D, P>) => I,
-    rule: Evolution<S, I, NoInfer<T>>,
-  ): Local<Receiving<W, Q>>;
-}
-export interface EvolutionEdit<W extends symbol> {
-  receive<
-    const T extends readonly [unknown, ...unknown[]],
-    Q,
-    R,
-    S,
-    I,
-    const D extends Roles,
-    const P extends Sources<W, D>,
-  >(
-    targets: Layout<W, T>,
-    receiver: Receiver<Q, R>,
-    ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P>
-  ): Local<Receiving<W, Q>>;
-  submit<Q>(
-    to: Receiving<W, Q> | Local<Receiving<W, Q>>,
-    source: string,
-    amount: NoInfer<Q>,
-    ...policy: Capture<NoInfer<Q>>
-  ): undefined;
-  contribute<Q, I, const D extends Roles, const P extends Sources<W, D>>(
-    to: Route<W, Q>,
-    supply: Supply<NoInfer<Q>>,
-    operation: Operation<I, NoInfer<Q>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<(...values: [...Inputs<D, P>, Interval]) => I>,
-    ...policy: Capture<NoInfer<Q>>
-  ): Local<Lifetime<W>>;
-  onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
-  evolve<
-    const T extends readonly [unknown, ...unknown[]],
-    S,
-    I,
-    const D extends Roles,
-    const P extends Sources<W, D>,
-  >(
-    targets: Layout<W, T>,
-    rule: Evolution<S, I, NoInfer<T>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
-}
-export interface Additions<W extends symbol> {
-  derive<T, I, const D extends Roles, const P extends Sources<W, D>>(
-    target: Output<W, T>,
-    operation: Operation<I, NoInfer<T>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
-  solve<
-    const T extends readonly [unknown, ...unknown[]],
-    I,
-    const D extends Roles,
-    const P extends Sources<W, D>,
-  >(
-    targets: Layout<W, T>,
-    operation: Operation<I, NoInfer<T>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
-  admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
-  slot<T>(
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Slot<W, T>>;
-  install<T>(
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Reference<W, T>>;
-  bind<
-    I,
-    O,
-    const D extends Declarations,
-    const P extends Endpoints<W, NoInfer<D>, true>,
-  >(
-    operation: Operation<I, O>,
-    roles: D,
-    provider: Provider<D, P>,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Query<W, O>>;
-  connect<
-    const D extends Declarations,
-    P extends Endpoints<W, NoInfer<D>, true>,
-  >(
-    roles: D,
-    provider: Provider<D, P>,
-  ): Local<Lifetime<W>>;
-}
-
+import type {
+  Additions,
+  EvolutionEdit,
+  Layout,
+  Roles,
+  Sources,
+  Integration,
+  Selection,
+  Bindings,
+} from "./declaration.js";
 // [LAW:locality-or-seam] Only a proposal installing new members needs a
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
@@ -443,6 +302,53 @@ export function additions<W extends symbol>(
             resources.get,
           ),
         });
+        return { uses: inputs, enroll: owner.enroll };
+      });
+    },
+    transform<
+      S,
+      I,
+      D,
+      const K extends Roles,
+      const P extends Sources<W, K>,
+      const R extends Selection<W>,
+    >(
+      definition: Evolution<S, I, D>,
+      roles: K,
+      provider: P,
+      project: Projection<K, P, I>,
+      resolve: (
+        decision: D,
+        draft: import("./declaration.js").MaterialEdit<W>,
+        owner: Lifetime<W>,
+      ) => R,
+    ) {
+      const owner = pending.reserveLink<Produces<Bindings<R>>>();
+      return attach(owner.ref, roles, provider, timed, (inputs) => {
+        const integration = history(
+          owner.ref,
+          definition,
+          resources.checkActive,
+          projection(inputs, project),
+        );
+        const rule: Rule<W> = {
+          needs: [],
+          initialize: integration.initialize,
+          evolve(sample, check, interval, batch) {
+            const { output, ...prepared } = integration.evolve(
+              sample,
+              check,
+              interval,
+              batch,
+            );
+            return {
+              ...prepared,
+              output: [],
+              resolve: (draft) => resolve(output, draft, owner.ref),
+            };
+          },
+        };
+        calculations.push({ owner: owner.ref, inputs, outputs: [], rule });
         return { uses: inputs, enroll: owner.enroll };
       });
     },

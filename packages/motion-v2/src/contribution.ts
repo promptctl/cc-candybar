@@ -72,7 +72,16 @@ interface Solved {
   readonly source: string;
   readonly amount: unknown;
 }
-export type Applied = Delivered | Solved;
+export type MaterialTransfer = {
+  readonly solver: Identity<symbol>;
+  readonly source: string;
+  readonly amount: unknown;
+  readonly from: Identity<symbol>;
+} & (
+  | { readonly kind: "material"; readonly to: Identity<symbol> }
+  | { readonly kind: "exit"; readonly to?: never }
+);
+export type Applied = Delivered | Solved | MaterialTransfer;
 export type Transfer = Applied & {
   readonly id: symbol;
   readonly interval: Interval;

@@ -2,22 +2,14 @@ import type { inbox, Delivery, Path } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
-import type { Use } from "./requirements.js";
 import type { InputAt } from "./input.js";
-import type { Span } from "./coverage.js";
 import { overlaps } from "./coverage.js";
-import type { Writes } from "./writes.js";
 
-export interface Measurement<W extends symbol> extends Use<W> {
-  readonly select: (whole: unknown) => unknown;
-  readonly same: (a: unknown, b: unknown) => boolean;
-}
+import type { Measurement, Destination } from "./output.js";
+import type { Consequence } from "./declaration.js";
+export type { Measurement } from "./output.js";
 export type Dependency<W extends symbol> = Measurement<W> &
   Pick<InputAt<W, unknown>, "when">;
-export interface Destination<W extends symbol> extends Measurement<W> {
-  readonly coverage?: Span;
-  readonly assign: (writes: Writes<W>, value: unknown) => void;
-}
 type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
   | {
@@ -44,7 +36,7 @@ export type Rule<W extends symbol> =
         check: () => void,
         interval: Interval,
         batch: readonly unknown[],
-      ) => PreparedEvolution;
+      ) => PreparedEvolution & { readonly resolve?: Consequence<W> };
     };
 export interface Calculation<W extends symbol> {
   readonly rule: Rule<W>;

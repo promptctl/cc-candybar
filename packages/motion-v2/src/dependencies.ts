@@ -1,9 +1,10 @@
+import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
 import type { PreparedEvolution } from "./evolution.js";
 import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
-import type { Span } from "./coverage.js";
+import { overlaps, type Span } from "./coverage.js";
 import { attempt, NumericalFault } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
@@ -50,6 +51,20 @@ export function dependencies<W extends symbol>() {
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
+    occupied(
+      target: object,
+      range: Span | undefined,
+      retiring: ReadonlySet<object>,
+    ) {
+      return (
+        plan.writers
+          .get(target)
+          ?.some(
+            ({ step, output }) =>
+              !retiring.has(step.owner) && overlaps(output.coverage, range),
+          ) ?? false
+      );
+    },
     submit(contribution: Contribution<W>) {
       const resolved = recipient(plan.steps, contribution.to);
       if (!resolved) throw Error("lost receiver");
@@ -226,6 +241,10 @@ export function dependencies<W extends symbol>() {
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
       const transfers: Applied[] = [];
+      const consequences: Array<{
+        owner: Lifetime<W>;
+        resolve: Consequence<W>;
+      }> = [];
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>) {
         if (!interval && plan.timed.has(step))
@@ -241,7 +260,10 @@ export function dependencies<W extends symbol>() {
         calculated.set(receiver, batch);
         pending.add(receiver);
       }
-      function send({ offer, needs }: Delivery<W>): PreparedEvolution {
+      function send({
+        offer,
+        needs,
+      }: Delivery<W>): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
         if (offer) transfers.push(distribute(offer, deliver, checkActive));
         return { output: [], needs };
@@ -263,6 +285,8 @@ export function dependencies<W extends symbol>() {
                   calculated?.get(step),
                 ) ?? noInput,
               );
+        if (result.resolve)
+          consequences.push({ owner: step.owner, resolve: result.resolve });
         if (result.exchanges)
           solved(
             step.owner,
@@ -374,6 +398,7 @@ export function dependencies<W extends symbol>() {
       }
       return {
         evidence: {
+          consequences,
           emissions: emissions.sort((a, b) => a.position - b.position),
           transfers,
         },

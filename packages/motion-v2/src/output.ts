@@ -1,7 +1,17 @@
 import type { Lifetime, Local, Reading, Reference } from "./access.js";
 import { patchOf, type Segment } from "./coverage.js";
 import type { Scalar } from "./values.js";
-import type { Destination } from "./order.js";
+import type { Use } from "./requirements.js";
+import type { Span } from "./coverage.js";
+import type { Writes } from "./writes.js";
+export interface Measurement<W extends symbol> extends Use<W> {
+  readonly select: (whole: unknown) => unknown;
+  readonly same: (a: unknown, b: unknown) => boolean;
+}
+export interface Destination<W extends symbol> extends Measurement<W> {
+  readonly coverage?: Span;
+  readonly assign: (writes: Writes<W>, value: unknown) => void;
+}
 
 type Target<W extends symbol, T> = Reference<W, T> | Local<Reference<W, T>>;
 export type Output<W extends symbol, T> =
