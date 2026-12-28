@@ -1,5 +1,7 @@
 import {
   createWorld,
+  tick,
+  type Tick,
   type Attribute,
   type Field,
   type Operation,
@@ -20,7 +22,6 @@ function quantity<U extends string>(unit: U, value: number): Quantity<U> {
 const scope = Symbol("lab"),
   world = createWorld(scope);
 const at = (x: number): Point<"world"> => ({ frame: "world", x, y: 2 });
-const tick = (n: number) => quantity("simulation tick", n);
 const time = (n: number) => quantity("presentation ms", n);
 const fade: Operation<Quantity<"presentation ms">, number> = (instant) =>
   1 - instant.value / 200;
@@ -51,7 +52,7 @@ const drag: Operation<
   {
     motion: { position: Point<"world">; velocity: Speed };
     wind: Air;
-    time: Quantity<"simulation tick">;
+    time: Tick;
     duration: Quantity<"simulation s">;
   },
   Impulse

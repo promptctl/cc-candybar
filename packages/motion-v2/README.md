@@ -402,3 +402,31 @@ const late = world.read(graph.result.late);
 if (!early.accepted || early.result !== 4 || !late.accepted || late.result !== 6)
   throw Error("input timing");
 ```
+
+## Advance the same simulation at different playback rates
+
+A world starts at tick zero. Choose its fixed step in nanoseconds (10 ms by
+default). Use `compute(n)` for n headless steps, or `elapse(ns, settings)` for
+a host duration. The old playback rate applies to that duration. Settings
+take effect for the next duration. Pausing still permits edits.
+Accepted results carry both a `tick` and a `revision`. An edit can change
+the revision at the same tick. Across a span with no pending calculations
+only the clock advances.
+
+```ts
+import { createWorld, tick } from "@promptctl/candymotion";
+
+const ms = 1_000_000n;
+const lab = createWorld(Symbol(), {stepNs: 10n * ms});
+lab.elapse(15n * ms, {paused: true});
+lab.elapse(1_000n * ms, {paused: false, rate: {numerator: 1n, denominator: 2n}});
+if (lab.clock.tick.value !== 1 || lab.delayNs(tick(4)) !== 50n * ms)
+  throw Error("fractional time was lost");
+```
+
+`pendingNs` holds the exact unspent simulation duration as a fraction.
+Set `maxSteps` on a host call to spread catch-up over several calls. A refused
+step leaves earlier accepted steps in place. Repair the cause and call
+`elapse(0n)` to use the remaining balance. `delayNs` rounds a host delay up
+to whole nanoseconds and returns `undefined` during pause. It throws a
+`RangeError` if that rounding would advance past the last safe integer tick.

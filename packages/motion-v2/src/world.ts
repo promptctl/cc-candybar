@@ -1,4 +1,12 @@
 import {
+  initial,
+  steps,
+  elapsed,
+  delayNs,
+  type Clock,
+  type Playback,
+} from "./clock.js";
+import {
   Admission,
   Local,
   Reference,
@@ -16,7 +24,7 @@ import {
   type Target,
   type Uses,
 } from "./binding.js";
-import type { Operation } from "./description.js";
+import type { Operation, Tick } from "./description.js";
 import {
   calculate,
   empty,
@@ -116,6 +124,13 @@ function assemble<T>(
     : fields;
 }
 
+// [LAW:types-are-the-program] An edit resolves a plan from its proposed
+// membership. A step supplies its new plan and time together.
+interface Change<R> {
+  readonly request: R;
+  readonly step?: { readonly at: Clock; readonly plan: Execution };
+}
+
 function proposal<W extends symbol>(
   instance: symbol,
   members: ReadonlyMap<Admission, Member>,
@@ -128,7 +143,6 @@ function proposal<W extends symbol>(
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
-  let computed: Execution | undefined;
   let failure: Rejection | undefined;
   let closed = false;
 
@@ -218,8 +232,8 @@ function proposal<W extends symbol>(
     return changed;
   }
 
-  function compute() {
-    computed = calculate(
+  function compute(at: Clock) {
+    const plan = calculate(
       execution,
       (input) => {
         const member =
@@ -234,7 +248,7 @@ function proposal<W extends symbol>(
         return write(ref, member, value);
       },
     );
-    return {};
+    return { request: {}, step: { at, plan } };
   }
 
   const draft = {
@@ -330,7 +344,7 @@ function proposal<W extends symbol>(
   const name = (ref: Admission) => added.get(ref)?.local ?? ref;
 
   function commit<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    request: R,
+    change: Change<R>,
     publish: (
       result: Bindings<R>,
       requirements: Requirements,
@@ -339,7 +353,7 @@ function proposal<W extends symbol>(
   ): Outcome<Bindings<R>> {
     closed = true;
     const bindings = Object.fromEntries(
-      fields(request).map(([key, local]) => [key, resolve(local)]),
+      fields(change.request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
     for (const [ref, member] of changes)
@@ -366,7 +380,7 @@ function proposal<W extends symbol>(
       if (problem) return problem;
     }
     const plan =
-      computed ??
+      change.step?.plan ??
       replan(execution, calculations, retired, changes.keys(), name);
     if ("accepted" in plan) return plan;
     const refused = prepare(added.values());
@@ -377,7 +391,11 @@ function proposal<W extends symbol>(
   return { draft, compute, commit, added, retired, changes };
 }
 
-export function createWorld<W extends symbol>(_scope: W) {
+export function createWorld<W extends symbol>(
+  _scope: W,
+  { stepNs = 10_000_000n } = {},
+) {
+  let clock = initial(stepNs);
   const instance = Symbol();
   const members = new Map<Admission, Member>();
   let requirements: Requirements = new Map();
@@ -386,7 +404,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   let state: "available" | "disposed" | "edit in progress" = "available";
 
   function accepted<T>(result: T, releaseError?: AggregateError): Outcome<T> {
-    return { accepted: true, result, revision, releaseError };
+    return { accepted: true, result, revision, tick: clock.tick, releaseError };
   }
 
   // [LAW:single-enforcer] Queries and external readers resolve the same
@@ -398,38 +416,66 @@ export function createWorld<W extends symbol>(_scope: W) {
       : Admission.rejection(target, instance);
   }
 
-  type Pending = ReturnType<typeof proposal<W>>;
-  function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    author: Operation<Pending, R>,
-  ): Outcome<Bindings<R>> {
+  function exclusive<T>(operation: () => Outcome<T>): Outcome<T> {
     if (state !== "available") return reject("world", "available world", state);
     state = "edit in progress";
     try {
-      const pending = proposal<W>(instance, members, requirements, execution);
-      const request = author(pending);
-      return pending.commit(request, (result, next, plan) => {
-        execution = plan;
-        requirements = next;
-        const old: Member[] = [];
-        for (const ref of pending.retired) {
-          const member = members.get(ref);
-          if (member) old.push(member);
-          members.delete(ref);
-        }
-        for (const [ref, member] of pending.changes) members.set(ref, member);
-        for (const [ref, { member }] of pending.added) members.set(ref, member);
-        revision++;
-        return accepted(result, release(old));
-      });
+      return operation();
     } finally {
       state = "available";
     }
   }
 
+  type Pending = ReturnType<typeof proposal<W>>;
+  function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    author: Operation<Pick<Pending, "draft" | "compute">, Change<R>>,
+  ): Outcome<Bindings<R>> {
+    const pending = proposal<W>(instance, members, requirements, execution);
+    const change = author(pending);
+    return pending.commit(change, (result, next, plan) => {
+      if (change.step) clock = change.step.at;
+      execution = plan;
+      requirements = next;
+      const old: Member[] = [];
+      for (const ref of pending.retired) {
+        const member = members.get(ref);
+        if (member) old.push(member);
+        members.delete(ref);
+      }
+      for (const [ref, member] of pending.changes) members.set(ref, member);
+      for (const [ref, { member }] of pending.added) members.set(ref, member);
+      revision++;
+      return accepted(result, release(old));
+    });
+  }
+
+  // [LAW:single-enforcer] Both hosts and headless runs use this publication
+  // boundary. Refusing a proposal does not consume its step.
+  function run(span: ReturnType<typeof steps>): Outcome<Clock> {
+    if (!span)
+      return reject(
+        "world",
+        "available simulation interval",
+        "invalid clock input",
+      );
+    clock = span.start;
+    while (clock.tick.value < span.end) {
+      if (!execution.due.size) {
+        clock = span.at(span.end);
+        break;
+      }
+      const result = transact((p) => p.compute(span.at(clock.tick.value + 1)));
+      if (!result.accepted) return result;
+    }
+    return accepted(clock);
+  }
+
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
   ) {
-    return transact((pending) => author(pending.draft));
+    return exclusive(() =>
+      transact((pending) => ({ request: author(pending.draft) })),
+    );
   }
 
   return {
@@ -440,8 +486,17 @@ export function createWorld<W extends symbol>(_scope: W) {
       return members.size;
     },
     edit,
-    compute() {
-      return transact((pending) => pending.compute());
+    get clock() {
+      return clock;
+    },
+    compute(count = 1) {
+      return exclusive(() => run(steps(clock, count)));
+    },
+    elapse(ns: bigint, update: Playback = {}) {
+      return exclusive(() => run(elapsed(clock, ns, update)));
+    },
+    delayNs(target: Tick) {
+      return delayNs(clock, target);
     },
     install<Id extends symbol, T>(
       description: Description<Id, T>,
