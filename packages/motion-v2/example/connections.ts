@@ -168,3 +168,35 @@ result(world.withdraw(two));
 result(world.withdraw(inline));
 result(world.withdraw(inlineNamed));
 result(world.withdraw(one));
+
+// Existing obligations are checked before capture. A new obligation can
+// also arrive during preparation, before the replacement can be accepted.
+const mounted = admit();
+const constraint = result(world.connect([anchor], { [anchor]: mounted }));
+const candidate = { id: joint, initial: { width: 4 } };
+refused(
+  world.replace(mounted, candidate, () => {
+    throw Error("a blocked replacement was prepared");
+  }),
+  anchor,
+  world.revision,
+);
+result(world.withdraw(constraint));
+const prior = world.revision;
+let added: Lifetime<typeof scope> | undefined;
+refused(
+  world.replace(mounted, candidate, (value) => {
+    added = result(world.connect([alternate], { [alternate]: mounted }));
+    return { ...value };
+  }),
+  alternate,
+  prior + 1,
+);
+if (!added || result(world.read(mounted)) !== 4)
+  throw Error("lost target during preparation");
+result(world.withdraw(added));
+const changed = result(
+  world.replace(mounted, candidate, (value) => ({ ...value })),
+);
+if (result(world.read(changed)).width !== 4)
+  throw Error("valid replacement failed");

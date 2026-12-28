@@ -138,7 +138,10 @@ export function createWorld<W extends symbol>(_scope: W) {
       retire,
     });
   }
-  function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
+  function releasable<R>(
+    target: Lifetime<W>,
+    next: (member: Retire) => Outcome<R>,
+  ): Outcome<R> {
     return resolve(target, (member) => {
       const use = required.first(target);
       if (use)
@@ -149,6 +152,12 @@ export function createWorld<W extends symbol>(_scope: W) {
           cause: "required endpoint",
           revision,
         };
+      return next(member);
+    });
+  }
+
+  function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
+    return releasable(target, (member) => {
       return commit(() => {
         members.delete(target);
         member.retire();
@@ -252,7 +261,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {
-      return resolve(target, () => {
+      return releasable(target, () => {
         const prepared = hold(replacement.initial, policy[0]);
         return retire(target, () => enroll(prepared));
       });
