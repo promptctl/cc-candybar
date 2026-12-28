@@ -1,0 +1,23 @@
+/* JetBrains Mono 2.304 patched by Nerd Fonts 3.5.1, full Mono faces.
+   Use a private family name so an installed version cannot replace the bundle. */
+@font-face {
+  font-family: "Candybar JetBrains Mono";
+  src: url("./JetBrainsMonoNerdFontMono-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Candybar JetBrains Mono";
+  font-weight: bold;
+  src: url("./JetBrainsMonoNerdFontMono-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Candybar JetBrains Mono";
+  font-style: italic;
+  src: url("./JetBrainsMonoNerdFontMono-Italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Candybar JetBrains Mono";
+  font-weight: bold;
+  font-style: italic;
+  src: url("./JetBrainsMonoNerdFontMono-BoldItalic.woff2") format("woff2");
+}
+:root { --mono: "Candybar JetBrains Mono", "Apple Color Emoji", monospace; }
