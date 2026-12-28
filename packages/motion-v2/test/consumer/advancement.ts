@@ -436,3 +436,54 @@ function mixed(d: Parameters<Parameters<typeof test.edit>[0]>[0]) {
   // @ts-expect-error Direct queries must reject the same ambiguous binding.
   d.bind(Symbol(), show, { speed: n, offset: n });
 }
+
+type Row = readonly [number] | readonly string[];
+type Table = { speed: number } | Record<string, string>;
+const row: Operation<Row, string> = (xs) => xs.join(",");
+const table: Operation<Table, string> = (data) => String(data.speed);
+function choose<I extends object>(
+  op: Operation<I, string>,
+): Participant<symbol, number, I, readonly [string]> {
+  return {
+    id: Symbol(),
+    initial: 0,
+    evolution(next, input) {
+      return { kind: "advance", next, output: [op(input)] };
+    },
+  };
+}
+const indexed = createWorld(Symbol());
+const examples = value(
+  indexed.edit((d) => {
+    const text = d.install({ id: Symbol(), initial: "both" }),
+      speed = d.install(cell(8));
+    const a = d.install({ id: Symbol(), initial: "" }),
+      b = d.install({ id: Symbol(), initial: "" }),
+      c = d.install({ id: Symbol(), initial: "" }),
+      e = d.install({ id: Symbol(), initial: "" });
+    d.derive(Symbol(), a, row, [accepted(text)]);
+    d.evolve(choose(row), [accepted(text)], [b]);
+    d.derive(Symbol(), c, table, { speed: accepted(speed) });
+    d.evolve(choose(table), { speed: accepted(speed) }, [e]);
+    return {
+      a,
+      b,
+      c,
+      e,
+      queryRow: d.bind(Symbol(), row, [text]),
+      queryTable: d.bind(Symbol(), table, { speed }),
+    };
+  }),
+);
+value(indexed.compute());
+if (
+  [
+    value(indexed.read(examples.a)),
+    value(indexed.read(examples.b)),
+    value(indexed.evaluate(examples.queryRow)),
+    value(indexed.read(examples.c)),
+    value(indexed.read(examples.e)),
+    value(indexed.evaluate(examples.queryTable)),
+  ].join() !== "both,both,both,8,8,8"
+)
+  throw Error("valid indexed alternatives");

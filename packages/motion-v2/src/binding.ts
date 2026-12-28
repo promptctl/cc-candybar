@@ -72,9 +72,24 @@ export type Target<W extends symbol, T = unknown> =
 type Callable = (...args: never[]) => unknown;
 // [LAW:types-are-the-program] A role from a different input alternative
 // cannot bypass its binding type as an extra property of this one.
-type Keys<I> = I extends unknown ? keyof I : never;
+// Index signatures cover a range of keys. Only the named roles of a
+// different alternative can be missing here. A tuple names its slots "0", ...
+type Keys<I> = I extends unknown
+  ? keyof {
+      [K in keyof I as string extends K
+        ? never
+        : number extends K
+          ? never
+          : symbol extends K
+            ? never
+            : K]: unknown;
+    }
+  : never;
 type OtherRoles<I, K extends PropertyKey> = {
-  readonly [P in Exclude<K, keyof I>]?: never;
+  readonly [P in Exclude<
+    K,
+    keyof I | (number extends keyof I ? `${number}` : never)
+  >]?: never;
 };
 export type Inputs<
   W extends symbol,
