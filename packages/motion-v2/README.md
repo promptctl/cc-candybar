@@ -188,6 +188,16 @@ const ink: Attribute<Corner, UV> = {
 };
 if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
 
+// The same two corners can borrow coordinates from a packed selection.
+const seam = { ...corner, corners: [a, b] } as const;
+const storage = new Float32Array([5, 0, 0, 1, 0, 6]);
+const packed: Attribute<typeof seam, Float32Array> = {
+  ...corner, read: () => storage.subarray(1, 5),
+};
+const uv = packed.read(seam);
+if (uv.buffer !== storage.buffer || uv[0] !== ink.read(a).x || uv[2] !== ink.read(b).x)
+  throw Error("borrowed seam");
+
 const faceInk: Attribute<Face, UV> = {
   ...face,
   read: f => f.id === left.id ? last : first,

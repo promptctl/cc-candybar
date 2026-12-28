@@ -10,6 +10,7 @@
     "noEmit": true,
 
     "moduleResolution": "bundler",
+    "paths": { "@promptctl/candymotion": ["./packages/motion-v2/src/index.ts"] },
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
 
