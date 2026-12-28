@@ -122,6 +122,35 @@ function windows(target: Reading<typeof stage, typeof domain>) {
   };
 }
 world.time.advance(4);
+// This second provider has no buffer, iterator or array methods.
+const reads: number[] = [];
+const sparse = world.borrow(
+  layout,
+  () => ({
+    get length() {
+      reads.push(-1);
+      return 1_000_000;
+    },
+    get 77() {
+      reads.push(77);
+      return 11;
+    },
+    get 78() {
+      throw Error("read unrelated row");
+    },
+  }),
+  (batch) => {
+    if (
+      batch.length !== 1_000_000 ||
+      batch.at(-1) !== undefined ||
+      batch.at(batch.length) !== undefined
+    )
+      throw Error("range");
+    return batch.at(77);
+  },
+);
+if (result(sparse) !== 11 || reads.join() !== "-1,77")
+  throw Error("scanned borrowed data");
 const initialRange = range(0, 3);
 const at = world.revision;
 const retained = world.borrow(layout, initialRange, (batch) => {

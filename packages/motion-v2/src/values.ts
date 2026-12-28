@@ -47,6 +47,7 @@ export function borrow<T extends Scalar, R>(
   rows: ArrayLike<T>,
   use: (batch: Batch<T>) => R,
 ): R {
+  const length = rows.length;
   let live: ArrayLike<T> | undefined = rows;
   function view() {
     if (!live) throw Error("expired batch");
@@ -55,11 +56,12 @@ export function borrow<T extends Scalar, R>(
   try {
     return use({
       get length() {
-        return view().length;
+        view();
+        return length;
       },
       at(index) {
         const data = view();
-        if (Number.isInteger(index) && index >= 0 && index < data.length)
+        if (Number.isInteger(index) && index >= 0 && index < length)
           return data[index];
         return undefined;
       },
