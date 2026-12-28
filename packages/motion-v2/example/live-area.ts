@@ -27,14 +27,15 @@ function plate(open: number) {
   return new Region(sheet, [square(1, 1 + open), square(0, 4)]);
 }
 
-function run(neighbors: number, readers: number) {
+function run(neighbors: number, readers: number, copyAll = false) {
   const world = createWorld(Symbol());
   const size = 16;
   const rows = new Float64Array(size * (3 + neighbors));
   let reads = 0,
     coordinates = 0,
     writes = 0,
-    allocations = 0,
+    copiedBytes = 0,
+    snapshots = 0,
     evaluations = 0;
   const observed = () => {
     const cost = {
@@ -42,10 +43,11 @@ function run(neighbors: number, readers: number) {
       coordinates,
       bytes: coordinates * Float64Array.BYTES_PER_ELEMENT,
       writes,
-      allocations,
+      copiedBytes,
+      snapshots,
       evaluations,
     };
-    reads = coordinates = writes = allocations = evaluations = 0;
+    reads = coordinates = writes = copiedBytes = snapshots = evaluations = 0;
     return cost;
   };
   function part(index: number, initial: Shape) {
@@ -61,10 +63,10 @@ function run(neighbors: number, readers: number) {
         }
       paint = next;
     }
-    function* points(i: number) {
+    function* points(data: Float64Array, i: number) {
       for (let j = 0; j < 4; j++) {
         coordinates += 2;
-        yield at(rows[i++]!, rows[i++]!);
+        yield at(data[i++]!, data[i++]!);
       }
     }
     store({ shape: initial, paint });
@@ -72,9 +74,14 @@ function run(neighbors: number, readers: number) {
       return {
         read() {
           reads++;
-          allocations++;
+          const storage = copyAll ? rows.slice() : rows;
+          if (storage.buffer !== rows.buffer) copiedBytes += storage.byteLength;
+          snapshots++;
           return {
-            shape: new Region(sheet, [points(start), points(start + 8)]),
+            shape: new Region(sheet, [
+              points(storage, start),
+              points(storage, start + 8),
+            ]),
             paint,
           };
         },
@@ -110,7 +117,7 @@ function run(neighbors: number, readers: number) {
     second = part(1, plate(1));
   for (let i = 0; i < neighbors; i++) part(3 + i, plate(1));
   const label = result(world.install({ id: Symbol(), initial: "blue" }));
-  const outputs: number[] = [];
+
   function bind(part: typeof first) {
     const answer = result(world.install({ id: Symbol(), initial: 0 }));
     const provider = {
@@ -141,7 +148,11 @@ function run(neighbors: number, readers: number) {
   result(world.withdraw(label));
   result(world.calculate());
   const original = result(world.read(first.ref)).shape;
-  if (area(original) !== 12 || result(world.read(other)) !== 15)
+  if (
+    area(original) !== 12 ||
+    answers.some((ref) => result(world.read(ref)) !== 12) ||
+    result(world.read(other)) !== 15
+  )
     throw Error("initial readings");
   first.move(2);
   second.move(0);
@@ -150,7 +161,10 @@ function run(neighbors: number, readers: number) {
     sheet,
     [...original.contours].reverse().map((loop) => [...loop].reverse()),
   );
-  result(world.set(first.ref, { shape: equivalent, paint: "red" }));
+  result(world.set(first.ref, { shape: equivalent, paint: "blue" }));
+  if (world.needsCalculation) throw Error("copy woke measurement");
+  const copy = observed();
+  result(world.set(first.ref, { shape: original, paint: "red" }));
   if (world.needsCalculation) throw Error("paint woke measurement");
   const equal = observed();
   result(world.set(first.ref, { shape: plate(1), paint: "red" }));
@@ -165,7 +179,6 @@ function run(neighbors: number, readers: number) {
       area(result(sample).shape) !== 15
     )
       throw Error("different accepted measurements");
-    outputs.push(result(reading));
   }
   if (result(world.read(other)) !== 15 || area(original) !== 12)
     throw Error("lost original");
@@ -186,11 +199,31 @@ function run(neighbors: number, readers: number) {
     changed.evaluations !== readers
   )
     throw Error("copy, evaluation or lifetime");
-  return { equal, changed, peer, outputs };
+  if (
+    copy.evaluations ||
+    equal.reads !== readers ||
+    changed.reads !== 2 * readers ||
+    changed.coordinates !== 2 * size * readers ||
+    changed.writes !== size
+  )
+    throw Error("unexpected selected work");
+  return { copy, equal, changed, peer };
 }
 for (const readers of [1, 2]) {
-  const baseline = JSON.stringify(run(0, readers));
+  const baseline = run(0, readers);
+  if (baseline.changed.copiedBytes) throw Error("unexpected storage copy");
   for (const neighbors of [32, 64])
-    if (JSON.stringify(run(neighbors, readers)) !== baseline)
+    if (JSON.stringify(run(neighbors, readers)) !== JSON.stringify(baseline))
       throw Error("unrelated packed work");
+
+  // Calibration. Keep reader and operation counts identical while copying
+  // unrelated rows before selecting. Only the byte count can see this.
+  const copied = run(32, readers, true);
+  if (
+    copied.changed.evaluations !== baseline.changed.evaluations ||
+    copied.changed.reads !== baseline.changed.reads ||
+    copied.changed.copiedBytes !==
+      copied.changed.reads * 35 * 16 * Float64Array.BYTES_PER_ELEMENT
+  )
+    throw Error("missed a whole-buffer copy");
 }
