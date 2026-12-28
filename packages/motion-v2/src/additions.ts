@@ -41,6 +41,20 @@ export interface Additions<W extends symbol> {
     provider: P,
     project: NoInfer<Projection<D, P, I>>,
   ): Local<Lifetime<W>>;
+  solve<
+    const T extends readonly [unknown, ...unknown[]],
+    I,
+    const D extends readonly [PropertyKey, ...PropertyKey[]],
+    const P extends Readonly<
+      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
+    >,
+  >(
+    targets: { readonly [K in keyof T]: Output<W, T[K]> },
+    operation: Operation<I, NoInfer<T>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<Projection<D, P, I>>,
+  ): Local<Lifetime<W>>;
   admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
   slot<T>(
     description: Description<T>,
@@ -143,21 +157,51 @@ export function additions<W extends symbol>(
 
   const commands: Additions<W> = {
     derive(target, operation, roles, provider, project) {
+      return commands.solve(
+        [target],
+        (input: Parameters<typeof operation>[0]) => [operation(input)] as const,
+        roles,
+        provider,
+        project,
+      );
+    },
+    solve(targets, operation, roles, provider, project) {
       const owner = pending.reserveLink();
       return attach(owner.ref, roles, provider, timed, (inputs) => {
-        const output = Portion.destination(target, owner.ref, resolve);
-        if (!output) {
-          failure ??= { cause: "inactive endpoint", role: "output", target };
+        const outputs = [];
+        const count = resources.get<readonly unknown[], "length">(
+          targets,
+          "length",
+        );
+        if (!count) {
+          failure ??= {
+            cause: "missing role",
+            role: "output",
+            target: targets,
+          };
           return undefined;
         }
-        const calculate = application(inputs, operation, project);
+        for (let i = 0; i < count; i++) {
+          const target = resources.get(targets, i);
+          const output =
+            target && Portion.destination(target, owner.ref, resolve);
+          if (!output) {
+            failure ??= {
+              cause: "inactive endpoint",
+              role: i,
+              target: target ?? targets,
+            };
+            return undefined;
+          }
+          outputs.push(output);
+        }
         calculations.push({
           owner: owner.ref,
           inputs,
-          outputs: [output],
-          evaluate: (sample) => [calculate(sample)],
+          outputs,
+          evaluate: application(inputs, operation, project),
         });
-        return { uses: [...inputs, output], enroll: owner.enroll };
+        return { uses: [...inputs, ...outputs], enroll: owner.enroll };
       });
     },
     admit<T>(allocate: () => Location<T>) {

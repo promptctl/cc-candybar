@@ -173,6 +173,8 @@ export function dependencies<W extends symbol>() {
         try {
           prepare(step.owner, () => {
             const values = step.evaluate(sample);
+            if (values.length !== step.outputs.length)
+              throw Error("wrong result count");
             for (const [index, output] of step.outputs.entries())
               output.assign(writes, values[index]);
           });
