@@ -51,11 +51,10 @@ export function select<W extends symbol, D extends Declarations>(
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
+    const rule = hasRule ? item.accepts : undefined;
     declared.push({
       role,
-      accepts: hasRule
-        ? Function.prototype.bind.call(item.accepts, item)
-        : undefined,
+      accepts: rule && ((value: never) => Reflect.apply(rule, item, [value])),
     });
   }
   const uses: Array<Use<W>> = [];
