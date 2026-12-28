@@ -1,12 +1,7 @@
 import type { Identity } from "./access.js";
 import type { Span } from "./coverage.js";
-import type { Use } from "./requirements.js";
+import { endpoint, type Endpoint, type Use } from "./requirements.js";
 import type { InstalledPlan } from "./order.js";
-
-interface Endpoint<W extends symbol> {
-  readonly role: PropertyKey;
-  readonly endpoint: Identity<W>;
-}
 
 export interface Inspection<W extends symbol> {
   readonly members: ReadonlyArray<{
@@ -14,7 +9,7 @@ export interface Inspection<W extends symbol> {
     readonly kind: "value" | "slot" | "producer" | "query" | "link";
   }>;
   readonly connections: ReadonlyArray<
-    Endpoint<W> & { readonly owner: Identity<W>; readonly exclusive: boolean }
+    Endpoint<W> & { readonly owner: Identity<W> }
   >;
   readonly work: ReadonlyArray<Installed<W>>;
 }
@@ -46,20 +41,16 @@ export function describe<W extends symbol>(
   { steps, timed }: InstalledPlan<W>,
 ): Inspection<W> {
   const connections = [];
-  for (const { owner, role, reading, exclusive } of uses)
-    if (!steps.has(owner))
-      connections.push({ owner, role, endpoint: reading, exclusive });
+  for (const use of uses)
+    if (!steps.has(use.owner))
+      connections.push({ owner: use.owner, ...endpoint(use) });
   const work: Installed<W>[] = [];
   for (const step of steps.values()) {
     const { owner, inputs, outputs, rule } = step;
     const details = {
       owner,
       interval: timed.has(step),
-      inputs: inputs.map(({ role, reading, when }) => ({
-        role,
-        endpoint: reading,
-        when,
-      })),
+      inputs: inputs.map((input) => ({ ...endpoint(input), when: input.when })),
       outputs: outputs.map(({ reading, coverage }) => ({
         target: reading,
         coverage: coverage && { start: coverage.start, end: coverage.end },

@@ -115,6 +115,25 @@ if (
   calls
 )
   throw Error("inspect selected work");
+const acceptedSlot = result(w.claimAt(slot));
+if (
+  acceptedSlot?.owner !== first ||
+  acceptedSlot.endpoints.length !== 2 ||
+  !acceptedSlot.endpoints.every((a) =>
+    old.some(
+      (b) =>
+        a.role === b.role &&
+        a.endpoint === b.endpoint &&
+        a.exclusive === b.exclusive,
+    ),
+  )
+)
+  throw Error("claim and view disagree");
+// Reusing an observation as local scratch cannot edit the next one.
+Object.assign(coverage, { start: 0 });
+Object.assign(old[0]!, { exclusive: false, endpoint: label });
+if (result(w.claimAt(slot))?.endpoints.some((e) => e.endpoint === label))
+  throw Error("live claim data");
 result(w.withdraw(label));
 const before = w.revision;
 if (
@@ -134,6 +153,10 @@ const now = result(after);
 if (
   after.tick.value !== 1 ||
   after.revision !== w.revision ||
+  result(w.claimAt(slot))?.owner !== replacement ||
+  now.work.find((c) => c.outputs[0]?.target === rows)?.outputs[0]?.coverage
+    ?.start !== 1 ||
+  result(w.read(rows)).join() !== "1,6" ||
   now.members.some((m) => m.id === first || m.id === label) ||
   !now.connections.some(
     (c) => c.owner === replacement && c.endpoint === slot,

@@ -186,13 +186,21 @@ function incompatible<W extends symbol>(
   return undefined;
 }
 
+export interface Endpoint<W extends symbol> {
+  readonly role: PropertyKey;
+  readonly endpoint: Identity<W>;
+  readonly exclusive: boolean;
+}
+export function endpoint<W extends symbol>({
+  role,
+  reading,
+  exclusive,
+}: Use<W>): Endpoint<W> {
+  return { role, endpoint: reading, exclusive };
+}
 export interface Claim<W extends symbol> {
   readonly owner: Identity<W>;
-  readonly endpoints: ReadonlyArray<{
-    readonly role: PropertyKey;
-    readonly endpoint: Identity<W>;
-    readonly exclusive: boolean;
-  }>;
+  readonly endpoints: ReadonlyArray<Endpoint<W>>;
 }
 
 export function requirements<W extends symbol>() {
@@ -231,11 +239,7 @@ export function requirements<W extends symbol>() {
       if (!accepted) return undefined;
       return {
         owner: accepted.use.owner,
-        endpoints: accepted.group.map(({ role, reading, exclusive }) => ({
-          role,
-          endpoint: reading,
-          exclusive,
-        })),
+        endpoints: accepted.group.map(endpoint),
       };
     },
     checkConnection(
