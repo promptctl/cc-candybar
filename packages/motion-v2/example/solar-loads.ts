@@ -44,7 +44,19 @@ function checkLoad(load: Load, x: number, y: number, force: number) {
 }
 
 const step = { unit: "simulation ms", value: 100 } as const;
-const sheet = plate.read(front);
+const face = plate.read(front);
+function painted<T extends object>(reading: T) {
+  return {
+    ...reading,
+    get paint(): never {
+      throw Error("unrelated paint");
+    },
+  };
+}
+const sheet = {
+  at: painted(face.at),
+  projectedArea: painted(face.projectedArea),
+};
 const flakes = population(2);
 flakes.append([7, 8, 10, -1]);
 const b = select(flakes.append([3, -1, 0.5, -1]));
@@ -219,7 +231,14 @@ trial({ wind: 8 }, [8, 0], [1.2, 0.2]);
 flakes.dispose();
 
 const t: Tick = { unit: "simulation tick", value: 0 };
-checkLoad(absorb(illuminate(sheet, sunlight, t)), 1, 2, 8);
+const direct = absorb(illuminate(sheet, sunlight, t));
+checkLoad(direct, 1, 2, 8);
+checkLoad(
+  copyLoad({ at: direct.at, x: painted(direct.x), y: painted(direct.y) }),
+  1,
+  2,
+  8,
+);
 if (false) {
   const at = sheet.at;
   const intensity = sunlight.sample(at, t);

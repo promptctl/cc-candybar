@@ -10,7 +10,7 @@ import {
   type Tick,
 } from "@promptctl/candymotion";
 import { copyLoad, horizontal, type Load } from "./solar-mechanics.js";
-import type { Surface } from "./solar-types.js";
+import { point, quantity, type Surface } from "./solar-types.js";
 import { illuminate, lightSpeed, type Beam } from "./sunshine.js";
 
 export const absorb: Operation<ReturnType<typeof illuminate>, Load> = ({
@@ -46,8 +46,8 @@ export function exposure<W extends symbol>(
     { id: Symbol("surface"), initial: selected },
     {
       exact: (s) => ({
-        at: { ...s.at },
-        projectedArea: { ...s.projectedArea },
+        at: point(s.at),
+        projectedArea: quantity(s.projectedArea),
       }),
     },
   );

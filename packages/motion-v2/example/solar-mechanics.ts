@@ -10,6 +10,8 @@ import {
   type Tick,
 } from "@promptctl/candymotion";
 
+import { point, quantity } from "./solar-types.js";
+
 // The receiving port supplies the target. These 1 kg bodies are guided along world x.
 export type Load = Pick<
   AppliedLoad<LoadReceiver<symbol, "N">>,
@@ -19,7 +21,7 @@ export function horizontal(at: Point<"world">, newtons: number): Load {
   return { at, x: { unit: "N", value: newtons }, y: { unit: "N", value: 0 } };
 }
 export function copyLoad({ at, x, y }: Load): Load {
-  return { at: { ...at }, x: { ...x }, y: { ...y } };
+  return { at: point(at), x: quantity(x), y: quantity(y) };
 }
 
 export interface Wind {
