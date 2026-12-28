@@ -546,3 +546,16 @@ A changed accepted input requests the following round. An idle call to
 `calculate()` leaves the revision unchanged. See `example/change.ts` for
 a calculation with both timings and `example/joint.ts` for publishing a
 single solution to multiple destinations with `draft.solve`.
+
+## Advance simulation time
+
+Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
+10 ms step. `world.time.advance(4)` requests four intervals. A host can
+instead supply `time.elapse({ unit: "host ms", value: 42.5 }, 1)`. This
+accepts at most one interval. With one completed step, `time.backlog` is 3
+and `time.remainder.decimal` is `"2.5"` simulation milliseconds. The clock
+uses the decimal spelling of each numeric input. The exact remainder can
+be closer to a full step than a JavaScript number can express.
+
+Each result reports `completed` and `tick`, including on refusal. Retry
+unpaid intervals with zero elapsed time. See `example/elapsed.ts`.

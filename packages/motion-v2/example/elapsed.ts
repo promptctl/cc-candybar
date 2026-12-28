@@ -8,7 +8,7 @@ for (const frames of [[40], [10, 10, 10, 10], [3, 15, 0, 2, 13, 7]]) {
   for (const delta of frames) result(time.elapse(ms(delta)));
   if (
     time.tick.value !== 4 ||
-    time.remainder.value ||
+    time.remainder.decimal !== "0" ||
     time.backlog ||
     run.readings.join() !== "6,8,10,12"
   )
@@ -27,7 +27,7 @@ for (const split of [true, false]) {
     failed.cause !== "provider refused" ||
     failed.error !== run.failure ||
     time.backlog !== 1 ||
-    time.remainder.value !== 5 ||
+    time.remainder.decimal !== "5" ||
     run.state() !== "3,6,6" ||
     run.log.join() !== "+x,+y,+x,+y,-y,-x"
   )
@@ -39,7 +39,7 @@ for (const split of [true, false]) {
     retry.completed !== 1 ||
     retry.tick.value !== 2 ||
     Number(time.backlog) !== 0 ||
-    time.remainder.value !== 5 ||
+    time.remainder.decimal !== "5" ||
     run.state() !== "4,8,8"
   )
     throw Error("charged twice");
@@ -49,7 +49,7 @@ const { time } = run.world;
 result(time.elapse(ms(42.5), 1));
 if (
   time.backlog !== 3 ||
-  time.remainder.value !== 2.5 ||
+  time.remainder.decimal !== "2.5" ||
   run.readings.join() !== "6"
 )
   throw Error("lost budget");
@@ -60,14 +60,28 @@ if (time.tick.value !== 4 || run.readings.join() !== "6,8,10,12")
   throw Error("wrong catch-up");
 const fine = createTimedWorld(Symbol(), { unit: "simulation ms", value: 1 });
 for (let i = 0; i < 10; i++) result(fine.time.elapse(ms(0.1)));
-if (fine.time.tick.value !== 1 || fine.time.remainder.value !== 0)
+if (fine.time.tick.value !== 1 || fine.time.remainder.decimal !== "0")
   throw Error("decimal grouping");
 result(fine.time.elapse(ms(0.9999999999999999)));
 if (
   fine.time.tick.value !== 1 ||
-  Number(fine.time.remainder.value) !== 0.9999999999999999
+  String(fine.time.remainder.decimal) !== "0.9999999999999999"
 )
   throw Error("premature step");
+const edge = drive().world.time;
+result(edge.elapse(ms(9)));
+result(edge.elapse(ms(0.9999999999999999)));
+if (
+  edge.remainder.decimal !== "9.9999999999999999" ||
+  edge.backlog ||
+  edge.elapse(ms(0)).tick.value !== 0
+)
+  throw Error("lost fractional time");
+if (
+  edge.elapse(ms(1e-16)).tick.value !== 1 ||
+  String(edge.remainder.decimal) !== "0"
+)
+  throw Error("missing final fraction");
 function invalid() {
   // @ts-expect-error Simulation time cannot stand in for elapsed host time.
   time.elapse(time.step);

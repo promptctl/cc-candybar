@@ -62,8 +62,8 @@ export function clock(step: Step, run: Run) {
     get backlog() {
       return owed;
     },
-    get remainder(): Step {
-      return { unit: "simulation ms", value: milliseconds(part) };
+    get remainder() {
+      return { unit: "simulation ms", decimal: milliseconds(part) } as const;
     },
     get step(): Step {
       return { unit: "simulation ms", value: ms };

@@ -5,15 +5,19 @@ export function duration(ms: number): Duration {
   if (!Number.isFinite(ms) || ms < 0)
     throw RangeError("expected nonnegative elapsed milliseconds");
   const [digits = "", power = "0"] = String(ms).split("e");
-  const [whole, part = ""] = digits.split(".");
+  const [whole = "0", part = ""] = digits.split(".");
   const offset = part.length - Number(power);
   return {
     units: BigInt(whole + part) * 10n ** BigInt(Math.max(-offset, 0)),
     places: Math.max(offset, 0),
   };
 }
-export function milliseconds(value: Duration) {
-  return Number(`${value.units}e-${value.places}`);
+// A remainder can fall strictly between adjacent representable numbers.
+export function milliseconds({ units, places }: Duration) {
+  if (!places) return String(units);
+  const digits = String(units).padStart(places + 1, "0");
+  const tail = digits.slice(-places).replace(/0+$/, "");
+  return digits.slice(0, -places) + (tail ? "." + tail : "");
 }
 export function accumulate(
   previous: Duration,
