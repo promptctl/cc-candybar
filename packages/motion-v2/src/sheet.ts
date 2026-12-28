@@ -1,5 +1,5 @@
 import { translatedPartition, type Face, type FacePatch } from "./geometry.js";
-import type { Operation } from "./description.js";
+import type { Operation, Point } from "./description.js";
 
 export interface Region {
   readonly x: number;
@@ -13,11 +13,7 @@ export interface CutFace<R extends symbol> {
   readonly bounds: Region;
   readonly area: number;
   /** One point on the surviving material, even when the centre was cut away. */
-  readonly anchor: {
-    readonly x: number;
-    readonly y: number;
-    readonly frame: R;
-  };
+  readonly anchor: Point<R>;
 }
 
 export type Slice = { readonly axis: "x" | "y"; readonly offset: number };
@@ -39,35 +35,10 @@ export function partitionSheet<S extends symbol, R extends symbol>(
   const spans = Array.from({ length: bounds.h }, (_, i) => ({
     ...coverage(bounds.y + i),
   }));
-  const pending = [bounds];
   const faces: CutFace<R>[] = [];
   const patches = new Map<symbol, FacePatch<S, R>>();
-  while (pending.length) {
-    const box = pending.pop()!;
+  for (const box of divide(bounds, cut)) {
     const { x, y, w, h } = box;
-    const split = cut(box);
-    if (split) {
-      const { axis, offset } = split;
-      const across = axis === "x";
-      if (
-        !(offset > 0 && offset < (across ? w : h)) ||
-        (!across && !Number.isInteger(offset))
-      )
-        throw RangeError(
-          "A cut must divide the interior and preserve whole rows",
-        );
-      if (across)
-        pending.push(
-          { x: x + offset, y, w: w - offset, h },
-          { x, y, w: offset, h },
-        );
-      else
-        pending.push(
-          { x, y: y + offset, w, h: h - offset },
-          { x, y, w, h: offset },
-        );
-      continue;
-    }
     let area = 0;
     let anchor: CutFace<R>["anchor"] | undefined;
     for (let i = 0; i < h; i++) {
@@ -108,4 +79,36 @@ export function partitionSheet<S extends symbol, R extends symbol>(
       patches,
     ),
   };
+}
+
+function* divide(bounds: Region, cut: Operation<Region, Slice | undefined>) {
+  const pending = [{ ...bounds }];
+  while (pending.length) {
+    const box = pending.pop()!;
+    const { x, y, w, h } = box;
+    const split = cut(box);
+    if (split) {
+      const { axis, offset } = split;
+      const across = axis === "x";
+      if (
+        !(offset > 0 && offset < (across ? w : h)) ||
+        (!across && !Number.isInteger(offset))
+      )
+        throw RangeError(
+          "A cut must divide the interior and preserve whole rows",
+        );
+      if (across)
+        pending.push(
+          { x: x + offset, y, w: w - offset, h },
+          { x, y, w: offset, h },
+        );
+      else
+        pending.push(
+          { x, y: y + offset, w, h: h - offset },
+          { x, y, w, h: offset },
+        );
+      continue;
+    }
+    yield box;
+  }
 }

@@ -39,3 +39,23 @@ if (
   ink.face.id !== face.id
 )
   throw Error("Ink jumped between sheets");
+
+// A packed provider reuses its cursor. Even reversing which axis was cut
+// should leave the occupied area and input coordinates unchanged.
+const cursor = { left: 0, right: 16 };
+const stacked = partitionSheet(
+  face,
+  pieces,
+  { x: 10, y: 20, w: 6, h: 2 },
+  (y) => {
+    cursor.left = y === 20 ? 10 : 14;
+    return cursor;
+  },
+  (box) => (box.h === 2 ? { axis: "y", offset: 1 } : undefined),
+);
+cursor.right = 10;
+if (
+  stacked.faces.reduce((sum, p) => sum + p.area, 0) !== 8 ||
+  stacked.partition.survivors(original(11, 20.5)).kind !== "unique"
+)
+  throw Error("Changing the row provider moved the cut");
