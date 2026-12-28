@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1331",
+      "ref": "refs/pull/1331/merge",
+      "sha": "22117c2e327a78b068b18efaba6ea146712f0b0b",
+      "timestamp": "2026-12-28T05:39:15.447Z",
+      "commits": [
+        {
+          "sha": "22117c2e327a78b068b18efaba6ea146712f0b0b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:36:54-07:00",
+          "message": "Merge ccedcf53bc6db49fe1fc72cc6789edbc4444a905 into fbce7ce00b466a88c5f2217045e410f5d4403146\n"
+        },
+        {
+          "sha": "ccedcf53bc6db49fe1fc72cc6789edbc4444a905",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:35:59-07:00",
+          "message": "refactor(motion): preserve tuple and record inputs through the same binding\n"
+        },
+        {
+          "sha": "1aabc88df0b250bab634c3d0f49494b1e1c2cf86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:34:59-07:00",
+          "message": "refactor(motion): resolve stateless inputs through accepted readings\n"
+        },
+        {
+          "sha": "a042beb396fccb497aebf5876d9cd81ea95089fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:34:10-07:00",
+          "message": "feat(motion): evaluate stateless operations on live inputs or plain values\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1330",
       "ref": "refs/pull/1330/merge",
       "sha": "f7bdfb976891f7ba45045d6664e8f01d5767c864",
