@@ -9,3 +9,4 @@ export type {
 export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
+export * from "./sheet.js";
