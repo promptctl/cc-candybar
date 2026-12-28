@@ -63,6 +63,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   const required = requirements<W>();
   let revision = 0;
   let disposed = false;
+  const interrupted = Symbol("disposed during preparation");
   let busy: Busy | undefined;
 
   function exclusive<T>(cause: Busy, perform: () => T): T {
@@ -130,6 +131,9 @@ export function createWorld<W extends symbol>(_scope: W) {
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
+        () => {
+          if (disposed) throw interrupted;
+        },
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
       );
@@ -142,6 +146,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         resources.accept();
         return commit(plan.publish);
       } catch (error) {
+        if (error === interrupted) return ended(target);
         if (!(error instanceof Refusal)) throw error;
         return {
           accepted: false,

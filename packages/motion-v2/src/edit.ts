@@ -40,6 +40,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let open = true;
   function checkOpen() {
     if (!open) throw Error("edit already submitted");
+    resources.checkActive();
   }
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;

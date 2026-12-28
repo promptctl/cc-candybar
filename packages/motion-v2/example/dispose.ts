@@ -110,3 +110,44 @@ if (released || result(world.read(value)) !== 4)
 result(world.withdraw(value));
 result(world.dispose());
 if (released !== 1) throw Error("double retirement");
+
+for (const phase of ["declaration", "result", "capture"]) {
+  const w = createWorld(stage);
+  const log: string[] = [];
+  function allocate(key: string): Location<number> {
+    log.push(key);
+    return {
+      read: () => 1,
+      prepare(value) {
+        return { read: () => value, publish() {} };
+      },
+      retire() {
+        log.push("-" + key);
+      },
+    };
+  }
+  const stopped = w.edit((d) => {
+    if (phase === "declaration") result(w.dispose());
+    const item = d.admit(() => allocate("first"));
+    d.install({ id, initial: { p: 1 } }, (value) => {
+      if (phase === "capture") result(w.dispose());
+      return { ...value };
+    });
+    d.admit(() => allocate("last"));
+    if (phase === "result")
+      return Object.defineProperty([item] as const, 0, {
+        get() {
+          result(w.dispose());
+          return item;
+        },
+      });
+    return [item] as const;
+  });
+  if (
+    stopped.accepted ||
+    stopped.cause !== "disposed world" ||
+    w.revision !== 1 ||
+    log.join() !== (phase === "capture" ? "first,-first" : "")
+  )
+    throw Error("provider work outlived disposal");
+}

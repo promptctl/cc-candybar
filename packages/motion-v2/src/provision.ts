@@ -10,11 +10,13 @@ export class Refusal {
 // [LAW:single-enforcer] On return from allocation, responsibility passes
 // from the provider to the proposal. Acceptance passes it to membership.
 export function provision(
+  checkActive: () => void,
   exclusive: <T>(action: () => T) => T,
   sample: <T>(action: () => T) => T,
 ) {
   const undo: Array<() => undefined> = [];
   function prepare<T>(target: object, action: () => T) {
+    checkActive();
     try {
       return action();
     } catch (error) {
@@ -22,6 +24,7 @@ export function provision(
     }
   }
   return {
+    checkActive,
     prepare,
     write<T extends { readonly discard?: () => undefined } | undefined>(
       target: object,
