@@ -29,6 +29,15 @@ import {
 } from "./order.js";
 
 type Needs<W extends symbol> = ReadonlyArray<Need<Dependency<W>>>;
+function changed<W extends symbol>(
+  step: Calculation<W>,
+  input: Dependency<W>,
+): Due<W> {
+  return {
+    step,
+    reason: { kind: "input", role: input.role, endpoint: input.reading },
+  };
+}
 function listening<W extends symbol>(
   step: Calculation<W>,
   input: Dependency<W>,
@@ -149,10 +158,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 () => proposed.read(),
               )
             )
-              due.push({
-                step,
-                reason: { kind: "input", role: input.role, endpoint: reading },
-              });
+              due.push(changed(step, input));
           } else if (preserve) {
             earlier ??= new WeakMap();
             earlier.set(
@@ -292,15 +298,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       let proposedNeeds: Map<Calculation<W>, Needs<W>> | undefined;
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>, input: Dependency<W>) {
-        if (!interval && plan.timed.has(step))
-          due.push({
-            step,
-            reason: {
-              kind: "input",
-              role: input.role,
-              endpoint: input.reading,
-            },
-          });
+        if (!interval && plan.timed.has(step)) due.push(changed(step, input));
         else pending.add(step);
       }
       function deliver(owner: Lifetime<W>, value: unknown) {

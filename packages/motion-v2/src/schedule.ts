@@ -10,13 +10,17 @@ export interface Appointment<W extends symbol> {
   readonly owner: Lifetime<W>;
 }
 
-export interface Scheduled<W extends symbol> {
+export type Scheduled<W extends symbol> = {
   readonly owner: Identity<W>;
   readonly tick: Tick;
   readonly cause: string;
-  readonly kind: Due<W>["kind"];
-  readonly target?: Identity<W>;
-}
+} & (
+  | {
+      readonly kind: "source" | "input" | "release";
+      readonly target: Identity<W>;
+    }
+  | { readonly kind: "event" | "wake" }
+);
 type Due<W extends symbol> =
   | Request<W>
   | (Appointment<W> & { readonly kind: "wake" });
@@ -85,12 +89,12 @@ export function schedule<W extends symbol>() {
   }
   const entries: Entry[] = [];
   let order = 0;
-  function before(a: Entry, b: Entry) {
-    if (a.request.tick !== b.request.tick)
-      return a.request.tick < b.request.tick;
-    const first = queued(a.request),
-      second = queued(b.request);
-    return first === second ? a.order < b.order : first;
+  function compare(a: Entry, b: Entry) {
+    return (
+      a.request.tick - b.request.tick ||
+      Number(queued(b.request)) - Number(queued(a.request)) ||
+      a.order - b.order
+    );
   }
   function move(entry: Entry, here: number) {
     entries[here] = entry;
@@ -99,7 +103,7 @@ export function schedule<W extends symbol>() {
   function place(entry: Entry, here: number) {
     while (here > 0) {
       const parent = entries[Math.floor((here - 1) / 2)];
-      if (!parent || !before(entry, parent)) break;
+      if (!parent || compare(entry, parent) >= 0) break;
       const index = parent.index;
       move(parent, here);
       here = index;
@@ -108,8 +112,8 @@ export function schedule<W extends symbol>() {
       const left = entries[here * 2 + 1],
         right = entries[here * 2 + 2];
       if (!left) break;
-      const child = right && before(right, left) ? right : left;
-      if (!before(child, entry)) break;
+      const child = right && compare(right, left) < 0 ? right : left;
+      if (compare(child, entry) >= 0) break;
       const index = child.index;
       move(child, here);
       here = index;
@@ -120,19 +124,20 @@ export function schedule<W extends symbol>() {
     inspect(): readonly Scheduled<W>[] {
       return entries
         .slice()
-        .sort((a, b) => (before(a, b) ? -1 : before(b, a) ? 1 : 0))
-        .map(({ request }) => ({
-          owner: request.owner,
-          tick: { unit: "simulation tick", value: request.tick },
-          cause: request.cause,
-          kind: request.kind,
-          target:
-            request.kind === "release"
-              ? request.target
-              : "reading" in request
-                ? request.reading
-                : undefined,
-        }));
+        .sort(compare)
+        .map(({ request }) => {
+          const { owner, cause, kind } = request;
+          const tick: Tick = { unit: "simulation tick", value: request.tick };
+          if (kind === "wake" || kind === "event")
+            return { owner, cause, tick, kind };
+          return {
+            owner,
+            cause,
+            tick,
+            kind,
+            target: kind === "release" ? request.target : request.reading,
+          };
+        });
     },
     get next() {
       return entries[0]?.request;

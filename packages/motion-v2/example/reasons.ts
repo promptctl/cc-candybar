@@ -209,6 +209,10 @@ const tick = (value: number): Tick => ({ unit: "simulation tick", value });
     }),
   );
   const pending = result(w.inspect());
+  const alarm = pending.scheduled[0];
+  if (alarm?.kind !== "event") throw Error("missing final event");
+  // @ts-expect-error Event-only alarms do not require a destination.
+  if (alarm.target) throw Error("invented target");
   if (
     pending.unavailable?.value !== end ||
     pending.scheduled[0]?.tick.value !== end ||

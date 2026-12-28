@@ -141,6 +141,10 @@ for (const fail of [false, true]) {
     if (r.accepted || result(w.read(x)) !== 1 || w.time.tick.value !== 4)
       throw Error("response overtook pending input");
     const pending = result(w.inspect());
+    const blocked = pending.scheduled[0];
+    if (blocked?.kind !== "input") throw Error("missing input");
+    const destination: object = blocked.target;
+    if (destination !== x) throw Error("wrong input destination");
     if (
       pending.responses !== 1 ||
       pending.scheduled.map((item) => item.cause).join() !== "second,source" ||
