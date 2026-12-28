@@ -298,3 +298,37 @@ function controls(d: Parameters<Parameters<typeof w.edit>[0]>[0]) {
     evolution: pair.evolution,
   };
 }
+
+// Both alternatives occupy the same slot across the lifetime of one solver.
+const alternating: Participant<
+  symbol,
+  boolean,
+  {},
+  readonly [number] | readonly [string]
+> = {
+  id: Symbol(),
+  initial: false,
+  evolution(previous) {
+    return {
+      kind: "advance",
+      next: !previous,
+      output: previous ? ["finished"] : [1],
+    };
+  },
+};
+const choice = createWorld(Symbol());
+const slot = value(
+  choice.edit((d) => {
+    const output = d.install({ id: Symbol(), initial: 0 as number | string });
+    d.evolve(alternating, {}, [output]);
+    return { output };
+  }),
+).output;
+value(choice.compute());
+if (value(choice.read(slot)) !== 1) throw Error("numeric outcome");
+value(choice.compute());
+if (value(choice.read(slot)) !== "finished") throw Error("alternate outcome");
+function alternativeType(d: Parameters<Parameters<typeof w.edit>[0]>[0]) {
+  // @ts-expect-error A numeric cell cannot accept the second possible result.
+  d.evolve(alternating, {}, [s.a]);
+}

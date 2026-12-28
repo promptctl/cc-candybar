@@ -1,5 +1,4 @@
 import type { Admission, Rejection, Target, Timed } from "./binding.js";
-import type { EvolutionResult, Interval } from "./description.js";
 
 export interface Dependency {
   readonly key: PropertyKey;
@@ -11,13 +10,7 @@ export interface Calculation {
   readonly ref: Admission;
   readonly destinations: readonly Admission[];
   readonly inputs: readonly Dependency[];
-  readonly evaluate: (
-    entries: Array<[PropertyKey, unknown]>,
-    prior: unknown,
-    interval: Interval,
-  ) =>
-    | EvolutionResult<unknown, readonly unknown[]>
-    | { readonly kind: "derived"; readonly output: readonly [unknown] };
+  readonly length?: number;
 }
 
 interface Graph {

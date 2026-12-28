@@ -183,9 +183,15 @@ export type Participant<
   O extends readonly [unknown, ...unknown[]],
 > = Description<Id, S> & State<S, Evolution<S, I, O>>;
 
-export type Destinations<W extends symbol, O> = {
-  readonly [K in keyof O]: Destination<W, O[K]>;
-};
+// [LAW:types-are-the-program] Each output slot must accept every value
+// returned there, even when a rule can return alternative tuples.
+export type Destinations<W extends symbol, O> = [O] extends [
+  readonly [infer Head, ...infer Rest],
+]
+  ? readonly [Destination<W, Head>, ...Destinations<W, Rest>]
+  : [O] extends [readonly []]
+    ? readonly []
+    : never;
 
 export interface Fault {
   readonly participant: Admission;

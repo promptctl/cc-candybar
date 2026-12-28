@@ -27,7 +27,13 @@ import {
   type Target,
   type Uses,
 } from "./binding.js";
-import type { Operation, Tick } from "./description.js";
+import type {
+  Operation,
+  Tick,
+  Evolution,
+  Interval,
+  EvolutionResult,
+} from "./description.js";
 import {
   calculate,
   empty,
@@ -51,7 +57,7 @@ interface Cell {
 
 interface Member {
   readonly cell: Cell;
-  readonly history?: Cell;
+  readonly computation?: Computation;
   readonly capacity?: 1;
   readonly releases: Array<() => void>;
 }
@@ -69,6 +75,48 @@ function cell<T>(input: T, capture: Operation<T, T>): Cell {
     };
   }
   return stored(capture(input));
+}
+
+function captured<Id extends symbol, T>(description: Description<Id, T>) {
+  const capture: Operation<T, T> =
+    description.capture?.bind(description) ?? ((v) => v);
+  return cell(description.initial, capture);
+}
+
+// [LAW:types-are-the-program] Private history travels with the rule that
+// interprets it. Graph ordering needs only bindings, never solver state.
+type Computation =
+  | { readonly derive: Operation<unknown, unknown> }
+  | {
+      readonly history: Cell;
+      readonly evolve: Evolution<unknown, unknown, readonly unknown[]>;
+    };
+
+function perform(
+  rule: Computation,
+  input: object,
+  interval: Interval,
+):
+  | EvolutionResult<Computation, readonly unknown[]>
+  | { kind: "derived"; output: readonly [unknown] } {
+  if ("derive" in rule) {
+    const { derive } = rule;
+    return { kind: "derived", output: [derive(input)] };
+  }
+  try {
+    const result = rule.evolve(rule.history.read(), input, interval);
+    if (result.kind !== "advance") return result;
+    return {
+      kind: "advance",
+      output: result.output,
+      next: { ...rule, history: rule.history.update(result.next) },
+    };
+  } catch (error) {
+    return {
+      kind: "fault",
+      cause: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 function reject(
@@ -173,7 +221,7 @@ function proposal<W extends symbol>(
     ref: R,
     cell: Cell,
     options: Uses,
-    history?: Cell,
+    computation?: Computation,
   ) {
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
@@ -181,7 +229,7 @@ function proposal<W extends symbol>(
     added.set(ref, {
       local: key,
       providers: options.providers ?? [],
-      member: { cell, history, capacity: options.capacity, releases: [] },
+      member: { cell, computation, capacity: options.capacity, releases: [] },
     });
     return key;
   }
@@ -190,13 +238,9 @@ function proposal<W extends symbol>(
     description: Description<Id, T>,
     options: Uses = {},
   ) {
-    const { id, initial } = description;
-    // [LAW:composability] A provider method keeps its receiver for later reads.
-    const capture: Operation<T, T> =
-      description.capture?.bind(description) ?? ((value) => value);
     return add(
-      new Reference<W, Id, T>(instance, id),
-      cell(initial, capture),
+      new Reference<W, Id, T>(instance, description.id),
+      captured(description),
       options,
     );
   }
@@ -258,7 +302,11 @@ function proposal<W extends symbol>(
             : members.get(input.target);
         return [input.key, source!.cell.read()];
       });
-      const result = item.evaluate(entries, member.history?.read(), interval);
+      const result = perform(
+        member.computation!,
+        assemble(item.length, entries),
+        interval,
+      );
       if (result.kind === "refuse" || result.kind === "fault") {
         const refused = reject(item.ref, "evolution", result.cause);
         if (result.kind === "refuse") return refused;
@@ -275,8 +323,7 @@ function proposal<W extends symbol>(
       if (result.output.length !== item.destinations.length)
         return reject(item.ref, "complete result", "wrong output count");
       if (result.kind === "advance") {
-        const history = member.history!.update(result.next);
-        changes.set(item.ref, { ...member, history });
+        changes.set(item.ref, { ...member, computation: result.next });
       }
       for (const [index, target] of item.destinations.entries()) {
         if (write(target, members.get(target)!, result.output[index]))
@@ -292,16 +339,15 @@ function proposal<W extends symbol>(
     id: Id,
     outputs: ReadonlyArray<Target<W>>,
     sources: Record<PropertyKey, Timed<W, unknown>>,
-    evaluate: Calculation["evaluate"],
+    computation: Computation,
     options: Uses = {},
-    history?: Cell,
   ) {
     const ref = new Admission<W, Id, Id>(instance, id);
     const local = add(
       ref,
       cell(id, (v) => v),
       options,
-      history,
+      computation,
     );
     const destinations: Admission[] = [];
     for (const [index, output] of outputs.entries()) {
@@ -313,7 +359,12 @@ function proposal<W extends symbol>(
       const target = endpoint(ref, key, input.target);
       if (target) dependencies.push({ key, target, timing: input.timing });
     }
-    calculations.push({ ref, destinations, inputs: dependencies, evaluate });
+    calculations.push({
+      ref,
+      destinations,
+      inputs: dependencies,
+      length: shape(sources),
+    });
     return local;
   }
 
@@ -338,11 +389,9 @@ function proposal<W extends symbol>(
       operation: Operation<I, NoInfer<T>>,
       sources: TimedInputs<W, NoInfer<I>>,
     ) {
-      const length = shape(sources);
-      return calculation(id, [output], sources, (entries) => ({
-        kind: "derived",
-        output: [operation(assemble(length, entries) as I)],
-      }));
+      return calculation(id, [output], sources, {
+        derive: operation as Operation<unknown, unknown>,
+      });
     },
     evolve<
       Id extends symbol,
@@ -355,26 +404,19 @@ function proposal<W extends symbol>(
       outputs: Destinations<W, NoInfer<O>>,
       options: Uses = {},
     ) {
-      const length = shape(sources);
-      const capture: Operation<S, S> =
-        participant.capture?.bind(participant) ?? ((value) => value);
-      const evolve = participant.evolution.bind(participant);
       return calculation(
         participant.id,
         outputs,
         sources,
-        (entries, prior, interval) => {
-          try {
-            return evolve(prior as S, assemble(length, entries) as I, interval);
-          } catch (error) {
-            return {
-              kind: "fault",
-              cause: error instanceof Error ? error.message : String(error),
-            };
-          }
+        {
+          history: captured(participant),
+          evolve: participant.evolution.bind(participant) as Evolution<
+            unknown,
+            unknown,
+            readonly unknown[]
+          >,
         },
         options,
-        cell(participant.initial, capture),
       );
     },
     bind<Id extends symbol, I extends object, O>(
