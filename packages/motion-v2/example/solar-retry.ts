@@ -70,11 +70,10 @@ function run(
       }),
     );
   const log = result(w.subscribe(port));
-  function acceptedStep(
+  function recorded(
     report: Advance,
     tick: number,
     newtons: number,
-    kick: number,
     velocity: number,
   ) {
     const [event] = report.occurrences;
@@ -113,6 +112,16 @@ function run(
         amount.x.value === newtons,
       "wrong reported force",
     );
+    return { transfer: transfer.id, event: event.id };
+  }
+  function acceptedStep(
+    report: Advance,
+    tick: number,
+    newtons: number,
+    kick: number,
+    velocity: number,
+  ) {
+    const receipt = recorded(report, tick, newtons, velocity);
     const load = result(w.read(force));
     check(
       load.sampledAt === tick - 1 &&
@@ -123,10 +132,10 @@ function run(
     );
     const entries = log.read();
     check(
-      entries.length === 1 && entries[0]?.id === event.id,
+      entries.length === 1 && entries[0]?.id === receipt.event,
       "cursor disagrees with report",
     );
-    return { transfer: transfer.id, event: event.id };
+    return receipt;
   }
 
   const elapse = (value: number) => w.time.elapse({ unit: "host ms", value });
@@ -201,6 +210,12 @@ function run(
     "retry repeated a committed step",
   );
   result(w.dispose());
+  // The host can still account for the first interval from its original report.
+  const retained = recorded(first, 1, 8, 2.8);
+  check(
+    retained.event === prefix.event && retained.transfer === prefix.transfer,
+    "lost accepted prefix",
+  );
 }
 
 for (const site of ["sample", "receiver"] as const) {

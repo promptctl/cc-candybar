@@ -888,6 +888,10 @@ A new exposure at tick 360003 wakes the light calculation. Only the flake moves 
 
 The isolated collection probe runs this light interaction with 0, 32 and 64 unrelated sleeping bodies. A new sample evaluates the beam once. Adding a second receiver doubles delivery and integration while keeping one sample. One quiet tick and 360,000 quiet ticks both take two queue size checks, no collection traversal and no evaluations. These measurements count Map and Set operations, entries copied and collection allocations in one process. They exclude general heap allocation and wall time. There are no native solver calls.
 
+## Recover after an interval refuses
+
+In `example/solar-retry.ts`, the host supplies 250 ms for 100 ms steps. The first interval commits. If sampling or receiving the second exposure fails, the report identifies the participant and still contains the first transfer and speed event. The clock owes one step and retains 50 ms. After correcting the provider, calling `world.time.elapse({ unit: "host ms", value: 0 })` completes just that step. The body reaches 3.8 m/s, or 4.3 m/s if the plate's projected area changes to 3 m² before retry. The first report still accounts for its 8 N exposure after disposal.
+
 ## Continue in a fresh world
 
 In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
