@@ -310,3 +310,16 @@ const allowed: Either = elevation;
 // @ts-expect-error One selection cannot borrow the other selection's domain.
 const crossed: Either = { representation: cloud, domain: "face", read: () => heights };
 ```
+
+## Follow a material split
+
+Use `translatedPartition` for a supplied set of faces that keep their orientation.
+Each result face supplies its coverage in local coordinates and the source location
+of its origin, or declares a newly exposed surface. Face keys belong to one
+representation. An uncovered location has no sample. A covered cut face has
+a sample with no inherited artwork. An incompatible frame raises a `RangeError`.
+
+In `example/ring.ts`, `sourceAt` traces lettering back to the original sheet.
+The anchor uses `survivors` on the same partition. At the cut, the anchor needs
+an explicit choice between both front faces. The example moves the packed
+records and repeats both queries without a renderer or physics engine.

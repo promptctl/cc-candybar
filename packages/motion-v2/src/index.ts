@@ -6,5 +6,5 @@ export type {
   State,
   Subject,
 } from "./description.js";
-export type * from "./geometry.js";
+export * from "./geometry.js";
 export type * from "./loads.js";
