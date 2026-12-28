@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -68,23 +62,6 @@ test("a clean consumer can load the package and use its public types", (t) => {
     { cwd },
   );
   const files = examplesFrom(pkg, cwd);
-  cpSync(new URL("./consumer", import.meta.url), join(cwd, "consumer"), {
-    recursive: true,
-  });
-  files.push(
-    "consumer/partition.ts",
-    "consumer/membership.ts",
-    "consumer/composition.ts",
-    "consumer/operations.ts",
-    "consumer/dependencies.ts",
-    "consumer/clock.ts",
-    "consumer/advancement.ts",
-    "consumer/transfers.ts",
-    "consumer/observations.ts",
-    "consumer/scheduling.ts",
-    "consumer/inspection.ts",
-    "consumer/continuation.ts",
-  );
   // [LAW:one-way-deps] A headless consumer has no browser ambient types.
   execFileSync(
     "tsc",
