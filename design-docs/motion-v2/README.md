@@ -10,7 +10,7 @@ Start with [geometry and correspondence](CORE.DESIGN.md#38-geometry-and-correspo
 
 ## Approved initial specification
 
-Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar-motion-contracts-21t5`. The documents below preserve the reviewed text, including the proposal labels. The approval covers the design. The examples describe behavior to prove during implementation.
+Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar-motion-contracts-21t5`. The [original revision](https://github.com/promptctl/cc-candybar/tree/e031de88c607ded248cfdf7dd7b777af2e1f4d46/design-docs/motion-v2) included the working process. Its five design files have revision `77ceebe644581655`. The process in EVOLUTION.md evolves separately. The examples describe behavior to prove during implementation.
 
 | Document | Contract |
 | --- | --- |
@@ -18,7 +18,7 @@ Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar
 | [Participation](PARTICIPATION.md) | Exactly what each of thirteen roles can require and must supply |
 | [Type-checked authoring examples](authoring.ts) | Which uses an author can express and which errors the type system can exclude |
 | [Conformance](CONFORMANCE.md) | All section 9 cases, [five live studies](CONFORMANCE.md#live-applications) and an independent combined application |
-| [Evolution](EVOLUTION.md) | How to challenge and simplify the model, record the review decision and verify both whole-codebase passes per behavior |
+| [Evolution](EVOLUTION.md) | How to challenge and simplify the model, record the review decision and refactor the whole codebase twice per behavior |
 
 Run `node scripts/check-motion.mjs approved` from the repository root to verify the initial handoff against the recorded decision. Run `node --test scripts/motion-workflow.test.mjs` to exercise the workflow checks with the installed Lit. Subsequent revisions follow the [evolution process](EVOLUTION.md).
 

@@ -10,6 +10,8 @@
 
 Start new motion work with the [approved v2 direction](design-docs/motion-v2/README.md) and [core design](design-docs/motion-v2/CORE.DESIGN.md). Specify the data and participation contracts, implement the fundamental systems and their components, then migrate capabilities. Apply `laws:code` throughout.
 
+**Give each part one purpose.** Ask what could change independently. A width calculation that takes a whole sheet still knows about mechanics even if it imports nothing. Let it take the dimensions it uses. Keep decisions that change together in one place. After each behavior, do [two full consistency passes](design-docs/motion-v2/EVOLUTION.md#the-full-pass) over the whole application and its consumers. In each, pursue every worthwhile simplification you find. The first improvement is a reason to look again.
+
 Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow the [evidence checks](design-docs/motion-v2/EVOLUTION.md#lit-evidence) before advancing. Keep the previous implementation out of specification and foundation decisions. During migration it can answer a named question about observable behavior only.
 
 **No imports in either direction between `packages/motion` and `packages/motion-v2`.** Even a temporary type import or test helper would make one codebase depend on the other. Use the [new Lit epics](design-docs/motion-v2/README.md#order-of-work) for scope and order. The previous CandyMotion backlog is historical.

@@ -11,7 +11,7 @@ const foundation = 'candybar-motion-foundation-lejn'
 const root = fileURLToPath(new URL('../design-docs/motion-v2/', import.meta.url))
 const lit = (...args) => execFileSync('lit', args, { encoding: 'utf8' }).trim()
 const read = file => readFileSync(root + file, 'utf8')
-const files = ['CORE.DESIGN.md', 'MODEL.md', 'PARTICIPATION.md', 'authoring.ts', 'CONFORMANCE.md', 'EVOLUTION.md']
+const files = ['CORE.DESIGN.md', 'MODEL.md', 'PARTICIPATION.md', 'authoring.ts', 'CONFORMANCE.md']
 const revision = createHash('sha256').update(JSON.stringify(files.map(read))).digest('hex').slice(0, 16)
 
 // [LAW:verifiable-goals] Derive the coverage targets from the approved tables.

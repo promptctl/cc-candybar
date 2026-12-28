@@ -4,7 +4,7 @@ name: Check the working result before merge
 labels: [motion-build]
 states: [review]
 ---
-Verify the evidence for every behavior on `<id>` with `node scripts/check-motion.mjs review <id>`. Compare each recorded revision or diff to its predecessor under `design-docs/motion-v2/EVOLUTION.md`. Check the counts, removed knowledge, whole-codebase coverage and behavior checks independently. Reject moved complexity or lost behavior. Resolve every discrepancy before merge.
+Verify the evidence for every behavior on `<id>` with `node scripts/check-motion.mjs review <id>`. Compare each recorded revision or diff to its predecessor under `design-docs/motion-v2/EVOLUTION.md`. For each pass, challenge its stopping decision across the entire application. Trace each responsibility and try the changes claimed to be local. Verify that each part serves one purpose, the old coordination code is gone and unrelated parts can change independently. Check the results yourself. Reject unfinished simplifications, moved complexity or lost behavior. Resolve every discrepancy before merge.
 
 Review the running result of `<id>` against the v2 specification. Verify independence in both directions, including type imports, re-exports, tests and generated artifacts. Each package must build and run its tests without the other. Exercise the foundation without a UI. Check migrated behavior through the public composition against the original use case.
 
