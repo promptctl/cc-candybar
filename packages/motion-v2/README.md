@@ -47,14 +47,15 @@ const panel: Sheet = {
 };
 const colored = { ...panel, paint: "blue" };
 const width: Operation<{ readonly width: number }, number> = outline => outline.width;
-const pairWidth: Operation<number, number> = size => size * 2;
+const twice: Operation<number, number> = size => size * 2;
+const pairWidth = (outline: Parameters<typeof width>[0]) => twice(width(outline));
 const stencil = { width: 3 };
 const blue = { ...stencil, paint: "blue" };
 const red = { ...blue, paint: "red" };
-if (pairWidth(3) !== 6 || pairWidth(4) !== 8) throw Error("pair width");
+if (twice(3) !== 6 || twice(4) !== 8) throw Error("pair width");
 for (const outline of [stencil, blue, red])
-  if (pairWidth(width(outline)) !== 6) throw Error("stencil width");
-if (pairWidth(width(panel.outline)) !== 8 || pairWidth(width(colored.outline)) !== 8)
+  if (pairWidth(outline) !== 6) throw Error("stencil width");
+if (pairWidth(panel.outline) !== 8 || pairWidth(colored.outline) !== 8)
   throw Error("sheet width");
 
 let size = 3, reads = 0;
@@ -62,15 +63,16 @@ const stored = {
   get width() { reads++; return size },
   get paint(): never { throw Error("unrelated paint read") },
 };
-if (pairWidth(width(stored)) !== 6) throw Error("stored width");
+if (pairWidth(stored) !== 6) throw Error("stored width");
 size = 4;
-if (pairWidth(width(stored)) !== 8 || reads !== 2) throw Error("changed width");
+if (pairWidth(stored) !== 8 || reads !== 2) throw Error("changed width");
 // @ts-expect-error The measurement still requires a width.
 const unknownWidth: Parameters<typeof width>[0] = {};
 
-// A measurement authored without CandyMotion accepts either description.
-const span = (part: Anchor) => part.anchor * 2;
-if (span(panel) !== 6 || span(colored) !== 6) throw Error("anchor");
+// The same calculation gives the span between two symmetric mounting points.
+const span = (part: Anchor) => twice(part.anchor);
+if (span(panel) !== 6 || span(colored) !== 6 || span({ anchor: 2 }) !== 4)
+  throw Error("anchor");
 
 const stand: Subject<typeof base, Anchor> = { id: base, anchor: 1 };
 type Hinge = Relationship<typeof pivot, {
