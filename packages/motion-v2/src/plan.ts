@@ -147,18 +147,26 @@ function wanted(
   return undefined;
 }
 
+interface Update {
+  readonly added: readonly Calculation[];
+  readonly retired: ReadonlyMap<Admission, string>;
+  readonly changes: Iterable<Admission>;
+  readonly scheduled: readonly Input[];
+  readonly now: Tick;
+  readonly step?: {
+    readonly kind: "interval" | "deadline";
+    readonly evaluated: ReadonlySet<Calculation>;
+  };
+}
+
 export function replan(
   prior: Execution,
-  added: readonly Calculation[],
-  retired: ReadonlyMap<Admission, string>,
-  changes: Iterable<Admission>,
   name: (ref: Admission) => Target<symbol>,
   needs: Needs,
-  now: Tick,
-  scheduled: readonly Input[],
-  evaluated: ReadonlySet<Calculation> = new Set(),
-  interval = false,
+  { added, retired, changes, scheduled, now, step }: Update,
 ): Execution | Rejection {
+  const evaluated = step?.evaluated ?? new Set<Calculation>();
+  const interval = step?.kind === "interval";
   let graph = prior.graph;
   if (added.length || retired.size) {
     const kept = [...graph.rank.keys()].filter(

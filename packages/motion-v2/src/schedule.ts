@@ -16,14 +16,33 @@ export type Appointment<T> =
   | Input
   | (Timed & { readonly kind: "deadline"; readonly item: T });
 
+// A description can expose its fields through accessors.
 export function captureNeeds(needs: readonly Need[]) {
-  return needs.map((need) =>
-    Object.freeze(
-      need.kind === "at"
-        ? { ...need, tick: tick(need.tick.value) }
-        : { ...need },
-    ),
-  );
+  return needs.map((need): Need => {
+    const { kind, cause } = need;
+    switch (kind) {
+      case "advance":
+        return Object.freeze({ kind, cause });
+      case "at":
+        return Object.freeze({ kind, cause, tick: tick(need.tick.value) });
+      case "change":
+        return Object.freeze({ kind, cause, input: need.input });
+    }
+  });
+}
+
+// [LAW:one-source-of-truth] The host and the execution loop ask the
+// same question. At a tick, previously submitted edits precede deadlines.
+export function nextWork<T>(
+  now: Tick,
+  work: {
+    readonly due: ReadonlyMap<T, string>;
+    readonly agenda: ReadonlyArray<Appointment<T>>;
+  },
+) {
+  const first = work.agenda[0];
+  if (!work.due.size || (first && first.tick.value <= now.value)) return first;
+  return { kind: "interval", tick: tick(now.value + 1) } as const;
 }
 
 export function future(

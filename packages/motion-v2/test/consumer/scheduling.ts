@@ -367,3 +367,60 @@ function controls() {
     return {};
   });
 }
+
+class First {
+  get kind() {
+    return "advance" as const;
+  }
+  get cause() {
+    return "run once";
+  }
+}
+const once = createWorld(Symbol());
+const stopped = value(
+  once.edit((d) => {
+    const drive = d.install(cell(0));
+    const finished = d.evolve(
+      { ...later, initialNeeds: [new First()] },
+      { drive: accepted(drive) },
+      [d.install(cell(0))],
+      {
+        providers: [
+          {
+            name: "sink",
+            prepare(retain) {
+              retain(() => {
+                throw Error("close failed");
+              });
+            },
+          },
+        ],
+      },
+    );
+    const cancel = d.withdrawAt(Symbol(), tick(2), finished, "release");
+    return { finished, cancel };
+  }),
+);
+equal(once.wake?.tick.value, 1);
+const closed = once.compute(5);
+if (
+  !closed.accepted ||
+  closed.releaseError?.errors[0]?.message !== "close failed" ||
+  once.read(stopped.finished).accepted ||
+  once.wake
+)
+  throw Error("lost release on timed withdrawal");
+const sameEdit = once.edit((d) => {
+  d.setAt(Symbol(), tick(7), d.install(cell(0)), 1, "test local");
+  return {};
+});
+value(sameEdit);
+const removed = value(once.install(cell(0)));
+equal(
+  once.edit((d) => {
+    d.withdrawAt(Symbol(), tick(6), removed, "later");
+    d.withdraw(removed);
+    return {};
+  }).accepted,
+  false,
+);
