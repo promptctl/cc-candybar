@@ -1,3 +1,9 @@
+## [1.369.0](https://github.com/promptctl/cc-candybar/compare/v1.368.0...v1.369.0) (2026-12-28)
+
+### Features
+
+* **motion:** resume a saved world with fresh bindings ([#1339](https://github.com/promptctl/cc-candybar/issues/1339)) ([f3b9953](https://github.com/promptctl/cc-candybar/commit/f3b99533fd2815e4fe87cbe0a8ab089b9815f778))
+
 ## [1.368.0](https://github.com/promptctl/cc-candybar/compare/v1.367.0...v1.368.0) (2026-12-28)
 
 ### Features
