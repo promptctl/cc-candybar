@@ -6,10 +6,10 @@ import {
   type Evolution,
   type InputAt,
 } from "@promptctl/candymotion";
+import { step } from "./drive.js";
 import { result } from "./result.js";
 
 type Pair = readonly [number, number];
-const step = { unit: "simulation ms", value: 10 } as const;
 function exchange(attempts: number[]): Evolution<number, Pair, Pair> {
   return {
     initial: 0,
@@ -34,7 +34,8 @@ for (const reverse of [false, true])
     const a = install(10),
       b = install(1);
     const label = () => result(w.install({ id: Symbol(), initial: "" }));
-    const now = label(),
+    const report = label(),
+      now = label(),
       before = label();
     const attempts: number[] = [];
     const rule = exchange(attempts);
@@ -50,6 +51,13 @@ for (const reverse of [false, true])
     result(
       w.edit((d) => {
         function readers() {
+          d.derive(
+            report,
+            (pair: string) => "pair " + pair,
+            [0],
+            [current(now)],
+            (s) => s,
+          );
           d.derive(now, show, [0, 1], [current(a), current(b)], pair);
           d.derive(before, show, [0, 1], [accepted(a), accepted(b)], pair);
         }
@@ -69,13 +77,21 @@ for (const reverse of [false, true])
       )
         throw Error("second writer");
     }
-    if (attempts.length) throw Error("premature integration");
+    result(w.calculate());
+    if (
+      attempts.length ||
+      result(w.read(now)) !== "" ||
+      result(w.read(report)) !== "" ||
+      result(w.read(before)) !== "10,1"
+    )
+      throw Error("premature integration");
     function expect(tick: number, history: string, old: string, next: string) {
       if (
         w.time.tick.value !== tick ||
         attempts.join() !== history ||
         result(w.read(before)) !== old ||
         result(w.read(now)) !== next ||
+        result(w.read(report)) !== "pair " + next ||
         [result(w.read(a)), result(w.read(b))].join() !== next
       )
         throw Error("partial exchange");

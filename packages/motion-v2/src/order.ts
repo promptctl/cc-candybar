@@ -87,7 +87,13 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   const active = new Map<Step, number>();
   const path: CycleEdge[] = [];
   const pending: Array<{ step: Step; next: number }> = [];
+  // A current reader inherits its producer's timing on that same edge,
+  // whether the producer was just visited or ordered by another reader.
+  function inherit(consumer: Step, producer: Step) {
+    if (plan.timed.has(producer)) plan.timed.add(consumer);
+  }
   function enter(step: Step) {
+    if ("evolve" in step.rule) plan.timed.add(step);
     active.set(step, path.length);
     pending.push({ step, next: 0 });
   }
@@ -101,18 +107,11 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
       const input = step.inputs[frame.next++];
       if (!input) {
         active.delete(step);
-        if (
-          "evolve" in step.rule ||
-          step.inputs.some(
-            (input) =>
-              input.when === "current" &&
-              writers.get(input.reading)?.some((w) => plan.timed.has(w.step)),
-          )
-        )
-          plan.timed.add(step);
         rank.set(step, done.size);
         done.set(step.owner, step);
         pending.pop();
+        const parent = pending.at(-1);
+        if (parent) inherit(parent.step, step);
         path.pop();
         continue;
       }
@@ -126,7 +125,10 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
           target: input.reading,
           role: input.role,
         } as const;
-      if (done.has(producer.owner)) continue;
+      if (done.has(producer.owner)) {
+        inherit(step, producer);
+        continue;
+      }
       path.push({
         owner: step.owner,
         role: input.role,
