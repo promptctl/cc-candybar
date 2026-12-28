@@ -212,8 +212,7 @@ async function measure(): Promise<string> {
     type: string,
     options?: object,
   ) {
-    return getContext.call(
-      this,
+    return getContext.bind(this)(
       type,
       type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options,
     );
