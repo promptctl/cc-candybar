@@ -13,30 +13,29 @@ import {
 import type { Operation } from "./description.js";
 import { prepare, release } from "./resources.js";
 
-interface Cell<T> {
-  readonly value: T;
-  readonly capture: Operation<T, T>;
-}
+import {
+  arrangement,
+  check,
+  type Requirement,
+  type Requirements,
+} from "./requirements.js";
 
-interface Use {
-  readonly role: string;
-  readonly target: Admission;
-  readonly accepts: Operation<never, boolean>;
-  readonly claim?: true;
+interface Cell<T> {
+  readonly read: () => T;
+  readonly capture: Operation<T, T>;
 }
 
 interface Member {
   readonly cell: unknown;
-  readonly uses: readonly Use[];
   readonly capacity?: 1;
   readonly releases: Array<() => void>;
 }
 
-// [LAW:single-enforcer] The map erases the value type, the admission carries
-// it. Only the corresponding reference can submit a replacement value.
-function observe<T>(member: Member): T {
-  const { value, capture } = member.cell as Cell<T>;
-  return capture(value);
+// [LAW:single-enforcer] The admission carries the type of the captured
+// value. The provider supplies the same independent read to every consumer.
+function cell<T>(input: T, capture: Operation<T, T>): Cell<T> {
+  const value = capture(input);
+  return { read: () => capture(value), capture };
 }
 
 function reject(
@@ -50,11 +49,13 @@ function reject(
 function proposal<W extends symbol>(
   instance: symbol,
   members: ReadonlyMap<Admission, Member>,
+  current: Requirements,
 ) {
   const added = new Map<Admission, Member>();
   const locals = new Map<Local, Admission>();
   const retired = new Set<Admission>();
   const changes = new Map<Admission, Member>();
+  const inputs: Requirement[] = [];
   const resources = new Map<Admission, Uses>();
   let failure: Rejection | undefined;
   let closed = false;
@@ -79,13 +80,12 @@ function proposal<W extends symbol>(
   function add<R extends Admission<W>, T>(
     ref: R,
     cell: Cell<T>,
-    uses: readonly Use[],
     options: Uses,
   ) {
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
     locals.set(key, ref);
-    added.set(ref, { cell, uses, capacity: options.capacity, releases: [] });
+    added.set(ref, { cell, capacity: options.capacity, releases: [] });
     resources.set(ref, options);
     return key;
   }
@@ -100,8 +100,7 @@ function proposal<W extends symbol>(
       description.capture?.bind(description) ?? ((value) => value);
     return add(
       new Reference<W, Id, T>(instance, id),
-      { value: capture(initial), capture },
-      [],
+      cell(initial, capture),
       options,
     );
   }
@@ -127,7 +126,7 @@ function proposal<W extends symbol>(
         const { capture } = member.cell as Cell<T>;
         changes.set(target, {
           ...member,
-          cell: { value: capture(value), capture },
+          cell: cell(value, capture),
         });
       }
     },
@@ -135,20 +134,30 @@ function proposal<W extends symbol>(
       link: Connection<Id, Roles>,
       options: Uses = {},
     ) {
-      const uses: Use[] = [];
+      const ref = new Admission<W, Id, Bindings<Roles>>(instance, link.id);
+      const endpoints: Array<[string, Admission]> = [];
       for (const [role, input] of Object.entries(link.endpoints)) {
         const target = resolve(input);
+        if (!target) continue;
         const rule = link.requirements[role];
-        if (target && rule) uses.push({ role, target, ...rule });
+        if (!rule) {
+          failure = reject(input, role, "missing requirement");
+          continue;
+        }
+        const accepts = rule.accepts.bind(rule);
+        inputs.push({
+          target,
+          role,
+          connection: ref,
+          claim: rule.claim,
+          accepts: (read) => accepts(read() as Parameters<typeof accepts>[0]),
+        });
+        endpoints.push([role, target]);
       }
-      const endpoints = Object.freeze(
-        Object.fromEntries(uses.map((use) => [use.role, use.target])),
-      );
-      const ref = new Admission<W, Id, Bindings<Roles>>(instance, link.id);
+      const bound = Object.freeze(Object.fromEntries(endpoints));
       return add(
         ref,
-        { value: endpoints, capture: (value) => value },
-        uses,
+        cell(bound, (value) => value),
         options,
       );
     },
@@ -164,45 +173,39 @@ function proposal<W extends symbol>(
     return ref;
   }
 
-  // [LAW:one-source-of-truth] Check the final arrangement, including
-  // surviving claims. A swap never passes through an overbooked slot.
-  function check() {
-    const claims = new Map<Admission, Admission>();
-    for (const [ref, member] of [...members, ...added]) {
-      if (retired.has(ref)) continue;
-      for (const { role, target, accepts, claim } of member.uses) {
-        const endpoint = lookup(target);
-        if (!endpoint) return reject(name(target), role, "missing endpoint");
-        if (
-          (added.has(ref) || changes.has(target)) &&
-          !accepts(observe<never>(endpoint))
-        )
-          return reject(name(target), role, "incompatible endpoint");
-        if (!claim) continue;
-        if (!endpoint.capacity)
-          return reject(name(target), role, "no declared capacity");
-        const previous = claims.get(target);
-        if (previous)
-          return {
-            ...reject(name(target), role, "competing claims"),
-            conflicts: [name(previous), name(ref)] as const,
-          };
-        claims.set(target, ref);
-      }
-    }
-    return undefined;
-  }
-
   function commit<R extends Record<string, Local<Admission<W>>>>(
     request: R,
-    publish: (result: Bindings<R>) => Outcome<Bindings<R>>,
+    publish: (
+      result: Bindings<R>,
+      requirements: Requirements,
+    ) => Outcome<Bindings<R>>,
   ): Outcome<Bindings<R>> {
     closed = true;
     const bindings = Object.fromEntries(
       Object.entries(request).map(([key, local]) => [key, resolve(local)]),
     );
-    const problem = failure ?? check();
-    if (problem) return problem;
+    if (failure) return failure;
+    const next = arrangement(current, inputs, retired);
+    const affected = new Set([
+      ...changes.keys(),
+      ...retired,
+      ...inputs.map((use) => use.target),
+    ]);
+    for (const target of affected) {
+      const group = next.get(target);
+      if (!group) continue;
+      const member = lookup(target);
+      const problem = check(
+        group,
+        member && {
+          capacity: member.capacity,
+          read: (member.cell as Cell<unknown>).read,
+        },
+        name,
+        (use) => changes.has(target) || added.has(use.connection),
+      );
+      if (problem) return problem;
+    }
     const provisional: Member[] = [];
     for (const [ref, member] of added) {
       provisional.push(member);
@@ -215,7 +218,7 @@ function proposal<W extends symbol>(
         return { accepted: false, target: name(ref), ...refused };
       }
     }
-    return publish(bindings as Bindings<R>);
+    return publish(bindings as Bindings<R>, next);
   }
 
   return { draft, commit, added, retired, changes };
@@ -224,6 +227,7 @@ function proposal<W extends symbol>(
 export function createWorld<W extends symbol>(_scope: W) {
   const instance = Symbol();
   const members = new Map<Admission, Member>();
+  let requirements: Requirements = new Map();
   let revision = 0;
   let disposed = false;
   let editing = false;
@@ -244,9 +248,10 @@ export function createWorld<W extends symbol>(_scope: W) {
       );
     editing = true;
     try {
-      const pending = proposal<W>(instance, members);
+      const pending = proposal<W>(instance, members, requirements);
       const request = author(pending.draft);
-      return pending.commit(request, (result) => {
+      return pending.commit(request, (result, next) => {
+        requirements = next;
         const old: Member[] = [];
         for (const ref of pending.retired) {
           const member = members.get(ref);
@@ -282,7 +287,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     read<Id extends symbol, T>(target: Admission<W, Id, T>): Outcome<T> {
       const member = members.get(target);
       return member
-        ? accepted(observe<T>(member))
+        ? accepted((member.cell as Cell<T>).read())
         : Admission.rejection(target, instance);
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
@@ -319,6 +324,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       disposed = true;
       const old = [...members.values()];
       members.clear();
+      requirements = new Map();
       revision++;
       for (const member of old) release(member.releases);
       return accepted(undefined);

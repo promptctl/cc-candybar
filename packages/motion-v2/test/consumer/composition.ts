@@ -20,7 +20,13 @@ const scope = Symbol("test");
 const world = createWorld(scope);
 const body = Symbol("body"),
   springId = Symbol("spring");
-const anchor = { accepts: (x: number) => x >= 0 };
+const inspected: number[] = [];
+const anchor = {
+  accepts(x: number) {
+    inspected.push(x);
+    return x >= 0;
+  },
+};
 const requirements = { left: anchor, right: anchor };
 type Body = Reference<typeof scope, typeof body, number>;
 const point = (initial: number) =>
@@ -105,6 +111,16 @@ if (
   traces.join() !== "+initial,+first,+second,-second,-first"
 )
   throw Error("rollback");
+const broken = provider("broken", () => {
+  throw Error("device lost");
+});
+refused(world.install(point(8), { providers: [first, broken] }), "device lost");
+if (
+  traces.slice(-4).join() !== "+first,+broken,-broken,-first" ||
+  world.revision !== before ||
+  length(old.spring) !== 4
+)
+  throw Error("exception cleanup");
 refuse = false;
 const next = value(replace(10));
 if (
@@ -114,7 +130,9 @@ if (
 )
   throw Error("atomic replacement");
 refused(world.read(old.spring), "retired reference");
+inspected.length = 0;
 value(world.set(next.right, 12));
+if (inspected.join() !== "12") throw Error("rechecked unrelated input");
 if (length(next.spring) !== 11) throw Error("stale connection");
 value(
   world.edit((d) => {

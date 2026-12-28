@@ -7,8 +7,15 @@ export function prepare(
   releases: Array<() => void>,
 ) {
   for (const provider of providers) {
-    const cause = provider.prepare((release) => releases.push(release));
-    if (cause !== undefined) return { requirement: provider.name, cause };
+    try {
+      const cause = provider.prepare((end) => releases.push(end));
+      if (cause !== undefined) return { requirement: provider.name, cause };
+    } catch (error) {
+      return {
+        requirement: provider.name,
+        cause: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
   return undefined;
 }
