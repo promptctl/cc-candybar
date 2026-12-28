@@ -1,11 +1,5 @@
 import { cellLen, graphemes } from "@promptctl/rich-js";
-import {
-  copyCanvas,
-  lettering,
-  type Ink,
-  type GlyphSlot,
-  type Lettering,
-} from "./ink.js";
+import { copyCanvas, type Ink, type GlyphSlot } from "./ink.js";
 import { MotionError, type Vec } from "./contract.js";
 import type { box } from "./measure.js";
 
@@ -96,15 +90,9 @@ export interface ColorRange {
   readonly decoration?: string;
 }
 
-// [LAW:types-are-the-program] A repaint can change every color without
-// replacing the finite lettering occurrence or the measured text node.
-export type ButtonPaint =
-  | Ink
-  | { readonly ranges: readonly ColorRange[]; readonly lettering?: Ink };
-
 export interface ButtonInk {
   readonly signature: string;
-  readonly lettering?: Lettering;
+  readonly letters?: { run: Ink; paper: HTMLCanvasElement; slots: GlyphSlot[] };
   readonly ink: HTMLCanvasElement;
 }
 
@@ -117,15 +105,12 @@ export function inscribeButton(
   originPx: Vec,
   sizePx: Vec,
   previous: ButtonInk | undefined,
-  paint?: ButtonPaint,
+  run?: Ink,
+  ranges?: readonly ColorRange[],
 ): ButtonInk {
   const { content, ...description } = text(node, style);
-  const { ranges, lettering: run } =
-    paint && "ranges" in paint
-      ? paint
-      : { ranges: undefined, lettering: paint };
   const signature = JSON.stringify([sizePx, description, ranges]);
-  if (previous?.signature === signature && previous.lettering?.run === run)
+  if (previous?.signature === signature && previous.letters?.run === run)
     return previous;
   const { label, font, background, foreground, focus } = description;
   const doc = node.ownerDocument;
@@ -308,6 +293,6 @@ export function inscribeButton(
   return {
     signature,
     ink,
-    lettering: run && paper && lettering(run, slots, paper),
+    letters: run && paper ? { run, slots, paper } : undefined,
   };
 }

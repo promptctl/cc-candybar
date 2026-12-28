@@ -1,3 +1,4 @@
+import type { Frame } from "@promptctl/motion";
 import { controls, device } from "../../src/window-app/controls.js";
 import { partKey } from "../../src/render/part.js";
 import type { PanelRow, PanelRun } from "../../src/render/picture.js";
@@ -38,10 +39,13 @@ async function exercise() {
   bar.style.cssText = "font-size:16px;line-height:22px";
   await document.fonts.load(getComputedStyle(bar).font, label);
   const clock = handClock();
+  let current: Frame<string>;
   const panel = controls(
     bar,
     gpu,
-    () => {},
+    (frame) => {
+      current = frame;
+    },
     (error) => {
       throw error;
     },
@@ -121,6 +125,85 @@ async function exercise() {
   if (pixel(Math.floor(seam) - 1, 4)[0]! < 240)
     throw Error("Dark seam between join glyphs");
 
+  // One fitted segment can wrap, change fonts and contain several links.
+  // Address clicks by the original runs even when Shimmer splits the first.
+  const git = { kind: "body", key: "git" } as const;
+  const branch: PanelRun = {
+    ...link("main"),
+    [partKey]: git,
+    action: "branch",
+    attrs: ["bold"],
+    bg: "#ff0000",
+  };
+  const gap: PanelRun = {
+    text: "  ",
+    [partKey]: git,
+    attrs: [],
+    clickable: false,
+  };
+  const sync: PanelRun = {
+    ...link("sync"),
+    [partKey]: git,
+    action: "sync",
+    attrs: ["italic"],
+    underline: "single",
+    bg: "#0000ff",
+  };
+  const wrapped: PanelRow = {
+    role: "bar",
+    runs: [
+      { ...branch, text: "log", action: "history" },
+      { ...gap, text: " ", [partKey]: { kind: "join", left: "git" } },
+    ],
+  };
+  const fitted: PanelRow[] = [
+    { role: "bar", runs: [branch, gap, sync] },
+    wrapped,
+  ];
+  const painted: PanelRow[] = [
+    {
+      role: "bar",
+      runs: [
+        { ...branch, text: "ma" },
+        { ...branch, text: "in", bg: "#0000ff" },
+        gap,
+        sync,
+      ],
+    },
+    wrapped,
+  ];
+  function inspectGit() {
+    return {
+      keys: current.pieces.map((piece) => piece.key),
+      targets: [
+        [30, 11],
+        [75, 11],
+        [8, 33],
+      ].map(([x, y]) => {
+        const hit = at(x!, y!);
+        return [hit?.action, hit?.at.row, hit?.at.run, hit?.clickable];
+      }),
+      disabled: !!at(48, 11)?.clickable,
+      outside: !!at(75, 33),
+      colors: [4, 30, 75].map(colorAt),
+    };
+  }
+  panel.show(fitted);
+  clock.turn(16);
+  const before = inspectGit();
+  const preview = { id: "shatter", seed: 5, barRows: [0, 1] };
+  panel.show(fitted, fitted, undefined, preview);
+  clock.turn(50);
+  const flying = !panel.idle();
+  for (let frame = 0; frame < 50; frame++) {
+    panel.sample(() =>
+      panel.show(frame % 2 ? painted : fitted, fitted, undefined, preview),
+    );
+    clock.turn(40);
+  }
+  const after = inspectGit();
+  const settled = panel.idle();
+
   const menu = row("menu", label, "shatter");
   const body = row("bar", "Candy Sample", "piece");
   const original = [menu, body];
@@ -162,6 +245,10 @@ async function exercise() {
   const idle = panel.idle() && at(50, 55)?.action === "piece";
   panel.dispose();
   return JSON.stringify({
+    before,
+    after,
+    flying,
+    settled,
     links,
     rtl,
     themeChanged,

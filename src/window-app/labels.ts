@@ -1,25 +1,30 @@
 import type { ColorRange } from "@promptctl/motion";
 import { cellLen, graphemes } from "@promptctl/rich-js";
-import { partOf } from "../render/part.js";
-import { isUnderlined, runColors, type PanelRun } from "../render/picture.js";
+import { paintOwner } from "../render/part.js";
+import {
+  panelPart,
+  isUnderlined,
+  runColors,
+  type PanelRun,
+} from "../render/picture.js";
 
 interface Label {
-  readonly identity: string;
+  readonly owner: string;
   readonly runs: [PanelRun, ...PanelRun[]];
   readonly index: number;
   readonly offset: number;
   text: string;
 }
 
-function identity(run: PanelRun, row: number) {
-  const part = partOf(run);
-  return JSON.stringify([
-    part?.kind === "body" ? part.key : part ? [part.left, part.right] : row,
-    run.action,
-    run.clickable,
-    run.attrs,
-    run.underline,
-  ]);
+// Buttons describe local DOM typography and input regions only.
+function sameLabel(a: PanelRun, b: PanelRun) {
+  return (
+    a.action === b.action &&
+    a.clickable === b.clickable &&
+    a.underline === b.underline &&
+    a.attrs.length === b.attrs.length &&
+    a.attrs.every((attr, i) => attr === b.attrs[i])
+  );
 }
 
 type Defaults = Pick<CSSStyleDeclaration, "color" | "backgroundColor">;
@@ -76,9 +81,15 @@ export function labels(
     offset = 0;
   for (const [x, run] of runs.entries()) {
     if (!run.text) continue;
-    const key = identity(run, row);
+    const part = panelPart(run);
+    const owner = part ? paintOwner(part) : "@row/" + row;
     let label = result.at(-1);
-    if (terminal || !label || label.identity !== key) {
+    if (
+      terminal ||
+      !label ||
+      label.owner !== owner ||
+      !sameLabel(label.runs[0], run)
+    ) {
       if (runs === original) {
         index = x;
         offset = 0;
@@ -91,7 +102,7 @@ export function labels(
         }
       }
       label = {
-        identity: key,
+        owner,
         runs: [run],
         index,
         offset,

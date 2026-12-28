@@ -72,7 +72,21 @@ function runPanel(probe: string) {
 describeChrome("The window page's engine", () => {
   test("Shatter settles during continuing paint changes and leaves live menus clickable", async () => {
     const result = JSON.parse(await runPanel("shatter-preview"));
+    const segment = {
+      keys: ["git"],
+      targets: [
+        ["branch", 0, 0, true],
+        ["sync", 0, 2, true],
+        ["history", 1, 0, true],
+      ],
+      disabled: false,
+      outside: false,
+    };
     expect(result).toEqual({
+      before: { ...segment, colors: ["red", "red", "blue"] },
+      after: { ...segment, colors: ["red", "blue", "blue"] },
+      flying: true,
+      settled: true,
       links: [0, 1],
       rtl: [
         [0, "red"],

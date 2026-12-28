@@ -17,10 +17,11 @@ import {
   lamp,
   signal,
   type Device,
+  type Frame,
   type DisplayClock,
   type Stop,
   type Ink,
-  type ButtonPaint,
+  type ColorRange,
 } from "@promptctl/motion";
 import { cellLen } from "@promptctl/rich-js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
@@ -66,7 +67,7 @@ export interface Effect {
 export function controls(
   bar: HTMLElement,
   gpu: Device,
-  accepted: () => void,
+  accepted: (frame: Frame<string>) => void,
   failed: (error: Error) => void,
   display: DisplayClock = bar.ownerDocument.defaultView!,
 ) {
@@ -93,18 +94,18 @@ export function controls(
   const world = motion(layout, gpu, () => {});
   const bottom = signal(0);
   world.use(debris({ bottom }));
-  const nodes = new Map<
-    string,
-    {
+  interface Segment {
+    owner: string;
+    row: number;
+    role: PanelRow["role"];
+    labels: Array<{
       button: HTMLButtonElement;
-      stop: Stop;
-      target: (u: number) => Control;
       runs: readonly PanelRun[];
-      lettering?: Ink;
-      role: PanelRow["role"];
-      row: number;
-    }
-  >();
+      target(u: number): Control;
+    }>;
+    lettering?: Ink;
+  }
+  const nodes = new Map<string, Segment & { stop: Stop }>();
   let selection = 0;
   let end: Stop | undefined;
   const exclusions = signal<ReadonlySet<string>>(new Set());
@@ -217,7 +218,7 @@ export function controls(
       failed(state.error);
     if (state.state === "current") {
       waiting = false;
-      accepted();
+      accepted(state.frame);
     }
   }
   const stop = world.presentation.subscribe(publish);
@@ -246,13 +247,15 @@ export function controls(
     // when there is no new renderer frame to supply another sample.
     const { color, backgroundColor } = win.getComputedStyle(bar);
     const defaults = { color, backgroundColor };
-    const paint = new Map<string, ButtonPaint>();
-    for (const [key, { button, runs, lettering }] of nodes) {
-      if (runs.length > 1 && !button.classList.contains("blank"))
-        paint.set(key, { ranges: ranges(runs, defaults), lettering });
-      else if (lettering) paint.set(key, lettering);
+    const paint = new Map<HTMLButtonElement, readonly ColorRange[]>();
+    const ink = new Map<string, Ink>();
+    for (const [key, segment] of nodes) {
+      if (segment.lettering) ink.set(key, segment.lettering);
+      for (const { button, runs } of segment.labels)
+        if (runs.length > 1 && !button.classList.contains("blank"))
+          paint.set(button, ranges(runs, defaults));
     }
-    layout.commit(String(selection), paint);
+    layout.commit(String(selection), ink, paint);
     if (waiting && world.presentation.get().state === "current") publish();
   }
   function transition(id: string) {
@@ -271,7 +274,7 @@ export function controls(
       terminalWidth?: number,
       effect?: Effect,
     ) {
-      const keep = new Set<string>();
+      const segments = new Map<string, Segment>();
       blinking.clear();
       const start = effect !== currentEffect;
       if (start) {
@@ -290,7 +293,6 @@ export function controls(
               : undefined;
       }
       const excluded = new Set<string>();
-      const occurrences = new Map<string, number>();
       const participates = (role: PanelRow["role"], row: number) =>
         !effect?.barRows ||
         (role ? role === "bar" : effect.barRows.includes(row));
@@ -331,71 +333,33 @@ export function controls(
           : "";
         const base = original[y]?.runs ?? [];
         const preview = participates(role, y);
-        labels(y, runs, base, !!terminalWidth).forEach((label, x) => {
-          const { index, text, identity } = label;
+        const line = labels(y, runs, base, !!terminalWidth);
+        line.forEach((label, x) => {
+          const { index, text } = label;
           const [run] = label.runs;
           const owner = base[index];
-          const scope = role + "/" + identity;
-          const occurrence = occurrences.get(scope) ?? 0;
-          occurrences.set(scope, occurrence + 1);
-          const key = scope + "/" + occurrence;
-          if (!preview) excluded.add(key);
-          const reading = owner && motionOf(owner);
-          const prior = reading && readings.get(reading.key);
-          const changed =
-            reading && prior?.signal && revealSignal(prior.signal, reading);
-          const response = changed && reading.signal?.on;
-          const effects =
-            response &&
-            response.from === prior?.signal?.value &&
-            response.to === reading?.signal?.value
-              ? response.effects
-              : undefined;
-          const flash =
-            !reduced.matches &&
-            !!(
-              (start && preview && effect?.id === "flash") ||
-              (changed &&
-                (!effects ||
-                  effects.includes("flash") ||
-                  effects.includes("reflection"))) ||
-              (reading?.signal && traces.has(reading.signal.name))
-            );
-          const light = reading?.light;
-          if (light?.kind === "flow" && !reduced.matches && !effect) {
-            moving.add(key);
-            flow(key, light.beat, reading?.clock);
-          } else if (flash || light) {
-            active.add(key);
-            illuminate(
-              key,
-              light?.kind === "fill" ? light.fraction : 0.5,
-              light?.kind === "fill"
-                ? 0.0003 * light.fraction
-                : light?.kind === "flow"
-                  ? 0.00025
-                  : 0,
-              flash,
-            );
+          const key = role === "menu" ? "@menu/" + label.owner : label.owner;
+          let segment = segments.get(key);
+          if (!segment) {
+            segment = {
+              owner: label.owner,
+              row: y,
+              role,
+              labels: [],
+              lettering: preview ? letters : undefined,
+            };
+            segments.set(key, segment);
+            if (!preview) excluded.add(key);
           }
-          if (
-            !reduced.matches &&
-            ((start && preview && effect?.id === "recoil") ||
-              effects?.includes("recoil"))
-          )
-            pushes.push(key);
-          const priorNode = nodes.get(key);
-          const button = priorNode?.button ?? doc.createElement("button");
-          const sibling = row.children.item(x);
-          if (sibling !== button) row.insertBefore(button, sibling);
+          let button = row.children.item(x) as HTMLButtonElement | null;
+          if (!button) {
+            button = doc.createElement("button");
+            row.append(button);
+          }
           const action = owner?.action;
-          nodes.set(key, {
+          segment.labels.push({
             button,
-            stop: priorNode?.stop ?? layout.bind(key, button),
-            row: y,
-            role,
             runs: label.runs,
-            lettering: preview ? letters : undefined,
             target: (u) => {
               const run = hitRun(button, u, label, base);
               return {
@@ -405,7 +369,6 @@ export function controls(
               };
             },
           });
-          keep.add(key);
           if (button.textContent !== text) button.textContent = text;
           if (button.disabled === !!owner?.clickable)
             button.disabled = !owner?.clickable;
@@ -432,14 +395,78 @@ export function controls(
             width: terminalWidth ? cellLen(text) * terminalWidth + "px" : "",
           });
         });
+        while (row.children.length > line.length) row.lastChild!.remove();
       });
-      for (const [key, item] of nodes)
-        if (!keep.has(key)) {
-          item.stop();
-          item.button.remove();
+      while (source.children.length > rows.length) source.lastChild!.remove();
+      // Release all changed bindings before a reflow can transfer a button
+      // to another placement. The physical key survives a new set of labels.
+      for (const [key, prior] of nodes) {
+        const current = segments.get(key);
+        if (
+          !current ||
+          current.labels.length !== prior.labels.length ||
+          prior.labels.some(
+            ({ button }, i) => button !== current.labels[i]!.button,
+          )
+        ) {
+          prior.stop();
           nodes.delete(key);
         }
-      while (source.children.length > rows.length) source.lastChild!.remove();
+      }
+      for (const [key, segment] of segments) {
+        const stop =
+          nodes.get(key)?.stop ??
+          layout.bind(
+            key,
+            segment.labels.map((l) => l.button),
+          );
+        nodes.set(key, { ...segment, stop });
+        const preview = participates(segment.role, segment.row);
+        const reading = next.get(segment.owner);
+        const prior = reading && readings.get(reading.key);
+        const changed =
+          reading && prior?.signal && revealSignal(prior.signal, reading);
+        const response = changed && reading.signal?.on;
+        const effects =
+          response &&
+          response.from === prior?.signal?.value &&
+          response.to === reading?.signal?.value
+            ? response.effects
+            : undefined;
+        const flash =
+          !reduced.matches &&
+          !!(
+            (start && preview && effect?.id === "flash") ||
+            (changed &&
+              (!effects ||
+                effects.includes("flash") ||
+                effects.includes("reflection"))) ||
+            (reading?.signal && traces.has(reading.signal.name))
+          );
+        const light = reading?.light;
+        if (light?.kind === "flow" && !reduced.matches && !effect) {
+          moving.add(key);
+          flow(key, light.beat, reading?.clock);
+        } else if (flash || light) {
+          active.add(key);
+          illuminate(
+            key,
+            light?.kind === "fill" ? light.fraction : 0.5,
+            light?.kind === "fill"
+              ? 0.0003 * light.fraction
+              : light?.kind === "flow"
+                ? 0.00025
+                : 0,
+            flash,
+          );
+        }
+        if (
+          !reduced.matches &&
+          ((start && preview && effect?.id === "recoil") ||
+            effects?.includes("recoil"))
+        )
+          pushes.push(key);
+      }
       for (const key of lights.keys())
         if (!active.has(key) && !lights.get(key)?.timer) removeLight(key);
       for (const key of flowing.keys()) if (!moving.has(key)) clearFlow(key);
@@ -482,9 +509,9 @@ export function controls(
     hit(x: number, y: number) {
       if (world.presentation.get().state !== "current") return;
       const hit = world.hit(x, y);
-      return hit?.interactive
-        ? nodes.get(hit.key)?.target(hit.uv[0])
-        : undefined;
+      if (!hit?.interactive) return;
+      const point = layout.locate(hit);
+      return point && nodes.get(hit.key)?.labels[point.index]?.target(point.u);
     },
     idle: () => {
       const p = world.presentation.get();

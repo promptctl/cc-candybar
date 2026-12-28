@@ -1,4 +1,4 @@
-import { inscribeButton, type ButtonInk, type ButtonPaint } from "./button.js";
+import { inscribeButton, type ColorRange } from "./button.js";
 import { displayClock } from "./scheduler.js";
 import {
   MotionError,
@@ -6,10 +6,12 @@ import {
   runAll,
   signal,
   type Clock,
+  type Vec,
   type Reading,
   type Stop,
 } from "./contract.js";
-import { rectangle } from "./geometry.js";
+import { composeButtons, type Patch } from "./button-sheet.js";
+import type { Ink } from "./ink.js";
 import {
   fitted,
   type Layout,
@@ -23,17 +25,31 @@ type ActionIdentity = "stable" | Reading<number>;
 
 export interface Elements<K> extends Layout<K> {
   /** Return this stop from a React 19 callback ref. */
-  bind(key: K, button: HTMLButtonElement, action?: ActionIdentity): Stop;
+  bind(
+    key: K,
+    button: HTMLButtonElement | readonly HTMLButtonElement[],
+    action?: ActionIdentity,
+  ): Stop;
+  /** Resolve the winning material point within the contributing button. */
+  locate(point: {
+    key: K;
+    uv: Vec;
+  }): { node: HTMLButtonElement; index: number; u: number } | undefined;
   /** Publish after all refs and the host layout have committed. */
-  commit(selection: string | null, ink?: ReadonlyMap<K, ButtonPaint>): void;
+  commit(
+    selection: string | null,
+    ink?: ReadonlyMap<K, Ink>,
+    colors?: Colors,
+  ): void;
 }
 
+type Colors = ReadonlyMap<HTMLButtonElement, readonly ColorRange[]>;
 interface Button {
   readonly source: symbol;
-  node: HTMLButtonElement;
+  nodes: readonly HTMLButtonElement[];
   action: Reading<number>;
   stop?: Stop;
-  drawing?: ButtonInk;
+  drawing?: ReturnType<typeof composeButtons>;
 }
 
 const stable: Reading<number> = {
@@ -46,46 +62,69 @@ function drawButton(
   view: Window,
   record: Button,
   isBound: () => boolean,
-  paint?: ButtonPaint,
+  ink?: Ink,
+  colors?: Colors,
 ): Placement | null {
-  const { node, action } = record;
-  const style = view.getComputedStyle(node);
-  const rect = node.getBoundingClientRect();
-  if (!rect.width || !rect.height || style.visibility !== "visible")
-    return null;
-  const { sizePx, originPx } = host.measure(rect);
-  const [w, h] = sizePx;
-  record.drawing = inscribeButton(
-    node,
-    style,
-    host,
-    originPx,
-    sizePx,
-    record.drawing,
-    paint,
-  );
-  const { ink, lettering } = record.drawing;
-  const generation = node.matches(":disabled") ? null : action.get();
+  const { nodes, action, drawing } = record;
+  const patches: Patch[] = [];
+  for (const [index, node] of nodes.entries()) {
+    const style = view.getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    if (!rect.width || !rect.height || style.visibility !== "visible") continue;
+    const { sizePx, originPx } = host.measure(rect);
+    const prior = drawing?.patches[patches.length];
+    const local = inscribeButton(
+      node,
+      style,
+      host,
+      originPx,
+      sizePx,
+      prior?.node === node ? prior.drawing : undefined,
+      ink,
+      colors?.get(node),
+    );
+    patches.push({ node, index, sizePx, originPx, drawing: local });
+  }
+  if (!patches.length) return null;
+  if (
+    !drawing ||
+    drawing.patches.length !== patches.length ||
+    patches.some((p, i) => {
+      const old = drawing.patches[i]!;
+      return (
+        p.drawing !== old.drawing ||
+        p.originPx[0] !== old.originPx[0] ||
+        p.originPx[1] !== old.originPx[1]
+      );
+    })
+  )
+    record.drawing = composeButtons(patches);
+  const { sheet, locate } = record.drawing!;
+  const generation = patches.some(({ node }) => !node.matches(":disabled"))
+    ? action.get()
+    : null;
   return {
-    originPx,
-    sizePx,
-    ink,
-    lettering,
-    triangles: rectangle(0, 0, w, h),
+    ...sheet,
     source: record.source,
     generation,
-    actionAt: () =>
-      generation === null || !isBound() || node.matches(":disabled")
-        ? null
-        : {
-            row: 0,
-            cell: 0,
-            activate() {
-              node.focus({ preventScroll: true });
-              // A focus handler can unmount the node or change the action.
-              if (isBound() && action.get() === generation) node.click();
-            },
-          },
+    actionAt({ uv }) {
+      const hit = locate(uv);
+      if (
+        !hit ||
+        generation === null ||
+        !isBound() ||
+        hit.node.matches(":disabled")
+      )
+        return null;
+      return {
+        row: 0,
+        cell: hit.index,
+        activate() {
+          hit.node.focus({ preventScroll: true });
+          if (isBound() && action.get() === generation) hit.node.click();
+        },
+      };
+    },
   };
 }
 
@@ -98,7 +137,8 @@ export function elements<K extends string>(
   const feed = signal<LayoutCommit<K>>({ state: "pending" });
   const buttons = new Map<K, Button>();
   let selection: string | null | undefined;
-  let ink: ReadonlyMap<K, ButtonPaint> | undefined;
+  let ink: ReadonlyMap<K, Ink> | undefined;
+  let colors: Colors | undefined;
   let revision = 0;
   let attempt = 0;
   let previous: ReturnType<typeof prepare> | undefined;
@@ -118,18 +158,19 @@ export function elements<K extends string>(
     // A keyed reorder keeps its callback refs. Paint in committed DOM
     // order even when none of those refs has changed.
     const ordered = [...buttons].sort(([, a], [, b]) =>
-      a.node.compareDocumentPosition(b.node) &
+      a.nodes[0]!.compareDocumentPosition(b.nodes[0]!) &
       view!.Node.DOCUMENT_POSITION_FOLLOWING
         ? -1
         : 1,
     );
     for (const [key, button] of ordered) {
-      if (!root.contains(button.node))
+      if (button.nodes.some((node) => !root.contains(node)))
         throw new MotionError("A bound button left its layout");
       const bound = () =>
-        buttons.get(key) === button && root.contains(button.node);
+        buttons.get(key) === button &&
+        button.nodes.every((node) => root.contains(node));
       const sheet = host
-        ? drawButton(host, view!, button, bound, ink?.get(key))
+        ? drawButton(host, view!, button, bound, ink?.get(key), colors)
         : null;
       placements.set(
         key,
@@ -220,14 +261,15 @@ export function elements<K extends string>(
   }
 
   function observe(button: Button, resize: ResizeObserver) {
-    resize.observe(button.node);
+    for (const node of button.nodes) resize.observe(node);
     button.stop = button.action.subscribe(refresh);
   }
 
   function unbind(key: K, button: Button) {
     if (buttons.get(key) !== button) return;
     buttons.delete(key);
-    if (mount.state === "mounted") mount.resize.unobserve(button.node);
+    if (mount.state === "mounted")
+      for (const node of button.nodes) mount.resize.unobserve(node);
     scheduleFit();
     button.stop?.();
   }
@@ -235,18 +277,29 @@ export function elements<K extends string>(
   return {
     root,
     clock: clock ?? displayClock(view),
-    bind(key, node, action = "stable") {
+    locate({ key, uv }) {
+      return buttons.get(key)?.drawing?.locate(uv);
+    },
+    bind(key, input, action = "stable") {
       ensureOpen();
+      const nodes: readonly HTMLButtonElement[] = Array.isArray(input)
+        ? [...input]
+        : [input];
+      const members = new Set(nodes);
       if (
         buttons.has(key) ||
-        [...buttons.values()].some((b) => b.node === node)
+        members.size !== nodes.length ||
+        [...buttons.values()].some((b) => b.nodes.some((n) => members.has(n)))
       )
         throw new MotionError(`Duplicate button binding for ${key}`);
-      if (node.tagName !== "BUTTON" || !root.contains(node))
+      if (
+        !nodes.length ||
+        nodes.some((node) => node.tagName !== "BUTTON" || !root.contains(node))
+      )
         throw new MotionError("Bind a button inside this layout");
       const button: Button = {
         source: Symbol(key),
-        node,
+        nodes,
         action: action === "stable" ? stable : action,
       };
       buttons.set(key, button);
@@ -259,8 +312,9 @@ export function elements<K extends string>(
       }
       return () => unbind(key, button);
     },
-    commit(next, runs) {
+    commit(next, runs, palette) {
       ensureOpen();
+      colors = palette;
       selection = next;
       ink = runs;
       refresh();

@@ -1,4 +1,4 @@
-import type { Part } from "./part.js";
+import { paintOwner, type Part } from "./part.js";
 import {
   solid,
   type Glyph,
@@ -180,13 +180,14 @@ export function changingSections<U extends Units>(
     replace === "all" ? () => false : retained(before, after, replace);
   function owner(part?: Part): Owner {
     if (!part) return null;
-    if (part.kind === "body") return part.key;
     if (
+      part.kind === "join" &&
       part.right !== undefined &&
-      (part.left === undefined || stays({ kind: "body", key: part.left }))
+      part.left !== undefined &&
+      stays({ kind: "body", key: part.left })
     )
       return part.right;
-    return part.left ?? part.right;
+    return paintOwner(part);
   }
   const moving: Partition<Owner> = (p) => (stays(p) ? [] : [owner(p)]);
   return {
