@@ -372,7 +372,7 @@ for (const elapsed of [true, false]) {
     receipts.some((r) => !r.outcome?.accepted) ||
     world.time.tick.value !== 0 ||
     world.time.backlog ||
-    world.time.remainder.value ||
+    world.time.remainder.decimal !== "0" ||
     result(world.read(extra)) !== 1 ||
     readings.length
   )

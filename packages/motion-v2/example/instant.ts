@@ -18,7 +18,10 @@ const [a, b, c] = result(
         })),
         d.onInterval(() => ({
           needs: [],
-          occurrences: [at(2, "B2"), at(2, "B2b")],
+          occurrences: [
+            Object.assign(() => undefined, at(2, "B2")),
+            at(2, "B2b"),
+          ],
         })),
         d.onInterval(() => ({
           needs: [],

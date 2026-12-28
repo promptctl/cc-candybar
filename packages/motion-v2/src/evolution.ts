@@ -94,7 +94,10 @@ function activity(
   const occurrences: TimedOccurrence[] = [];
   for (let i = 0; i < length; i++) {
     const event = read(values, i);
-    if (event !== null && typeof event === "object") {
+    if (
+      (event !== null && typeof event === "object") ||
+      typeof event === "function"
+    ) {
       const offset = read(event, "offset"),
         unit = read(offset, "unit"),
         value = read(offset, "value");
