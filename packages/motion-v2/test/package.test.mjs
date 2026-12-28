@@ -104,10 +104,10 @@ if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cros
 `,
   );
   files.push("consumer.ts");
-  const solver = "example/rapier.ts";
+  const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   run(
     cwd,
-    files.filter((file) => file !== solver),
+    files.filter((file) => !solvers.includes(file)),
     "ES2022",
   );
 
@@ -174,7 +174,7 @@ try { b.step(); } finally { b.free(); }
 assert.deepEqual(count(), [2, 2]);
 `,
   });
-  run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
+  run(cwd, solvers, "ES2022,ESNext.Disposable,WebWorker");
 });
 
 function run(cwd, files, lib) {
