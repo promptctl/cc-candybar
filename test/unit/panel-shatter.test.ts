@@ -1,7 +1,39 @@
 import { partKey } from "../../src/render/part";
 import { inPixels, pictureOf } from "../../src/render/picture";
-import { fitMaterial, segment } from "../../src/window-app/shatter-layout";
-import { glow, shatterMotion } from "../../src/window-app/shatter-motion";
+import {
+  fitMaterial,
+  segment,
+  type Layout,
+} from "../../src/window-app/shatter-layout";
+import {
+  exitStyles,
+  entryStyles,
+  menuStyle,
+} from "../../src/window-app/shatter-style";
+import {
+  glow,
+  shatterMotion,
+  type VisibleSegment,
+} from "../../src/window-app/shatter-motion";
+
+function physicalMotion(from: Layout, to: Layout, seed: number) {
+  const motion = shatterMotion(from, to, seed);
+  function physical(segment: VisibleSegment) {
+    if (segment.kind !== "physical") throw Error("Expected a physical segment");
+    return segment;
+  }
+  return {
+    dispose: motion.dispose,
+    sample(time: number) {
+      const frame = motion.sample(time);
+      return {
+        ...frame,
+        outgoing: frame.outgoing.map(physical),
+        incoming: frame.incoming.map(physical),
+      };
+    },
+  };
+}
 
 function label(x = 0, y = 30, group = String(x) + "/" + y) {
   return segment(
@@ -68,7 +100,7 @@ test("a wrapped control breaks together and its inscription waits for the last a
     label(180),
   ];
   const incoming = [label(180, 30, "both"), label(0, 0, "both"), label(300)];
-  const motion = shatterMotion(outgoing, incoming, 813);
+  const motion = physicalMotion(outgoing, incoming, 813);
   try {
     const early = motion.sample(0.35);
     expect(
@@ -103,7 +135,7 @@ test("a wrapped control breaks together and its inscription waits for the last a
 });
 
 test("a vacant socket can assemble while another segment is still loaded", () => {
-  const motion = shatterMotion(
+  const motion = physicalMotion(
     [label(), label(90), label(180)],
     [label(270)],
     813,
@@ -122,7 +154,7 @@ test("a vacant socket can assemble while another segment is still loaded", () =>
 });
 
 test("a pressed label launches and tumbles, lettering cycles throughout capture then resolves", () => {
-  const motion = shatterMotion([label()], [label()], 813);
+  const motion = physicalMotion([label()], [label()], 813);
   try {
     expect(motion.sample(0.09).outgoing[0]!.strain).toBeGreaterThan(0.5);
     const early = motion.sample(0.25);
@@ -180,7 +212,7 @@ test("a dense bar has deterministic poses at fractional ticks and a distinct thr
     label((i % 6) * 90, (Math.floor(i / 6) - 2) * 30),
   );
   function play(seed: number, times: number[]) {
-    const motion = shatterMotion(rows, rows, seed);
+    const motion = physicalMotion(rows, rows, seed);
     try {
       times.forEach(motion.sample);
       const shot = motion
@@ -196,4 +228,154 @@ test("a dense bar has deterministic poses at fractional ticks and a distinct thr
   const once = play(813, []);
   expect(play(813, [0.013, 0.21, 0.405, 0.55, 75.1 / 120])).toEqual(once);
   expect(play(814, [])).not.toEqual(once);
+});
+
+test("each menu round shows every departure and arrival, then mixes individual controls", () => {
+  function passes(seed: number) {
+    return Array.from({ length: 14 }, (_, i) => menuStyle(seed, i));
+  }
+  const turns = passes(813);
+  expect(turns).toEqual(passes(813));
+  expect(turns).not.toEqual(passes(814));
+  for (const first of [0, 7]) {
+    const round = turns.slice(first, first + 6);
+    expect(new Set(round.map((p) => p.exit))).toEqual(new Set(exitStyles));
+    expect(new Set(round.map((p) => p.entry))).toEqual(new Set(entryStyles));
+    expect(turns[first + 6]).toEqual({ exit: "random", entry: "random" });
+  }
+});
+
+test("every pair clears the label before replacing it and hands back a settled bar", () => {
+  for (const exit of exitStyles)
+    for (const entry of entryStyles) {
+      const row = [label()];
+      const motion = shatterMotion(row, row, 813, { exit, entry });
+      try {
+        const start = motion.sample(0);
+        const clear = start.clearance[0]!;
+        const before = motion.sample(clear - 0.001);
+        const next = before.incoming[0]!;
+        expect(before.idle).toBe(false);
+        expect(next.lettering).toBeUndefined();
+        if (next.kind === "surface") {
+          expect(next.effect).toBe(entry);
+          expect(next.progress).toBeLessThan(0);
+        } else {
+          expect(entry).toBe("assemble");
+          expect(next.pieces.every((p) => p.phase === "waiting")).toBe(true);
+        }
+        const depart = before.outgoing[0]!;
+        expect(depart.kind === "surface" ? depart.effect : "shatter").toBe(
+          exit,
+        );
+        const building = motion.sample(clear + 0.12);
+        expect(building.incoming[0]!.lettering).toBeDefined();
+        const final = motion.sample(5);
+        expect(final.idle).toBe(true);
+        expect(final.incoming[0]!.lettering).toBeUndefined();
+      } finally {
+        motion.dispose();
+      }
+    }
+});
+
+test("a burn clears its footprint before the plume dies, even when no pieces are cut", () => {
+  const { box, group, rows } = label();
+  const patch = {
+    box,
+    group,
+    rows,
+    get pieces(): never {
+      throw Error("Surface requested chips");
+    },
+  };
+  const motion = shatterMotion([patch], [patch], 813, {
+    exit: "burn",
+    entry: "teleport",
+    scramble: false,
+  });
+  try {
+    const crossing = motion.sample(0.55);
+    expect(crossing.clearance[0]).toBeCloseTo(0.46, 2);
+    const out = crossing.outgoing[0]!,
+      into = crossing.incoming[0]!;
+    if (out.kind !== "surface" || into.kind !== "surface")
+      throw Error("Expected surfaces");
+    expect(out.progress).toBeGreaterThan(out.clearAt);
+    expect(out.progress).toBeLessThan(1);
+    expect(into.progress).toBeGreaterThan(0);
+    expect(into.lettering).toBeUndefined();
+    expect(motion.sample(1.06).idle).toBe(false);
+    expect(motion.sample(1.2).idle).toBe(true);
+  } finally {
+    motion.dispose();
+  }
+});
+
+test.each(["outgoing", "incoming"] as const)(
+  "a fire reaches the shared chevron on the %s side",
+  (side) => {
+    const seam = Array.from({ length: 30 }, (_, i) => 80 + Math.min(i, 29 - i));
+    const left = segment(
+      "first",
+      { x: 0, y: 0, w: 96, h: 30 },
+      seam.map((right) => ({ left: 0, right })),
+      1,
+    );
+    const right = segment(
+      "second",
+      { x: 80, y: 0, w: 80, h: 30 },
+      seam.map((left) => ({ left, right: 160 })),
+      1,
+    );
+    const row = [left, right];
+    const motion = shatterMotion(
+      side === "outgoing" ? row : [],
+      side === "incoming" ? row : [],
+      813,
+      { exit: "burn", entry: "burn" },
+    );
+    try {
+      const states = motion.sample(0.4)[side];
+      const [a, b] = states.map((s) => {
+        if (s.kind !== "surface") throw Error("Expected fire");
+        return s;
+      });
+      const i = a!.progress < b!.progress ? 0 : 1;
+      const [x, y, other] = (i === 0 ? a! : b!).ignition;
+      const box = row[i]!.box;
+      expect(other).toBe(-1);
+      expect(box.x + x * box.w).toBeCloseTo(
+        seam[Math.floor(y * box.h)]! + (i === 0 ? -0.5 : 0.5),
+      );
+    } finally {
+      motion.dispose();
+    }
+  },
+);
+
+test("seeded mixed passes keep wrapped spans together and seek to the same picture", () => {
+  const row = Array.from({ length: 10 }, (_, i) =>
+    label(90 * Math.floor(i / 2), 30 * (i % 2), String(Math.floor(i / 2))),
+  );
+  function take(times: number[]) {
+    const motion = shatterMotion(row, row, 813, {
+      exit: "random",
+      entry: "random",
+    });
+    try {
+      times.forEach(motion.sample);
+      return motion.sample(0.7);
+    } finally {
+      motion.dispose();
+    }
+  }
+  const frame = take([]);
+  expect(take([0.07, 0.29, 0.32])).toEqual(frame);
+  for (const side of [frame.outgoing, frame.incoming]) {
+    const styles = side.map((s) => (s.kind === "surface" ? s.effect : s.kind));
+    expect(new Set(styles).size).toBeGreaterThan(1);
+    for (let i = 0; i < styles.length; i += 2)
+      expect(styles[i]).toBe(styles[i + 1]);
+  }
 });

@@ -1,4 +1,8 @@
 import { grid, surface } from "../../site/ui/shatter/art";
+import {
+  entryEffects,
+  type AssembleEffect,
+} from "../../site/ui/shatter/effects";
 import { scene as prototype } from "../../site/ui/shatter/scene";
 import { playback } from "../../site/ui/shatter/playback";
 import { frames } from "../../site/ui/shatter/frame";
@@ -6,6 +10,29 @@ import { stage } from "../../src/window-app/shatter-view";
 import { contour, panelSurface } from "../../src/window-app/shatter-art";
 import { shatterMotion } from "../../src/window-app/shatter-motion";
 import { land } from "./runner";
+
+type SurfaceEffect = Exclude<AssembleEffect, "assemble">;
+
+// [LAW:behavior-not-structure] Measure the signed change at each pixel.
+// Matching stationary labels cannot hide a missing flash, a reversed
+// scan or an unmoving scramble. A frozen renderer scores 1.
+function motionError(
+  previous: { a: Uint8ClampedArray; b: Uint8ClampedArray },
+  current: { a: Uint8ClampedArray; b: Uint8ClampedArray },
+) {
+  let change = 0,
+    error = 0;
+  for (let i = 0; i < current.a.length; i += 4) {
+    for (let c = i; c < i + 3; c++) {
+      const expected = current.a[c]! - previous.a[c]!;
+      const actual = current.b[c]! - previous.b[c]!;
+      change += Math.abs(expected);
+      error += Math.abs(actual - expected);
+    }
+  }
+  if (!change) throw Error("The prototype was still during the comparison");
+  return error / change;
+}
 
 // The original page is only an observer's reference. Drive the two
 // implementations with the same artwork and independently fitted physics.
@@ -22,6 +49,7 @@ async function compare() {
   document.body.append(reference, target);
   const original = prototype(reference),
     panel = stage(target);
+  const gl = target.getContext("webgl2")!;
   const read = document
     .createElement("canvas")
     .getContext("2d", { willReadFrequently: true })!;
@@ -31,14 +59,14 @@ async function compare() {
     read.drawImage(canvas, 0, 0);
     return read.getImageData(0, 0, canvas.width, canvas.height).data;
   }
-  const measurements = [];
-  for (const [seed, count, reverse] of [
-    [813, 0, false],
-    [813, 0, true],
-    [3942, 24, false],
-  ] as const) {
-    const source = surface(reverse, false, cell, meter, seed, count);
-    const next = surface(!reverse, false, cell, meter, seed, count);
+  function pass(
+    seed: number,
+    count: number,
+    reverse: boolean,
+    style?: SurfaceEffect,
+  ) {
+    const source = surface(reverse, !!style, cell, meter, seed, count);
+    const next = surface(!reverse, !!style, cell, meter, seed, count);
     const extent = Math.max(source.extent, next.extent);
     original.resize(extent);
     const scale = Math.min(width / (extent + 100), height / 330);
@@ -50,19 +78,16 @@ async function compare() {
       left: -width / scale / 2,
       top: 30 - height / scale / 2,
     });
-    const sample = frames(
-      playback({
-        source,
-        next,
-        gravity: 1600,
-        seed,
-        effects: {
-          exit: "shatter",
-          entry: "assemble",
-          scramble: { overlay: true },
-        },
-      }).seek,
-    );
+    const exit = style ?? "shatter",
+      entry = style ?? "assemble";
+    const demo = playback({
+      source,
+      next,
+      gravity: 1600,
+      seed,
+      effects: { exit, entry, scramble: { overlay: !style } },
+    });
+    const sample = frames(demo.seek);
     function fitted(art: typeof source) {
       const shift = -art.picture.lines[0]![0]!.box.x;
       const lines = art.picture.lines.map((line, i) =>
@@ -90,15 +115,20 @@ async function compare() {
     }
     const before = fitted(source),
       after = fitted(next);
-    const motion = shatterMotion(before.segments, after.segments, seed);
-    for (const time of [
-      0, 0.073, 0.219, 0.407, 0.735, 1.083, 1.579, 2.125, 2.871, 3.231, 4.533,
-      6.21, 10,
-    ]) {
+    const motion = shatterMotion(
+      before.segments,
+      after.segments,
+      seed,
+      style ? { exit, entry, scramble: false } : undefined,
+    );
+    function render(time: number) {
       const expected = sample(time),
         actual = motion.sample(time);
       original.paint(expected, meter);
       panel.paint(actual, before, after);
+      const status = gl.getError();
+      if (status !== gl.NO_ERROR)
+        throw Error(`WebGL error ${status} at ${time}s in ${exit} → ${entry}`);
       const a = pixels(reference),
         b = pixels(target);
       if (a.length !== b.length) throw Error("Mismatched viewport");
@@ -123,13 +153,55 @@ async function compare() {
       }
       const error = difference / (area * 3 * 255);
       const brightness = renderedLight / originalLight;
-      measurements.push({ time, seed, reverse, error, brightness, area });
-      if (expected.idle && actual.idle) break;
+      return {
+        a,
+        b,
+        metrics: { time, seed, reverse, error, brightness, area },
+        idle: expected.idle && actual.idle,
+      };
+    }
+    const measurements = [];
+    const changes = [];
+    if (style) {
+      for (const phase of ["exit", "entry"] as const) {
+        const start = phase === "exit" ? 0 : demo.assembly.first;
+        // Sample Scramble *between* two pickups, while only the
+        // lettering can move. Include the later exit dissolve below.
+        const [early, late] =
+          style === "scramble" ? [0.316, 0.421] : [0.173, 0.321];
+        const a = render(start + early),
+          b = render(start + late);
+        changes.push({ style, phase, error: motionError(a, b) });
+        measurements.push(a.metrics, b.metrics, render(start + 0.79).metrics);
+      }
+      const settled = render(5);
+      if (!settled.idle) throw Error(`${style} remained active at 5 seconds`);
+      measurements.push(settled.metrics);
+    } else {
+      for (const time of [
+        0, 0.073, 0.219, 0.407, 0.735, 1.083, 1.579, 2.125, 2.871, 3.231, 4.533,
+        6.21, 10,
+      ]) {
+        const snapshot = render(time);
+        measurements.push(snapshot.metrics);
+        if (snapshot.idle) break;
+      }
     }
     motion.dispose();
+    panel.clear();
+    return { measurements, changes };
   }
+  const physical = [
+    pass(813, 0, false),
+    pass(813, 0, true),
+    pass(3942, 24, false),
+  ].flatMap(({ measurements }) => measurements);
+  // Opposite directions keep the departing and arriving waves distinct.
+  const surfaces = (Object.keys(entryEffects) as AssembleEffect[])
+    .filter((style) => style !== "assemble")
+    .map((style) => pass(12, 0, false, style));
   original.dispose();
   panel.dispose();
-  return JSON.stringify(measurements);
+  return JSON.stringify({ physical, surfaces });
 }
 land(compare());

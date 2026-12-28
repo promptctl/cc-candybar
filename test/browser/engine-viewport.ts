@@ -716,7 +716,9 @@ async function measure(): Promise<string> {
       ];
       changed(SESSION);
     }
-    let broke = false;
+    // A pass can erase letters or sweep a band across the label
+    // without throwing any hot fragments. Require intermediate images.
+    const coverage = new Set<number>();
     let red = 0;
     await until("menu assembly", () => {
       const layer = shatter();
@@ -724,11 +726,12 @@ async function measure(): Promise<string> {
       if (open && bar.textContent?.includes("100%"))
         throw Error("Refitted hidden controls while the menu was assembling");
       const colors = paintArea(layer);
-      broke ||= colors.amber > 0;
+      coverage.add(colors.blue);
       red = Math.max(red, colors.red);
       return false;
     });
-    if (!broke) throw Error("Missing menu breakup");
+    if (coverage.size < 3)
+      throw Error("No visible motion on the blue status label");
     if (open) {
       await until(
         "the latest meter on reveal",

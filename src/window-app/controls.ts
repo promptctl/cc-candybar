@@ -23,6 +23,8 @@ import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import type { PanelRow } from "../render/picture.js";
 import { motionOf } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
+import { menuStyle, type ShatterStyle } from "./shatter-style.js";
+import { hashUtf16 } from "../utils/seed.js";
 import { shatterDisplay } from "./shatter.js";
 import type { PanelArtwork } from "./shatter-art.js";
 import { styleOf } from "./rows.js";
@@ -59,13 +61,23 @@ export interface Effect {
   rate?: number;
   barRows?: readonly number[];
   layout?: "startup" | "menu";
+  style?: ShatterStyle;
 }
 
 export function layoutShatter(
   layout: "startup" | "menu",
   seed: number,
+  style: ShatterStyle = { exit: "auto", entry: "auto" },
 ): Effect {
-  return { id: "shatter", layout, seed };
+  return { id: "shatter", layout, seed, style };
+}
+
+export function menuShatter(session: string, turn: number) {
+  return layoutShatter(
+    "menu",
+    hashUtf16(session + "/menu/" + (turn + 1)),
+    menuStyle(hashUtf16(session), turn),
+  );
 }
 
 export function controls(

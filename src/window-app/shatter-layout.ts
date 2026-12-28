@@ -57,6 +57,20 @@ export function segment(
   rows: readonly Span[],
   seed: number,
 ): Segment {
+  // A surface effect only needs the fitted contour. Materialize the cuts
+  // on the first physical pass and share them across unchanged fits.
+  let pieces: readonly Tile[] | undefined;
+  return {
+    group,
+    box,
+    rows,
+    get pieces() {
+      return (pieces ??= cut(group, box, rows, seed));
+    },
+  };
+}
+
+function cut(group: string, box: Region, rows: readonly Span[], seed: number) {
   const random = draws(seed);
   const stock = Symbol("ink"),
     result = Symbol("broken faces");
@@ -77,7 +91,7 @@ export function segment(
     (y) => rows[y - box.y]!,
     grain,
   );
-  const pieces = faces.map(({ face, area, anchor, bounds }) => {
+  return faces.map(({ face, area, anchor, bounds }) => {
     const ink = partition.sourceAt({ face, local: anchor });
     if (!ink || ink === "new surface")
       throw Error("No lettering coordinates on a fitted face");
@@ -91,7 +105,6 @@ export function segment(
       },
     };
   });
-  return { group, box, rows, pieces };
 }
 
 // A join can span several cells. Both neighbours use the same seam and
@@ -143,7 +156,12 @@ export function fitMaterial(
       // Share cuts only. Each side has its own labels and physical bodies.
       const current = prior?.find((s) => sameShape(s, group, box, spans));
       const piece = current ?? segment(group, box, spans, seed);
-      if (!piece.pieces.length) continue;
+      if (
+        !spans.some(
+          (s) => Math.min(box.x + box.w, s.right) > Math.max(box.x, s.left),
+        )
+      )
+        continue;
       segments.push(piece);
       labels.push({ key, glyphs: row, boxes: [box] });
     }

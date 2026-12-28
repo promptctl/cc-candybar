@@ -18,6 +18,16 @@ import {
   type Layout,
 } from "./shatter-layout.js";
 
+import { ignition } from "./shatter-ignition.js";
+import {
+  entryStyles,
+  exitStyles,
+  palette,
+  type ShatterStyle,
+  type SurfaceStyle,
+} from "./shatter-style.js";
+export type { EntryStyle, ExitStyle, ShatterStyle } from "./shatter-style.js";
+
 const frequency = 120;
 const center = ({ x, y, w, h }: Region) => ({ x: x + w / 2, y: y + h / 2 });
 
@@ -155,27 +165,146 @@ export interface Lettering {
   draw: number;
   resolved: number;
 }
-function lettering(elapsed: number, landed: number): Lettering | undefined {
-  if (landed >= 0.9) return;
-  const p = Math.max(0, landed) / 0.9;
-  const ease = 1 - (1 - p) ** 3;
+const seconds = (value: number) => Math.round(value * frequency) / frequency;
+const letterDuration = 0.9;
+function lettering(
+  elapsed: number,
+  landed: number,
+  phase: Phase,
+): Lettering | undefined {
+  if (elapsed < 0 || (phase === "entry" && landed >= letterDuration)) return;
+  const p = Math.min(1, Math.max(0, landed) / letterDuration);
+  const cubic = 1 - (1 - p) ** 3;
+  const resolved = 0.25 * p + 0.75 * cubic;
+  const integral = phase === "entry" ? cubic / 3 - p : -cubic / 3;
   return {
-    draw: Math.floor(60 * (elapsed + 0.81 * (ease / 3 - p))),
-    resolved: 0.25 * p + 0.75 * ease,
+    draw: Math.floor(60 * (elapsed + 0.9 * letterDuration * integral)),
+    resolved: phase === "entry" ? resolved : 1 - resolved,
   };
 }
+
+// Clearance releases the fitted footprint. The smoke can keep rising
+// while another label is already gathering in that same space.
+const duration = {
+  burn: { clear: 0.46, exit: 1.18, entry: 0.72 },
+  smoke: { clear: 0.44, exit: 0.68, entry: 0.68 },
+  teleport: { clear: 0.41, exit: 0.52, entry: 0.5 },
+  scan: { clear: 0.58, exit: 0.58, entry: 0.58 },
+  scramble: {
+    clear: letterDuration,
+    exit: letterDuration,
+    entry: letterDuration,
+  },
+} satisfies Record<
+  SurfaceStyle,
+  { clear: number; exit: number; entry: number }
+>;
+
+type Phase = "exit" | "entry";
 type Reading = MaterialFrame["fixtures"][number];
-export interface VisibleSegment extends Reading {
-  strain: number;
-  lettering?: Lettering;
+interface Surface {
+  kind: "surface";
+  effect: SurfaceStyle;
+  phase: Phase;
+  seed: number;
+  clearAt: number;
+  ignition: ReturnType<typeof ignition>;
 }
 
-export function shatterMotion(source: Layout, next: Layout, seed: number) {
-  const exit = beats(source, seed, "exit");
-  const loads = source.map((s, i) =>
-    depart(s, exit.get(s.group)!, sectionSeed(seed, 0, i)),
-  );
-  const clear = loads.map((load) => clearance(load, frequency));
+export type VisibleSegment = { scramble: boolean; lettering?: Lettering } & (
+  | ({ kind: "physical"; strain: number } & Reading)
+  | (Surface & { progress: number })
+);
+
+type Plan = {
+  group: string;
+  start: number;
+  clear: number;
+  scramble: boolean;
+} & (
+  | { kind: "physical"; index: number; travel: number }
+  | { kind: "surface"; surface: Surface; duration: number }
+);
+
+export function shatterMotion(
+  source: Layout,
+  next: Layout,
+  seed: number,
+  style: ShatterStyle = { exit: "shatter", entry: "assemble" },
+) {
+  const assemblies: Array<Loading | Supply> = [];
+  let lastSurface = 0;
+
+  function plan(layout: Layout, starts: Map<string, number>, phase: Phase) {
+    const leaving = phase === "exit";
+    const choose = leaving
+      ? palette(exitStyles, style.exit, seed, "exit")
+      : palette(entryStyles, style.entry, seed, "entry");
+    const overlay = leaving
+      ? (style.exitScramble ?? false)
+      : (style.scramble ?? true);
+    // Each wrapped control has one effect and one beat. Choose before
+    // ordering so a change of direction cannot shuffle a mixed palette.
+    const choices = new Map<string, ReturnType<typeof choose>>();
+    const segments = layout.map((segment, i) => {
+      const { group } = segment;
+      if (!choices.has(group)) choices.set(group, choose(choices.size));
+      return {
+        segment,
+        effect: choices.get(group)!,
+        start: starts.get(group)!,
+        seed: sectionSeed(seed, leaving ? 0 : 1, i),
+      };
+    });
+    const fires = segments.flatMap(({ effect, segment, start }) =>
+      effect === "burn" ? [{ contour: segment, start }] : [],
+    );
+    return segments.map(({ segment, effect, start, seed }): Plan => {
+      const group = segment.group;
+      const scramble = effect === "scramble" || overlay;
+      if (effect === "shatter" || effect === "assemble") {
+        const assembly =
+          effect === "shatter"
+            ? depart(segment, start, seed)
+            : feed(segment, start, seed);
+        const index = assemblies.push(assembly) - 1;
+        return {
+          group,
+          start,
+          scramble,
+          kind: "physical",
+          index,
+          travel: assembly.kind === "load" ? assembly.strength.displacement : 0,
+          clear:
+            assembly.kind === "load" ? clearance(assembly, frequency) : start,
+        };
+      }
+      const span = seconds(duration[effect][phase]);
+      const clear = seconds(duration[effect].clear);
+      const clearAt = leaving ? clear / span : effect === "burn" ? 0.8 : 0.65;
+      lastSurface = Math.max(lastSurface, start + span);
+      const fire = effect === "burn" ? { contour: segment, start } : undefined;
+      return {
+        group,
+        start,
+        scramble,
+        kind: "surface",
+        duration: span,
+        clear: start + clear,
+        surface: {
+          kind: "surface",
+          effect,
+          phase,
+          seed,
+          clearAt,
+          ignition: ignition(seed, fires, fire),
+        },
+      };
+    });
+  }
+
+  const departing = plan(source, beats(source, seed, "exit"), "exit");
+  const clear = departing.map((part) => part.clear);
   const openings = beats(next, seed, "enter");
   // Preserve the interval after a delayed beat. All spans need clearance
   // before the first span of a wrapped control can begin gathering.
@@ -188,57 +317,85 @@ export function shatterMotion(source: Layout, next: Layout, seed: number) {
         });
     openings.set(group, delay + beat);
   }
-  const supplies = next.map((s, i) =>
-    feed(s, openings.get(s.group)!, sectionSeed(seed, 1, i)),
-  );
-  const population = materialPlayback(
-    [...loads, ...supplies],
-    { frequency, medium: { radius: 13, rate: 1.6 } },
-    () =>
-      planeFlight({
-        gravity: 1600,
-        floor: ground,
-        drag: 0.34,
-        friction: 0.26,
-        restitution: 0.34,
-      }),
-  );
+  const arriving = plan(next, openings, "entry");
+  const population = assemblies.length
+    ? materialPlayback(
+        assemblies,
+        { frequency, medium: { radius: 13, rate: 1.6 } },
+        () =>
+          planeFlight({
+            gravity: 1600,
+            floor: ground,
+            drag: 0.34,
+            friction: 0.26,
+            restitution: 0.34,
+          }),
+      )
+    : undefined;
+
   function sample(time: number) {
-    const frame = population.sample(time);
-    const outgoing: VisibleSegment[] = frame.fixtures
-      .slice(0, source.length)
-      .map((f, i) => ({
-        ...f,
-        strain: Math.min(
-          1,
-          Math.max(0, f.displacement / loads[i]!.strength.displacement),
-        ),
-      }));
-    const built = frame.fixtures.slice(source.length);
-    const last = new Map<string, number>();
-    built.forEach(({ capturedAt }, i) => {
-      const key = next[i]!.group;
-      last.set(key, Math.max(capturedAt ?? Infinity, last.get(key) ?? 0));
-    });
-    const incoming: VisibleSegment[] = built.map((f, i) => {
-      const { group } = next[i]!,
-        elapsed = time - openings.get(group)!;
+    const frame: MaterialFrame = population?.sample(time) ?? {
+      time,
+      fixtures: [],
+      idle: true,
+    };
+    const landed = new Map<string, number>();
+    for (const part of arriving) {
+      if (part.kind !== "physical" || !part.scramble) continue;
+      const captured = frame.fixtures[part.index]!.capturedAt;
+      landed.set(
+        part.group,
+        Math.max(captured ?? Infinity, landed.get(part.group) ?? 0),
+      );
+    }
+    function read(part: Plan, phase: Phase): VisibleSegment {
+      const elapsed = time - part.start;
+      const { scramble } = part;
+      if (part.kind === "surface") {
+        const seat =
+          phase === "exit" || part.surface.effect === "scramble"
+            ? 0
+            : part.duration;
+        return {
+          ...part.surface,
+          progress: elapsed / part.duration,
+          scramble,
+          lettering:
+            scramble && (phase === "entry" || elapsed < part.duration)
+              ? lettering(elapsed, elapsed - seat, phase)
+              : undefined,
+        };
+      }
+      const fixture = frame.fixtures[part.index]!;
       return {
-        ...f,
-        strain: 0,
-        lettering:
-          elapsed < 0 ? undefined : lettering(elapsed, time - last.get(group)!),
+        ...fixture,
+        kind: "physical",
+        scramble,
+        strain: part.travel
+          ? Math.min(1, Math.max(0, fixture.displacement / part.travel))
+          : 0,
+        lettering: scramble
+          ? lettering(
+              elapsed,
+              phase === "exit" ? elapsed : time - landed.get(part.group)!,
+              phase,
+            )
+          : undefined,
       };
-    });
+    }
+    const incoming = arriving.map((p) => read(p, "entry"));
     return {
       time,
       clearance: clear,
-      outgoing,
+      outgoing: departing.map((p) => read(p, "exit")),
       incoming,
-      idle: frame.idle && incoming.every((s) => !s.lettering),
+      idle:
+        frame.idle &&
+        time >= lastSurface &&
+        incoming.every((s) => !s.lettering),
     };
   }
-  return { sample, dispose: population.dispose };
+  return { sample, dispose: () => population?.dispose() };
 }
 export type ShatterFrame = ReturnType<
   ReturnType<typeof shatterMotion>["sample"]

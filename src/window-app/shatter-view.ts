@@ -8,6 +8,12 @@ import {
   type VisibleSegment,
 } from "./shatter-motion.js";
 import type { Surface } from "./shatter-art.js";
+import {
+  setInstanceCount,
+  surfaceBatch,
+  surfaceLayer,
+  surfaceShader,
+} from "./shatter-surface.js";
 
 export interface Viewport {
   background: string;
@@ -84,21 +90,17 @@ const solidVertex =
     turn=abs(cosTilt);
   }
 `;
-const solidFragment =
+// [LAW:single-enforcer] Every moving patch and flying fragment samples
+// the same mask, fitted foreground and per-cell scramble selection.
+const face =
   lettering +
   `
   uniform sampler2D letters;
   uniform sampler2D choices;
   uniform sampler2D paint;
-  uniform sampler2D lightMap;
-  uniform vec2 resolution;
-  varying vec2 ink;
-  varying vec4 tint;
-  varying float turn;
-  varying float freeFace;
-  void main() {
+  vec4 readFace(vec2 ink) {
     vec4 material=texture2D(paint,ink);
-    if(material.a<.48)discard;
+    if(material.a<.48)return vec4(0.);
     vec2 p = cellAt(ink);
     ivec2 cell = colorAt(p);
     vec3 glyph = texelFetch(choices,ivec2(cell.x,cell.y/2),0).xyz;
@@ -108,6 +110,21 @@ const solidFragment =
       material.rgb=mix(texelFetch(palette,cell,0).rgb,
                        texelFetch(palette,cell+ivec2(0,1),0).rgb,alpha);
     }
+    return vec4(material.rgb,1.);
+  }
+`;
+const solidFragment =
+  face +
+  `
+  uniform sampler2D lightMap;
+  uniform vec2 resolution;
+  varying vec2 ink;
+  varying vec4 tint;
+  varying float turn;
+  varying float freeFace;
+  void main() {
+    vec4 material=readFace(ink);
+    if(material.a==0.)discard;
     vec3 incident=texture2D(lightMap,gl_FragCoord.xy/resolution).rgb;
     bool spark=freeFace>1.5;
     vec3 pigment=spark ? vec3(.004,.004,.008) : material.rgb*(.35+.65*turn);
@@ -196,7 +213,7 @@ export function stage(canvas: HTMLCanvasElement) {
   const globals = {
     view: { value: new T.Vector4() },
     resolution: { value: new T.Vector2() },
-    lightMap: { value: target.texture },
+    lightMap: { value: null as T.Texture | null },
     background: { value: new T.Color() },
     floorY: { value: ground },
   };
@@ -236,20 +253,28 @@ export function stage(canvas: HTMLCanvasElement) {
       depthTest: false,
       depthWrite: false,
     });
+    const effects = surfaceShader(uniforms, projection, face);
     return {
       uniforms,
       faces,
       lights,
+      effects,
       dispose() {
         faces.dispose();
         lights.dispose();
+        effects.dispose();
       },
     };
   }
   const outgoing = shaders(),
     incoming = shaders();
-  function sheet(surface: Surface, layer: ReturnType<typeof shaders>) {
-    const scramble = layer === incoming;
+  function sheet(
+    surface: Surface,
+    layer: ReturnType<typeof shaders>,
+    initial: readonly VisibleSegment[],
+  ) {
+    const scramble = initial.some((s) => s.scramble);
+    const patches = surfaceBatch(quad, layer.effects, initial);
     let atlas = surface.atlas(scramble);
     function texture(image: typeof atlas.pixels) {
       const map = new T.DataTexture(image.data, image.width, image.height);
@@ -278,7 +303,10 @@ export function stage(canvas: HTMLCanvasElement) {
     geom.setIndex(quad.index!.clone());
     for (const name of ["position", "uv"])
       geom.setAttribute(name, quad.getAttribute(name).clone());
-    const max = surface.segments.reduce((n, s) => n + s.pieces.length, 0);
+    const max = initial.reduce(
+      (n, s) => n + (s.kind === "physical" ? s.pieces.length : 1),
+      0,
+    );
     function data(name: string) {
       const a = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4);
       a.setUsage(T.DynamicDrawUsage);
@@ -293,8 +321,13 @@ export function stage(canvas: HTMLCanvasElement) {
     layer.uniforms.page.value.set(atlas.width, atlas.height);
     return {
       layout: surface.segments,
-      lights: mesh(geom, layer.lights),
+      lights: initial.some((s) => s.kind === "physical")
+        ? mesh(geom, layer.lights)
+        : undefined,
       faces: mesh(geom, layer.faces),
+      paintEffects() {
+        patches?.paint(gpu, camera);
+      },
       write(art: Surface, segments: VisibleSegment[], time: number) {
         if (art !== surface) {
           // An equal-layout update preserves the instance buffers and
@@ -319,27 +352,40 @@ export function stage(canvas: HTMLCanvasElement) {
         const top = view.y - reach,
           bottom = view.y + view.w + reach;
         let n = 0;
-        segments.forEach(({ pieces, strain, capturedAt }, index) => {
+        segments.forEach((state, index) => {
           const shape = surface.segments[index]!,
             box = shape.box;
           const { x, y } = atlas.slots[index]!;
+          function whole(displacement: number) {
+            tile.setXYZW(n, x, y, box.w, box.h);
+            pose.setXYZW(
+              n,
+              box.x + box.w * 0.5,
+              box.y + box.h * 0.5 + displacement,
+              0,
+              1,
+            );
+            velocity.setXYZW(n, 0, 0, 0, 0);
+            intensity.setXYZW(n++, 0, 0, 0, 0);
+          }
+          if (state.kind === "surface") {
+            switch (surfaceLayer(state)) {
+              case "solid":
+                return whole(0);
+              case "hidden":
+                return;
+              case "translucent":
+                return patches!.add(index, state, box, atlas.slots[index]!);
+            }
+          }
+          const { pieces, strain, capturedAt } = state;
           if (
             !strain &&
             (capturedAt !== undefined
               ? time - capturedAt > coolingTime
               : pieces.every((p) => p.phase === "attached" && !p.since))
           ) {
-            tile.setXYZW(n, x, y, box.w, box.h);
-            pose.setXYZW(
-              n,
-              box.x + box.w * 0.5,
-              box.y + box.h * 0.5 + segments[index]!.displacement,
-              0,
-              1,
-            );
-            velocity.setXYZW(n, 0, 0, 0, 0);
-            intensity.setXYZW(n++, 0, 0, 0, 0);
-            return;
+            return whole(state.displacement);
           }
           pieces.forEach((p, i) => {
             if (p.phase === "waiting" || p.phase === "removed") return;
@@ -393,7 +439,7 @@ export function stage(canvas: HTMLCanvasElement) {
             intensity.setXYZW(n++, color.r, color.g, color.b, hot);
           });
         });
-        geom.instanceCount = n;
+        setInstanceCount(geom, n);
         if (!n) return;
         for (const attribute of [tile, pose, velocity, intensity]) {
           attribute.clearUpdateRanges();
@@ -402,6 +448,7 @@ export function stage(canvas: HTMLCanvasElement) {
         }
       },
       dispose() {
+        patches?.dispose();
         paint.dispose();
         choices.dispose();
         palette.dispose();
@@ -481,23 +528,31 @@ export function stage(canvas: HTMLCanvasElement) {
           : view.y + view.w * (0.5 + (ground - rowHeight) / 330);
       if (old?.layout !== before?.segments) {
         old?.dispose();
-        old = before && sheet(before, outgoing);
+        old = before && sheet(before, outgoing, frame.outgoing);
       }
       if (live?.layout !== after.segments) {
         live?.dispose();
-        live = sheet(after, incoming);
+        live = sheet(after, incoming, frame.incoming);
       }
       if (before) old?.write(before, frame.outgoing, frame.time);
       live.write(after, frame.incoming, frame.time);
-      gpu.setRenderTarget(target);
-      gpu.clear();
-      if (old) gpu.render(old.lights, camera);
-      gpu.render(live.lights, camera);
-      gpu.setRenderTarget(null);
+      // Surface effects shade their own glow. Without physical fragments
+      // the sky and labels can sample Three's black fallback texture.
+      globals.lightMap.value =
+        old?.lights || live.lights ? target.texture : null;
+      if (globals.lightMap.value) {
+        gpu.setRenderTarget(target);
+        gpu.clear();
+        if (old?.lights) gpu.render(old.lights, camera);
+        if (live.lights) gpu.render(live.lights, camera);
+        gpu.setRenderTarget(null);
+      }
       gpu.clear();
       gpu.render(sky, camera);
       if (old) gpu.render(old.faces, camera);
       gpu.render(live.faces, camera);
+      old?.paintEffects();
+      live.paintEffects();
     },
   };
 }

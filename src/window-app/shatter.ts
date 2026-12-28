@@ -5,7 +5,7 @@ import {
   type PanelArtwork,
   type Surface,
 } from "./shatter-art.js";
-import { shatterMotion } from "./shatter-motion.js";
+import { shatterMotion, type ShatterStyle } from "./shatter-motion.js";
 import { stage } from "./shatter-view.js";
 
 type Fit = ReturnType<ReturnType<typeof measureArt>>;
@@ -28,6 +28,7 @@ export function shatterDisplay(bar: HTMLElement) {
       seed: number;
       barRows?: readonly number[];
       layout?: "startup" | "menu";
+      style?: ShatterStyle;
     },
     now: () => number,
     complete: () => void,
@@ -125,6 +126,7 @@ export function shatterDisplay(bar: HTMLElement) {
             before?.segments ?? [],
             next.surface.segments,
             effect.seed,
+            effect.style,
           );
         }
         display.resize(next.viewport);

@@ -5,7 +5,7 @@ import { describeChrome, runChrome } from "../../helpers/chrome-replay";
 import { testDir } from "../../helpers/test-end";
 
 describeChrome("Shatter fidelity", () => {
-  test("the v2 render preserves the reference lighting and occupied pixels on both handoffs and a dense fit", async () => {
+  test("the v2 render preserves the prototype's motion, lighting and footprint on every exit and entrance", async () => {
     const site = testDir("ccb-shatter-fidelity-");
     buildSync({
       entryPoints: ["test/browser/shatter-fidelity.ts"],
@@ -24,12 +24,13 @@ describeChrome("Shatter fidelity", () => {
         webgl: true,
       }),
     );
-    const frames: Array<{
+    type Frame = {
       error: number;
       time: number;
       area: number;
       brightness: number;
-    }> = report;
+    };
+    const frames: Frame[] = report.physical;
     expect(frames.length).toBeGreaterThanOrEqual(30);
     // The two solvers differ after impacts. Compare illuminated pixels
     // instead of scoring the empty sky, with tighter checks at rest.
@@ -41,6 +42,23 @@ describeChrome("Shatter fidelity", () => {
     expect(
       frames.reduce((sum, f) => sum + f.error, 0) / frames.length,
     ).toBeLessThan(0.075);
+    const surfaces: Array<{
+      measurements: Frame[];
+      changes: Array<{ style: string; phase: string; error: number }>;
+    }> = report.surfaces;
+    expect(surfaces).toHaveLength(5);
+    for (const { measurements, changes } of surfaces) {
+      expect(changes.map(({ phase }) => phase)).toEqual(["exit", "entry"]);
+      for (const { style, phase, error } of changes) {
+        if (!(error < 0.5))
+          throw Error(`${style} ${phase} motion error ${error}`);
+      }
+      for (const frame of measurements) {
+        expect(frame.area).toBeGreaterThan(100);
+        expect(frame.error).toBeLessThan(0.09);
+        expect(Math.abs(1 - frame.brightness)).toBeLessThan(0.12);
+      }
+    }
   }, 60_000);
 });
 
