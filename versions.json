@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c1a993307cae0da312b8646af770e1be6ced59ad",
-      "timestamp": "2026-12-28T10:44:21.718Z",
-      "commits": [
-        {
-          "sha": "c1a993307cae0da312b8646af770e1be6ced59ad",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T10:42:06Z",
-          "message": "chore(release): set `package.json` to 1.371.0\n\n## [1.371.0](https://github.com/promptctl/cc-candybar/compare/v1.370.0...v1.371.0) (2026-12-28)\n\n### Features\n\n* **motion:** trace lettering and anchors through a supplied material split ([#1343](https://github.com/promptctl/cc-candybar/issues/1343)) ([f34737f](https://github.com/promptctl/cc-candybar/commit/f34737f73bce750ccf88d5c8051ee88a781665f4))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1344",
       "ref": "refs/pull/1344/merge",
-      "sha": "dd514b04da675e7faa76b1f989e656aa4dcc9ee5",
-      "timestamp": "2026-12-28T10:42:25.815Z",
+      "sha": "f4301887803947b93644834546e57bd954c20007",
+      "timestamp": "2026-12-28T10:47:28.758Z",
       "commits": [
         {
-          "sha": "dd514b04da675e7faa76b1f989e656aa4dcc9ee5",
+          "sha": "f4301887803947b93644834546e57bd954c20007",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T10:40:08Z",
-          "message": "Merge 363d841d1a5fcaffc2d9c459c3c7c7458cbba432 into f34737f73bce750ccf88d5c8051ee88a781665f4\n"
+          "timestamp": "2026-12-28T10:45:00Z",
+          "message": "Merge c10fba4d1ab37b211a2ecbe2b207b75d4f6761cb into c1a993307cae0da312b8646af770e1be6ced59ad\n"
+        },
+        {
+          "sha": "c10fba4d1ab37b211a2ecbe2b207b75d4f6761cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:44:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/persistent-membership\n"
         },
         {
           "sha": "363d841d1a5fcaffc2d9c459c3c7c7458cbba432",
@@ -217,6 +209,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:07:17-07:00",
           "message": "test(motion): measure paired sheets from an independent width reading\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c1a993307cae0da312b8646af770e1be6ced59ad",
+      "timestamp": "2026-12-28T10:44:21.718Z",
+      "commits": [
+        {
+          "sha": "c1a993307cae0da312b8646af770e1be6ced59ad",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T10:42:06Z",
+          "message": "chore(release): set `package.json` to 1.371.0\n\n## [1.371.0](https://github.com/promptctl/cc-candybar/compare/v1.370.0...v1.371.0) (2026-12-28)\n\n### Features\n\n* **motion:** trace lettering and anchors through a supplied material split ([#1343](https://github.com/promptctl/cc-candybar/issues/1343)) ([f34737f](https://github.com/promptctl/cc-candybar/commit/f34737f73bce750ccf88d5c8051ee88a781665f4))\n"
         }
       ]
     },
