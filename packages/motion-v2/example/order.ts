@@ -168,3 +168,33 @@ function invalid(text: Reading<typeof scope, string>) {
   });
 }
 void invalid;
+
+// A nested installation during acquisition can occupy the same output.
+// Reusing an unconditionally cached ordering would overwrite the inner graph.
+const other = result(stage.install({ id: Symbol(), initial: 1 }));
+let released = 0;
+const nested = stage.edit((d) => {
+  d.derive(other, twice, [0], [accepted(first)], (v) => v);
+  d.install({ id: Symbol(), initial: { width: 4 } }, (value) => {
+    result(
+      stage.edit((inner) => {
+        inner.derive(other, add, [0], [accepted(first)], (v) => v);
+      }),
+    );
+    return { ...value };
+  });
+  d.admit(() => ({
+    read: () => 0,
+    prepare: () => ({ read: () => 0, publish() {} }),
+    retire() {
+      released++;
+    },
+  }));
+});
+if (
+  nested.accepted ||
+  nested.cause !== "competing writers" ||
+  released !== 1 ||
+  stage.withdraw(other).accepted
+)
+  throw Error("lost nested producer");

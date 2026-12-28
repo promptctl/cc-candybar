@@ -49,7 +49,7 @@ function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
       entries.push({ step, output });
       writers.set(output.reading, entries);
     }
-  const done = new Set<Step>();
+  const done = new Map<Lifetime<W>, Step>();
   const stack = new Map<Step, number>();
   const path: CycleEdge[] = [];
   type ErrorDetail =
@@ -64,7 +64,7 @@ function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
         readonly cycle: readonly CycleEdge[];
       };
   function visit(step: Step): ErrorDetail | undefined {
-    if (done.has(step)) return undefined;
+    if (done.has(step.owner)) return undefined;
     const start = stack.get(step);
     if (start !== undefined)
       return {
@@ -94,7 +94,7 @@ function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
       path.pop();
     }
     stack.delete(step);
-    done.add(step);
+    done.set(step.owner, step);
     return undefined;
   }
   for (const step of all.values()) {
@@ -122,10 +122,11 @@ export function dependencies<W extends symbol>() {
       for (const step of added) proposed.set(step.owner, step);
       const ordered = order(proposed);
       if (ordered.cause) return ordered;
+      const baseline = installed;
       return {
+        current: () => baseline === installed,
         publish() {
-          installed = new Map();
-          for (const step of ordered.steps) installed.set(step.owner, step);
+          installed = ordered.steps;
         },
       };
     },

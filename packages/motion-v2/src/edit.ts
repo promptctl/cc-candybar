@@ -114,7 +114,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       outputs.push(binding);
     }
   }
-  let publishGraph: (() => void) | undefined;
+  let topology: { current: () => boolean; publish: () => void } | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
@@ -131,9 +131,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         (ref) => !!members.value(ref) && !departing.has(ref),
       );
     if (invalid) return invalid;
+    // Only a nested topology change can invalidate the selected order.
+    if (topology?.current()) return undefined;
     const proposed = graph.change(added?.calculations ?? [], retiring);
     if (proposed && "cause" in proposed) return proposed;
-    publishGraph = proposed?.publish;
+    topology = proposed;
     return undefined;
   }
   const invalid = checkMembership();
@@ -159,7 +161,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     publish() {
       for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
-      publishGraph?.();
+      topology?.publish();
       for (const target of retiring) members.retire(target);
       return (returned && outputs) as unknown as Bindings<R>;
     },
