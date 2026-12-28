@@ -1,5 +1,11 @@
 export { accepted, current, type InputAt } from "./input.js";
-export { whole, portion, type Portion, type Output } from "./output.js";
+export {
+  whole,
+  portion,
+  type Portion,
+  type OutputBinding,
+  type Output,
+} from "./output.js";
 export type { Trace, TraceChanges, Cause } from "./trace.js";
 export type { AssignmentRecord } from "./writes.js";
 export type { Trigger } from "./work.js";

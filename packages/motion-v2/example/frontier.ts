@@ -206,3 +206,81 @@ if (
 )
   throw Error("retained callback in prior sample");
 result(callbacks.dispose());
+
+// The source may actually be named "output". Its name cannot determine
+// the order of the joint destinations or the ranges they cover.
+const split = (n: number) => [n, -n] as const;
+for (const reversed of [false, true]) {
+  const stage = createWorld(scope);
+  const rows = { id, initial: [0, 0, 0] };
+  const [x, y, power, solver] = result(
+    stage.edit((d) => {
+      const x = d.install(rows, { exact: copy }),
+        y = d.install(rows, { exact: copy });
+      const power = d.install({ id, initial: 2 });
+      const first = portion(reversed ? y : x, cell(1)),
+        second = portion(reversed ? x : y, cell(2));
+      return [
+        x,
+        y,
+        power,
+        d.solve(
+          [first, second],
+          split,
+          ["output"],
+          { output: accepted(power) },
+          (n) => n,
+        ),
+      ] as const;
+    }),
+  );
+  const saved = result(stage.checkpoint(exact));
+  result(stage.dispose());
+  function resume(wrong: boolean) {
+    return restore(saved, scope, version, (d, pair) => {
+      const b = pair(y, d.install(rows, { exact: copy })),
+        a = pair(x, d.install(rows, { exact: copy })),
+        input = pair(power, d.install({ id, initial: 0 }));
+      if (pair.endpoint(solver, "output") !== power)
+        throw Error("masked input");
+      const outputs = pair.outputs(solver);
+      function bind(i: number) {
+        const output = outputs[i];
+        if (
+          !output?.coverage ||
+          output.coverage.end !== output.coverage.start + 1
+        )
+          throw Error("missing column");
+        return portion(
+          (output.target === x) !== wrong ? a : b,
+          cell(output.coverage.start),
+        );
+      }
+      pair(
+        solver,
+        d.solve(
+          [bind(0), bind(1)],
+          split,
+          ["output"],
+          { output: accepted(input) },
+          (n) => n,
+        ),
+      );
+      return [a, b] as const;
+    });
+  }
+  const swapped = resume(true);
+  if (swapped.accepted || swapped.target !== solver)
+    throw Error("swapped output");
+  const {
+    world,
+    bindings: [a, b],
+  } = result(resume(false));
+  result(world.calculate());
+  if (
+    result(world.read(reversed ? b : a)).join() !== "0,2,0" ||
+    result(world.read(reversed ? a : b)).join() !== "0,0,-2"
+  )
+    throw Error("joint layout");
+  result(world.dispose());
+}

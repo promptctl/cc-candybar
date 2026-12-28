@@ -3,7 +3,8 @@ import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
 import type { Trigger } from "./work.js";
 import type { Outstanding, Recipients } from "./contribution.js";
-import type { Span } from "./coverage.js";
+import { destinations, type OutputBinding } from "./output.js";
+import { endpoint, type Endpoint } from "./requirements.js";
 
 import { savedData, Unsupported } from "./provision.js";
 
@@ -33,11 +34,13 @@ type Participant =
     };
 type Pending = Participant & {
   index: number;
-  inputs: ReadonlyArray<{
-    when: "current" | "accepted";
-    prior?: { value: unknown };
-  }>;
-  outputs: ReadonlyArray<Span | undefined>;
+  inputs: ReadonlyArray<
+    Endpoint<symbol> & {
+      when: "current" | "accepted";
+      prior?: { value: unknown };
+    }
+  >;
+  outputs: ReadonlyArray<OutputBinding<symbol>>;
   trigger?: Trigger<symbol>;
 };
 export interface Frontier {
@@ -97,20 +100,18 @@ export function captureFrontier<W extends symbol>(
       ...participant(step),
       trigger: execution.trigger(step),
       inputs: inputs.map((input) => {
+        const use = { ...endpoint(input), when: input.when };
         const read = execution.overridden.get(input.reading)?.get(input);
-        if (!read) return { when: input.when };
+        if (!read) return use;
         const value = savedData(input.reading, () => {
           const copy = members.value(input.reading)?.copy;
           if (!copy)
             throw new Unsupported(input.reading, "missing prior capture");
           return copy(read());
         });
-        return { when: input.when, prior: { value } };
+        return { ...use, prior: { value } };
       }),
-      outputs: outputs.map(
-        ({ coverage }) =>
-          coverage && { start: coverage.start, end: coverage.end },
-      ),
+      outputs: destinations(outputs),
     });
   }
   return { steps, overridden: new Set(execution.overridden.keys()) };
@@ -131,13 +132,25 @@ export function orderSteps<W extends symbol>(
       !saved ||
       !matches(saved, step, before) ||
       saved.inputs.length !== step.inputs.length ||
-      step.inputs.some((use, i) => use.when !== saved.inputs[i]?.when) ||
+      step.inputs.some((use, i) => {
+        const input = saved.inputs[i];
+        return (
+          !input ||
+          use.when !== input.when ||
+          use.role !== input.role ||
+          before(use.reading) !== input.endpoint
+        );
+      }) ||
       saved.outputs.length !== step.outputs.length ||
-      step.outputs.some(
-        ({ coverage }, i) =>
-          coverage?.start !== saved.outputs[i]?.start ||
-          coverage?.end !== saved.outputs[i]?.end,
-      )
+      step.outputs.some(({ reading, coverage }, i) => {
+        const output = saved.outputs[i];
+        return (
+          !output ||
+          before(reading) !== output.target ||
+          coverage?.start !== output.coverage?.start ||
+          coverage?.end !== output.coverage?.end
+        );
+      })
     )
       throw new Unsupported(key, "incompatible calculation");
     ordered[saved.index] = step;

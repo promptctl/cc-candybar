@@ -1,6 +1,6 @@
 import type { Identity } from "./access.js";
 import type { Recipients } from "./contribution.js";
-import type { Span } from "./coverage.js";
+import { destinations, type OutputBinding } from "./output.js";
 import { endpoint, type Endpoint, type Use } from "./requirements.js";
 import type { Trigger } from "./work.js";
 import type { Scheduled } from "./schedule.js";
@@ -33,10 +33,7 @@ export type Installed<W extends symbol> = {
   readonly inputs: ReadonlyArray<
     Endpoint<W> & { readonly when: "accepted" | "current" }
   >;
-  readonly outputs: ReadonlyArray<{
-    readonly target: Identity<W>;
-    readonly coverage?: Span;
-  }>;
+  readonly outputs: ReadonlyArray<OutputBinding<W>>;
 } & (
   | { readonly kind: "calculation" | "evolution" | "receiver" }
   | ({ readonly kind: "contribution" } & Recipients<W>)
@@ -70,10 +67,7 @@ export function describe<W extends symbol>(
       owner,
       interval: timed.has(step),
       inputs: inputs.map((input) => ({ ...endpoint(input), when: input.when })),
-      outputs: outputs.map(({ reading, coverage }) => ({
-        target: reading,
-        coverage: coverage && { start: coverage.start, end: coverage.end },
-      })),
+      outputs: destinations(outputs),
     };
     if ("send" in rule)
       work.push({
