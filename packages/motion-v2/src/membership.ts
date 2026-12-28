@@ -31,11 +31,22 @@ import {
   type Bindings,
   type Selection,
 } from "./edit.js";
-import type { Description, Capture } from "./values.js";
+import {
+  borrow,
+  type Batch,
+  type Scalar,
+  type Description,
+  type Capture,
+} from "./values.js";
 
 export interface Observations<W extends symbol, Stamp extends object> {
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
+  borrow<T, V extends Scalar, R>(
+    target: Reading<W, T>,
+    select: (value: T) => ArrayLike<V>,
+    use: (batch: Batch<V>) => R,
+  ): Outcome<R> & Stamp;
   evaluate<T>(query: Query<W, T>): Outcome<T> & Stamp;
 }
 
@@ -129,6 +140,13 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         );
       },
 
+      borrow(target, select, use) {
+        return observe(target, members.value(target), (stored) =>
+          exclusive("provider read in progress", () =>
+            borrow(select(stored.read()), use),
+          ),
+        );
+      },
       evaluate<T>(query: Query<W, T>) {
         return observe(query, members.query(query), (evaluate) =>
           evaluate(members.sample),

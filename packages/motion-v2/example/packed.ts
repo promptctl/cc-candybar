@@ -1,5 +1,7 @@
 import {
   createWorld,
+  createTimedWorld,
+  type Batch,
   type Attribute,
   type Location,
   type Outcome,
@@ -21,8 +23,13 @@ function population(capacity: number) {
     data[slot] = value;
     return slot;
   }
+  function row(index: number) {
+    const value = data[index];
+    if (value === undefined) throw Error("unallocated slot");
+    return value;
+  }
   function move(from: number, to: number) {
-    data[to] = data[from];
+    data[to] = row(from);
     const item = addressed.get(from);
     addressed.delete(from);
     if (item) {
@@ -34,7 +41,7 @@ function population(capacity: number) {
     const item = { slot: append(value) };
     addressed.set(item.slot, item);
     return {
-      read: () => data[item.slot],
+      read: () => row(item.slot),
       prepare: (next) => ({
         read: () => next,
         publish() {
@@ -69,14 +76,14 @@ function population(capacity: number) {
 const stage = Symbol("stage"),
   points = Symbol("population"),
   emitter = Symbol("source");
-const world = createWorld(stage);
+const world = createTimedWorld(stage, { unit: "simulation ms", value: 10 });
 const other = createWorld(stage);
 const source = result(world.install({ id: emitter, initial: 1 }));
 const storage = population(1028);
 const a = result(world.admit(() => storage.allocate(11)));
 storage.append(70);
 const b = result(world.admit(() => storage.allocate(3)));
-const captured = result(world.read(b));
+
 const setB = () => world.set(b, 5),
   stale = () => world.set(a, 99);
 const outsider = result(other.install({ id: points, initial: 3 }));
@@ -96,6 +103,41 @@ function windows(target: Reading<typeof stage, typeof domain>) {
   return (start: number, end: number) =>
     values.read({ ...result(world.read(target)), start, end });
 }
+world.time.advance(4);
+const initialRange = (selection: typeof domain) =>
+  values.read({ ...selection, start: 0, end: 3 });
+const at = world.revision;
+const retained = world.borrow(layout, initialRange, (batch) => {
+  if (world.withdraw(a).accepted || world.time.advance(1).accepted)
+    throw Error("read changed the population");
+  return batch.at(2);
+});
+const captured = result(retained);
+if (captured !== 3 || retained.tick.value !== 4 || retained.revision !== at)
+  throw Error("wrong sample");
+function expired(batch: Batch<number>) {
+  try {
+    batch.at(2);
+  } catch (error) {
+    if (error instanceof Error && error.message === "expired batch") return;
+    throw error;
+  }
+  throw Error("borrow escaped access");
+}
+expired(result(world.borrow(layout, initialRange, (batch) => batch)));
+const failure = Error("abort");
+const saved: Batch<number>[] = [];
+try {
+  world.borrow(layout, initialRange, (batch) => {
+    saved.push(batch);
+    throw failure;
+  });
+} catch (error) {
+  if (error !== failure) throw error;
+}
+for (const batch of saved) expired(batch);
+if (saved.length !== 1 || world.revision !== at || world.time.tick.value !== 4)
+  throw Error("borrow changed the world");
 const read = windows(layout);
 const buffer = read(0, 3);
 if (buffer[0] !== 11 || buffer[1] !== 70 || buffer[2] !== 3)
@@ -143,6 +185,19 @@ if (
 )
   throw Error("address followed a slot");
 for (let i = 0; i < 1024; i++) storage.append(i);
+for (const size of [512, 1024]) {
+  const sample = world.borrow(
+    layout,
+    (selection) => values.read({ ...selection, start: 3, end: size + 3 }),
+    (batch) => {
+      let sum = 0;
+      for (let i = 0; i < batch.length; i++) sum += batch.at(i) ?? NaN;
+      return sum;
+    },
+  );
+  if (result(sample) !== (size * (size - 1)) / 2 || sample.tick.value !== 4)
+    throw Error("bulk selection");
+}
 if (read(3, 1027)[1023] !== 1023 || storage.addressed !== 2)
   throw Error("bulk population required individual membership");
 const current = result(
@@ -164,7 +219,13 @@ if (
 )
   throw Error("replacement selection");
 const previous = world.read(layout);
-if (previous.accepted || previous.target !== layout)
+if (
+  world.borrow(layout, initialRange, () => {
+    throw Error("stale selection");
+  }).accepted ||
+  previous.accepted ||
+  previous.target !== layout
+)
   throw Error("reused representation");
 result(world.withdraw(c));
 result(world.withdraw(b));
@@ -250,3 +311,11 @@ if (
   throw Error("member changed during provider read");
 result(world.withdraw(firstRow));
 if (result(world.read(nextRow)) !== 3) throw Error("read stranded survivor");
+
+result(world.dispose());
+if (
+  result(retained) !== 3 ||
+  retained.tick.value !== 4 ||
+  retained.revision !== at
+)
+  throw Error("capture died with world");

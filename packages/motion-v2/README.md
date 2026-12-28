@@ -367,6 +367,13 @@ or publishes the value. Preparation leaves accepted data intact. Publication
 and retirement must complete synchronously without failure. The remaining
 rows are available in bulk without individual references.
 
+Use `world.borrow(layout, select, use)` to read a packed range of scalar
+values at one revision. The provider selects an array-like range from the
+current layout. The consumer can read its length and call `at(index)` until
+the synchronous callback returns or throws. Copy the values you need within
+that callback. A saved accessor expires and the world cannot edit or advance
+during this access period. The result carries the same stamp as a value read.
+
 A provider can make another edit while preparing a change. The world checks
 the target again before publishing it. During publication, a nested read or
 edit is refused with `publication in progress`. This keeps a provider from
