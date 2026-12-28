@@ -109,7 +109,29 @@ if (
 
 // A donor can take its last input in the very interval that collects it.
 for (const change of ["still", "active", "routed"]) {
-  const donor = scalar(8),
+  const log: string[] = [];
+  let stored = 8;
+  const donor = result(
+      w.admit<number>(() => ({
+        read: () => stored,
+        prepare(next) {
+          log.push("prepare " + next);
+          return {
+            read: () => next,
+            publish() {
+              log.push("publish " + next);
+              stored = next;
+            },
+            discard() {
+              log.push("discard " + next);
+            },
+          };
+        },
+        retire() {
+          log.push("retire " + stored);
+        },
+      })),
+    ),
     recipient = scalar(3);
   const [solver] = result(
     w.edit(
@@ -166,6 +188,7 @@ for (const change of ["still", "active", "routed"]) {
     result(w.read(recipient)) !== 3
   )
     throw Error("double write");
+  log.length = 0;
   refuse = false;
   const final = w.time.advance(1);
   const expected = change === "routed" ? 9 : 8;
@@ -177,6 +200,13 @@ for (const change of ["still", "active", "routed"]) {
     w.read(donor).accepted
   )
     throw Error("lost last interval");
+  if (
+    log.join() !==
+    (change === "still"
+      ? "retire 8"
+      : `prepare ${expected},discard ${expected},retire 8`)
+  )
+    throw Error("published a departing value " + log.join());
   const after = w.revision;
   result(w.time.advance(3));
   if (w.revision !== after) throw Error("retired solver still advancing");

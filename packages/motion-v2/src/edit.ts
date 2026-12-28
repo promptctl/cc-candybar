@@ -262,7 +262,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       return undefined;
     },
     publish() {
-      for (const [ref, value] of prepared) members.publish(ref, value);
+      // A retiring donor's current result was available to its collector.
+      // The accepted state has no intermediate version of that donor.
+      const departing: ReadonlySet<object> = retiring;
+      for (const [ref, value] of prepared) {
+        if (departing.has(ref)) value.discard?.();
+        else members.publish(ref, value);
+      }
       added?.publish(members, required);
       round?.publish();
       topology?.publish();
