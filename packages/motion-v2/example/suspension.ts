@@ -9,7 +9,7 @@ import type {
   Subject,
 } from "@promptctl/candymotion";
 
-const sheet = Symbol("sheet"),
+const sheet = Symbol("sheet body"),
   support = Symbol("support"),
   pivot = Symbol("pivot");
 const moving = Symbol("moving end");
@@ -26,31 +26,43 @@ const rail: Anchor<typeof support> = {
   id: support,
   anchor: { frame: { local: support }, x: 0, y: 0 },
 };
-const edge: Selection<typeof sheet, "point"> = {
-  representation: sheet,
+// [LAW:one-way-deps] Either outline can locate a hole on the same body.
+const outline = Symbol("outline"),
+  replacement = Symbol("replacement outline");
+type Edge = { readonly side: -1 | 1 };
+type Hole<R extends symbol> = Selection<R, "point"> & Edge;
+function hole<R extends symbol>(
+  representation: R,
+  side: Edge["side"],
+): Hole<R> {
+  return { representation, domain: "point", side };
+}
+function locate({ side }: Edge): Local<typeof sheet> {
+  return { frame: { local: sheet }, x: side * 2, y: 1 };
+}
+const holes: Attribute<Hole<typeof outline>, Local<typeof sheet>> = {
+  representation: outline,
   domain: "point",
+  read: locate,
 };
-const holes: Attribute<typeof edge & { side: -1 | 1 }, Local<typeof sheet>> = {
-  ...edge,
-  read: (point) => ({
-    frame: { local: point.representation },
-    x: point.side * 2,
-    y: 1,
-  }),
+const revised: Attribute<Hole<typeof replacement>, Local<typeof sheet>> = {
+  representation: replacement,
+  domain: "point",
+  read: locate,
 };
 const angle: State<Quantity<"rad">, { solver: "rigid" }> = {
   initial: { unit: "rad", value: 0 },
   evolution: { solver: "rigid" },
 };
-function suspend(side: -1 | 1) {
-  const panel: Subject<
-    typeof sheet,
-    { anchor: Local<typeof sheet>; angle: typeof angle; accepts: "N s" }
-  > = {
+function suspend(anchor: Local<typeof sheet>) {
+  const panel: Anchor<typeof sheet> & {
+    readonly angle: typeof angle;
+    readonly accepts: "N s";
+  } = {
     id: sheet,
     angle,
     accepts: "N s",
-    anchor: holes.read({ ...edge, side }),
+    anchor,
   };
   const hinge: Hinge = {
     id: pivot,
@@ -65,13 +77,18 @@ function suspend(side: -1 | 1) {
   return { hinge, impulse, panel };
 }
 
-function drive(target: Hinge & { actuation: "motor" }, speed: Speed) {
+type Motor = Subject<Hinge["id"], { actuation: "motor" }>;
+function drive(target: Motor, speed: Speed) {
   return { target: target.id, speed };
 }
-const left = suspend(-1),
-  right = suspend(1);
+const left = suspend(holes.read(hole(outline, -1)));
+const right = suspend(holes.read(hole(outline, 1)));
+const updated = suspend(revised.read(hole(replacement, 1)));
+// @ts-expect-error A replacement selection cannot address the old outline.
+const stale: Parameters<typeof holes.read>[0] = hole(replacement, 1);
 const speed: Speed = { unit: "rad/s", value: 2 };
-const command = drive({ ...left.hinge, actuation: "motor" }, speed);
+const command = drive({ id: left.hinge.id, actuation: "motor" }, speed);
+const remounted = drive({ ...updated.hinge, actuation: "motor" }, speed);
 const relocated = drive({ ...right.hinge, actuation: "motor" }, speed);
 const reverse = drive(
   { ...right.hinge, actuation: "motor" },
@@ -79,6 +96,9 @@ const reverse = drive(
 );
 if (
   command.target !== pivot ||
+  remounted.target !== command.target ||
+  updated.panel.anchor.frame.local !== sheet ||
+  updated.impulse.at.x !== right.impulse.at.x ||
   relocated.target !== command.target ||
   relocated.speed.value !== command.speed.value ||
   reverse.target !== pivot ||
@@ -133,11 +153,11 @@ const different: Relationship<typeof other, Mount> = {
 };
 const measured = { ...left.hinge, speed };
 // @ts-expect-error A speed reading doesn't actuate the passive hinge.
-const passive: Parameters<typeof drive>[0] = measured;
+const passive: Motor = measured;
 // @ts-expect-error An anonymous motor identifies no hinge.
-const disconnected: Parameters<typeof drive>[0] = motor;
+const disconnected: Motor = motor;
 // @ts-expect-error The motor belongs to a different connection.
-const swapped: Parameters<typeof drive>[0] = { ...different, ...motor };
+const swapped: Motor = { ...different, ...motor };
 // @ts-expect-error The sheet identity alone supplies no anchor.
 const missing: Mount = { support: rail, [moving]: { id: sheet } };
 // @ts-expect-error A support-local point cannot describe a load on the sheet.
