@@ -202,7 +202,10 @@ export function additions<W extends symbol>(
     targets: Layout<W, T>,
     roles: Declarations,
     provider: object,
-    build: (inputs: readonly Dependency<W>[], owner: Lifetime<W>) => Rule<W>,
+    build: (
+      inputs: ReadonlyArray<Dependency<W>>,
+      owner: Lifetime<W>,
+    ) => Rule<W>,
   ) {
     const owner = pending.reserveLink();
     return attach(owner.ref, roles, provider, timed, (inputs) => {

@@ -198,7 +198,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           typeof request !== "function" &&
           request.interval
         ) {
-          stopped = Object.freeze({
+          stopped = Object.freeze<Fault>({
             accepted: false,
             cause: "numerical fault",
             target: error.target,

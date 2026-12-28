@@ -192,3 +192,4 @@ function wrongUnit() {
   // @ts-expect-error The reservation requires a numeric measurement.
   stageSlots.connect([eligible], { place: words });
 }
+void wrongUnit;

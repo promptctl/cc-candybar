@@ -195,7 +195,7 @@ export function requirements<W extends symbol>() {
   // directly even if many independent readers share its location.
   interface Index {
     readonly readers: Set<Use<W>>;
-    occupant?: { use: Use<W>; group: readonly Use<W>[] };
+    occupant?: { use: Use<W>; group: ReadonlyArray<Use<W>> };
   }
   const incoming = new Map<object, Index>();
   // [LAW:one-source-of-truth] Subtract the exact departing owners without

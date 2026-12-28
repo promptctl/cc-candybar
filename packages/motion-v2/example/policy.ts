@@ -16,7 +16,7 @@ export function policy<W extends symbol>(
   lookup: (slot: Claimable<W>) => Outcome<Claim<W> | undefined>,
   a: Identity<W>,
   b: Identity<W>,
-  ...slots: Claimable<W>[]
+  ...slots: Array<Claimable<W>>
 ) {
   return () =>
     slots
