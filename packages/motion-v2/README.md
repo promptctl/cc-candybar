@@ -323,3 +323,47 @@ In `example/ring.ts`, `sourceAt` traces lettering back to the original sheet.
 The anchor uses `survivors` on the same partition. At the cut, the anchor needs
 an explicit choice between both front faces. The example moves the packed
 records and repeats both queries without a renderer or physics engine.
+
+## Edit a live value
+
+A description can be installed more than once. Each installation gets its own
+reference. Read and edit through that reference. Even worlds created with the
+same scope symbol have separate memberships.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const stage = createWorld(Symbol("stage"));
+const sheet = { id: Symbol("sheet"), initial: 3 };
+const installed = stage.install(sheet);
+if (!installed.accepted) throw Error(installed.cause);
+const width = installed.result;
+const edit = stage.set(width, 5);
+if (!edit.accepted) throw Error(edit.cause);
+const current = stage.read(width);
+if (!current.accepted || current.result !== 5) throw Error("width");
+```
+
+For structured data supply a capture function that preserves the value when
+it enters or leaves the world. An immutable value may pass through unchanged.
+The example in `example/membership.ts` copies a mutable width record.
+
+Use `stage.withdraw(reference)` to retire an admission. Use
+`stage.replace(reference, description)` to remove it and install a new one
+in one revision. Only the returned reference addresses that replacement.
+Even reinstalling the same description leaves old commands inactive.
+
+A provider can use `world.admit` to supply a fresh `Location` backed by its own
+storage. In `example/packed.ts` one member moves twice in a packed array.
+Its original reference follows it. The provider locates the row when it reads
+or publishes the value. Preparation leaves accepted data intact. Publication
+and retirement must complete synchronously without failure. The remaining
+rows are available in bulk without individual references.
+
+A provider can make another edit while preparing a change. The world checks
+the target again before publishing it. During publication, a nested read or
+edit is refused with `publication in progress`. This keeps a provider from
+changing which member owns the row under an active write.
+A provider reading live storage gets the same protection against moves
+until it returns. Capturing a previously selected value can still start an
+independent edit. That read reports the revision it selected.
