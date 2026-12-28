@@ -3,6 +3,7 @@
 
 packages:
   - packages/motion
+  - packages/motion-v2
 
 # Install every platform's native package so release tooling can stage them.
 supportedArchitectures:

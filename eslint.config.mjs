@@ -286,6 +286,7 @@ export const moduleOwnership = {
 const REFUSAL = {
   shared: "Only Candybar modules can load Candybar’s shared contract.",
   motion: "Physical motion belongs to the separately built browser package.",
+  candymotion: "CandyMotion is independently built and consumed through its public package.",
   "display-clock": "Use the display clock through the motion package or Candybar’s shared scheduler.",
   "window-app": "Only the browser entry loads the WebKit UI.",
   "claude-mod": "The Claude Code plugin's hooks module runs inside Claude Code; only the host reads the observation type it sends.",

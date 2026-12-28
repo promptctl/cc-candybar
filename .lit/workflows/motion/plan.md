@@ -1,13 +1,13 @@
 ---
 id: motion-plan
 name: Implement the reviewed plan
-labels: [motion-study]
+labels: [motion-build]
 states: [impl]
 ---
-## 3. Implement
+For each observable behavior in the reviewed plan for `<id>`, complete the three instructions in order. Resume at the first unfinished instruction using the evidence on the ticket. Both passes must succeed before the next behavior. Require `node scripts/check-motion.mjs review <id>` before entering review.
 
-Build B under `/laws:code` and `/laws:testing`. Keep automated checks off the user's screen. Try the intervention and its control in the working UI. Use the parent's normal workloads. Check what runs per input, step and draw and what stops at rest.
+- Implement exactly one behavior for `<id>` after `node scripts/check-motion.mjs build <id>` succeeds and identifies it. Follow the reviewed v2 specification, `/laws:code` and `/laws:testing`. Keep both motion packages independent. Verify the behavior, second use and control against the ticket and the running-result checks in `lit workflows show motion-review`. Fix failures, record the working result on `<id>` using the Motion build format in `design-docs/motion-v2/EVOLUTION.md` and stop there.
 
-A new pattern needs a working use the existing design cannot express coherently. If this use would have changed the design on day one, fix it at the owner and migrate affected callers in this ticket. Apply that test to review fixes too. Return to planning if a change needs a new exception.
+- Perform one full consistency pass for the current behavior on `<id>` only after `node scripts/check-motion.mjs pass <id>` succeeds. Follow `design-docs/motion-v2/EVOLUTION.md` and `/laws:code` across the entire CandyMotion codebase and all consumers. Reconcile the specification and implementation. Preserve behavior and package independence. Reduce both production code and what parts need to know about each other. Record this pass against its own starting point on `<id>` using the Motion pass format in EVOLUTION.md. Stop on any failure.
 
-Apply the behavior checks in `lit workflows show motion-review` to prototypes and tuning revisions too. Carry the review verdict and pass count forward.
+- Perform one full consistency pass for the current behavior on `<id>` only after `node scripts/check-motion.mjs pass <id>` succeeds. Follow `design-docs/motion-v2/EVOLUTION.md` and `/laws:code` across the entire CandyMotion codebase and all consumers. Reconcile the specification and implementation. Preserve behavior and package independence. Reduce both production code and what parts need to know about each other. Record this pass against its own starting point on `<id>` using the Motion pass format in EVOLUTION.md. Stop on any failure.

@@ -6,6 +6,14 @@
 
 **Our primary goal is simplification.** Something is simple when you can understand or change any one part correctly without knowing the rest. To apply it, take a part and ask what someone would need to know to change it safely that the part itself doesn't tell them, such as who calls it, what has to run first, or how something else works inside. Each answer is a hidden dependency: remove the need for it, make it an explicit and enforced part of the contract, or, if the two things always change together, make them one part. Apply this at every level, from a function to a whole system, because splitting something up only makes it simpler if the pieces no longer need to know about each other.
 
+## CandyMotion
+
+Start new motion work with the [approved v2 direction](design-docs/motion-v2/README.md) and [core design](design-docs/motion-v2/CORE.DESIGN.md). Specify the data and participation contracts, implement the fundamental systems and their components, then migrate capabilities. Apply `laws:code` throughout.
+
+Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow the [evidence checks](design-docs/motion-v2/EVOLUTION.md#lit-evidence) before advancing. Keep the previous implementation out of specification and foundation decisions. During migration it can answer a named question about observable behavior only.
+
+**No imports in either direction between `packages/motion` and `packages/motion-v2`.** Even a temporary type import or test helper would make one codebase depend on the other. Use the [new Lit epics](design-docs/motion-v2/README.md#order-of-work) for scope and order. The previous CandyMotion backlog is historical.
+
 ## GitHub
 
 **Use the GitHub CLI (`gh`) for all GitHub operations.** Use `gh api` for REST or GraphQL requests. Avoid the GitHub connector.

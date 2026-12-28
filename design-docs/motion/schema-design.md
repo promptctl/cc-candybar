@@ -1,5 +1,7 @@
 # Schema design for `@promptctl/motion`
 
+These experiments concern the existing package. Use their failure cases to challenge the [CandyMotion v2 design](../motion-v2/README.md). Define v2 contracts in its own namespace without importing these types.
+
 The experiments below used `2b7eb5198`. For the implemented API, see [changing a moving stop’s speed](../../packages/motion/README.md#change-a-moving-stops-speed) and [adjusting contact](../../packages/motion/README.md#push-through-a-row-of-jobs). Liquid and air remain proposals.
 
 ## Applying the design to a new behavior
