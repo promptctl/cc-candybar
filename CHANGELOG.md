@@ -1,3 +1,9 @@
+## [1.363.0](https://github.com/promptctl/cc-candybar/compare/v1.362.0...v1.363.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance a world on one exact simulation clock ([#1333](https://github.com/promptctl/cc-candybar/issues/1333)) ([52cf4b5](https://github.com/promptctl/cc-candybar/commit/52cf4b5128a2667d7d258962c7b9e1fc2c99ace4))
+
 ## [1.362.0](https://github.com/promptctl/cc-candybar/compare/v1.361.0...v1.362.0) (2026-12-28)
 
 ### Features
