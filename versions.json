@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1342",
-      "ref": "refs/pull/1342/merge",
-      "sha": "cb5d16143ba905a91c86cc2f8e82535ec3eab237",
-      "timestamp": "2026-12-28T10:19:37.877Z",
-      "commits": [
-        {
-          "sha": "cb5d16143ba905a91c86cc2f8e82535ec3eab237",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T10:16:19Z",
-          "message": "Merge 44ccc61546f86b8f1824263e068265d13291b0be into df6f900a92875af7a0dc4873ce4c15f3e69e8df0\n"
-        },
-        {
-          "sha": "44ccc61546f86b8f1824263e068265d13291b0be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:16:08-07:00",
-          "message": "fix(motion): keep each shipped consumer covered by its own check\n"
-        },
-        {
-          "sha": "c0602a2d21dee31210c5ba527d09d8a07ba0172a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:12:24-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/material-correspondence\n"
-        },
-        {
-          "sha": "2e4b686fc27096c703222a2745b4b9b56afdf103",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:10:56-07:00",
-          "message": "test(motion): exercise each packed example in its consumer environment\n"
-        },
-        {
-          "sha": "337723f340970f3d5ce015b0dc72554b44c775a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:09:18-07:00",
-          "message": "refactor(motion): let solver and standalone callers import the reading alone\n"
-        },
-        {
-          "sha": "e1e31b4872ecf9767b6ab5252ef2fd305004d599",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:08:06-07:00",
-          "message": "refactor(motion): select the reading once for each use of the scalar operation\n"
-        },
-        {
-          "sha": "10ab189973c950598c31eec97638b51a8a8cdff8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:07:17-07:00",
-          "message": "test(motion): measure paired sheets from an independent width reading\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "df6f900a92875af7a0dc4873ce4c15f3e69e8df0",
-      "timestamp": "2026-12-28T10:15:23.161Z",
+      "sha": "16d610611447359fbeb8de8d3f5ade5360976688",
+      "timestamp": "2026-12-28T10:27:38.798Z",
       "commits": [
         {
-          "sha": "df6f900a92875af7a0dc4873ce4c15f3e69e8df0",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T10:11:03Z",
-          "message": "chore(release): set `package.json` to 1.370.0\n\n## [1.370.0](https://github.com/promptctl/cc-candybar/compare/v1.369.1...v1.370.0) (2026-12-28)\n\n### Features\n\n* **motion:** describe a powered suspension independently of its loads ([#1341](https://github.com/promptctl/cc-candybar/issues/1341)) ([1b77619](https://github.com/promptctl/cc-candybar/commit/1b776190668256dd9cf2c9e88c9638a4be40c60e))\n"
+          "sha": "16d610611447359fbeb8de8d3f5ade5360976688",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:25:30-07:00",
+          "message": "test(motion): exercise independent scalar readings on changing subjects (#1342)\n\n* test(motion): measure paired sheets from an independent width reading\n\n* refactor(motion): select the reading once for each use of the scalar operation\n\n* refactor(motion): let solver and standalone callers import the reading alone\n\n* test(motion): exercise each packed example in its consumer environment\n\n* fix(motion): keep each shipped consumer covered by its own check"
         }
       ]
     },
