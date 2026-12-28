@@ -57,7 +57,7 @@ const feed: Supply = {
     },
   ],
 };
-const field = { frequency: 120, gravity: 240 };
+const field = { frequency: 120 };
 function plane(gravity: number) {
   return rapierFlight({
     gravity,
@@ -72,11 +72,8 @@ function plane(gravity: number) {
 function run(energy: number, gravity: number) {
   const world = createWorld(Symbol());
   const load = strike(energy);
-  const system = materialSystem(
-    world,
-    [load, feed],
-    { ...field, gravity },
-    () => plane(gravity),
+  const system = materialSystem(world, [load, feed], field, () =>
+    plane(gravity),
   );
   const initial = world.read(system.reading);
   if (!initial.accepted) throw Error("No initial population");
@@ -172,7 +169,7 @@ function observed(times: number[]) {
     createWorld(Symbol()),
     [strike(0.3), feed],
     field,
-    () => plane(field.gravity),
+    () => plane(240),
   );
   try {
     for (const t of times) system.sample(t);
@@ -194,7 +191,7 @@ const press = materialSystem(
   createWorld(Symbol()),
   [{ ...weak, stroke: { ...weak.stroke, travel: 2 } }],
   field,
-  () => plane(field.gravity),
+  () => plane(240),
 );
 try {
   const held = press.sample(0.5);
@@ -206,4 +203,26 @@ try {
     throw Error("A subcritical load broke the support or failed to rest");
 } finally {
   press.dispose();
+}
+
+const observer = createWorld(Symbol());
+const pop = materialSystem(observer, [feed], field, () => plane(240));
+const accepted = pop.sample(0.25);
+const pose = accepted.fixtures[0]!.pieces[0]!;
+if (Reflect.set(pose.velocity, "x", 999))
+  throw Error("A reading can steer its own flight");
+const state = observer.read(pop.reading);
+if (!state.accepted || state.result.time !== accepted.time)
+  throw Error("World missed the accepted step");
+pop.dispose();
+
+const unstarted = createWorld(Symbol());
+const absent = new Error("No solver");
+try {
+  materialSystem(unstarted, [feed], field, () => {
+    throw absent;
+  });
+  throw Error("Missing provider went unnoticed");
+} catch (e) {
+  if (e !== absent || unstarted.revision !== 0) throw e;
 }

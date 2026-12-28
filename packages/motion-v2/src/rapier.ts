@@ -33,6 +33,7 @@ export function rapierFlight({
       .setRestitution(restitution),
   );
   return {
+    gravity,
     launch({ mass, radius }, pose) {
       const rigid = world.createRigidBody(
         R.RigidBodyDesc.dynamic()

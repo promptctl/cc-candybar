@@ -22,7 +22,6 @@ import {
 
 export interface Transport {
   readonly frequency: number;
-  readonly gravity: number;
   readonly medium?: { readonly radius: number; readonly rate: number };
 }
 export type Phase = "waiting" | "attached" | "free" | "approaching" | "removed";
@@ -236,16 +235,23 @@ function receive(rack: Rack, previousY: number, time: number) {
 }
 
 function observe(racks: Rack[], time: number): MaterialFrame {
-  const fixtures = racks.map(({ y, vy, links, capturedAt }) => ({
-    displacement: y,
-    velocity: vy,
-    capturedAt,
-    pieces: links.map(({ mode, pose }) => ({
-      ...pose,
-      phase: mode.kind,
-      since: mode.kind === "waiting" ? 0 : mode.since,
-    })),
-  }));
+  const fixtures = racks.map(({ y, vy, links, capturedAt }) =>
+    Object.freeze({
+      displacement: y,
+      velocity: vy,
+      capturedAt,
+      pieces: Object.freeze(
+        links.map(({ mode, pose }) =>
+          Object.freeze({
+            ...pose,
+            velocity: Object.freeze({ ...pose.velocity }),
+            phase: mode.kind,
+            since: mode.kind === "waiting" ? 0 : mode.since,
+          }),
+        ),
+      ),
+    }),
+  );
   const idle = racks.every((r) =>
     r.load?.failure === Infinity
       ? time >= r.load.stroke.start + r.load.stroke.duration && !r.vy
@@ -255,7 +261,7 @@ function observe(racks: Rack[], time: number): MaterialFrame {
           ? r.links.every((l) => l.mode.kind === "removed")
           : r.capturedAt !== undefined),
   );
-  return { time, idle, fixtures };
+  return Object.freeze({ time, idle, fixtures: Object.freeze(fixtures) });
 }
 
 function take<T>(result: Outcome<T>) {
@@ -268,23 +274,27 @@ function take<T>(result: Outcome<T>) {
 export function materialSystem<W extends symbol>(
   world: ReturnType<typeof createWorld<W>>,
   assemblies: readonly Assembly[],
-  { frequency: hz, gravity, medium }: Transport,
+  { frequency: hz, medium }: Transport,
   acquire: () => Flight,
 ) {
   const racks = prepare(assemblies, hz);
   const flight = acquire();
-  const member = take(
-    world.install(
-      { id: Symbol("material"), initial: observe(racks, 0) },
-      (s) => s,
-    ),
+  const admission = world.install(
+    { id: Symbol("material"), initial: observe(racks, 0) },
+    (s) => s,
   );
+  if (!admission.accepted) {
+    flight.dispose();
+    throw Error(admission.cause);
+  }
+  const member = admission.result;
   const reading: Reading<W, MaterialFrame> = member;
   const dt = 1 / hz;
   let tick = 0;
   let lower = take(world.read(reading)),
     upper = lower;
   function step() {
+    if (!world.read(reading).accepted) throw Error("Inactive population");
     if (upper.idle) return upper;
     const previous = racks.map((r) => r.y);
     tick++;
@@ -298,7 +308,7 @@ export function materialSystem<W extends symbol>(
       for (const link of rack.links) {
         const { mode, pose, bond } = link;
         if (mode.kind === "free" || mode.kind === "approaching") {
-          engage(rack, link, gravity, dt);
+          engage(rack, link, flight.gravity, dt);
           if (medium)
             air.push({
               ...pose,
@@ -343,7 +353,7 @@ export function materialSystem<W extends symbol>(
 
 // Keep discrete changes on their accepted boundary. An observer between
 // ticks can interpolate poses without advancing or editing the provider.
-export function between(
+function between(
   a: MaterialFrame,
   b: MaterialFrame,
   time: number,

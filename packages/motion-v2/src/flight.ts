@@ -18,6 +18,7 @@ export interface FreeBody {
 }
 
 export interface Flight {
+  readonly gravity: number;
   launch(body: Inertia, from: Pose): FreeBody;
   step(seconds: number): void;
   dispose(): void;
