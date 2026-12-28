@@ -255,3 +255,37 @@ if (false) {
   // @ts-expect-error This stream carries a load.
   completed.of("broken");
 }
+
+const ordered = createWorld(scope);
+const count = value(ordered.install(reading(0)));
+const series: number[] = [];
+const request = (n: number) =>
+  ordered.respond((d) => {
+    d.set(count, n);
+    return {};
+  });
+const pending: Array<Promise<Outcome<unknown>>> = [];
+value(
+  ordered.observer.watch([count], (sample) => {
+    if (sample.kind === "value" && sample.value[0] === 1)
+      throw Error("observer offline");
+  }),
+);
+value(
+  ordered.observer.watch([count], (sample) => {
+    if (sample.kind === "retired") return;
+    const [n] = sample.value;
+    series.push(n);
+    if (n === 1) pending.push(request(2), request(3));
+    if (n === 2) pending.push(request(4));
+  }),
+);
+const start = ordered.set(count, 1);
+if (
+  !start.accepted ||
+  start.observationError?.errors.length !== 1 ||
+  series.join() !== "0,1,2,3,4" ||
+  (await request(5)).accepted
+)
+  throw Error("response order or lost callback failure");
+for (const result of await Promise.all(pending)) value(result);

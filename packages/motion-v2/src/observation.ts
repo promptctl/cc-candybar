@@ -1,6 +1,5 @@
 import { Events, type Emission, type Tick } from "./description.js";
-import type { Admission } from "./binding.js";
-import { type Rejection } from "./binding.js";
+import type { Admission, Rejection, Outcome } from "./binding.js";
 
 interface Publication {
   readonly revision: number;
@@ -98,6 +97,61 @@ function subscriptions<T>() {
 }
 
 export function observations() {
+  // [LAW:effects-at-boundaries] A response is a new edit. If its own
+  // observers respond, they join the tail of this dispatch in turn.
+  let pendingResponses: Array<() => void> | undefined;
+  let listening = false;
+  const errors: unknown[] = [];
+  function notify(callback: () => void) {
+    listening = true;
+    try {
+      callback();
+    } catch (error) {
+      errors.push(error);
+    } finally {
+      listening = false;
+    }
+  }
+  function dispatch(send: () => void) {
+    if (pendingResponses) return send();
+    const queue: Array<() => void> = [];
+    pendingResponses = queue;
+    try {
+      send();
+      for (const apply of queue) apply();
+    } finally {
+      pendingResponses = undefined;
+    }
+  }
+  function respond<T>(apply: () => Outcome<T>): Promise<Outcome<T>> {
+    const queue = pendingResponses;
+    if (!listening || !queue)
+      return Promise.resolve({
+        accepted: false,
+        target: "world",
+        requirement: "observation delivery",
+        cause: "no active observation",
+      });
+    return new Promise((resolve, reject) => {
+      queue.push(() => {
+        try {
+          resolve(apply());
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
+  }
+  function reported<T>(result: Outcome<T>): Outcome<T> {
+    if (!errors.length) return result;
+    return {
+      ...result,
+      observationError: new AggregateError(
+        errors.splice(0),
+        "observation failed",
+      ),
+    };
+  }
   const watches =
     subscriptions<
       (at: Publication, ends: Map<Admission, Retirement>) => void
@@ -108,8 +162,7 @@ export function observations() {
     events: Events<T>,
     producers: readonly Admission[],
   ): Cursor<T> | Rejection {
-    const ranks = new Map(producers.map((ref, index) => [ref, index]));
-    if (!ranks.size || ranks.size !== producers.length)
+    if (!producers.length || new Set(producers).size !== producers.length)
       return {
         accepted: false,
         target: "world",
@@ -122,13 +175,10 @@ export function observations() {
       for (const ref of live)
         for (const entry of batch.get(ref) ?? [])
           if (Events.matches(events, entry.value)) found.push(entry);
+      // The set visits producers in declared order, then each batch in
+      // local order. A stable time sort retains exactly those ties.
       found.sort((a, b) =>
-        a.offsetNs < b.offsetNs
-          ? -1
-          : a.offsetNs > b.offsetNs
-            ? 1
-            : ranks.get(a.producer)! - ranks.get(b.producer)! ||
-              a.sequence - b.sequence,
+        a.offsetNs < b.offsetNs ? -1 : a.offsetNs > b.offsetNs ? 1 : 0,
       );
       for (const event of found) pending.push(event);
       // All the final facts are available before the retirement.
@@ -157,7 +207,11 @@ export function observations() {
     };
   }
 
-  function watch(inputs: readonly Admission[], listener: Watch) {
+  function watch(
+    inputs: readonly Admission[],
+    listener: Watch,
+    initial: Publication,
+  ) {
     const { live, stop } = watches.add(inputs, (at, retiring) => {
       if (!live.size) return;
       for (const ref of inputs) {
@@ -170,6 +224,7 @@ export function observations() {
       }
       listener(at);
     });
+    dispatch(() => notify(() => listener(initial)));
     return stop;
   }
 
@@ -178,7 +233,6 @@ export function observations() {
     values: Iterable<Admission>,
     batch: Batch,
     causes: ReadonlyMap<Admission, string>,
-    notify: (callback: () => void) => void,
   ) {
     const retiring = new Map<Admission, Retirement>();
     for (const [subject, cause] of causes)
@@ -188,8 +242,10 @@ export function observations() {
       );
     for (const deliver of cursors.select(batch.keys(), causes.keys()))
       deliver(batch, retiring);
-    for (const listener of watches.select(values, causes.keys()))
-      notify(() => listener(at, retiring));
+    dispatch(() => {
+      for (const listener of watches.select(values, causes.keys()))
+        notify(() => listener(at, retiring));
+    });
   }
-  return { cursor, watch, publish };
+  return { cursor, watch, publish, respond, reported };
 }

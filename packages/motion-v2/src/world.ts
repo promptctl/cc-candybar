@@ -649,34 +649,6 @@ export function createWorld<W extends symbol>(
   let execution = empty();
   let revision = 0;
   const delivery = observations();
-  const responses: Array<() => void> = [];
-  const errors: unknown[] = [];
-  let delivering = false;
-  function notify(callback: () => void) {
-    delivering = true;
-    try {
-      callback();
-    } catch (error) {
-      errors.push(error);
-    } finally {
-      delivering = false;
-    }
-  }
-  function drain() {
-    for (const apply of responses) apply();
-    responses.length = 0;
-  }
-  function reported<T>(result: Outcome<T>): Outcome<T> {
-    if (!errors.length) return result;
-    return {
-      ...result,
-      observationError: new AggregateError(
-        errors.splice(0),
-        "observation failed",
-      ),
-    };
-  }
-
   let state: "available" | "disposed" | "edit in progress" | Fault =
     "available";
 
@@ -684,7 +656,7 @@ export function createWorld<W extends symbol>(
     result: T,
     releaseError?: AggregateError,
     accounting: readonly Accounting[] = [],
-  ): Outcome<T> {
+  ): Extract<Outcome<T>, { accepted: true }> {
     return {
       accepted: true,
       result,
@@ -715,7 +687,7 @@ export function createWorld<W extends symbol>(
     try {
       const result = operation();
       if (!result.accepted && result.fault) state = result.fault;
-      return reported(result);
+      return delivery.reported(result);
     } finally {
       if (state === "edit in progress") state = "available";
     }
@@ -752,18 +724,13 @@ export function createWorld<W extends symbol>(
       for (const [ref, { member }] of pending.added) members.set(ref, member);
       revision++;
       const at = { revision, tick: clock.tick };
-      delivery.publish(
-        at,
-        values,
-        pending.facts.publish(at),
-        pending.retired,
-        notify,
-      );
-      return accepted(
+      const outcome = accepted(
         result,
         release(old),
         pending.movements.publish(revision, clock.tick),
       );
+      delivery.publish(at, values, pending.facts.publish(at), pending.retired);
+      return outcome;
     });
   }
 
@@ -785,22 +752,21 @@ export function createWorld<W extends symbol>(
       }
       const result = transact((p) => p.compute(span.at(clock.tick.value + 1)));
       if (!result.accepted) return { ...result, accounting };
-      drain();
       for (const fact of result.accounting) accounting.push(fact);
     }
     return accepted(clock, undefined, accounting);
   }
 
+  function apply<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    author: Operation<Pending["draft"], R>,
+  ) {
+    return transact((p) => ({ request: author(p.draft) }));
+  }
+
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
   ) {
-    return exclusive(() => {
-      const result = transact((pending) => ({
-        request: author(pending.draft),
-      }));
-      drain();
-      return result;
-    });
+    return exclusive(() => apply(author));
   }
 
   function evaluate<Id extends symbol, I extends object, O>(
@@ -844,11 +810,9 @@ export function createWorld<W extends symbol>(
           },
         );
       };
-      const stop = delivery.watch(refs, sample);
-      const result = accepted(stop);
-      notify(() => sample({ revision, tick: clock.tick }));
-      drain();
-      return result;
+      const initial = accepted(undefined);
+      const stop = delivery.watch(refs, sample, { revision, tick: clock.tick });
+      return { ...initial, result: stop };
     });
   }
 
@@ -903,19 +867,9 @@ export function createWorld<W extends symbol>(
     respond<R extends Record<PropertyKey, Local<Admission<W>>>>(
       author: Operation<Pending["draft"], R>,
     ): Promise<Outcome<Bindings<R>>> {
-      if (!delivering || state !== "edit in progress")
-        return Promise.resolve(
-          reject("world", "observation delivery", "no active observation"),
-        );
-      return new Promise((resolve, reject) => {
-        responses.push(() => {
-          try {
-            resolve(transact((p) => ({ request: author(p.draft) })));
-          } catch (error) {
-            reject(error);
-          }
-        });
-      });
+      if (state === "disposed")
+        return Promise.resolve(reject("world", "available world", state));
+      return delivery.respond(() => apply(author));
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {
@@ -955,14 +909,8 @@ export function createWorld<W extends symbol>(
       requirements = new Map();
       execution = empty();
       revision++;
-      delivery.publish(
-        { revision, tick: clock.tick },
-        [],
-        new Map(),
-        retired,
-        notify,
-      );
-      return reported(accepted(undefined, release(old)));
+      delivery.publish({ revision, tick: clock.tick }, [], new Map(), retired);
+      return delivery.reported(accepted(undefined, release(old)));
     },
   };
 }
