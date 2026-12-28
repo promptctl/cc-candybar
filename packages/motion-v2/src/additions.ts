@@ -59,10 +59,10 @@ export function additions<W extends symbol>(
 ) {
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
-  type Connection = {
-    uses: readonly Use<W>[];
+  interface Connection {
+    uses: ReadonlyArray<Use<W>>;
     enroll: (release: () => undefined) => void;
-  };
+  }
   let failure:
     | Extract<ReturnType<typeof select<W, Declarations>>, { cause: string }>
     | undefined;
@@ -97,7 +97,7 @@ export function additions<W extends symbol>(
     ref: R,
     roles: D,
     provider: Endpoints<W, D, true>,
-    enroll: (release: () => undefined, uses: readonly Use<W>[]) => void,
+    enroll: (release: () => undefined, uses: ReadonlyArray<Use<W>>) => void,
   ) {
     const name = new Local<R>();
     names.set(name, ref);

@@ -35,7 +35,7 @@ export type Projection<D extends Declarations, P, I> = (
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
 export function application<W extends symbol, Args extends unknown[], I, O>(
-  uses: readonly Use<W>[],
+  uses: ReadonlyArray<Use<W>>,
   operation: Operation<I, O>,
   project: (...args: Args) => I,
 ): Evaluation<W, O> {
