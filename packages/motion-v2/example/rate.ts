@@ -118,3 +118,26 @@ if (
   Number(controls.tick.value) !== 8
 )
   throw Error("overwrote pause");
+
+const callable = drive();
+const timeSource = (value: number) => Object.assign(() => value, ms(value));
+const change = callable.world.time.setRate(0.5, timeSource(15));
+if (
+  !change.accepted ||
+  change.tick.value !== 1 ||
+  callable.world.time.remainder.decimal !== "5" ||
+  callable.state() !== "3,6,6"
+)
+  throw Error("elapsed data on a function");
+try {
+  callable.world.time.setRate(3, timeSource(NaN));
+  throw Error("missed invalid elapsed");
+} catch (error) {
+  if (!(error instanceof RangeError) || callable.world.time.rate !== 0.5)
+    throw error;
+}
+function wrongClock() {
+  // @ts-expect-error A world's time belongs to that world.
+  callable.world.time = mixed.world.time;
+}
+void wrongClock;

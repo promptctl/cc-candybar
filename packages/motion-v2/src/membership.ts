@@ -342,7 +342,7 @@ export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const time = clock(step, run);
   return Object.assign(
     world,
-    { time },
+    { time } as const,
     observations(() => ({ tick: time.tick }) as const),
   );
 }

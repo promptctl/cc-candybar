@@ -69,26 +69,25 @@ export function clock(step: Step, run: Run) {
       return Math.min(limit, owed);
     });
   }
-  function playback(next: number, change?: boolean | Elapsed): Advance {
+  function setRate(next: number, elapsed?: Elapsed): Advance {
     if (!Number.isFinite(next) || next <= 0)
       throw RangeError("expected a positive playback rate");
-    const outcome =
-      typeof change === "object" ? elapse(change) : spend(() => 0);
-    if (outcome.accepted) {
-      rate = next;
-      if (typeof change === "boolean") paused = change;
-    }
+    const outcome = elapsed === undefined ? spend(() => 0) : elapse(elapsed);
+    if (outcome.accepted) rate = next;
+    return outcome;
+  }
+  function playback(stop: boolean, next = rate) {
+    const outcome = setRate(next);
+    if (outcome.accepted) paused = stop;
     return outcome;
   }
   return {
-    pause: () => playback(rate, true),
-    resume: (next = rate) => playback(next, false),
+    pause: () => playback(true),
+    resume: (next?: number) => playback(false, next),
     get paused() {
       return paused;
     },
-    setRate(next: number, elapsed?: Elapsed) {
-      return playback(next, elapsed);
-    },
+    setRate,
     get rate() {
       return rate;
     },
