@@ -1,3 +1,9 @@
+## [1.381.0](https://github.com/promptctl/cc-candybar/compare/v1.380.0...v1.381.0) (2026-12-28)
+
+### Features
+
+* **motion:** inspect live dependencies and explain accepted work ([#1355](https://github.com/promptctl/cc-candybar/issues/1355)) ([d4d125f](https://github.com/promptctl/cc-candybar/commit/d4d125f2475dd5f485e4168aa76b44e2c510ba3d))
+
 ## [1.380.0](https://github.com/promptctl/cc-candybar/compare/v1.379.0...v1.380.0) (2026-12-28)
 
 ### Features
