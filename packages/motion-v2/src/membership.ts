@@ -4,7 +4,7 @@ import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
   registry,
-  Slot,
+  isSlot,
   type Claimable,
   type Lifetime,
   type Location,
@@ -112,7 +112,7 @@ function open<W extends symbol>(_scope: W) {
       claimAt(slot) {
         return observe(
           slot,
-          slot instanceof Slot ? members.value(slot) : undefined,
+          isSlot(slot) ? members.value(slot) : undefined,
           () => required.claimAt(slot),
         );
       },

@@ -3,10 +3,10 @@ import {
   createWorld,
   createTimedWorld,
   type Claim,
-  type Claimable,
   type Outcome,
   type Slot,
 } from "@promptctl/candymotion";
+import { piece, policy } from "./policy.js";
 import { result } from "./result.js";
 const stage = Symbol("stage"),
   id = Symbol("target"),
@@ -26,30 +26,20 @@ for (const reverse of [true, false]) {
         b,
         x,
         y,
-        d.connect(["piece", destination], { piece: a, [place]: x }),
+        d.connect(["eligibility", "piece", destination], {
+          eligibility: b,
+          piece: a,
+          [place]: x,
+        }),
         d.connect([claim(1), 0], [b, y]),
       ] as const;
     }),
   );
-  // The policy knows the candidate identities and slots. It did not
-  // install the connections and gets no access to their declarations.
-  function pairing(slot: Claimable<typeof stage>) {
-    const found = w.claimAt(slot);
-    if (!found.accepted || found.revision !== w.revision)
-      throw Error("claim snapshot");
-    return found.result;
-  }
-  function piece(choice: Claim<typeof stage> | undefined) {
-    return choice?.endpoints.find((e) => !e.exclusive)?.endpoint;
-  }
-  function choices() {
-    return [piece(pairing(x)), piece(pairing(y))]
-      .map((ref) =>
-        ref === a ? "A" : ref === b ? "B" : ref === undefined ? "-" : "?",
-      )
-      .join();
-  }
-  const original = pairing(x);
+  const choices = policy(w.claimAt, a, b, x, y);
+  const found = w.claimAt(x);
+  if (!found.accepted || found.revision !== w.revision)
+    throw Error("claim snapshot");
+  const original = found.result;
   if (
     choices() !== "A,B" ||
     original?.owner !== ax ||
@@ -112,6 +102,7 @@ for (const reverse of [true, false]) {
   if (choices() !== "B,-") throw Error("missing vacancy");
   occupied(w.connect([destination], { [place]: x }), x);
   const free = result(w.connect([destination], { [place]: y }));
+  if (choices() !== "B,?") throw Error("unrecognized claim treated as vacancy");
   result(w.withdraw(free));
   result(w.withdraw(observe));
   if (w.withdraw(x).accepted) throw Error("removed claimed slot");

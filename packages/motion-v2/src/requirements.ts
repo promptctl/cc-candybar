@@ -1,6 +1,6 @@
 import { attempt } from "./provision.js";
 import {
-  Slot,
+  isSlot,
   type Claimable,
   type Identity,
   type Lifetime,
@@ -262,7 +262,7 @@ export function requirements<W extends symbol>() {
       for (const { uses } of links)
         for (const { reading, role, exclusive } of uses) {
           if (!exclusive) continue;
-          if (!(reading instanceof Slot))
+          if (!isSlot(reading))
             return { cause: "not a slot", target: reading, role } as const;
           const previous = incoming.get(reading)?.occupant?.use;
           if (

@@ -56,6 +56,12 @@ export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
   declare readonly [capacity]: 1;
 }
 
+export function isSlot<W extends symbol>(
+  endpoint: Reading<W, unknown>,
+): endpoint is Claimable<W> {
+  return endpoint instanceof Slot;
+}
+
 // A local name cannot designate a live member, even after acceptance.
 declare const binding: unique symbol;
 export class Local<Ref> {
