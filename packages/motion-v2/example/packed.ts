@@ -38,10 +38,13 @@ function population(capacity: number) {
     addressed.set(item.slot, item);
     return {
       read: () => data[item.slot],
-      prepare: (next) => () => {
-        writes++;
-        data[item.slot] = next;
-      },
+      prepare: (next) => ({
+        read: () => next,
+        publish() {
+          writes++;
+          data[item.slot] = next;
+        },
+      }),
       retire() {
         addressed.delete(item.slot);
         if (--count !== item.slot) move(count, item.slot);
@@ -174,7 +177,7 @@ function synchronous(location: Location<number>) {
   const delayed: Location<number> = {
     ...location,
     // @ts-expect-error Publication must finish before the revision is visible.
-    prepare: () => async () => {},
+    prepare: (value) => ({ read: () => value, publish: async () => {} }),
   };
   // @ts-expect-error Retirement must finish before a slot can be reused.
   const pending: Location<number> = { ...location, retire: async () => {} };
@@ -189,10 +192,13 @@ const row = world.admit<number>(() => {
   return {
     read: slot.read,
     prepare(value) {
-      const publish = slot.prepare(value);
-      return () => {
-        nested = world.withdraw(active);
-        publish();
+      const prepared = slot.prepare(value);
+      return {
+        read: prepared.read,
+        publish() {
+          nested = world.withdraw(active);
+          prepared.publish();
+        },
       };
     },
     retire() {

@@ -1,4 +1,6 @@
-import { createWorld, type Outcome, type Reading } from "./membership.js";
+import type { createWorld } from "./membership.js";
+import type { Outcome } from "./membership.js";
+import type { Reading } from "./access.js";
 import {
   captures,
   exchangeMomentum,
@@ -33,12 +35,12 @@ export interface Observation extends Pose {
 export interface MaterialFrame {
   readonly time: number;
   readonly idle: boolean;
-  readonly fixtures: readonly {
+  readonly fixtures: ReadonlyArray<{
     readonly displacement: number;
     readonly velocity: number;
     readonly pieces: readonly Observation[];
     readonly capturedAt?: number;
-  }[];
+  }>;
 }
 
 type Connection =

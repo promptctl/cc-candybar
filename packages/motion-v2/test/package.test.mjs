@@ -73,6 +73,14 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
+  // A downstream library must be able to publish its world’s inferred type.
+  writeFileSync(
+    join(cwd, "consumer.ts"),
+    `import { createWorld } from "@promptctl/candymotion";
+export const world = createWorld(Symbol("stage"));
+`,
+  );
+  files.push("consumer.ts");
   const solvers = ["example/rapier.ts", "example/material.ts"];
   run(cwd, files.filter((file) => !solvers.includes(file)), "ES2022");
 
@@ -99,6 +107,7 @@ function run(cwd, files, lib) {
     "tsc",
     [
       "--strict",
+      "--declaration",
       "--module",
       "NodeNext",
       "--target",

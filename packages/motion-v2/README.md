@@ -367,3 +367,25 @@ changing which member owns the row under an active write.
 A provider reading live storage gets the same protection against moves
 until it returns. Capturing a previously selected value can still start an
 independent edit. That read reports the revision it selected.
+
+## Connect live endpoints
+
+`world.connect(["stand", anchor], provider)` selects the named stand and the
+symbol-keyed anchor once. The returned lifetime keeps both endpoints available.
+Withdraw that connection to release its uses. Another connection to the same
+endpoint can still require it. The refusal reports the actual role key.
+
+In `example/connections.ts` the same provider contract works with inherited
+getters, different private caches and unrelated data that would throw if read.
+
+A role can require a particular value. For example, use
+`world.connect([{ role: "length", accepts: positive }], { length })` with
+a plain function `positive(n: number)` returning `n > 0`. Each rule applies
+at connection time and to later writes until that connection ends.
+A method runs on its declaring requirement, so it can read its own settings.
+For a function requiring no receiver, supply `positive.bind(undefined)`.
+A provider's `prepare` returns `read()` for an independent view of the proposed
+value and a synchronous `publish()` that installs the same value. As with a live
+reading, a rule may keep its sample without gaining access to the stored data.
+In `example/limits.ts` a change to the caller's copy leaves the
+prepared length and the decision unchanged.
