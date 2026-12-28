@@ -24,10 +24,15 @@ export interface Stored<T> extends Read<T> {
 
 // A provider resolves the member at use time, including after relocation.
 // Preparation leaves live data alone. Publish and retire complete synchronously.
-export interface Storage<T> extends Stored<T> {
+export type Location<T> = Stored<T> & Retire;
+
+export interface Source<T> extends Read<T> {
   readonly select: () => () => T;
 }
-export type Location<T> = Stored<T> & Retire;
+export type Storage<T> = Stored<T> & Source<T>;
+export function source<T>(select: () => () => T): Source<T> {
+  return { select, read: () => select()() };
+}
 
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
 export type Sample<W extends symbol> = (
@@ -61,7 +66,7 @@ type Member<W extends symbol> = Retire &
   (
     | {
         readonly kind: "value";
-        readonly storage: Pick<Storage<unknown>, "read" | "select">;
+        readonly storage: Source<unknown>;
       }
     | { readonly kind: "link" }
     | { readonly kind: "query"; readonly evaluate: Evaluation<W, unknown> }
@@ -73,7 +78,7 @@ export function registry<W extends symbol>() {
   const members = new Map<object, Member<W>>();
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
-  function value<T>(ref: Reading<W, T>): Read<T> | undefined;
+  function value<T>(ref: Reading<W, T>): Source<T> | undefined;
   function value(ref: object) {
     const entry = members.get(ref);
     return entry?.kind === "value" ? entry.storage : undefined;
@@ -98,9 +103,9 @@ export function registry<W extends symbol>() {
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
     sample(ref: Reading<W, unknown>) {
-      const source = members.get(ref);
-      if (source?.kind !== "value") throw Error("lost required reading");
-      return source.storage.select();
+      const reading = value(ref);
+      if (!reading) throw Error("lost required reading");
+      return reading.select();
     },
     publishInto(destination: { add(ref: object, member: Member<W>): void }) {
       for (const [ref, member] of members) destination.add(ref, member);
