@@ -42,8 +42,7 @@ export function select<W extends symbol, D extends Declarations>(
 ) {
   const declared = [];
   const seen = new Set<PropertyKey>();
-  for (let i = 0; i < roles.length; i++) {
-    const item = roles[i];
+  for (const item of roles) {
     const role = typeof item === "object" ? item.role : item;
     const property = typeof role === "number" ? String(role) : role;
     if (seen.has(property))
@@ -75,6 +74,7 @@ function incompatible<W extends symbol>(
 ) {
   if (accepts && !accepts(source.read()))
     return { cause: "incompatible endpoint", role, target: reading } as const;
+  return undefined;
 }
 
 export function requirements<W extends symbol>() {
@@ -101,6 +101,7 @@ export function requirements<W extends symbol>() {
         const conflict = incompatible(use, storage);
         if (conflict) return conflict;
       }
+      return undefined;
     },
     checkChange(target: Reading<W, unknown>, source: Read<unknown>) {
       const uses = incoming.get(target);
@@ -109,6 +110,7 @@ export function requirements<W extends symbol>() {
           const conflict = incompatible(use, source);
           if (conflict) return conflict;
         }
+      return undefined;
     },
     first(target: object): Use<W> | undefined {
       return incoming.get(target)?.values().next().value;
