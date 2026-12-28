@@ -52,6 +52,7 @@ export function dependencies<W extends symbol>() {
       const due: Array<Calculation<W>> = [];
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
       for (const [reading, proposed] of prepared) {
+        let changedOutput = false;
         if (overrides)
           for (const { step: writer, output } of plan.writers.get(reading) ??
             []) {
@@ -63,10 +64,12 @@ export function dependencies<W extends symbol>() {
                 () => prior(output)(),
                 () => proposed.read(),
               )
-            )
+            ) {
+              changedOutput = true;
               due.push(writer);
+            }
           }
-        const preserve = !!overrides && !overridden.has(reading);
+        const preserve = changedOutput && !overridden.has(reading);
         let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
           if (retiring.has(step.owner)) continue;

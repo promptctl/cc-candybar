@@ -1,6 +1,7 @@
 import {
   accepted,
   current,
+  whole,
   createWorld,
   type InputAt,
 } from "@promptctl/candymotion";
@@ -125,7 +126,7 @@ for (const copy of [false, true]) {
   result(
     w.edit((d) => {
       d.derive(
-        prior,
+        whole(prior, meaningful),
         (p: Panel) => {
           actual++;
           return p;
@@ -141,6 +142,7 @@ for (const copy of [false, true]) {
     if (w.needsCalculation || actual !== n) throw Error("copy created work");
   }
   settled(1);
+  result(w.set(prior, panel(3)));
   settled(1);
   result(w.set(prior, panel(4)));
   settled(2);
@@ -310,7 +312,7 @@ for (const override of [false, true]) {
   result(
     w.edit((d) => {
       d.derive(
-        box,
+        whole(box, (a, b) => a.n === b.n),
         (n: number) => ({ n: 2 * n }),
         [0],
         [accepted(src)],
@@ -378,7 +380,7 @@ for (const external of [true, false]) {
   result(
     w.edit((d) => {
       d.derive(
-        box,
+        whole(box, (a, b) => a.n === b.n),
         (n: number) => ({ n: 2 * n }),
         [0],
         [accepted(source)],

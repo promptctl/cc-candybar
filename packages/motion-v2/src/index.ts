@@ -1,5 +1,5 @@
 export { accepted, current, type InputAt } from "./input.js";
-export { portion, type Portion, type Output } from "./output.js";
+export { whole, portion, type Portion, type Output } from "./output.js";
 export type { CycleEdge } from "./order.js";
 export { propose } from "./description.js";
 export type {

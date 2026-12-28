@@ -1,6 +1,7 @@
 import {
   accepted,
   current,
+  whole,
   createWorld,
   type Location,
 } from "@promptctl/candymotion";
@@ -33,7 +34,7 @@ for (const reverse of [true, false]) {
         d.derive(now, twice, [0], [current(x)], (v) => v);
         d.derive(prior, twice, [0], [accepted(x)], (v) => v);
         d.derive(
-          pair,
+          whole(pair, ([a, b], [x, y]) => a === x && b === y),
           (values: Pair) => values,
           ["old", "next"],
           { old: accepted(x), next: current(x) },

@@ -522,6 +522,9 @@ Choose `accepted(x)` for the value before the round and `current(x)` for the
 result prepared by its producer. A current input requires a producer for the
 requested quantity. Several disjoint `portion(quantity, segment)` outputs can
 share storage without becoming a single producer for the whole quantity.
+For a whole structured result use `whole(quantity, same)`. Its comparison
+must cover every observable part of the result. Scalar destinations can be
+given directly. An outside edit that leaves the result equal does no work.
 A segment supplies `read` as well as `replace` so an outside edit only
 wakes the writer when its output changes. For a structured segment pass
 its comparison as a third argument. A one-off `draft.patch` still needs
