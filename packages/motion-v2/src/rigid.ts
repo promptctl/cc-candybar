@@ -235,12 +235,13 @@ function participant() {
         return seconds(step) > 0;
       },
       evolve(prior, pushes = [], interval) {
-        const world = engine.simulation.step(
+        const outcome = engine.simulation.step(
           prior,
           seconds(interval.step),
           pushes,
         );
-        proposed = observe(engine, world, pushes);
+        if (outcome.kind === "lost state") return outcome;
+        proposed = observe(engine, outcome.world, pushes);
         return {
           next: prior + 1,
           output: [proposed.value] as const,

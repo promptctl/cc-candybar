@@ -954,3 +954,11 @@ There is no application replay. A sleeping world adds nothing to this log.
 In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
 after rejecting tick 113. Restoring its position, angle and velocities
 alone delays sleep to tick 163 on the pinned fork.
+
+An ordinary refused interval can be retried. A WebAssembly trap during
+integration or failure to reconstruct accepted native history stops the
+world with a numerical fault identifying the solver. The host still gets
+the completed intervals and their facts. Dispose the stopped world.
+A retained pose is suitable for display. It contains no contact history.
+An exact application checkpoint identifies this unsupported installation
+without interrupting the live simulation. See `example/rapier-loss.ts`.

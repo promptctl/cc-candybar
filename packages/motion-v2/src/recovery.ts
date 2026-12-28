@@ -1,4 +1,5 @@
 import type { World } from "@promptctl/rapier2d-compat";
+import type { LostState } from "./evolution.js";
 
 // An attempted step can fail before a destination even exists. Only v2's
 // accepted history advances the position in this native input log.
@@ -11,20 +12,30 @@ export function recoverable<T>(
   let base = 0;
   let saved: Uint8Array | undefined;
   const attempts: T[] = [];
+  function restore(data: Uint8Array, count: number) {
+    const restored = native.restoreSnapshot(data);
+    try {
+      for (const entry of attempts.slice(0, count)) integrate(restored, entry);
+    } catch (error) {
+      restored.free();
+      throw error;
+    }
+    live.free();
+    live = restored;
+    attempts.length = count;
+  }
   return {
-    step(accepted: number, seconds: number, input: T) {
+    step(
+      accepted: number,
+      seconds: number,
+      input: T,
+    ): LostState | { kind: "advanced"; world: World } {
       if (saved && accepted !== base + attempts.length) {
-        const restored = native.restoreSnapshot(saved);
         try {
-          for (const entry of attempts.slice(0, accepted - base))
-            integrate(restored, entry);
+          restore(saved, accepted - base);
         } catch (error) {
-          restored.free();
-          throw error;
+          return { kind: "lost state", error };
         }
-        live.free();
-        live = restored;
-        attempts.length = accepted - base;
       }
       if (!saved || attempts.length === 128) {
         live.timestep = seconds;
@@ -33,8 +44,14 @@ export function recoverable<T>(
         attempts.length = 0;
       }
       attempts.push(input);
-      integrate(live, input);
-      return live;
+      try {
+        integrate(live, input);
+      } catch (error) {
+        if (error instanceof WebAssembly.RuntimeError)
+          return { kind: "lost state", error };
+        throw error;
+      }
+      return { kind: "advanced", world: live };
     },
     retire() {
       live.free();
