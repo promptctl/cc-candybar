@@ -286,7 +286,7 @@ test("continuous motion schedules a paint without waiting for a positive templat
   );
   const displayed = await engine.view("a", null);
   if (displayed.canvas.kind !== "sampled") throw new Error("Missing sampler");
-  expect(displayed.nextChangeMs).toBeGreaterThan(0);
+  expect(displayed.nextChangeMs).toBeCloseTo(1000 / 60);
   displayed.commit();
   await engine.height("a");
   now = displayed.nextChangeMs;

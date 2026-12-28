@@ -7,7 +7,7 @@ import {
 import type { SwitchAnimation } from "../config/animation-settings.js";
 import { frameDeadline } from "../render/frame-deadline.js";
 import type { PaintWarning } from "../render/paint-failure.js";
-import { MOVING_FPS } from "../render/encodings.js";
+import { WINDOW_FPS } from "../render/encodings.js";
 import { partKey, partOf, type Part } from "../render/part.js";
 
 type Press = Parameters<PanelView["target"]>[0];
@@ -62,7 +62,7 @@ function paint({ rows, nextChangeMs }: Picture): PanelPaint {
 // A quarter second spans the observed 100 ms GC pause, with half the
 // buffer still available when the next refill is requested.
 const LEAD_MS = 250;
-const FRAME_MS = 1000 / MOVING_FPS;
+const FRAME_MS = 1000 / WINDOW_FPS;
 // Zero means continuous motion. A positive hold, however short, can
 // end with a different template and different action targets.
 const paintHold = (ms: number) => (ms === 0 ? FRAME_MS : ms);

@@ -30,7 +30,7 @@ export const FEED_ENCODINGS = {
 export type AnimationRenderer =
   (typeof FEED_ENCODINGS)[FeedEncoding]["renderer"];
 
-// [LAW:one-source-of-truth] The animation rate for a visible surface. The feed and
-// the spinner share this cadence. A click that changes the session view can
-// publish an additional frame immediately.
+// Terminal followers and the spinner share a cadence. The native window
+// samples its scene locally, without sending an ANSI frame per refresh.
 export const MOVING_FPS = 30;
+export const WINDOW_FPS = 60;

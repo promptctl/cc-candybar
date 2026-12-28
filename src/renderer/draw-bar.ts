@@ -78,11 +78,11 @@ import {
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
+import { WINDOW_FPS } from "../render/encodings.js";
 import {
   drawingCadence,
   drawingRenderer,
   visibleAnimationRenderer,
-  MOVING_FPS,
   feedsFact,
   runsEffects,
   type Drawing,
@@ -219,7 +219,7 @@ export function windowFrame(
     const { drawn, candidate, sample, eventsShown, clickShown } = drawRender(
       parts,
       setup,
-      { by: "feed", fps: MOVING_FPS, surface: "window" },
+      { by: "feed", fps: WINDOW_FPS, surface: "window" },
       following,
       lanes,
       pointer,
