@@ -26,7 +26,24 @@ export interface Stored<T> extends Read<T> {
 // Preparation leaves live data alone. Publish and retire complete synchronously.
 export type Location<T> = Stored<T> & Retire;
 
+export interface Source<T> extends Read<T> {
+  readonly select: () => () => T;
+}
+export type Storage<T> = Stored<T> & Source<T>;
+export function source<T>(select: () => () => T): Source<T> {
+  return { select, read: () => select()() };
+}
+
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
+export type Sample<W extends symbol> = (
+  ref: Reading<W, unknown>,
+) => () => unknown;
+export type Evaluation<W extends symbol, T> = (sample: Sample<W>) => T;
+export class Query<W extends symbol, T> extends Access<
+  W,
+  Retire & { evaluate: () => T }
+> {}
+
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
@@ -45,19 +62,23 @@ export class Local<Ref> {
   declare readonly [binding]: Ref;
 }
 
-type Member = Retire &
+type Member<W extends symbol> = Retire &
   (
-    | { readonly kind: "value"; readonly storage: Read<unknown> }
+    | {
+        readonly kind: "value";
+        readonly storage: Source<unknown>;
+      }
     | { readonly kind: "link" }
+    | { readonly kind: "query"; readonly evaluate: Evaluation<W, unknown> }
   );
 
 // [LAW:single-enforcer] An entry and its authority are issued together.
 // A lifetime by itself never grants access to storage.
 export function registry<W extends symbol>() {
-  const members = new Map<object, Member>();
+  const members = new Map<object, Member<W>>();
 
-  function value<T>(ref: Reference<W, T>): Stored<T> | undefined;
-  function value<T>(ref: Reading<W, T>): Read<T> | undefined;
+  function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
+  function value<T>(ref: Reading<W, T>): Source<T> | undefined;
   function value(ref: object) {
     const entry = members.get(ref);
     return entry?.kind === "value" ? entry.storage : undefined;
@@ -68,7 +89,7 @@ export function registry<W extends symbol>() {
     return {
       ref,
       enroll(
-        storage: Stored<T>,
+        storage: Storage<T>,
         retire: () => undefined = () => undefined,
       ): Reference<W, T> {
         members.set(ref, { kind: "value", storage, retire });
@@ -81,10 +102,15 @@ export function registry<W extends symbol>() {
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
-    publishInto(destination: { add(ref: object, member: Member): void }) {
+    sample(ref: Reading<W, unknown>) {
+      const reading = value(ref);
+      if (!reading) throw Error("lost required reading");
+      return reading.select();
+    },
+    publishInto(destination: { add(ref: object, member: Member<W>): void }) {
       for (const [ref, member] of members) destination.add(ref, member);
     },
-    add(ref: object, member: Member) {
+    add(ref: object, member: Member<W>) {
       members.set(ref, member);
     },
     get: (ref: Lifetime<W>) => members.get(ref),
@@ -98,10 +124,25 @@ export function registry<W extends symbol>() {
     dispose() {
       // Release obligations before giving their endpoints back to providers.
       for (const member of members.values())
-        if (member.kind === "link") member.retire();
+        if (member.kind !== "value") member.retire();
       for (const member of members.values())
         if (member.kind === "value") member.retire();
       members.clear();
+    },
+    query<T>(ref: Query<W, T>) {
+      const member = members.get(ref);
+      if (member?.kind === "query") return member.evaluate as Evaluation<W, T>;
+      return undefined;
+    },
+    reserveQuery<T>() {
+      const ref = new Query<W, T>();
+      Object.freeze(ref);
+      return {
+        ref,
+        enroll(retire: () => undefined, evaluate: Evaluation<W, T>) {
+          members.set(ref, { kind: "query", retire, evaluate });
+        },
+      };
     },
     reserveLink() {
       const ref: Lifetime<W> = new Access<W, Retire>();

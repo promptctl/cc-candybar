@@ -449,3 +449,55 @@ Call `world.dispose()` to end remaining connections, retire the world's
 locations and end live access. Detached readings remain usable. In
 `example/dispose.ts` the provider releases its shared resource only after
 both worlds have given back their locations.
+
+## Use one calculation directly and in a world
+
+`bind` resolves just the listed roles at installation. The final function
+builds the operation's input from their readings, in declaration order.
+`evaluate` returns the result with its revision and leaves the world unchanged.
+
+```ts
+import { createWorld, type Operation } from "@promptctl/candymotion";
+
+const twice: Operation<number, number> = n => n * 2;
+const world = createWorld(Symbol());
+const created = world.edit(edit => {
+  const width = edit.install({id: Symbol(), initial: 3});
+  return [edit.bind(twice, ["width"], {width, label:"panel"}, n=>n)] as const;
+});
+if (!created.accepted) throw Error(created.cause);
+const [query] = created.result;
+const reading = world.evaluate(query);
+if (!reading.accepted || reading.result !== 6 || twice(3) !== 6) throw Error("width");
+```
+
+Only the selected width must stay available until withdrawal of the query.
+In `example/query.ts`, changing a label leaves the operation alone. A second
+calculation samples a fade at supplied presentation times in either order.
+
+For a calculation with multiple inputs, the world selects every reading at
+one revision before calling your capture functions or projection. In
+`example/area.ts`, a capture changes a 3 × 4 panel to 8 × 9. That evaluation
+still returns 12. The next returns 72.
+
+`example/coverage.ts` supplies face areas and a mask from separate providers.
+Each exposes one view over its own buffer. The projection selects both views
+for the same face domain. The operation sums the area at covered positions
+without installing the individual faces.
+
+In `example/pressure.ts` one operation uses an area and the incident intensity
+from the same accepted revision. A plate supplies projected area directly.
+A flake population supplies it from the selected row's area and orientation.
+The result retains the point of application in the world frame.
+
+`example/wind.ts` binds the same drag operation to a dust particle and a row
+from an ember population. An analytic field and a table agree at the supplied
+instant. Changing one spatial sample affects only the particle at that point.
+
+## Propose inputs to a receiver
+
+`propose` gives a nonempty batch of compatible inputs to the receiver's
+operation. In `example/contributions.ts` a plate keeps each load with its
+point of application. The air model sums compatible impulse reactions.
+The same receiver can take a supplied load or the result of the pressure
+calculation. Sampling this proposal leaves momentum unchanged.

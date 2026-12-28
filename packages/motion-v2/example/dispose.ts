@@ -1,13 +1,5 @@
-import {
-  claim,
-  createWorld,
-  type Location,
-  type Outcome,
-} from "@promptctl/candymotion";
-function result<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
+import { claim, createWorld, type Location } from "@promptctl/candymotion";
+import { result } from "./result.js";
 const stage = Symbol("stage"),
   id = Symbol("position");
 for (const reverse of [false, true]) {

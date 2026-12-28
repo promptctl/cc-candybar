@@ -7,10 +7,7 @@ import {
   type Selection,
 } from "@promptctl/candymotion";
 
-function result<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
+import { result } from "./result.js";
 
 // [LAW:locality-or-seam] A packed population owns the layout. Only individually
 // addressed rows need a location. The anonymous tail is ordinary numeric data.

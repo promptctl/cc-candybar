@@ -50,6 +50,53 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
     ? P
     : never;
 
+type Key<D> = D extends { readonly role: infer K } ? K : D;
+type Value<R> =
+  R extends Local<infer Ref>
+    ? Value<Ref>
+    : R extends Reading<symbol, infer T>
+      ? T
+      : never;
+// A dynamic key without an index signature makes no promise about the
+// selected type. A tuple position and its decimal spelling are one key.
+type Alias<K> = K extends number
+  ? `${K}`
+  : K extends `${infer N extends number}`
+    ? N
+    : never;
+// A tuple supplies its declared positions. Its number index does not
+// describe arbitrary properties such as "-1" or "1.5".
+type SelectedKey<P, K> = P extends readonly unknown[]
+  ? K extends number
+    ? `${K}` extends keyof P
+      ? `${K}`
+      : never
+    : K extends keyof P
+      ? K
+      : never
+  : K extends keyof P
+    ? K
+    : Alias<K> extends keyof P
+      ? Alias<K>
+      : never;
+type Missing<P, K> = P extends unknown
+  ? K extends PropertyKey
+    ? [SelectedKey<P, K>] extends [never]
+      ? K
+      : never
+    : never
+  : never;
+type Required<D> = D extends { readonly role: infer K } ? K : never;
+export type Provider<D extends Declarations, P> = P &
+  ([Missing<NoInfer<P>, Required<D[number]>>] extends [never]
+    ? unknown
+    : never);
+export type Input<P, D> = P extends unknown
+  ? [Missing<P, Key<D>>] extends [never]
+    ? Value<P[SelectedKey<P, Key<D>> & keyof P]>
+    : unknown
+  : never;
+
 export interface Use<W extends symbol> {
   readonly owner: Lifetime<W>;
   readonly exclusive: boolean;

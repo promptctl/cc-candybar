@@ -1,4 +1,4 @@
-import type { Location } from "./access.js";
+import { source, type Location, type Storage } from "./access.js";
 
 export class Refusal {
   constructor(
@@ -40,12 +40,15 @@ export function provision(
       if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
       return prepared;
     },
-    acquire<T>(provider: () => Location<T>): Location<T> {
+    acquire<T>(provider: () => Location<T>): Location<T> & Storage<T> {
       const location = prepare(provider, () => exclusive(provider));
       const retire = () => location.retire();
       undo.push(retire);
       return {
-        read: () => sample(() => location.read()),
+        ...source(() => {
+          const snapshot = sample(() => location.read());
+          return () => snapshot;
+        }),
         prepare(next) {
           // Selecting a method still touches live storage. Only the chosen
           // preparation may re-enter the world before final validation.

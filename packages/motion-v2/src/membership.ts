@@ -5,13 +5,17 @@ import {
   type Location,
   type Reading,
   type Reference,
+  type Query,
   type Local,
 } from "./access.js";
 import {
   requirements,
   type Declarations,
   type Endpoints,
+  type Provider,
 } from "./requirements.js";
+import type { Operation } from "./description.js";
+import type { Projection } from "./operation.js";
 import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
@@ -115,6 +119,17 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
+  // Capture can publish an independent edit. Stamp all observations before
+  // handing any selected input to the application.
+  function observe<Input, T>(
+    target: object,
+    source: Input | undefined,
+    read: (value: Input) => T,
+  ) {
+    const at = revision;
+    return resolve(target, source, (value) => accepted(read(value), at));
+  }
+
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
   function commit<T>(publish: () => T) {
@@ -206,10 +221,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     read<T>(target: Reading<W, T>) {
-      const at = revision;
-      return resolve(target, members.value(target), (stored) =>
-        accepted(stored.read(), at),
-      );
+      return observe(target, members.value(target), (stored) => stored.read());
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
@@ -218,10 +230,32 @@ export function createWorld<W extends symbol>(_scope: W) {
 
     edit,
 
-    connect<
+    bind<
+      I,
+      O,
       const D extends Declarations,
-      Provider extends Endpoints<W, NoInfer<D>>,
-    >(roles: D, provider: Provider): Outcome<Lifetime<W>> {
+      const P extends Endpoints<W, NoInfer<D>>,
+    >(
+      operation: Operation<I, O>,
+      roles: D,
+      provider: Provider<D, P>,
+      project: NoInfer<Projection<D, P, I>>,
+    ): Outcome<Query<W, O>> {
+      return one(provider, (draft) =>
+        draft.bind(operation, roles, provider, project),
+      );
+    },
+
+    evaluate<T>(query: Query<W, T>) {
+      return observe(query, members.query(query), (evaluate) =>
+        evaluate(members.sample),
+      );
+    },
+
+    connect<const D extends Declarations, P extends Endpoints<W, NoInfer<D>>>(
+      roles: D,
+      provider: Provider<D, P>,
+    ): Outcome<Lifetime<W>> {
       return one(provider, (draft) => draft.connect(roles, provider));
     },
 

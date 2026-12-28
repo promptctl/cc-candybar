@@ -2,21 +2,25 @@ import type { provision } from "./provision.js";
 import {
   Local,
   registry,
+  type Query,
   type Reading,
   type Read,
   type Lifetime,
   type Location,
   type Slot,
-  type Stored,
+  type Storage,
   type Reference,
 } from "./access.js";
 import {
   select,
   type Declarations,
   type Endpoints,
+  type Provider,
   type Use,
   type requirements,
 } from "./requirements.js";
+import type { Operation } from "./description.js";
+import { application, type Projection } from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
 export interface Additions<W extends symbol> {
@@ -29,12 +33,23 @@ export interface Additions<W extends symbol> {
     description: Description<T>,
     ...policy: Capture<T>
   ): Local<Reference<W, T>>;
+  bind<
+    I,
+    O,
+    const D extends Declarations,
+    const P extends Endpoints<W, NoInfer<D>, true>,
+  >(
+    operation: Operation<I, O>,
+    roles: D,
+    provider: Provider<D, P>,
+    project: NoInfer<Projection<D, P, I>>,
+  ): Local<Query<W, O>>;
   connect<
     const D extends Declarations,
-    Provider extends Endpoints<W, NoInfer<D>, true>,
+    P extends Endpoints<W, NoInfer<D>, true>,
   >(
     roles: D,
-    provider: Provider,
+    provider: Provider<D, P>,
   ): Local<Lifetime<W>>;
 }
 
@@ -45,11 +60,14 @@ export function additions<W extends symbol>(
 ) {
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
-  type Connection = ReturnType<typeof pending.reserveLink>;
+  interface Connection {
+    uses: ReadonlyArray<Use<W>>;
+    enroll: (release: () => undefined) => void;
+  }
   let failure:
     | Extract<ReturnType<typeof select<W, Declarations>>, { cause: string }>
     | undefined;
-  const links: Array<{ uses: ReadonlyArray<Use<W>>; owner: Connection }> = [];
+  const links: Connection[] = [];
   const requests = new Map<Reading<W, unknown>, () => void>();
 
   function resolve(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
@@ -59,7 +77,7 @@ export function additions<W extends symbol>(
   }
 
   function initial<T, R extends Reference<W, T>>(
-    value: { ref: R; enroll: (data: Stored<T>) => void },
+    value: { ref: R; enroll: (data: Storage<T>) => void },
     description: Description<T>,
     policy: Capture<T>,
   ) {
@@ -71,6 +89,25 @@ export function additions<W extends symbol>(
         resources.prepare(description, () => hold(selected, policy[0])),
       ),
     );
+    return name;
+  }
+
+  // The source can select another row on the next call. Keep only the
+  // exact uses resolved here, for both lifetime and evaluation.
+  function attach<R extends Lifetime<W>, D extends Declarations>(
+    ref: R,
+    roles: D,
+    provider: Endpoints<W, D, true>,
+    enroll: (release: () => undefined, uses: ReadonlyArray<Use<W>>) => void,
+  ) {
+    const name = new Local<R>();
+    names.set(name, ref);
+    const selection = select(ref, roles, provider, resources.get, resolve);
+    if (selection.cause) failure ??= selection;
+    else {
+      const { uses } = selection;
+      links.push({ uses, enroll: (release) => enroll(release, uses) });
+    }
     return name;
   }
 
@@ -92,21 +129,14 @@ export function additions<W extends symbol>(
       return initial(pending.reserve<T>(), description, policy);
     },
     connect(roles, provider) {
-      const name = new Local<Lifetime<W>>();
       const owner = pending.reserveLink();
-      names.set(name, owner.ref);
-      // Capture only what this call selected. A provider may move its
-      // cursor to a different row for the next connection.
-      const selection = select(
-        owner.ref,
-        roles,
-        provider,
-        resources.get,
-        resolve,
+      return attach(owner.ref, roles, provider, owner.enroll);
+    },
+    bind(operation, roles, provider, project) {
+      const query = pending.reserveQuery<ReturnType<typeof operation>>();
+      return attach(query.ref, roles, provider, (retire, uses) =>
+        query.enroll(retire, application(uses, operation, project)),
       );
-      if (selection.cause) failure ??= selection;
-      else links.push({ owner, uses: selection.uses });
-      return name;
     },
   };
   return {
@@ -146,7 +176,7 @@ export function additions<W extends symbol>(
       members: ReturnType<typeof registry<W>>,
       required: ReturnType<typeof requirements<W>>,
     ) {
-      for (const { owner, uses } of links) owner.enroll(required.retain(uses));
+      for (const { enroll, uses } of links) enroll(required.retain(uses));
       pending.publishInto(members);
     },
   };
