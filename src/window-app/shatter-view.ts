@@ -43,6 +43,9 @@ const attributes =
   uniform vec2 page;
   varying vec2 ink;
   varying vec4 tint;
+  // Attached faces carry their compression. Free faces carry the scale
+  // of their projected flight, shared by the material and its light.
+  float sizeOnScreen() { return velocity.z > 0. ? pose.w : 1.; }
   vec2 uvOf(vec2 point) {
     vec2 pixel=(tile.xy+point*tile.zw)/page;
     return vec2(pixel.x,1.-pixel.y);
@@ -60,8 +63,8 @@ const solidVertex =
     float cosTilt=cos(tilt);
     freeFace=velocity.z;
     float shrink=freeFace>1.5 ? smoothstep(.06,.46,intensity.a) : 1.;
-    delta*=shrink;
-    delta.y*=pose.w;
+    delta*=shrink*sizeOnScreen();
+    if(freeFace==0.)delta.y*=pose.w;
     vec2 folded=vec2(delta.x,delta.y*cosTilt);
     vec2 tangent=vec2(cos(angle),sin(angle));
     vec2 offset=folded.x*tangent+folded.y*vec2(-tangent.y,tangent.x);
@@ -111,7 +114,7 @@ const lightVertex =
     vec2 offset=local.x*direction+local.y*vec2(-direction.y,direction.x);
     light=intensity.rgb*pow(intensity.a,.8);
     if(velocity.w>0.)light+=(texture2D(paint,uvOf(vec2(.5))).rgb+.14)*velocity.w;
-    gl_Position=projectPoint(pose.xy+offset*min(1.,(intensity.a+velocity.w)*500.),0.);
+    gl_Position=projectPoint(pose.xy+offset*sizeOnScreen()*min(1.,(intensity.a+velocity.w)*500.),0.);
   }
 `;
 const lightFragment = `
@@ -160,6 +163,7 @@ export function stage(canvas: HTMLCanvasElement) {
   const gpu = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   gpu.autoClear = false;
   const camera = new T.Camera();
+  const bounds = new T.Vector4();
   const target = new T.WebGLRenderTarget(1, 1, {
     depthBuffer: false,
     type: gpu.extensions.has("EXT_color_buffer_float")
@@ -263,6 +267,9 @@ export function stage(canvas: HTMLCanvasElement) {
           paint.needsUpdate = true;
         }
         const view = globals.view.value;
+        const depth = Math.min(1, view.w / 330);
+        const center = view.y + view.w * 0.5;
+        const distant = Math.sqrt(depth);
         const left = view.x - reach,
           right = view.x + view.z + reach;
         const top = view.y - reach,
@@ -292,15 +299,32 @@ export function stage(canvas: HTMLCanvasElement) {
           }
           pieces.forEach((p, i) => {
             if (p.phase === "waiting" || p.phase === "removed") return;
-            // The rotated light quad bounds both the spark and its trail.
-            // Offscreen bodies still exchange momentum in the solver.
-            if (p.x < left || p.x > right || p.y < top || p.y > bottom) return;
+            if (p.x < left || p.x > right) return;
             const part = shape.pieces[i]!,
               { w, h } = part.box;
             const attached = p.phase === "attached",
               gather = p.phase === "approaching";
             const compression = attached ? strain : 0;
             const age = time - p.since;
+            // The full flight, including the bounce, fits behind the
+            // lettering. Leave the near plane at release and return to it
+            // as the socket captures the piece. Physics stays in world units.
+            let py = p.y;
+            let scale = 1 - 0.12 * compression;
+            let vy = p.velocity.y;
+            if (!attached && depth < 1) {
+              const distance = gather
+                ? Math.abs(p.y - part.box.y - h * 0.5) / rowHeight
+                : age / 0.12;
+              const f = Math.min(1, distance);
+              const blend = f * f * (3 - 2 * f);
+              py += (center + (p.y - rowHeight) * depth - p.y) * blend;
+              scale += (distant - 1) * blend;
+              vy *= 1 + (depth - 1) * blend;
+            }
+            // The rotated light quad bounds both the spark and its trail.
+            // Offscreen bodies still exchange momentum in the solver.
+            if (py < top || py > bottom) return;
             const hot =
               attached && !p.since
                 ? compression ** 3 *
@@ -311,14 +335,14 @@ export function stage(canvas: HTMLCanvasElement) {
             pose.setXYZW(
               n,
               p.x,
-              p.y - 0.12 * compression * (part.source.y + (h - rowHeight) / 2),
+              py - 0.12 * compression * (part.source.y + (h - rowHeight) / 2),
               p.angle,
-              1 - 0.12 * compression,
+              scale,
             );
             velocity.setXYZW(
               n,
               p.velocity.x,
-              p.velocity.y,
+              vy,
               attached ? 0 : gather ? 1 : 2,
               gather ? 0.32 : 0,
             );
@@ -360,7 +384,7 @@ export function stage(canvas: HTMLCanvasElement) {
       gpu.dispose();
     },
     resize({ width, height, scale, top, left, background }: Viewport) {
-      globals.view.value.set(left, top, width / scale, height / scale);
+      bounds.set(left, top, width / scale, height / scale);
       globals.background.value.setStyle(background);
       const ratio = Math.min(
         2,
@@ -382,6 +406,29 @@ export function stage(canvas: HTMLCanvasElement) {
       gpu.setScissorTest(false);
     },
     paint(frame: ShatterFrame, before: Surface | undefined, after: Surface) {
+      // A closing menu loses its row in the destination layout immediately.
+      // Frame the departing row until it breaks, then settle onto the live
+      // cell grid over the next beat. The native panel never grows.
+      const view = globals.view.value.copy(bounds);
+      if (before) {
+        let extra = 0;
+        before.segments.forEach(({ box }, i) => {
+          if (box.y >= bounds.y) return;
+          const t = T.MathUtils.smoothstep(
+            frame.time - frame.clearance[i]!,
+            0,
+            0.15,
+          );
+          extra = Math.max(extra, (bounds.y - box.y) * (1 - t));
+        });
+        view.y -= extra;
+        view.w += extra;
+        view.z *= view.w / bounds.w;
+      }
+      globals.floorY.value =
+        view.w >= 330
+          ? ground
+          : view.y + view.w * (0.5 + (ground - rowHeight) / 330);
       if (old?.layout !== before?.segments) {
         old?.dispose();
         old = before && sheet(before, outgoing);

@@ -231,6 +231,7 @@ export function shatterMotion(source: Layout, next: Layout, seed: number) {
     });
     return {
       time,
+      clearance: clear,
       outgoing,
       incoming,
       idle: frame.idle && incoming.every((s) => !s.lettering),

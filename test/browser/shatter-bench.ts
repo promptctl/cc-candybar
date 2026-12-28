@@ -39,7 +39,11 @@ function row(name: string, labels: string[]): PanelRow {
             i + 1 === labels.length
               ? "#121212"
               : colors[(i + 1) % colors.length]!,
-          [partKey]: { kind: "join" as const, left: key },
+          [partKey]: {
+            kind: "join" as const,
+            left: key,
+            right: i + 1 < labels.length ? name + (i + 1) : undefined,
+          },
         },
       ];
     }),

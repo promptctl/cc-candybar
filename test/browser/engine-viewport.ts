@@ -643,6 +643,7 @@ async function measure(): Promise<string> {
   });
   await switchFrames(10, "red");
   const menuRow = { ...line("Menu", "menu"), role: "menu" as const };
+  menuRow.runs[0]!.bg = "#00c040";
   const webButton = rowRun(1);
   for (const open of [true, false]) {
     rows = open ? [menuRow, status] : [status];
@@ -653,6 +654,8 @@ async function measure(): Promise<string> {
     );
     if (warnings.length) throw Error(warnings.join(" "));
     checkShatterBounds(need(shatter(), "menu change"));
+    if (!open && !paintArea(need(shatter(), "departing menu")).green)
+      throw Error("The closing row disappeared before it could shatter");
     if (rowRun(open ? 1 : 0) !== webButton)
       throw Error("Menu change replaced the existing status button");
     if (open) {
