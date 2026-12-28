@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1339",
+      "ref": "refs/pull/1339/merge",
+      "sha": "ae4a6c329c3c35637914a836345d71256c7f26ac",
+      "timestamp": "2026-12-28T08:27:42.840Z",
+      "commits": [
+        {
+          "sha": "ae4a6c329c3c35637914a836345d71256c7f26ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:25:20-07:00",
+          "message": "Merge 6085ae96251d8d1444ec02b0ce1d9ec2a117d3cd into 8474f87cb08230e7e49a673be50435d6bd8ff576\n"
+        },
+        {
+          "sha": "6085ae96251d8d1444ec02b0ce1d9ec2a117d3cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:25:06-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-continuation-70x\n"
+        },
+        {
+          "sha": "8dfd939ba54300cbf4dcf492d58661a52010b338",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:24:47-07:00",
+          "message": "refactor(motion): separate saved definitions from live resources\n"
+        },
+        {
+          "sha": "cada2e727fd5da836252124145dccd4daf0c80fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:19:33-07:00",
+          "message": "refactor(motion): restore topology through the same binding rules\n"
+        },
+        {
+          "sha": "d64f5449a13c6ca3bfb02cf2e29b95a1e0064ce4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:18:02-07:00",
+          "message": "feat(motion): continue accepted state in independent headless worlds\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8474f87cb08230e7e49a673be50435d6bd8ff576",
