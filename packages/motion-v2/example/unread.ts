@@ -128,6 +128,17 @@ function branch() {
       const signal2 = pair(signal, d.install(at)),
         width2 = pair(width, d.install(at)),
         seat = pair(slot, d.slot(at));
+      if (false) {
+        const text = () => ({ occurrences: ["label"], needs: [] });
+        // @ts-expect-error The saved reader expects numeric facts.
+        pair(b, d.onInterval(text));
+        const mixed = (): Activity<number | string> => ({
+          occurrences: [3, "label"],
+          needs: [],
+        });
+        // @ts-expect-error An additional event type also breaks the numeric stream.
+        pair(b, d.onInterval(mixed));
+      }
       const b2 = pair(b, d.onInterval(repeat));
       const a2 = pair(
         a,

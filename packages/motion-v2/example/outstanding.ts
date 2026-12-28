@@ -102,6 +102,21 @@ function branch(supported = true) {
       q = pair(applied, d.install({ id, initial: 0 })),
       live = pair(coefficient, d.install({ id, initial: 0 })),
       input = pair(beam, d.install({ id, initial: 0 }));
+    if (false) {
+      const names: Receiver<string, number> = {
+        receive: (items) => items[0].length,
+      };
+      const writer = d.receive(
+        [v, q],
+        names,
+        ["drag"],
+        { drag: accepted(live) },
+        join,
+        rule(() => false),
+      );
+      // @ts-expect-error The pending pushes cannot be delivered as strings.
+      pair(body, writer);
+    }
     const b = pair(
       body,
       d.receive(
