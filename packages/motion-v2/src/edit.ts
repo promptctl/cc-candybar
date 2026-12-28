@@ -26,16 +26,11 @@ export type Selection<W extends symbol> =
 type Bound<T> = T extends Local<infer Ref> ? Ref : never;
 // Only numeric positions are published. An author can attach arbitrary
 // metadata to the input tuple without making it part of the output.
-type Positions<
-  R extends readonly unknown[],
-  A extends readonly unknown[] = readonly [],
-> = number extends R["length"]
-  ? readonly Bound<R[number]>[]
-  : A["length"] extends R["length"]
-    ? A
-    : Positions<R, readonly [...A, Bound<R[A["length"]]>]>;
+type Issued<R> = { readonly [K in keyof R]: Bound<R[K]> };
 export type Bindings<R> = R extends readonly unknown[]
-  ? Positions<R>
+  ? readonly [...Issued<R>] & {
+      readonly [K in keyof R as K extends `${number}` ? K : never]: Bound<R[K]>;
+    }
   : undefined;
 
 // [LAW:locality-or-seam] Names and their proposed authorities live together
