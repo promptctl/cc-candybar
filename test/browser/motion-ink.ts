@@ -245,7 +245,8 @@ function split(device: Device) {
   const upload = gl.texSubImage2D;
   let uploads = 0;
   gl.texSubImage2D = (...args: unknown[]) => {
-    if (args.at(-1) instanceof HTMLCanvasElement) uploads++;
+    // Ink uses byte channels. The light grid uploads floats separately.
+    if (args.at(-2) === gl.UNSIGNED_BYTE) uploads++;
     Reflect.apply(upload, gl, args);
   };
   try {
