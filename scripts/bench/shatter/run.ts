@@ -20,6 +20,7 @@ try {
     define: {
       "process.env.NODE_ENV": '"production"',
       DRAIN_EACH_FRAME: JSON.stringify(process.argv.includes("--sync")),
+      PACED: JSON.stringify(process.argv.includes("--paced")),
     },
   });
   const result = JSON.parse(

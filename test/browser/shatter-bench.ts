@@ -5,6 +5,23 @@ import { partKey } from "../../src/render/part";
 import type { PanelRow } from "../../src/render/picture";
 
 declare const DRAIN_EACH_FRAME: boolean;
+declare const PACED: boolean;
+const host = (
+  window as unknown as {
+    webkit: {
+      messageHandlers: {
+        measured: { postMessage(s: string): void };
+        pace: { postMessage(ms: number): void };
+      };
+    };
+  }
+).webkit.messageHandlers;
+function pace(ms: number) {
+  return new Promise<void>((advance) => {
+    Object.assign(window, { advance });
+    host.pace.postMessage(ms);
+  });
+}
 const period = 1000 / 60;
 const wall = performance.now.bind(performance);
 const colors = [
@@ -94,7 +111,6 @@ async function measure() {
   sizeBar(bar, { width: 10, height: 22 });
   await loadBarFonts(document);
   const gpu = await device();
-  // Advance the real panel's frame queue by exactly one display interval.
   // Keep the independent monotonic clock for all cost measurements.
   let time = 0,
     id = 0;
@@ -108,8 +124,8 @@ async function measure() {
   window.cancelAnimationFrame = (key) => {
     pending.delete(key);
   };
-  function tick() {
-    time += period;
+  function tick(delta = period) {
+    time += delta;
     for (const [key, fn] of [...pending]) if (pending.delete(key)) fn(time);
   }
   const panel = controls(
@@ -144,15 +160,24 @@ async function measure() {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     drain();
     const ready = wall();
+    let previous = ready;
+    let due = 1;
+    const starts: number[] = [];
     const cpu: number[] = [],
       total: number[] = [];
     while (layer()) {
+      if (PACED) await pace(ready + due * period - wall());
       const at = wall();
-      tick();
+      // Paced runs include real jitter. A long draw can skip a refresh
+      // and the solver must catch up on the following frame.
+      tick(PACED ? at - previous : period);
+      previous = at;
       if (!layer()) break;
       cpu.push(wall() - at);
       if (DRAIN_EACH_FRAME) drain();
       total.push(wall() - at);
+      starts.push(at - ready);
+      due = Math.max(due + 1, Math.floor((wall() - ready) / period) + 1);
       if (cpu.length > 600) throw Error(action + " did not settle");
     }
     drain();
@@ -166,6 +191,14 @@ async function measure() {
       setupMs: ready - start,
       frames: cpu.length,
       elapsedMs: wall() - ready,
+      ...(PACED
+        ? {
+            starts,
+            fps: (starts.length * 1000) / starts.at(-1)!,
+            missedRefreshes:
+              Math.round(starts.at(-1)! / period) - starts.length,
+          }
+        : {}),
       cpu: summarize(cpu),
       ...(DRAIN_EACH_FRAME ? { synchronized: summarize(total) } : {}),
       frameMs: total,
@@ -177,11 +210,5 @@ async function measure() {
   return { budgetMs: period, scale: devicePixelRatio, runs };
 }
 const report = (result: unknown) =>
-  (
-    window as unknown as {
-      webkit: {
-        messageHandlers: { measured: { postMessage(s: string): void } };
-      };
-    }
-  ).webkit.messageHandlers.measured.postMessage(JSON.stringify(result));
+  host.measured.postMessage(JSON.stringify(result));
 measure().then(report, (e) => report({ error: String(e) + " " + e.stack }));
