@@ -474,3 +474,8 @@ if (!reading.accepted || reading.result !== 6 || twice(3) !== 6) throw Error("wi
 Only the selected width must stay available until withdrawal of the query.
 In `example/query.ts`, changing a label leaves the operation alone. A second
 calculation samples a fade at supplied presentation times in either order.
+
+For a calculation with multiple inputs, the world selects every reading at
+one revision before calling your capture functions or projection. In
+`example/area.ts`, a capture changes a 3 × 4 panel to 8 × 9. That evaluation
+still returns 12. The next returns 72.

@@ -5,10 +5,7 @@ import {
   type Reading,
 } from "@promptctl/candymotion";
 
-function result<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
+import { result } from "./result.js";
 function refused(
   attempt: Outcome<unknown>,
   key: PropertyKey,

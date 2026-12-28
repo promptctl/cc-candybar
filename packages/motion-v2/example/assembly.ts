@@ -1,15 +1,11 @@
 import {
   createWorld,
   type Local,
-  type Outcome,
   type Reference,
   type Reading,
 } from "@promptctl/candymotion";
 
-function result<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
+import { result } from "./result.js";
 const stage = Symbol("stage"),
   anchor = Symbol("anchor"),
   pin = Symbol("pin");

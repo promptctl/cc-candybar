@@ -1,13 +1,6 @@
-import {
-  createWorld,
-  type Location,
-  type Outcome,
-} from "@promptctl/candymotion";
+import { createWorld, type Location } from "@promptctl/candymotion";
 
-function result<T>(outcome: Outcome<T>): T {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
+import { result } from "./result.js";
 
 const scope = Symbol("stage");
 const world = createWorld(scope),

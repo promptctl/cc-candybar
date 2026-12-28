@@ -4,10 +4,7 @@ import {
   type Outcome,
   type Slot,
 } from "@promptctl/candymotion";
-function result<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
+import { result } from "./result.js";
 const stage = Symbol("stage"),
   id = Symbol("target"),
   place = Symbol("place");
