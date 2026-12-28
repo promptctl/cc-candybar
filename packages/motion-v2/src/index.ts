@@ -66,8 +66,7 @@ export interface Element<R extends symbol, D extends ElementDomain> {
 
 // [LAW:composability] The author supplies access to the values. Reading them
 // does not require an installation or a particular packed storage layout.
-export interface Attribute<R extends symbol, D extends ElementDomain, Value> {
-  readonly representation: R;
-  readonly domain: D;
-  readonly read: Operation<Element<R, D>, Value>;
-}
+export type Attribute<E extends Element<symbol, ElementDomain>, Value> = Pick<
+  E,
+  "representation" | "domain"
+> & { readonly read: Operation<E, Value> };

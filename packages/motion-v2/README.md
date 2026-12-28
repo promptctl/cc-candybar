@@ -163,31 +163,33 @@ const a = { representation: sheet, domain: "corner", id: Symbol(), point: origin
 const b = { ...a, id: Symbol(), face: right };
 const first: UV = { frame: "artwork", x: 0, y: 0 };
 const last: UV = { ...first, x: 1 };
-const ink: Attribute<OnSheet, "corner", UV> = {
+const ink: Attribute<typeof a, UV> = {
   representation: sheet, domain: "corner",
   read: c => c.id === a.id ? first : last,
 };
 if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
 
-const faceInk: Attribute<OnSheet, "face", UV> = {
+const faceInk: Attribute<typeof left, UV> = {
   representation: sheet, domain: "face",
   read: f => f.id === left.id ? last : first,
 };
 const converted: typeof ink = {
   representation: sheet, domain: "corner",
-  read: c => faceInk.read(c.id === a.id ? a.face : b.face),
+  read: c => faceInk.read(c.face),
 };
 if (converted.read(a).x !== 1 || converted.read(b).x !== 0) throw Error("face lookup");
+const third = { ...a, id: Symbol() };
+if (converted.read(third) !== last) throw Error("reused face");
 
-const mass: Attribute<OnSheet, "piece", Quantity<"kg">> = {
+const mass: Attribute<typeof piece, Quantity<"kg">> = {
   representation: sheet, domain: "piece", read: () => ({ unit: "kg", value: 2 }),
 };
 const piece: Element<OnSheet, "piece"> = { representation: sheet, domain: "piece", id: Symbol() };
 if (mass.read(piece).value !== 2) throw Error("mass");
-const height: Attribute<OnSheet, "point", number> = {
+const height: Attribute<typeof origin, number> = {
   representation: sheet, domain: "point", read: () => 3,
 };
-const visible: Attribute<OnSheet, "instance", boolean> = {
+const visible: Attribute<typeof instance, boolean> = {
   representation: sheet, domain: "instance", read: () => true,
 };
 const instance: Element<OnSheet, "instance"> = { representation: sheet, domain: "instance", id: Symbol() };
