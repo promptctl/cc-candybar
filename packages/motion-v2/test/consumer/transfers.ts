@@ -220,15 +220,24 @@ for (const halves of [
         piece(anchor.face.id, material(12, 12, 24)),
         balance(),
       );
+      const point = d.install({
+        id: Symbol(),
+        initial: anchor,
+        capture: (p) => ({ face: { ...p.face }, local: { ...p.local } }),
+      });
       const support = d.connect({
         id: Symbol(),
-        endpoints: { body: ring },
-        requirements: { body: { accepts: (m) => m.kg === 12 } },
+        endpoints: { body: ring, point },
+        requirements: {
+          body: { accepts: (m) => m.kg === 12 },
+          point: { accepts: (p) => p.face.id === anchor.face.id },
+        },
       });
       return { ring, support };
     }),
   );
   const { ring, support } = initial.result;
+  const previous = success(world.read(support)).result.point;
   function split(choice?: symbol, wrong = false) {
     return world.edit((d) => {
       function half(part: typeof left) {
@@ -248,7 +257,7 @@ for (const halves of [
       const first = half(left),
         second = half(right);
       const resolved = cut(
-        { shape: sheet, anchor },
+        { shape: sheet, anchor: success(world.read(previous)).result },
         pieces,
         map.survivors,
         choice,
@@ -256,11 +265,20 @@ for (const halves of [
       const children = { first, second };
       if (resolved.shape === sheet || !resolved.anchor) return children;
       d.withdraw(support);
+      d.withdraw(previous);
       const body = resolved.anchor.face.id === left.face.id ? first : second;
+      const point = d.install({
+        id: Symbol(),
+        initial: resolved.anchor,
+        capture: (p) => ({ face: { ...p.face }, local: { ...p.local } }),
+      });
       const connection = d.connect({
         id: Symbol(),
-        endpoints: { body },
-        requirements: { body: { accepts: (m) => m.kg === 6 } },
+        endpoints: { body, point },
+        requirements: {
+          body: { accepts: (m) => m.kg === 6 },
+          point: { accepts: (p) => p.face.id === body.id },
+        },
       });
       return { ...children, connection };
     });
@@ -270,18 +288,39 @@ for (const halves of [
     issue.connection !== support ||
     refused(split(right.face.id, true)).cause !== "unassigned momentum" ||
     world.revision !== initial.revision ||
-    world.size !== 2 ||
+    world.size !== 3 ||
     success(world.read(support)).result.body !== ring ||
     success(world.read(ring)).result["kg m²/s"] !== 24
   )
     throw Error("partial cut");
+  const retained = success(
+    world.read(success(world.read(support)).result.point),
+  ).result;
+  if (
+    retained.face.id !== anchor.face.id ||
+    retained.local.frame !== sheet ||
+    retained.local.x !== 2 ||
+    retained.local.y !== 0.5
+  )
+    throw Error("lost original support point");
   const result = success(split(right.face.id));
   const { first, second } = result.result;
+  if (!("connection" in result.result))
+    throw Error("missing replacement support");
+  const replacement = success(world.read(result.result.connection)).result;
+  const mounted = success(world.read(replacement.point)).result;
+  if (
+    mounted.face.id !== right.face.id ||
+    mounted.local.frame !== pieces ||
+    mounted.local.x !== 2 ||
+    mounted.local.y !== 0.5 ||
+    world.read(previous).accepted
+  )
+    throw Error("lost remapped support point");
   const a = success(world.read(first)).result,
     b = success(world.read(second)).result;
   if (
-    !("connection" in result.result) ||
-    success(world.read(result.result.connection)).result.body !== second ||
+    replacement.body !== second ||
     world.read(ring).accepted ||
     world.read(support).accepted ||
     first === second ||
