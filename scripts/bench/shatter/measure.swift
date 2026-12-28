@@ -35,7 +35,8 @@ config.userContentController.add(Results(), name: "measured")
 config.userContentController.add(Pacer(), name: "pace")
 let page = WKWebView(frame: NSRect(x: 0, y: 0, width: 1290, height: 66), configuration: config)
 page.loadFileURL(root.appendingPathComponent("index.html"), allowingReadAccessTo: root)
-DispatchQueue.main.asyncAfter(deadline: .now() + 90) {
+let timeout = CommandLine.arguments.dropFirst(2).first.flatMap(Int.init) ?? 90
+DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(timeout)) {
     FileHandle.standardError.write(Data("WebKit did not report its measurement\n".utf8))
     exit(1)
 }

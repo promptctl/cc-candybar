@@ -1,11 +1,17 @@
 import { controls, device, layoutShatter } from "../../src/window-app/controls";
 import { sizeBar } from "../../src/window-app/terminal";
 import { loadBarFonts } from "../../src/window-app/fonts";
+import {
+  entryStyles,
+  exitStyles,
+  type ShatterStyle,
+} from "../../src/window-app/shatter-style";
 import { partKey } from "../../src/render/part";
 import type { PanelRow } from "../../src/render/picture";
 
 declare const DRAIN_EACH_FRAME: boolean;
 declare const PACED: boolean;
+declare const PAIR: string | null;
 const host = (
   window as unknown as {
     webkit: {
@@ -97,6 +103,43 @@ const open = [
   ...closed,
 ];
 
+function cycle(style: ShatterStyle, closeEntry = style.entry) {
+  return [
+    ["startup", closed, 813, style],
+    ["open", open, 2516685662, style],
+    ["close", closed, 2499908043, { ...style, entry: closeEntry }],
+  ] as const;
+}
+
+// [LAW:one-source-of-truth] Derive coverage from the live catalog. The
+// benchmark and the renderer must agree on every style in both directions.
+function transitions(pair: string | null) {
+  const policies = ["random", "auto"] as const;
+  if (pair !== null) {
+    const [out, into, extra] = pair.split(":");
+    const exit = [...exitStyles, ...policies].find((s) => s === out);
+    const entry = [...entryStyles, ...policies].find((s) => s === into);
+    if (!exit || !entry || extra !== undefined)
+      throw Error("Unknown exit:entry pair " + pair);
+    return cycle({ exit, entry });
+  }
+  const matching = exitStyles.map<ShatterStyle>((exit) => ({
+    exit,
+    entry: exit === "shatter" ? "assemble" : exit,
+  }));
+  for (const entry of entryStyles)
+    if (!matching.some((style) => style.entry === entry))
+      throw Error("Unpaired entrance " + entry);
+  // Rotate entrances on closing to cover different release and arrival
+  // combinations without changing the selected exit.
+  return [
+    ...matching.flatMap((style, i) =>
+      cycle(style, matching[(i + 1) % matching.length]!.entry),
+    ),
+    ...policies.flatMap((style) => cycle({ exit: style, entry: style })),
+  ];
+}
+
 function summarize(values: number[]) {
   const sorted = values.slice().sort((a, b) => a - b);
   return {
@@ -138,24 +181,21 @@ async function measure() {
   );
   const pixel = new Uint8Array(4);
   const runs = [];
-  for (const [action, rows, seed] of [
-    ["startup", closed, 813],
-    ["open", open, 2516685662],
-    ["close", closed, 2499908043],
-  ] as const) {
+  for (const [action, rows, seed, style] of transitions(PAIR)) {
+    const label = `${action} ${style.exit}:${style.entry}`;
     const start = wall();
     panel.show(
       rows,
       rows,
       undefined,
-      layoutShatter(action === "startup" ? "startup" : "menu", seed),
+      layoutShatter(action === "startup" ? "startup" : "menu", seed, style),
     );
     const layer = () =>
       bar.querySelector<HTMLCanvasElement>("canvas[data-shatter]");
     for (let i = 0; !layer() && i < 10; i++) tick();
     const canvas = layer(),
       gl = canvas?.getContext("webgl2");
-    if (!canvas || !gl) throw Error("No WebGL layer for " + action);
+    if (!canvas || !gl) throw Error("No WebGL layer for " + label);
     const drain = () =>
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     drain();
@@ -178,13 +218,15 @@ async function measure() {
       total.push(wall() - at);
       starts.push(at - ready);
       due = Math.max(due + 1, Math.floor((wall() - ready) / period) + 1);
-      if (cpu.length > 600) throw Error(action + " did not settle");
+      if (cpu.length > 600) throw Error(label + " did not settle");
     }
     drain();
     if (!cpu.length || gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
-      throw Error("Incomplete " + action);
+      throw Error("Incomplete " + label);
     runs.push({
       action,
+      exit: action === "startup" ? null : style.exit,
+      entry: style.entry,
       width: canvas.width,
       height: canvas.height,
       seed,

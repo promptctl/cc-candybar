@@ -6,9 +6,15 @@ Run from the repository root on macOS with dependencies installed.
 pnpm exec tsx scripts/bench/shatter/run.ts > frames.json
 pnpm exec tsx scripts/bench/shatter/run.ts --sync > synchronized.json
 pnpm exec tsx scripts/bench/shatter/run.ts --paced --sync > paced.json
+pnpm exec tsx scripts/bench/shatter/run.ts --paced --sync --styles > styles.json
+pnpm exec tsx scripts/bench/shatter/run.ts --paced --sync --pair burn:scan > burn-scan.json
 ```
 
 The runner creates a nonpersistent WKWebView without a window. The actual panel controls render a seeded startup, menu opening and menu closing at a terminal width of 129 columns. Only the fixture and refresh clock are synthetic. By default the clock advances by 1/60 second per tick even if the screen is locked or a frame is slow. A separate monotonic clock measures elapsed work. Nothing attaches to the daemon.
+
+The baseline uses Shatter and Gather. Use `--styles` to measure each entrance at startup, each paired exit and entrance when opening, then a different entrance with that exit when closing. Two more cycles exercise a seeded mix per segment and a seeded choice per pass. All cycles share the same WebKit view. The `exit` and `entry` fields identify the requested styles on each run. Startup has no exit.
+
+Use `--pair exit:entry` to isolate one combination in both menu directions. Choose `shatter` for an exit or `assemble` for an entrance. Both sides also accept `burn`, `smoke`, `teleport`, `scan`, `scramble`, `random` and `auto`.
 
 Use `--paced` on macOS 14 or later to give WebKit a real run loop between frames. A native timer calls into the page at 60 Hz. The solver sees elapsed time including any scheduling delays. The `starts` array gives each frame's start in milliseconds after setup. The `fps` field reports the rate of draws through the last start, and `missedRefreshes` estimates the skipped intervals over that time. Check both the gaps between starts and the time spent drawing. A late wake can miss a deadline even when a draw takes less than 16.67 ms.
 
