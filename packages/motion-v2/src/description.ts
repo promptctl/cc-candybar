@@ -14,12 +14,18 @@ export interface State<Value, Rule extends object> {
   readonly evolution: Rule;
 }
 
-// [LAW:composability] A relationship is itself addressable. Each named role
-// specifies just the endpoint data its author needs.
-export type Relationship<
-  Id extends symbol,
-  Roles extends Record<keyof Roles, Subject<symbol, object>>,
-> = Subject<Id, { endpoints: Readonly<Roles> }>;
+// [LAW:types-are-the-program] Check each alternative on its own. A shorter
+// alternative must not hide an invalid additional role on a longer one.
+type Identified<Roles> = Roles extends {
+  [K in keyof Roles]-?: Subject<symbol, object>;
+}
+  ? true
+  : false;
+
+export type Relationship<Id extends symbol, Roles extends object> =
+  false extends Identified<Roles>
+    ? never
+    : Subject<Id, { endpoints: Readonly<Roles> }>;
 
 // [LAW:types-are-the-program] A measurement carries its meaning into a binding.
 export interface Quantity<Unit extends string> {

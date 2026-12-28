@@ -22,7 +22,9 @@ export interface Selection<
 
 type Reading<S extends Selection, Value> =
   S extends Selection<infer R, infer D>
-    ? Selection<R, D> & { readonly read: Operation<S, Value> }
+    ? symbol extends R
+      ? never
+      : Selection<R, D> & { readonly read: Operation<S, Value> }
     : never;
 
 export type Attribute<S extends Selection, Value> = Reading<

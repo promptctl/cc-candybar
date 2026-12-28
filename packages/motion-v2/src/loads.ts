@@ -8,7 +8,9 @@ import type {
 
 // [LAW:one-way-deps] Only mechanics constrains which spaces and units can
 // describe a load. A point in an artwork or screen frame is still a point.
-export type PhysicalFrame<Id extends symbol> = "world" | { readonly local: Id };
+export type PhysicalFrame<Id extends symbol> =
+  | "world"
+  | (symbol extends Id ? never : { readonly local: Id });
 export type LoadReceiver = Subject<
   symbol,
   { accepts: "N" } | { accepts: "N s" }

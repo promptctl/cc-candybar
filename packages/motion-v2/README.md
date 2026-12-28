@@ -66,8 +66,19 @@ if (drive(powered) !== 2 || drive({ motor: { speed: 3 } }) !== 3) throw Error("m
 
 // @ts-expect-error An unpowered hinge supplies no motor.
 const motor: Parameters<typeof drive>[0] = hinge;
-// @ts-expect-error A bare property carries no endpoint identity.
 type LooseHinge = Relationship<typeof pivot, { moving: Anchor }>;
+// @ts-expect-error A bare property carries no endpoint identity.
+const loose: LooseHinge = { id: pivot, endpoints: { moving: { anchor: 3 } } };
+const pin = Symbol("pin");
+type Mount = Relationship<typeof pivot, readonly [Sheet, typeof stand] | { [pin]: Sheet }>;
+const pair: Mount = { id: pivot, endpoints: [panel, stand] };
+const single: Mount = { id: pivot, endpoints: { [pin]: panel } };
+type Broken = Relationship<typeof pivot, { moving: Sheet } | { moving: Sheet, [pin]: number }>;
+// @ts-expect-error Every declared alternative must identify all of its endpoints.
+const hidden: Broken = { id: pivot, endpoints: { moving: panel, [pin]: 1 } };
+type Disjoint = Relationship<typeof pivot, { moving: Sheet } | { fixed: number }>;
+// @ts-expect-error A different set of role names cannot hide a number.
+const invalid: Disjoint = { id: pivot, endpoints: { fixed: 1 } };
 // @ts-expect-error Two anchors with the same shape can identify different subjects.
 const wrongEnd: Hinge["endpoints"]["moving"] = stand;
 // @ts-expect-error A representation in the base frame needs an explicit mapping.
@@ -116,6 +127,10 @@ const back: Local = pixel;
 const displayed: typeof force = { ...force, at: pixel };
 // @ts-expect-error A local application point belongs to the specific receiver.
 const other: typeof push = { ...push, at: port };
+// A world point is meaningful even if the specific receiver is still unknown.
+const worldLoad: AppliedLoad<LoadReceiver> = { ...force, at: { frame: "world", x: 1, y: 2 } };
+// @ts-expect-error A receiver without a known identity cannot establish a local match.
+const unbound: AppliedLoad<LoadReceiver> = { ...push, at: port };
 // @ts-expect-error A load must say where it acts.
 const missing: typeof push = { target: grain, x: push.x, y: push.y };
 // @ts-expect-error An impulse cannot be integrated a second time as force.
@@ -238,6 +253,8 @@ if (shade.read(left) !== 1) throw Error("shade");
 const cornerShade: Parameters<typeof shade.read>[0] = a;
 // @ts-expect-error The copied sheet was available but was not selected.
 const otherShade: Parameters<typeof shade.read>[0] = { ...face, representation: copy };
+// @ts-expect-error A bound reader needs a particular representation.
+const unbound: Attribute<Selection<symbol, "face">, number> = { ...face, read: () => 1 };
 ```
 
 A selection can address a batch. The provider holds the storage. The reader
