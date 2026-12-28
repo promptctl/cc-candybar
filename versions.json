@@ -2,6 +2,161 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1359",
+      "ref": "refs/pull/1359/merge",
+      "sha": "bd480eb510abec2678dec193f015199638ec0084",
+      "timestamp": "2026-12-28T23:23:42.963Z",
+      "commits": [
+        {
+          "sha": "bd480eb510abec2678dec193f015199638ec0084",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:21:10-07:00",
+          "message": "Merge 1d426e26175fdff045e65b07c2de52e21373be96 into b75daf8863504ad848c177c51214407e6055eddf\n"
+        },
+        {
+          "sha": "1d426e26175fdff045e65b07c2de52e21373be96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:20:37-07:00",
+          "message": "refactor(motion): coalesce presentation work without losing physical observations\n"
+        },
+        {
+          "sha": "83041b19e389df042d4cee54b0c422f198e4ef5a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:18:27-07:00",
+          "message": "refactor(motion): give the canvas only transforms and dimensions\n"
+        },
+        {
+          "sha": "cc3c058c3204598825171f5c7dae9624493ab13c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:16:49-07:00",
+          "message": "feat(motion): show accepted Rapier poses in a live supported box example\n"
+        },
+        {
+          "sha": "b1c91ac43a2b103393664fa1634131f1e63d6d50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:12:20-07:00",
+          "message": "fix(motion): catch unrepresentable solver results before Rapier resets them\n"
+        },
+        {
+          "sha": "02577ba8162735c87027df23ca7c9465252f63b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:11:09-07:00",
+          "message": "fix(motion): classify traps across the entire native attempt\n"
+        },
+        {
+          "sha": "fdad0409a83bdfbc2314d9e32327a1d2abf54f3a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:10:17-07:00",
+          "message": "feat(motion): stop a damaged Rapier participant at its accepted prefix\n"
+        },
+        {
+          "sha": "a3a50de1830be66dd6a4b7c01ae35d2d2c596766",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:09:27-07:00",
+          "message": "fix(motion): release installation inputs when live resources take over\n"
+        },
+        {
+          "sha": "ae2c6b12d29b9d143c0eb484fb60d1271014b693",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:07:16-07:00",
+          "message": "refactor(motion): resolve strike data before crossing into native work\n"
+        },
+        {
+          "sha": "bbc575c327c28a2d93ee62d1af96acb135eb8c1d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:05:33-07:00",
+          "message": "feat(motion): recover refused Rapier intervals from accepted native inputs\n"
+        },
+        {
+          "sha": "f09a15197c6227da9ba19364f5c75fd6acc0c3a3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:58:39-07:00",
+          "message": "refactor(motion): expose pose readings without write authority\n"
+        },
+        {
+          "sha": "427bf5f6cbce21f07b72abf58944199c5d758667",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:57:37-07:00",
+          "message": "fix(motion): bind mechanical ownership to the actual timed world\n"
+        },
+        {
+          "sha": "bf6c16461af400ae700d728c4314829dab066f09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:55:33-07:00",
+          "message": "feat(motion): own an admitted set of native boxes and retained poses\n"
+        },
+        {
+          "sha": "d0aeb483e6515908f83acef3219f7c3b9c57b45e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:52:51-07:00",
+          "message": "test(motion): measure initialization against the instantiated bytes\n"
+        },
+        {
+          "sha": "d073443b8fdaba69e2ed301078bf506f4ad61ab9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:52:03-07:00",
+          "message": "refactor(motion): return the initialized fork to its consumer\n"
+        },
+        {
+          "sha": "ce882c797b7e8ce12946bd58824cb320d78519cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:51:01-07:00",
+          "message": "feat(motion): share the optional Rapier initialization attempt\n"
+        },
+        {
+          "sha": "7de97222dfd4ad34da89a6ad6dea56d464acad79",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:40:53-07:00",
+          "message": "docs(motion): start with our Rapier fork and test the first affected interval\n"
+        },
+        {
+          "sha": "21e8a43d66479bed2d3a3be5f3eca2d0f51a24e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:36:48-07:00",
+          "message": "docs(motion): require visible Rapier motion and independent physical wake\n"
+        },
+        {
+          "sha": "722648cb747d1bb21993d3f026a5088b7bb2035b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T15:04:12-07:00",
+          "message": "docs(motion): make the first tranche testable by independent authors\n"
+        },
+        {
+          "sha": "34657848ee98a4fc999bee57af601ff1fdc40fbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T14:58:39-07:00",
+          "message": "docs(motion): trace a material point through a proposed native interval\n"
+        },
+        {
+          "sha": "2e7fb5adfe4d1dabe6ea021c9f6dca7b266a7b4d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T14:43:47-07:00",
+          "message": "docs(motion): replace the migration milestone with a proposed capability tranche\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1358",
       "ref": "refs/pull/1358/merge",
       "sha": "159aff29cd07a8a8670ea90262ed6ce82d322f32",
