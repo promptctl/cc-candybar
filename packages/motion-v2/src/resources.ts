@@ -1,25 +1,54 @@
-import type { Provider } from "./binding.js";
+import type { Local, Provider, Rejection } from "./binding.js";
+
+interface Acquired {
+  readonly releases: Array<() => void>;
+}
+
+interface Request {
+  readonly local: Local;
+  readonly providers: readonly Provider[];
+  readonly member: Acquired;
+}
 
 // [LAW:effects-at-boundaries] Register each acquired use before preparing
 // the next. A provider can refuse after acquiring only part of its resources.
-export function prepare(
-  providers: readonly Provider[],
-  releases: Array<() => void>,
-) {
-  for (const provider of providers) {
-    try {
-      const cause = provider.prepare((end) => releases.push(end));
-      if (cause !== undefined) return { requirement: provider.name, cause };
-    } catch (error) {
-      return {
-        requirement: provider.name,
-        cause: error instanceof Error ? error.message : String(error),
-      };
+export function prepare(requests: Iterable<Request>): Rejection | undefined {
+  const acquired: Acquired[] = [];
+  for (const { local, member, providers } of requests) {
+    acquired.push(member);
+    for (const provider of providers) {
+      let cause: string | void;
+      try {
+        cause = provider.prepare((end) => member.releases.push(end));
+      } catch (error) {
+        cause = error instanceof Error ? error.message : String(error);
+      }
+      if (cause !== undefined) {
+        release(acquired);
+        return {
+          accepted: false,
+          target: local,
+          requirement: provider.name,
+          cause,
+        };
+      }
     }
   }
   return undefined;
 }
 
-export function release(releases: Array<() => void>) {
-  for (const end of releases.reverse()) end();
+// [LAW:effects-at-boundaries] A teardown failure cannot strand other uses.
+export function release(acquired: Acquired[]) {
+  const failures: unknown[] = [];
+  for (const member of acquired.reverse()) {
+    for (const end of member.releases.reverse()) {
+      try {
+        end();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+  }
+  if (failures.length)
+    throw new AggregateError(failures, "provider release failed");
 }

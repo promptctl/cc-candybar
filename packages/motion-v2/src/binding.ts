@@ -66,7 +66,7 @@ type Reading<T> =
 
 export type Connection<
   Id extends symbol,
-  Roles extends Record<string, Target<symbol>>,
+  Roles extends Record<PropertyKey, Target<symbol>>,
 > = Relationship<Id, Roles> & {
   readonly requirements: NoInfer<{
     readonly [K in keyof Roles]: {

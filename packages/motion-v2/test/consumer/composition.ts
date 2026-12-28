@@ -282,3 +282,49 @@ function controls(d: Draft, local: Local<Body>) {
     requirements,
   });
 }
+
+const joint = Symbol("link"),
+  role = Symbol("support");
+const connections = value(
+  world.edit((d) => ({
+    [joint]: d.connect({
+      id: joint,
+      endpoints: { [role]: a },
+      requirements: { [role]: anchor },
+    }),
+  })),
+);
+if (value(world.read(connections[joint]))[role] !== a) throw Error("lost role");
+refused(world.withdraw(a), "missing endpoint");
+value(world.dispose());
+refused(world.read(connections[joint]), "retired reference");
+
+const cleanup = createWorld(scope);
+const releases: number[] = [];
+value(
+  cleanup.install(point(3), {
+    providers: [
+      {
+        name: "two handles",
+        prepare(retain) {
+          retain(() => releases.push(1));
+          retain(() => {
+            releases.push(2);
+            throw Error("close failed");
+          });
+        },
+      },
+    ],
+  }),
+);
+try {
+  cleanup.dispose();
+  throw Error("lost cleanup failure");
+} catch (error) {
+  if (
+    !(error instanceof AggregateError) ||
+    error.errors[0].message !== "close failed" ||
+    releases.join() !== "2,1"
+  )
+    throw error;
+}

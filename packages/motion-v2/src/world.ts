@@ -6,13 +6,13 @@ import {
   type Connection,
   type Description,
   type Outcome,
+  type Provider,
   type Rejection,
   type Target,
   type Uses,
 } from "./binding.js";
 import type { Operation } from "./description.js";
 import { prepare, release } from "./resources.js";
-
 import {
   arrangement,
   check,
@@ -26,7 +26,7 @@ interface Cell<T> {
 }
 
 interface Member {
-  readonly cell: unknown;
+  readonly cell: Pick<Cell<unknown>, "read">;
   readonly capacity?: 1;
   readonly releases: Array<() => void>;
 }
@@ -46,17 +46,31 @@ function reject(
   return { accepted: false, target, requirement, cause };
 }
 
+interface Addition {
+  readonly local: Local;
+  readonly providers: readonly Provider[];
+  readonly member: Member;
+}
+
+// [LAW:composability] Preserve authored role keys, including symbols.
+function fields<T extends object>(
+  record: T,
+): Array<readonly [PropertyKey, T[keyof T]]> {
+  return Reflect.ownKeys(record).map(
+    (name) => [name, record[name as keyof T]] as const,
+  );
+}
+
 function proposal<W extends symbol>(
   instance: symbol,
   members: ReadonlyMap<Admission, Member>,
   current: Requirements,
 ) {
-  const added = new Map<Admission, Member>();
+  const added = new Map<Admission, Addition>();
   const locals = new Map<Local, Admission>();
   const retired = new Set<Admission>();
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
-  const resources = new Map<Admission, Uses>();
   let failure: Rejection | undefined;
   let closed = false;
 
@@ -85,8 +99,11 @@ function proposal<W extends symbol>(
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
     locals.set(key, ref);
-    added.set(ref, { cell, capacity: options.capacity, releases: [] });
-    resources.set(ref, options);
+    added.set(ref, {
+      local: key,
+      providers: options.providers ?? [],
+      member: { cell, capacity: options.capacity, releases: [] },
+    });
     return key;
   }
 
@@ -130,29 +147,30 @@ function proposal<W extends symbol>(
         });
       }
     },
-    connect<Id extends symbol, Roles extends Record<string, Target<W>>>(
+    connect<Id extends symbol, Roles extends Record<PropertyKey, Target<W>>>(
       link: Connection<Id, Roles>,
       options: Uses = {},
     ) {
       const ref = new Admission<W, Id, Bindings<Roles>>(instance, link.id);
-      const endpoints: Array<[string, Admission]> = [];
-      for (const [role, input] of Object.entries(link.endpoints)) {
+      const endpoints: Array<[PropertyKey, Admission]> = [];
+      for (const [key, input] of fields(link.endpoints)) {
+        const role = String(key);
         const target = resolve(input);
         if (!target) continue;
-        const rule = link.requirements[role];
+        const rule = link.requirements[key];
         if (!rule) {
           failure = reject(input, role, "missing requirement");
           continue;
         }
-        const accepts = rule.accepts.bind(rule);
+        const accepts = rule.accepts.bind(rule) as Operation<unknown, boolean>;
         inputs.push({
           target,
           role,
           connection: ref,
           claim: rule.claim,
-          accepts: (read) => accepts(read() as Parameters<typeof accepts>[0]),
+          accepts: (read) => accepts(read()),
         });
-        endpoints.push([role, target]);
+        endpoints.push([key, target]);
       }
       const bound = Object.freeze(Object.fromEntries(endpoints));
       return add(
@@ -166,14 +184,11 @@ function proposal<W extends symbol>(
   const lookup = (ref: Admission) =>
     retired.has(ref)
       ? undefined
-      : (added.get(ref) ?? changes.get(ref) ?? members.get(ref));
+      : (added.get(ref)?.member ?? changes.get(ref) ?? members.get(ref));
 
-  function name(ref: Admission) {
-    for (const [key, candidate] of locals) if (candidate === ref) return key;
-    return ref;
-  }
+  const name = (ref: Admission) => added.get(ref)?.local ?? ref;
 
-  function commit<R extends Record<string, Local<Admission<W>>>>(
+  function commit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     request: R,
     publish: (
       result: Bindings<R>,
@@ -182,7 +197,7 @@ function proposal<W extends symbol>(
   ): Outcome<Bindings<R>> {
     closed = true;
     const bindings = Object.fromEntries(
-      Object.entries(request).map(([key, local]) => [key, resolve(local)]),
+      fields(request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
     const next = arrangement(current, inputs, retired);
@@ -199,25 +214,15 @@ function proposal<W extends symbol>(
         group,
         member && {
           capacity: member.capacity,
-          read: (member.cell as Cell<unknown>).read,
+          read: member.cell.read,
         },
         name,
         (use) => changes.has(target) || added.has(use.connection),
       );
       if (problem) return problem;
     }
-    const provisional: Member[] = [];
-    for (const [ref, member] of added) {
-      provisional.push(member);
-      const refused = prepare(
-        resources.get(ref)?.providers ?? [],
-        member.releases,
-      );
-      if (refused) {
-        for (const work of provisional.reverse()) release(work.releases);
-        return { accepted: false, target: name(ref), ...refused };
-      }
-    }
+    const refused = prepare(added.values());
+    if (refused) return refused;
     return publish(bindings as Bindings<R>, next);
   }
 
@@ -229,24 +234,18 @@ export function createWorld<W extends symbol>(_scope: W) {
   const members = new Map<Admission, Member>();
   let requirements: Requirements = new Map();
   let revision = 0;
-  let disposed = false;
-  let editing = false;
+  let state: "available" | "disposed" | "edit in progress" = "available";
 
   function accepted<T>(result: T): Outcome<T> {
     return { accepted: true, result, revision };
   }
 
   type Draft = ReturnType<typeof proposal<W>>["draft"];
-  function edit<R extends Record<string, Local<Admission<W>>>>(
+  function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Draft, R>,
   ): Outcome<Bindings<R>> {
-    if (disposed || editing)
-      return reject(
-        "world",
-        "available world",
-        disposed ? "disposed" : "edit in progress",
-      );
-    editing = true;
+    if (state !== "available") return reject("world", "available world", state);
+    state = "edit in progress";
     try {
       const pending = proposal<W>(instance, members, requirements);
       const request = author(pending.draft);
@@ -259,13 +258,13 @@ export function createWorld<W extends symbol>(_scope: W) {
           members.delete(ref);
         }
         for (const [ref, member] of pending.changes) members.set(ref, member);
-        for (const [ref, member] of pending.added) members.set(ref, member);
+        for (const [ref, { member }] of pending.added) members.set(ref, member);
         revision++;
-        for (const member of old) release(member.releases);
+        release(old);
         return accepted(result);
       });
     } finally {
-      editing = false;
+      state = "available";
     }
   }
 
@@ -315,18 +314,14 @@ export function createWorld<W extends symbol>(_scope: W) {
       return change.accepted ? accepted(undefined) : change;
     },
     dispose() {
-      if (disposed || editing)
-        return reject(
-          "world",
-          "available world",
-          disposed ? "disposed" : "edit in progress",
-        );
-      disposed = true;
+      if (state !== "available")
+        return reject("world", "available world", state);
+      state = "disposed";
       const old = [...members.values()];
       members.clear();
       requirements = new Map();
       revision++;
-      for (const member of old) release(member.releases);
+      release(old);
       return accepted(undefined);
     },
   };
