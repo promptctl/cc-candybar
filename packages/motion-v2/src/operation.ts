@@ -1,32 +1,9 @@
-import type { Evaluation, Local, Reading } from "./access.js";
+import type { Evaluation } from "./access.js";
 import type { Operation } from "./description.js";
-import type { Declarations, Use } from "./requirements.js";
+import type { Declarations, Use, Input } from "./requirements.js";
 
-type Key<D> = D extends { readonly role: infer K } ? K : D;
-type Value<R> =
-  R extends Local<infer Ref>
-    ? Value<Ref>
-    : R extends Reading<symbol, infer T>
-      ? T
-      : never;
-// A dynamic key without an index signature makes no promise about the
-// selected type. A tuple position and its decimal spelling are one key.
-type Alias<K> = K extends number
-  ? `${K}`
-  : K extends `${infer N extends number}`
-    ? N
-    : never;
-type Input<P, K> = P extends unknown
-  ? K extends keyof P
-    ? Value<P[K]>
-    : [Alias<K>] extends [never]
-      ? unknown
-      : Alias<K> extends keyof P
-        ? Value<P[Alias<K>]>
-        : unknown
-  : never;
 type Inputs<D extends Declarations, P> = {
-  -readonly [J in keyof D]: Input<P, Key<D[J]>>;
+  -readonly [J in keyof D]: Input<P, D[J]>;
 };
 export type Projection<D extends Declarations, P, I> = (
   ...values: Inputs<D, P>

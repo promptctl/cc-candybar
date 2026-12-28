@@ -12,6 +12,7 @@ import {
   requirements,
   type Declarations,
   type Endpoints,
+  type Provider,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
 import type { Projection } from "./operation.js";
@@ -237,7 +238,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     >(
       operation: Operation<I, O>,
       roles: D,
-      provider: P,
+      provider: Provider<D, P>,
       project: NoInfer<Projection<D, P, I>>,
     ): Outcome<Query<W, O>> {
       return one(provider, (draft) =>
@@ -251,10 +252,10 @@ export function createWorld<W extends symbol>(_scope: W) {
       );
     },
 
-    connect<
-      const D extends Declarations,
-      Provider extends Endpoints<W, NoInfer<D>>,
-    >(roles: D, provider: Provider): Outcome<Lifetime<W>> {
+    connect<const D extends Declarations, P extends Endpoints<W, NoInfer<D>>>(
+      roles: D,
+      provider: Provider<D, P>,
+    ): Outcome<Lifetime<W>> {
       return one(provider, (draft) => draft.connect(roles, provider));
     },
 

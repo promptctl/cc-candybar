@@ -19,3 +19,4 @@ export type { Edit, Bindings } from "./edit.js";
 export type { Description, Capture } from "./values.js";
 export { claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
+export type { Provider } from "./requirements.js";
