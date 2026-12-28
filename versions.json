@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1334",
-      "ref": "refs/pull/1334/merge",
-      "sha": "a90e53e6aafb4cdbf1d2b18c198bc31372c4da23",
-      "timestamp": "2026-12-28T06:55:04.532Z",
-      "commits": [
-        {
-          "sha": "a90e53e6aafb4cdbf1d2b18c198bc31372c4da23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:52:23-07:00",
-          "message": "Merge d8ea4af79bb6bcae9d0424ab58ab6f7fc27be664 into 8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a\n"
-        },
-        {
-          "sha": "d8ea4af79bb6bcae9d0424ab58ab6f7fc27be664",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:52:10-07:00",
-          "message": "fix(motion): preserve valid tuple and dictionary input alternatives\n"
-        },
-        {
-          "sha": "725aa32b3bc1dc8cd923c65af225eeea4cdeabc2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:49:45-07:00",
-          "message": "fix(motion): check input alternatives and preserve failures at provider boundaries\n"
-        },
-        {
-          "sha": "545481d1cc6826afe5fc8b8f3b73e9daa558f3f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:45:56-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-stateful-omo\n"
-        },
-        {
-          "sha": "41fc5a6a577af512486217af7d9a47e5dd89506e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:45:26-07:00",
-          "message": "refactor(motion): invalidate readers from accepted public value changes\n"
-        },
-        {
-          "sha": "195fead6830d86a3062e5a6c0d614e34f06c02f4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:44:07-07:00",
-          "message": "refactor(motion): keep private history with its rule and bind all output alternatives\n"
-        },
-        {
-          "sha": "dd450085b028109578a7ecc16b082eabe5f987b4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:42:22-07:00",
-          "message": "feat(motion): stage a participant’s state and coupled results together\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a",
-      "timestamp": "2026-12-28T06:48:02.976Z",
+      "sha": "093ffa27fe407e59aa714561177642e066c81902",
+      "timestamp": "2026-12-28T07:03:08.210Z",
       "commits": [
         {
-          "sha": "8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T06:45:46Z",
-          "message": "chore(release): set `package.json` to 1.363.0\n\n## [1.363.0](https://github.com/promptctl/cc-candybar/compare/v1.362.0...v1.363.0) (2026-12-28)\n\n### Features\n\n* **motion:** advance a world on one exact simulation clock ([#1333](https://github.com/promptctl/cc-candybar/issues/1333)) ([52cf4b5](https://github.com/promptctl/cc-candybar/commit/52cf4b5128a2667d7d258962c7b9e1fc2c99ace4))\n"
+          "sha": "093ffa27fe407e59aa714561177642e066c81902",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T00:00:29-07:00",
+          "message": "feat(motion): advance stateful and coupled participants once per interval (#1334)\n\n* feat(motion): stage a participant’s state and coupled results together\n\n* refactor(motion): keep private history with its rule and bind all output alternatives\n\n* refactor(motion): invalidate readers from accepted public value changes\n\n* fix(motion): check input alternatives and preserve failures at provider boundaries\n\n* fix(motion): preserve valid tuple and dictionary input alternatives"
         }
       ]
     },
