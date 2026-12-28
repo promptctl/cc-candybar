@@ -36,9 +36,9 @@ type Declaration =
 export type Declarations = readonly [Declaration, ...Declaration[]];
 // Check each requirement before combining its keys with any wider keys.
 // A provider must be usable by every rule that could be selected.
-type Endpoint<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
+type SuppliedRef<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
 type Supply<K extends PropertyKey, Ref, Draft> = (
-  provider: Readonly<Record<K, Endpoint<Ref, Draft> | undefined>>,
+  provider: Readonly<Record<K, SuppliedRef<Ref, Draft> | undefined>>,
 ) => void;
 type Supplies<W extends symbol, D, Draft> =
   D extends Reservation<infer K, infer T>
