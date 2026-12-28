@@ -1,3 +1,4 @@
+import { prepareFrontier, type Resumed } from "./frontier.js";
 import type { Seed } from "./continuation.js";
 import type { Due } from "./work.js";
 import { material } from "./material.js";
@@ -225,7 +226,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         effects.returned.push({ owner, bindings: issue.outputs });
     }
   }
-  let topology: { current: () => boolean; publish: () => void } | undefined;
+  let topology:
+    | { current: () => boolean; publish: (prior?: Resumed<W>) => void }
+    | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
@@ -251,7 +254,6 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       added?.calculations ?? [],
       retiring,
       added?.incoming,
-      !!seed,
     );
     if (proposed?.cause) return proposed;
     topology = proposed;
@@ -264,8 +266,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   const restore =
     seed &&
     added &&
-    graph.restore(seed, added.calculations, (ref, value) =>
-      resources.prepare(ref, () => added?.value(ref)?.copy?.(value)),
+    prepareFrontier(seed, added.calculations, (ref, value) =>
+      resources.prepare(ref, () => {
+        const copy = added?.value(ref)?.copy;
+        if (!copy) throw Error("missing capture policy");
+        return copy(value);
+      }),
     );
   const selection = changes.prepare(() => {
     if (
@@ -350,8 +356,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       }
       added?.publish(members, required);
       round?.publish();
-      topology?.publish();
-      restore?.();
+      topology?.publish(restore);
       added?.contributions.forEach((item, index) =>
         graph.submit({
           offer: item,

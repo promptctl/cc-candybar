@@ -147,6 +147,20 @@ for (const mode of ["sleep", "advance", "return", "retry"] as const) {
     calls !== (mode === "advance" || mode === "retry" ? 1 : 0)
   )
     throw Error("wrong continuation " + mode);
+  const extra = result(world.install({ id, initial: 0 }));
+  result(
+    world.edit((d) => {
+      d.derive(extra, timesTwo, [0], [accepted(a)], (n) => n);
+    }),
+  );
+  if (
+    !world.needsCalculation ||
+    result(world.inspect()).work[2]?.trigger?.kind !== "installed"
+  )
+    throw Error("new work mistaken for saved work");
+  result(world.calculate());
+  if (result(world.read(extra)) !== expected - 1 || world.needsCalculation)
+    throw Error("new reader");
   result(world.dispose());
 }
 

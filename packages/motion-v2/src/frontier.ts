@@ -6,11 +6,14 @@ import type { Span } from "./coverage.js";
 import { savedData, Unsupported } from "./provision.js";
 
 type Key = Identity<symbol>;
-type Earlier<W extends symbol> = WeakMap<Dependency<W>, () => unknown>;
-interface Execution<W extends symbol> {
+export type Earlier<W extends symbol> = WeakMap<Dependency<W>, () => unknown>;
+export interface Resumed<W extends symbol> {
+  pending: ReadonlyMap<Calculation<W>, Trigger<W>>;
+  overridden: ReadonlyMap<Reading<W, unknown>, Earlier<W>>;
+}
+export interface Execution<W extends symbol> {
   steps: ReadonlyMap<Lifetime<W>, Calculation<W>>;
-  ready: ReadonlyMap<Calculation<W>, Trigger<W>>;
-  timed: ReadonlyMap<Calculation<W>, Trigger<W>>;
+  trigger: (step: Calculation<W>) => Trigger<W> | undefined;
   overridden: ReadonlyMap<Reading<W, unknown>, Earlier<W>>;
 }
 interface Pending {
@@ -35,7 +38,7 @@ export function captureFrontier<W extends symbol>(
     const { inputs, outputs, owner } = step;
     steps.set(owner, {
       index: steps.size,
-      trigger: execution.ready.get(step) ?? execution.timed.get(step),
+      trigger: execution.trigger(step),
       inputs: inputs.map((input) => {
         const read = execution.overridden.get(input.reading)?.get(input);
         if (!read) return { when: input.when };
@@ -109,7 +112,7 @@ export function prepareFrontier<W extends symbol>(
   },
   steps: ReadonlyArray<Calculation<W>>,
   copy: (ref: Reading<W, unknown>, value: unknown) => unknown,
-) {
+): Resumed<W> {
   const pending = new Map<Calculation<W>, Trigger<W>>();
   const overridden = new Map<Reading<W, unknown>, Earlier<W>>();
   for (const key of seed.frontier.overridden)

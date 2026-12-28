@@ -1,5 +1,4 @@
-import type { Seed } from "./continuation.js";
-import { prepareFrontier } from "./frontier.js";
+import type { Resumed, Earlier as Prior } from "./frontier.js";
 import type { Appointment, Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
@@ -66,27 +65,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   }
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
-  type Earlier = WeakMap<Dependency<W>, () => unknown>;
+  type Earlier = Prior<W>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
+  function trigger(step: Calculation<W>) {
+    return ready.get(step) ?? timed.get(step);
+  }
   return {
-    execution: () => ({ steps: plan.steps, ready, timed, overridden }),
-    restore(
-      seed: Seed<W>,
-      steps: ReadonlyArray<Calculation<W>>,
-      copy: Parameters<typeof prepareFrontier<W>>[2],
-    ) {
-      const prior = prepareFrontier(seed, steps, copy);
-      return () => {
-        for (const [step, reason] of prior.pending) schedule(step, reason);
-        for (const [ref, values] of prior.overridden)
-          overridden.set(ref, values);
-      };
-    },
+    execution: () => ({ steps: plan.steps, trigger, overridden }),
+    trigger,
     get installed(): InstalledPlan<W> {
       return plan;
-    },
-    trigger(step: Calculation<W>) {
-      return ready.get(step) ?? timed.get(step);
     },
     wake({ owner, tick, cause }: Appointment<W>) {
       const step = plan.steps.get(owner);
@@ -203,7 +191,6 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       added: ReadonlyArray<Calculation<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       incoming?: ReadonlyArray<Pick<Contribution<W>, "to">>,
-      restoring = false,
     ) {
       let next: typeof plan.steps | undefined;
       for (const owner of retiring)
@@ -230,7 +217,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       return {
         cause: undefined,
         current: () => baseline === plan.steps,
-        publish() {
+        publish(prior?: Resumed<W>) {
           const outstanding = [...ready, ...timed];
           ready.clear();
           timed.clear();
@@ -241,7 +228,11 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           plan = ordered.plan;
           for (const [step, reason] of outstanding)
             if (!retiring.has(step.owner)) schedule(step, reason);
-          if (!restoring)
+          if (prior) {
+            for (const [step, reason] of prior.pending) schedule(step, reason);
+            for (const [ref, values] of prior.overridden)
+              overridden.set(ref, values);
+          } else
             for (const step of added) schedule(step, { kind: "installed" });
           for (const reading of overridden.keys())
             if (!plan.writers.has(reading)) overridden.delete(reading);

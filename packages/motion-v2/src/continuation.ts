@@ -7,7 +7,12 @@ import {
   type Reference,
   type registry,
 } from "./access.js";
-import { captureFrontier, orderSteps, type Frontier } from "./frontier.js";
+import {
+  captureFrontier,
+  orderSteps,
+  type Frontier,
+  type Execution,
+} from "./frontier.js";
 import type { Calculation } from "./order.js";
 import type { Use } from "./requirements.js";
 import { Unsupported, savedData } from "./provision.js";
@@ -55,7 +60,7 @@ export function save<W extends symbol>(
   revision: number,
   version: string,
   members: ReturnType<typeof registry<W>>,
-  execution: Parameters<typeof captureFrontier<W>>[0],
+  execution: Execution<W>,
 ) {
   const admissions = new Map<Key, Admission>();
   for (const [id, member] of members.entries()) {
