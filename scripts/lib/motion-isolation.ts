@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { readTypeConfig, readTypeProjects } from "./type-coverage.js";
-import { CODE_EXTENSIONS, isCodeFile } from "../import-zones.mjs";
+import { CODE_EXTENSIONS, isCodeFile, TEST_ROOTS } from "../import-zones.mjs";
 
 // [LAW:single-enforcer] A single syntax walk covers erased and runtime edges.
 // A computed loader target cannot prove the package independent.
@@ -63,7 +63,7 @@ export function checkMotionImports(
   const options = new Map<string, ts.CompilerOptions>();
   for (const { parsed } of projects)
     for (const file of parsed.fileNames) options.set(file, parsed.options);
-  const tests = sources(join(root, "test"));
+  const tests = TEST_ROOTS.flatMap((dir) => sources(join(root, dir)));
   const legacy = join(root, "packages/motion");
   const next = join(root, "packages/motion-v2");
   // Either source tree can be absent in an isolated build.
@@ -139,13 +139,11 @@ export function checkMotionImports(
     }
 
     visit(join(dir, "package.json"), [relative(root, dir)]);
-    const files = sources(dir);
+    for (const file of sources(dir)) visit(file, [relative(root, file)]);
     for (const file of tests) {
-      const owner = relative(root, file).match(
-        /[/\\](motion(?:-v2)?)(?=[./\\-]|$)/,
-      )?.[1];
-      if (owner === basename(dir)) files.push(file);
+      const path = relative(root, file);
+      const owner = /[/\\](motion(?:-v2)?)(?=[./\\-]|$)/.exec(path)?.[1];
+      if (owner === basename(dir)) visit(file, [path]);
     }
-    for (const file of files) visit(file, [relative(root, file)]);
   }
 }

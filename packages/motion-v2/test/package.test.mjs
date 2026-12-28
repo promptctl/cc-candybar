@@ -42,19 +42,20 @@ test("a clean consumer can load the package and use its public types", (t) => {
   ])
     assert.deepEqual(Object.keys(installed[group] ?? {}), [], group);
   const readme = readFileSync(join(pkg, "README.md"), "utf8");
-  const example = /```ts\n([\s\S]+?)\n```/.exec(readme)?.[1];
-  assert.ok(example);
-  writeFileSync(
-    join(cwd, "example.ts"),
-    example +
-      '\nif (covered !== 12) throw Error("area");\n// @ts-expect-error Missing height\narea([3]);\n',
-  );
+  const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
+  assert.ok(examples.length);
+  const files = examples.map(([, code], index) => {
+    const file = `example-${index}.ts`;
+    writeFileSync(join(cwd, file), code + "\n");
+    return file;
+  });
   execFileSync(
     "tsc",
-    ["--strict", "--module", "NodeNext", "--target", "ES2022", "example.ts"],
-    { cwd },
+    ["--strict", "--module", "NodeNext", "--target", "ES2022", ...files],
+    { cwd, stdio: "inherit" },
   );
-  execFileSync(process.execPath, ["example.js"], { cwd });
+  for (const file of files)
+    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], { cwd });
   execFileSync(
     process.execPath,
     ["--input-type=module", "-e", 'import "@promptctl/candymotion"'],

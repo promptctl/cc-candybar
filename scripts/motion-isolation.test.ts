@@ -81,6 +81,10 @@ for (const [owner, peer] of [packages, [packages[1], packages[0]]] as const) {
         [dir + "/src/use.ts", 'import "../../../lib/helper.js"'],
         ["test/unit/" + owner.folder + "-alias.mts", 'import "testAlias"'],
         [
+          "audits/" + owner.folder + "-description.ts",
+          'import type { Subject } from "' + peer.name + '"',
+        ],
+        [
           dir + "/dist/index.d.ts",
           'export type X = import("' + peer.name + '/sub").X',
         ],
