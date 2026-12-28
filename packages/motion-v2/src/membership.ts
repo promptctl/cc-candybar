@@ -1,7 +1,7 @@
 import type { Busy, Outcome } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
-import type { Emission, Occurrence } from "./occurrence.js";
+import { recording, type Emission } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
@@ -140,10 +140,11 @@ function open<W extends symbol>(_scope: W, step?: Step) {
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
-  function commit<T>(publish: () => T) {
+  function commit<T>(publish: (acceptedRevision: number) => T) {
     return exclusive("publication in progress", () => {
-      const result = publish();
-      revision++;
+      const at = revision + 1;
+      const result = publish(at);
+      revision = at;
       return accepted(result);
     });
   }
@@ -153,7 +154,10 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     request:
       | ((edit: TimedEdit<W>) => R)
       | {
-          readonly advance: (events?: readonly Emission[]) => void;
+          readonly advance: (
+            revision: number,
+            events?: readonly Emission[],
+          ) => void;
           readonly interval?: Interval;
         },
   ): Outcome<Bindings<R>> {
@@ -180,9 +184,10 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
         resources.accept();
-        return commit(() => {
+        return commit((at) => {
           const result = plan.publish();
-          if (typeof request !== "function") request.advance(plan.emissions);
+          if (typeof request !== "function")
+            request.advance(at, plan.emissions);
           return result;
         });
       } catch (error) {
@@ -238,8 +243,10 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   function run(
     begin: () => number,
     progress: (count: number) => void,
-    next?: () => Interval,
-    collect?: Occurrence[],
+    timed?: {
+      next: () => Interval;
+      record: ReturnType<typeof recording>["record"];
+    },
   ): Outcome<undefined> {
     if (calculating)
       return {
@@ -254,19 +261,12 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         let remaining = begin();
         while (
           remaining &&
-          (graph.pending || (next && graph.requiresInterval))
+          (graph.pending || (timed && graph.requiresInterval))
         ) {
-          const interval = next?.();
+          const interval = timed?.next();
           const result = change<undefined>(calculate, {
-            advance(events) {
-              if (interval && collect && events)
-                for (const event of events)
-                  collect.push({
-                    ...event,
-                    id: Symbol(),
-                    tick: interval.end,
-                    revision: revision + 1,
-                  });
+            advance(at, events) {
+              if (interval && events) timed?.record(events, interval.end, at);
               progress(1);
             },
             interval,
@@ -382,7 +382,10 @@ export function createWorld<W extends symbol>(scope: W) {
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
   const { world, run, edit, observations } = open(scope, fixed);
-  const time = clock(fixed, run);
+  const time = clock(fixed, (begin, progress, next) => {
+    const { record, report } = recording();
+    return report(run(begin, progress, { next, record }));
+  });
   return Object.assign(
     world,
     { time, edit } as const,

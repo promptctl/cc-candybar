@@ -25,6 +25,7 @@ if (
 const w = createTimedWorld(Symbol(), step);
 const visits: number[] = [];
 const payloads = ["finished"];
+const unrelated = result(w.install({ id: Symbol(), initial: 0 }));
 const [alarm] = result(
   w.edit(
     (d) =>
@@ -66,6 +67,7 @@ const [second] = result(
     (d) =>
       [
         d.onInterval(({ end }): Activity => {
+          result(w.set(unrelated, end.value));
           payloads[0] = "reused";
           return {
             occurrences: ["finished", "finished"],
@@ -76,11 +78,13 @@ const [second] = result(
       ] as const,
   ),
 );
+const prior = w.revision;
 const first = w.time.elapse(ms(0));
 result(first);
 const [event] = first.occurrences;
 if (
   !event ||
+  first.revision !== prior + 2 ||
   first.occurrences.length !== 3 ||
   event.origin !== alarm ||
   first.occurrences[1]?.origin !== second ||
@@ -101,11 +105,11 @@ if (
     (e) =>
       e.tick.value !== 2 ||
       e.origin !== second ||
-      e.revision !== first.revision + 1,
+      e.revision !== first.revision + 2,
   ) ||
   visits.join() !== "1,1" ||
   next.tick.value !== 1001 ||
-  next.revision !== first.revision + 1
+  next.revision !== first.revision + 2
 )
   throw Error("alarm failed to rest");
 result(w.withdraw(alarm));

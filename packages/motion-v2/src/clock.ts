@@ -7,12 +7,10 @@ import {
   delay,
   type Duration,
 } from "./duration.js";
-import type { Outcome } from "./outcome.js";
+import type { Report } from "./occurrence.js";
 
 export type Elapsed = Quantity<"host ms">;
-import type { Occurrence } from "./occurrence.js";
-export type Advance = Outcome<undefined> & {
-  readonly occurrences: readonly Occurrence[];
+export type Advance = Report & {
   readonly completed: number;
   readonly tick: Tick;
 };
@@ -21,8 +19,7 @@ type Run = (
   begin: () => number,
   commit: (count: number) => void,
   next: () => Interval,
-  collect: Occurrence[],
-) => Outcome<undefined>;
+) => Report;
 
 // Only an accepted interval spends a step. Idle time can advance in one
 // span. A separately accepted edit cannot increment the simulation clock.
@@ -42,7 +39,6 @@ export function clock(step: Step, run: Run) {
     Object.freeze({ start: instant(), end: instant(at + 1), step });
   function spend(begin: () => number): Advance {
     const start = at;
-    const occurrences: Occurrence[] = [];
     const outcome = run(
       begin,
       (n) => {
@@ -50,9 +46,8 @@ export function clock(step: Step, run: Run) {
         owed = Math.max(0, owed - n);
       },
       next,
-      occurrences,
     );
-    return { ...outcome, occurrences, completed: at - start, tick: instant() };
+    return { ...outcome, completed: at - start, tick: instant() };
   }
   function advance(count: number): Advance {
     if (
