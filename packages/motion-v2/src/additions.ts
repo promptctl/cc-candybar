@@ -118,10 +118,7 @@ export function additions<W extends symbol>(
     requests.set(value.ref, () =>
       value.enroll(
         resources.prepare(description, () =>
-          hold(
-            seed ? seed.value(value.ref, false) : (selected as T),
-            policy[0],
-          ),
+          hold(seed ? seed.value(value.ref) : (selected as T), policy[0]),
         ),
       ),
     );
@@ -501,19 +498,22 @@ export function additions<W extends symbol>(
       names.set(name, value.ref);
       requests.set(value.ref, () => {
         const location = resources.acquire(allocate);
-        const copy = location.continuation;
         if (seed) {
+          const copy = resources.prepare(
+            value.ref,
+            () => location.continuation,
+          );
           if (!copy)
             throw new Unsupported(
               value.ref,
               "external storage has no exact continuation",
             );
-          const saved = seed.value<T>(value.ref, true);
+          const saved = seed.value<T>(value.ref);
           resources.prepare(value.ref, () =>
             location.prepare(copy.exact(saved)).publish(),
           );
         }
-        value.enroll(location, location.retire, copy ? "exact" : false);
+        value.enroll(location, location.retire);
       });
       return name;
     },

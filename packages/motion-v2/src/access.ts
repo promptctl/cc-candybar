@@ -34,7 +34,10 @@ export type Location<T> = Stored<T> &
 export interface Source<T> extends Read<T> {
   readonly select: () => () => T;
 }
-export type Storage<T> = Stored<T> & Source<T>;
+export interface Retainable<T> extends Source<T> {
+  readonly snapshot?: () => T;
+}
+export type Storage<T> = Stored<T> & Retainable<T>;
 export function source<T>(select: () => () => T): Source<T> {
   return { select, read: () => select()() };
 }
@@ -103,8 +106,7 @@ type Member<W extends symbol> = Retire &
     | {
         readonly kind: "value";
         version: number;
-        readonly storage: Source<unknown>;
-        readonly external?: "exact" | false;
+        readonly storage: Retainable<unknown>;
       }
     | (Retained<W> &
         (
@@ -138,13 +140,11 @@ export function registry<W extends symbol>() {
       enroll(
         storage: Storage<T>,
         retire: () => undefined = () => undefined,
-        external?: "exact" | false,
       ): Reference<W, T> {
         members.set(ref, {
           kind: "value",
           storage,
           retire,
-          external,
           version: 0,
         });
         return ref;

@@ -1,6 +1,7 @@
 import { attempt } from "./provision.js";
 import {
   isSlot,
+  type Association,
   type Claimable,
   type Identity,
   type Lifetime,
@@ -98,12 +99,8 @@ export type Supplied<P, D> = P extends unknown
     : unknown
   : never;
 
-export interface Use<W extends symbol> {
+export interface Use<W extends symbol> extends Association<W> {
   readonly owner: Lifetime<W>;
-  readonly exclusive: boolean;
-  readonly role: PropertyKey;
-  readonly reading: Reading<W, unknown>;
-  readonly accepts?: Operation<unknown, boolean>;
 }
 
 // [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the

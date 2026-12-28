@@ -28,7 +28,7 @@ export interface Pair<Old extends symbol, W extends symbol> {
 }
 type Key = Identity<symbol>;
 type Admission =
-  | { kind: "value" | "slot"; external: boolean; value: unknown }
+  | { kind: "value" | "slot"; value: unknown }
   | {
       kind: "link" | "query" | "producer";
       roles: ReadonlyArray<{
@@ -67,13 +67,17 @@ export function save<W extends symbol>(
   const admissions = new Map<Key, Admission>();
   for (const [id, member] of members.entries()) {
     if (member.kind === "value") {
-      if (member.external === false)
-        throw new Unsupported(id, "external storage has no exact continuation");
-      const value = attempt(id, () => member.storage.read());
+      const value = attempt(id, () => {
+        const snapshot = member.storage.snapshot;
+        if (!snapshot)
+          throw new Unsupported(id, "storage has no exact continuation");
+        return snapshot();
+      });
+      if (typeof value === "function")
+        throw new Unsupported(id, "live callback requires a fresh definition");
       admissions.set(id, {
         kind: isSlot(id) ? "slot" : "value",
         value,
-        external: member.external === "exact",
       });
     } else {
       const roles = member.uses.map(
@@ -137,13 +141,12 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
         if (locals.size !== names.size)
           throw new Unsupported(locals, "foreign declaration");
       },
-      value<T>(ref: Reference<W, T>, external: boolean): T {
+      value<T>(ref: Reference<W, T>): T {
         const key = before(ref),
           entry = state.admissions.get(key);
         if (
           !entry ||
           !("value" in entry) ||
-          entry.external !== external ||
           isSlot(ref) !== (entry.kind === "slot")
         )
           throw new Unsupported(key, "incompatible storage");

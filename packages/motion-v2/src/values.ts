@@ -22,7 +22,10 @@ export type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 // receives just the input, with no access to another admission's storage.
 export function hold<T>(
   initial: T,
-  capture: Operation<T, T> = (value) => value,
+  capture: Operation<T, T> = (value) => {
+    if (!isScalar(value)) throw TypeError("structured data requires capture");
+    return value;
+  },
 ): Storage<T> {
   function snapshot(input: T) {
     const owned = capture(input);
@@ -31,6 +34,7 @@ export function hold<T>(
   let current = snapshot(initial);
   return {
     ...source(() => current),
+    snapshot: () => current(),
     prepare(next: T) {
       const read = snapshot(next);
       return {

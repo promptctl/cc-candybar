@@ -81,10 +81,15 @@ for (const change of ["missing", "order", "target"] as const) {
   )
     throw Error("changed relationship");
 }
+let declared = 0;
+const wrongVersion = restore(saved, scope, "line 2", () => {
+  declared++;
+  return [] as const;
+});
 if (
-  restore(saved, scope, "line 2", () => {
-    throw Error("unreachable");
-  }).accepted
+  wrongVersion.accepted ||
+  wrongVersion.cause !== "continuation unavailable" ||
+  declared
 )
   throw Error("version");
 const left = result(branch()),
@@ -245,6 +250,24 @@ for (const branch of [second, third]) {
   result(branch.world.dispose());
 }
 
+const moved = result(
+  restore(rows, scope, version, (d, pair) => {
+    pair(three, d.install({ id, initial: 0 }));
+    pair(two, d.install({ id, initial: 0 }));
+    return [pair(one, d.install({ id, initial: 0 }))];
+  }),
+);
+if (result(moved.world.read(moved.bindings[0])) !== 3)
+  throw Error("storage policy");
+const fn = result(moved.world.install({ id, initial: () => source }, (v) => v));
+const rejected = moved.world.checkpoint(exact);
+if (
+  rejected.accepted ||
+  rejected.cause !== "continuation unavailable" ||
+  rejected.target !== fn
+)
+  throw Error("retained host callback");
+result(moved.world.dispose());
 function invalid() {
   // @ts-expect-error A retained reading is not a checkpoint.
   restore({ width: 3 }, scope, version, () => undefined);

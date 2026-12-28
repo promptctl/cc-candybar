@@ -88,12 +88,18 @@ export function provision(
       const location = prepare(provider, () => exclusive(provider));
       const retire = () => location.retire();
       undo.push(retire);
+      const reading = source(() => {
+        const snapshot = sample(() => location.read());
+        return () => snapshot;
+      });
       return {
-        continuation: sample(() => location.continuation),
-        ...source(() => {
-          const snapshot = sample(() => location.read());
-          return () => snapshot;
-        }),
+        ...reading,
+        get continuation() {
+          return sample(() => location.continuation);
+        },
+        get snapshot() {
+          return this.continuation ? reading.read : undefined;
+        },
         prepare(next) {
           // Selecting a method still touches live storage. Only the chosen
           // preparation may re-enter the world before final validation.
