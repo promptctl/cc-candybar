@@ -167,6 +167,21 @@ function invalid(action: () => unknown) {
 invalid(() => createWorld(Symbol(), { stepNs: 0n }));
 invalid(() => tiny.delayNs(tick(1.25)));
 function types() {
+  // @ts-expect-error Replacing a checked instant with a fraction loses its guarantee.
+  world.delayNs({ ...tick(1), value: 1.5 });
   // @ts-expect-error Presentation time cannot name a simulation deadline.
   world.delayNs({ unit: "presentation ms", value: 4 });
 }
+
+// A direct request cannot leave already accrued work outside the tick grid.
+const boundary = createWorld(Symbol(), { stepNs: 1n });
+check(value(boundary.elapse(1n, { maxSteps: 0 })), 0, 1n);
+if (boundary.compute(Number.MAX_SAFE_INTEGER).accepted)
+  throw Error("stranded an elapsed step");
+check(
+  value(boundary.compute(Number.MAX_SAFE_INTEGER - 1)),
+  Number.MAX_SAFE_INTEGER - 1,
+  1n,
+);
+check(value(boundary.elapse(0n)), Number.MAX_SAFE_INTEGER);
+if (boundary.elapse(1n).accepted) throw Error("overflowed tick grid");

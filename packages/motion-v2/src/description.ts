@@ -27,6 +27,11 @@ export interface Quantity<Unit extends string> {
   readonly value: number;
 }
 
+declare const instant: unique symbol;
+export type Tick = Quantity<"simulation tick"> & {
+  readonly value: number & { readonly [instant]: true };
+};
+
 export type Components<Value> = Readonly<Record<"x" | "y", Value>>;
 export type Point<Frame> = Components<number> & { readonly frame: Frame };
 
@@ -40,10 +45,7 @@ export type Bind<T, K extends keyof T> =
 // [LAW:one-way-deps] Reading a prescribed field creates no obligation
 // to receive the reaction. A receiving model can propose it independently.
 export interface Field<Frame, Value> {
-  readonly sample: (
-    at: Point<Frame>,
-    time: Quantity<"simulation tick">,
-  ) => Value;
+  readonly sample: (at: Point<Frame>, time: Tick) => Value;
 }
 
 export interface Contribution<Q> {

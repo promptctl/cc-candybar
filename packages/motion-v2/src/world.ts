@@ -1,9 +1,8 @@
 import {
   initial,
-  advance,
+  steps,
   elapsed,
   delayNs,
-  type Tick,
   type Clock,
   type Playback,
 } from "./clock.js";
@@ -25,7 +24,7 @@ import {
   type Target,
   type Uses,
 } from "./binding.js";
-import type { Operation } from "./description.js";
+import type { Operation, Tick } from "./description.js";
 import {
   calculate,
   empty,
@@ -447,15 +446,24 @@ export function createWorld<W extends symbol>(
 
   // [LAW:single-enforcer] Both hosts and headless runs use this publication
   // boundary. Refusing a proposal does not consume its step.
-  function run(count: number, source: "direct" | "host"): Outcome<Clock> {
-    while (count > 0) {
+  function run(span: ReturnType<typeof steps>): Outcome<Clock> {
+    if (!span)
+      return reject(
+        "world",
+        "available simulation interval",
+        "invalid clock input",
+      );
+    clock = span.start;
+    while (clock.tick.value < span.end) {
       if (!execution.due.size) {
-        clock = advance(clock, count, source);
+        clock = span.at(span.end);
         break;
       }
-      const result = transact((p) => p.compute(), advance(clock, 1, source));
+      const result = transact(
+        (p) => p.compute(),
+        span.at(clock.tick.value + 1),
+      );
       if (!result.accepted) return result;
-      count--;
     }
     return accepted(clock);
   }
@@ -478,29 +486,10 @@ export function createWorld<W extends symbol>(
       return clock;
     },
     compute(count = 1) {
-      return exclusive(() => {
-        if (clock.paused) return reject("world", "advancing clock", "paused");
-        if (
-          !Number.isSafeInteger(count) ||
-          count < 0 ||
-          !Number.isSafeInteger(count + clock.tick.value)
-        )
-          return reject("world", "whole steps", "invalid count");
-        return run(count, "direct");
-      });
+      return exclusive(() => run(steps(clock, count)));
     },
     elapse(ns: bigint, update: Playback = {}) {
-      return exclusive(() => {
-        const next = elapsed(clock, ns, update);
-        if (!next)
-          return reject(
-            "world",
-            "elapsed time and playback settings",
-            "invalid clock input",
-          );
-        clock = next.clock;
-        return run(next.count, "host");
-      });
+      return exclusive(() => run(elapsed(clock, ns, update)));
     },
     delayNs(target: Tick) {
       return delayNs(clock, target);

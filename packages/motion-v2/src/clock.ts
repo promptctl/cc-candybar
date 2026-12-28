@@ -1,6 +1,4 @@
-import type { Quantity } from "./description.js";
-
-export type Tick = Quantity<"simulation tick">;
+import type { Tick } from "./description.js";
 
 export interface Ratio {
   readonly numerator: bigint;
@@ -36,7 +34,7 @@ function ratio(numerator: bigint, denominator: bigint): Ratio {
 export function tick(value: number): Tick {
   if (!Number.isSafeInteger(value) || value < 0)
     throw RangeError("invalid tick");
-  return Object.freeze({ unit: "simulation tick", value });
+  return Object.freeze({ unit: "simulation tick", value }) as Tick;
 }
 
 export function initial(stepNs: bigint): Clock {
@@ -48,6 +46,39 @@ export function initial(stepNs: bigint): Clock {
     rate: ratio(1n, 1n),
     paused: false,
   });
+}
+
+// [LAW:single-enforcer] A request reserves room for unspent elapsed time,
+// including when the author also asks for explicit simulation steps.
+function span(start: Clock, request: { steps: number } | { limit: number }) {
+  const p = start.pendingNs;
+  const step = start.stepNs * p.denominator;
+  const owed = p.numerator / step;
+  const direct = "steps" in request;
+  const additional = direct ? BigInt(request.steps) : 0n;
+  if (owed + additional > BigInt(Number.MAX_SAFE_INTEGER - start.tick.value))
+    return undefined;
+  const count = direct ? request.steps : Math.min(Number(owed), request.limit);
+  return {
+    start,
+    end: start.tick.value + count,
+    at(value: number): Clock {
+      // Subtracting whole steps preserves a reduced fraction.
+      const pendingNs = direct
+        ? p
+        : Object.freeze({
+            numerator: p.numerator - BigInt(value - start.tick.value) * step,
+            denominator: p.denominator,
+          });
+      return Object.freeze({ ...start, tick: tick(value), pendingNs });
+    },
+  };
+}
+
+export function steps(clock: Clock, count: number) {
+  if (clock.paused || !Number.isSafeInteger(count) || count < 0)
+    return undefined;
+  return span(clock, { steps: count });
 }
 
 export function elapsed(clock: Clock, ns: bigint, update: Playback) {
@@ -73,43 +104,21 @@ export function elapsed(clock: Clock, ns: bigint, update: Playback) {
         p.numerator * r.denominator + ns * r.numerator * p.denominator,
         p.denominator * r.denominator,
       );
-  const steps = pendingNs.numerator / (pendingNs.denominator * clock.stepNs);
-  if (steps > BigInt(Number.MAX_SAFE_INTEGER - clock.tick.value))
-    return undefined;
-  return {
-    clock: Object.freeze({
+  return span(
+    Object.freeze({
       ...clock,
       pendingNs,
       rate: ratio(numerator, denominator),
       paused,
     }),
-    count: clock.paused && paused ? 0 : Math.min(Number(steps), maxSteps),
-  };
-}
-
-export function advance(
-  clock: Clock,
-  count: number,
-  source: "host" | "direct",
-): Clock {
-  const p = clock.pendingNs;
-  return Object.freeze({
-    ...clock,
-    tick: tick(clock.tick.value + count),
-    pendingNs:
-      source === "direct"
-        ? p
-        : ratio(
-            p.numerator - BigInt(count) * clock.stepNs * p.denominator,
-            p.denominator,
-          ),
-  });
+    { limit: clock.paused && paused ? 0 : maxSteps },
+  );
 }
 
 // [LAW:no-ambient-temporal-coupling] Round up only at the host boundary.
 // A timer must not fire early because its duration was truncated.
 export function delayNs(clock: Clock, target: Tick) {
-  const d = tick(target.value).value;
+  const d = target.value;
   if (clock.paused) return undefined;
   const { rate, pendingNs: p } = clock;
   const needed =
