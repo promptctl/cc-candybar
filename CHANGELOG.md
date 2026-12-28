@@ -1,3 +1,9 @@
+## [1.383.0](https://github.com/promptctl/cc-candybar/compare/v1.382.0...v1.383.0) (2026-12-28)
+
+### Features
+
+* **motion:** run a supported box on our Rapier fork with recoverable steps ([#1359](https://github.com/promptctl/cc-candybar/issues/1359)) ([da6dc70](https://github.com/promptctl/cc-candybar/commit/da6dc70d893a6fe085151b5ee4a996077bfe7150))
+
 ## [1.382.0](https://github.com/promptctl/cc-candybar/compare/v1.381.0...v1.382.0) (2026-12-28)
 
 ### Features
