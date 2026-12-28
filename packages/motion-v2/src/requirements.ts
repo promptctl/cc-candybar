@@ -38,7 +38,10 @@ export function select<W extends symbol, D extends Declarations>(
 ) {
   const declared = [];
   const seen = new Set<PropertyKey>();
-  for (let index = 0; index < roles.length; index++) {
+  const count = roles.length;
+  if (count === 0)
+    return { cause: "missing role", target: roles, role: 0 } as const;
+  for (let index = 0; index < count; index++) {
     const item = roles[index];
     if (item === undefined)
       return { cause: "missing role", target: roles, role: index } as const;

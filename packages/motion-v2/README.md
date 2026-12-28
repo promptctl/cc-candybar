@@ -383,6 +383,7 @@ A role can require a particular value. For example, use
 a plain function `positive(n: number)` returning `n > 0`. Each rule applies
 at connection time and to later writes until that connection ends.
 A method runs on its declaring requirement, so it can read its own settings.
+For a function requiring no receiver, supply `positive.bind(undefined)`.
 A provider's `prepare` returns `read()` for an independent view of the proposed
 value and a synchronous `publish()` that installs the same value. As with a live
 reading, a rule may keep its sample without gaining access to the stored data.

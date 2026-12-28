@@ -33,7 +33,8 @@ const initial = { id: Symbol("length"), initial: 4 };
 const length = result(world.install(initial));
 const limit = { role: 0, accepts: (n: number) => n < 6 } as const;
 let checks = 0;
-function positive(n: number) {
+function positive(this: void, n: number) {
+  if (this !== undefined) throw Error("unexpected context");
   checks++;
   return n > 0;
 }
@@ -41,14 +42,14 @@ if (!positive(4) || positive(0)) throw Error("direct use");
 
 class Mount {
   readonly role: typeof anchor = anchor;
-  private readonly cache = positive;
+  private readonly cache = positive.bind(undefined);
   get accepts() {
     return this.cache;
   }
 }
 class Alternate {
   readonly role: typeof anchor = anchor;
-  #cache = positive;
+  #cache = positive.bind(undefined);
   get accepts() {
     return this.#cache;
   }
@@ -253,3 +254,9 @@ function extra(key: string, other: symbol) {
   // @ts-expect-error The numeric anchor rule still applies.
   world.connect([other, mount], { [other]: measured, [anchor]: text });
 }
+
+const removed: [typeof mount] = [mount];
+removed.pop();
+const empty = world.connect(removed, { [anchor]: measured });
+if (empty.accepted || empty.cause !== "missing role" || empty.role !== 0)
+  throw Error("a connection must have an endpoint");
