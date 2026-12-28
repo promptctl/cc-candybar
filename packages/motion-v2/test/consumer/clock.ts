@@ -185,3 +185,24 @@ check(
 );
 check(value(boundary.elapse(0n)), Number.MAX_SAFE_INTEGER);
 if (boundary.elapse(1n).accepted) throw Error("overflowed tick grid");
+
+// The same accepted data can remain live across a whole quiet span.
+const quiet = createWorld(Symbol());
+const stored = value(quiet.install({ id: Symbol(), initial: 3 }));
+const first = quiet.read(stored);
+value(quiet.compute(360000));
+const later = quiet.read(stored);
+const changed = quiet.set(stored, 5);
+if (
+  !first.accepted ||
+  !later.accepted ||
+  !changed.accepted ||
+  first.tick.value !== 0 ||
+  later.tick.value !== 360000 ||
+  first.revision !== later.revision ||
+  later.tick !== changed.tick ||
+  later.revision === changed.revision ||
+  later.result !== 3 ||
+  value(quiet.read(stored)) !== 5
+)
+  throw Error("a revision does not identify a simulation instant");

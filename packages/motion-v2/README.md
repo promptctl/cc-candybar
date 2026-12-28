@@ -409,6 +409,9 @@ A world starts at tick zero. Choose its fixed step in nanoseconds (10 ms by
 default). Use `compute(n)` for n headless steps, or `elapse(ns, settings)` for
 a host duration. The old playback rate applies to that duration. Settings
 take effect for the next duration. Pausing still permits edits.
+Accepted results carry both a `tick` and a `revision`. An edit can change
+the revision at the same tick. Across a span with no pending calculations
+only the clock advances.
 
 ```ts
 import { createWorld, tick } from "@promptctl/candymotion";

@@ -124,6 +124,13 @@ function assemble<T>(
     : fields;
 }
 
+// [LAW:types-are-the-program] An edit resolves a plan from its proposed
+// membership. A step supplies its new plan and time together.
+interface Change<R> {
+  readonly request: R;
+  readonly step?: { readonly at: Clock; readonly plan: Execution };
+}
+
 function proposal<W extends symbol>(
   instance: symbol,
   members: ReadonlyMap<Admission, Member>,
@@ -136,7 +143,6 @@ function proposal<W extends symbol>(
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
-  let computed: Execution | undefined;
   let failure: Rejection | undefined;
   let closed = false;
 
@@ -226,8 +232,8 @@ function proposal<W extends symbol>(
     return changed;
   }
 
-  function compute() {
-    computed = calculate(
+  function compute(at: Clock) {
+    const plan = calculate(
       execution,
       (input) => {
         const member =
@@ -242,7 +248,7 @@ function proposal<W extends symbol>(
         return write(ref, member, value);
       },
     );
-    return {};
+    return { request: {}, step: { at, plan } };
   }
 
   const draft = {
@@ -338,7 +344,7 @@ function proposal<W extends symbol>(
   const name = (ref: Admission) => added.get(ref)?.local ?? ref;
 
   function commit<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    request: R,
+    change: Change<R>,
     publish: (
       result: Bindings<R>,
       requirements: Requirements,
@@ -347,7 +353,7 @@ function proposal<W extends symbol>(
   ): Outcome<Bindings<R>> {
     closed = true;
     const bindings = Object.fromEntries(
-      fields(request).map(([key, local]) => [key, resolve(local)]),
+      fields(change.request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
     for (const [ref, member] of changes)
@@ -374,7 +380,7 @@ function proposal<W extends symbol>(
       if (problem) return problem;
     }
     const plan =
-      computed ??
+      change.step?.plan ??
       replan(execution, calculations, retired, changes.keys(), name);
     if ("accepted" in plan) return plan;
     const refused = prepare(added.values());
@@ -398,7 +404,7 @@ export function createWorld<W extends symbol>(
   let state: "available" | "disposed" | "edit in progress" = "available";
 
   function accepted<T>(result: T, releaseError?: AggregateError): Outcome<T> {
-    return { accepted: true, result, revision, releaseError };
+    return { accepted: true, result, revision, tick: clock.tick, releaseError };
   }
 
   // [LAW:single-enforcer] Queries and external readers resolve the same
@@ -422,13 +428,12 @@ export function createWorld<W extends symbol>(
 
   type Pending = ReturnType<typeof proposal<W>>;
   function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    author: Operation<Pending, R>,
-    at: Clock,
+    author: Operation<Pick<Pending, "draft" | "compute">, Change<R>>,
   ): Outcome<Bindings<R>> {
     const pending = proposal<W>(instance, members, requirements, execution);
-    const request = author(pending);
-    return pending.commit(request, (result, next, plan) => {
-      clock = at;
+    const change = author(pending);
+    return pending.commit(change, (result, next, plan) => {
+      if (change.step) clock = change.step.at;
       execution = plan;
       requirements = next;
       const old: Member[] = [];
@@ -459,10 +464,7 @@ export function createWorld<W extends symbol>(
         clock = span.at(span.end);
         break;
       }
-      const result = transact(
-        (p) => p.compute(),
-        span.at(clock.tick.value + 1),
-      );
+      const result = transact((p) => p.compute(span.at(clock.tick.value + 1)));
       if (!result.accepted) return result;
     }
     return accepted(clock);
@@ -471,7 +473,9 @@ export function createWorld<W extends symbol>(
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
   ) {
-    return exclusive(() => transact((pending) => author(pending.draft), clock));
+    return exclusive(() =>
+      transact((pending) => ({ request: author(pending.draft) })),
+    );
   }
 
   return {

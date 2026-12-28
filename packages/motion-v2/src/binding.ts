@@ -1,4 +1,4 @@
-import type { Operation, Relationship, Subject } from "./description.js";
+import type { Operation, Relationship, Subject, Tick } from "./description.js";
 
 // [LAW:one-way-deps] Only a provider with reference data has to define
 // how to retain an independent value.
@@ -139,6 +139,7 @@ export type Outcome<T> =
       readonly accepted: true;
       readonly result: T;
       readonly revision: number;
+      readonly tick: Tick;
       readonly releaseError?: AggregateError;
     }
   | Rejection;
