@@ -1,0 +1,132 @@
+import { createTimedWorld, accepted, type Tick } from "@promptctl/candymotion";
+import { result } from "./result.js";
+import { step, ms } from "./drive.js";
+
+export const tick = (value: number): Tick => ({
+  unit: "simulation tick",
+  value,
+});
+
+function fixture() {
+  const w = createTimedWorld(Symbol(), step);
+  const signal = result(w.install({ id: Symbol(), initial: 0 }));
+  const distance = result(w.install({ id: Symbol(), initial: 0 }));
+  const starts: number[] = [];
+  result(
+    w.edit((d) => {
+      d.evolve(
+        [distance],
+        {
+          initial: 0,
+          evolve(n, k: number, dt) {
+            if (k) starts.push(dt.start.value);
+            const next = n + k;
+            return {
+              next,
+              output: [next],
+              needs: k ? [{ kind: "advance", cause: "moving" }] : [],
+            };
+          },
+        },
+        [0],
+        [accepted(signal)],
+        (k) => k,
+      );
+    }),
+  );
+  result(w.time.advance(10));
+  if (w.time.wake) throw Error("idle solver");
+  return { w, signal, distance, starts };
+}
+
+for (const split of [true, false]) {
+  const { w, signal, distance, starts } = fixture();
+  const [source] = result(
+    w.edit(
+      (d) => [d.at(tick(60), "open valve", signal, (n) => n + 1)] as const,
+    ),
+  );
+  if (w.withdraw(signal).accepted || w.time.wake?.delay.value !== 500)
+    throw Error("missing source");
+  if (split) {
+    result(w.time.advance(50));
+    if (starts.length || result(w.read(signal)) !== 1)
+      throw Error("source at end");
+    result(w.time.advance(50));
+  } else result(w.time.elapse(ms(1000)));
+  if (
+    starts.length !== 50 ||
+    starts[0] !== 60 ||
+    starts.at(-1) !== 109 ||
+    result(w.read(distance)) !== 50 ||
+    w.withdraw(source).accepted
+  )
+    throw Error("wrong intervals");
+}
+{
+  const { w, signal, starts } = fixture();
+  result(w.time.elapse(ms(1000), 1));
+  if (w.time.backlog !== 99) throw Error("lost budget");
+  result(w.time.elapse(ms(0)));
+  result(w.set(signal, 1));
+  result(w.time.advance(1));
+  if (starts.join() !== "110") throw Error("live edit backdated");
+}
+
+const w = createTimedWorld(Symbol(), step);
+const x = result(w.install({ id: Symbol(), initial: 1 }));
+result(w.time.advance(2));
+for (const at of [1, 2, 3.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+  if (
+    w.edit((d) => {
+      d.at(tick(at), "bad time", x, (n) => n);
+    }).accepted ||
+    w.time.wake
+  )
+    throw Error("invalid deadline");
+}
+let refuse = true;
+const [source] = result(
+  w.edit(
+    (d) =>
+      [
+        d.at(tick(5), "cutoff", x, (n) => {
+          if (refuse) throw Error("jam");
+          return n + 10;
+        }),
+      ] as const,
+  ),
+);
+if (w.withdraw(x).accepted) throw Error("lost live target");
+result(
+  w.edit((d) => {
+    d.onInterval(() => ({ needs: [], occurrences: ["before"] }));
+  }),
+);
+const first = w.time.elapse(ms(50));
+if (
+  first.accepted ||
+  first.cause !== "provider refused" ||
+  first.target !== source ||
+  first.tick.value !== 5 ||
+  first.completed !== 3 ||
+  first.occurrences.length !== 1 ||
+  w.time.backlog !== 2 ||
+  result(w.read(x)) !== 1
+)
+  throw Error("lost accepted prefix");
+result(w.time.pause());
+result(w.time.resume());
+result(w.time.setRate(0.5));
+if (result(w.read(x)) !== 1) throw Error("control retried");
+refuse = false;
+const retry = w.time.elapse(ms(0));
+if (
+  !retry.accepted ||
+  retry.completed !== 2 ||
+  retry.occurrences.length ||
+  result(w.read(x)) !== 11 ||
+  w.time.wake
+)
+  throw Error("wrong retry");
+result(w.withdraw(x));

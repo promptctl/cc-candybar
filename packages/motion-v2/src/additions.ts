@@ -12,7 +12,8 @@ import type { Receiver } from "./description.js";
 import { Portion } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
-import type { Step, Interval } from "./description.js";
+import { checkDeadline, type Timing } from "./schedule.js";
+import type { Interval, Tick } from "./description.js";
 import {
   history,
   periodic,
@@ -67,8 +68,11 @@ import type {
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
   resources: ReturnType<typeof provision>,
-  step: Step | undefined,
+  timing: Timing<W> | undefined,
+  interval: Interval | undefined,
 ) {
+  const step = timing?.step;
+  const deadlines: Array<() => void> = [];
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
   interface Connection {
@@ -238,6 +242,49 @@ export function additions<W extends symbol>(
   }
 
   const commands: Additions<W> & EvolutionEdit<W> = {
+    at<T>(
+      tick: Tick,
+      cause: string,
+      target: Reference<W, T> | Local<Reference<W, T>>,
+      update: Operation<T, T>,
+    ) {
+      const owner = pending.reserveLink();
+      const clock = resources.prepare(owner.ref, () => {
+        if (!timing || resources.get(tick, "unit") !== "simulation tick")
+          throw Error("expected a timed world and tick");
+        return timing;
+      });
+      const at = resources.prepare(owner.ref, () =>
+        resources.get(tick, "value"),
+      );
+      return attach(owner.ref, ["target"], { target }, reading, (uses) => {
+        const ref = resolve(target);
+        if (!ref) throw Error("lost scheduled destination");
+        deadlines.push(() =>
+          resources.prepare(owner.ref, () =>
+            checkDeadline(at, interval?.end.value ?? clock.tick().value),
+          ),
+        );
+        return {
+          uses,
+          enroll(release) {
+            const cancel = clock.pending.add({
+              tick: at,
+              cause,
+              owner: owner.ref,
+              apply(edit, sample) {
+                const current = sample({ reading: ref })();
+                edit.set(ref, update(current as T));
+              },
+            });
+            owner.enroll(() => {
+              cancel();
+              release();
+            });
+          },
+        };
+      });
+    },
     derive(target, operation, roles, provider, project) {
       return commands.solve(
         [target],
@@ -451,6 +498,7 @@ export function additions<W extends symbol>(
       survives: (reading: Reading<W, unknown>) => boolean,
     ) {
       if (failure) return failure;
+      for (const validate of deadlines) validate();
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))

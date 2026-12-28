@@ -1,5 +1,5 @@
 import type { Port, Route, Supply } from "./contribution.js";
-import type { Receiver, Operation, Interval } from "./description.js";
+import type { Receiver, Operation, Interval, Tick } from "./description.js";
 import type { Output } from "./output.js";
 import type { InputAt } from "./input.js";
 import type { Activity, Evolution } from "./evolution.js";
@@ -83,6 +83,12 @@ export interface BatchEdit<W extends symbol> {
   ): Local<Receiving<W, Q> & Events<W, E>>;
 }
 export interface EvolutionEdit<W extends symbol> {
+  at<T>(
+    tick: Tick,
+    cause: string,
+    target: Reference<W, T> | Local<Reference<W, T>>,
+    update: Operation<NoInfer<T>, NoInfer<T>>,
+  ): Local<Lifetime<W>>;
   transform<
     S,
     I,

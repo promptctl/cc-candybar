@@ -2,7 +2,8 @@ import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import type { registry, Lifetime, Reading } from "./access.js";
-import type { Interval, Step } from "./description.js";
+import type { Timing } from "./schedule.js";
+import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
 import type {
   Edit,
@@ -24,7 +25,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
   describe: ((draft: TimedEdit<W>) => R) | undefined,
-  step: Step | undefined,
+  timing: Timing<W> | undefined,
   interval: Interval | undefined,
 ) {
   const retiring = new Set<Lifetime<W>>();
@@ -37,7 +38,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   ) {
     function adding() {
       guard();
-      return (added ??= additions<W>(resources, step)).commands;
+      return (added ??= additions<W>(resources, timing, interval)).commands;
     }
 
     function withdraw(target: Lifetime<W>): undefined {
@@ -49,6 +50,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     const draft: Edit<W> & EvolutionEdit<W> = {
       ...changes.declare(guard, scope?.owner),
+      at(tick, cause, target, update) {
+        return adding().at(tick, cause, target, update);
+      },
       withdraw,
       replace(target, description, ...policy) {
         withdraw(target);

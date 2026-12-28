@@ -1,6 +1,7 @@
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
+import { schedule, type Timing } from "./schedule.js";
 import { clock } from "./clock.js";
 import type { Step, Interval, Tick } from "./description.js";
 import {
@@ -11,7 +12,7 @@ import {
   type Producers,
 } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
-import { provision, Refusal, NumericalFault } from "./provision.js";
+import { provision, Refusal, NumericalFault, attempt } from "./provision.js";
 import {
   registry,
   isSlot,
@@ -62,10 +63,7 @@ export interface Observations<W extends symbol, Stamp extends object> {
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(
-  _scope: W,
-  timing?: { step: Step; tick: () => Tick },
-) {
+function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
@@ -225,7 +223,7 @@ function open<W extends symbol>(
           graph,
           resources,
           typeof request === "function" ? request : undefined,
-          timing?.step,
+          timing,
           typeof request === "function" ? undefined : request.interval,
         );
         const stoppedAt = unavailable(target);
@@ -326,7 +324,7 @@ function open<W extends symbol>(
   // Only start consuming an elapsed budget after entering the world.
   // A nested or disposed request must leave all pending time untouched.
   function run(
-    begin: () => number,
+    begin: () => number | undefined,
     progress: (count: number) => void,
     timed?: {
       next: () => Interval;
@@ -351,8 +349,34 @@ function open<W extends symbol>(
       calculating = true;
       try {
         let remaining = begin();
+        if (remaining === undefined) return accepted(undefined);
         let last = revision;
-        while (remaining && graph.pending(timed ? "interval" : "direct")) {
+        for (;;) {
+          const request = timed && timing?.pending.next;
+          const tick = request && timing?.tick().value;
+          if (request && tick === request.tick) {
+            const outcome = change<undefined>(request.owner, (d) => {
+              d.withdraw(request.owner);
+              exclusive("dispatching request", () =>
+                attempt(request.owner, () => request.apply(d, members.sample)),
+              );
+            });
+            if (!outcome.accepted) return outcome;
+            last = outcome.revision;
+            const closed = unavailable(calculate);
+            if (closed) return closed;
+            continue;
+          }
+          if (!remaining) break;
+          if (!graph.pending(timed ? "interval" : "direct")) {
+            const count =
+              request && tick !== undefined
+                ? Math.min(remaining, request.tick - tick)
+                : remaining;
+            progress(count);
+            remaining -= count;
+            continue;
+          }
           const interval = timed?.next();
           const result = change<undefined>(calculate, {
             advance(at, events) {
@@ -366,9 +390,8 @@ function open<W extends symbol>(
           last = result.revision;
           remaining--;
           const closed = unavailable(calculate);
-          if (remaining && closed) return closed;
+          if (closed && (remaining || timing?.pending.next)) return closed;
         }
-        if (remaining) progress(remaining);
         return accepted(undefined, last);
       } finally {
         calculating = false;
@@ -462,10 +485,14 @@ function open<W extends symbol>(
     world,
     edit,
     due(at: number) {
-      return !stopped && graph.pending("interval") ? at + 1 : undefined;
+      if (stopped) return undefined;
+      const next = timing?.pending.next?.tick;
+      return graph.pending("interval")
+        ? Math.min(at + 1, next ?? Infinity)
+        : next;
     },
     advance(
-      begin: () => number,
+      begin: () => number | undefined,
       progress: (count: number) => void,
       next: () => Interval,
     ) {
@@ -496,6 +523,7 @@ export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
   const { world, advance, due, edit, observations, subscribe } = open(scope, {
     step: fixed,
+    pending: schedule<W>(),
     tick: () => time.tick,
   });
   const time: ReturnType<typeof clock> = clock(fixed, advance, due);

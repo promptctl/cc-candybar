@@ -2,6 +2,7 @@ import type { Tick } from "./description.js";
 import type { CycleEdge } from "./order.js";
 export type Busy =
   | "calculation in progress"
+  | "dispatching request"
   | "checking requirements"
   | "delivering observations"
   | "responses in progress"

@@ -760,6 +760,13 @@ when it runs. Without a change filter, changes to any declared input can
 wake it. An accepted result replaces the previous requests. See
 `example/wait.ts`.
 
+For a one-shot source use `draft.at(tick, "open valve", signal, n => n + 1)`.
+This retains the signal until the update succeeds or the request is withdrawn.
+At the specified future simulation tick the operation receives the then-current
+value. Failure leaves the source due, and the advance reports all completed
+intervals. Correct the condition and retry with `time.advance(0)`, or withdraw
+the source. See `example/source.ts` for both scheduled and live input timing.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
