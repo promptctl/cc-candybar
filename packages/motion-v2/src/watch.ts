@@ -5,7 +5,7 @@ import {
   type Lifetime,
   type registry,
 } from "./access.js";
-import { differs, selection, type InputAt } from "./input.js";
+import { differs, resolveInput, type InputAt } from "./input.js";
 import type { Outcome } from "./outcome.js";
 import { Refusal } from "./provision.js";
 
@@ -92,27 +92,21 @@ export function watches<W extends symbol>(
           revision: at,
         } as const;
       for (let i = 0; i < count; i++) {
-        const input = inputs[i],
-          selected = input?.[selection];
-        if (
-          !selected ||
-          input?.when !== "accepted" ||
-          selected.source instanceof Local ||
-          !members.value(selected.source)
-        )
+        const input = inputs[i];
+        const use =
+          input &&
+          resolveInput(input, (source) =>
+            source instanceof Local ? undefined : source,
+          );
+        if (!use || use.when !== "accepted" || !members.value(use.reading))
           return {
             accepted: false,
             cause: "inactive endpoint",
             role: i,
-            target: selected?.source ?? inputs,
+            target: use?.reading ?? input ?? inputs,
             revision: at,
           } as const;
-        uses.push({
-          reading: selected.source,
-          select: selected.select,
-          same: selected.same,
-          owner,
-        });
+        uses.push({ ...use, owner });
       }
       for (const use of uses) {
         let group = watchers.get(use.reading);

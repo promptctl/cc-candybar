@@ -97,6 +97,12 @@ if (
   w.watch([accepted(height)], Number, () => {}).accepted
 )
   throw Error("retired input");
+// A copied descriptor has lost its issued selection even though TypeScript
+// still knows its old type. Neither path can bind that input.
+declare function structuredClone<T>(value: T): T;
+const lost = structuredClone(width);
+if (w.watch([lost], Number, () => {}).accepted)
+  throw Error("detached selection");
 const ordinary = createWorld(scope);
 const x = result(ordinary.install({ id: Symbol(), initial: 0 }));
 if (ordinary.watch([width], Number, () => {}).accepted)

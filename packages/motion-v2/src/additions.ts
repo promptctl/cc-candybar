@@ -10,7 +10,7 @@ import {
 } from "./contribution.js";
 import type { Receiver } from "./description.js";
 import { Portion } from "./output.js";
-import { selection, type InputAt } from "./input.js";
+import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
 import type { Step, Interval } from "./description.js";
 import {
@@ -135,11 +135,7 @@ export function additions<W extends symbol>(
   }
 
   function timed(input: InputAt<W, unknown>) {
-    const entry = resources.get(input, selection);
-    if (!entry) return undefined;
-    const { source, select, same } = entry;
-    const use = reading(source);
-    return use && { ...use, when: resources.get(input, "when"), select, same };
+    return resolveInput(input, resolve, resources.get);
   }
 
   function calculation<

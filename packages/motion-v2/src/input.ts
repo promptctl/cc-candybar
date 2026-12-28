@@ -62,6 +62,27 @@ function timed<When extends "accepted" | "current">(when: When) {
 export const accepted = timed("accepted");
 export const current = timed("current");
 
+// The input owns both the projection and its meaning of a change. Only
+// the installing scope can resolve a local name to its real reading.
+export function resolveInput<W extends symbol>(
+  input: InputAt<W, unknown>,
+  resolve: (source: Source<W, unknown>) => Reading<W, unknown> | undefined,
+  get: <S, K extends keyof S>(object: S, key: K) => S[K] = (object, key) =>
+    object[key],
+) {
+  const parts = get(input, selection);
+  if (!parts) return undefined;
+  const reading = resolve(get(parts, "source"));
+  return (
+    reading && {
+      reading,
+      when: get(input, "when"),
+      select: get(parts, "select"),
+      same: get(parts, "same"),
+    }
+  );
+}
+
 // Both timings compare selected domain values. Capture through the storage
 // owner, separately from any copy handed to application code.
 export function differs(
