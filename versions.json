@@ -4,15 +4,22 @@
     {
       "version": "pr-1336",
       "ref": "refs/pull/1336/merge",
-      "sha": "b266c56bd6b7c53ba103d35e3d35939084ee38c1",
-      "timestamp": "2026-12-28T07:28:27.337Z",
+      "sha": "6167dd5d25704c6a3d45e4a416a2736d1028a21c",
+      "timestamp": "2026-12-28T07:30:53.247Z",
       "commits": [
         {
-          "sha": "b266c56bd6b7c53ba103d35e3d35939084ee38c1",
+          "sha": "6167dd5d25704c6a3d45e4a416a2736d1028a21c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:25:58-07:00",
-          "message": "Merge a5cfbcf6fc4af921edbc68afd02b6559f227dd2f into 09db2572ba326764568792fe92abbdff1b0beb90\n"
+          "timestamp": "2026-12-28T07:28:38Z",
+          "message": "Merge f92a7f9e247bfe1bdf37da10b72edc562f840ecb into 09db2572ba326764568792fe92abbdff1b0beb90\n"
+        },
+        {
+          "sha": "f92a7f9e247bfe1bdf37da10b72edc562f840ecb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T00:28:23-07:00",
+          "message": "fix(motion): reject detached emissions before acceptance\n"
         },
         {
           "sha": "a5cfbcf6fc4af921edbc68afd02b6559f227dd2f",
