@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "52cf4b5128a2667d7d258962c7b9e1fc2c99ace4",
-      "timestamp": "2026-12-28T06:40:33.324Z",
+      "sha": "8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a",
+      "timestamp": "2026-12-28T06:48:02.976Z",
       "commits": [
         {
-          "sha": "52cf4b5128a2667d7d258962c7b9e1fc2c99ace4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:38:07-07:00",
-          "message": "feat(motion): advance a world on one exact simulation clock (#1333)\n\n* feat(motion): advance a shared fixed step from exact elapsed time\n\n* refactor(motion): let the clock bound direct and elapsed advances\n\n* refactor(motion): publish the accepted tick with its calculation result\n\n* fix(motion): reject a rounded host delay beyond the tick grid"
+          "sha": "8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T06:45:46Z",
+          "message": "chore(release): set `package.json` to 1.363.0\n\n## [1.363.0](https://github.com/promptctl/cc-candybar/compare/v1.362.0...v1.363.0) (2026-12-28)\n\n### Features\n\n* **motion:** advance a world on one exact simulation clock ([#1333](https://github.com/promptctl/cc-candybar/issues/1333)) ([52cf4b5](https://github.com/promptctl/cc-candybar/commit/52cf4b5128a2667d7d258962c7b9e1fc2c99ace4))\n"
         }
       ]
     },
