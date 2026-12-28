@@ -4,15 +4,29 @@
     {
       "version": "pr-1348",
       "ref": "refs/pull/1348/merge",
-      "sha": "333df1f060e7ee21bca35229eacdde0ad7b6f366",
-      "timestamp": "2026-12-28T12:36:38.068Z",
+      "sha": "cf91061c7aa234d98e53c2283c4ede6025df0415",
+      "timestamp": "2026-12-28T12:44:45.283Z",
       "commits": [
         {
-          "sha": "333df1f060e7ee21bca35229eacdde0ad7b6f366",
+          "sha": "cf91061c7aa234d98e53c2283c4ede6025df0415",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:34:28-07:00",
-          "message": "Merge 5c20c53b328349a3887f1926131fd08088963d45 into cbfbadb90d84530764b9c30be27f270373ab3a96\n"
+          "timestamp": "2026-12-28T05:42:32-07:00",
+          "message": "Merge 2651bcbf9d84ea20f9cce39d7c40dd736fb99246 into cbfbadb90d84530764b9c30be27f270373ab3a96\n"
+        },
+        {
+          "sha": "2651bcbf9d84ea20f9cce39d7c40dd736fb99246",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:41:12-07:00",
+          "message": "fix(motion): preserve unchanged scalar comparisons across retries\n"
+        },
+        {
+          "sha": "24cb5b24ff6c96cf9d60fc6da569affdeb7ea665",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:39:45-07:00",
+          "message": "fix(motion): preserve output type coverage and independent retry samples\n"
         },
         {
           "sha": "5c20c53b328349a3887f1926131fd08088963d45",
@@ -692,20 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:44:38-07:00",
           "message": "Merge remote-tracking branch 'origin/main' into motion/persistent-membership\n"
-        },
-        {
-          "sha": "d766789a16e99db4b9571f4c522f01462f84a367",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:41:46-07:00",
-          "message": "fix(motion): check endpoint uses before and after replacement preparation\n"
-        },
-        {
-          "sha": "500ccc17d8a44806c507c0ada78d326580899e0f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:40:48-07:00",
-          "message": "fix(motion): select each declared role once on wider endpoint providers\n"
         }
       ]
     },
