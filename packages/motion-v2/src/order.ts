@@ -1,3 +1,5 @@
+import type { Interval } from "./clock.js";
+import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
 import type { Use } from "./requirements.js";
 import type { InputAt } from "./input.js";
@@ -15,14 +17,28 @@ export interface Destination<W extends symbol> extends Measurement<W> {
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
+type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
+export type Rule<W extends symbol> =
+  | {
+      readonly evaluate: (
+        sample: Sample<W>,
+        check: () => void,
+      ) => readonly unknown[];
+    }
+  | {
+      readonly needs: readonly AdvanceNeed[];
+      readonly initialize: () => void;
+      readonly evolve: (
+        sample: Sample<W>,
+        check: () => void,
+        interval: Interval,
+      ) => PreparedEvolution;
+    };
 export interface Calculation<W extends symbol> {
+  readonly rule: Rule<W>;
   readonly owner: Lifetime<W>;
   readonly inputs: ReadonlyArray<Dependency<W>>;
   readonly outputs: ReadonlyArray<Destination<W>>;
-  readonly evaluate: (
-    sample: (use: Dependency<W>) => () => unknown,
-    check: () => void,
-  ) => readonly unknown[];
 }
 
 export interface CycleEdge {
@@ -36,6 +52,7 @@ export function empty<W extends symbol>() {
   return {
     steps: new Map<Lifetime<W>, Step>(),
     rank: new Map<Step, number>(),
+    timed: new Set<Step>(),
     consumers: new Map<object, Array<{ input: Dependency<W>; step: Step }>>(),
     writers: new Map<object, Array<{ step: Step; output: Destination<W> }>>(),
   };
@@ -84,6 +101,15 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
       const input = step.inputs[frame.next++];
       if (!input) {
         active.delete(step);
+        if (
+          "evolve" in step.rule ||
+          step.inputs.some(
+            (input) =>
+              input.when === "current" &&
+              writers.get(input.reading)?.some((w) => plan.timed.has(w.step)),
+          )
+        )
+          plan.timed.add(step);
         rank.set(step, done.size);
         done.set(step.owner, step);
         pending.pop();

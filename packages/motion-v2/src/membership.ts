@@ -1,5 +1,5 @@
 import type { Busy, Outcome } from "./outcome.js";
-import { clock, type Step } from "./clock.js";
+import { clock, type Step, type Interval } from "./clock.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
@@ -22,7 +22,13 @@ import {
 } from "./requirements.js";
 import type { Operation } from "./description.js";
 import type { Projection } from "./operation.js";
-import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
+import {
+  proposal,
+  type Edit,
+  type TimedEdit,
+  type Bindings,
+  type Selection,
+} from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
 export interface Observations<W extends symbol, Stamp extends object> {
@@ -33,7 +39,7 @@ export interface Observations<W extends symbol, Stamp extends object> {
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(_scope: W) {
+function open<W extends symbol>(_scope: W, step?: Step) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
@@ -142,7 +148,9 @@ function open<W extends symbol>(_scope: W) {
 
   function change<const R extends Selection<W>>(
     target: object,
-    request: ((edit: Edit<W>) => R) | { readonly advance: () => void },
+    request:
+      | ((edit: TimedEdit<W>) => R)
+      | { readonly advance: () => void; readonly interval?: Interval },
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -159,6 +167,8 @@ function open<W extends symbol>(_scope: W) {
           graph,
           resources,
           typeof request === "function" ? request : undefined,
+          step,
+          typeof request === "function" ? undefined : request.interval,
         );
         if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
@@ -194,11 +204,15 @@ function open<W extends symbol>(_scope: W) {
     return changed.accepted ? accepted(changed.result[0]) : changed;
   }
 
-  function edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
+  function edit(
+    describe: (draft: TimedEdit<W>) => undefined,
+  ): Outcome<undefined>;
   function edit<const R extends ReadonlyArray<Local<Lifetime<W>>>>(
-    describe: (draft: Edit<W>) => R,
+    describe: (draft: TimedEdit<W>) => R,
   ): Outcome<Bindings<R>>;
-  function edit(describe: (draft: Edit<W>) => Selection<W>): Outcome<unknown> {
+  function edit(
+    describe: (draft: TimedEdit<W>) => Selection<W>,
+  ): Outcome<unknown> {
     return change(describe, describe);
   }
 
@@ -219,6 +233,7 @@ function open<W extends symbol>(_scope: W) {
   function run(
     begin: () => number,
     progress: (count: number) => void,
+    next?: () => Interval,
   ): Outcome<undefined> {
     if (calculating)
       return {
@@ -231,9 +246,13 @@ function open<W extends symbol>(_scope: W) {
       calculating = true;
       try {
         let remaining = begin();
-        while (remaining && graph.pending) {
+        while (
+          remaining &&
+          (graph.pending || (next && graph.requiresInterval))
+        ) {
           const result = change<undefined>(calculate, {
             advance: () => progress(1),
+            interval: next?.(),
           });
           if (!result.accepted) return result;
           remaining--;
@@ -276,8 +295,6 @@ function open<W extends symbol>(_scope: W) {
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
       return change(target, (edit) => edit.set(target, next));
     },
-
-    edit,
 
     bind<
       I,
@@ -327,22 +344,31 @@ function open<W extends symbol>(_scope: W) {
     },
   };
 
-  return { world, run, observations };
+  return { world, edit, run, observations };
 }
 
+export interface Submit<W extends symbol, Draft extends Edit<W>> {
+  (describe: (draft: Draft) => undefined): Outcome<undefined>;
+  <const R extends ReadonlyArray<Local<Lifetime<W>>>>(
+    describe: (draft: Draft) => R,
+  ): Outcome<Bindings<R>>;
+}
 export function createWorld<W extends symbol>(scope: W) {
-  const { world, observations } = open(scope);
+  const { world, observations, edit: submit } = open(scope);
+  const edit: Submit<W, Edit<W>> = submit;
   return Object.assign(
     world,
+    { edit },
     observations(() => ({})),
   );
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
-  const { world, run, observations } = open(scope);
-  const time = clock(step, run);
+  const fixed = Object.freeze({ unit: step.unit, value: step.value });
+  const { world, run, edit, observations } = open(scope, fixed);
+  const time = clock(fixed, run);
   return Object.assign(
     world,
-    { time } as const,
+    { time, edit } as const,
     observations(() => ({ tick: time.tick }) as const),
   );
 }

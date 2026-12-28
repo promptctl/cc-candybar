@@ -1,6 +1,8 @@
 import { Portion, type Output } from "./output.js";
 import { selection, type InputAt } from "./input.js";
-import type { Calculation } from "./order.js";
+import type { Calculation, Dependency, Rule } from "./order.js";
+import type { Step } from "./clock.js";
+import { history, type Evolution } from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -33,6 +35,26 @@ type Alternative<T, Whole = T> = T extends unknown
     ? false
     : true
   : never;
+type Layout<W extends symbol, T extends readonly unknown[]> = {
+  readonly [K in keyof T]: Output<W, T[K]>;
+} & (true extends Alternative<T> ? never : unknown);
+export interface EvolutionEdit<W extends symbol> {
+  evolve<
+    const T extends readonly [unknown, ...unknown[]],
+    S,
+    I,
+    const D extends readonly [PropertyKey, ...PropertyKey[]],
+    const P extends Readonly<
+      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
+    >,
+  >(
+    targets: Layout<W, T>,
+    rule: Evolution<S, I, NoInfer<T>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<Projection<D, P, I>>,
+  ): Local<Lifetime<W>>;
+}
 export interface Additions<W extends symbol> {
   derive<
     T,
@@ -56,9 +78,7 @@ export interface Additions<W extends symbol> {
       Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
     >,
   >(
-    targets: {
-      readonly [K in keyof T]: Output<W, T[K]>;
-    } & (true extends Alternative<T> ? never : unknown),
+    targets: Layout<W, T>,
     operation: Operation<I, NoInfer<T>>,
     roles: D,
     provider: P,
@@ -97,6 +117,7 @@ export interface Additions<W extends symbol> {
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
   resources: ReturnType<typeof provision>,
+  step: Step | undefined,
 ) {
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
@@ -167,7 +188,52 @@ export function additions<W extends symbol>(
     return use && { ...use, when: resources.get(input, "when"), select, same };
   }
 
-  const commands: Additions<W> = {
+  function calculation<T extends readonly [unknown, ...unknown[]]>(
+    targets: Layout<W, T>,
+    roles: Declarations,
+    provider: object,
+    build: (inputs: readonly Dependency<W>[]) => Rule<W>,
+  ) {
+    const owner = pending.reserveLink();
+    return attach(owner.ref, roles, provider, timed, (inputs) => {
+      const outputs = [];
+      const count = resources.get<readonly unknown[], "length">(
+        targets,
+        "length",
+      );
+      if (!count) {
+        failure ??= {
+          cause: "missing role",
+          role: "output",
+          target: targets,
+        };
+        return undefined;
+      }
+      for (let i = 0; i < count; i++) {
+        const target = resources.get(targets, i);
+        const output =
+          target && Portion.destination(target, owner.ref, resolve);
+        if (!output) {
+          failure ??= {
+            cause: "inactive endpoint",
+            role: i,
+            target: target ?? targets,
+          };
+          return undefined;
+        }
+        outputs.push(output);
+      }
+      calculations.push({
+        owner: owner.ref,
+        inputs,
+        outputs,
+        rule: build(inputs),
+      });
+      return { uses: [...inputs, ...outputs], enroll: owner.enroll };
+    });
+  }
+
+  const commands: Additions<W> & EvolutionEdit<W> = {
     derive(target, operation, roles, provider, project) {
       return commands.solve(
         [target],
@@ -178,42 +244,30 @@ export function additions<W extends symbol>(
       );
     },
     solve(targets, operation, roles, provider, project) {
-      const owner = pending.reserveLink();
-      return attach(owner.ref, roles, provider, timed, (inputs) => {
-        const outputs = [];
-        const count = resources.get<readonly unknown[], "length">(
-          targets,
-          "length",
-        );
-        if (!count) {
-          failure ??= {
-            cause: "missing role",
-            role: "output",
-            target: targets,
-          };
-          return undefined;
-        }
-        for (let i = 0; i < count; i++) {
-          const target = resources.get(targets, i);
-          const output =
-            target && Portion.destination(target, owner.ref, resolve);
-          if (!output) {
-            failure ??= {
-              cause: "inactive endpoint",
-              role: i,
-              target: target ?? targets,
-            };
-            return undefined;
-          }
-          outputs.push(output);
-        }
-        calculations.push({
-          owner: owner.ref,
+      return calculation(targets, roles, provider, (inputs) => ({
+        evaluate: application(inputs, operation, project),
+      }));
+    },
+    evolve(targets, rule, roles, provider, project) {
+      return calculation(targets, roles, provider, (inputs) => {
+        const state = history(rule);
+        const sample = application(
           inputs,
-          outputs,
-          evaluate: application(inputs, operation, project),
-        });
-        return { uses: [...inputs, ...outputs], enroll: owner.enroll };
+          (input: Parameters<typeof rule.evolve>[1]) => input,
+          project,
+        );
+        return {
+          get needs() {
+            return state.needs;
+          },
+          initialize() {
+            if (!step) throw Error("expected a timed world");
+            state.initialize(step);
+          },
+          evolve(read, check, interval) {
+            return state.prepare(sample(read, check), interval, check);
+          },
+        };
       });
     },
     admit<T>(allocate: () => Location<T>) {
@@ -270,6 +324,9 @@ export function additions<W extends symbol>(
       return required.capacityConflict(links, retiring);
     },
     prepare() {
+      for (const step of calculations)
+        if ("initialize" in step.rule)
+          resources.prepare(step.owner, step.rule.initialize);
       for (const create of requests.values()) create();
     },
     check(

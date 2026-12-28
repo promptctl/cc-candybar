@@ -11,6 +11,11 @@ import type { Outcome } from "./outcome.js";
 
 export type Elapsed = Quantity<"host ms">;
 export type Step = Quantity<"simulation ms">;
+export interface Interval {
+  readonly start: Tick;
+  readonly end: Tick;
+  readonly step: Step;
+}
 export type Advance = Outcome<undefined> & {
   readonly completed: number;
   readonly tick: Tick;
@@ -19,6 +24,7 @@ export type Advance = Outcome<undefined> & {
 type Run = (
   begin: () => number,
   commit: (count: number) => void,
+  next: () => Interval,
 ) => Outcome<undefined>;
 
 // Only an accepted interval spends a step. Idle time can advance in one
@@ -33,13 +39,20 @@ export function clock(step: Step, run: Run) {
   let part = duration(0);
   let rate = 1;
   let paused = false;
-  const instant = (): Tick => ({ unit: "simulation tick", value: at });
+  const instant = (value = at): Tick =>
+    Object.freeze({ unit: "simulation tick", value });
+  const next = (): Interval =>
+    Object.freeze({ start: instant(), end: instant(at + 1), step });
   function spend(begin: () => number): Advance {
     const start = at;
-    const outcome = run(begin, (n) => {
-      at += n;
-      owed = Math.max(0, owed - n);
-    });
+    const outcome = run(
+      begin,
+      (n) => {
+        at += n;
+        owed = Math.max(0, owed - n);
+      },
+      next,
+    );
     return { ...outcome, completed: at - start, tick: instant() };
   }
   function advance(count: number): Advance {
