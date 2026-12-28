@@ -65,6 +65,26 @@ const edge = createTimedWorld(Symbol(), step).time;
 result(edge.elapse(ms(9)));
 result(edge.elapse(ms(0.9999999999999999)));
 if (edge.delayUntil(tick(1))?.value !== 1e-16) throw Error("rounded due");
+// Rounding down a recurring decimal can ask for a wake before its tick.
+for (const rate of [3, 0.045, 1.5, 7]) {
+  const clock = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 1,
+  }).time;
+  result(clock.setRate(rate));
+  const wait = clock.delayUntil(tick(1));
+  if (!wait || clock.elapse(wait).tick.value !== 1)
+    throw Error("predicted wake too early");
+}
+const fraction = createTimedWorld(Symbol(), {
+  unit: "simulation ms",
+  value: 1,
+}).time;
+result(fraction.setRate(3));
+if (fraction.elapse(ms(0.3333333333333333)).tick.value !== 0)
+  throw Error("rounded actual arrival");
+if (fraction.delayUntil(tick(1))?.value !== 3.3333333333333335e-17)
+  throw Error("forgot early fraction");
 function invalid() {
   // @ts-expect-error Host elapsed time is not a simulation instant.
   quiet.delayUntil(ms(5));

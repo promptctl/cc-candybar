@@ -48,14 +48,25 @@ export function delay(
     0,
     String(speed).length - String(remaining).length + 18,
   );
-  const value = Number(
+  let value = Number(
     milliseconds({
       units: (remaining * 10n ** BigInt(places)) / speed,
       places,
     }),
   );
-  if (!Number.isFinite(value) || value === 0)
-    throw RangeError("unrepresentable host delay");
+  // The host feeds the numeric delay back as a decimal duration. If
+  // rounding would request an early wake, ask for the next positive
+  // float. The clock never rounds the elapsed time it actually receives.
+  if (Number.isFinite(value)) {
+    const delivered = duration(value);
+    if (delivered.units * speed < remaining * 10n ** BigInt(delivered.places)) {
+      const bits = new DataView(new ArrayBuffer(8));
+      bits.setFloat64(0, value);
+      bits.setBigUint64(0, bits.getBigUint64(0) + 1n);
+      value = bits.getFloat64(0);
+    }
+  }
+  if (!Number.isFinite(value)) throw RangeError("unrepresentable host delay");
   return value;
 }
 export function accumulate(

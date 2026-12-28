@@ -574,3 +574,9 @@ Elapsed calls during pause add nothing. `time.resume(0.5)` resumes at half
 rate. These controls leave catch-up to the next explicit request. Edits
 and pure calculations remain available while paused. Timed `world.read`
 and `world.evaluate` include the tick selected with the revision.
+
+`time.delayUntil({ unit: "simulation tick", value: 4 })` predicts host
+milliseconds. A paused clock gives `undefined`. Outstanding catch-up gives
+zero. If a numeric estimate falls just short, the request moves up to the
+next representable delay. The host still supplies actual elapsed time at
+wake. Querying the clock schedules nothing. See `example/deadline.ts`.
