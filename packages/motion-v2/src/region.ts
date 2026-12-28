@@ -176,37 +176,48 @@ export function boundaryNormal<R extends symbol>(
     : { kind: "missing" };
 }
 
-// Triangle moments relative to a nearby origin. Holes have the opposite
-// winding, so the same signed sum accounts for them and for concavities.
-export function measure<R extends symbol>(region: Region<R>) {
-  const twice = new Sum(),
-    mx = new Sum(),
-    my = new Sum();
+// Holes have the opposite winding, so the same signed sum accounts
+// for them and for concavities. Each contour has its own local origin.
+function integrateArea(
+  region: Region<symbol>,
+  moment?: (weight: number, o: Place, a: Place, b: Place) => void,
+) {
+  const twice = new Sum();
   for (const contour of region.contours) {
     const o = contour[0]!;
     for (const [a, b] of edges(contour)) {
       const weight = signedArea2(a, b, o);
       twice.add(weight);
-      // Translate each local moment separately. Folding the offset into
-      // the local coordinates loses small shapes on widely spaced islands.
-      mx.add(weight * (a.x - o.x + (b.x - o.x)));
-      my.add(weight * (a.y - o.y + (b.y - o.y)));
-      mx.add(weight * 3 * o.x);
-      my.add(weight * 3 * o.y);
+      moment?.(weight, o, a, b);
     }
   }
-  const area = twice.value / 2;
+  const result = twice.value / 2;
+  if (!(result > 0) || !Number.isFinite(result))
+    throw new RangeError("unrepresentable area");
+  return result;
+}
+
+export function area(region: Region<symbol>) {
+  return integrateArea(region);
+}
+
+export function measure<R extends symbol>(region: Region<R>) {
+  const mx = new Sum(),
+    my = new Sum();
+  const area = integrateArea(region, (weight, o, a, b) => {
+    // Translate each local moment separately. Folding the offset into
+    // the local coordinates loses small shapes on widely spaced islands.
+    mx.add(weight * (a.x - o.x + (b.x - o.x)));
+    my.add(weight * (a.y - o.y + (b.y - o.y)));
+    mx.add(weight * 3 * o.x);
+    my.add(weight * 3 * o.y);
+  });
   const centroid: Point<R> = {
     frame: region.representation,
-    x: mx.value / twice.value / 3,
-    y: my.value / twice.value / 3,
+    x: mx.value / (2 * area) / 3,
+    y: my.value / (2 * area) / 3,
   };
-  if (
-    !(area > 0) ||
-    !Number.isFinite(area) ||
-    !Number.isFinite(centroid.x) ||
-    !Number.isFinite(centroid.y)
-  )
-    throw new RangeError("unrepresentable region measurement");
+  if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
+    throw new RangeError("unrepresentable first moment");
   return { area, centroid };
 }

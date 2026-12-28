@@ -26,6 +26,7 @@ export * from "./geometry.js";
 export {
   Region,
   measure,
+  area,
   locate,
   boundaryNormal,
   type Normal,

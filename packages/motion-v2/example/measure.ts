@@ -1,4 +1,10 @@
-import { Region, locate, measure, type Point } from "@promptctl/candymotion";
+import {
+  area as areaOnly,
+  Region,
+  locate,
+  measure,
+  type Point,
+} from "@promptctl/candymotion";
 
 const stock = Symbol("sheet");
 function verify<R extends symbol>(
@@ -8,6 +14,7 @@ function verify<R extends symbol>(
   cy: number,
 ) {
   const { area, centroid } = measure(part);
+  if (areaOnly(part) !== area) throw Error("inconsistent area");
   const inRange = (actual: number, target: number) =>
     Math.abs(actual - target) <=
     2 * Number.EPSILON * Math.max(Math.abs(target), 1);
@@ -115,3 +122,8 @@ for (const contours of [
     n / 2 + (1.5 * n + 0.5) / (4 * n - 3),
     n / 2 + (0.5 - 0.5 * n) / (4 * n - 3),
   );
+
+// A square coordinate unit can fit even when a cubic moment cannot.
+const span = 2 ** 360;
+const large = new Region(stock, [square(0, 0, span)]);
+if (areaOnly(large) !== span ** 2) throw Error("area required a centroid");
