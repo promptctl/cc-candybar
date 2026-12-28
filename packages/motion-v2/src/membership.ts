@@ -1,7 +1,12 @@
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
-import { streams, type Evidence, type Cursor } from "./occurrence.js";
+import {
+  streams,
+  type Evidence,
+  type Cursor,
+  type Payload,
+} from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
@@ -58,12 +63,40 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   const required = requirements<W>();
   const graph = dependencies<W>();
   const events = streams();
-  function subscribe<E extends Scalar>(
-    source: Events<W, E>,
-  ): Outcome<Cursor<E>> {
-    return resolve(source, graph.emits(source) ? source : undefined, (origin) =>
-      accepted(events.subscribe(origin)),
-    );
+  function subscribe<
+    const P extends readonly [Events<W, Scalar>, ...Events<W, Scalar>[]],
+  >(...sources: P): Outcome<Cursor<Payload<P[number]>>> {
+    return access<Cursor<Payload<P[number]>>>(sources, () => {
+      if (!sources.length)
+        return {
+          accepted: false,
+          target: sources,
+          cause: "missing producer",
+          role: 0,
+          revision,
+        };
+      const rank = new Map<object, number>();
+      for (const [i, source] of sources.entries()) {
+        if (!source || !graph.emits(source))
+          return {
+            accepted: false,
+            target: source ?? sources,
+            role: i,
+            cause: "missing producer",
+            revision,
+          };
+        if (rank.has(source))
+          return {
+            accepted: false,
+            target: source,
+            role: i,
+            cause: "duplicate role",
+            revision,
+          };
+        rank.set(source, i);
+      }
+      return accepted(events.subscribe<Payload<P[number]>>(rank));
+    });
   }
   let revision = 0;
   let stopped: "disposed" | Fault | undefined;

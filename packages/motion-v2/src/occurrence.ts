@@ -40,6 +40,8 @@ export type Report = Outcome<undefined> & {
   readonly transfers: readonly Transfer[];
 };
 
+export type Payload<P> =
+  P extends Events<symbol, infer E extends Scalar> ? E : never;
 export interface Cursor<E extends Scalar> {
   read(): ReadonlyArray<Occurrence<E>>;
 }
@@ -50,17 +52,26 @@ export function streams() {
   }
   let subscribers: Map<object, Set<Reader>> | undefined;
   return {
-    subscribe<E extends Scalar>(origin: Events<symbol, E>): Cursor<E> {
+    subscribe<E extends Scalar>(rank: ReadonlyMap<object, number>): Cursor<E> {
       subscribers ??= new Map();
       const reader: Reader = { waiting: [] };
-      let readers = subscribers.get(origin);
-      if (!readers) subscribers.set(origin, (readers = new Set()));
-      readers.add(reader);
+      for (const origin of rank.keys()) {
+        let readers = subscribers.get(origin);
+        if (!readers) subscribers.set(origin, (readers = new Set()));
+        readers.add(reader);
+      }
       return {
         read() {
-          // Only this exact admitted producer can append to this queue.
           const facts = reader.waiting as Array<Occurrence<E>>;
           reader.waiting = [];
+          // Stable ties preserve producer-local sequence. The host has a different order.
+          if (rank.size > 1)
+            facts.sort(
+              (a, b) =>
+                a.revision - b.revision ||
+                a.tick.value - b.tick.value ||
+                rank.get(a.origin)! - rank.get(b.origin)!,
+            );
           return facts;
         },
       };

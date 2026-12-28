@@ -133,47 +133,81 @@ function invalid() {
 void invalid;
 
 // A reader can change graph traversal but cannot reorder the emitters.
-for (const firstReader of [false, true]) {
-  const stage = createTimedWorld(Symbol(), step);
-  const scalar = () => result(stage.install({ id: Symbol(), initial: 0 }));
-  const a = scalar(),
-    b = scalar(),
-    report = scalar();
-  const source = (
-    label: string,
-  ): Evolution<number, number, readonly [number]> => ({
-    initial: 0,
-    evolve(prior, input) {
-      return {
-        next: prior + 1,
-        output: [input + 1],
-        occurrences: [label, label + "2"],
-        needs: [],
-      };
-    },
-  });
-  result(
-    stage.edit((d) => {
-      const read = () => d.derive(report, Number, [0], [current(b)], (n) => n);
-      if (firstReader) read();
-      d.evolve([a], source("A"), [0], [accepted(a)], (v) => v);
-      d.evolve([b], source("B"), [0], [accepted(b)], (v) => v);
-      if (!firstReader) read();
-    }),
-  );
-  for (const n of [1, 2]) {
-    const batch = stage.time.advance(1);
-    result(batch);
+for (const reverse of [false, true])
+  for (const firstReader of [false, true]) {
+    const stage = createTimedWorld(Symbol(), step);
+    const scalar = () => result(stage.install({ id: Symbol(), initial: 0 }));
+    const a = scalar(),
+      b = scalar(),
+      report = scalar();
+    const source = (
+      label: string,
+    ): Evolution<number, number, readonly [number]> => ({
+      initial: 0,
+      evolve(prior, input) {
+        return {
+          next: prior + 1,
+          output: [input + 1],
+          occurrences: [label, label + "2"],
+          needs: [],
+        };
+      },
+    });
+    const [left, right] = result(
+      stage.edit((d) => {
+        const read = () =>
+          d.derive(report, Number, [0], [current(b)], (n) => n);
+        const first = () =>
+          d.evolve([a], source("A"), [0], [accepted(a)], (v) => v);
+        const second = () =>
+          d.evolve([b], source("B"), [0], [accepted(b)], (v) => v);
+        if (firstReader) read();
+        const pair = reverse
+          ? ([second(), first()] as const)
+          : ([first(), second()] as const);
+        if (!firstReader) read();
+        return reverse ? ([pair[1], pair[0]] as const) : pair;
+      }),
+    );
+    const ab = result(stage.subscribe(left, right)),
+      ba = result(stage.subscribe(right, left));
+    const other = createTimedWorld(Symbol(), step);
     if (
-      batch.occurrences.map((e) => e.payload).join() !== "A,A2,B,B2" ||
-      result(stage.read(report)) !== n
+      stage.subscribe(left, left).accepted ||
+      other.subscribe(left, right).accepted ||
+      // @ts-expect-error A merge must name at least one actual source.
+      stage.subscribe().accepted ||
+      // @ts-expect-error An unordered set supplies no explicit tie order.
+      stage.subscribe(new Set([left, right])).accepted
     )
-      throw Error("execution order changed delivery");
-    if (n === 1)
-      result(
-        stage.edit((d) => {
-          d.onInterval(() => ({ needs: [] }));
-        }),
-      );
+      throw Error("ambiguous merge");
+    for (const n of [1, 2]) {
+      const batch = stage.time.advance(1);
+      result(batch);
+      if (
+        batch.occurrences.map((e) => e.payload).join() !==
+          (reverse ? "B,B2,A,A2" : "A,A2,B,B2") ||
+        ab
+          .read()
+          .map((e) => e.payload)
+          .join() !== "A,A2,B,B2" ||
+        result(stage.read(report)) !== n
+      )
+        throw Error("execution order changed delivery");
+      if (n === 1)
+        result(
+          stage.edit((d) => {
+            d.onInterval(() => ({ needs: [] }));
+          }),
+        );
+    }
+    if (
+      ba
+        .read()
+        .map((e) => e.tick.value + String(e.payload))
+        .join() !== "1B,1B2,1A,1A2,2B,2B2,2A,2A2"
+    )
+      throw Error("merged across instants");
+    result(stage.withdraw(left));
+    if (stage.subscribe(right, left).accepted) throw Error("retired producer");
   }
-}
