@@ -126,7 +126,7 @@ for (const copy of [false, true]) {
   result(
     w.edit((d) => {
       d.derive(
-        whole(prior, meaningful),
+        whole(prior, (a, b) => meaningful(a, b) && a.paint === b.paint),
         (p: Panel) => {
           actual++;
           return p;
@@ -168,6 +168,16 @@ for (const copy of [false, true]) {
   result(w.calculate());
   if (result(w.read(match)) !== 0) throw Error("distinct identity");
   function invalid() {
+    w.edit((d) => {
+      // @ts-expect-error A structured result needs its own comparison.
+      d.derive(
+        prior,
+        (value: Panel) => value,
+        [0],
+        [accepted(prior, (v) => v, meaningful)],
+        (v) => v,
+      );
+    });
     // @ts-expect-error A structured value needs a comparison or a scalar selection.
     accepted(prior);
     // @ts-expect-error A selector cannot assume the source has an unrelated property.

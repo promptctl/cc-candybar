@@ -3,6 +3,7 @@ import {
   accepted,
   current,
   portion,
+  whole,
   type Segment,
   type Location,
 } from "@promptctl/candymotion";
@@ -152,7 +153,7 @@ for (const moved of [false, true])
     result(writers(cd));
     const incomplete = world.edit((d) => {
       d.derive(
-        other,
+        whole(other, sameRows),
         (r: Rows) => r,
         [0],
         [current(width, (rows) => rows, sameRows)],
