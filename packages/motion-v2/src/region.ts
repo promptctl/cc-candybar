@@ -1,3 +1,4 @@
+import { orient2d } from "robust-predicates";
 import type { Point } from "./description.js";
 import type { Selection } from "./geometry.js";
 
@@ -13,7 +14,8 @@ function point<R extends symbol>(
 }
 
 function turn(a: Place, b: Place, p: Place) {
-  const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  // orient2d uses a downward y axis. Here counterclockwise is positive.
+  const cross = -orient2d(a.x, a.y, b.x, b.y, p.x, p.y);
   if (!Number.isFinite(cross))
     throw new RangeError("unrepresentable orientation");
   return Math.sign(cross);
@@ -27,40 +29,44 @@ function between(a: Place, b: Place, p: Place) {
   );
 }
 
-function crosses(a: Place, b: Place, c: Place, d: Place) {
-  const first = turn(a, b, c),
-    second = turn(a, b, d),
-    third = turn(c, d, a),
-    fourth = turn(c, d, b);
+// Adjacent edges share one captured vertex. A second common point is
+// an overlap, even when the shared vertex is the contour's first.
+function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
+  if (d === a) return overlaps(c, d, a, b);
+  if (b === c) return !turn(a, b, d) && !between(a, d, b);
+  const abC = turn(a, b, c),
+    abD = turn(a, b, d);
+  if ((abC === 0 && between(a, b, c)) || (abD === 0 && between(a, b, d)))
+    return true;
+  if (abC * abD > 0) return false;
+  const cdA = turn(c, d, a),
+    cdB = turn(c, d, b);
   return (
-    (!first && between(a, b, c)) ||
-    (!second && between(a, b, d)) ||
-    (!third && between(c, d, a)) ||
-    (!fourth && between(c, d, b)) ||
-    (first * second < 0 && third * fourth < 0)
+    (cdA === 0 && between(c, d, a)) ||
+    (cdB === 0 && between(c, d, b)) ||
+    (abC * abD < 0 && cdA * cdB < 0)
   );
 }
 
-function check(loops: readonly (readonly Place[])[]) {
+function* edges(loop: readonly Place[]) {
+  let a = loop.at(-1)!;
+  for (const b of loop) {
+    yield [a, b] as const;
+    a = b;
+  }
+}
+
+function check(loops: ReadonlyArray<readonly Place[]>) {
   if (!loops.length) throw new RangeError("empty region");
-  const edges: [Place, Place][] = [];
+  const seen: Array<readonly [Place, Place]> = [];
   for (const loop of loops) {
     if (loop.length < 3) throw new RangeError("incomplete contour");
-    let a = loop.at(-1)!;
-    for (const b of loop) {
+    for (const edge of edges(loop)) {
+      const [a, b] = edge;
       if (a.x === b.x && a.y === b.y) throw new RangeError("empty edge");
-      for (const [c, d] of edges) {
-        if (d === a || b === c) {
-          if (
-            !turn(a, b, d === a ? c : d) &&
-            !between(d === a ? c : d, d === a ? b : a, d === a ? a : b)
-          )
-            throw new RangeError("overlapping adjacent edges");
-        } else if (crosses(a, b, c, d))
-          throw new RangeError("intersecting contours");
-      }
-      edges.push([a, b]);
-      a = b;
+      for (const [c, d] of seen)
+        if (overlaps(a, b, c, d)) throw new RangeError("intersecting contours");
+      seen.push(edge);
     }
   }
 }
@@ -69,19 +75,19 @@ function check(loops: readonly (readonly Place[])[]) {
 // a vertex crossing to one edge, and a tangent contributes even parity.
 function contains(loop: readonly Place[], p: Place) {
   let inside = false;
-  let a = loop.at(-1)!;
-  for (const b of loop) {
+  for (const [a, b] of edges(loop)) {
     const side = turn(a, b, p);
     if (!side && between(a, b, p)) return "boundary";
-    if (a.y > p.y !== b.y > p.y && side > 0 === b.y > a.y) inside = !inside;
-    a = b;
+    const ascending = a.y <= p.y && b.y > p.y;
+    const descending = a.y > p.y && b.y <= p.y;
+    if ((ascending && side > 0) || (descending && side < 0)) inside = !inside;
   }
   return inside;
 }
 
 export class Region<R extends symbol> implements Selection<R, "shape"> {
   readonly domain = "shape";
-  readonly #contours: ReadonlyArray<readonly Point<R>[]>;
+  readonly #contours: ReadonlyArray<ReadonlyArray<Point<R>>>;
   constructor(
     readonly representation: R,
     source: Iterable<Iterable<Point<NoInfer<R>>>>,

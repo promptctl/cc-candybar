@@ -71,6 +71,11 @@ test("a clean consumer can load the package and use its public types", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
+  // Make the installed geometry dependency available even with a cold npm cache.
+  install(
+    cwd,
+    fileURLToPath(new URL("./", import.meta.resolve("robust-predicates"))),
+  );
   const core = install(cwd, ".");
   assert.ok(!core.some(({ name }) => name === "@promptctl/rapier2d-compat"));
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");

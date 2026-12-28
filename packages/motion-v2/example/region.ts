@@ -69,3 +69,36 @@ function invalid() {
   locate(original, foreign);
 }
 void invalid;
+
+// A closing edge follows the same intersection and ray rules as any other.
+for (let first = 0; first < outside.length; first++) {
+  const rotated = outside.slice(first).concat(outside.slice(0, first));
+  const part = new Region(sheet, [rotated, opening, island]);
+  coverage(part);
+  const [a, b, c, d] = rotated;
+  reject(() => new Region(sheet, [[a!, c!, d!, b!]]));
+}
+const straight = new Region(sheet, [
+  [at(2, 0), at(4, 0), at(4, 4), at(0, 4), at(0, 0)],
+]);
+if (locate(straight, at(2, 0)) !== "boundary") throw Error("straight seam");
+reject(
+  () => new Region(sheet, [[at(2, 0), at(0, 0), at(0, 4), at(4, 4), at(1, 0)]]),
+);
+reject(() => new Region(sheet, [outside, [at(4, 1), at(6, 1), at(6, 0)]]));
+
+// Both products round to the same number. The exact determinant is 1.
+const n = 2 ** 27;
+const slant = [at(0, 0), at(n, n + 1), at(0, n + 1)];
+const d = 2 ** -27;
+const fine = [at(0, 0), at(1, 1 - d), at(1, 0)];
+for (const reverse of [false, true]) {
+  const placed = new Region(sheet, [reverse ? slant.slice().reverse() : slant]);
+  const thin = new Region(sheet, [reverse ? fine.slice().reverse() : fine]);
+  if (
+    locate(placed, at(n - 1, n)) !== "material" ||
+    locate(placed, at(n / 2, (n + 1) / 2)) !== "boundary" ||
+    locate(thin, at(1 - d, 1 - 2 * d)) !== "material"
+  )
+    throw Error("winding changed near-edge coverage");
+}

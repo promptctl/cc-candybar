@@ -247,6 +247,10 @@ importers:
         version: 5.9.3
 
   packages/motion-v2:
+    dependencies:
+      robust-predicates:
+        specifier: 3.0.3
+        version: 3.0.3
     devDependencies:
       '@promptctl/rapier2d-compat':
         specifier: 0.21.0-promptctl.10
