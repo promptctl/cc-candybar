@@ -3,6 +3,7 @@ import type { Operation, Subject } from "./description.js";
 declare const scope: unique symbol;
 declare const value: unique symbol;
 declare const write: unique symbol;
+declare const retire: unique symbol;
 
 // [LAW:types-are-the-program] A reader may ask for less information.
 // Writing still requires the full type that was installed.
@@ -11,7 +12,15 @@ class Reading<W extends symbol, T> {
   declare readonly [scope]: W;
   declare readonly [value]: T;
 }
-class Reference<W extends symbol, T> extends Reading<W, T> {
+export interface Lifetime<W extends symbol> extends Reading<W, unknown> {
+  readonly [retire]: true;
+}
+
+class Reference<W extends symbol, T>
+  extends Reading<W, T>
+  implements Lifetime<W>
+{
+  declare readonly [retire]: true;
   declare readonly [write]: (input: T) => void;
 }
 
@@ -80,7 +89,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   // [LAW:single-enforcer] The target must still be live after a provider
   // prepares its data. A callback can have retired it in the meantime.
   function change<T, R>(
-    target: Reference<W, T>,
+    target: Lifetime<W> & Reading<W, T>,
     prepare: (stored: Stored<T>) => () => R,
   ) {
     return resolve(target, (stored) => {
@@ -107,15 +116,15 @@ export function createWorld<W extends symbol>(_scope: W) {
       return change(target, (stored) => stored.prepare(next));
     },
 
-    withdraw<T>(target: Reference<W, T>) {
+    withdraw(target: Lifetime<W>) {
       return resolve(target, () => {
         members.delete(target);
         return commit(undefined);
       });
     },
 
-    replace<T, U>(
-      target: Reference<W, T>,
+    replace<U>(
+      target: Lifetime<W>,
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {

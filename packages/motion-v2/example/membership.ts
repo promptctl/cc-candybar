@@ -169,3 +169,15 @@ function noLifetimeControl() {
   // @ts-expect-error The other world cannot replace the selected subject.
   createWorld(elsewhere).replace(replacement, sheet);
 }
+
+// Retiring a mixed group one admission at a time needs no value-specific code.
+const label = result(stage.install({ id: sheet.id, initial: "caption" }));
+const group = [installedAgain, label];
+for (const member of group) result(stage.withdraw(member));
+inactive(label, stage.read(label));
+inactive(installedAgain, stage.read(installedAgain));
+const nextMember = result(stage.install(sheet));
+const updated = result(
+  stage.replace(nextMember, { id: sheet.id, initial: "new" }),
+);
+if (result(stage.read(updated)) !== "new") throw Error("replacement type");
