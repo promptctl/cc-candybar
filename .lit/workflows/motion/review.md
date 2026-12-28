@@ -1,16 +1,14 @@
 ---
 id: motion-review
 name: Check the working result before merge
-labels: [motion-study]
+labels: [motion-build]
 states: [review]
 ---
-## 4. Review the running result
+Verify the evidence for every behavior on `<id>` with `node scripts/check-motion.mjs review <id>`. Compare each recorded revision or diff to its predecessor under `design-docs/motion-v2/EVOLUTION.md`. Check the counts, removed knowledge, whole-codebase coverage and behavior checks independently. Reject moved complexity or lost behavior. Resolve every discrepancy before merge.
 
-1. Did changing or removing the cause affect exactly what we predicted?
-2. Does another source or material work through the shared physics without a hidden shortcut?
-3. At actual size and normal speed, do the materials and their interactions look intentional and distinct?
-4. Can users still read and act on current information during interruption and resize?
-5. Does the combined scene do only necessary work, including when idle, and wake correctly?
+Review the running result of `<id>` against the v2 specification. Verify independence in both directions, including type imports, re-exports, tests and generated artifacts. Each package must build and run its tests without the other. Exercise the foundation without a UI. Check migrated behavior through the public composition against the original use case.
+
+Exercise the controls for `<id>`. Change or remove the cause, compare the response with the prediction and try another provider or material. Check idle work and wake-up in combination. For visible work verify the intended appearance at actual size and speed. For interaction verify that users can still read and act on current information during interruption and resize.
 
 For Rapier bindings, apply the Rapier policy in `AGENTS.md`. Compare the JavaScript result with the existing upstream operation. Check API conventions, tests and the cost to existing callers. Reject avoidable scans, allocations and extra queries.
 

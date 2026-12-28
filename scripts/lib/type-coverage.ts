@@ -36,6 +36,22 @@ function fileCheckFailure(
     : undefined;
 }
 
+export function readTypeConfig(
+  config: string,
+  report: (d: ts.Diagnostic) => void = (error) => {
+    throw Error(ts.flattenDiagnosticMessageText(error.messageText, "\n"));
+  },
+) {
+  return ts.getParsedCommandLineOfConfigFile(
+    config,
+    {},
+    {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic: report,
+    },
+  );
+}
+
 // [LAW:single-enforcer] Lint and typecheck judge the same parsed root files.
 // An imported file can enter a TypeScript program transitively even if the
 // owning project's include is wrong. Only the declared roots prove membership.
@@ -53,14 +69,7 @@ export function readTypeProjects(
       failures.push(
         `${config}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`,
       );
-    const parsed = ts.getParsedCommandLineOfConfigFile(
-      path.resolve(root, config),
-      {},
-      {
-        ...ts.sys,
-        onUnRecoverableConfigFileDiagnostic: report,
-      },
-    );
+    const parsed = readTypeConfig(path.resolve(root, config), report);
     if (!parsed) continue;
     for (const diagnostic of parsed.errors) report(diagnostic);
     const roots = new Set(

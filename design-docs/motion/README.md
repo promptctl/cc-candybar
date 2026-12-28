@@ -1,6 +1,8 @@
 # Physical motion
 
-**[Try the motion package](../../packages/motion/README.md)** to move an existing RichJS control. The [proposed production API](production-api.md) and [type-checked examples](production-api.md#check-the-examples) describe the wider design.
+**New work follows the [approved CandyMotion v2 direction](../motion-v2/README.md).** This directory records the existing package, earlier proposals and experimental evidence. Keep the [Rapier binding policy](rapier-bindings.md) in force for both codebases.
+
+[Try the existing package](../../packages/motion/README.md) to move a RichJS control. Use the [earlier API proposal](production-api.md) and its [examples](production-api.md#check-the-examples) to recover use cases and comparisons for migration.
 
 ## Measure the 120 Hz fracture budget
 

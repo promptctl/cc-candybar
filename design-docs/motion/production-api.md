@@ -1,6 +1,8 @@
 # Physical motion for an existing UI
 
-**Proposed TypeScript API.** Keep the control you already have. Give its drawing physical behavior. The host decides where it belongs and what it does. The simulation decides where its material is. The presenter records what the user could actually see and operate.
+**Earlier TypeScript API proposal.** [CandyMotion v2](../motion-v2/README.md) supersedes this proposal for new work. The scenarios and [backlog outcomes](#scope-check-for-the-backlog) remain useful. The types, file references and extension instructions below describe the earlier design.
+
+Keep the control you already have. Give its drawing physical behavior. The host decides where it belongs and what it does. The simulation decides where its material is. The presenter records what the user could actually see and operate.
 
 See the [package README](../../packages/motion/README.md) for the shipped API and [schema design](schema-design.md) for the reasoning behind input types and ownership. The examples here share [one set of proposed types](#check-the-examples).
 
@@ -54,7 +56,7 @@ Within one selection, changing readings, order, size and membership update the f
 - At actual retirement, freeze the outgoing impression including partial glyph resolution. A queued exit sees 2,944 if a reading advanced from 1,204 to 2,944 before retirement and then to 3,379. Detached material keeps that imprint. Incoming material samples live ink, including the latest reading and scramble progress. A glyph across two pieces is clipped twice. A gap has no ink.
 - A new selection supersedes pending starts and future supply. Cancel their waits. Transfer any partially attached material to the next departure, with its current mass, pose and motion. Already released matter stays in the world. The first opening requires a free receiving footprint, last break requires no remaining unbroken support and cold additionally requires no remaining hot debris from that departure. Empty sets satisfy these last two tests immediately. A replacement with no surviving support can still wait for cooling.
 
-**First production capability.** Animate one existing keyed control through a Three.js scene. Prove the seam immediately with two independently moving pieces of the same fitted drawing. Use measured geometry, supplied cuts and real rigid motion. Change a wide glyph while one piece is still in flight. Resize, interrupt, switch the action and release the old drawing. One panel must still light, pick and retire correctly. Vary only the ink and compare material trajectories. This tests representation before a fracture model chooses the cuts. It earns no credit for fracture or reassembly.
+**Original first production exercise.** Animate one existing keyed control through a Three.js scene. Prove the seam immediately with two independently moving pieces of the same fitted drawing. Use measured geometry, supplied cuts and real rigid motion. Change a wide glyph while one piece is still in flight. Resize, interrupt, switch the action and release the old drawing. One panel must still light, pick and retire correctly. Vary only the ink and compare material trajectories. This tests representation before a fracture model chooses the cuts. It earns no credit for fracture or reassembly.
 
 ## Keep the host in charge
 

@@ -1,5 +1,7 @@
 # Rendering lessons from Crosswind
 
+This study explored a renderer-first approach. Use its visual comparisons for [CandyMotion v2](../motion-v2/README.md) after the headless foundation works.
+
 **Shatter + Assemble & Scramble is the Three.js-first study.** The [first test](#the-threejs-first-study--shatter--assemble--scramble) is whether we can assemble a segment and scramble its glyphs together after a center-out rupture.
 
 Crosswind started by solving layout, input and physical response. The first useful drawing was a browser button. By the time we wanted light, we had already chosen the shape of the data that survived layout, which surface got a transform, how we clipped ink, what “in front” meant and how to tell when a frame was ready. Those decisions are part of the renderer architecture.

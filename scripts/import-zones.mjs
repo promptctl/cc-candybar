@@ -12,6 +12,7 @@ import { isBuiltin } from "node:module";
 // never loads a tool's entry. The tests may import the tools they test.
 // Jest's packages are the test zone's too (packageZoneOf).
 const MOTION_ROOT = "packages/motion/src/";
+const CANDYMOTION_ROOT = "packages/motion-v2/src/";
 const MOTION_EXAMPLE = "packages/motion/example/";
 const PANEL_ROOT = "src/window-app/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
@@ -19,6 +20,8 @@ const BAR_WEB_ROOT = "scripts/bar-web/";
 // with no Node and no DOM (claude-mod).
 const CLAUDE_MOD_ROOT = "plugin/hooks/";
 const ZONE_ROWS = {
+  [CANDYMOTION_ROOT]: "candymotion",
+  "packages/motion-v2/test/": "tools",
   [MOTION_ROOT]: "motion",
   [MOTION_EXAMPLE]: "tools",
   [CLAUDE_MOD_ROOT]: "claude-mod",
@@ -104,7 +107,7 @@ const NODE_APP = [
   "parse-worker",
 ];
 const CANDYBAR = [...NODE_APP, "window-app"];
-const APP = [...CANDYBAR, "motion", "display-clock", "claude-mod"];
+const APP = [...CANDYBAR, "motion", "candymotion", "display-clock", "claude-mod"];
 export const ZONE_IMPORTS = {
   // The clock is a standalone leaf usable in both hosts. Neither may
   // reach through it to the other application or renderer.
@@ -113,6 +116,7 @@ export const ZONE_IMPORTS = {
   // its observations into the type it sends.
   "claude-mod": ["claude-mod"],
   motion: ["motion", "display-clock"],
+  candymotion: ["candymotion"],
   "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
   start: rendererDependencies,
@@ -144,7 +148,7 @@ export const withoutExtension = (p) => p.replace(CODE_EXTENSION, "");
 const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
-const browserApp = [MOTION_ROOT, PANEL_ROOT];
+const browserApp = [MOTION_ROOT, CANDYMOTION_ROOT, PANEL_ROOT];
 const browserTools = ["site/ui/", MOTION_EXAMPLE];
 export const isBrowserApp = file => browserApp.some(root => file.startsWith(root));
 export const BROWSER_APP_FILES = browserApp.map(root => root + CODE_GLOB);
@@ -161,6 +165,7 @@ const jestConfig = "Jest reads this bootstrap before installing its worker globa
 const lintConfig = "ESLint loads its own flat configuration to construct the rules.";
 const claudeTyped = "Hooks wiring typed against the declarations Claude Code generates, which are not ours to commit; `claude plugin validate plugin` checks it.";
 const exemptions = {
+  "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "jest.config.js": jestConfig,
   "jest.worker.config.js": jestConfig,
   "jest.unit.config.js": jestConfig,

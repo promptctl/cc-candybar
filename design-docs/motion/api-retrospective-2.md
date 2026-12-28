@@ -2,6 +2,8 @@
 
 **Second API retrospective · after Crosswind F07**
 
+This is a historical proposal for a first caller. [CandyMotion v2](../motion-v2/README.md) establishes the foundation before migrating UI features.
+
 Imagine I maintain a statusline. My context meter already renders, wraps beside a powerline separator, updates as tokens arrive and opens the right menu. I want the meter to shatter into hot fragments. The replacement should assemble while the glyphs scramble into the current reading. I still want my statusline back when the sparks go cold.
 
 **I would start the library by giving an existing drawing physical behavior.** How much of that program do they have to surrender to us?

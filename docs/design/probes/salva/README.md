@@ -1,5 +1,7 @@
 # Liquid glass · v0.4
 
+This study uses the existing motion package. For [CandyMotion v2](../../../../design-docs/motion-v2/README.md), reuse the physical comparisons and continuation checks. Keep this probe's package aliases and imports local to the study.
+
 Build from the repository root with Node 26. The study installs the [optional Rapier package](https://github.com/promptctl/rapier/releases/tag/salva-0.21.0-4) only here. Every import, including the grip and joint code, resolves to that one instance.
 
 ```sh
