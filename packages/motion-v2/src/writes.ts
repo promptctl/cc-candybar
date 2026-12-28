@@ -1,6 +1,6 @@
 import { overlaps, patchOf, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
-import type { Reading, Reference, Stored, registry } from "./access.js";
+import type { Reading, Reference, Prepared, registry } from "./access.js";
 
 export interface Writes<W extends symbol> {
   set<T>(target: Reference<W, T>, next: NoInfer<T>): undefined;
@@ -11,12 +11,10 @@ export interface Writes<W extends symbol> {
   ): undefined;
 }
 
-type Prepared = ReturnType<Stored<unknown>["prepare"]>;
-
 interface Change extends Span {
   apply(previous: unknown): unknown;
 }
-type Assignment = { prepare: () => Prepared | undefined } & (
+type Assignment = { prepare: () => Prepared<unknown> | undefined } & (
   | { readonly parts?: never }
   | { readonly parts: Change[]; readonly valid: () => boolean }
 );
@@ -29,11 +27,15 @@ export function writes<W extends symbol>(
   resources: ReturnType<typeof provision>,
 ) {
   const assignments = new Map<Reading<W, unknown>, Assignment>();
-  const prepared = new Map<Reading<W, unknown>, Prepared>();
+  const prepared = new Map<Reading<W, unknown>, Prepared<unknown>>();
   function stage(target: Reading<W, unknown>, assignment: Assignment) {
     const ready = prepared.get(target);
     if (ready) return ready;
-    const value = resources.write(target, assignment.prepare);
+    const value = resources.write(
+      target,
+      assignment.prepare,
+      () => !!members.value(target),
+    );
     if (value) prepared.set(target, value);
     return value;
   }

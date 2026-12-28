@@ -7,7 +7,8 @@ import type {
   Reference,
   Reading,
 } from "./access.js";
-import { additions, type Additions } from "./additions.js";
+import type { Interval, Step } from "./description.js";
+import { additions, type Additions, type EvolutionEdit } from "./additions.js";
 import type { requirements } from "./requirements.js";
 import type { Description, Capture } from "./values.js";
 import { writes, type Writes } from "./writes.js";
@@ -20,6 +21,9 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
     ...policy: Capture<T>
   ): Local<Reference<W, T>>;
 }
+
+export interface TimedEdit<W extends symbol>
+  extends Edit<W>, EvolutionEdit<W> {}
 
 export type Selection<W extends symbol> =
   | ReadonlyArray<Local<Lifetime<W>>>
@@ -47,7 +51,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   required: ReturnType<typeof requirements<W>>,
   graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
-  describe: ((draft: Edit<W>) => R) | undefined,
+  describe: ((draft: TimedEdit<W>) => R) | undefined,
+  step: Step | undefined,
+  interval: Interval | undefined,
 ) {
   let open = true;
   function checkOpen() {
@@ -60,7 +66,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let added: ReturnType<typeof additions<W>> | undefined;
   function adding() {
     checkOpen();
-    return (added ??= additions<W>(resources)).commands;
+    return (added ??= additions<W>(resources, step)).commands;
   }
 
   function withdraw(target: Lifetime<W>): undefined {
@@ -70,7 +76,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
 
   function declaration() {
-    const draft: Edit<W> = {
+    const draft: TimedEdit<W> = {
       ...changes.commands,
       withdraw,
       replace(target, description, ...policy) {
@@ -85,6 +91,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       },
       install(description, ...policy) {
         return adding().install(description, ...policy);
+      },
+      onInterval(operation) {
+        return adding().onInterval(operation);
+      },
+      evolve(targets, rule, roles, provider, project) {
+        return adding().evolve(targets, rule, roles, provider, project);
       },
       solve(targets, operation, roles, provider, project) {
         return adding().solve(targets, operation, roles, provider, project);
@@ -112,6 +124,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         members.snapshot(),
         changes.current,
         resources,
+        interval,
       );
   } finally {
     open = false;
@@ -165,6 +178,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   let invalidate: (() => void) | undefined;
   return {
+    emissions: round?.emissions,
     check() {
       // Every preparation may have changed membership or installed new rules.
       const inactive = checkMembership();

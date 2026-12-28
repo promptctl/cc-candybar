@@ -61,3 +61,9 @@ export type Bind<T, K extends keyof T> =
     : never;
 
 export type Tick = Quantity<"simulation tick">;
+export type Step = Quantity<"simulation ms">;
+export interface Interval {
+  readonly start: Tick;
+  readonly end: Tick;
+  readonly step: Step;
+}

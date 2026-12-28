@@ -1,5 +1,7 @@
+import type { Interval } from "./description.js";
+import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
-import { attempt } from "./provision.js";
+import { attempt, NumericalFault } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
@@ -33,6 +35,10 @@ function differs<W extends symbol>(
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
   const ready = new Set<Calculation<W>>();
+  const timed = new Set<Calculation<W>>();
+  function schedule(step: Calculation<W>) {
+    (plan.timed.has(step) ? timed : ready).add(step);
+  }
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
@@ -40,6 +46,9 @@ export function dependencies<W extends symbol>() {
   return {
     get pending() {
       return ready.size !== 0;
+    },
+    get requiresInterval() {
+      return timed.size !== 0;
     },
     invalidate(
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
@@ -97,7 +106,7 @@ export function dependencies<W extends symbol>() {
           for (const reading of prepared.keys()) overridden.delete(reading);
         for (const [reading, capture] of previous)
           overridden.set(reading, capture);
-        for (const step of due) ready.add(step);
+        for (const step of due) schedule(step);
       };
     },
     change(
@@ -119,12 +128,13 @@ export function dependencies<W extends symbol>() {
       return {
         current: () => baseline === plan.steps,
         publish() {
-          for (const owner of retiring) {
-            const step = plan.steps.get(owner);
-            if (step) ready.delete(step);
-          }
-          for (const step of added) ready.add(step);
+          const outstanding = [...ready, ...timed];
+          ready.clear();
+          timed.clear();
           plan = ordered.plan;
+          for (const step of outstanding)
+            if (!retiring.has(step.owner)) schedule(step);
+          for (const step of added) schedule(step);
           for (const reading of overridden.keys())
             if (!plan.writers.has(reading)) overridden.delete(reading);
         },
@@ -142,8 +152,11 @@ export function dependencies<W extends symbol>() {
         prepare: <T>(target: object, action: () => T) => T;
         checkActive: () => void;
       },
+      interval?: Interval,
     ) {
       const baseline = plan.steps;
+      const initialReady = ready.size,
+        initialTimed = timed.size;
       let checked = snapshot.publication;
       const touched = new Set<Reading<W, unknown>>();
       function stale(target: object) {
@@ -159,6 +172,17 @@ export function dependencies<W extends symbol>() {
         if (checked !== snapshot.publication) {
           for (const target of touched)
             if (!snapshot.unchanged(target)) return stale(target);
+          // Independent edits may have woken a previously sleeping owner.
+          // Its first interval still starts at this tick. Only accepted
+          // rounds can consume work, so a new request grows its queue.
+          if (
+            interval &&
+            (ready.size !== initialReady || timed.size !== initialTimed)
+          ) {
+            for (const queue of [ready, timed])
+              for (const step of queue)
+                if (!pending.scheduled.has(step)) return stale(step.owner);
+          }
           checked = snapshot.publication;
         }
         return undefined;
@@ -170,7 +194,35 @@ export function dependencies<W extends symbol>() {
         const invalid = check();
         if (invalid) throw invalid;
       }
-      const pending = work(ready, plan.rank);
+      const pending = work(ready, plan.rank, interval ? timed : undefined);
+      const commit: Array<() => void> = [];
+      const emissions: Emission[] = [];
+      function enqueue(step: Calculation<W>) {
+        if (!interval && plan.timed.has(step))
+          commit.push(() => schedule(step));
+        else pending.add(step);
+      }
+      function evaluate(step: Calculation<W>) {
+        const { rule } = step;
+        if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
+        if (!interval) throw Error("missing simulation interval");
+        const result = rule.evolve(sample, checkActive, interval);
+        if (result.occurrences?.length) {
+          const position = plan.declared.get(step);
+          if (position === undefined) throw Error("unplanned producer");
+          emissions.push({
+            origin: step.owner,
+            position,
+            payloads: result.occurrences,
+          });
+        }
+        commit.push(() => {
+          result.publish?.();
+          rule.needs = result.needs;
+          if (rule.needs.length) schedule(step);
+        });
+        return result.output;
+      }
 
       const sample = (input: Dependency<W>) => {
         const capture = resources.prepare(input.reading, () =>
@@ -185,7 +237,11 @@ export function dependencies<W extends symbol>() {
         };
       };
       function failed(invalid: ReturnType<typeof stale>) {
-        return { check: () => invalid, publish: () => {} };
+        return {
+          emissions: undefined,
+          check: () => invalid,
+          publish: () => {},
+        };
       }
       for (let step = pending.next(); step; step = pending.next()) {
         const invalid = check();
@@ -199,7 +255,7 @@ export function dependencies<W extends symbol>() {
           const active = step;
           resources.prepare(step.owner, () => {
             const step = active;
-            const values = step.evaluate(sample, checkActive);
+            const values = evaluate(step);
             checkActive();
             if (values.length !== step.outputs.length)
               throw Error("wrong result count");
@@ -228,7 +284,7 @@ export function dependencies<W extends symbol>() {
                   ? earlier.get(input)
                   : () => prior(input)();
                 if (!previous) {
-                  pending.add(consumer);
+                  enqueue(consumer);
                   continue;
                 }
                 const before = () => {
@@ -241,25 +297,32 @@ export function dependencies<W extends symbol>() {
                   return value;
                 };
                 if (differs(input, before, capture, checkActive))
-                  pending.add(consumer);
+                  enqueue(consumer);
               }
           });
         } catch (error) {
+          if (error instanceof NumericalFault) throw error;
           const conflict = check();
           if (conflict) return failed(conflict);
           throw error;
         }
       }
       return {
+        emissions: emissions.sort((a, b) => a.position - b.position),
         check,
         publish() {
-          for (const step of pending.scheduled) ready.delete(step);
+          for (const step of pending.scheduled) {
+            ready.delete(step);
+            timed.delete(step);
+          }
+          for (const apply of commit) apply();
         },
       };
     },
     dispose() {
       plan = empty<W>();
       ready.clear();
+      timed.clear();
       overridden.clear();
     },
   };

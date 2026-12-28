@@ -15,11 +15,12 @@ export interface Read<T> {
 export interface Retire {
   readonly retire: () => undefined;
 }
+export interface Prepared<T> extends Read<T> {
+  readonly publish: () => undefined;
+  readonly discard?: () => undefined;
+}
 export interface Stored<T> extends Read<T> {
-  readonly prepare: (next: T) => Read<T> & {
-    readonly publish: () => undefined;
-    readonly discard?: () => undefined;
-  };
+  readonly prepare: (next: T) => Prepared<T>;
 }
 
 // A provider resolves the member at use time, including after relocation.
@@ -44,6 +45,7 @@ export class Query<W extends symbol, T> extends Access<
   Retire & { evaluate: () => T }
 > {}
 
+export type Identity<W extends symbol> = Access<W, unknown>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
@@ -53,6 +55,12 @@ export type Claimable<W extends symbol> = Reading<W, unknown> & {
 };
 export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
   declare readonly [capacity]: 1;
+}
+
+export function isSlot<W extends symbol>(
+  endpoint: Reading<W, unknown>,
+): endpoint is Claimable<W> {
+  return endpoint instanceof Slot;
 }
 
 // A local name cannot designate a live member, even after acceptance.

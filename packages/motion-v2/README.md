@@ -445,6 +445,12 @@ it. A plain role reads a target without reserving it. The application supplies
 the matches. `example/claims.ts` swaps two pairs atomically, moves a target
 without moving its piece and removes a target while keeping the piece.
 
+`world.claimAt(target)` observes the accepted choice at this revision.
+Its result is `undefined` for a vacant slot. Otherwise it names the owner
+and its declared endpoint roles, identities and exclusivity. These detached
+records require no value reads. See `example/policy.ts` for a policy that
+uses only the lookup and candidate identities.
+
 Call `world.dispose()` to end remaining connections, retire the world's
 locations and end live access. Detached readings remain usable. In
 `example/dispose.ts` the provider releases its shared resource only after
@@ -554,6 +560,42 @@ A changed accepted input requests the following round. An idle call to
 a calculation with both timings and `example/joint.ts` for publishing a
 single solution to multiple destinations with `draft.solve`.
 
+## Advance a solver
+
+In a timed edit use `draft.evolve(outputs, rule, roles, sources, project)`.
+Each installation has its own history. A rule supplies `initial`, a capture
+function for structured history, and `evolve(previous, input, interval)`.
+It may check the step with `supports` before installation. The interval
+gives the start and end ticks and the shared duration. A solver can choose
+its own subdivisions inside that interval. See `example/integration.ts`.
+
+Return the next history, one fixed tuple of outputs and the work still
+needed. A need such as `{ kind: "advance", cause: "moving" }` requests
+another interval. Direct `calculate()` runs pure work only. A current
+reader downstream of a solver waits for simulation time. In
+`example/coupled.ts` refusing either output keeps both values, history
+and time together at the last successful interval.
+
+A solver that loses its numerical state must return
+`{ kind: "lost state", error }`. The advance report and `world.fault` identify
+the solver, cause, tick and last complete revision. Live reads and further
+work stop. Retained readings and the completed part of the call stay valid.
+Dispose the world and use a fresh one. See `example/fault.ts`.
+
+For a recoverable refusal, throw from the operation and leave accepted
+state intact. A solver must stage its work or be able to recover it when a
+later consumer rejects the interval.
+
+## Emit an occurrence
+
+Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`
+for an alarm on the next interval. No input, stored output or history is
+required. A solver can include `occurrences` in its result too. Each scalar
+payload receives a distinct identity, origin, tick and revision in the
+advancing call's `occurrences`. Within a tick this report follows producer
+declaration order, then each producer's array order. Refused attempts
+contribute nothing. See `example/alarm.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
@@ -565,7 +607,10 @@ uses the decimal spelling of each numeric input. The exact remainder can
 be closer to a full step than a JavaScript number can express.
 
 Each result reports `completed` and `tick`, including on refusal. Retry
-unpaid intervals with zero elapsed time. See `example/elapsed.ts`.
+unpaid intervals with zero elapsed time. An explicit `advance(2)` that
+completes one interval leaves the other to request with `advance(1)`.
+The report includes all occurrences from completed intervals. See
+`example/elapsed.ts` and `example/prefix.ts`.
 
 `time.setRate(0.5, elapsed)` applies the elapsed host time at the previous
 rate and switches only on success. Without an elapsed argument it changes

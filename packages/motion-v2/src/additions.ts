@@ -1,6 +1,13 @@
 import { Portion, type Output } from "./output.js";
 import { selection, type InputAt } from "./input.js";
-import type { Calculation } from "./order.js";
+import type { Calculation, Dependency, Rule } from "./order.js";
+import type { Step, Interval } from "./description.js";
+import {
+  history,
+  periodic,
+  type Activity,
+  type Evolution,
+} from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -23,7 +30,7 @@ import {
   type requirements,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
-import { application, type Projection } from "./operation.js";
+import { application, projection, type Projection } from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
 // A joint operation chooses one fixed output layout. The operation and
@@ -33,6 +40,31 @@ type Alternative<T, Whole = T> = T extends unknown
     ? false
     : true
   : never;
+type Layout<W extends symbol, T extends readonly unknown[]> = {
+  readonly [K in keyof T]: Output<W, T[K]>;
+} & (number extends T["length"]
+  ? never
+  : true extends Alternative<T> | Alternative<T["length"]>
+    ? never
+    : unknown);
+export interface EvolutionEdit<W extends symbol> {
+  onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
+  evolve<
+    const T extends readonly [unknown, ...unknown[]],
+    S,
+    I,
+    const D extends readonly [PropertyKey, ...PropertyKey[]],
+    const P extends Readonly<
+      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
+    >,
+  >(
+    targets: Layout<W, T>,
+    rule: Evolution<S, I, NoInfer<T>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<Projection<D, P, I>>,
+  ): Local<Lifetime<W>>;
+}
 export interface Additions<W extends symbol> {
   derive<
     T,
@@ -56,9 +88,7 @@ export interface Additions<W extends symbol> {
       Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
     >,
   >(
-    targets: {
-      readonly [K in keyof T]: Output<W, T[K]>;
-    } & (true extends Alternative<T> ? never : unknown),
+    targets: Layout<W, T>,
     operation: Operation<I, NoInfer<T>>,
     roles: D,
     provider: P,
@@ -97,6 +127,7 @@ export interface Additions<W extends symbol> {
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
   resources: ReturnType<typeof provision>,
+  step: Step | undefined,
 ) {
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
@@ -167,7 +198,55 @@ export function additions<W extends symbol>(
     return use && { ...use, when: resources.get(input, "when"), select, same };
   }
 
-  const commands: Additions<W> = {
+  function calculation<T extends readonly [unknown, ...unknown[]]>(
+    targets: Layout<W, T>,
+    roles: Declarations,
+    provider: object,
+    build: (
+      inputs: ReadonlyArray<Dependency<W>>,
+      owner: Lifetime<W>,
+    ) => Rule<W>,
+  ) {
+    const owner = pending.reserveLink();
+    return attach(owner.ref, roles, provider, timed, (inputs) => {
+      const outputs = [];
+      const count = resources.get<readonly unknown[], "length">(
+        targets,
+        "length",
+      );
+      if (!count) {
+        failure ??= {
+          cause: "missing role",
+          role: "output",
+          target: targets,
+        };
+        return undefined;
+      }
+      for (let i = 0; i < count; i++) {
+        const target = resources.get(targets, i);
+        const output =
+          target && Portion.destination(target, owner.ref, resolve);
+        if (!output) {
+          failure ??= {
+            cause: "inactive endpoint",
+            role: i,
+            target: target ?? targets,
+          };
+          return undefined;
+        }
+        outputs.push(output);
+      }
+      calculations.push({
+        owner: owner.ref,
+        inputs,
+        outputs,
+        rule: build(inputs, owner.ref),
+      });
+      return { uses: [...inputs, ...outputs], enroll: owner.enroll };
+    });
+  }
+
+  const commands: Additions<W> & EvolutionEdit<W> = {
     derive(target, operation, roles, provider, project) {
       return commands.solve(
         [target],
@@ -178,43 +257,32 @@ export function additions<W extends symbol>(
       );
     },
     solve(targets, operation, roles, provider, project) {
+      return calculation(targets, roles, provider, (inputs) => ({
+        evaluate: application(inputs, operation, project),
+      }));
+    },
+    onInterval(operation) {
       const owner = pending.reserveLink();
-      return attach(owner.ref, roles, provider, timed, (inputs) => {
-        const outputs = [];
-        const count = resources.get<readonly unknown[], "length">(
-          targets,
-          "length",
-        );
-        if (!count) {
-          failure ??= {
-            cause: "missing role",
-            role: "output",
-            target: targets,
-          };
-          return undefined;
-        }
-        for (let i = 0; i < count; i++) {
-          const target = resources.get(targets, i);
-          const output =
-            target && Portion.destination(target, owner.ref, resolve);
-          if (!output) {
-            failure ??= {
-              cause: "inactive endpoint",
-              role: i,
-              target: target ?? targets,
-            };
-            return undefined;
-          }
-          outputs.push(output);
-        }
-        calculations.push({
-          owner: owner.ref,
-          inputs,
-          outputs,
-          evaluate: application(inputs, operation, project),
-        });
-        return { uses: [...inputs, ...outputs], enroll: owner.enroll };
+      const name = new Local<Lifetime<W>>();
+      names.set(name, owner.ref);
+      links.push({ uses: [], enroll: owner.enroll });
+      calculations.push({
+        owner: owner.ref,
+        inputs: [],
+        outputs: [],
+        rule: periodic(operation),
       });
+      return name;
+    },
+    evolve(targets, rule, roles, provider, project) {
+      return calculation(targets, roles, provider, (inputs, owner) =>
+        history(
+          owner,
+          rule,
+          resources.checkActive,
+          projection(inputs, project),
+        ),
+      );
     },
     admit<T>(allocate: () => Location<T>) {
       const name = new Local<Reference<W, T>>();
@@ -270,6 +338,12 @@ export function additions<W extends symbol>(
       return required.capacityConflict(links, retiring);
     },
     prepare() {
+      for (const { rule, owner } of calculations)
+        if ("evolve" in rule)
+          resources.prepare(owner, () => {
+            if (!step) throw Error("expected a timed world");
+            rule.initialize?.(step, resources.checkActive);
+          });
       for (const create of requests.values()) create();
     },
     check(

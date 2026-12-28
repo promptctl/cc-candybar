@@ -14,16 +14,31 @@ export type {
 export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
-export type { Outcome } from "./outcome.js";
+export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
-export type { Step, Elapsed, Advance } from "./clock.js";
-export type { Reading, Reference, Lifetime, Location } from "./access.js";
+export type { Occurrence } from "./occurrence.js";
+export type {
+  Activity,
+  Evolution,
+  Evolved,
+  AdvanceNeed,
+  LostState,
+} from "./evolution.js";
+export type { Interval, Step } from "./description.js";
+export type { Elapsed, Advance } from "./clock.js";
+export type {
+  Identity,
+  Reading,
+  Reference,
+  Lifetime,
+  Location,
+} from "./access.js";
 export type { Requirement, Declarations, Endpoints } from "./requirements.js";
 export type { Segment, Span, Patch } from "./coverage.js";
 export type { Projection } from "./operation.js";
 export type { Local, Query } from "./access.js";
-export type { Edit, Bindings } from "./edit.js";
+export type { TimedEdit, Edit, Bindings } from "./edit.js";
 export type { Description, Capture } from "./values.js";
-export { claim, type Reservation } from "./requirements.js";
+export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";

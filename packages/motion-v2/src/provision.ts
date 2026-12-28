@@ -1,10 +1,25 @@
-import { source, type Location, type Storage } from "./access.js";
+import {
+  source,
+  type Location,
+  type Prepared,
+  type Storage,
+} from "./access.js";
 
-export class Refusal {
+export class Refusal<Cause = unknown> {
   constructor(
     readonly target: object,
-    readonly error: unknown,
+    readonly error: Cause,
   ) {}
+}
+
+export class NumericalFault extends Refusal<() => unknown> {
+  diagnose() {
+    try {
+      return this.error();
+    } catch (error) {
+      return error;
+    }
+  }
 }
 
 export function attempt<T>(target: object, action: () => T) {
@@ -14,6 +29,14 @@ export function attempt<T>(target: object, action: () => T) {
     if (error instanceof Refusal) throw error;
     throw new Refusal(target, error);
   }
+}
+
+// A declaration, provider or result tuple may be backed by user getters.
+export function checkedAccess(check: () => void) {
+  return function get<S, K extends keyof S>(source: S, key: K): S[K] {
+    check();
+    return source[key];
+  };
 }
 
 // [LAW:single-enforcer] On return from allocation, responsibility passes
@@ -30,20 +53,34 @@ export function provision(
   }
   return {
     checkActive,
-    // A declaration, provider or result tuple may be backed by user getters.
-    get<S, K extends keyof S>(source: S, key: K): S[K] {
-      checkActive();
-      return source[key];
-    },
+    get: checkedAccess(checkActive),
     prepare,
-    write<T extends { readonly discard?: () => undefined } | undefined>(
+    write<T>(
       target: object,
-      prepareWrite: () => T,
+      prepareWrite: () => Prepared<T> | undefined,
+      live: () => boolean,
     ) {
-      const prepared = prepare(target, prepareWrite);
-      const discard = prepared?.discard;
-      if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
-      return prepared;
+      return prepare(target, () => {
+        const prepared = prepareWrite();
+        if (!prepared) return undefined;
+        const discard = prepared.discard;
+        if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
+        checkActive();
+        if (!live()) return undefined;
+        // Finish selecting provider operations while refusal can still
+        // discard every staged destination. Commit only invokes the action.
+        const publish = prepared.publish;
+        return {
+          read() {
+            checkActive();
+            const read = prepared.read;
+            checkActive();
+            if (!live()) throw Error("retired destination");
+            return Reflect.apply(read, prepared, []);
+          },
+          publish: () => Reflect.apply(publish, prepared, []),
+        };
+      });
     },
     acquire<T>(provider: () => Location<T>): Location<T> & Storage<T> {
       const location = prepare(provider, () => exclusive(provider));

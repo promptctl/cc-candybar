@@ -1,9 +1,12 @@
 import {
   claim,
   createWorld,
+  createTimedWorld,
+  type Claim,
   type Outcome,
   type Slot,
 } from "@promptctl/candymotion";
+import { piece, policy } from "./policy.js";
 import { result } from "./result.js";
 const stage = Symbol("stage"),
   id = Symbol("target"),
@@ -23,11 +26,28 @@ for (const reverse of [true, false]) {
         b,
         x,
         y,
-        d.connect(["piece", destination], { piece: a, [place]: x }),
+        d.connect(["eligibility", "piece", destination], {
+          eligibility: b,
+          piece: a,
+          [place]: x,
+        }),
         d.connect([claim(1), 0], [b, y]),
       ] as const;
     }),
   );
+  const choices = policy(w.claimAt, a, b, x, y);
+  const found = w.claimAt(x);
+  if (!found.accepted || found.revision !== w.revision)
+    throw Error("claim snapshot");
+  const original = found.result;
+  if (
+    choices() !== "A,B" ||
+    original?.owner !== ax ||
+    !original.endpoints.some(
+      (e) => e.exclusive && e.role === place && e.endpoint === x,
+    )
+  )
+    throw Error("lost claim");
   const observe = result(w.connect(["target"], { target: x }));
   result(w.set(x, 35));
   if (result(w.read(x)) !== 35 || result(w.read(a)) !== 0)
@@ -54,6 +74,7 @@ for (const reverse of [true, false]) {
     }),
     x,
   );
+  if (choices() !== "A,B") throw Error("rejected swap leaked");
   if (w.revision !== start || w.withdraw(ax).accepted === false)
     throw Error("lost old claim");
   occupied(w.connect([destination], { [place]: y }), y);
@@ -75,9 +96,13 @@ for (const reverse of [true, false]) {
       return [nextA, nextB] as const;
     }),
   );
+  if (choices() !== "B,A" || piece(original) !== a || result(w.read(b)) !== 0)
+    throw Error("missing swap");
   result(w.withdraw(ay));
+  if (choices() !== "B,-") throw Error("missing vacancy");
   occupied(w.connect([destination], { [place]: x }), x);
   const free = result(w.connect([destination], { [place]: y }));
+  if (choices() !== "B,?") throw Error("unrecognized claim treated as vacancy");
   result(w.withdraw(free));
   result(w.withdraw(observe));
   if (w.withdraw(x).accepted) throw Error("removed claimed slot");
@@ -87,6 +112,15 @@ for (const reverse of [true, false]) {
       d.withdraw(bx);
     }),
   );
+  if (w.claimAt(x).accepted || createWorld(stage).claimAt(y).accepted)
+    throw Error("stale or foreign claim");
+  // @ts-expect-error Ordinary values have no capacity.
+  if (w.claimAt(a).accepted) throw Error("non-slot");
+  function forbidden(choice: Claim<typeof stage>) {
+    // @ts-expect-error A claim observation grants no retirement authority.
+    w.withdraw(choice.owner);
+  }
+  void forbidden;
   if (result(w.read(b)) !== 0 || result(w.read(y)) !== 0)
     throw Error("claim owns piece or disjoint slot");
   // @ts-expect-error An ordinary reading cannot supply a unit slot.
@@ -118,8 +152,44 @@ if (stageSlots.set(opening, 0).accepted)
   throw Error("invalidated a surviving reservation");
 result(stageSlots.withdraw(used));
 result(stageSlots.set(opening, 0));
+const timed = createTimedWorld(stage, { unit: "simulation ms", value: 10 });
+const target = result(timed.slot(at));
+result(timed.time.advance(4));
+const available = timed.claimAt(target);
+if (
+  !available.accepted ||
+  available.tick.value !== 4 ||
+  available.result !== undefined
+)
+  throw Error("timed vacancy");
+const second = result(timed.slot(at));
+const pair = result(
+  timed.connect([claim("head"), claim("tail")], { head: target, tail: second }),
+);
+const detached = result(timed.claimAt(second));
+if (
+  !detached ||
+  detached.owner !== pair ||
+  detached.endpoints.length !== 2 ||
+  result(timed.claimAt(target))?.owner !== pair
+)
+  throw Error("partial claim");
+const [next] = result(
+  timed.edit((d) => {
+    d.withdraw(pair);
+    return [d.connect([claim("head")], { head: target })] as const;
+  }),
+);
+if (
+  result(timed.claimAt(target))?.owner !== next ||
+  result(timed.claimAt(second)) ||
+  detached.owner !== pair ||
+  detached.endpoints[1]?.endpoint !== second
+)
+  throw Error("lost claim history");
 function wrongUnit() {
   const words = result(stageSlots.slot({ id, initial: "wide" }));
   // @ts-expect-error The reservation requires a numeric measurement.
   stageSlots.connect([eligible], { place: words });
 }
+void wrongUnit;

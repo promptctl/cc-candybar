@@ -1,9 +1,13 @@
-import type { Busy, Outcome } from "./outcome.js";
-import { clock, type Step } from "./clock.js";
+import type { Busy, Outcome, Fault } from "./outcome.js";
+import { clock } from "./clock.js";
+import type { Step, Interval } from "./description.js";
+import { recording, type Emission } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
-import { provision, Refusal } from "./provision.js";
+import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
   registry,
+  isSlot,
+  type Claimable,
   type Lifetime,
   type Location,
   type Reading,
@@ -13,29 +17,37 @@ import {
 } from "./access.js";
 import {
   requirements,
+  type Claim,
   type Declarations,
   type Endpoints,
   type Provider,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
 import type { Projection } from "./operation.js";
-import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
+import {
+  proposal,
+  type Edit,
+  type TimedEdit,
+  type Bindings,
+  type Selection,
+} from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
 export interface Observations<W extends symbol, Stamp extends object> {
+  claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   evaluate<T>(query: Query<W, T>): Outcome<T> & Stamp;
 }
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(_scope: W) {
+function open<W extends symbol>(_scope: W, step?: Step) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
   let revision = 0;
-  let disposed = false;
-  const interrupted = Symbol("disposed during preparation");
+  let stopped: "disposed" | Fault | undefined;
+  const interrupted = Symbol("world unavailable");
   let busy: Busy | undefined;
 
   function exclusive<T>(cause: Busy, perform: () => T): T {
@@ -56,16 +68,15 @@ function open<W extends symbol>(_scope: W) {
       revision,
     } as const;
   }
-  function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
-    if (disposed) return ended(target);
-    if (busy)
-      return {
-        accepted: false,
-        target,
-        revision,
-        cause: busy,
-      };
+  function unavailable(target: object) {
+    return stopped === "disposed" ? ended(target) : stopped;
+  }
+  function enter<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    if (busy) return { accepted: false, target, revision, cause: busy };
     return use();
+  }
+  function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    return unavailable(target) ?? enter(target, use);
   }
 
   function accepted<T>(result: T, at = revision): Outcome<T> {
@@ -102,9 +113,16 @@ function open<W extends symbol>(_scope: W) {
       const result = resolve(target, source, (value) =>
         accepted(read(value), at),
       );
-      return Object.assign(result, when);
+      return { ...result, ...when };
     }
     return {
+      claimAt(slot) {
+        return observe(
+          slot,
+          isSlot(slot) ? members.value(slot) : undefined,
+          () => required.claimAt(slot),
+        );
+      },
       read<T>(target: Reading<W, T>) {
         return observe(target, members.value(target), (stored) =>
           stored.read(),
@@ -121,22 +139,31 @@ function open<W extends symbol>(_scope: W) {
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
-  function commit<T>(publish: () => T) {
+  function commit<T>(publish: (acceptedRevision: number) => T) {
     return exclusive("publication in progress", () => {
-      const result = publish();
-      revision++;
+      const at = revision + 1;
+      const result = publish(at);
+      revision = at;
       return accepted(result);
     });
   }
 
   function change<const R extends Selection<W>>(
     target: object,
-    request: ((edit: Edit<W>) => R) | { readonly advance: () => void },
+    request:
+      | ((edit: TimedEdit<W>) => R)
+      | {
+          readonly advance: (
+            revision: number,
+            events?: readonly Emission[],
+          ) => void;
+          readonly interval?: Interval;
+        },
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
         () => {
-          if (disposed) throw interrupted;
+          if (stopped) throw interrupted;
         },
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
@@ -148,19 +175,41 @@ function open<W extends symbol>(_scope: W) {
           graph,
           resources,
           typeof request === "function" ? request : undefined,
+          step,
+          typeof request === "function" ? undefined : request.interval,
         );
-        if (disposed) return ended(target);
+        const stoppedAt = unavailable(target);
+        if (stoppedAt) return stoppedAt;
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
         resources.accept();
-        return commit(() => {
+        return commit((at) => {
           const result = plan.publish();
-          if (typeof request !== "function") request.advance();
+          if (typeof request !== "function")
+            request.advance(at, plan.emissions);
           return result;
         });
       } catch (error) {
-        if (disposed || error === interrupted) return ended(target);
+        const stoppedAt = unavailable(target);
+        if (stoppedAt) return stoppedAt;
+        if (
+          error instanceof NumericalFault &&
+          typeof request !== "function" &&
+          request.interval
+        ) {
+          stopped = Object.freeze<Fault>({
+            accepted: false,
+            cause: "numerical fault",
+            target: error.target,
+            error: exclusive("provider read in progress", () =>
+              error.diagnose(),
+            ),
+            revision,
+            tick: request.interval.start,
+          });
+          return stopped;
+        }
         if (!(error instanceof Refusal)) throw error;
         return {
           accepted: false,
@@ -183,18 +232,23 @@ function open<W extends symbol>(_scope: W) {
     return changed.accepted ? accepted(changed.result[0]) : changed;
   }
 
-  function edit(describe: (draft: Edit<W>) => undefined): Outcome<undefined>;
+  function edit(
+    describe: (draft: TimedEdit<W>) => undefined,
+  ): Outcome<undefined>;
   function edit<const R extends ReadonlyArray<Local<Lifetime<W>>>>(
-    describe: (draft: Edit<W>) => R,
+    describe: (draft: TimedEdit<W>) => R,
   ): Outcome<Bindings<R>>;
-  function edit(describe: (draft: Edit<W>) => Selection<W>): Outcome<unknown> {
+  function edit(
+    describe: (draft: TimedEdit<W>) => Selection<W>,
+  ): Outcome<unknown> {
     return change(describe, describe);
   }
 
   function dispose(): Outcome<undefined> {
-    return access(dispose, () =>
+    if (stopped === "disposed") return ended(dispose);
+    return enter(dispose, () =>
       commit(() => {
-        disposed = true;
+        stopped = "disposed";
         graph.dispose();
         members.dispose();
         return undefined;
@@ -208,6 +262,10 @@ function open<W extends symbol>(_scope: W) {
   function run(
     begin: () => number,
     progress: (count: number) => void,
+    timed?: {
+      next: () => Interval;
+      record: ReturnType<typeof recording>["record"];
+    },
   ): Outcome<undefined> {
     if (calculating)
       return {
@@ -220,9 +278,17 @@ function open<W extends symbol>(_scope: W) {
       calculating = true;
       try {
         let remaining = begin();
-        while (remaining && graph.pending) {
+        while (
+          remaining &&
+          (graph.pending || (timed && graph.requiresInterval))
+        ) {
+          const interval = timed?.next();
           const result = change<undefined>(calculate, {
-            advance: () => progress(1),
+            advance(at, events) {
+              if (interval && events) timed?.record(events, interval.end, at);
+              progress(1);
+            },
+            interval,
           });
           if (!result.accepted) return result;
           remaining--;
@@ -242,8 +308,11 @@ function open<W extends symbol>(_scope: W) {
   }
   const world = {
     calculate,
+    get fault() {
+      return stopped === "disposed" ? undefined : stopped;
+    },
     get needsCalculation() {
-      return graph.pending;
+      return !stopped && graph.pending;
     },
     dispose,
     get revision() {
@@ -265,8 +334,6 @@ function open<W extends symbol>(_scope: W) {
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
       return change(target, (edit) => edit.set(target, next));
     },
-
-    edit,
 
     bind<
       I,
@@ -316,22 +383,34 @@ function open<W extends symbol>(_scope: W) {
     },
   };
 
-  return { world, run, observations };
+  return { world, edit, run, observations };
 }
 
+export interface Submit<W extends symbol, Draft extends Edit<W>> {
+  (describe: (draft: Draft) => undefined): Outcome<undefined>;
+  <const R extends ReadonlyArray<Local<Lifetime<W>>>>(
+    describe: (draft: Draft) => R,
+  ): Outcome<Bindings<R>>;
+}
 export function createWorld<W extends symbol>(scope: W) {
-  const { world, observations } = open(scope);
+  const { world, observations, edit: submit } = open(scope);
+  const edit: Submit<W, Edit<W>> = submit;
   return Object.assign(
     world,
+    { edit },
     observations(() => ({})),
   );
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
-  const { world, run, observations } = open(scope);
-  const time = clock(step, run);
+  const fixed = Object.freeze({ unit: step.unit, value: step.value });
+  const { world, run, edit, observations } = open(scope, fixed);
+  const time = clock(fixed, (begin, progress, next) => {
+    const { record, report } = recording();
+    return report(run(begin, progress, { next, record }));
+  });
   return Object.assign(
     world,
-    { time } as const,
+    { time, edit } as const,
     observations(() => ({ tick: time.tick }) as const),
   );
 }
