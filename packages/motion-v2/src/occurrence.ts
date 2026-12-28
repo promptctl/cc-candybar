@@ -93,12 +93,56 @@ export interface SavedReader {
   origins: Array<Identity<symbol>>;
   waiting: Delivery[];
 }
+// Preserve sharing when two positions refer to one cursor or two readers
+// have the same unread occurrence. Each conversion belongs to one branch.
+function distinct<T extends object, R extends object>(convert: (key: T) => R) {
+  let copies: Map<T, R> | undefined;
+  return (key: T) => {
+    const existing = copies?.get(key);
+    if (existing) return existing;
+    const value = convert(key);
+    (copies ??= new Map()).set(key, value);
+    return value;
+  };
+}
+
+interface Reader {
+  rank: Map<Identity<symbol>, number>;
+  waiting: Delivery[];
+}
+function subscription(
+  reader: Reader,
+  stop: ((cursor: Cursor<Scalar>) => void) | undefined,
+): Cursor<Scalar> {
+  const { rank } = reader;
+  const cursor = {
+    unsubscribe() {
+      stop?.(cursor);
+      stop = undefined;
+      rank.clear();
+      reader.waiting = [];
+    },
+    read() {
+      const facts = reader.waiting;
+      reader.waiting = [];
+      if (rank.size > 1)
+        facts.sort(
+          (a, b) =>
+            a.revision - b.revision ||
+            a.tick.value - b.tick.value ||
+            byInstant(a, b) ||
+            rank.get(a.origin)! - rank.get(b.origin)!,
+        );
+      for (const fact of facts)
+        if (fact.kind === "retirement") rank.delete(fact.origin);
+      return facts;
+    },
+  };
+
+  return cursor;
+}
 export function streams() {
   const active = new WeakMap<Cursor<Scalar>, Reader>();
-  interface Reader {
-    rank: Map<Identity<symbol>, number>;
-    waiting: Delivery[];
-  }
   let subscribers: Map<Identity<symbol>, Set<Reader>> | undefined;
   function listen(
     rank: Reader["rank"],
@@ -113,33 +157,14 @@ export function streams() {
       if (!readers) subscribers.set(origin, (readers = new Set()));
       readers.add(reader);
     }
-    const cursor = {
-      unsubscribe() {
-        active.delete(cursor);
-        for (const origin of rank.keys()) {
-          const remaining = subscribers?.get(origin);
-          if (remaining?.delete(reader) && remaining.size === 0)
-            subscribers?.delete(origin);
-        }
-        rank.clear();
-        reader.waiting = [];
-      },
-      read() {
-        const facts = reader.waiting;
-        reader.waiting = [];
-        if (rank.size > 1)
-          facts.sort(
-            (a, b) =>
-              a.revision - b.revision ||
-              a.tick.value - b.tick.value ||
-              byInstant(a, b) ||
-              rank.get(a.origin)! - rank.get(b.origin)!,
-          );
-        for (const fact of facts)
-          if (fact.kind === "retirement") rank.delete(fact.origin);
-        return facts;
-      },
-    };
+    const cursor = subscription(reader, (self) => {
+      active.delete(self);
+      for (const origin of rank.keys()) {
+        const remaining = subscribers?.get(origin);
+        if (remaining?.delete(reader) && remaining.size === 0)
+          subscribers?.delete(origin);
+      }
+    });
     active.set(cursor, reader);
     return cursor;
   }
@@ -208,40 +233,35 @@ export function streams() {
       };
     },
     capture(cursors: ReadonlyArray<Cursor<Scalar>>): SavedReader[] {
-      return cursors.map((cursor) => {
-        const reader = active.get(cursor);
-        if (!reader)
-          throw new Unsupported(
-            cursor,
-            "expected a subscribed simulation reader",
-          );
-        return {
-          origins: [...reader.rank.keys()],
-          waiting: reader.waiting.slice(),
-        };
-      });
+      return cursors.map(
+        distinct((cursor: Cursor<Scalar>) => {
+          const reader = active.get(cursor);
+          if (!reader)
+            throw new Unsupported(
+              cursor,
+              "expected a subscribed simulation reader",
+            );
+          return {
+            origins: [...reader.rank.keys()],
+            waiting: reader.waiting.slice(),
+          };
+        }),
+      );
     },
     restore(
       saved: readonly SavedReader[],
       binding: (key: Identity<symbol>) => Identity<symbol>,
       emits: (id: object) => boolean,
     ) {
-      const shared = new Map<Delivery, Delivery>();
-      return saved.map(({ origins, waiting }) => {
-        const rank = new Map(origins.map((id, i) => [binding(id), i]));
-        return listen(
-          rank,
-          waiting.map((fact) => {
-            let copy = shared.get(fact);
-            if (!copy) {
-              copy = Object.freeze({ ...fact, origin: binding(fact.origin) });
-              shared.set(fact, copy);
-            }
-            return copy;
-          }),
-          emits,
-        );
-      });
+      const rebind = distinct((fact: Delivery) =>
+        Object.freeze({ ...fact, origin: binding(fact.origin) }),
+      );
+      return saved.map(
+        distinct(({ origins, waiting }: SavedReader) => {
+          const rank = new Map(origins.map((id, i) => [binding(id), i]));
+          return listen(rank, waiting.map(rebind), emits);
+        }),
+      );
     },
     recording() {
       return recording((event) => {

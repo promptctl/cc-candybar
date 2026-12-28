@@ -871,4 +871,4 @@ For pending work, declare fresh update operations. Use `pair.appointment(owner)`
 
 See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.
 
-Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.
+Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Selecting the same cursor twice preserves one delivery position. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.

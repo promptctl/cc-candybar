@@ -96,7 +96,7 @@ if (
 )
   throw Error("fast tie order");
 result(source.withdraw(old));
-const saved = result(source.checkpoint(exact, fast, slow, spare));
+const saved = result(source.checkpoint(exact, fast, slow, spare, slow));
 spare.unsubscribe();
 if (source.checkpoint(exact, spare).accepted) throw Error("cancelled cursor");
 const before = slow.read(),
@@ -154,7 +154,7 @@ const one = branch(),
 for (const {
   world: w,
   bindings: [value, input, seat, hold, left, right],
-  readers: [quick, late, last],
+  readers: [quick, late, last, alias],
   identity,
 } of [one, two]) {
   const typed: Cursor<number> = quick;
@@ -166,6 +166,8 @@ for (const {
     history = late.read(),
     retired = last.read();
   if (
+    alias !== late ||
+    alias.read().length ||
     external.read().length ||
     tail.length !== 1 ||
     tail[0] !== history[4] ||
