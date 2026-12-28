@@ -50,6 +50,11 @@ function branch(change?: "missing" | "order" | "target") {
         { exact: (v) => ({ ...v }) },
       ),
     );
+    if (
+      pair.endpoint(link, width) !== panel ||
+      pair.endpoint(link, seat) !== slot
+    )
+      throw Error("lost saved roles");
     const provider = {
       [width]: x,
       [seat]: change === "target" ? b : a,

@@ -15,7 +15,7 @@ import {
 } from "./frontier.js";
 import type { ClockState } from "./clock.js";
 import type { Calculation } from "./order.js";
-import type { Use } from "./requirements.js";
+import { roleKey, type Use } from "./requirements.js";
 import { Unsupported, savedData } from "./provision.js";
 export { Unsupported } from "./provision.js";
 
@@ -28,6 +28,7 @@ export interface Checkpoint<W extends symbol, Timed extends boolean = false> {
   readonly [original]: [W, Timed];
 }
 export interface Pair<Old extends symbol, W extends symbol> {
+  endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old>;
   <R extends Lifetime<W>>(
     saved: NoInfer<
       R extends Reference<symbol, infer T> ? Reference<Old, T> : Lifetime<Old>
@@ -111,19 +112,30 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
   const fresh = new Map<Key, Lifetime<W>>();
   const previous = new Map<object, Key>();
   let open = true;
-  const pair: Pair<Old, W> = (key, name) => {
+  function bind<R extends Lifetime<W>>(key: Lifetime<Old>, name: Local<R>) {
     if (!open || locals.has(name) || !state.admissions.has(key))
       throw new Unsupported(key, "expected a distinct saved admission");
     locals.set(name, key);
     return name;
-  };
+  }
+  function endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old> {
+    const entry = open && state.admissions.get(owner);
+    const matches =
+      entry && "roles" in entry
+        ? entry.roles.filter((saved) => roleKey(saved.role) === roleKey(role))
+        : [];
+    const match = matches[0];
+    if (!match || matches.length !== 1)
+      throw new Unsupported(owner, "expected a unique saved role");
+    return match.reading as Identity<Old>;
+  }
   function before(ref: Key) {
     const key = previous.get(ref);
     if (!key) throw new Unsupported(ref, "unpaired declaration");
     return key;
   }
   return {
-    pair,
+    pair: Object.assign(bind, { endpoint }),
     identity: fresh.get.bind(fresh),
     participant: (target: object) => previous.get(target) ?? target,
     seed: {

@@ -292,19 +292,25 @@ for (const reverse of [false, true])
       bindings: [l, r, mount, claimant, spot, y],
     } = result(
       restore(saved, scope, "halves", (d, pair) => {
+        const half: Half = { kg: 0, x: 0, py: 0, spin: 0 };
         const r = pair(
           b,
-          d.install({ id: right.id, initial: B }, { exact: copy }),
+          d.install({ id: right.id, initial: half }, { exact: copy }),
         );
         const l = pair(
           a,
-          d.install({ id: left.id, initial: A }, { exact: copy }),
+          d.install({ id: left.id, initial: half }, { exact: copy }),
         );
         pair(choice, d.install({ id: Symbol(), initial: "" }));
         const spot = pair(
           point,
           d.install(
-            { id: Symbol(), initial: mapped },
+            {
+              id: Symbol(),
+              get initial(): typeof mapped {
+                throw Error("unexpected assembly read");
+              },
+            },
             { exact: (p) => captureSurfacePoint(p) },
           ),
         );
@@ -312,7 +318,7 @@ for (const reverse of [false, true])
         const claimant = pair(
           replaced,
           d.connect(["body", "point", claim("mount")], {
-            body: moved ? l : r,
+            body: pair.endpoint(replaced, "body") === a ? l : r,
             point: spot,
             mount,
           }),
