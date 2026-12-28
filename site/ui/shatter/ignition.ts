@@ -1,5 +1,5 @@
 import { draws } from "../../../src/utils/seed";
-import type { Site, Support, SurfaceMotion } from "../../../src/render/shatter/matter";
+import type { Site, Support, SurfaceMotion } from "./matter";
 
 // [LAW:one-source-of-truth] The bounding boxes overlap at an arrow. Use the
 // occupied pixels at the chosen height to find its actual shared contour.

@@ -2,7 +2,7 @@ import * as T from "three";
 import { draws, seedFraction } from "../../../src/utils/seed";
 import { rowHeight } from "./fit";
 import { ignition as fireOrigin } from "./ignition";
-import type { Support, SurfaceMotion } from "../../../src/render/shatter/matter";
+import type { Support, SurfaceMotion } from "./matter";
 
 const modes = { burn: 1, smoke: -1, teleport: 2, scan: 3, scramble: 4 } satisfies Record<SurfaceMotion["effect"], number>;
 

@@ -1,9 +1,29 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import WebKit
 
 func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
     if !condition() { fputs("\(explanation)\n", stderr); exit(1) }
+}
+
+// A handoff can start before a new fit arrives. Exercise the actual
+// nonactivating panel, without ordering it onto the desktop.
+do {
+    _ = NSApplication.shared
+    let initial = NSRect(x: 80, y: 190, width: 640, height: 48)
+    let panel = BarPanel(contentRect: initial, styleMask: [.borderless, .nonactivatingPanel],
+                         backing: .buffered, defer: true)
+    panel.inputEnabled = false
+    panel.extendStage(above: 88, below: 73)
+    expect(panel.barFrame == initial && panel.frame.height == 209, "Flight displaced the terminal rows")
+    let moved = NSRect(x: 110, y: 150, width: 782, height: 72)
+    panel.placeBar(moved)
+    expect(panel.frame.minY == 77 && panel.barFrame == moved, "Resizing lost the flight margins")
+    panel.extendStage(above: 0, below: 0)
+    expect(panel.frame == moved && panel.ignoresMouseEvents, "Interruption changed the placement or enabled clicks")
+    panel.inputEnabled = true
+    expect(!panel.ignoresMouseEvents && !panel.isVisible, "An ordinary bar should accept clicks again")
 }
 
 // The first interrupt can just clear a draft. Only the observed exit ends

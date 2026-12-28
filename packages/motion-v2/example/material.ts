@@ -143,6 +143,45 @@ try {
 if (!rejected || acquired || world.revision)
   throw Error("A missing anchor partially installed a population");
 
+// Reject a real release while a reader requires the support to stay
+// intact. Removing that reader must resume at the rejected instant.
+const suspended = materialSystem(world, [strike(0.25)], field, () =>
+  plane(240),
+);
+const hold = world.connect(
+  [
+    {
+      role: "press",
+      accepts: (state: MaterialFrame) =>
+        state.fixtures[0]!.pieces.every((p) => p.phase === "attached"),
+    },
+  ],
+  { press: suspended.reading },
+);
+if (!hold.accepted) throw Error("Could not connect an intact press");
+suspended.sample(11 / field.frequency);
+const revision = world.revision;
+let refused = false;
+try {
+  suspended.step();
+} catch (error) {
+  refused = error instanceof Error && error.message === "incompatible endpoint";
+}
+const retained = world.read(suspended.reading);
+if (
+  !refused ||
+  !retained.accepted ||
+  world.revision !== revision ||
+  retained.result.time !== 11 / field.frequency
+)
+  throw Error("A refused release changed an accepted interval");
+if (!world.withdraw(hold.result).accepted || suspended.step().time !== 0.1)
+  throw Error("A refused release skipped a solver interval");
+const resumed = suspended.sample(28 / field.frequency).fixtures[0]!.pieces[0]!;
+if (resumed.x !== first.x || resumed.y !== first.y)
+  throw Error("Retrying a release changed the subsequent trajectory");
+suspended.dispose();
+
 const before = { x: -6, y: 0 },
   after = { x: 6, y: 0 };
 if (

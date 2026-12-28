@@ -1,6 +1,6 @@
 import { artwork, rowHeight } from "../../site/ui/shatter/fit";
 import { ignition } from "../../site/ui/shatter/ignition";
-import { activeMotion, type Support } from "../../src/render/shatter/matter";
+import { activeMotion, type Support } from "../../site/ui/shatter/matter";
 import { assemble, shatter, stage } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));

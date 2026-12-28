@@ -1,4 +1,4 @@
-import { principalAngle, step, tickAt } from "../../../src/render/shatter/matter";
+import { principalAngle, step, tickAt } from "./matter";
 import type { Item, Layer, Stage } from "./sequence";
 
 export type Frame<T extends Item> = Pick<Stage<T>, "layers" | "current" | "time" | "idle">;

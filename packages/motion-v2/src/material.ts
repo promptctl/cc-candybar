@@ -1,5 +1,4 @@
-import type { createWorld } from "./membership.js";
-import type { Outcome } from "./membership.js";
+import type { createWorld, Outcome } from "./membership.js";
 import type { Reading } from "./access.js";
 import {
   captures,
@@ -153,12 +152,12 @@ function prepareFlight(rack: Rack, flight: Flight, tick: number, hz: number) {
     const { mode, bond } = link;
     const piece = bond.endpoints.piece;
     if (mode.kind === "attached") {
-      const velocity = { x: 0, y: rack.vy };
-      link.pose = { ...link.pose, y: bond.rest.y + rack.y, velocity };
       if (!mode.release || tick < mode.release.tick) continue;
+      const velocity = { x: 0, y: rack.vy };
       const { energy: work, scatter: kick } = mode.release;
       link.pose = {
-        ...link.pose,
+        ...atRest(bond.rest),
+        y: bond.rest.y + rack.y,
         ...detachmentVelocity(piece, velocity, work, kick),
       };
       link.mode = {
@@ -221,11 +220,6 @@ function receive(rack: Rack, previousY: number, time: number) {
     impulse += bond.endpoints.piece.mass * (link.pose.velocity.y - rack.vy);
     mode.body.remove();
     link.mode = { kind: "attached", since: time };
-    link.pose = {
-      ...atRest(bond.rest),
-      y: bond.rest.y + rack.y,
-      velocity: { x: 0, y: rack.vy },
-    };
   }
   if (impulse) rack.vy += impulse / attachedMass(rack);
   if (
@@ -236,20 +230,53 @@ function receive(rack: Rack, previousY: number, time: number) {
     rack.capturedAt = time;
 }
 
-function observe(racks: Rack[], time: number): MaterialFrame {
-  const fixtures = racks.map(({ y, vy, links, capturedAt }) =>
+// A mounted piece follows the support, including the reaction in the
+// capture step. Waiting and retired pieces have no further pose changes.
+function observePiece(
+  { mode, bond, pose }: Link,
+  support: Rack,
+  previous?: Observation,
+): Observation {
+  const phase = mode.kind;
+  if (phase === "attached") {
+    const y = bond.rest.y + support.y;
+    if (
+      previous?.phase === phase &&
+      previous.y === y &&
+      previous.velocity.y === support.vy
+    )
+      return previous;
+    return Object.freeze({
+      ...atRest(bond.rest),
+      y,
+      velocity: Object.freeze({ x: 0, y: support.vy }),
+      phase,
+      since: mode.since,
+    });
+  }
+  if ((phase === "waiting" || phase === "removed") && previous?.phase === phase)
+    return previous;
+  return Object.freeze({
+    ...pose,
+    velocity: Object.freeze({ ...pose.velocity }),
+    phase,
+    since: mode.kind === "waiting" ? 0 : mode.since,
+  });
+}
+
+function observe(
+  racks: Rack[],
+  time: number,
+  previous?: MaterialFrame,
+): MaterialFrame {
+  const fixtures = racks.map((rack, i) =>
     Object.freeze({
-      displacement: y,
-      velocity: vy,
-      capturedAt,
+      displacement: rack.y,
+      velocity: rack.vy,
+      capturedAt: rack.capturedAt,
       pieces: Object.freeze(
-        links.map(({ mode, pose }) =>
-          Object.freeze({
-            ...pose,
-            velocity: Object.freeze({ ...pose.velocity }),
-            phase: mode.kind,
-            since: mode.kind === "waiting" ? 0 : mode.since,
-          }),
+        rack.links.map((link, j) =>
+          observePiece(link, rack, previous?.fixtures[i]!.pieces[j]),
         ),
       ),
     }),
@@ -295,9 +322,7 @@ export function materialSystem<W extends symbol>(
   let tick = 0;
   let lower = take(world.read(reading)),
     upper = lower;
-  function step() {
-    if (!world.read(reading).accepted) throw Error("Inactive population");
-    if (upper.idle) return upper;
+  function advance() {
     const previous = racks.map((r) => r.y);
     tick++;
     const now = tick / hz;
@@ -331,15 +356,25 @@ export function materialSystem<W extends symbol>(
     }
     flight.step(dt);
     racks.forEach((rack, i) => receive(rack, previous[i]!, now));
-    const frame = observe(racks, now);
-    take(world.set(member, frame));
+    return observe(racks, now, upper);
+  }
+  // A requirement can reject a candidate. Retry the same solver interval
+  // until the world accepts it, keeping both public observations intact.
+  let pending: MaterialFrame | undefined;
+  function step() {
+    take(world.read(reading));
+    if (upper.idle) return upper;
+    pending ??= advance();
+    take(world.set(member, pending));
     lower = upper;
-    upper = frame;
-    return frame;
+    upper = pending;
+    pending = undefined;
+    return upper;
   }
   return {
     reading,
     sample(seconds: number) {
+      take(world.read(reading));
       if (!Number.isFinite(seconds) || seconds < lower.time)
         throw RangeError("Expected a forward simulation time");
       while (!upper.idle && upper.time < seconds) step();
@@ -374,7 +409,8 @@ function between(
         displacement: mix(rack.displacement, next.displacement),
         pieces: rack.pieces.map((p, j) => {
           const q = next.pieces[j]!;
-          if (p.phase === "waiting" || p.phase === "removed") return p;
+          if (p === q || p.phase === "waiting" || p.phase === "removed")
+            return p;
           return {
             ...p,
             x: mix(p.x, q.x),

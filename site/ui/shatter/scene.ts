@@ -1,6 +1,6 @@
 import * as T from "three";
 import { incandescence } from "../../../src/window-app/motion-ink";
-import { activeMotion, cold, floor, seated, step } from "../../../src/render/shatter/matter";
+import { activeMotion, cold, floor, seated, step } from "./matter";
 import type { Frame } from "./frame";
 import { surfaceEffects } from "./surface-effects";
 import { rowHeight } from "./fit";

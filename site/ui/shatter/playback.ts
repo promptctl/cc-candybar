@@ -1,7 +1,7 @@
 import { draws } from "../../../src/utils/seed";
 import type { artwork } from "./fit";
 import { arrived, assemble, defaultScramble, scrambleTicks, shatter, stage, type Item, type Scramble, type Stage } from "./sequence";
-import { breakTick, clearTick, cut, entryMotion, exitMotion, holds, normalGravity, overlaps, step, tickAt, type Support } from "../../../src/render/shatter/matter";
+import { breakTick, clearTick, cut, entryMotion, exitMotion, holds, normalGravity, overlaps, step, tickAt, type Support } from "./matter";
 import { activeEffects, entryPicker, exitPicker, isRandomEffect, type Effect, type Lettering, type ShatterEffect } from "./effects";
 import { activeRamps, type Parameters, type Timing } from "./parameters";
 import { forwardRate, rampAt, type Ramp, type Ramps } from "./ramps";
