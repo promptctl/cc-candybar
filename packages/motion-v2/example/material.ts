@@ -276,6 +276,42 @@ for (const time of [0, 0.001, 0.002, 0.1, 0.105, 0.276, 1, 1.001, 1.4, 10]) {
 shared.dispose();
 playback.dispose();
 
+// Opposing shards slow one another. Once the first leaves the population,
+// there is nothing nearby to keep accelerating the survivor.
+const split = strike(0.3);
+const partners = materialPlayback(
+  [
+    {
+      ...split,
+      mounts: split.mounts.map(({ bond, input }, i) => ({
+        bond,
+        input: { ...input, bearing: i ? Math.PI : 0, lifetime: i ? 1 : 0.1 },
+      })),
+    },
+  ],
+  air,
+  () =>
+    planeFlight({
+      gravity: 0,
+      floor: 100,
+      drag: 0,
+      friction: 0,
+      restitution: 0,
+    }),
+);
+const launched = partners.sample(clearance(split, field.frequency)).fixtures[0]!
+  .pieces[1]!;
+const alone = partners.sample(0.25).fixtures[0]!.pieces;
+const later = partners.sample(0.5).fixtures[0]!.pieces[1]!;
+if (
+  alone[0]!.phase !== "removed" ||
+  later.phase !== "free" ||
+  !(launched.velocity.x < alone[1]!.velocity.x) ||
+  alone[1]!.velocity.x !== later.velocity.x
+)
+  throw Error("Momentum exchange outlived its neighbor");
+partners.dispose();
+
 // A weaker actuator reaches its own stop and can rest there without
 // rupturing the bond. Reordering the supports needs no new timing rule.
 const weak = strike(0.25);

@@ -1,9 +1,9 @@
 import type { createWorld, Outcome } from "./membership.js";
 import type { Reading } from "./access.js";
+import { MomentumGrid } from "./medium.js";
 import { positive } from "./scale.js";
 import {
   captures,
-  exchangeMomentum,
   restoringAcceleration,
   signedTurn,
   type Flight,
@@ -369,10 +369,13 @@ function solve(
   acquire: () => Flight,
 ) {
   positive(hz, "frequency");
-  const medium = exchange && {
-    radius: positive(exchange.radius, "exchange radius"),
-    rate: exchange.rate,
-  };
+  const medium =
+    exchange &&
+    new MomentumGrid(
+      assemblies.reduce((n, assembly) => n + assembly.mounts.length, 0),
+      exchange.radius,
+      exchange.rate,
+    );
   const racks = prepare(assemblies, hz);
   const flight = acquire();
   const dt = 1 / hz;
@@ -403,9 +406,9 @@ function solve(
         }
       }
     if (medium) {
-      exchangeMomentum(air, medium.radius, medium.rate, (body, a) => {
-        body.ax += a.x;
-        body.ay += a.y;
+      medium.exchange(air, (body, x, y) => {
+        body.ax += x;
+        body.ay += y;
       });
       for (const body of air)
         body.body.accelerate({ x: body.ax, y: body.ay }, 0, dt);
