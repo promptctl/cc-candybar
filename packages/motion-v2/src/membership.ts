@@ -1,36 +1,25 @@
-import { requirements, select } from "./requirements.js";
+import {
+  Access,
+  type Lifetime,
+  type Location,
+  type Reading,
+  type Read,
+  type Reference,
+  type Retire,
+  type Stored,
+} from "./access.js";
+import {
+  requirements,
+  select,
+  type Declarations,
+  type Endpoints,
+} from "./requirements.js";
 import type { Operation, Subject } from "./description.js";
 
-declare const scope: unique symbol;
-declare const authority: unique symbol;
-
-// [LAW:types-are-the-program] An issued reference can be passed with only
-// the authority needed by its recipient. Resolution preserves that restriction.
-class Access<W extends symbol, Use> {
-  declare private readonly admission: void;
-  declare readonly [scope]: W;
-  declare readonly [authority]: Use;
-}
-
-interface Read<T> {
-  readonly read: () => T;
-}
-interface Retire {
-  readonly retire: () => undefined;
-}
-interface Stored<T> extends Read<T> {
-  readonly prepare: (next: T) => () => undefined;
-}
-
-// A provider resolves the member at use time, including after relocation.
-// Preparation leaves live data alone. Publish and retire complete synchronously.
-export type Location<T> = Stored<T> & Retire;
-
-export type Reading<W extends symbol, T> = Access<W, Read<T>>;
-export type Lifetime<W extends symbol> = Access<W, Retire>;
-export type Reference<W extends symbol, T> = Access<W, Location<T>>;
-
-type Busy = "publication in progress" | "provider read in progress";
+type Busy =
+  | "checking requirements"
+  | "publication in progress"
+  | "provider read in progress";
 
 export type Outcome<T> =
   | { readonly accepted: true; readonly result: T; readonly revision: number }
@@ -48,6 +37,7 @@ export type Outcome<T> =
         | "missing endpoint"
         | "inactive endpoint"
         | "required endpoint"
+        | "incompatible endpoint"
         | "duplicate role";
       readonly revision: number;
     };
@@ -67,8 +57,11 @@ function hold<T>(
     read: () => capture(value),
     prepare(next: T) {
       const captured = capture(next);
-      return () => {
-        value = captured;
+      return {
+        read: () => capture(captured),
+        publish() {
+          value = captured;
+        },
       };
     },
   };
@@ -77,17 +70,18 @@ function hold<T>(
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
 export function createWorld<W extends symbol>(_scope: W) {
-  const members = new Map<object, Retire>();
-  const required = requirements<Reading<W, unknown>>();
+  const members = new Map<object, Retire | (Retire & Read<unknown>)>();
+  const required = requirements<W>();
   let revision = 0;
   let busy: Busy | undefined;
 
   function exclusive<T>(cause: Busy, perform: () => T): T {
+    const previous = busy;
     busy = cause;
     try {
       return perform();
     } finally {
-      busy = undefined;
+      busy = previous;
     }
   }
 
@@ -176,18 +170,6 @@ export function createWorld<W extends symbol>(_scope: W) {
     });
   }
 
-  // [LAW:single-enforcer] The target must still be live after a provider
-  // prepares its data. A callback can have retired it in the meantime.
-  function change<Use, R>(
-    target: Access<W, Use>,
-    prepare: (stored: Use) => () => R,
-  ) {
-    return resolve(target, (stored) => {
-      const publish = prepare(stored);
-      return resolve(target, () => commit(publish));
-    });
-  }
-
   return {
     get revision() {
       return revision;
@@ -222,25 +204,33 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
-      return change(target, (stored) => stored.prepare(next));
+      return resolve(target, (stored) => {
+        const prepared = stored.prepare(next);
+        // Preparation can edit membership or add a new constraint on this value.
+        return resolve(target, () => {
+          const conflict = exclusive("checking requirements", () =>
+            required.checkChange(target, prepared),
+          );
+          if (conflict) return { accepted: false, ...conflict, revision };
+          return commit(() => prepared.publish());
+        });
+      });
     },
 
     connect<
-      const Keys extends readonly [PropertyKey, ...PropertyKey[]],
-      Provider extends Readonly<
-        Record<NoInfer<Keys[number]>, Reading<W, unknown> | undefined>
-      >,
-    >(roles: Keys, provider: Provider): Outcome<Lifetime<W>> {
+      const D extends Declarations,
+      Provider extends Endpoints<W, NoInfer<D>>,
+    >(roles: D, provider: Provider): Outcome<Lifetime<W>> {
       return access<Lifetime<W>>(provider, () => {
-        const selection = select<Keys[number], Reading<W, unknown>>(
-          roles,
-          provider,
-          (ref) => {
-            const member = members.get(ref);
-            return member !== undefined && "read" in member;
-          },
-        );
+        const selection = select<W, D>(roles, provider);
         if (selection.cause) return { accepted: false, ...selection, revision };
+        const conflict = exclusive("checking requirements", () =>
+          required.checkConnection(selection.uses, (ref) => {
+            const member = members.get(ref);
+            return member && "read" in member ? member : undefined;
+          }),
+        );
+        if (conflict) return { accepted: false, ...conflict, revision };
         return commit(() => {
           const release = required.retain(selection.uses);
           return issue<Retire>({

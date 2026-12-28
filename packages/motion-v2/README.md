@@ -377,3 +377,12 @@ endpoint can still require it. The refusal reports the actual role key.
 
 In `example/connections.ts` the same provider contract works with inherited
 getters, different private caches and unrelated data that would throw if read.
+
+A role can require a particular value. For example, use
+`world.connect([{ role: "length", accepts: positive }], { length })` with
+a plain function `positive(n: number)` returning `n > 0`. Each rule applies
+at connection time and to later writes until that connection ends.
+A provider's `prepare` returns `read()` for an independent view of the proposed
+value and a synchronous `publish()` that installs the same value. As with a live
+reading, a rule may keep its sample without gaining access to the stored data. In `example/limits.ts` a change to the caller's copy leaves the
+prepared length and the decision unchanged.

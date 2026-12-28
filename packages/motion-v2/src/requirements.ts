@@ -1,44 +1,112 @@
-// [LAW:one-source-of-truth] Selection belongs to the consumer. Only the
-// resulting uses survive admission, even if the provider changes later.
-export interface Use<Ref> {
-  readonly role: PropertyKey;
-  readonly reading: Ref;
+import type { Read, Reading } from "./access.js";
+import type { Operation } from "./description.js";
+
+export interface Requirement<K extends PropertyKey, T> {
+  readonly role: K;
+  readonly accepts: Operation<T, boolean>;
 }
 
-export function select<K extends PropertyKey, Ref extends object>(
-  roles: readonly K[],
-  provider: Readonly<Record<K, Ref | undefined>>,
-  readable: (candidate: Ref) => boolean,
+type Declaration = PropertyKey | Requirement<PropertyKey, never>;
+export type Declarations = readonly [Declaration, ...Declaration[]];
+type Key<D> = D extends PropertyKey
+  ? D
+  : D extends Requirement<infer K, never>
+    ? K
+    : never;
+// Each possible rule must accept the reading. One rule may itself accept
+// several alternatives, such as both a number and its text representation.
+type Rules<D, K> = D extends Declaration
+  ? K extends Key<D>
+    ? D extends Requirement<PropertyKey, never>
+      ? D["accepts"]
+      : Operation<unknown, boolean>
+    : never
+  : never;
+type Input<D, K> = Rules<D, K> extends Operation<infer T, boolean> ? T : never;
+
+export type Endpoints<W extends symbol, D extends Declarations> = {
+  readonly [K in Key<D[number]>]: Reading<W, Input<D[number], K>> | undefined;
+};
+
+interface Use<W extends symbol> {
+  readonly role: PropertyKey;
+  readonly reading: Reading<W, unknown>;
+  readonly accepts?: Operation<unknown, boolean>;
+}
+
+// [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the
+// author’s rule and its key before calling any of the provider's getters.
+export function select<W extends symbol, D extends Declarations>(
+  roles: D,
+  provider: Endpoints<W, D>,
 ) {
-  const declared = [...roles];
+  const declared = roles.map((item) =>
+    typeof item === "object"
+      ? { role: item.role, accepts: item.accepts }
+      : { role: item, accepts: undefined },
+  );
   const seen = new Set<PropertyKey>();
-  for (const role of declared) {
+  for (const { role } of declared) {
     const property = typeof role === "number" ? String(role) : role;
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
   }
-  const uses: Use<Ref>[] = [];
-  for (const role of declared) {
-    const reading = provider[role];
+  const uses: Use<W>[] = [];
+  for (const { role, accepts } of declared) {
+    const reading = provider[role as Key<D[number]>];
     if (reading === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
-    uses.push({ role, reading });
+    // Endpoints pairs each operation with a reading of its own input type.
+    uses.push({
+      role,
+      reading,
+      accepts: accepts as Operation<unknown, boolean> | undefined,
+    });
   }
-  // A later getter can retire an earlier selection.
-  for (const { role, reading } of uses)
-    if (!readable(reading))
-      return { cause: "inactive endpoint", target: reading, role } as const;
   return { uses } as const;
 }
 
-export function requirements<Ref extends object>() {
-  const incoming = new Map<object, Set<Use<Ref>>>();
+function incompatible<W extends symbol>(
+  { role, reading, accepts }: Use<W>,
+  source: Read<unknown>,
+) {
+  if (accepts && !accepts(source.read()))
+    return { cause: "incompatible endpoint", role, target: reading } as const;
+}
+
+export function requirements<W extends symbol>() {
+  const incoming = new Map<object, Set<Use<W>>>();
   return {
-    first(target: object): Use<Ref> | undefined {
+    checkConnection(
+      uses: readonly Use<W>[],
+      resolve: (target: Reading<W, unknown>) => Read<unknown> | undefined,
+    ) {
+      // A later getter can retire an earlier selection.
+      for (const use of uses) {
+        const storage = resolve(use.reading);
+        if (!storage)
+          return {
+            cause: "inactive endpoint",
+            target: use.reading,
+            role: use.role,
+          } as const;
+        const conflict = incompatible(use, storage);
+        if (conflict) return conflict;
+      }
+    },
+    checkChange(target: Reading<W, unknown>, source: Read<unknown>) {
+      const uses = incoming.get(target);
+      if (uses)
+        for (const use of uses) {
+          const conflict = incompatible(use, source);
+          if (conflict) return conflict;
+        }
+    },
+    first(target: object): Use<W> | undefined {
       return incoming.get(target)?.values().next().value;
     },
-    retain(uses: readonly Use<Ref>[]) {
+    retain(uses: readonly Use<W>[]) {
       for (const use of uses) {
         const previous = incoming.get(use.reading);
         if (previous) previous.add(use);
