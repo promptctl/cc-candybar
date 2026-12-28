@@ -34,7 +34,7 @@ const driver = result(
     (s, respond) => {
       callbacks.push(respond);
       if (s.result >= 3 && s.result < 5) {
-        const receipt = respond((d) => d.set(x, s.result + 1));
+        const receipt = Object.freeze(respond((d) => d.set(x, s.result + 1)));
         if (receipt.outcome) throw Error("entered current delivery");
         replies.push(receipt);
       }
@@ -93,7 +93,7 @@ const once = result(
     (n) => n,
     (s, respond) => {
       if (s.result !== 8) return;
-      replies.push(respond((d) => d.set(offline, 1)));
+      replies.push(Object.freeze(respond((d) => d.set(offline, 1))));
       replies.push(
         respond(() => {
           throw error;

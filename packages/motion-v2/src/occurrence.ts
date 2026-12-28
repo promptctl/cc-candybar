@@ -52,7 +52,7 @@ export type Report = Outcome<undefined> & {
 
 export type Producers<W extends symbol> = readonly [
   Events<W, Scalar>,
-  ...Events<W, Scalar>[],
+  ...Array<Events<W, Scalar>>,
 ];
 export type Payload<P> =
   P extends Events<symbol, infer E extends Scalar> ? E : never;

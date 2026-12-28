@@ -16,6 +16,38 @@ export interface Control<W extends symbol, Stamp extends object> {
   ): Outcome<Subscription>;
 }
 
+interface Pending<W extends symbol> {
+  action: Action<W>;
+  receipt: { outcome?: Outcome<undefined> };
+}
+// The public receipt never owns the writable completion slot.
+function request<W extends symbol>(
+  action: Action<W>,
+  queue: Array<Pending<W>>,
+): Response {
+  const item: Pending<W>["receipt"] = {};
+  queue.push({ action, receipt: item });
+  return {
+    get outcome() {
+      return item.outcome;
+    },
+  };
+}
+
+function deliver<W extends symbol>(
+  notify: (respond: Respond<W>) => void,
+  submit: Respond<W> | undefined,
+) {
+  try {
+    notify((action) => {
+      if (!submit) throw Error("response outside observation");
+      return submit(action);
+    });
+  } finally {
+    submit = undefined;
+  }
+}
+
 // Only an initial sample or a changed selection can request a response.
 // Each delivery finishes before any of its requests is applied.
 export function responses<W extends symbol>(
@@ -23,10 +55,7 @@ export function responses<W extends symbol>(
   revision: () => number,
 ) {
   let draining = false;
-  let pending: Array<{
-    action: Action<W>;
-    receipt: { outcome?: Outcome<undefined> };
-  }> = [];
+  let pending: Array<Pending<W>> = [];
   function drain() {
     if (draining || !pending.length) return;
     draining = true;
@@ -57,17 +86,10 @@ export function responses<W extends symbol>(
   ): Control<W, Stamp> {
     return (inputs, measure, notify) => {
       const subscription = watch(inputs, measure, (sample) => {
-        let active = true;
-        try {
-          notify(sample, (action) => {
-            if (!active) throw Error("response outside observation");
-            const receipt = { outcome: undefined };
-            pending.push({ action, receipt });
-            return receipt;
-          });
-        } finally {
-          active = false;
-        }
+        deliver<W>(
+          (respond) => notify(sample, respond),
+          (action) => request(action, pending),
+        );
       });
       if (subscription.accepted) drain();
       return subscription;
