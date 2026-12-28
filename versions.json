@@ -4,15 +4,43 @@
     {
       "version": "pr-1352",
       "ref": "refs/pull/1352/merge",
-      "sha": "c2f59ad3d9841fb35ce1f7921413ec4879a5f3fe",
-      "timestamp": "2026-12-28T15:20:55.474Z",
+      "sha": "9665db107da64998fa2747272e4345841f7bb6f7",
+      "timestamp": "2026-12-28T15:25:40.970Z",
       "commits": [
         {
-          "sha": "c2f59ad3d9841fb35ce1f7921413ec4879a5f3fe",
+          "sha": "9665db107da64998fa2747272e4345841f7bb6f7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T08:18:09-07:00",
-          "message": "Merge 8cf3e3f3053b39cd0d0eaace2cffaa0fc532c1d6 into 4d78414bba4e3392e462b08f105ba2c1640cc7ea\n"
+          "timestamp": "2026-12-28T15:22:59Z",
+          "message": "Merge 133aae5f4ba5f5f675d9dc515ba18034a7dbd1af into 4d78414bba4e3392e462b08f105ba2c1640cc7ea\n"
+        },
+        {
+          "sha": "133aae5f4ba5f5f675d9dc515ba18034a7dbd1af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:22:47-07:00",
+          "message": "fix(motion): retain controller identity without retaining callbacks\n"
+        },
+        {
+          "sha": "9645f10a2eb65983b958df340c43fd019177061b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:21:44-07:00",
+          "message": "fix(motion): preserve physical timing on callable event providers\n"
+        },
+        {
+          "sha": "63faed29366a0071a140448a10981755adf123ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:21:14-07:00",
+          "message": "fix(motion): drain accepted responses before consuming more time\n"
+        },
+        {
+          "sha": "cdb3c0a15e3419301568f0ff4ccc9e8ca199b2ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:20:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/independent-observations\n"
         },
         {
           "sha": "8cf3e3f3053b39cd0d0eaace2cffaa0fc532c1d6",
@@ -678,34 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T05:55:37-07:00",
           "message": "feat(motion): apply rate changes at the accepted elapsed boundary\n"
-        },
-        {
-          "sha": "5b8704561a71780772550348a7b2702e68ff8ff3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:53:48-07:00",
-          "message": "refactor(motion): admit the elapsed budget once for a complete run\n"
-        },
-        {
-          "sha": "df8703b445c7868515bc18707dac25a850efb0a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:52:04-07:00",
-          "message": "fix(motion): preserve the exact remainder at the observation boundary\n"
-        },
-        {
-          "sha": "c169e7d8860918295dcbe847216d7ea9a8058840",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:51:39-07:00",
-          "message": "Merge identical reviewed #1348 tree from main\n"
-        },
-        {
-          "sha": "ca57dbf841a45c45703598ab7af8ed66e579a51a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:48:17-07:00",
-          "message": "feat(motion): retain fractional time and unpaid intervals across host calls\n"
         }
       ]
     },
