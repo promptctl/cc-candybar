@@ -26,10 +26,19 @@ export function application<U, Args extends unknown[], I, O>(
   operation: Operation<I, O>,
   project: (...args: Args) => I,
 ) {
-  return (sample: (use: U) => () => unknown): O => {
+  return (sample: (use: U) => () => unknown, check?: () => void): O => {
     // Keep references to accepted values before any capture can edit them.
-    const selected = uses.map(sample);
-    const values = selected.map((capture) => capture()) as Args;
-    return operation(project(...values));
+    const selected = uses.map((use) => {
+      check?.();
+      return sample(use);
+    });
+    const values = selected.map((capture) => {
+      check?.();
+      return capture();
+    }) as Args;
+    check?.();
+    const input = project(...values);
+    check?.();
+    return operation(input);
   };
 }

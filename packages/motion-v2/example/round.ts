@@ -273,3 +273,103 @@ for (const action of ["retire", "reassign"]) {
   )
     throw Error("continued invalidated work");
 }
+
+for (const mode of [
+  "other",
+  "change",
+  "retire",
+  "dispose",
+  "project",
+  "capture",
+]) {
+  const stage = createWorld(Symbol());
+  const pending: Array<() => void> = [];
+  const a = result(
+    stage.install({ id: Symbol(), initial: { width: 2 } }, (v) => {
+      if (mode === "capture") pending.shift()?.();
+      return { ...v };
+    }),
+  );
+  const scalar = (initial: number) =>
+    result(stage.install({ id: Symbol(), initial }));
+  const base = scalar(4),
+    out = scalar(0),
+    other = scalar(0);
+  let held = 0,
+    discards = 0;
+  const p = result(
+    stage.admit<number>(() => ({
+      read: () => held,
+      prepare(next) {
+        if (mode !== "project" && mode !== "capture") pending.shift()?.();
+        return {
+          read: () => next,
+          publish() {
+            held = next;
+          },
+          discard() {
+            discards++;
+          },
+        };
+      },
+      retire() {},
+    })),
+  );
+  let applications = 0,
+    projections = 0;
+  const [consumer] = result(
+    stage.edit((d) => {
+      d.derive(
+        p,
+        (v: number) => v + 1,
+        [0],
+        [accepted(base)],
+        (v) => v,
+      );
+      return [
+        d.derive(
+          out,
+          (items: readonly number[]) => {
+            applications++;
+            if (items.join() !== "2,5,2") throw Error("mixed captures");
+            return items.reduce((sum, n) => sum + n, 0);
+          },
+          [0, 1, 2],
+          [accepted(a), current(p), accepted(a)],
+          (l, n, r) => {
+            projections++;
+            if (mode === "project") pending.shift()?.();
+            return [l.width, n, r.width];
+          },
+        ),
+      ] as const;
+    }),
+  );
+  pending.push(() => {
+    if (mode === "retire") result(stage.withdraw(consumer));
+    else if (mode === "dispose") result(stage.dispose());
+    else if (mode === "other") result(stage.set(other, 99));
+    else result(stage.set(a, { width: 9 }));
+  });
+  const round = stage.calculate();
+  if (mode === "other") {
+    if (
+      !round.accepted ||
+      applications !== 1 ||
+      result(stage.read(out)) !== 9 ||
+      result(stage.read(other)) !== 99 ||
+      held !== 5 ||
+      discards
+    )
+      throw Error("independent capture");
+  } else if (
+    round.accepted ||
+    round.cause !==
+      (mode === "dispose" ? "disposed world" : "stale calculation") ||
+    applications ||
+    projections !== (mode === "project" ? 1 : 0) ||
+    held ||
+    discards !== 1
+  )
+    throw Error("executed stale input " + mode);
+}

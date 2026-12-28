@@ -111,7 +111,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         members.sample,
         members.snapshot(),
         changes.current,
-        resources.prepare,
+        resources,
       );
   } finally {
     open = false;

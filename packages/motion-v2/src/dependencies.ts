@@ -17,6 +17,7 @@ export interface Calculation<W extends symbol> {
   readonly outputs: ReadonlyArray<Destination<W>>;
   readonly evaluate: (
     sample: (use: Dependency<W>) => () => unknown,
+    check: () => void,
   ) => readonly unknown[];
 }
 
@@ -138,7 +139,10 @@ export function dependencies<W extends symbol>() {
         unchanged: (ref: Reading<W, unknown>) => boolean;
       },
       current: (target: Reading<W, unknown>) => () => unknown,
-      prepare: <T>(target: object, action: () => T) => T,
+      resources: {
+        prepare: <T>(target: object, action: () => T) => T;
+        checkActive: () => void;
+      },
     ) {
       const baseline = installed;
       let checked = snapshot.publication;
@@ -160,6 +164,13 @@ export function dependencies<W extends symbol>() {
         }
         return undefined;
       }
+      // A prepared read, capture or projection can submit a separate edit.
+      // Never pass a mixture of revisions to the next application callback.
+      function checkActive() {
+        resources.checkActive();
+        const invalid = check();
+        if (invalid) throw invalid;
+      }
       const sample = (input: Dependency<W>) =>
         input.when === "accepted" ? prior(input) : current(input.reading);
       for (const step of baseline.values()) {
@@ -171,12 +182,17 @@ export function dependencies<W extends symbol>() {
             touched.add(reading);
           }
         try {
-          prepare(step.owner, () => {
-            const values = step.evaluate(sample);
+          resources.prepare(step.owner, () => {
+            const values = step.evaluate(sample, checkActive);
+            checkActive();
             if (values.length !== step.outputs.length)
               throw Error("wrong result count");
-            for (const [index, output] of step.outputs.entries())
-              output.assign(writes, values[index]);
+            for (const [index, output] of step.outputs.entries()) {
+              checkActive();
+              const value = values[index];
+              checkActive();
+              output.assign(writes, value);
+            }
           });
         } catch (error) {
           const conflict = check();
