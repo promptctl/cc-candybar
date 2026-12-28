@@ -180,5 +180,21 @@ for (const copy of [false, true]) {
     result(world.evaluate(query)).join() !== "4,8"
   )
     throw Error("waiting condition kept world active");
+  // The condition can be satisfied and the world can still rest.
+  result(world.set(panel, panelWith(5, "red", 21)));
+  result(world.time.advance(1));
+  const opened = world.evaluate(query);
+  if (
+    result(opened).join() !== "5,10" ||
+    !result(world.read(open)) ||
+    view().wake ||
+    Number(checked) !== 3 ||
+    Number(measured) !== 3 ||
+    result(between).join() !== "4,6" ||
+    opened.revision === between.revision
+  )
+    throw Error("threshold did not wake and settle");
   result(world.dispose());
+  if (old.join() !== "3,6" || result(opened).join() !== "5,10")
+    throw Error("lost retained observations");
 }

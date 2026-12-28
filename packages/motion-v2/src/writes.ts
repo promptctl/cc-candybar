@@ -20,10 +20,10 @@ export interface Writes<W extends symbol> {
 
 // A solver can supply the last reading used to retire an active body.
 // An ordinary edit or material consequence cannot assign a retired target.
-type Origin<W extends symbol> = {
+interface Origin<W extends symbol> {
   readonly kind: "calculation" | "consequence";
   readonly owner: Identity<W>;
-};
+}
 export interface AssignmentRecord<W extends symbol> {
   readonly target: Identity<W>;
   readonly coverage?: Span;

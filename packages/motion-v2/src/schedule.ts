@@ -121,7 +121,7 @@ export function schedule<W extends symbol>() {
     move(entry, here);
   }
   return {
-    inspect(): readonly Scheduled<W>[] {
+    inspect(): ReadonlyArray<Scheduled<W>> {
       return entries
         .slice()
         .sort(compare)

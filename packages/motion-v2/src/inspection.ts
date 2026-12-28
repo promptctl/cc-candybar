@@ -58,7 +58,7 @@ export function describe<W extends symbol>(
   for (const use of uses)
     if (!steps.has(use.owner))
       connections.push({ owner: use.owner, ...endpoint(use) });
-  const work: Installed<W>[] = [];
+  const work: Array<Installed<W>> = [];
   for (const step of steps.values()) {
     const { owner, inputs, outputs, rule } = step;
     const pending = trigger(step);
