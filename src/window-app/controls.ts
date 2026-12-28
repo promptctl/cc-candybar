@@ -328,7 +328,13 @@ export function controls(
           )
             traces.add(reading.trace.target);
         }
-      rows.forEach(({ runs }, y) => {
+      // A menu is inserted above the status rows. Keep their bindings and
+      // cached ink when they move, but address presses by the current row.
+      const ordinals = new Map<PanelRow["role"], number>();
+      rows.forEach(({ role, runs }, y) => {
+        const ordinal = ordinals.get(role) ?? 0;
+        ordinals.set(role, ordinal + 1);
+        const line = (role ?? "unmarked") + "/" + ordinal;
         let row = source.children.item(y) as HTMLElement | null;
         if (!row) {
           row = doc.createElement("div");
@@ -356,7 +362,7 @@ export function controls(
           }
           const owner = base?.[index];
           if (!run.text) return;
-          const key = y + "/" + x;
+          const key = line + "/" + x;
           const reading = owner && motionOf(owner);
           const prior = reading && readings.get(reading.key);
           const changed =
@@ -415,7 +421,8 @@ export function controls(
             row.append(button);
             bound = { button, stop: layout.bind(key, button), target };
             nodes.set(key, bound);
-          }
+          } else if (bound.button.parentElement !== row)
+            row.append(bound.button);
           keep.add(key);
           bound.target = target;
           const { button } = bound;

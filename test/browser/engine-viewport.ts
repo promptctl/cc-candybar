@@ -643,6 +643,7 @@ async function measure(): Promise<string> {
   });
   await switchFrames(10, "red");
   const menuRow = { ...line("Menu", "menu"), role: "menu" as const };
+  const webButton = rowRun(1);
   for (const open of [true, false]) {
     rows = open ? [menuRow, status] : [status];
     changed(SESSION);
@@ -652,6 +653,8 @@ async function measure(): Promise<string> {
     );
     if (warnings.length) throw Error(warnings.join(" "));
     checkShatterBounds(need(shatter(), "menu change"));
+    if (rowRun(open ? 1 : 0) !== webButton)
+      throw Error("Menu change replaced the existing status button");
     if (open) {
       // Changing the width and color of the destination while covered
       // must not replace the flying material. The live bar should still
@@ -688,6 +691,14 @@ async function measure(): Promise<string> {
     changed(SESSION);
     await nextFrame();
     if (shatter()) throw Error("Unchanged menu replayed the effect");
+    bar.dispatchEvent(new PointerEvent("pointerdown", pointAt(webButton)));
+    await until(
+      "moved status button activation",
+      () =>
+        told.filter(
+          (event) => event.kind === "panelActivate" && event.target === "web",
+        ).length === (open ? 1 : 2),
+    );
   }
   await state("covered");
   choice = "letters";
