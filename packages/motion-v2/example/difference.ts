@@ -105,3 +105,41 @@ result(
 result(w.calculate());
 if (reads !== 4 || result(w.read(x)) !== 5 || result(w.read(y)) !== -5)
   throw Error("row selection");
+
+const description = result(w.install({ id: Symbol(), initial: "units" }));
+const formatted = result(w.install({ id: Symbol(), initial: "" }));
+const render = ([count, unit]: readonly [number, string]) => count + " " + unit;
+const format = (count: number, unit: string) => [count, unit] as const;
+const query = result(
+  w.bind(
+    render,
+    [left, right],
+    { [right]: description, [left]: first },
+    format,
+  ),
+);
+result(
+  w.edit((d) => {
+    d.derive(
+      formatted,
+      render,
+      [left, right],
+      { [right]: accepted(description), [left]: accepted(first) },
+      format,
+    );
+  }),
+);
+result(w.calculate());
+if (
+  result(w.read(formatted)) !== "7 units" ||
+  result(w.evaluate(query)) !== "7 units"
+)
+  throw Error("mixed order");
+function invalid() {
+  w.edit((d) => {
+    const inputs = { [right]: accepted(description), [left]: accepted(first) };
+    // @ts-expect-error The two positions have different value types.
+    d.derive(formatted, render, [right, left], inputs, format);
+  });
+}
+void invalid;

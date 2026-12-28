@@ -6,7 +6,6 @@ import {
   type Read,
   type Reading,
 } from "./access.js";
-import type { InputAt } from "./input.js";
 import type { Operation } from "./description.js";
 
 export interface Requirement<K extends PropertyKey, T> {
@@ -52,12 +51,6 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
     : never;
 
 type Key<D> = D extends { readonly role: infer K } ? K : D;
-type Value<R> =
-  R extends Local<infer Ref>
-    ? Value<Ref>
-    : R extends Reading<symbol, infer T> | InputAt<symbol, infer T>
-      ? T
-      : never;
 // A dynamic key without an index signature makes no promise about the
 // selected type. A tuple position and its decimal spelling are one key.
 type Alias<K> = K extends number
@@ -92,9 +85,9 @@ export type Provider<D extends Declarations, P> = P &
   ([Missing<NoInfer<P>, Required<D[number]>>] extends [never]
     ? unknown
     : never);
-export type Input<P, D> = P extends unknown
+export type Supplied<P, D> = P extends unknown
   ? [Missing<P, Key<D>>] extends [never]
-    ? Value<P[SelectedKey<P, Key<D>> & keyof P]>
+    ? P[SelectedKey<P, Key<D>> & keyof P]
     : unknown
   : never;
 

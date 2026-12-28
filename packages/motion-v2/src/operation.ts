@@ -1,8 +1,19 @@
 import type { Operation } from "./description.js";
-import type { Declarations, Input } from "./requirements.js";
+import type { Declarations, Supplied } from "./requirements.js";
+import type { Local, Reading } from "./access.js";
+import type { InputAt } from "./input.js";
+
+type Value<R> =
+  R extends Local<infer Ref>
+    ? Value<Ref>
+    : R extends Reading<symbol, infer T> | InputAt<symbol, infer T>
+      ? T
+      : R extends undefined
+        ? never
+        : unknown;
 
 type Inputs<D extends Declarations, P> = {
-  -readonly [J in keyof D]: Input<P, D[J]>;
+  -readonly [J in keyof D]: Value<Supplied<P, D[J]>>;
 };
 export type Projection<D extends Declarations, P, I> = (
   ...values: Inputs<D, P>
