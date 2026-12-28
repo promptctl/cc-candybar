@@ -1,6 +1,6 @@
 import { entryEffects, exitEffects } from "../../site/ui/shatter/effects";
 import { frames } from "../../site/ui/shatter/frame";
-import { cut, holds, seated, step, tickAt, type Support } from "../../site/ui/shatter/matter";
+import { cut, holds, seated, step, tickAt, type Support } from "../../src/render/shatter/matter";
 import { playback, status } from "../../site/ui/shatter/playback";
 import { assemble, inkFrame, readable, shatter, stage } from "../../site/ui/shatter/sequence";
 

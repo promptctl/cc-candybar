@@ -60,6 +60,25 @@ function line(text: string, action?: string): PanelRow {
   };
 }
 
+// [LAW:behavior-not-structure] Measure the area still carrying each
+// label's color. Fragments can tumble, cool and change brightness.
+function paintArea(canvas: HTMLCanvasElement) {
+  const { width, height } = canvas;
+  const pixels = canvas
+    .getContext("2d")!
+    .getImageData(0, 0, width, height).data;
+  const area = { blue: 0, green: 0, amber: 0 };
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i]!,
+      g = pixels[i + 1]!,
+      b = pixels[i + 2]!;
+    if (b > 2 * Math.max(r, g)) area.blue++;
+    if (g > 2 * Math.max(r, b)) area.green++;
+    if (r > g && g > 2 * b) area.amber++;
+  }
+  return area;
+}
+
 // [LAW:no-ambient-temporal-coupling] A view with no change due owns no clock,
 // so each repaint in this probe is one it asked for.
 function viewOf(current: readonly PanelRow[]): PanelView {
@@ -71,7 +90,7 @@ function viewOf(current: readonly PanelRow[]): PanelView {
     switchAnimation: "shatter",
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
-    target: () => undefined,
+    target: ({ at }) => current[at.row]?.runs[at.run]?.action,
   };
 }
 
@@ -428,7 +447,30 @@ async function measure(): Promise<string> {
   await state("covered");
   changed(SESSION);
   const showing = state("ready");
-  rows = [line("returned", "replacement"), ...rows, line("last")];
+  // A fitted label can have several runs and an adjacent control.
+  const status: PanelRow = {
+    role: "bar",
+    runs: [
+      ...["Web", "Kit"].map((text, i) => ({
+        text,
+        clickable: true,
+        attrs: [],
+        action: "web",
+        fg: i ? "#ffff80" : "#ffffff",
+        bg: "#2048f0",
+        [partKey]: { kind: "body" as const, key: "web" },
+      })),
+      {
+        text: " 42%",
+        clickable: true,
+        attrs: [],
+        action: "cpu",
+        bg: "#8747b2",
+        [partKey]: { kind: "body", key: "cpu" },
+      },
+    ],
+  };
+  rows = [line("returned", "replacement"), ...rows, status];
   changed(SESSION);
   await showing;
   await until("return presentation", () => reports().at(-1) === "replacement");
@@ -438,10 +480,60 @@ async function measure(): Promise<string> {
     text: rowRun(0).textContent,
   };
 
+  // Control the child's simulation inputs even when a software-rendered
+  // frame takes longer than the entire break. Chrome still drives paints.
+  let time = child.performance.now();
+  child.performance.now = () => time;
+  let turn = child.requestAnimationFrame(advance);
+  function advance() {
+    time += 40;
+    turn = child.requestAnimationFrame(advance);
+  }
+  const shatter = () =>
+    bar.querySelector<HTMLCanvasElement>(":scope > canvas[data-shatter]");
+  async function switchFrames(seed: number, from: "blue" | "green") {
+    const to = from === "blue" ? "green" : "blue";
+    const frames: Array<ReturnType<typeof paintArea>> = [];
+    const finished = () =>
+      told.flatMap((e) =>
+        e.kind === "handoffEnded" && e.seed === seed ? [e.reason] : [],
+      );
+    await until(`Shatter from ${from} to ${to}`, () => {
+      if (warnings.length) throw Error(warnings.join(" "));
+      if (finished().length) return true;
+      const canvas = shatter();
+      if (canvas) frames.push(paintArea(canvas));
+      return false;
+    });
+    if (shatter() || finished().join() !== "complete")
+      throw Error("Shatter did not finish cleanly");
+    const start = need(frames[0], "departing Shatter image")[from];
+    const end = paintArea(surface())[to];
+    // Newly detached pieces glow amber and can completely hide their ink.
+    if (!frames.some((frame) => frame.amber > 0 && frame[from] < start / 2))
+      throw Error(`No visible breakup of ${from} label`);
+    if (!frames.some((frame) => frame[to] > 0 && frame[to] < end / 2))
+      throw Error(`No visible assembly of ${to} label`);
+  }
+
+  const terminalRow = (text: string, bg: string): PanelRow => ({
+    runs: [
+      {
+        ...line(text, "terminal").runs[0]!,
+        body: "terminal",
+        bg,
+      },
+    ],
+  });
   const terminal = {
     kind: "frame" as const,
     revision: 33,
-    rows: [line("Terminal", "terminal")],
+    rows: [terminalRow("Terminal", "#ae1020")],
+  };
+  const updated = {
+    ...terminal,
+    revision: 34,
+    rows: [terminalRow("Updated", "#10d836")],
   };
   await panel.update({
     ...source,
@@ -465,16 +557,10 @@ async function measure(): Promise<string> {
     handoff: {
       direction: "juiced",
       seed: 7,
-      frame: { ...terminal, revision: 34, rows: [line("Updated", "terminal")] },
+      frame: updated,
     },
   });
-  await until(
-    "Motion departure",
-    () =>
-      told.some((e) => e.kind === "handoffEnded" && e.seed === 7) ||
-      warnings.length > 0,
-  );
-  if (warnings.length) throw Error(warnings.join(" "));
+  await switchFrames(7, "blue");
   if (!told.some((e) => e.kind === "presented" && e.revision === 33))
     throw Error("Missing accepted terminal revision");
   bar.dispatchEvent(
@@ -491,6 +577,16 @@ async function measure(): Promise<string> {
     )
   )
     throw Error("Missing terminal chord");
+  await state("covered");
+  rows = [line("Live"), status];
+  changed(SESSION);
+  await panel.update({
+    ...source,
+    kind: "panelHandoff",
+    handoff: { direction: "web", seed: 10, frame: updated },
+  });
+  await state("ready");
+  await switchFrames(10, "green");
   await state("covered");
   choice = "letters";
   rows = [line("Lamp", "lamp")];
@@ -517,7 +613,7 @@ async function measure(): Promise<string> {
   if (warnings.length) throw Error(warnings.join(" "));
   if (rowRun(0).textContent !== "Lamp")
     throw Error("Web control did not return");
-  rows = [line("Preview", "menu"), line("Test", "bar")];
+  rows = [{ ...line("Preview", "menu"), role: "menu" }, status];
   changed(SESSION);
   await until(
     "preview menu",
@@ -534,18 +630,40 @@ async function measure(): Promise<string> {
   if (warnings.length) throw Error(warnings.join(" "));
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
   if (reports().at(-1) !== "menu") throw Error("Preview moved its own menu");
-  const beforeReplay = requests.length;
   preview = { id: "shatter", seed: 9, rate: 1, barRows: [1] };
   changed(SESSION);
   await until(
     "a different preview with the same session seed",
-    () => requests.length >= beforeReplay + 4 || warnings.length > 0,
+    () => !!shatter() || warnings.length > 0,
   );
   if (warnings.length) throw Error(warnings.join(" "));
+  const layer = need(shatter(), "Shatter preview");
+  const beforeBreak = paintArea(layer).blue;
+  await until("preview breaking apart", () => {
+    if (!layer.isConnected)
+      throw Error("Shatter preview disappeared before breakup");
+    return paintArea(layer).blue < beforeBreak / 2;
+  });
+  const menuPixels = layer
+    .getContext("2d")!
+    .getImageData(0, 0, layer.width, layer.height / 2);
+  if (menuPixels.data.some((v, i) => i % 4 === 3 && v))
+    throw Error("Shatter covered the preview menu");
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
   if (reports().at(-1) !== "menu") throw Error("Shatter hid the preview menu");
+  bar.dispatchEvent(new PointerEvent("pointerdown", pointAt(rowRun(0))));
+  await until("preview menu activation", () =>
+    told.some(
+      (event) => event.kind === "panelActivate" && event.target === "menu",
+    ),
+  );
+  if (shatter()) throw Error("Press did not interrupt Shatter");
+  preview = { ...preview, seed: 11 };
+  changed(SESSION);
+  await until("preview before detach", () => !!shatter());
+  child.cancelAnimationFrame(turn);
   panel.dispose();
-  if (bar.querySelector("[data-motion-view]"))
+  if (shatter() || bar.querySelector("[data-motion-view]"))
     throw Error("Motion view leaked");
   return JSON.stringify({
     initial,

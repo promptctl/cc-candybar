@@ -1,12 +1,11 @@
 import { ColorDepth, FlexStrip, RichText, SEPARATOR_STYLES, type StripPart } from "@promptctl/rich-js";
 import { partKey, type Part } from "../../../src/render/part";
 import { pictureOf, inPixels, type Rect } from "../../../src/render/picture";
-import { placementsOf, type Section } from "../../../src/render/sections";
+import { placementsOf } from "../../../src/render/sections";
 import { textOn } from "../../../src/themes/decor";
-import { cut } from "./matter";
-import { referenceSeed, type InkFrame } from "./sequence";
+import { cut } from "../../../src/render/shatter/matter";
+import { referenceSeed } from "./sequence";
 import { paletteForThemeName } from "../../../src/themes/palette-resolvers";
-import { seedByCodePoint, seedIndex } from "../../../src/utils/seed";
 
 export const rowHeight = 30;
 export const budget = 4096;
@@ -137,23 +136,4 @@ export function artwork(healthy: boolean, tokens: number, compact: boolean, cell
     extent: Math.max(...bounds.flatMap((b) => [Math.abs(b.x), b.x + b.w])) * 2,
     height: rowHeight * sections.length,
   };
-}
-
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+<=>?@";
-
-export function letters(section: Section, seed: number) {
-  // [LAW:decomposition] RichJS ties flicker to its transition clock.
-  // Sample by draw number instead, keeping the fitted width of wide glyphs.
-  let length = 0;
-  const glyphs = section.glyphs.filter((g) => g.part?.kind === "body").map((g) => {
-    const keys = Array.from({ length: g.to - g.from }, (_, i) => seedByCodePoint(seed, g.row + ":" + (g.from + i)));
-    return { ...g, keys, order: g.ink ? ++length : 0 };
-  });
-  return { glyphs, at(frame?: InkFrame) {
-    if (!frame) return glyphs.map((g) => g.text);
-    // Order zero is whitespace, including during negative anticipation.
-    const settled = Math.max(0, Math.floor(length * frame.resolved));
-    return glyphs.map(({ order, text, keys }) => order <= settled ? text :
-      keys.map((key) => alphabet[seedIndex(key + frame.draw, alphabet.length)]).join(""));
-  } };
 }

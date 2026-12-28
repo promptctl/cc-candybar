@@ -1,5 +1,5 @@
 import { artwork, rowHeight } from "../../site/ui/shatter/fit";
-import { step } from "../../site/ui/shatter/matter";
+import { step } from "../../src/render/shatter/matter";
 import { playback, status } from "../../site/ui/shatter/playback";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));

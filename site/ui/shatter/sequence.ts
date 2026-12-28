@@ -1,9 +1,9 @@
 import { seedByCodePoint } from "../../../src/utils/seed";
-import { defaultScramble, type ShatterEffect, type AssembleEffect } from "./effects";
+import { defaultScramble, scrambleFrame } from "../../../src/render/shatter/lettering";
 import { advance, cold, entryMotion, firstAlongRail, holds, mount, normalGravity, overlaps, railDistance, remove, seated, step, tickAt,
-  type Blast, type Cloud, type ExitWave, type Site, type Support, type Wave } from "./matter";
+  type AssembleEffect, type Blast, type Cloud, type ExitWave, type ShatterEffect, type Site, type Support, type Wave } from "../../../src/render/shatter/matter";
 
-export { cut, tickAt, type Site } from "./matter";
+export { cut, tickAt, type Site } from "../../../src/render/shatter/matter";
 export const referenceSeed = 813;
 
 export interface Item {
@@ -77,26 +77,14 @@ export function inkFrame(layer: Layer<Item>, s: Mounted, time: number) {
   if (!standalone && (!ink || ink.overlay === false)) return undefined;
   const base = ink ?? defaultScramble;
   const settings = s.clock?.(base) ?? base;
-  const { seconds, rate, hold } = settings;
   const { start, seatedAt } = s.arrival;
   const now = layer.retired?.time ?? time;
   // [LAW:one-source-of-truth] For a standalone entrance this *is* the
   // segment motion. An overlay instead follows the actual physical landing.
   const speed = standalone ? s.pickupSpeed : 1;
-  const elapsed = (now - start) * speed;
-  if (seatedAt !== undefined && now >= (tickAt(seatedAt) + scrambleTicks(settings, speed)) * step) return undefined;
-  if (seatedAt === undefined || (now - seatedAt) * speed <= hold || !seconds)
-    return { draw: Math.floor(rate * elapsed), resolved: 0 };
-  // Integrate the falling change rate from the start of resolution. Seeking
-  // directly to a draw and advancing frame by frame visit the same letters.
-  const p = Math.min(1, ((now - seatedAt) * speed - hold) / seconds);
-  const cubic = 1 - (1 - p) ** 3;
-  return {
-    draw: Math.floor(rate * (elapsed + seconds * .9 * (cubic / 3 - p))),
-    resolved: p + .75 * (cubic - p),
-  };
+  const finished = seatedAt !== undefined && now >= (tickAt(seatedAt) + scrambleTicks(settings, speed)) * step;
+  return scrambleFrame((now - start) * speed, seatedAt === undefined ? undefined : (now - seatedAt) * speed, settings, finished);
 }
-export type InkFrame = NonNullable<ReturnType<typeof inkFrame>>;
 
 export function arrived(layer: Layer<Item>, s: Mounted, time: number) {
   return s.arrival?.seatedAt !== undefined && (s.effect !== "scramble" || !inkFrame(layer, s, time));

@@ -1,9 +1,9 @@
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
-import { bodyOf, partKey, type Part } from "../render/part.js";
+import { bodyOf, partKey } from "../render/part.js";
 import {
   pictureOf,
   inPixels,
-  type PanelRun,
+  panelPart,
   type PanelRow,
 } from "../render/picture.js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
@@ -24,15 +24,6 @@ export function sizeBar(bar: HTMLElement, cell: CellSize): void {
 }
 type TerminalFrame = NonNullable<PanelHandoff["frame"]>;
 
-// [LAW:parse-dont-validate] The panel wire carries run identities as text.
-// Restore the same fitted occurrences that the native WebKit view uses.
-function placement({ body, left, right }: PanelRun): Part | undefined {
-  if (body !== undefined) return { kind: "body", key: body };
-  if (left !== undefined) return { kind: "join", left, right };
-  if (right !== undefined) return { kind: "join", right };
-  return undefined;
-}
-
 // [LAW:one-source-of-truth] Use the terminal's integer cell intervals for
 // type, material and input. A fallback font can advance by a different width.
 export function terminalDrawing(
@@ -42,7 +33,7 @@ export function terminalDrawing(
 ) {
   const rows = frame.rows.map((row) => ({
     ...row,
-    runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
+    runs: row.runs.map((run) => ({ ...run, [partKey]: panelPart(run) })),
   }));
   // [LAW:one-source-of-truth] The terminal's cell is a row's height, whatever
   // the viewport holds of the rows.

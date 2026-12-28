@@ -6,7 +6,6 @@ import {
   instant,
   motion,
   three,
-  chain,
   shatter,
   assemble,
   scramble,
@@ -24,6 +23,8 @@ import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import type { PanelRow } from "../render/picture.js";
 import { motionOf } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
+import { playShatter } from "./shatter.js";
+import type { PanelArtwork } from "./shatter-art.js";
 import { styleOf } from "./rows.js";
 
 let shared: Promise<Device> | undefined;
@@ -188,6 +189,12 @@ export function controls(
       }, 180 / rate);
     } else if (!light.timer) light.power.set(power);
   }
+  let artwork: PanelArtwork = { rows: [] };
+  let transitionView: ReturnType<typeof playShatter> | undefined;
+  function cancelShatter() {
+    transitionView?.dispose();
+    transitionView = undefined;
+  }
   let waiting = false;
   let recoilPending = false;
   function publish() {
@@ -195,6 +202,7 @@ export function controls(
     if (state.state === "failed" || state.state === "stale")
       failed(state.error);
     if (state.state === "current") {
+      if (waiting) transitionView?.present(artwork);
       waiting = false;
       accepted();
     }
@@ -226,12 +234,11 @@ export function controls(
   }
   function transition(id: string) {
     if (id === "backspaceOut") return assemble();
-    if (id !== "shatter" && id !== "scrambleIn") return;
+    if (id !== "scrambleIn") return;
     // A grain spans a row. Padding and joiners get proportionally
     // fewer fragments than the labels they surround.
     const rowHeight = parseFloat(win.getComputedStyle(bar).lineHeight);
-    const exit = shatter({ grainSize: rowHeight / pixelsPerMetre });
-    return id === "shatter" ? chain(exit, "firstOpening", assemble()) : exit;
+    return shatter({ grainSize: rowHeight / pixelsPerMetre });
   }
   return {
     show(
@@ -243,9 +250,28 @@ export function controls(
       const keep = new Set<string>();
       blinking.clear();
       const start = effect !== currentEffect;
+      if (start || !rows.length) cancelShatter();
       if (start) {
         playback(effect?.rate ?? 1);
         currentEffect = effect;
+        if (
+          effect?.id === "shatter" &&
+          rows.length &&
+          artwork.rows.length &&
+          !reduced.matches
+        ) {
+          transitionView = playShatter(
+            bar,
+            artwork,
+            effect,
+            now,
+            () => {
+              transitionView = undefined;
+              publish();
+            },
+            failed,
+          );
+        }
         if (end) {
           end();
           selection++;
@@ -258,6 +284,7 @@ export function controls(
               ? scramble({ seed: effect.seed, seconds: 0.55 })
               : undefined;
       }
+      artwork = { rows, terminalWidth };
       ink = undefined;
       const excluded: string[] = [];
       const moving = new Set<string>();
@@ -447,9 +474,12 @@ export function controls(
     },
     idle: () => {
       const p = world.presentation.get();
+      if (currentEffect?.id === "shatter")
+        return !transitionView && p.state === "current";
       return !recoilPending && p.state === "current" && p.activity === "idle";
     },
     dispose() {
+      cancelShatter();
       stop();
       win.clearTimeout(blinkTimer);
       end?.();

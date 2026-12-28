@@ -1,7 +1,8 @@
 import { playback, status } from "../../site/ui/shatter/playback";
 import { evaluate, parseCurve } from "../../site/ui/shatter/easing";
-import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
-import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
+import { artwork, labels, rowHeight } from "../../site/ui/shatter/fit";
+import { letters, scrambleFrame } from "../../src/render/shatter/lettering";
+import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../src/render/shatter/matter";
 import { assemble, cut, inkFrame, readable, scramble, shatter, stage, waitForEffects, waitForLastBreak } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));
@@ -213,6 +214,17 @@ test("the scramble keeps wide glyphs across both cells and leaves spaces clear",
   expect(label.at({ ...frame, resolved: -.2 })).toEqual(label.at(frame));
   expect(label.at(frame).join("")).toMatch(/^ \S{2} \S{6} $/);
   expect(label.at().join("")).toBe(" 🍫 Juiced ");
+});
+
+test("a label without a fitted identity scrambles in flight and resolves only after landing", () => {
+  const section = labels(true, 1317, false, 11)[0]!;
+  const glyphs = section.glyphs.map((g) => g.part?.kind === "body" ? { ...g, part: undefined } : g);
+  const label = letters({ ...section, key: null, glyphs }, 813);
+  const moving = label.at(scrambleFrame(1, undefined));
+  expect(moving.join("")).toMatch(/^ \S{2} \S{6} $/);
+  expect(moving).not.toEqual(label.at(scrambleFrame(1.2, undefined)));
+  expect(label.at(scrambleFrame(1.7, .5)).join("")).toMatch(/^ 🍫 Jui/);
+  expect(label.at(scrambleFrame(2.1, .9)).join("")).toBe(" 🍫 Juiced ");
 });
 
 test("the scramble overlay changes a label on partly seated material", () => {

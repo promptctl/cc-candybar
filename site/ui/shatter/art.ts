@@ -1,4 +1,5 @@
-import { artwork, labels, letters, rowHeight } from "./fit";
+import { artwork, labels, rowHeight } from "./fit";
+import { letters } from "../../../src/render/shatter/lettering";
 import { inkFrame, type Layer } from "./sequence";
 
 const font = "18px " + getComputedStyle(document.documentElement).getPropertyValue("--mono").trim();

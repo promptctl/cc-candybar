@@ -1,5 +1,5 @@
 import { draws, seedByCodePoint, seedIndex } from "../../../src/utils/seed";
-import type { Site } from "./matter";
+import type { Site } from "../../../src/render/shatter/matter";
 
 const patterns = {
   rows: { label: "Row by row", hint: "Go left to right on each row, starting at the top." },

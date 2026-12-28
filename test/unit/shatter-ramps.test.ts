@@ -1,6 +1,6 @@
 import { artwork, labels, rowHeight } from "../../site/ui/shatter/fit";
 import { playback } from "../../site/ui/shatter/playback";
-import { step } from "../../site/ui/shatter/matter";
+import { step } from "../../src/render/shatter/matter";
 import { rampAt } from "../../site/ui/shatter/ramps";
 import { inkFrame, readable, scramble } from "../../site/ui/shatter/sequence";
 

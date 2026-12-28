@@ -4,6 +4,7 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "paths": {
+      "@promptctl/candymotion": ["./packages/motion-v2/src/index.ts"],
       "@promptctl/motion": ["./packages/motion/src/index.ts"],
       "@promptctl/motion/mobx": ["./packages/motion/src/mobx.ts"]
     },

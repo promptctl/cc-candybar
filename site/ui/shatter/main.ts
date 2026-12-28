@@ -2,7 +2,7 @@ import { scene } from "./scene";
 import { presets } from "./presets";
 import { grid, surface } from "./art";
 import { budget, count } from "./fit";
-import { normalGravity } from "./matter";
+import { normalGravity } from "../../../src/render/shatter/matter";
 import { arrived, defaultScramble, referenceSeed } from "./sequence";
 import { easingControls } from "./controls";
 import { endpointError, pieceCount, quantity } from "./ranges";

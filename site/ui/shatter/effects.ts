@@ -1,38 +1,31 @@
 import { seedByCodePoint, seedIndex } from "../../../src/utils/seed";
-
-export const defaultScramble = { seconds: .9, rate: 60, hold: 0 };
-export type Lettering = typeof defaultScramble;
+import { exitDurations, entryDurations, type ShatterEffect, type AssembleEffect } from "../../../src/render/shatter/matter";
+export type { ShatterEffect, AssembleEffect };
+export type { Lettering } from "../../../src/render/shatter/lettering";
 
 export const exitEffects = {
   shatter: { label: "Shatter", hint: "Break each segment into hot fragments that scatter and cool." },
-  burn: { label: "Burn away", hint: "Fire spreads from a burning neighbor across the shared edge. Isolated fires start at seeded points.",
-    clear: .46, seconds: 1.18 },
-  teleport: { label: "Teleport", hint: "Flash white, collapse to a narrow beam, then shoot upward.",
-    clear: .41, seconds: .52 },
-  smoke: { label: "Dissipate", hint: "Let the segment drift apart in a rising cloud of cool smoke.",
-    clear: .44, seconds: .68 },
-  scan: { label: "Scan out", hint: "Erase the segment in pixels behind a moving band of light.",
-    clear: .58, seconds: .58 },
+  burn: { label: "Burn away", hint: "Fire spreads from a burning neighbor across the shared edge. Isolated fires start at seeded points.", ...exitDurations.burn },
+  teleport: { label: "Teleport", hint: "Flash white, collapse to a narrow beam, then shoot upward.", ...exitDurations.teleport },
+  smoke: { label: "Dissipate", hint: "Let the segment drift apart in a rising cloud of cool smoke.", ...exitDurations.smoke },
+  scan: { label: "Scan out", hint: "Erase the segment in pixels behind a moving band of light.", ...exitDurations.scan },
   scramble: { label: "Scramble", hint: "Break the lettering into shifting characters, then dissolve the segment." },
-} as const;
+} as const satisfies Record<ShatterEffect, { label: string; hint: string }>;
 
 export const entryEffects = {
   assemble: { label: "Gather pieces", hint: "Draw the scattered pieces into place to form each segment." },
-  smoke: { label: "Condense", hint: "Draw wisps of smoke inward until the lettering takes shape.", seconds: .68 },
-  teleport: { label: "Beam in", hint: "Drop a beam of light from above and unfold it into a segment.", seconds: .5 },
-  scan: { label: "Scan in", hint: "Sweep a bright edge across each segment, revealing the text in pixels.", seconds: .58 },
+  smoke: { label: "Condense", hint: "Draw wisps of smoke inward until the lettering takes shape.", ...entryDurations.smoke },
+  teleport: { label: "Beam in", hint: "Drop a beam of light from above and unfold it into a segment.", ...entryDurations.teleport },
+  scan: { label: "Scan in", hint: "Sweep a bright edge across each segment, revealing the text in pixels.", ...entryDurations.scan },
   scramble: { label: "Scramble", hint: "The segment appears with shifting letters that settle into place." },
-  burn: { label: "Burn in", hint: "A line of flame reveals the new segment, leaving the letters behind as the embers rise.", seconds: .72 },
-} as const satisfies Record<Exclude<keyof typeof exitEffects, "shatter"> | "assemble",
-  { label: string; hint: string; seconds?: number }>;
+  burn: { label: "Burn in", hint: "A line of flame reveals the new segment, leaving the letters behind as the embers rise.", ...entryDurations.burn },
+} as const satisfies Record<AssembleEffect, { label: string; hint: string }>;
 
 const automatic = {
   auto: { label: "Auto per pass" },
   random: { label: "Mix segments" },
 } as const;
 
-export type ShatterEffect = keyof typeof exitEffects;
-export type AssembleEffect = keyof typeof entryEffects;
 export type Effect = ShatterEffect | AssembleEffect;
 export type Choice<E extends Effect> = E | keyof typeof automatic;
 type Pool<E extends Effect> = readonly [E, ...E[]];

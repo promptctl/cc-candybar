@@ -58,6 +58,7 @@ export default {
   roots: ["<rootDir>/test"],
   testMatch: [],
   moduleNameMapper: {
+    "^@promptctl/candymotion$": "<rootDir>/packages/motion-v2/src/index.ts",
     "^@promptctl/rich-js$": "<rootDir>/node_modules/@promptctl/rich-js/dist/index.js",
     "^@promptctl/rich-js/themes/data$": "<rootDir>/node_modules/@promptctl/rich-js/dist/themes/data/index.js",
     "^@promptctl/rich-js/template-bindings$": "<rootDir>/node_modules/@promptctl/rich-js/dist/template-bindings/index.js",
