@@ -7,9 +7,11 @@ export interface Span {
   readonly end: number;
 }
 
-export interface Segment<Whole, Value> extends Span {
-  readonly read: Operation<Whole, Value>;
+export interface Patch<Whole, Value> extends Span {
   readonly replace: (whole: Whole, next: Value) => Whole;
+}
+export interface Segment<Whole, Value> extends Patch<Whole, Value> {
+  readonly read: Operation<Whole, Value>;
 }
 
 // An absent restriction covers the entire quantity.
@@ -17,7 +19,7 @@ export function overlaps(a: Span | undefined, b: Span | undefined) {
   return !a || !b || (a.start < b.end && b.start < a.end);
 }
 
-export function span({ start, end }: Span): Span {
+export function span(start: number, end: number): Span {
   if (
     !Number.isSafeInteger(start) ||
     !Number.isSafeInteger(end) ||

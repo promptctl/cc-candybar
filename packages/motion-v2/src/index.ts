@@ -13,7 +13,7 @@ export type * from "./loads.js";
 export * from "./membership.js";
 export type { Reading, Reference, Lifetime, Location } from "./access.js";
 export type { Requirement, Declarations, Endpoints } from "./requirements.js";
-export type { Segment, Span } from "./coverage.js";
+export type { Segment, Span, Patch } from "./coverage.js";
 export type { Projection } from "./operation.js";
 export type { Local, Query } from "./access.js";
 export type { Edit, Bindings } from "./edit.js";

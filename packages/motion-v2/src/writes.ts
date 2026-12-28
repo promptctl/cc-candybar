@@ -1,4 +1,4 @@
-import { overlaps, span, type Span, type Segment } from "./coverage.js";
+import { overlaps, span, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
 import type { Reading, Reference, Stored, registry } from "./access.js";
 
@@ -6,7 +6,7 @@ export interface Writes<W extends symbol> {
   set<T>(target: Reference<W, T>, next: NoInfer<T>): undefined;
   patch<T, V>(
     target: Reference<W, T>,
-    selection: Segment<NoInfer<T>, V>,
+    selection: Patch<NoInfer<T>, V>,
     next: NoInfer<V>,
   ): undefined;
 }
@@ -18,6 +18,7 @@ interface Change extends Span {
 }
 interface Assignment {
   readonly parts?: Change[];
+  version?: number;
   prepare(): Prepared | undefined;
 }
 
@@ -26,6 +27,7 @@ interface Assignment {
 export function writes<W extends symbol>(
   members: ReturnType<typeof registry<W>>,
   checkOpen: () => void,
+  resources: ReturnType<typeof provision>,
 ) {
   const assignments = new Map<Reading<W, unknown>, Assignment>();
   let duplicate: Reading<W, unknown> | undefined;
@@ -39,10 +41,13 @@ export function writes<W extends symbol>(
           prepare: () => members.value(target)?.prepare(next),
         });
     },
-    patch<T, V>(target: Reference<W, T>, selection: Segment<T, V>, next: V) {
+    patch<T, V>(target: Reference<W, T>, selection: Patch<T, V>, next: V) {
       checkOpen();
-      const coverage = span(selection);
-      const replace = selection.replace;
+      const coverage = span(
+        resources.get(selection, "start"),
+        resources.get(selection, "end"),
+      );
+      const replace = resources.get(selection, "replace");
       const current = assignments.get(target);
       if (
         current &&
@@ -57,7 +62,8 @@ export function writes<W extends symbol>(
       const parts = current?.parts ?? [];
       parts.push({
         ...coverage,
-        apply: (previous) => replace(previous as T, next),
+        apply: (previous) =>
+          Reflect.apply(replace, selection, [previous as T, next]),
       });
       if (!current)
         assignments.set(target, {
@@ -65,9 +71,16 @@ export function writes<W extends symbol>(
           prepare() {
             const location = members.value(target);
             if (!location) return undefined;
+            const version = members.version(target);
+            this.version = version;
             let combined = location.read();
-            for (const part of parts) combined = part.apply(combined) as T;
-            return members.value(target)?.prepare(combined);
+            for (const part of parts) {
+              if (version !== members.version(target)) return undefined;
+              combined = part.apply(combined) as T;
+            }
+            return version === members.version(target)
+              ? location.prepare(combined)
+              : undefined;
           },
         });
     },
@@ -77,19 +90,29 @@ export function writes<W extends symbol>(
     check(retiring: ReadonlySet<object>) {
       if (duplicate)
         return { cause: "conflicting writes", target: duplicate } as const;
-      for (const target of assignments.keys()) {
+      for (const [target, assignment] of assignments) {
         if (retiring.has(target))
           return { cause: "conflicting writes", target } as const;
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
+        if (
+          assignment.version !== undefined &&
+          assignment.version !== members.version(target)
+        )
+          return { cause: "conflicting writes", target } as const;
       }
       return undefined;
     },
-    prepare(resources: ReturnType<typeof provision>) {
+    prepare() {
       const prepared = new Map<Reading<W, unknown>, Prepared>();
-      for (const [target, { prepare }] of assignments) {
-        const value = resources.write(target, prepare);
-        if (!value) return { cause: "inactive reference", target } as const;
+      for (const [target, assignment] of assignments) {
+        const value = resources.write(target, () => assignment.prepare());
+        if (!value) {
+          resources.checkActive();
+          return members.value(target)
+            ? ({ cause: "conflicting writes", target } as const)
+            : ({ cause: "inactive reference", target } as const);
+        }
         prepared.set(target, value);
       }
       return { prepared } as const;

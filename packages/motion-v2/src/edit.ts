@@ -54,7 +54,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;
-  const changes = writes(members, checkOpen);
+  const changes = writes(members, checkOpen, resources);
   let added: ReturnType<typeof additions<W>> | undefined;
   function adding() {
     checkOpen();
@@ -129,7 +129,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   const invalid = checkMembership();
   if (invalid) return invalid;
   added?.prepare();
-  const selection = changes.prepare(resources);
+  const selection = changes.prepare();
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
@@ -147,7 +147,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       return added?.check(required, reading);
     },
     publish() {
-      for (const value of prepared.values()) value.publish();
+      for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
       for (const target of retiring) members.retire(target);
       return (returned && outputs) as unknown as Bindings<R>;

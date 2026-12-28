@@ -137,3 +137,84 @@ function invalid() {
   world.edit((d) => d.patch(bulk, ab, 123));
 }
 void invalid;
+
+for (const during of [
+  "capture",
+  "replace",
+  "later",
+  "unrelated",
+  "retirement",
+]) {
+  const stage = createWorld(Symbol());
+  const pending: Array<() => void> = [];
+  const pair = result(
+    stage.install({ id: Symbol(), initial: [1, 2] }, (values) => {
+      if (during === "capture" || during === "retirement") pending.shift()?.();
+      return values.slice();
+    }),
+  );
+  const point = result(stage.install({ id: Symbol(), initial: 8 }));
+  const other = result(
+    stage.install({ id: Symbol(), initial: [0] }, (v) => {
+      if (during === "later" || during === "unrelated") pending.shift()?.();
+      return v.slice();
+    }),
+  );
+  function item(start: number) {
+    return {
+      start,
+      end: start + 1,
+      replace(values: number[], next: number) {
+        if (during === "replace") pending.shift()?.();
+        values[this.start] = next;
+        return values;
+      },
+    };
+  }
+  pending.push(() => {
+    if (during === "retirement") result(stage.withdraw(pair));
+    else if (during === "unrelated") result(stage.set(point, 9));
+    else result(stage.edit((e) => e.patch(pair, item(1), 99)));
+  });
+  const changed = stage.edit((e) => {
+    e.patch(pair, item(0), 7);
+    e.set(other, [1]);
+  });
+  if (during === "retirement") {
+    if (changed.accepted || changed.cause !== "inactive reference")
+      throw Error("retired during selection");
+  } else if (during === "unrelated") {
+    if (
+      !changed.accepted ||
+      result(stage.read(pair)).join() !== "7,2" ||
+      result(stage.read(point)) !== 9
+    )
+      throw Error("unrelated write");
+  } else if (
+    changed.accepted ||
+    changed.cause !== "conflicting writes" ||
+    result(stage.read(pair)).join() !== "1,99" ||
+    result(stage.read(other))[0] !== 0
+  )
+    throw Error("lost independent write");
+}
+const cancelled = world.edit((e) => {
+  e.patch(
+    bulk,
+    {
+      get start() {
+        result(world.dispose());
+        return 0;
+      },
+      get end(): number {
+        throw Error("read after disposal");
+      },
+      get replace(): never {
+        throw Error("selected after disposal");
+      },
+    },
+    3,
+  );
+});
+if (cancelled.accepted || cancelled.cause !== "disposed world")
+  throw Error("continued patch");

@@ -66,6 +66,7 @@ type Member<W extends symbol> = Retire &
   (
     | {
         readonly kind: "value";
+        version: number;
         readonly storage: Source<unknown>;
       }
     | { readonly kind: "link" }
@@ -92,7 +93,7 @@ export function registry<W extends symbol>() {
         storage: Storage<T>,
         retire: () => undefined = () => undefined,
       ): Reference<W, T> {
-        members.set(ref, { kind: "value", storage, retire });
+        members.set(ref, { kind: "value", storage, retire, version: 0 });
         return ref;
       },
     };
@@ -102,6 +103,16 @@ export function registry<W extends symbol>() {
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
+    version(ref: Reading<W, unknown>) {
+      const entry = members.get(ref);
+      return entry?.kind === "value" ? entry.version : undefined;
+    },
+    publish(ref: Reading<W, unknown>, change: { publish: () => undefined }) {
+      const entry = members.get(ref);
+      if (entry?.kind !== "value") throw Error("lost write destination");
+      change.publish();
+      entry.version++;
+    },
     sample(ref: Reading<W, unknown>) {
       const reading = value(ref);
       if (!reading) throw Error("lost required reading");
