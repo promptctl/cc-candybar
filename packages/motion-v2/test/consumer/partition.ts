@@ -1,5 +1,5 @@
 import type { SurfacePoint } from "@promptctl/candymotion";
-import { lettering } from "./lettering.js";
+import { clip } from "./lettering.js";
 import { cut } from "./support.js";
 import {
   left,
@@ -33,13 +33,13 @@ for (const order of [
   [left, right],
   [right, left],
 ]) {
-  const mapping = partition(order);
-  const paint = lettering(mapping, capture, "red");
+  const { sourceAt, survivors } = partition(order);
+  const paint = { ...capture, ink: clip(sourceAt, capture.ink, "red") };
   if (paint.accent !== accent || paint.text !== "A\u0301")
     throw Error("cluster");
   const displayed = (part: typeof left, dx: number, x: number, y: number) => {
     const point = part.at(x - dx, y);
-    return point && paint.sample(point);
+    return point && paint.ink(point);
   };
   if (
     displayed(left, 0, 0.5, 2) !== "ink at 0.5,2" ||
@@ -52,17 +52,20 @@ for (const order of [
   const seam = right.at(2, 0.5);
   if (!seam) throw Error("missing seam");
   const edge = { ...seam, face: right.edge };
-  const blue = lettering(mapping, capture, "blue");
+  const density = clip(sourceAt, (p: Original) => p.local.x * 2, 0);
+  if (density(seam) !== 4 || density(edge) !== 0)
+    throw Error("material density");
+  const blue = clip(sourceAt, capture.ink, "blue");
   if (
-    paint.sample(edge) !== "red" ||
-    blue.sample(edge) !== "blue" ||
-    blue.sample(seam) !== "ink at 2,0.5" ||
-    paint.sample(seam) !== blue.sample(seam)
+    paint.ink(edge) !== "red" ||
+    blue(edge) !== "blue" ||
+    blue(seam) !== "ink at 2,0.5" ||
+    paint.ink(seam) !== blue(seam)
   )
     throw Error("edge appearance");
   live = { text: "B", accent: { outline: [] }, ink: () => "reshaped" };
   if (
-    lettering(mapping, live, "red").sample(seam) !== "reshaped" ||
+    clip(sourceAt, live.ink, "red")(seam) !== "reshaped" ||
     displayed(right, 10, 13.5, 2) !== "ink at 3.5,2"
   )
     throw Error("captured ink");
@@ -73,7 +76,7 @@ for (const order of [
     [3.5, right],
     [0.5, left],
   ] as const) {
-    const moved = cut(sheetAt(x, 2), pieces, mapping);
+    const moved = cut(sheetAt(x, 2), pieces, survivors);
     if (
       moved.shape !== pieces ||
       moved.anchor?.face.id !== part.face.id ||
@@ -84,20 +87,20 @@ for (const order of [
   }
   const onCut = sheetAt(2, 0.5);
   if (
-    cut(onCut, pieces, mapping) !== onCut ||
-    cut(onCut, pieces, mapping, Symbol()) !== onCut
+    cut(onCut, pieces, survivors) !== onCut ||
+    cut(onCut, pieces, survivors, Symbol()) !== onCut
   )
     throw Error("unresolved choice");
-  const selected = cut(onCut, pieces, mapping, right.face.id);
+  const selected = cut(onCut, pieces, survivors, right.face.id);
   if (selected.shape !== pieces || selected.anchor?.face.id !== right.face.id)
     throw Error("right support");
   const missing = sheetAt(2, 2);
   if (
-    mapping.survivors(missing.anchor).kind !== "missing" ||
-    cut(missing, pieces, mapping) !== missing
+    survivors(missing.anchor).kind !== "missing" ||
+    cut(missing, pieces, survivors) !== missing
   )
     throw Error("no match");
-  const released = cut(missing, pieces, mapping, "release");
+  const released = cut(missing, pieces, survivors, "release");
   if (released.shape !== pieces || released.anchor !== undefined)
     throw Error("release");
 }
@@ -114,12 +117,17 @@ function controls(map: Split, at: Fragment, old: Original) {
     face: old.face,
     local: at.local,
   };
-  // @ts-expect-error A second backward query must take the first one's source representation.
-  map.sourceAt(old);
+  const from = map.sourceAt(at);
+  if (from !== "new surface") {
+    // @ts-expect-error A second query must accept the intermediate representation.
+    map.sourceAt(from);
+  }
+  // @ts-expect-error The new support has to belong to the mapped result.
+  cut({ shape: sheet, anchor: old }, sheet, map.survivors);
   // @ts-expect-error An anchor cannot be inferred from the old body alone.
-  cut({ shape: sheet }, pieces, map);
+  cut({ shape: sheet }, pieces, map.survivors);
   // @ts-expect-error The backward mapping cannot resolve an attachment.
-  cut({ shape: sheet, anchor: old }, pieces, { sourceAt: map.sourceAt });
+  cut({ shape: sheet, anchor: old }, pieces, map.sourceAt);
   // @ts-expect-error The forward mapping cannot recover ink.
-  lettering({ survivors: map.survivors }, capture, "red");
+  clip(map.survivors, capture.ink, "red");
 }

@@ -4,8 +4,8 @@ import type { Partition, SurfacePoint } from "@promptctl/candymotion";
 // An unresolved attachment leaves the previous sheet in use.
 export function cut<S extends symbol, R extends symbol>(
   current: { shape: S; anchor: SurfacePoint<S> },
-  result: R,
-  { survivors }: Pick<Partition<S, R>, "survivors">,
+  result: NoInfer<R>,
+  survivors: Partition<S, R>["survivors"],
   choice?: symbol | "release",
 ) {
   const match = survivors(current.anchor);

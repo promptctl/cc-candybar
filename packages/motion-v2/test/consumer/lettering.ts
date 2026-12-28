@@ -4,23 +4,15 @@ import type {
   SurfacePoint,
 } from "@promptctl/candymotion";
 
-// [LAW:locality-or-seam] A captured sampler only needs the backward query.
-// The host has already shaped the cluster into separate outlines.
-export function lettering<S extends symbol, R extends symbol>(
-  { sourceAt }: Pick<Partition<S, R>, "sourceAt">,
-  cluster: {
-    text: string;
-    accent: object;
-    ink: Operation<SurfacePoint<S>, string>;
-  },
-  edge: string,
-) {
-  return {
-    text: cluster.text,
-    accent: cluster.accent,
-    sample(at: SurfacePoint<R>) {
-      const from = sourceAt(at);
-      return from === "new surface" ? edge : cluster.ink(from);
-    },
+// [LAW:locality-or-seam] Only the sampling operation changes when the host
+// clips a cluster. Its shaping, accent outlines and ink format stay private.
+export function clip<S extends symbol, R extends symbol, Ink>(
+  sourceAt: Partition<S, R>["sourceAt"],
+  sample: Operation<SurfacePoint<S>, Ink>,
+  edge: Ink,
+): Operation<SurfacePoint<R>, Ink> {
+  return (at) => {
+    const from = sourceAt(at);
+    return from === "new surface" ? edge : sample(from);
   };
 }
