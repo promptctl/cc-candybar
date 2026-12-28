@@ -4,15 +4,29 @@
     {
       "version": "pr-1342",
       "ref": "refs/pull/1342/merge",
-      "sha": "f3c052afd888e4500c797929b0df17bc52ab60b3",
-      "timestamp": "2026-12-28T10:16:26.195Z",
+      "sha": "cb5d16143ba905a91c86cc2f8e82535ec3eab237",
+      "timestamp": "2026-12-28T10:19:37.877Z",
       "commits": [
         {
-          "sha": "f3c052afd888e4500c797929b0df17bc52ab60b3",
+          "sha": "cb5d16143ba905a91c86cc2f8e82535ec3eab237",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:11:55-07:00",
-          "message": "Merge 2e4b686fc27096c703222a2745b4b9b56afdf103 into df6f900a92875af7a0dc4873ce4c15f3e69e8df0\n"
+          "timestamp": "2026-12-28T10:16:19Z",
+          "message": "Merge 44ccc61546f86b8f1824263e068265d13291b0be into df6f900a92875af7a0dc4873ce4c15f3e69e8df0\n"
+        },
+        {
+          "sha": "44ccc61546f86b8f1824263e068265d13291b0be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:16:08-07:00",
+          "message": "fix(motion): keep each shipped consumer covered by its own check\n"
+        },
+        {
+          "sha": "c0602a2d21dee31210c5ba527d09d8a07ba0172a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:12:24-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/material-correspondence\n"
         },
         {
           "sha": "2e4b686fc27096c703222a2745b4b9b56afdf103",
