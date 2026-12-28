@@ -73,3 +73,13 @@ function rejected() {
   // @ts-expect-error A rejected result has no usable reference.
   stage.read(stage.install(sheet).result);
 }
+
+function retain(this: void, dimensions: { width: number }) {
+  if (this !== undefined) throw Error("capture received private storage");
+  return { ...dimensions };
+}
+const saved = result(
+  stage.install({ id: sheet.id, initial: { width: 2 } }, retain),
+);
+result(stage.set(saved, { width: 6 }));
+if (result(stage.read(saved)).width !== 6) throw Error("capture");

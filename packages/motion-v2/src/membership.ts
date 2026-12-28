@@ -23,10 +23,18 @@ export type Outcome<T> =
 type Scalar = string | number | bigint | boolean | symbol | null | undefined;
 type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 
-interface Stored<T> {
-  value: T;
-  readonly capture: Operation<T, T>;
+// [LAW:locality-or-seam] The value owner controls copying. Its operation
+// receives just the input, with no access to another admission's storage.
+function hold<T>(initial: T, capture: Operation<T, T> = (value) => value) {
+  let value = capture(initial);
+  return {
+    read: () => capture(value),
+    write(next: T) {
+      value = capture(next);
+    },
+  };
 }
+type Stored<T> = ReturnType<typeof hold<T>>;
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
@@ -56,11 +64,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       description: Subject<symbol, { initial: T }>,
       ...policy: Capture<T>
     ) {
-      const capture = policy[0] ?? ((v: T) => v);
-      const stored: Stored<T> = {
-        value: capture(description.initial),
-        capture,
-      };
+      const stored = hold(description.initial, policy[0]);
       const ref = Object.freeze(new Reference<W, T>());
       members.set(ref, stored);
       revision++;
@@ -68,12 +72,12 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     read<T>(target: Reference<W, T>) {
-      return resolve(target, (stored) => stored.capture(stored.value));
+      return resolve(target, (stored) => stored.read());
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
       return resolve(target, (stored) => {
-        stored.value = stored.capture(next);
+        stored.write(next);
         revision++;
       });
     },
