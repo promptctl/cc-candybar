@@ -109,3 +109,20 @@ if (duplicate.accepted || duplicate.cause !== "slot occupied")
   throw Error("copied claim lost exclusivity");
 result(stageSlots.withdraw(owner));
 result(stageSlots.connect([copied], { seat: held }));
+
+const opening = result(stageSlots.slot({ id, initial: -1 }));
+const eligible = { ...claim("place"), accepts: (width: number) => width > 0 };
+const refused = stageSlots.connect([eligible], { place: opening });
+if (refused.accepted || refused.cause !== "incompatible endpoint")
+  throw Error("lost eligibility rule");
+result(stageSlots.set(opening, 5));
+const used = result(stageSlots.connect([eligible], { place: opening }));
+if (stageSlots.set(opening, 0).accepted)
+  throw Error("invalidated a surviving reservation");
+result(stageSlots.withdraw(used));
+result(stageSlots.set(opening, 0));
+function wrongUnit() {
+  const words = result(stageSlots.slot({ id, initial: "wide" }));
+  // @ts-expect-error The reservation requires a numeric measurement.
+  stageSlots.connect([eligible], { place: words });
+}

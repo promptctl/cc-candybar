@@ -1,4 +1,4 @@
-import { createWorld } from "@promptctl/candymotion";
+import { claim, createWorld } from "@promptctl/candymotion";
 import assert from "node:assert/strict";
 
 let measurement;
@@ -124,3 +124,21 @@ function exercise(size) {
 }
 const base = exercise(0);
 for (const size of [32, 64]) assert.deepEqual(exercise(size), base);
+
+function reassign(readers) {
+  const world = createWorld(Symbol());
+  const seat = ok(world.slot({ id: Symbol(), initial: 1 }));
+  for (let i = 0; i < readers; i++) ok(world.connect(["seat"], { seat }));
+  const rule = claim("seat");
+  const old = ok(world.connect([rule], { seat }));
+  return measure(() =>
+    ok(
+      world.edit((d) => {
+        d.withdraw(old);
+        d.connect([rule], { seat });
+      }),
+    ),
+  );
+}
+const single = reassign(0);
+for (const size of [32, 64]) assert.deepEqual(reassign(size), single);

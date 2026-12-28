@@ -15,7 +15,8 @@ export interface Requirement<K extends PropertyKey, T> {
 }
 
 // A consuming role is explicit. Other uses of the same location just read it.
-export interface Reservation<K extends PropertyKey> {
+export interface Reservation<K extends PropertyKey, T = unknown> {
+  readonly accepts?: Operation<T, boolean>;
   readonly role: K;
   readonly consumes: 1;
 }
@@ -26,7 +27,7 @@ export function claim<const K extends PropertyKey>(role: K): Reservation<K> {
 type Declaration =
   | PropertyKey
   | Requirement<PropertyKey, never>
-  | Reservation<PropertyKey>;
+  | Reservation<PropertyKey, never>;
 export type Declarations = readonly [Declaration, ...Declaration[]];
 // Check each requirement before combining its keys with any wider keys.
 // A provider must be usable by every rule that could be selected.
@@ -35,8 +36,8 @@ type Supply<K extends PropertyKey, Ref, Draft> = (
   provider: Readonly<Record<K, Endpoint<Ref, Draft> | undefined>>,
 ) => void;
 type Supplies<W extends symbol, D, Draft> =
-  D extends Reservation<infer K>
-    ? Supply<K, Claimable<W>, Draft>
+  D extends Reservation<infer K, infer T>
+    ? Supply<K, Claimable<W> & Reading<W, T>, Draft>
     : D extends Requirement<infer K, infer T>
       ? Supply<K, Reading<W, T>, Draft>
       : D extends PropertyKey
@@ -95,7 +96,7 @@ export function select<W extends symbol, D extends Declarations>(
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
     const exclusive = hasRule && item.consumes === 1;
-    const rule = hasRule && !exclusive ? item.accepts : undefined;
+    const rule = hasRule ? item.accepts : undefined;
     declared.push({
       role,
       exclusive,
@@ -136,12 +137,18 @@ function incompatible<W extends symbol>(
 }
 
 export function requirements<W extends symbol>() {
-  const incoming = new Map<object, Set<Use<W>>>();
+  // One entry per actual use. A slot's sole consuming entry is addressable
+  // directly even if many independent readers share its location.
+  const occupant = Symbol("occupant");
+  type Index = Map<Use<W> | typeof occupant, Use<W>>;
+  const incoming = new Map<object, Index>();
+  const key = (use: Use<W>) => (use.exclusive ? occupant : use);
   // [LAW:one-source-of-truth] Subtract the exact departing owners without
   // changing what the currently accepted world retains.
   function* surviving(target: object, retiring: ReadonlySet<Lifetime<W>>) {
     const uses = incoming.get(target);
-    if (uses) for (const use of uses) if (!retiring.has(use.owner)) yield use;
+    if (uses)
+      for (const use of uses.values()) if (!retiring.has(use.owner)) yield use;
   }
   return {
     checkConnection(
@@ -188,11 +195,12 @@ export function requirements<W extends symbol>() {
           if (!exclusive) continue;
           if (!(reading instanceof Slot))
             return { cause: "not a slot", target: reading, role } as const;
-          if (claimed.has(reading))
+          const previous = incoming.get(reading)?.get(occupant);
+          if (
+            claimed.has(reading) ||
+            (previous && !retiring.has(previous.owner))
+          )
             return { cause: "slot occupied", target: reading, role } as const;
-          for (const previous of surviving(reading, retiring))
-            if (previous.exclusive)
-              return { cause: "slot occupied", target: reading, role } as const;
           claimed.add(reading);
         }
       return undefined;
@@ -210,15 +218,19 @@ export function requirements<W extends symbol>() {
     },
     retain(uses: ReadonlyArray<Use<W>>) {
       for (const use of uses) {
-        const previous = incoming.get(use.reading);
-        if (previous) previous.add(use);
-        else incoming.set(use.reading, new Set([use]));
+        let entries = incoming.get(use.reading);
+        if (!entries) incoming.set(use.reading, (entries = new Map()));
+        entries.set(key(use), use);
       }
       return (): undefined => {
         for (const use of uses) {
           const current = incoming.get(use.reading);
-          current?.delete(use);
-          if (!current?.size) incoming.delete(use.reading);
+          // The retiring claim may have been replaced in this same edit.
+          const at = key(use);
+          if (current?.get(at) === use) {
+            current.delete(at);
+            if (!current.size) incoming.delete(use.reading);
+          }
         }
       };
     },
