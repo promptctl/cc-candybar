@@ -16,11 +16,11 @@ export type * from "./loads.js";
 export * from "./membership.js";
 export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
-export type { Transfer, Supply, Flow, Route } from "./contribution.js";
+export type { Supply, Flow, Route } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
 export type { Receiving, Transformation } from "./access.js";
 export { exchange } from "./evolution.js";
-export type { Occurrence } from "./occurrence.js";
+export type { Transfer, Occurrence } from "./occurrence.js";
 export type {
   Activity,
   Exchange,

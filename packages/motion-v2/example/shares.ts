@@ -91,3 +91,38 @@ for (const caught of [false, true]) {
       throw Error("aliased child");
   }
 }
+
+const other = createTimedWorld(Symbol(), step);
+const left = result(other.install({ id: Symbol(), initial: 10 }));
+let supplied = 0;
+result(
+  other.edit((d) => {
+    d.transform(
+      rule,
+      [0],
+      [accepted(left)],
+      (v) => v,
+      (total, edit) => {
+        edit.split(
+          left,
+          "duplicate",
+          [l, l],
+          () => {
+            supplied++;
+            return total / 2;
+          },
+          () => true,
+        );
+        return undefined;
+      },
+    );
+  }),
+);
+const refused = other.time.advance(1);
+if (
+  refused.accepted ||
+  supplied ||
+  refused.transfers.length ||
+  result(other.read(left)) !== 10
+)
+  throw Error("sampled invalid regions");

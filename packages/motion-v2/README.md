@@ -661,6 +661,20 @@ writer still owns its outputs. In `example/collection.ts` one decision
 replaces the receiver with its updated inventory and retires the donor.
 The new receiver first advances in the next interval.
 
+### Remap an attachment when material splits
+
+In `example/fracture.ts`, damage reaches the threshold on the second
+interval. The resolver supplies two region identities to `edit.split`,
+a share for each and a check on the combined mass and momenta. Each share
+is captured before the provider supplies another. The check sees its own
+view. If it succeeds, the resolver can use the returned local names to
+connect the successor that contains the live attachment point. The material
+distribution and attachment must both succeed for any child to go live.
+
+The accepted split record links each region to its binding and quantities.
+The previous body and connection retire in that revision. A point on the
+seam requires the author's choice. A unique surviving location needs none.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

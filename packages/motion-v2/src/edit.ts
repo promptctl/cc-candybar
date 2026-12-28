@@ -228,7 +228,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     evidence: round?.evidence && {
       emissions: round.evidence.emissions,
       transfers: effects
-        ? round.evidence.transfers.concat(effects.transfers)
+        ? [...round.evidence.transfers, ...effects.transfers]
         : round.evidence.transfers,
       returned: effects?.returned ?? [],
     },

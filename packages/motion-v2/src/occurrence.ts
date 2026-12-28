@@ -1,17 +1,21 @@
 import type { Outcome } from "./outcome.js";
-import type { Identity, Transformation, Lifetime } from "./access.js";
+import type { Identity, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
-import type { Applied, Transfer } from "./contribution.js";
-export interface AcceptedBindings {
-  readonly owner: Identity<symbol>;
-  readonly bindings: ReadonlyArray<Lifetime<symbol>>;
-}
+import type { Applied } from "./contribution.js";
+import type { MaterialTransfer, AcceptedBindings } from "./material.js";
+import type { Scalar } from "./values.js";
+
+type Movement = Applied | MaterialTransfer;
+export type Transfer = Movement & {
+  readonly id: symbol;
+  readonly interval: Interval;
+  readonly revision: number;
+};
 export interface Evidence {
   readonly returned: readonly AcceptedBindings[];
   readonly emissions: readonly Emission[];
-  readonly transfers: readonly Applied[];
+  readonly transfers: readonly Movement[];
 }
-import type { Scalar } from "./values.js";
 
 export interface Emission {
   readonly origin: Identity<symbol>;

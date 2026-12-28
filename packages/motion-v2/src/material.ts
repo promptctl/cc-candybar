@@ -1,15 +1,36 @@
 import {
   Local,
   type Lifetime,
+  type Identity,
   type Reading,
   type Reference,
 } from "./access.js";
 import type { MaterialEdit, TimedEdit } from "./declaration.js";
 import type { Capture } from "./values.js";
-import type { MaterialTransfer } from "./contribution.js";
 import type { provision } from "./provision.js";
 
-import type { AcceptedBindings } from "./occurrence.js";
+export type MaterialTransfer = {
+  readonly solver: Identity<symbol>;
+  readonly source: string;
+  readonly amount: unknown;
+  readonly from: Identity<symbol>;
+} & (
+  | { readonly kind: "material"; readonly to: Identity<symbol> }
+  | { readonly kind: "exit"; readonly to?: never }
+  | {
+      readonly kind: "split";
+      readonly to?: never;
+      readonly amount: ReadonlyArray<{
+        readonly region: symbol;
+        readonly binding: Identity<symbol>;
+        readonly amount: unknown;
+      }>;
+    }
+);
+export interface AcceptedBindings {
+  readonly owner: Identity<symbol>;
+  readonly bindings: ReadonlyArray<Lifetime<symbol>>;
+}
 
 export function material<W extends symbol>(
   resources: ReturnType<typeof provision>,
@@ -19,12 +40,13 @@ export function material<W extends symbol>(
   const transfers: MaterialTransfer[] = [];
   let foreign: object | undefined;
   const returned: AcceptedBindings[] = [];
+  type Recipient = Value | Local<Value & Lifetime<W>>;
   const movements = new Map<
     Value,
     {
       solver: Lifetime<W>;
       withdrawals: ReadonlySet<object>;
-      to?: Value | Local<Value & Lifetime<W>>;
+      to?: Recipient;
       prepare: () => MaterialTransfer;
     }
   >();
@@ -38,6 +60,14 @@ export function material<W extends symbol>(
       withdrawals: ReadonlySet<object>,
       draft: TimedEdit<W>,
     ): Pick<MaterialEdit<W>, "move" | "exit" | "split"> {
+      function record(
+        from: Value,
+        prepare: () => MaterialTransfer,
+        to?: Recipient,
+      ) {
+        if (movements.has(from)) duplicate = from;
+        movements.set(from, { solver, withdrawals, prepare, to });
+      }
       return {
         move(from, to, source, amount, ...policy) {
           checkOpen();
@@ -46,22 +76,18 @@ export function material<W extends symbol>(
             foreign ??= to;
             return;
           }
-          if (movements.has(from)) duplicate = from;
-          movements.set(from, {
-            solver,
-            withdrawals,
+          record(
+            from,
+            () => ({
+              solver,
+              kind: "material",
+              from,
+              to: target,
+              source,
+              amount: policy[0] ? policy[0](amount) : amount,
+            }),
             to,
-            prepare() {
-              return {
-                solver,
-                kind: "material",
-                from,
-                to: target,
-                source,
-                amount: policy[0] ? policy[0](amount) : amount,
-              };
-            },
-          });
+          );
         },
         split<const R extends readonly [symbol, symbol, ...symbol[]], T>(
           from: Value & Lifetime<W>,
@@ -76,12 +102,16 @@ export function material<W extends symbol>(
           const shares = new Map<K, T>();
           const review = new Map<K, T>();
           const copy = policy[0] ?? ((v: T) => v);
+          const selected = new Set<K>();
           const count = resources.get(regions, "length");
           if (count < 2) throw Error("missing regions");
           for (let i = 0; i < count; i++) {
             const region = resources.get(regions, i);
-            if (region === undefined || shares.has(region))
+            if (region === undefined || selected.has(region))
               throw Error("ambiguous region");
+            selected.add(region);
+          }
+          for (const region of selected) {
             checkOpen();
             const value = supply(region);
             if (value === undefined) throw Error("missing share");
@@ -104,28 +134,18 @@ export function material<W extends symbol>(
             amount.push({ region, binding: issued, amount: initial });
           }
           draft.withdraw(from);
-          if (movements.has(from)) duplicate = from;
-          movements.set(from, {
-            solver,
-            withdrawals,
-            prepare: () => ({ kind: "split", source, solver, from, amount }),
-          });
+          record(from, () => ({ kind: "split", source, solver, from, amount }));
           return children;
         },
         exit(from, source, amount, ...policy) {
           checkOpen();
-          if (movements.has(from)) duplicate = from;
-          movements.set(from, {
+          record(from, () => ({
             solver,
-            withdrawals,
-            prepare: () => ({
-              solver,
-              kind: "exit",
-              from,
-              source,
-              amount: policy[0] ? policy[0](amount) : amount,
-            }),
-          });
+            kind: "exit",
+            from,
+            source,
+            amount: policy[0] ? policy[0](amount) : amount,
+          }));
         },
       };
     },

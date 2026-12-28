@@ -72,30 +72,7 @@ interface Solved {
   readonly source: string;
   readonly amount: unknown;
 }
-export type MaterialTransfer = {
-  readonly solver: Identity<symbol>;
-  readonly source: string;
-  readonly amount: unknown;
-  readonly from: Identity<symbol>;
-} & (
-  | { readonly kind: "material"; readonly to: Identity<symbol> }
-  | { readonly kind: "exit"; readonly to?: never }
-  | {
-      readonly kind: "split";
-      readonly to?: never;
-      readonly amount: ReadonlyArray<{
-        readonly region: symbol;
-        readonly binding: Identity<symbol>;
-        readonly amount: unknown;
-      }>;
-    }
-);
-export type Applied = Delivered | Solved | MaterialTransfer;
-export type Transfer = Applied & {
-  readonly id: symbol;
-  readonly interval: Interval;
-  readonly revision: number;
-};
+export type Applied = Delivered | Solved;
 
 // Solver observations name positions in the accepted output layout. They
 // never acquire a receiving capability or enter a contribution batch.
