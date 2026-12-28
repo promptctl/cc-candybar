@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c92e1e1514aa502bf8efcd417e06e9e090125767",
-      "timestamp": "2026-12-28T07:36:07.878Z",
+      "sha": "f45a24901ee434112c91804ee38398952b9c51ec",
+      "timestamp": "2026-12-28T07:44:07.299Z",
       "commits": [
         {
-          "sha": "c92e1e1514aa502bf8efcd417e06e9e090125767",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:33:44-07:00",
-          "message": "feat(motion): observe accepted values and ordered occurrences (#1336)\n\n* feat(motion): observe accepted readings and ordered occurrences\n\n* refactor(motion): let delivery own response order\n\n* refactor(motion): keep payload capture private and allocate delivery on demand\n\n* fix(motion): reject detached emissions before acceptance"
+          "sha": "f45a24901ee434112c91804ee38398952b9c51ec",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T07:41:08Z",
+          "message": "chore(release): set `package.json` to 1.366.0\n\n## [1.366.0](https://github.com/promptctl/cc-candybar/compare/v1.365.0...v1.366.0) (2026-12-28)\n\n### Features\n\n* **motion:** observe accepted values and ordered occurrences ([#1336](https://github.com/promptctl/cc-candybar/issues/1336)) ([c92e1e1](https://github.com/promptctl/cc-candybar/commit/c92e1e1514aa502bf8efcd417e06e9e090125767))\n"
         }
       ]
     },
