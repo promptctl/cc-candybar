@@ -1,5 +1,8 @@
 import {
   createWorld,
+  accepted,
+  current,
+  type Evolution,
   createTimedWorld,
   type Activity,
 } from "@promptctl/candymotion";
@@ -128,3 +131,49 @@ function invalid() {
   w.withdraw(first.occurrences[0]!.origin);
 }
 void invalid;
+
+// A reader can change graph traversal but cannot reorder the emitters.
+for (const firstReader of [false, true]) {
+  const stage = createTimedWorld(Symbol(), step);
+  const scalar = () => result(stage.install({ id: Symbol(), initial: 0 }));
+  const a = scalar(),
+    b = scalar(),
+    report = scalar();
+  const source = (
+    label: string,
+  ): Evolution<number, number, readonly [number]> => ({
+    initial: 0,
+    evolve(prior, input) {
+      return {
+        next: prior + 1,
+        output: [input + 1],
+        occurrences: [label, label + "2"],
+        needs: [],
+      };
+    },
+  });
+  result(
+    stage.edit((d) => {
+      const read = () => d.derive(report, Number, [0], [current(b)], (n) => n);
+      if (firstReader) read();
+      d.evolve([a], source("A"), [0], [accepted(a)], (v) => v);
+      d.evolve([b], source("B"), [0], [accepted(b)], (v) => v);
+      if (!firstReader) read();
+    }),
+  );
+  for (const n of [1, 2]) {
+    const batch = stage.time.advance(1);
+    result(batch);
+    if (
+      batch.occurrences.map((e) => e.payload).join() !== "A,A2,B,B2" ||
+      result(stage.read(report)) !== n
+    )
+      throw Error("execution order changed delivery");
+    if (n === 1)
+      result(
+        stage.edit((d) => {
+          d.onInterval(() => ({ needs: [] }));
+        }),
+      );
+  }
+}

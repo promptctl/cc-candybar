@@ -47,10 +47,13 @@ export interface CycleEdge {
   readonly target: object;
 }
 
-export function empty<W extends symbol>() {
+export function empty<W extends symbol>(
+  steps = new Map<Lifetime<W>, Calculation<W>>(),
+) {
   type Step = Calculation<W>;
   return {
-    steps: new Map<Lifetime<W>, Step>(),
+    steps,
+    declared: new Map<Step, number>(),
     rank: new Map<Step, number>(),
     timed: new Set<Step>(),
     consumers: new Map<object, Array<{ input: Dependency<W>; step: Step }>>(),
@@ -61,9 +64,10 @@ export function empty<W extends symbol>() {
 // real loop without including a downstream consumer that led to the loop.
 export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   type Step = Calculation<W>;
-  const plan = empty<W>();
-  const { writers, consumers, steps: done, rank } = plan;
+  const plan = empty(all);
+  const { writers, consumers, declared, rank } = plan;
   for (const step of all.values()) {
+    if ("evolve" in step.rule) declared.set(step, declared.size);
     for (const input of step.inputs) {
       const entries = consumers.get(input.reading) ?? [];
       entries.push({ input, step });
@@ -100,15 +104,14 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   // Use explicit frames so a consumer-first generated assembly does not
   // need one JavaScript call frame per link.
   for (const root of all.values()) {
-    if (done.has(root.owner)) continue;
+    if (rank.has(root)) continue;
     enter(root);
     for (let frame = pending.at(-1); frame; frame = pending.at(-1)) {
       const { step } = frame;
       const input = step.inputs[frame.next++];
       if (!input) {
         active.delete(step);
-        rank.set(step, done.size);
-        done.set(step.owner, step);
+        rank.set(step, rank.size);
         pending.pop();
         const parent = pending.at(-1);
         if (parent) inherit(parent.step, step);
@@ -125,7 +128,7 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
           target: input.reading,
           role: input.role,
         } as const;
-      if (done.has(producer.owner)) {
+      if (rank.has(producer)) {
         inherit(step, producer);
         continue;
       }

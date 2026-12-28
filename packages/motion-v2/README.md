@@ -576,6 +576,16 @@ reader downstream of a solver waits for simulation time. In
 `example/coupled.ts` refusing either output keeps both values, history
 and time together at the last successful interval.
 
+## Emit an occurrence
+
+Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`
+for an alarm on the next interval. No input, stored output or history is
+required. A solver can include `occurrences` in its result too. Each scalar
+payload receives a distinct identity, origin, tick and revision in the
+advancing call's `occurrences`. Within a tick this report follows producer
+declaration order, then each producer's array order. Refused attempts
+contribute nothing. See `example/alarm.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

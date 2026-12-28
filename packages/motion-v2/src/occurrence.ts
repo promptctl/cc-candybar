@@ -5,9 +5,12 @@ import type { Scalar } from "./values.js";
 
 export interface Emission {
   readonly origin: Identity<symbol>;
-  readonly payload: Scalar;
+  readonly position: number;
+  readonly payloads: readonly Scalar[];
 }
-export interface Occurrence extends Emission {
+export interface Occurrence {
+  readonly origin: Identity<symbol>;
+  readonly payload: Scalar;
   readonly id: symbol;
   readonly tick: Tick;
   readonly revision: number;
@@ -21,8 +24,9 @@ export function recording() {
   const occurrences: Occurrence[] = [];
   return {
     record(emissions: readonly Emission[], tick: Tick, revision: number) {
-      for (const emission of emissions)
-        occurrences.push({ ...emission, id: Symbol(), tick, revision });
+      for (const { origin, payloads } of emissions)
+        for (const payload of payloads)
+          occurrences.push({ origin, payload, id: Symbol(), tick, revision });
     },
     report(outcome: Outcome<undefined>): Report {
       return { ...outcome, occurrences };

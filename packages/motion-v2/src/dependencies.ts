@@ -207,9 +207,15 @@ export function dependencies<W extends symbol>() {
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
         const result = rule.evolve(sample, checkActive, interval);
-        if (result.occurrences)
-          for (const payload of result.occurrences)
-            emissions.push({ origin: step.owner, payload });
+        if (result.occurrences?.length) {
+          const position = plan.declared.get(step);
+          if (position === undefined) throw Error("unplanned producer");
+          emissions.push({
+            origin: step.owner,
+            position,
+            payloads: result.occurrences,
+          });
+        }
         commit.push(() => {
           result.publish?.();
           rule.needs = result.needs;
@@ -301,7 +307,7 @@ export function dependencies<W extends symbol>() {
         }
       }
       return {
-        emissions,
+        emissions: emissions.sort((a, b) => a.position - b.position),
         check,
         publish() {
           for (const step of pending.scheduled) {
