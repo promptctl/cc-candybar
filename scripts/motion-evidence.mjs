@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict'
 
 // [LAW:parse-dont-validate] Read only dedicated first lines in Lit's chronological comment section.
-export function records(ticket) {
+function commentsOn(ticket) {
   const comments = ticket.split(/^comments:\s*$/m)[1] ?? ''
-  return [...comments.matchAll(/^- cmt-\S+ \[[^\n]*?\] Motion (.*)$/gm)]
-    .map(([, line]) => line.split('|').map(field => field.trim()))
+  const entries = [...comments.matchAll(/^- cmt-\S+ \[([^\]\n]+)\] (.*)$/gm)]
+  return entries.slice(1 + entries.findLastIndex(([, , line]) => /^Motion restart\s*\|\s*\S/.test(line)))
+}
+
+export function records(ticket) {
+  return commentsOn(ticket).filter(([, , line]) => line.startsWith('Motion '))
+    .map(([, , line]) => line.slice('Motion '.length).split('|').map(field => field.trim()))
+}
+
+// [LAW:verifiable-goals] The plan decision must precede work. The candidate decision must follow it.
+export function checkSignoff(ticket, assignee, head) {
+  const stage = head ? 'review' : 'plan'
+  const target = head ?? ticket.match(/^plan \(v\d+, digest ([a-f0-9]{64})\):$/m)?.[1]
+  assert(target, 'Record the implementation plan in Lit before asking for review')
+  assert(assignee && !['unknown', '-'].includes(assignee), 'Assign the implementing session in Lit')
+  const authors = new Set([assignee, 'unknown', '-'])
+  let reviewer
+  let verdict
+  for (const [, actor, line] of commentsOn(ticket)) {
+    if (/^Motion (build|pass)\s*\|/.test(line)) {
+      assert(actor !== 'unknown' && actor !== '-', 'Record implementation evidence under the implementing session')
+      authors.add(actor)
+      if (head) verdict = undefined
+      else assert(verdict?.decision === 'approved' && verdict.revision === target && verdict.evidence,
+        'Get the current plan approved before implementation')
+    }
+    if (!line.startsWith('Architecture ' + stage + ' |')) continue
+    reviewer ??= actor
+    assert.equal(actor, reviewer, 'Return corrections to the independent reviewer')
+    const [, revision, decision, evidence] = line.split('|').map(field => field.trim())
+    verdict = { revision, decision, evidence }
+  }
+  assert(verdict && reviewer && !authors.has(reviewer), 'Need an independent architecture ' + stage + ' decision')
+  assert.equal(verdict.revision, target, 'Have the reviewer verify the current ' + (head ? 'commit' : 'plan'))
+  assert(verdict.decision === 'approved' && verdict.evidence, 'Independent architectural sign-off is outstanding')
 }
 
 export function checkDesign(entries, step, revision) {

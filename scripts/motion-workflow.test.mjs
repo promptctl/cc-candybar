@@ -1,7 +1,42 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import test from 'node:test'
-import { checkCycle, checkDesign, records } from './motion-evidence.mjs'
+import { checkCycle, checkDesign, checkSignoff, records } from './motion-evidence.mjs'
+
+test('the current plan needs its own independent decision before the first build', () => {
+  const digest = 'a'.repeat(64)
+  const ticket = `plan (v2, digest ${digest}):\n  Behavior: load\ncomments:\n`
+  const approval = `- cmt-a [R] Architecture plan | ${digest} | approved | remove only the required endpoint`
+  const build = '- cmt-b [A] Motion build | load | first | checks'
+  const check = (...lines) => checkSignoff(ticket + lines.join('\n'), 'A')
+  for (const invalid of [
+    [], [approval.replace('[R]', '[A]')], [approval.replace('[R]', '[unknown]')],
+    [approval.replace(digest, 'b'.repeat(64))], [approval, approval.replace('approved', 'changes')],
+    [approval, '- cmt-c [A] Motion restart | discarded'], [build, approval],
+    [approval.replace(digest, 'b'.repeat(64)), build, approval],
+    [approval, build.replace('[A]', '[R]')], [approval, build.replace('[A]', '[unknown]')]
+  ]) assert.throws(() => check(...invalid))
+  check(approval)
+  check(approval, build)
+  check(approval, build, '- cmt-c [A] Motion restart | discarded', approval.replace('[R]', '[S]'))
+})
+
+test('only the independent reviewer can approve the candidate after both passes', () => {
+  const report = (who, decision) => `- cmt-5 [${who}] Architecture review | sha | ${decision} | A storage change left the solver idle, a changed width woke it`
+  const build = 'comments:\n- cmt-1 [X] Motion pass | old\n- cmt-2 [A] Motion restart | new\n- cmt-3 [B] Motion build | input'
+  assert.deepEqual(records(build), [['build', 'input']])
+  const check = (text, revision = 'sha') => checkSignoff(build + '\n' + text, 'A', revision)
+  for (const actor of ['A', 'B', 'unknown']) assert.throws(() => check(report(actor, 'approved')))
+  const blocked = report('R', 'changes') + '\n- cmt-6 [A] Resolved and checked'
+  const changed = blocked + '\n- cmt-7 [A] Motion pass | input'
+  assert.throws(() => check(''))
+  assert.throws(() => check(blocked))
+  assert.throws(() => check(changed + '\n' + report('S', 'approved')))
+  const cleared = changed + '\n' + report('R', 'approved')
+  check(cleared)
+  assert.throws(() => check(cleared, 'new'))
+  assert.throws(() => check(cleared + '\n- cmt-8 [A] Motion pass | input'))
+})
 
 test('the exercised draft and the simplified revision are both identified before approval', () => {
   const design = [['design', 'first', 'model'], ['exercise', 'first', 'cases'], ['simplify', 'second', 'repeated cases']]
@@ -75,11 +110,24 @@ test('only the requested CandyMotion workflow fires for every phase', () => {
 })
 
 test('the resolved implementation loop stops after one behavior and preserves both identical passes', () => {
+  const plan = preview(['motion-v2', 'motion-build'], 'plan').text
+  assert.match(plan, /Architecture plan \|/)
+  assert.match(plan, /check-motion\.mjs plan example/)
   const { text } = preview(['motion-v2', 'motion-build'], 'impl')
   const steps = text.split('\n').map(line => line.trim()).filter(line => line.startsWith('- '))
   assert.equal(steps.length, 3)
   assert.match(steps[0] ?? '', /Implement exactly one behavior.*check-motion\.mjs build example.*stop there/)
   assert.match(steps[1] ?? '', /Perform one full consistency pass.*check-motion\.mjs pass example.*entire CandyMotion codebase/)
+  assert.match(steps[1], /consistency-pass/)
   assert.equal(steps[1], steps[2])
   assert.match(text, /check-motion\.mjs review example/)
+})
+
+test('the independent reviewer judges both passes before a motion merge', () => {
+  const labels = ['motion-v2', 'motion-build']
+  const { text } = preview(labels, 'review')
+  assert.match(text, /Assign a fresh reviewer/)
+  assert.match(text, /both full consistency passes/)
+  assert.match(text, /Architecture review \|/)
+  assert.match(preview(labels, 'merge').text, /check-motion\.mjs merge example/)
 })

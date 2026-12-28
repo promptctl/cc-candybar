@@ -10,7 +10,7 @@
 
 Start new motion work with the [approved v2 direction](design-docs/motion-v2/README.md) and [core design](design-docs/motion-v2/CORE.DESIGN.md). Specify the data and participation contracts, implement the fundamental systems and their components, then migrate capabilities. Apply `laws:code` throughout.
 
-**Give each part one purpose.** Ask what could change independently. A width calculation that takes a whole sheet still knows about mechanics even if it imports nothing. Let it take the dimensions it uses. Keep decisions that change together in one place. After each behavior, do [two full consistency passes](design-docs/motion-v2/EVOLUTION.md#the-full-pass) over the whole application and its consumers. In each, pursue every worthwhile simplification you find. The first improvement is a reason to look again.
+**Give each part one purpose.** A width calculation that takes a whole sheet still knows about mechanics even if it imports nothing. Let it take the dimensions it uses. Keep decisions that change together in one place. After each behavior run [`/consistency-pass`](.agents/skills/consistency-pass/SKILL.md) twice on the whole application and its consumers. Each [pass](design-docs/motion-v2/EVOLUTION.md#the-full-pass) starts fresh from the result it receives.
 
 Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow the [evidence checks](design-docs/motion-v2/EVOLUTION.md#lit-evidence) before advancing. Keep the previous implementation out of specification and foundation decisions. During migration it can answer a named question about observable behavior only.
 
@@ -22,7 +22,9 @@ Use the repository’s `lit-workflow` skill for each CandyMotion phase. Follow t
 
 ## Code reviews
 
-**You own the review decision.** Fix concrete bugs in the change, even when the fix adds code. Judge the diagnosis and remedy separately. On passes 1–2, accept other findings only for clear gains in design, simplicity or user experience worth the time, risk and upkeep. Reject unrelated work, speculation and polish. **Pass 3 onward is bug fixes only.**
+For each CandyMotion implementation ticket an independent reviewer owns the design and architecture decision. Require direct review of the current plan before coding and of the proposed commit before merge. The author implements and tests corrections. Follow `lit workflows show motion-investigate` and `lit workflows show motion-review`.
+
+Fix concrete bugs in the change, even when the fix adds code. Judge the diagnosis and remedy separately. On passes 1–2, accept other findings only for clear gains in design, simplicity or user experience worth the time, risk and upkeep. Reject unrelated work, speculation and polish. **Pass 3 onward is bug fixes only.**
 
 **Stop at `NO MAJOR FINDINGS` or when you accept no major findings.** Edits, pushes and handoffs never restart review of that work. Otherwise, request another pass only for a substantial fix to an accepted major that needs independent verification. Batch fixes, check affected behavior and move on.
 
