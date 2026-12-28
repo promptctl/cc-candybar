@@ -101,6 +101,15 @@ const absent = { ...pin, face: back };
 const displayed = { x: 13.5, y: 2 };
 const rightSample = fragment(right, displayed.x - 10 - 2, displayed.y);
 
+function samePoint(a: Source, b: Source) {
+  return (
+    a.face.representation === b.face.representation &&
+    a.face.id === b.face.id &&
+    a.local.frame === b.local.frame &&
+    a.local.x === b.local.x &&
+    a.local.y === b.local.y
+  );
+}
 function check() {
   // Every unit square is wholly inside or wholly outside this supplied ring.
   for (const part of faces) {
@@ -158,11 +167,12 @@ function check() {
     throw Error("shared anchor");
   for (const location of [seam, absent]) {
     const held = support(location, split);
-    if (held.split || held.anchor !== location)
+    if (held.split || !samePoint(held.anchor, location))
       throw Error("unresolved support");
   }
   const unmapped = support(pin, undefined);
-  if (unmapped.split || unmapped.anchor !== pin) throw Error("absent mapping");
+  if (unmapped.split || !samePoint(unmapped.anchor, pin))
+    throw Error("absent mapping");
   const chosen = support(seam, split, right);
   if (
     !chosen.split ||
@@ -372,3 +382,39 @@ if (
 current = front;
 if (stacked.survivors({ face: cursor, local: pin.local }).kind !== "unique")
   throw Error("borrowed input moved during traversal");
+
+let activeFace = left;
+const cursorChoice: Face<typeof pieces> = {
+  representation: pieces,
+  domain: "face",
+  get id() {
+    return activeFace.id;
+  },
+};
+const movingRows = translatedPartition(sheet, pieces, {
+  get: patches.get,
+  *[Symbol.iterator]() {
+    for (const part of faces) {
+      activeFace = part;
+      const data = patches.get(part.id);
+      if (data) yield [part.id, data] as const;
+    }
+  },
+});
+const requested = support(seam, movingRows, cursorChoice);
+if (!requested.split || requested.anchor.face.id !== left.id)
+  throw Error("choice drift");
+activeFace = left;
+const movingPin: Source = {
+  face: front,
+  local: {
+    frame: sheet,
+    get x() {
+      return activeFace === left ? 2 : 3;
+    },
+    y: 0.5,
+  },
+};
+const refusedPin = support(movingPin, movingRows);
+if (refusedPin.split || !samePoint(refusedPin.anchor, seam))
+  throw Error("refused anchor drift");

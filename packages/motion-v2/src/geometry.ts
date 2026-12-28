@@ -66,8 +66,12 @@ interface Patches<T> extends Iterable<readonly [symbol, T]> {
 
 // [LAW:parse-dont-validate] A dynamically chosen representation can be typed
 // as symbol. Even a repeated face key must address the selected geometry.
-function inFrame<R extends symbol>(frame: R, { face, local }: SurfacePoint<R>) {
-  if (face.representation !== frame || local.frame !== frame)
+export function captureSurfacePoint<R extends symbol>(
+  { face, local }: SurfacePoint<R>,
+  expected?: NoInfer<R>,
+): SurfacePoint<R> {
+  const frame = face.representation;
+  if ((expected !== undefined && frame !== expected) || local.frame !== frame)
     throw new RangeError("surface point belongs to another representation");
   // A packed cursor can move to another row on the very next lookup.
   return {
@@ -85,12 +89,12 @@ export function translatedPartition<S extends symbol, R extends symbol>(
 ): Partition<S, R> {
   return {
     sourceAt(at) {
-      const { face, local } = inFrame(result, at);
+      const { face, local } = captureSurfacePoint(at, result);
       const patch = patches.get(face.id);
       if (!patch?.covers(local)) return undefined;
       const { origin } = patch;
       if (origin === "new surface") return origin;
-      const from = inFrame(source, origin);
+      const from = captureSurfacePoint(origin, source);
       return {
         face: from.face,
         local: {
@@ -101,7 +105,7 @@ export function translatedPartition<S extends symbol, R extends symbol>(
       };
     },
     survivors(at) {
-      const { face, local } = inFrame(source, at);
+      const { face, local } = captureSurfacePoint(at, source);
       let first: SurfacePoint<R> | undefined;
       let shared:
         | [SurfacePoint<R>, SurfacePoint<R>, ...Array<SurfacePoint<R>>]
@@ -109,7 +113,7 @@ export function translatedPartition<S extends symbol, R extends symbol>(
       for (const [id, patch] of patches) {
         const { origin } = patch;
         if (origin === "new surface") continue;
-        const from = inFrame(source, origin);
+        const from = captureSurfacePoint(origin, source);
         if (from.face.id !== face.id) continue;
         const point = {
           frame: result,
