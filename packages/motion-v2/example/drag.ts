@@ -1,11 +1,12 @@
 import type { Operation, Point, Quantity } from "@promptctl/candymotion";
 
 export type Tick = Quantity<"simulation tick">;
-export type Sample = (at: Point<"world">, time: Tick) => number;
+export type Speed = Quantity<"m/s">;
+export type Sample = (at: Point<"world">, time: Tick) => Speed;
 export type Air = { readonly sample: Sample };
 export type Motion = {
   readonly position: Point<"world">;
-  readonly metresPerSecond: number;
+  readonly velocity: Speed;
 };
 export type Impulse = Quantity<"N s">;
 type Inputs = {
@@ -24,6 +25,6 @@ export const drag: Operation<Inputs, Impulse> = ({
 }) => ({
   unit: "N s",
   value:
-    (wind.sample(motion.position, time) - motion.metresPerSecond) *
+    (wind.sample(motion.position, time).value - motion.velocity.value) *
     duration.value,
 });

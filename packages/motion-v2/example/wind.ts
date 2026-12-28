@@ -3,20 +3,28 @@ import {
   type Operation,
   type Point,
 } from "@promptctl/candymotion";
-import { drag, type Air, type Sample, type Motion, type Tick } from "./drag.js";
+import {
+  drag,
+  type Air,
+  type Sample,
+  type Motion,
+  type Tick,
+  type Speed,
+} from "./drag.js";
 import { result } from "./result.js";
 
 const now: Tick = { unit: "simulation tick", value: 4 };
 const duration = { unit: "simulation s", value: 0.1 } as const;
+const speed = (value: number): Speed => ({ unit: "m/s", value });
 const motion = (x: number, metresPerSecond: number): Motion => ({
   position: { frame: "world", x, y: 0 },
-  metresPerSecond,
+  velocity: speed(metresPerSecond),
 });
 const dust = motion(0, 0),
   ember = motion(1, 6);
-const analytic: Air = { sample: (_at, time) => time.value };
+const analytic: Air = { sample: () => speed(4) };
 function grid(right: number): Air {
-  const data = [4, right] as const;
+  const data = [speed(4), speed(right)] as const;
   return {
     sample(at, time) {
       if (time.value !== 4 || at.y !== 0 || (at.x !== 0 && at.x !== 1))
@@ -68,14 +76,20 @@ for (const [source, expected] of [
   check(source, expected);
 }
 
-const read: Operation<Sample, number> = (sample) => sample(ember.position, now);
+const read: Operation<Sample, Speed> = (sample) => sample(ember.position, now);
 const sample = result(
   world.install({ id: Symbol(), initial: grid(6).sample }, (fn) => fn),
 );
-const speed = result(world.bind(read, ["sample"], { sample }, (f) => f));
-if (result(world.evaluate(speed)) !== 6 || read(analytic.sample) !== 4)
+const sampleSpeed = result(world.bind(read, ["sample"], { sample }, (f) => f));
+if (
+  result(world.evaluate(sampleSpeed)).value !== 6 ||
+  read(analytic.sample).value !== 4
+)
   throw Error("callable input");
 function invalid(at: Point<"screen">) {
+  // @ts-expect-error The field must supply speed, not elapsed time.
+  const wrong: Air = { sample: () => duration };
+  void wrong;
   // @ts-expect-error A screen position needs a physical mapping.
   analytic.sample(at, now);
 }
