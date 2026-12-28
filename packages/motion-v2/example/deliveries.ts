@@ -39,6 +39,12 @@ function authority(life: Lifetime<typeof scope>) {
   // @ts-expect-error The actual payload must match.
   const wrong: Events<typeof scope, number> = alarm;
 }
+const x = result(w.install({ id: Symbol(), initial: 1 }));
+const link = result(w.connect(["endpoint"], { endpoint: x }));
+// @ts-expect-error A live relationship is not an occurrence producer.
+if (w.subscribe(link).accepted) throw Error("relationship as events");
+// @ts-expect-error Reading authority does not imply events.
+if (w.subscribe(x).accepted) throw Error("reading as events");
 const reports: Occurrence[] = [];
 function advance() {
   const tick = w.time.advance(1);

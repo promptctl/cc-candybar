@@ -1,12 +1,7 @@
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
-import {
-  streams,
-  recording,
-  type Evidence,
-  type Cursor,
-} from "./occurrence.js";
+import { streams, type Evidence, type Cursor } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
@@ -293,7 +288,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     progress: (count: number) => void,
     timed?: {
       next: () => Interval;
-      record: ReturnType<typeof recording>["record"];
+      record: (facts: Evidence, interval: Interval, revision: number) => void;
     },
   ): Outcome<undefined> {
     if (calculating)
@@ -415,10 +410,16 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   return {
     world,
     edit,
-    run,
+    advance(
+      begin: () => number,
+      progress: (count: number) => void,
+      next: () => Interval,
+    ) {
+      const { record, report } = events.recording();
+      return report(run(begin, progress, { next, record }));
+    },
     observations,
     subscribe,
-    startReport: () => recording(events.publish),
   };
 }
 
@@ -439,14 +440,8 @@ export function createWorld<W extends symbol>(scope: W) {
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
-  const { world, run, edit, observations, subscribe, startReport } = open(
-    scope,
-    fixed,
-  );
-  const time = clock(fixed, (begin, progress, next) => {
-    const { record, report } = startReport();
-    return report(run(begin, progress, { next, record }));
-  });
+  const { world, advance, edit, observations, subscribe } = open(scope, fixed);
+  const time = clock(fixed, advance);
   return Object.assign(
     world,
     { time, edit, subscribe } as const,

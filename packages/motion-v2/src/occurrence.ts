@@ -65,9 +65,11 @@ export function streams() {
         },
       };
     },
-    publish(event: Occurrence) {
-      const readers = subscribers?.get(event.origin);
-      if (readers) for (const reader of readers) reader.waiting.push(event);
+    recording() {
+      return recording((event) => {
+        const readers = subscribers?.get(event.origin);
+        if (readers) for (const reader of readers) reader.waiting.push(event);
+      });
     },
     dispose() {
       subscribers = undefined;
@@ -75,7 +77,7 @@ export function streams() {
   };
 }
 
-export function recording(publish: (event: Occurrence) => void) {
+function recording(publish: (event: Occurrence) => void) {
   const occurrences: Occurrence[] = [];
   const transfers: Transfer[] = [];
   const bindings: Array<
