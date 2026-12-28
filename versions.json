@@ -2,82 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1330",
-      "ref": "refs/pull/1330/merge",
-      "sha": "ea41f28831ad1032a91146c5b81874b111894370",
-      "timestamp": "2026-12-28T08:05:27.287Z",
-      "commits": [
-        {
-          "sha": "ea41f28831ad1032a91146c5b81874b111894370",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:58:22Z",
-          "message": "Merge c302b8b99301b9ee0d7a37edad678379972bfd48 into 264313b2fd58cac4e545da285c1e8eb5d1ca2e36\n"
-        },
-        {
-          "sha": "c302b8b99301b9ee0d7a37edad678379972bfd48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:58:19-07:00",
-          "message": "Merge branch 'main' into codex/shatter-controls"
-        },
-        {
-          "sha": "a30109d597d1a3ee6f49e4df74e7b2964d0052a8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:50:07-07:00",
-          "message": "Merge branch 'main' into codex/shatter-controls"
-        },
-        {
-          "sha": "2e242efbe35be65ff1653ca6938de2bb79b6b213",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:43:15-07:00",
-          "message": "test(site): isolate Shatter playback and tuning in separate Chrome visits\n\nLinux software WebGL crossed the test deadline after context restoration. Exercise the loop and effects in one visit and start the tuning checks in a fresh document with an explicit row order.\n"
-        },
-        {
-          "sha": "717460c6c6f2bc81cf791e95f7c8c663e890a749",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:38:06-07:00",
-          "message": "Merge branch 'main' into codex/shatter-controls"
-        },
-        {
-          "sha": "d0124598f2cb38a33adb2f3896e427d01c9e1660",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:32:39-07:00",
-          "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
-      "timestamp": "2026-12-28T08:04:53.759Z",
-      "commits": [
-        {
-          "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T08:00:23Z",
-          "message": "chore(release): set `package.json` to 1.367.0\n\n## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)\n\n### Features\n\n* **motion:** let installed participants rest and wake on demand ([#1337](https://github.com/promptctl/cc-candybar/issues/1337)) ([8cd226a](https://github.com/promptctl/cc-candybar/commit/8cd226aaecb498cb36fd6eb236e20a6188624eb8))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1338",
       "ref": "refs/pull/1338/merge",
-      "sha": "3b4cd0f7237f34fee732c197d71389eb2b6c3b26",
-      "timestamp": "2026-12-28T08:04:18.720Z",
+      "sha": "b272058ed838eeaeee7636a0b20a0da495e184a9",
+      "timestamp": "2026-12-28T08:08:16.603Z",
       "commits": [
         {
-          "sha": "3b4cd0f7237f34fee732c197d71389eb2b6c3b26",
+          "sha": "b272058ed838eeaeee7636a0b20a0da495e184a9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T01:01:33-07:00",
-          "message": "Merge 8b555a7c795cdb586a905e82e70be2d56e763743 into 94c0f054108f806cf3db2190dc2fc5cd9bd194ba\n"
+          "timestamp": "2026-12-28T01:05:35-07:00",
+          "message": "Merge 2567a25fafcc8a3480437f6ca2c168374cb7ac8d into 94c0f054108f806cf3db2190dc2fc5cd9bd194ba\n"
+        },
+        {
+          "sha": "2567a25fafcc8a3480437f6ca2c168374cb7ac8d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:05:17-07:00",
+          "message": "fix(motion): retain inspectable schedules and order trace events by physical time\n"
         },
         {
           "sha": "8b555a7c795cdb586a905e82e70be2d56e763743",
@@ -106,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T00:57:46-07:00",
           "message": "feat(motion): explain actual demand and accepted consequences\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
+      "timestamp": "2026-12-28T08:04:53.759Z",
+      "commits": [
+        {
+          "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T08:00:23Z",
+          "message": "chore(release): set `package.json` to 1.367.0\n\n## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)\n\n### Features\n\n* **motion:** let installed participants rest and wake on demand ([#1337](https://github.com/promptctl/cc-candybar/issues/1337)) ([8cd226a](https://github.com/promptctl/cc-candybar/commit/8cd226aaecb498cb36fd6eb236e20a6188624eb8))\n"
         }
       ]
     },
