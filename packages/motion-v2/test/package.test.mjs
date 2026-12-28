@@ -73,8 +73,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
-  const solver = "example/rapier.ts";
-  run(cwd, files.filter((file) => file !== solver), "ES2022");
+  const solvers = ["example/rapier.ts", "example/material.ts"];
+  run(cwd, files.filter((file) => !solvers.includes(file)), "ES2022");
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
@@ -91,7 +91,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
       "@promptctl/rapier2d-compat"
     ],
   );
-  run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
+  run(cwd, solvers, "ES2022,ESNext.Disposable,WebWorker");
 });
 
 function run(cwd, files, lib) {

@@ -10,3 +10,6 @@ export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
 export * from "./sheet.js";
+export * from "./flight.js";
+export * from "./attachment.js";
+export * from "./material.js";
