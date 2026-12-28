@@ -125,5 +125,9 @@ export function delayNs(clock: Clock, target: Tick) {
     BigInt(d - clock.tick.value) * clock.stepNs * p.denominator - p.numerator;
   if (needed <= 0n) return 0n;
   const divisor = p.denominator * rate.numerator;
-  return (needed * rate.denominator + divisor - 1n) / divisor;
+  const delay = (needed * rate.denominator + divisor - 1n) / divisor;
+  // The least representable host delay can fund several ticks. Check the
+  // same clock input the host will submit before promising that wake.
+  if (!elapsed(clock, delay, {})) throw RangeError("delay exceeds tick range");
+  return delay;
 }

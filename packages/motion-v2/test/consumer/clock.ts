@@ -206,3 +206,13 @@ if (
   value(quiet.read(stored)) !== 5
 )
   throw Error("a revision does not identify a simulation instant");
+
+const last = createWorld(Symbol(), { stepNs: 1n });
+const end = tick(Number.MAX_SAFE_INTEGER);
+value(last.compute(end.value - 1));
+value(last.elapse(0n, { rate: { numerator: 2n, denominator: 1n } }));
+invalid(() => last.delayNs(end));
+value(last.elapse(0n, { rate: half }));
+const remaining = last.delayNs(end);
+if (remaining !== 2n) throw Error("expected a reachable final tick");
+check(value(last.elapse(remaining)), end.value);

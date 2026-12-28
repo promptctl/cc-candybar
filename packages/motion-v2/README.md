@@ -428,4 +428,5 @@ if (lab.clock.tick.value !== 1 || lab.delayNs(tick(4)) !== 50n * ms)
 Set `maxSteps` on a host call to spread catch-up over several calls. A refused
 step leaves earlier accepted steps in place. Repair the cause and call
 `elapse(0n)` to use the remaining balance. `delayNs` rounds a host delay up
-to whole nanoseconds and returns `undefined` during pause.
+to whole nanoseconds and returns `undefined` during pause. It throws a
+`RangeError` if that rounding would advance past the last safe integer tick.
