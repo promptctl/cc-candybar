@@ -8,3 +8,4 @@ export type {
 } from "./description.js";
 export * from "./geometry.js";
 export type * from "./loads.js";
+export * from "./membership.js";

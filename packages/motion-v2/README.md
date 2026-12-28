@@ -323,3 +323,27 @@ In `example/ring.ts`, `sourceAt` traces lettering back to the original sheet.
 The anchor uses `survivors` on the same partition. At the cut, the anchor needs
 an explicit choice between both front faces. The example moves the packed
 records and repeats both queries without a renderer or physics engine.
+
+## Edit a live value
+
+A description can be installed more than once. Each installation gets its own
+reference. Read and edit through that reference. Even worlds created with the
+same scope symbol have separate memberships.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const stage = createWorld(Symbol("stage"));
+const sheet = { id: Symbol("sheet"), initial: 3 };
+const installed = stage.install(sheet);
+if (!installed.accepted) throw Error(installed.cause);
+const width = installed.result;
+const edit = stage.set(width, 5);
+if (!edit.accepted) throw Error(edit.cause);
+const current = stage.read(width);
+if (!current.accepted || current.result !== 5) throw Error("width");
+```
+
+For structured data supply a capture function that preserves the value when
+it enters or leaves the world. An immutable value may pass through unchanged.
+The example in `example/membership.ts` copies a mutable width record.
