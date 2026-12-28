@@ -199,6 +199,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   let invalidate: (() => void) | undefined;
   return {
+    cause: undefined,
     evidence: round?.evidence,
     check() {
       // Every preparation may have changed membership or installed new rules.

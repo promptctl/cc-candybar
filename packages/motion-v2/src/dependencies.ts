@@ -1,3 +1,4 @@
+import { distribute } from "./contribution.js";
 import type { PreparedEvolution } from "./evolution.js";
 import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
@@ -149,6 +150,7 @@ export function dependencies<W extends symbol>() {
       if (ordered.cause) return ordered;
       const baseline = plan.steps;
       return {
+        cause: undefined,
         current: () => baseline === plan.steps,
         publish() {
           const outstanding = [...ready, ...timed];
@@ -224,23 +226,24 @@ export function dependencies<W extends symbol>() {
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
       const transfers: Applied[] = [];
-      let calculated: Map<Calculation<W>, Array<Contribution<W>>> | undefined;
+      let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>) {
         if (!interval && plan.timed.has(step))
           commit.push(() => schedule(step));
         else pending.add(step);
       }
-      function deliver({ offer, needs }: Delivery<W>): PreparedEvolution {
+      function deliver(owner: Lifetime<W>, value: unknown) {
+        const receiver = plan.steps.get(owner);
+        if (!receiver) throw Error("lost receiver");
+        calculated ??= new Map();
+        const batch = calculated.get(receiver) ?? [];
+        batch.push(value);
+        calculated.set(receiver, batch);
+        pending.add(receiver);
+      }
+      function send({ offer, needs }: Delivery<W>): PreparedEvolution {
         checkActive();
-        if (offer) {
-          const receiver = plan.steps.get(offer.to);
-          if (!receiver) throw Error("lost receiver");
-          calculated ??= new Map();
-          const offers = calculated.get(receiver) ?? [];
-          offers.push(offer);
-          calculated.set(receiver, offers);
-          pending.add(receiver);
-        }
+        if (offer) transfers.push(distribute(offer, deliver, checkActive));
         return { output: [], needs };
       }
       function evaluate(step: Calculation<W>) {
@@ -249,7 +252,7 @@ export function dependencies<W extends symbol>() {
         if (!interval) throw Error("missing simulation interval");
         const result =
           "send" in rule
-            ? deliver(rule.send(sample, checkActive))
+            ? send(rule.send(sample, checkActive))
             : rule.evolve(
                 sample,
                 checkActive,

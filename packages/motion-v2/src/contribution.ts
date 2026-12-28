@@ -1,15 +1,26 @@
 import type { AdvanceNeed } from "./evolution.js";
 import type { checkedAccess } from "./provision.js";
-import type { Identity, Lifetime } from "./access.js";
+import type { Identity, Lifetime, Local, Receiving } from "./access.js";
 import type { Interval, Receiver } from "./description.js";
 import { hold, type Capture } from "./values.js";
 
+export interface Flow<Q> {
+  readonly direction: "debit" | "credit";
+  readonly amount: Q;
+}
+type Port<W extends symbol, Q> = Receiving<W, Q> | Local<Receiving<W, Q>>;
+export type Route<W extends symbol, Q> =
+  | Port<W, Q>
+  | { readonly from: Port<W, Flow<Q>>; readonly to: Port<W, Flow<Q>> };
+export interface Path<W extends symbol> {
+  readonly to: Lifetime<W>;
+  readonly from?: Lifetime<W>;
+}
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait";
 }
-export interface Contribution<W extends symbol> {
-  readonly to: Lifetime<W>;
+export interface Contribution<W extends symbol> extends Path<W> {
   readonly source: string;
   readonly read: () => unknown;
 }
@@ -19,7 +30,7 @@ export interface Delivery<W extends symbol> {
 }
 
 export function sender<W extends symbol, Q, Sample>(
-  to: Lifetime<W>,
+  path: Path<W>,
   supply: Supply<Q>,
   run: (sample: Sample, check: () => void) => Q,
   policy: Capture<Q>,
@@ -28,7 +39,7 @@ export function sender<W extends symbol, Q, Sample>(
   const source = get(supply, "source"),
     decide = get(supply, "decide");
   return {
-    to,
+    path,
     needs: [],
     send(sample: Sample, check: () => void): Delivery<W> {
       const amount = run(sample, check);
@@ -37,13 +48,14 @@ export function sender<W extends symbol, Q, Sample>(
       check();
       if (choice === "wait") return { needs: [] };
       return {
-        offer: submitted(to, source, amount, policy),
+        offer: submitted(path, source, amount, policy),
         needs: choice === "repeat" ? [{ kind: "advance", cause: source }] : [],
       };
     },
   };
 }
 export interface Applied {
+  readonly from?: Identity<symbol>;
   readonly to: Identity<symbol>;
   readonly source: string;
   readonly amount: unknown;
@@ -55,13 +67,30 @@ export interface Transfer extends Applied {
 }
 
 export function submitted<W extends symbol, Q>(
-  to: Lifetime<W>,
+  path: Path<W>,
   source: string,
   amount: Q,
   policy: Capture<Q>,
 ): Contribution<W> {
   const { read } = hold(amount, policy[0]);
-  return { to, source, read };
+  return { ...path, source, read };
+}
+
+export function distribute<W extends symbol>(
+  offer: Contribution<W>,
+  deliver: (owner: Lifetime<W>, value: unknown) => void,
+  check: () => void,
+): Applied {
+  const { to, from, source, read } = offer;
+  const amount = read();
+  check();
+  if (from) {
+    deliver(from, { direction: "debit", amount: read() });
+    check();
+    deliver(to, { direction: "credit", amount: read() });
+  } else deliver(to, read());
+  check();
+  return { from, to, source, amount };
 }
 
 // Pending submissions belong to the installed receiver, so withdrawing
@@ -75,21 +104,17 @@ export function inbox<W extends symbol>() {
     prepare(
       transfers: Applied[],
       check: () => void,
-      calculated?: ReadonlyArray<Contribution<W>>,
+      calculated?: readonly unknown[],
     ) {
+      if (!pending.length) return calculated ?? [];
       const values: unknown[] = [];
-      for (const offer of calculated ? pending.concat(calculated) : pending) {
+      for (const offer of pending) {
         check();
-        values.push(offer.read());
-        check();
-        transfers.push({
-          to: offer.to,
-          source: offer.source,
-          amount: offer.read(),
-        });
+        transfers.push(
+          distribute(offer, (_owner, value) => values.push(value), check),
+        );
       }
-      check();
-      return values;
+      return calculated ? values.concat(calculated) : values;
     },
     consume() {
       pending.length = 0;

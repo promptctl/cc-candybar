@@ -3,6 +3,7 @@ import {
   sender,
   reduction,
   submitted,
+  type Route,
   type Contribution,
   type Supply,
 } from "./contribution.js";
@@ -79,7 +80,7 @@ export interface EvolutionEdit<W extends symbol> {
       Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
     >,
   >(
-    to: Receiving<W, Q> | Local<Receiving<W, Q>>,
+    to: Route<W, Q>,
     supply: Supply<NoInfer<Q>>,
     operation: Operation<I, NoInfer<Q>>,
     roles: D,
@@ -341,14 +342,17 @@ export function additions<W extends symbol>(
       }
       incoming.push({
         to: ref,
-        capture: () => submitted(ref, source, amount, policy),
+        capture: () => submitted({ to: ref }, source, amount, policy),
       });
     },
     contribute(to, supply, operation, roles, provider, project, ...policy) {
       const owner = pending.reserveLink();
       return attach(owner.ref, roles, provider, timed, (inputs) => {
-        const target = resolve(to);
-        if (!target) {
+        const pair = "from" in to ? to : undefined;
+        const target =
+          "from" in to ? resolve(resources.get(to, "to")) : resolve(to);
+        const from = pair ? resolve(resources.get(pair, "from")) : undefined;
+        if (!target || (pair && !from)) {
           failure ??= {
             cause: "inactive endpoint",
             target: to,
@@ -361,7 +365,13 @@ export function additions<W extends symbol>(
           owner: owner.ref,
           inputs,
           outputs: [],
-          rule: sender(target, supply, run, policy, resources.get),
+          rule: sender(
+            { to: target, from },
+            supply,
+            run,
+            policy,
+            resources.get,
+          ),
         });
         return { uses: inputs, enroll: owner.enroll };
       });

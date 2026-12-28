@@ -1,4 +1,4 @@
-import type { inbox, Delivery } from "./contribution.js";
+import type { inbox, Delivery, Path } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
@@ -21,7 +21,7 @@ export interface Destination<W extends symbol> extends Measurement<W> {
 type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
   | {
-      readonly to: Lifetime<W>;
+      readonly path: Path<W>;
       readonly send: (sample: Sample<W>, check: () => void) => Delivery<W>;
       needs: readonly AdvanceNeed[];
     }
@@ -116,14 +116,23 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   }
   for (const step of all.values()) {
     if ("send" in step.rule) {
-      const target = recipient(all, step.rule.to);
-      if (!target)
+      const { from, to } = step.rule.path;
+      if (from === to)
         return {
-          cause: "inactive endpoint",
-          target: step.rule.to,
-          role: "receiver",
+          cause: "incompatible endpoint",
+          role: "debit",
+          target: to,
         } as const;
-      connect(target.step, step, "contribution");
+      for (const owner of from ? [from, to] : [to]) {
+        const endpoint = recipient(all, owner);
+        if (!endpoint)
+          return {
+            cause: "inactive endpoint",
+            target: owner,
+            role: owner === from ? "debit" : "receiver",
+          } as const;
+        connect(endpoint.step, step, owner === from ? "debit" : "contribution");
+      }
     }
     for (const input of step.inputs) {
       if (input.when === "accepted") continue;
