@@ -41,7 +41,9 @@ export function restoringAcceleration(
 }
 
 export const signedTurn = (angle: number) =>
-  Math.atan2(Math.sin(angle), Math.cos(angle));
+  Math.abs(angle) <= Math.PI
+    ? angle
+    : Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export interface Socket {
   readonly translation: Spring;

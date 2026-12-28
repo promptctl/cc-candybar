@@ -2,6 +2,7 @@ import {
   clearance,
   createWorld,
   materialSystem,
+  planeFlight,
   type Attachment,
   type Fixture,
   type Loading,
@@ -9,7 +10,6 @@ import {
   type MaterialFrame,
   type Region,
 } from "@promptctl/candymotion";
-import { rapierFlight } from "@promptctl/candymotion/rapier";
 import { draws, seedByCodePoint, seedIndex } from "../utils/seed.js";
 import {
   ground,
@@ -189,10 +189,9 @@ export function shatterMotion(source: Layout, next: Layout, seed: number) {
     [...loads, ...supplies],
     { frequency, medium: { radius: 13, rate: 1.6 } },
     () =>
-      rapierFlight({
+      planeFlight({
         gravity: 1600,
         floor: ground,
-        metresPerUnit: 0.01,
         drag: 0.34,
         friction: 0.26,
         restitution: 0.34,

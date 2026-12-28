@@ -23,7 +23,6 @@ import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import type { PanelRow } from "../render/picture.js";
 import { motionOf } from "../render/part.js";
 import { revealSignal, type FittedWebMotion } from "../bar-window/motion.js";
-import { initializeRapier } from "@promptctl/candymotion/rapier";
 import { shatterDisplay } from "./shatter.js";
 import type { PanelArtwork } from "./shatter-art.js";
 import { styleOf } from "./rows.js";
@@ -31,16 +30,12 @@ import { styleOf } from "./rows.js";
 let shared: Promise<Device> | undefined;
 export function device() {
   if (!shared) {
-    shared = initializeRapier()
-      .then(() =>
-        three((event) => {
-          if (event.kind === "fault") console.warn(event.error);
-        }),
-      )
-      .catch((error) => {
-        shared = undefined;
-        throw error;
-      });
+    shared = three((event) => {
+      if (event.kind === "fault") console.warn(event.error);
+    }).catch((error) => {
+      shared = undefined;
+      throw error;
+    });
     window.addEventListener(
       "pagehide",
       () => {

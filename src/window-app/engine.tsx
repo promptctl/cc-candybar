@@ -411,7 +411,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             return;
           }
           paint = frame;
-          if (playing === undefined && !terminal)
+          // A layout transition covers the entire bar. Keep the newest
+          // sample for accepted() to reveal when the overlay comes down.
+          if (playing === undefined && !terminal && !previewing?.layout)
             panel?.sample(() => {
               if (phase().clock && paint === frame) show();
             });

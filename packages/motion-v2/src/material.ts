@@ -286,8 +286,10 @@ function observePiece(
     )
       return previous;
     return Object.freeze({
-      ...atRest(rest),
+      x: rest.x,
       y,
+      spin: 0,
+      angle: 0,
       velocity: Object.freeze({ x: 0, y: support.vy }),
       phase,
       since: mode.since,
@@ -296,7 +298,10 @@ function observePiece(
   if ((phase === "waiting" || phase === "removed") && previous?.phase === phase)
     return previous;
   return Object.freeze({
-    ...pose,
+    x: pose.x,
+    y: pose.y,
+    spin: pose.spin,
+    angle: pose.angle,
     velocity: Object.freeze(pose.velocity),
     phase,
     since: mode.kind === "waiting" ? 0 : mode.since,
@@ -476,7 +481,9 @@ function between(
           if (p === q || p.phase === "waiting" || p.phase === "removed")
             return p;
           return {
-            ...p,
+            phase: p.phase,
+            since: p.since,
+            spin: p.spin,
             x: mix(p.x, q.x),
             y: mix(p.y, q.y),
             angle: p.angle + f * signedTurn(q.angle - p.angle),

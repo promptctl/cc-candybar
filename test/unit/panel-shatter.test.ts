@@ -1,16 +1,7 @@
-import { initializeRapier } from "@promptctl/candymotion/rapier";
 import { partKey } from "../../src/render/part";
 import { inPixels, pictureOf } from "../../src/render/picture";
 import { fitMaterial, segment } from "../../src/window-app/shatter-layout";
 import { shatterMotion } from "../../src/window-app/shatter-motion";
-
-beforeAll(() => {
-  jest.useFakeTimers();
-  return initializeRapier();
-});
-afterAll(() => {
-  jest.useRealTimers();
-});
 
 function label(x = 0, y = 30, group = String(x) + "/" + y) {
   return segment(

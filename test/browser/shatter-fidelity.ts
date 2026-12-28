@@ -2,7 +2,6 @@ import { grid, surface } from "../../site/ui/shatter/art";
 import { scene as prototype } from "../../site/ui/shatter/scene";
 import { playback } from "../../site/ui/shatter/playback";
 import { frames } from "../../site/ui/shatter/frame";
-import { initializeRapier } from "@promptctl/candymotion/rapier";
 import { stage } from "../../src/window-app/shatter-view";
 import { contour, panelSurface } from "../../src/window-app/shatter-art";
 import { shatterMotion } from "../../src/window-app/shatter-motion";
@@ -12,7 +11,6 @@ import { land } from "./runner";
 // implementations with the same artwork and independently fitted physics.
 async function compare() {
   const cell = await grid();
-  await initializeRapier();
   const profile = contour(document),
     meter = 1317;
   const reference = document.createElement("canvas"),
