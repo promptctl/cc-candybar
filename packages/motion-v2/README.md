@@ -12,8 +12,8 @@ if (area([3, 4]) !== 12) throw Error("area");
 const incomplete: Parameters<typeof area>[0] = [3];
 ```
 
-Run `npm test` with development dependencies installed to build, pack and
-exercise these examples in an isolated consumer.
+In the source checkout, run `npm test` from `packages/motion-v2` with development
+dependencies installed to build, pack and exercise these examples in isolation.
 
 ## Describe a sheet and its hinge
 
@@ -286,5 +286,5 @@ Use `Partition.sourceAt` to sample captured ink at an inherited location.
 A new surface takes its own appearance. Use `Partition.survivors` to resolve
 a support. A shared point needs a choice, even when the coordinates agree.
 
-The [headless example](test/consumer/partition.ts) applies both operations to
-one supplied ring split. Run `npm test` to exercise it in both storage orders.
+The [headless example](https://github.com/promptctl/cc-candybar/blob/main/packages/motion-v2/test/consumer/partition.ts)
+applies both operations to one supplied ring split in both storage orders.

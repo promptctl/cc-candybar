@@ -13,17 +13,18 @@ import {
   type Split,
 } from "./ring.js";
 
-const accent = {
-  outline: [
-    [2, 5],
-    [3, 6],
-  ],
-};
-const initial = {
-  text: "A\u0301",
-  accent,
-  ink: ({ local }: Original) => `ink at ${local.x},${local.y}`,
-};
+function cluster() {
+  return {
+    text: "A\u0301",
+    accent: {
+      outline: [
+        [2, 5],
+        [3, 6],
+      ],
+    },
+    ink: ({ local }: Original) => `ink at ${local.x},${local.y}`,
+  };
+}
 const area = 4 * 4 - 2 * 2;
 if (left.area !== 6 || right.area !== 6 || left.area + right.area !== area)
   throw Error("ring area");
@@ -33,8 +34,14 @@ for (const order of [
   [right, left],
 ]) {
   const { sourceAt, survivors } = partition(order);
-  const live = { ...initial };
-  const paint = { ...live, ink: clip(sourceAt, live.ink, "red") };
+  const live = cluster();
+  // [LAW:one-way-deps] The host owns mutable outlines. A fragment
+  // carries its own copy of the cluster geometry at the instant of the cut.
+  const paint = {
+    text: live.text,
+    accent: { outline: live.accent.outline.map((point) => point.slice()) },
+    ink: clip(sourceAt, live.ink, "red"),
+  };
   const displayed = (part: typeof left, dx: number, x: number, y: number) => {
     const point = part.at(x - dx, y);
     return point && paint.ink(point);
@@ -53,7 +60,7 @@ for (const order of [
   const density = clip(sourceAt, (p: Original) => p.local.x * 2, 0);
   if (density(seam) !== 4 || density(edge) !== 0)
     throw Error("material density");
-  const blue = clip(sourceAt, initial.ink, "blue");
+  const blue = clip(sourceAt, live.ink, "blue");
   if (
     paint.ink(edge) !== "red" ||
     blue(edge) !== "blue" ||
@@ -62,11 +69,12 @@ for (const order of [
   )
     throw Error("edge appearance");
   live.text = "B";
-  live.accent = { outline: [] };
+  live.accent.outline[0]?.splice(0, 2, 10, 20);
+  live.accent.outline.pop();
   live.ink = () => "reshaped";
   if (
     paint.text !== "A\u0301" ||
-    paint.accent !== accent ||
+    JSON.stringify(paint.accent.outline) !== "[[2,5],[3,6]]" ||
     clip(sourceAt, live.ink, "red")(seam) !== "reshaped" ||
     displayed(right, 10, 13.5, 2) !== "ink at 3.5,2"
   )
@@ -93,16 +101,25 @@ for (const order of [
     cut(onCut, pieces, survivors, Symbol()) !== onCut
   )
     throw Error("unresolved choice");
-  const selected = cut(onCut, pieces, survivors, right.face.id);
-  if (selected.shape !== pieces || selected.anchor?.face.id !== right.face.id)
-    throw Error("right support");
-  const missing = sheetAt(2, 2);
+  for (const { face } of [left, right]) {
+    const selected = cut(onCut, pieces, survivors, face.id);
+    if (
+      selected.shape !== pieces ||
+      selected.anchor?.face.id !== face.id ||
+      selected.anchor.local.x !== 2 ||
+      selected.anchor.local.y !== 0.5
+    )
+      throw Error("chosen support");
+  }
+  // Remove the right half entirely. A previously supported point is lost.
+  const missing = sheetAt(3.5, 2);
+  const remaining = partition([left]).survivors;
   if (
-    survivors(missing.anchor).kind !== "missing" ||
-    cut(missing, pieces, survivors) !== missing
+    remaining(missing.anchor).kind !== "missing" ||
+    cut(missing, pieces, remaining) !== missing
   )
     throw Error("no match");
-  const released = cut(missing, pieces, survivors, "release");
+  const released = cut(missing, pieces, remaining, "release");
   if (released.shape !== pieces || released.anchor !== undefined)
     throw Error("release");
 }
@@ -111,7 +128,7 @@ function controls(map: Split, at: Fragment, old: Original) {
   // @ts-expect-error A position alone cannot distinguish the faces at a seam.
   map.sourceAt(at.local);
   // @ts-expect-error A newly exposed edge has no inherited sample.
-  initial.ink(map.sourceAt(at));
+  cluster().ink(map.sourceAt(at));
   // @ts-expect-error There may be no survivor or several.
   const unchecked: Fragment = map.survivors(old).value;
   // @ts-expect-error A face and its local coordinates share a representation.
@@ -131,5 +148,5 @@ function controls(map: Split, at: Fragment, old: Original) {
   // @ts-expect-error The backward mapping cannot resolve an attachment.
   cut({ shape: sheet, anchor: old }, pieces, map.sourceAt);
   // @ts-expect-error The forward mapping cannot recover ink.
-  clip(map.survivors, initial.ink, "red");
+  clip(map.survivors, cluster().ink, "red");
 }
