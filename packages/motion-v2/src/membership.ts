@@ -6,6 +6,7 @@ import {
   type Evidence,
   type Cursor,
   type Payload,
+  type Producers,
 } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal, NumericalFault } from "./provision.js";
@@ -14,7 +15,6 @@ import {
   isSlot,
   type Claimable,
   type Lifetime,
-  type Events,
   type Location,
   type Reading,
   type Reference,
@@ -63,40 +63,12 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   const required = requirements<W>();
   const graph = dependencies<W>();
   const events = streams();
-  function subscribe<
-    const P extends readonly [Events<W, Scalar>, ...Events<W, Scalar>[]],
-  >(...sources: P): Outcome<Cursor<Payload<P[number]>>> {
-    return access<Cursor<Payload<P[number]>>>(sources, () => {
-      if (!sources.length)
-        return {
-          accepted: false,
-          target: sources,
-          cause: "missing producer",
-          role: 0,
-          revision,
-        };
-      const rank = new Map<object, number>();
-      for (const [i, source] of sources.entries()) {
-        if (!source || !graph.emits(source))
-          return {
-            accepted: false,
-            target: source ?? sources,
-            role: i,
-            cause: "missing producer",
-            revision,
-          };
-        if (rank.has(source))
-          return {
-            accepted: false,
-            target: source,
-            role: i,
-            cause: "duplicate role",
-            revision,
-          };
-        rank.set(source, i);
-      }
-      return accepted(events.subscribe<Payload<P[number]>>(rank));
-    });
+  function subscribe<const P extends Producers<W>>(
+    ...sources: P
+  ): Outcome<Cursor<Payload<P[number]>>> {
+    return access(sources, () =>
+      events.subscribe(sources, graph.emits, revision),
+    );
   }
   let revision = 0;
   let stopped: "disposed" | Fault | undefined;

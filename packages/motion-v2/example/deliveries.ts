@@ -45,11 +45,18 @@ const link = result(w.connect(["endpoint"], { endpoint: x }));
 if (w.subscribe(link).accepted) throw Error("relationship as events");
 // @ts-expect-error Reading authority does not imply events.
 if (w.subscribe(x).accepted) throw Error("reading as events");
+// A single merge retains the union of two independent payload types.
+const [numberSource] = result(
+  w.edit(
+    (d) => [d.onInterval(() => ({ needs: [], occurrences: [42] }))] as const,
+  ),
+);
+const both = result(w.subscribe(numberSource, alarm));
 const reports: Occurrence[] = [];
 function advance() {
   const tick = w.time.advance(1);
   if (!tick.accepted) throw Error("interval");
-  reports.push(...tick.occurrences);
+  reports.push(...tick.occurrences.filter((event) => event.origin === alarm));
 }
 advance();
 refuse = true;
@@ -88,6 +95,12 @@ verify(kept, reports);
 verify(a.read(), []);
 verify(b.read(), reports);
 verify(later.read(), reports.slice(2));
+const mixture: ReadonlyArray<Occurrence<42 | "complete">> = both.read();
+if (
+  mixture.map((e) => e.payload).join() !==
+  "42,complete,complete,complete,complete"
+)
+  throw Error("lost payload type");
 const [failure] = result(
   w.edit(
     (d) =>

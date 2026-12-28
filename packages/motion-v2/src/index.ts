@@ -20,7 +20,13 @@ export type { Supply, Flow, Route } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
 export type { Receiving, Transformation } from "./access.js";
 export { exchange } from "./evolution.js";
-export type { Transfer, Occurrence, Cursor, Payload } from "./occurrence.js";
+export type {
+  Transfer,
+  Occurrence,
+  Cursor,
+  Payload,
+  Producers,
+} from "./occurrence.js";
 export type {
   Activity,
   Exchange,

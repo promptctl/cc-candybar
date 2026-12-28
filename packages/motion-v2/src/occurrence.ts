@@ -40,6 +40,10 @@ export type Report = Outcome<undefined> & {
   readonly transfers: readonly Transfer[];
 };
 
+export type Producers<W extends symbol> = readonly [
+  Events<W, Scalar>,
+  ...Events<W, Scalar>[],
+];
 export type Payload<P> =
   P extends Events<symbol, infer E extends Scalar> ? E : never;
 export interface Cursor<E extends Scalar> {
@@ -52,7 +56,41 @@ export function streams() {
   }
   let subscribers: Map<object, Set<Reader>> | undefined;
   return {
-    subscribe<E extends Scalar>(rank: ReadonlyMap<object, number>): Cursor<E> {
+    subscribe<const P extends Producers<symbol>>(
+      sources: P,
+      emits: (target: object) => boolean,
+      revision: number,
+    ): Outcome<Cursor<Payload<P[number]>>> {
+      type E = Payload<P[number]>;
+      if (!sources.length)
+        return {
+          accepted: false,
+          target: sources,
+          cause: "missing producer",
+          role: 0,
+          revision,
+        };
+      const rank = new Map<object, number>();
+      for (const [i, source] of sources.entries()) {
+        if (!source || !emits(source))
+          return {
+            accepted: false,
+            target: source ?? sources,
+            role: i,
+            cause: "missing producer",
+            revision,
+          };
+        if (rank.has(source))
+          return {
+            accepted: false,
+            target: source,
+            role: i,
+            cause: "duplicate role",
+            revision,
+          };
+        rank.set(source, i);
+      }
+
       subscribers ??= new Map();
       const reader: Reader = { waiting: [] };
       for (const origin of rank.keys()) {
@@ -61,18 +99,22 @@ export function streams() {
         readers.add(reader);
       }
       return {
-        read() {
-          const facts = reader.waiting as Array<Occurrence<E>>;
-          reader.waiting = [];
-          // Stable ties preserve producer-local sequence. The host has a different order.
-          if (rank.size > 1)
-            facts.sort(
-              (a, b) =>
-                a.revision - b.revision ||
-                a.tick.value - b.tick.value ||
-                rank.get(a.origin)! - rank.get(b.origin)!,
-            );
-          return facts;
+        accepted: true,
+        revision,
+        result: {
+          read() {
+            const facts = reader.waiting as Array<Occurrence<E>>;
+            reader.waiting = [];
+            // Stable ties preserve producer-local sequence. The host has a different order.
+            if (rank.size > 1)
+              facts.sort(
+                (a, b) =>
+                  a.revision - b.revision ||
+                  a.tick.value - b.tick.value ||
+                  rank.get(a.origin)! - rank.get(b.origin)!,
+              );
+            return facts;
+          },
         },
       };
     },
