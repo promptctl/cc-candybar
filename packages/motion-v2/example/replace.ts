@@ -141,3 +141,24 @@ for (const first of [true, false]) {
     throw Error("wrote a retired value");
   result(world.withdraw(length));
 }
+
+// A packed provider can move its cursor immediately after each declaration.
+const stage = createWorld(scope);
+const a = result(stage.install(point));
+const b = result(stage.install(point));
+const provider = { selected: a };
+const [first, second] = result(
+  stage.edit((edit) => {
+    const one = edit.connect(["selected"], provider);
+    provider.selected = b;
+    return [one, edit.connect(["selected"], provider)] as const;
+  }),
+);
+if (stage.withdraw(a).accepted || stage.withdraw(b).accepted)
+  throw Error("retargeted the first use");
+result(stage.withdraw(second));
+result(stage.withdraw(b));
+if (stage.withdraw(a).accepted)
+  throw Error("second withdrawal removed both uses");
+result(stage.withdraw(first));
+result(stage.withdraw(a));

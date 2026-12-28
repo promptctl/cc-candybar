@@ -84,6 +84,10 @@ export const world = createWorld(Symbol("stage"));
   const solver = "example/rapier.ts";
   run(cwd, files.filter((file) => file !== solver), "ES2022");
 
+  // The probe instruments JS collections in its own process.
+  cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
+  execFileSync(process.execPath, ["visits.mjs"], { cwd });
+
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
     "../",

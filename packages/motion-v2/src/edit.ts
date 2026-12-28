@@ -87,8 +87,6 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       outputs.push(binding);
     }
   }
-  const unresolved = added?.resolve();
-  if (unresolved) return unresolved;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)

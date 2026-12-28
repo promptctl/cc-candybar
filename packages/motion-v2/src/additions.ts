@@ -35,10 +35,9 @@ export function additions<W extends symbol>() {
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
   type Connection = ReturnType<typeof pending.reserveLink>;
-  const connections = new Map<
-    Connection,
-    () => ReturnType<typeof select<W, Declarations>>
-  >();
+  let failure:
+    | Extract<ReturnType<typeof select<W, Declarations>>, { cause: string }>
+    | undefined;
   const links: Array<{ uses: ReadonlyArray<Use<W>>; owner: Connection }> = [];
   const requests = new Map<Reading<W, unknown>, () => void>();
 
@@ -62,7 +61,11 @@ export function additions<W extends symbol>() {
       const name = new Local<Lifetime<W>>();
       const owner = pending.reserveLink();
       names.set(name, owner.ref);
-      connections.set(owner, () => select(owner.ref, roles, provider, resolve));
+      // Capture only what this call selected. A provider may move its
+      // cursor to a different row for the next connection.
+      const selection = select(owner.ref, roles, provider, resolve);
+      if (selection.cause) failure ??= selection;
+      else links.push({ owner, uses: selection.uses });
       return name;
     },
   };
@@ -70,15 +73,8 @@ export function additions<W extends symbol>() {
     commands,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
     value: pending.value,
-    resolve() {
-      for (const [owner, resolveConnection] of connections) {
-        const chosen = resolveConnection();
-        if (chosen.cause) return chosen;
-        links.push({ owner, uses: chosen.uses });
-      }
-      return undefined;
-    },
     checkMembership(survives: (reading: Reading<W, unknown>) => boolean) {
+      if (failure) return failure;
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))
