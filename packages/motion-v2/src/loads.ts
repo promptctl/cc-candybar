@@ -11,16 +11,17 @@ import type {
 export type PhysicalFrame<Id extends symbol> =
   | "world"
   | (symbol extends Id ? never : { readonly local: Id });
-export type LoadReceiver = Subject<
-  symbol,
-  { accepts: "N" } | { accepts: "N s" }
->;
+type LoadUnit = "N" | "N s";
+export type LoadReceiver<
+  Id extends symbol = symbol,
+  Unit extends LoadUnit = LoadUnit,
+> = Subject<Id, { accepts: Unit }>;
 
 // [LAW:locality-or-seam] A load needs the chosen endpoint, its frame and
 // its unit. Paint and other capabilities impose no work on the sender.
 type Load<T extends LoadReceiver> = T extends LoadReceiver
   ? Components<Quantity<T["accepts"]>> & {
-      readonly target: Readonly<Pick<T, keyof LoadReceiver>>;
+      readonly target: LoadReceiver<T["id"], T["accepts"]>;
       readonly at: Point<PhysicalFrame<T["id"]>>;
     }
   : never;

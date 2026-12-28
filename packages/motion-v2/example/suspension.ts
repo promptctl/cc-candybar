@@ -1,6 +1,7 @@
 import type {
   AppliedLoad,
   Attribute,
+  LoadReceiver,
   Point,
   Quantity,
   Relationship,
@@ -50,66 +51,83 @@ const revised: Attribute<Hole<typeof replacement>, Local<typeof sheet>> = {
   domain: "point",
   read: locate,
 };
-const angle: State<Quantity<"rad">, { solver: "rigid" }> = {
-  initial: { unit: "rad", value: 0 },
-  evolution: { solver: "rigid" },
-};
-function suspend(anchor: Local<typeof sheet>) {
-  const panel: Anchor<typeof sheet> & {
-    readonly angle: typeof angle;
-    readonly accepts: "N s";
-  } = {
-    id: sheet,
-    angle,
-    accepts: "N s",
-    anchor,
-  };
-  const hinge: Hinge = {
-    id: pivot,
-    endpoints: { support: rail, [moving]: panel },
-  };
-  const impulse: AppliedLoad<typeof panel> = {
-    target: panel,
-    at: panel.anchor,
+// [LAW:composability] Attachment, loading and driving are independent uses.
+function attach(endpoints: Mount): Hinge {
+  return { id: pivot, endpoints };
+}
+
+type Receiver = LoadReceiver<typeof sheet, "N s">;
+function push(
+  target: Receiver,
+  at: Local<typeof sheet>,
+): AppliedLoad<Receiver> {
+  return {
+    target,
+    at,
     x: { unit: "N s", value: 0 },
     y: { unit: "N s", value: 1 },
   };
-  return { hinge, impulse, panel };
 }
 
 type Motor = Subject<Hinge["id"], { actuation: "motor" }>;
 function drive(target: Motor, speed: Speed) {
   return { target: target.id, speed };
 }
-const left = suspend(holes.read(hole(outline, -1)));
-const right = suspend(holes.read(hole(outline, 1)));
-const updated = suspend(revised.read(hole(replacement, 1)));
+
+const angle: State<Quantity<"rad">, { solver: "rigid" }> = {
+  initial: { unit: "rad", value: 0 },
+  evolution: { solver: "rigid" },
+};
+const panel: Receiver &
+  Anchor<typeof sheet> & { readonly angle: typeof angle } = {
+  id: sheet,
+  accepts: "N s",
+  angle,
+  anchor: holes.read(hole(outline, -1)),
+};
+const left = attach({ support: rail, [moving]: panel });
+const rightAnchor = holes.read(hole(outline, 1));
+const right = attach({
+  support: rail,
+  [moving]: { id: sheet, anchor: rightAnchor },
+});
+const replacementAnchor = revised.read(hole(replacement, 1));
+const updated = attach({
+  support: rail,
+  [moving]: { id: sheet, anchor: replacementAnchor },
+});
 // @ts-expect-error A replacement selection cannot address the old outline.
 const stale: Parameters<typeof holes.read>[0] = hole(replacement, 1);
-const speed: Speed = { unit: "rad/s", value: 2 };
-const command = drive({ id: left.hinge.id, actuation: "motor" }, speed);
-const remounted = drive({ ...updated.hinge, actuation: "motor" }, speed);
-const relocated = drive({ ...right.hinge, actuation: "motor" }, speed);
-const reverse = drive(
-  { ...right.hinge, actuation: "motor" },
-  { ...speed, value: -2 },
+
+const leftLoad = push(panel, left.endpoints[moving].anchor);
+const rightLoad = push(
+  { id: sheet, accepts: "N s" },
+  right.endpoints[moving].anchor,
 );
 if (
-  command.target !== pivot ||
-  remounted.target !== command.target ||
-  updated.panel.anchor.frame.local !== sheet ||
-  updated.impulse.at.x !== right.impulse.at.x ||
-  relocated.target !== command.target ||
-  relocated.speed.value !== command.speed.value ||
-  reverse.target !== pivot ||
-  command.speed.value !== 2 ||
-  reverse.speed.value !== -2 ||
-  left.hinge.endpoints.support !== right.hinge.endpoints.support ||
-  right.hinge.endpoints[moving].anchor !== right.impulse.at ||
-  left.impulse.at.x !== -2 ||
-  right.impulse.at.x !== 2
+  leftLoad.at.x !== -2 ||
+  rightLoad.at.x !== 2 ||
+  updated.endpoints[moving].anchor.frame.local !== sheet ||
+  replacementAnchor.x !== rightLoad.at.x ||
+  left.endpoints.support !== right.endpoints.support
 )
-  throw Error("suspension");
+  throw Error("sheet anchor");
+
+const speed: Speed = { unit: "rad/s", value: 2 };
+const command = drive({ id: left.id, actuation: "motor" }, speed);
+for (const hinge of [left, right, updated]) {
+  const motor = { ...hinge, actuation: "motor" } as const;
+  const forward = drive(motor, speed);
+  const reverse = drive(motor, { ...speed, value: -2 });
+  if (
+    command.target !== pivot ||
+    forward.target !== command.target ||
+    reverse.target !== command.target ||
+    forward.speed.value !== 2 ||
+    reverse.speed.value !== -2
+  )
+    throw Error("motor command");
+}
 
 // [LAW:one-way-deps] Only the declared endpoints supply the physical anchors.
 class Bracket {
@@ -133,13 +151,13 @@ class PaintedBracket {
   }
 }
 for (const endpoints of [
-  left.hinge.endpoints,
-  new Bracket(left.panel),
-  new PaintedBracket(left.panel),
+  left.endpoints,
+  new Bracket(panel),
+  new PaintedBracket(panel),
 ]) {
-  const hinge: Hinge = { id: pivot, endpoints };
+  const hinge = attach(endpoints);
   if (
-    hinge.endpoints[moving].anchor !== left.impulse.at ||
+    hinge.endpoints[moving].anchor !== leftLoad.at ||
     drive({ ...hinge, actuation: "motor" }, speed).target !== command.target
   )
     throw Error("endpoint storage");
@@ -149,9 +167,9 @@ const motor = { actuation: "motor", speed } as const;
 const other = Symbol("other hinge");
 const different: Relationship<typeof other, Mount> = {
   id: other,
-  endpoints: left.hinge.endpoints,
+  endpoints: left.endpoints,
 };
-const measured = { ...left.hinge, speed };
+const measured = { ...left, speed };
 // @ts-expect-error A speed reading doesn't actuate the passive hinge.
 const passive: Motor = measured;
 // @ts-expect-error An anonymous motor identifies no hinge.
@@ -160,11 +178,15 @@ const disconnected: Motor = motor;
 const swapped: Motor = { ...different, ...motor };
 // @ts-expect-error The sheet identity alone supplies no anchor.
 const missing: Mount = { support: rail, [moving]: { id: sheet } };
+// @ts-expect-error An anchor alone does not receive impulses.
+const unprepared: Receiver = right.endpoints[moving];
+// @ts-expect-error A force receiver cannot take the already integrated impulse.
+const wrongQuantity: Receiver = { id: sheet, accepts: "N" };
 // @ts-expect-error A support-local point cannot describe a load on the sheet.
-const misplaced: typeof left.impulse = { ...left.impulse, at: rail.anchor };
+const misplaced: typeof leftLoad = { ...leftLoad, at: rail.anchor };
 const pixel: Point<"screen"> = { frame: "screen", x: 40, y: 10 };
 // @ts-expect-error Screen coordinates require a physical mapping.
-const projected: typeof left.impulse = { ...left.impulse, at: pixel };
+const projected: typeof leftLoad = { ...leftLoad, at: pixel };
 const glow: Quantity<"brightness"> = { unit: "brightness", value: 1 };
 // @ts-expect-error Changing brightness cannot apply an impulse.
-const appearance: typeof left.impulse = { ...left.impulse, x: glow };
+const appearance: typeof leftLoad = { ...leftLoad, x: glow };
