@@ -41,6 +41,7 @@ export function readTypeConfig(
   report: (d: ts.Diagnostic) => void = (error) => {
     throw Error(ts.flattenDiagnosticMessageText(error.messageText, "\n"));
   },
+  extended?: Map<string, ts.ExtendedConfigCacheEntry>,
 ) {
   return ts.getParsedCommandLineOfConfigFile(
     config,
@@ -49,6 +50,7 @@ export function readTypeConfig(
       ...ts.sys,
       onUnRecoverableConfigFileDiagnostic: report,
     },
+    extended,
   );
 }
 

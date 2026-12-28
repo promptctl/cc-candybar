@@ -27,13 +27,17 @@ Run the repository’s `lit-workflow` skill for the current phase. Lit dependenc
 
 Record the last line only after Brandon approves the complete candidate. Recheck the delivered revision before closing the specification and when starting the foundation. Later implementation evidence can refine individual clauses under the decision table below. The initial approval remains a historical record.
 
-**Implementation.** Write each planned behavior on its own `Behavior: name` line, in order, with distinct names. Run the corresponding command before each action. After success, use the indicated first line in a fresh Lit comment. Use inspectable revisions or diffs. Keep the fields free of the pipe separator.
+**Implementation.** Assign the ticket to the implementing session. Write each planned behavior on its own `Behavior: name` line, in order, with distinct names. Challenge it with the relevant [foundation review cases](FOUNDATION-REVIEW.md). An independent reviewer records the plan decision under their own session using `lit workflows show motion-investigate`. Check it before implementation. Use inspectable revisions or diffs for each behavior. Keep the fields free of the pipe separator.
 
-| Before action | First line after success |
+| Check | Evidence or next action |
 | --- | --- |
-| `node scripts/check-motion.mjs build <id>` | `Motion build \| name \| result \| checks` |
-| `node scripts/check-motion.mjs pass <id>` before each pass | `Motion pass \| name \| starting revision \| result \| checks` |
-| `node scripts/check-motion.mjs review <id>` | Review the completed sequence for every behavior. |
+| `node scripts/check-motion.mjs plan <id>` before coding | First obtain `Architecture plan \| plan digest \| approved \| case and judgment` from the reviewer. |
+| `node scripts/check-motion.mjs build <id>` before implementing one behavior | After success record `Motion build \| name \| result \| checks`. |
+| `node scripts/check-motion.mjs pass <id>` before each pass | After success record `Motion pass \| name \| starting revision \| result \| checks`. |
+| `node scripts/check-motion.mjs review <id>` | Assign the independent reviewer to judge each behavior and both full passes. |
+| `node scripts/check-motion.mjs merge <id>` | Require the reviewer’s own architectural verdict on the proposed commit. |
+
+Record evidence with `lit comment add <id> --by "$CODEX_THREAD_ID" --body-file -` from the session doing the work. The reviewer records `approved` or `changes` directly. A changed plan needs its own decision. Follow `lit workflows show motion-review` for the proposed commit. When replacing a discarded implementation on a reopened ticket with existing records, `Motion restart | reason` starts a fresh sequence including plan review.
 
 Each pass starts from the preceding result. The checker verifies the sequence and links between revisions. Engineering judgment determines when a pass is complete. Record that judgment in the comment body as described [below](#the-full-pass). A failed or unfinished pass leaves the next step blocked.
 
@@ -51,19 +55,11 @@ Implement the smallest working behavior, its second use and control. Keep this w
 
 ## The full pass
 
-**What would we build today, knowing what we learned?** Start fresh from the author’s purposes. Reconsider all of CandyMotion and its consumers, including earlier work outside the new behavior’s dependency chain. Follow the [independence and migration rules](README.md#how-to-use-earlier-work). Exercise the previous package separately. Keep its architecture out of foundation decisions.
+Run [`/consistency-pass`](../../.agents/skills/consistency-pass/SKILL.md) once on the entire CandyMotion codebase and all consumers. Apply `laws:code`. Follow the [independence and migration rules](README.md#how-to-use-earlier-work). Exercise the previous package separately. Keep its architecture out of foundation decisions.
 
-**Trace each purpose through the application.** From the specification, follow each implemented promise through its data, operations, integrations, callers, examples, tests and build boundaries. Then work back from each consumer. What does it actually need to do its job? Which decisions can change independently? Where would changing one force someone to understand or edit another? Challenge the answers with different providers, representations and combinations, including the old examples.
+Trace the [participation contracts](PARTICIPATION.md) through the implemented behaviors and challenge them with the [conformance cases](CONFORMANCE.md). Resolve discrepancies with the decision table below. Recheck both independent builds and tests, including applicable performance, integration, appearance and interaction guarantees.
 
-**Refactor everywhere the answers lead.** Separate responsibilities that change for different reasons. Bring together decisions that must change together. Let each consumer ask only for what its purpose requires. Make unavoidable relationships explicit in the contract. Reconcile discrepancies using the decision table below. Update all affected uses and retire the obsolete paths, state, coordination and instructions in this pass. Expect changes throughout the codebase on both passes.
-
-**Try changing the result.** For example, replace the mechanics of a sheet while keeping its dimensions. Can the width operation still work on an outline alone? Removing an import while requiring the same sheet would leave the problem intact. Exercise the changed use and its controls through the public contract. Recheck existing behavior, both independent builds and any applicable performance, integration, appearance or interaction guarantees.
-
-**Keep going.** After refactoring, reconsider the whole design again. A simpler representation can expose duplicate decisions elsewhere. Pursue every worthwhile simplification you can defend, including ones revealed by the changes. Saving an identified improvement for the next pass defeats the independent second look.
-
-**Finish when you can defend the resulting design.** Compare with the start of this pass. Explain how each changed part now serves one purpose, what can change independently, and what code and coordination that made unnecessary. Account for any new obligations. Challenge the strongest remaining alternative. If it would make the design simpler, implement it and repeat the checks. Formatting, moving complexity or weakening coverage buys nothing. If the work still leaves unrelated responsibilities entangled or more machinery for the same job, revisit the design before advancing.
-
-In the Lit comment, describe the investigation across the codebase, the decisions and their consequences, what you exercised, and why you stopped. Link revised promises to the cases that forced them. Keep the distinguishing cases as regression tests. A line count, import count or list of files cannot answer those questions.
+Put the skill’s findings and verification results in the [Motion pass comment](#lit-evidence). Explain what you examined across the codebase and why the pass is complete. Link revised promises to the cases that forced them.
 
 ## When the specification and reality disagree
 

@@ -9,13 +9,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // [LAW:behavior-not-structure] Only the archive travels to the consumer.
-function install(cwd) {
+function install(cwd, packageDir) {
   const archive = execFileSync(
     "npm",
-    ["pack", "--silent", "--pack-destination", cwd],
+    ["pack", "--silent", "--pack-destination", cwd, packageDir],
     {
       encoding: "utf8",
     },
@@ -24,7 +25,6 @@ function install(cwd) {
     .split("\n")
     .at(-1);
   assert.ok(archive);
-  writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
   execFileSync(
     "npm",
     [
@@ -37,10 +37,15 @@ function install(cwd) {
     ],
     { cwd },
   );
-  return join(cwd, "node_modules/@promptctl/candymotion");
+  const tree = JSON.parse(
+    execFileSync("npm", ["query", "*", "--offline"], { cwd, encoding: "utf8" }),
+  );
+  assert.ok(!tree.some(({ name }) => name === "@promptctl/motion"));
+  return tree;
 }
 
 function examplesFrom(pkg, cwd) {
+  cpSync(join(pkg, "example"), cwd, { recursive: true });
   const readme = readFileSync(join(pkg, "README.md"), "utf8");
   const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
   assert.ok(examples.length);
@@ -54,38 +59,31 @@ function examplesFrom(pkg, cwd) {
 test("a clean consumer can load the package and use its public types", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const pkg = install(cwd);
-  const installed = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
-  for (const group of [
-    "dependencies",
-    "optionalDependencies",
-    "peerDependencies",
-  ])
-    assert.deepEqual(Object.keys(installed[group] ?? {}), [], group);
-  execFileSync(
-    process.execPath,
-    ["--input-type=module", "-e", 'import "@promptctl/candymotion"'],
-    { cwd },
-  );
+  writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
+  install(cwd, ".");
+  const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
-  cpSync(new URL("./consumer", import.meta.url), join(cwd, "consumer"), {
-    recursive: true,
-  });
-  files.push(
-    "consumer/partition.ts",
-    "consumer/membership.ts",
-    "consumer/composition.ts",
-    "consumer/operations.ts",
-    "consumer/dependencies.ts",
-    "consumer/clock.ts",
-    "consumer/advancement.ts",
-    "consumer/transfers.ts",
-    "consumer/observations.ts",
-    "consumer/scheduling.ts",
-    "consumer/inspection.ts",
-    "consumer/continuation.ts",
+  run(cwd, ["position.ts", ...files], "ES2022");
+
+  // [LAW:one-way-deps] Only the independent application selects a solver.
+  const fork = new URL(
+    "../",
+    import.meta.resolve("@promptctl/rapier2d-compat"),
   );
-  // [LAW:one-way-deps] A headless consumer has no browser ambient types.
+  const tree = install(cwd, fileURLToPath(fork));
+  const release = tree.find(
+    ({ name }) => name === "@promptctl/rapier2d-compat",
+  );
+  assert.equal(
+    release?.version,
+    JSON.parse(readFileSync("package.json", "utf8")).devDependencies[
+      "@promptctl/rapier2d-compat"
+    ],
+  );
+  run(cwd, ["rapier.ts"], "ES2022,ESNext.Disposable,WebWorker");
+});
+
+function run(cwd, files, lib) {
   execFileSync(
     "tsc",
     [
@@ -95,11 +93,14 @@ test("a clean consumer can load the package and use its public types", (t) => {
       "--target",
       "ES2022",
       "--lib",
-      "ES2022",
+      lib,
       ...files,
     ],
     { cwd, stdio: "inherit" },
   );
   for (const file of files)
-    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], { cwd });
-});
+    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], {
+      cwd,
+      stdio: "inherit",
+    });
+}
