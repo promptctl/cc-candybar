@@ -1,3 +1,4 @@
+import type { Evidence, Trace } from "./inspection.js";
 import { type Events, Emission, type Tick } from "./description.js";
 import type { Admission, Rejection, Outcome } from "./binding.js";
 
@@ -249,23 +250,46 @@ export function observations(inputPending: () => boolean) {
     return stop;
   }
 
+  const traces = new Set<(trace: Trace) => void>();
+  function trace(listener: (trace: Trace) => void) {
+    const send = (data: Trace) => listener(data);
+    traces.add(send);
+    return () => {
+      traces.delete(send);
+    };
+  }
+
   function publish(
     at: Publication,
     values: Iterable<Admission>,
     facts: ReturnType<typeof emissions> | undefined,
     causes: ReadonlyMap<Admission, string>,
+    details?: Evidence,
   ) {
-    if (!watches.active && !cursors.active) return drain();
+    if (!details && !watches.active && !cursors.active) return drain();
     const retiring = new Map<Admission, Retirement>();
     for (const [subject, cause] of causes)
       retiring.set(
         subject,
         Object.freeze({ ...at, kind: "retired", subject, cause }),
       );
-    if (cursors.active) {
-      const batch = facts?.publish(at) ?? new Map();
+    if (cursors.active || details) {
+      const batch: Batch = facts?.publish(at) ?? new Map();
       for (const deliver of cursors.select(batch.keys(), causes.keys()))
         deliver(batch, retiring);
+      if (details) {
+        const occurrences = Array.from(batch.values()).flatMap((entries) =>
+          entries.map(({ value, ...event }) => Object.freeze(event)),
+        );
+        const evidence = Object.freeze({
+          ...details,
+          ...at,
+          retirements: Object.freeze([...retiring.values()]),
+          occurrences: Object.freeze(occurrences),
+        });
+        for (const listener of [...traces])
+          if (traces.has(listener)) notify(() => listener(evidence));
+      }
     }
     if (watches.active) {
       const listeners = watches.select(values, causes.keys());
@@ -273,5 +297,16 @@ export function observations(inputPending: () => boolean) {
     }
     drain();
   }
-  return { cursor, watch, publish, respond, reported, drain };
+  return {
+    cursor,
+    watch,
+    publish,
+    respond,
+    reported,
+    drain,
+    trace,
+    get tracing() {
+      return traces.size > 0;
+    },
+  };
 }

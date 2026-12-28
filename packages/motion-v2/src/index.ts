@@ -25,3 +25,10 @@ export { accepted, current } from "./binding.js";
 export { tick, type Clock, type Ratio, type Playback } from "./clock.js";
 export { Events, type Emission } from "./description.js";
 export type { Occurrence, Retirement, Sample, Cursor } from "./observation.js";
+export type {
+  Inspection,
+  Trace,
+  Evaluation,
+  Scheduled,
+  Origin,
+} from "./inspection.js";

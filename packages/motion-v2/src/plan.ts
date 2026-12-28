@@ -124,7 +124,7 @@ function compile(
 }
 
 type Needs = (item: Calculation) => readonly Need[] | undefined;
-function role(item: Calculation, key: PropertyKey) {
+export function role(item: Calculation, key: PropertyKey) {
   return item.inputs.find(
     (input) => input.key === (typeof key === "number" ? String(key) : key),
   );
@@ -247,15 +247,13 @@ export function* ordered(
   for (const item of [...possible].sort(
     (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
   )) {
-    if (
-      due.has(item) ||
-      item.inputs.some(
-        (input) =>
-          input.timing === "current" &&
-          changed(input.target) &&
-          wanted(item, input.target, needs, "current") !== undefined,
-      )
-    )
-      yield item;
+    let cause = due.get(item);
+    if (cause === undefined)
+      for (const input of item.inputs) {
+        if (input.timing !== "current" || !changed(input.target)) continue;
+        cause = wanted(item, input.target, needs, "current");
+        if (cause !== undefined) break;
+      }
+    if (cause !== undefined) yield { item, cause };
   }
 }
