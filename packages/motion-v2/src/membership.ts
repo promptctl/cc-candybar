@@ -1,30 +1,29 @@
 import type { Operation, Subject } from "./description.js";
 
 declare const scope: unique symbol;
-declare const value: unique symbol;
-declare const write: unique symbol;
-declare const retire: unique symbol;
+declare const authority: unique symbol;
 
-// [LAW:types-are-the-program] A reader may ask for less information.
-// Writing still requires the full type that was installed.
-class Reading<W extends symbol, T> {
+// [LAW:types-are-the-program] An issued reference can be passed with only
+// the authority needed by its recipient. Resolution preserves that restriction.
+class Access<W extends symbol, Use> {
   declare private readonly admission: void;
   declare readonly [scope]: W;
-  declare readonly [value]: T;
-}
-export interface Lifetime<W extends symbol> extends Reading<W, unknown> {
-  readonly [retire]: true;
+  declare readonly [authority]: Use;
 }
 
-class Reference<W extends symbol, T>
-  extends Reading<W, T>
-  implements Lifetime<W>
-{
-  declare readonly [retire]: true;
-  declare readonly [write]: (input: T) => void;
+interface Read<T> {
+  readonly read: () => T;
+}
+interface Retire {
+  readonly retire: () => void;
+}
+interface Stored<T> extends Read<T> {
+  readonly prepare: (next: T) => () => void;
 }
 
-export type { Reading, Reference };
+export type Reading<W extends symbol, T> = Access<W, Read<T>>;
+export type Lifetime<W extends symbol> = Access<W, Retire>;
+export type Reference<W extends symbol, T> = Access<W, Stored<T> & Retire>;
 
 export type Outcome<T> =
   | { readonly accepted: true; readonly result: T; readonly revision: number }
@@ -53,7 +52,6 @@ function hold<T>(initial: T, capture: Operation<T, T> = (value) => value) {
     },
   };
 }
-type Stored<T> = ReturnType<typeof hold<T>>;
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
@@ -64,20 +62,27 @@ export function createWorld<W extends symbol>(_scope: W) {
   function accepted<T>(result: T, at = revision): Outcome<T> {
     return { accepted: true, revision: at, result };
   }
-  function resolve<T, R>(
-    target: Reading<W, T>,
-    use: (stored: Stored<T>) => Outcome<R>,
+  function resolve<Use, R>(
+    target: Access<W, Use>,
+    use: (stored: Use) => Outcome<R>,
   ): Outcome<R> {
-    // Only enroll pairs a reference with storage, for the same invariant T.
-    const stored = members.get(target) as Stored<T> | undefined;
+    // Only enroll pairs an issued reference with the capabilities it supplies.
+    const stored = members.get(target) as Use | undefined;
     if (!stored)
       return { accepted: false, target, revision, cause: "inactive reference" };
     return use(stored);
   }
   function enroll<T>(stored: Stored<T>) {
-    const ref = new Reference<W, T>();
+    const ref = new Access<W, Stored<T> & Retire>();
     Object.freeze(ref);
-    members.set(ref, stored);
+    const entry: Stored<T> & Retire = {
+      read: stored.read,
+      prepare: stored.prepare,
+      retire() {
+        members.delete(ref);
+      },
+    };
+    members.set(ref, entry);
     return ref;
   }
 
@@ -88,9 +93,9 @@ export function createWorld<W extends symbol>(_scope: W) {
 
   // [LAW:single-enforcer] The target must still be live after a provider
   // prepares its data. A callback can have retired it in the meantime.
-  function change<T, R>(
-    target: Lifetime<W> & Reading<W, T>,
-    prepare: (stored: Stored<T>) => () => R,
+  function change<Use, R>(
+    target: Access<W, Use>,
+    prepare: (stored: Use) => () => R,
   ) {
     return resolve(target, (stored) => {
       const publish = prepare(stored);
@@ -117,8 +122,8 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     withdraw(target: Lifetime<W>) {
-      return resolve(target, () => {
-        members.delete(target);
+      return resolve(target, (member) => {
+        member.retire();
         return commit(undefined);
       });
     },
@@ -128,10 +133,10 @@ export function createWorld<W extends symbol>(_scope: W) {
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {
-      return change(target, () => {
+      return change(target, (member) => {
         const prepared = hold(replacement.initial, policy[0]);
         return () => {
-          members.delete(target);
+          member.retire();
           return enroll(prepared);
         };
       });

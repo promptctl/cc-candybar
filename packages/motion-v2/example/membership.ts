@@ -1,6 +1,7 @@
 import {
   createWorld,
   type Outcome,
+  type Lifetime,
   type Reading,
   type Reference,
 } from "@promptctl/candymotion";
@@ -181,3 +182,10 @@ const updated = result(
   stage.replace(nextMember, { id: sheet.id, initial: "new" }),
 );
 if (result(stage.read(updated)) !== "new") throw Error("replacement type");
+
+function releaseOnly(member: Lifetime<typeof scope>) {
+  // @ts-expect-error Authority over a lifetime conveys no data reading.
+  stage.read(member);
+  // @ts-expect-error Authority over a lifetime grants no value writes.
+  stage.set(member, 0);
+}
