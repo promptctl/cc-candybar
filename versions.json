@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "fdc5673d7a9eed43ef33843e428b61e558ffe0c6",
+      "timestamp": "2026-12-28T11:59:55.097Z",
+      "commits": [
+        {
+          "sha": "fdc5673d7a9eed43ef33843e428b61e558ffe0c6",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T11:57:20Z",
+          "message": "chore(release): set `package.json` to 1.374.0\n\n## [1.374.0](https://github.com/promptctl/cc-candybar/compare/v1.373.0...v1.374.0) (2026-12-28)\n\n### Features\n\n* **motion:** publish connected edits and exclusive slot swaps atomically ([#1346](https://github.com/promptctl/cc-candybar/issues/1346)) ([7b26175](https://github.com/promptctl/cc-candybar/commit/7b26175afcd33abc6a8e25c71f9be9af1cb62123))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1347",
       "ref": "refs/pull/1347/merge",
       "sha": "de5fee4873d69554283a1868a8ffc9585b29faeb",
@@ -706,21 +721,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:07:17-07:00",
           "message": "test(motion): measure paired sheets from an independent width reading\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "7b26175afcd33abc6a8e25c71f9be9af1cb62123",
-      "timestamp": "2026-12-28T11:51:08.085Z",
-      "commits": [
-        {
-          "sha": "7b26175afcd33abc6a8e25c71f9be9af1cb62123",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T04:48:36-07:00",
-          "message": "feat(motion): publish connected edits and exclusive slot swaps atomically (#1346)\n\n* test(motion): measure paired sheets from an independent width reading\n\n* refactor(motion): select the reading once for each use of the scalar operation\n\n* refactor(motion): let solver and standalone callers import the reading alone\n\n* test(motion): exercise each packed example in its consumer environment\n\n* fix(motion): keep each shipped consumer covered by its own check\n\n* feat(motion): trace material through a supplied split for lettering and supports\n\n* refactor(motion): query the active face data without a second map\n\n* refactor(motion): translate the face and point checked at each read\n\n* style(motion): use the repository tuple rest type syntax\n\n* feat(motion): address and edit values through world-scoped admissions\n\n* refactor(motion): keep admitted storage private from value capture\n\n* fix(motion): keep a material sample stable across borrowed face traversal\n\n* fix(motion): read one accepted revision without requiring write authority\n\n* fix(motion): retain the material location and preferred face before remapping\n\n* feat(motion): retire world references on withdrawal and replacement\n\n* refactor(motion): retire mixed admissions without knowing their value types\n\n* refactor(motion): resolve only the authority given to a world consumer\n\n* feat(motion): preserve live membership as packed rows move and slots are reused\n\n* fix(motion): prevent slot reuse inside a synchronous publication\n\n* refactor(motion): resolve packed selections through the chosen representation lifetime\n\n* fix(motion): keep a row in place while its live value is read\n\n* feat(motion): retain only explicitly selected connection endpoints\n\n* fix(motion): expose installed values through the public reference type\n\n* fix(motion): select each declared role once on wider endpoint providers\n\n* fix(motion): check endpoint uses before and after replacement preparation\n\n* feat(motion): enforce declared endpoint rules on prepared readings\n\n* refactor(motion): resolve value authority once for connections and direct edits\n\n* fix(motion): resolve all required roles before reading endpoint values\n\n* fix(motion): type role iteration under the application compiler settings\n\n* fix(motion): preserve role positions independently of custom collection methods\n\n* feat(motion): publish a group of value writes in one revision\n\n* fix(motion): preserve each typed requirement and its declaring receiver\n\n* fix(motion): reject missing role positions throughout selection\n\n* fix(motion): close the write declaration before calling providers\n\n* fix(motion): invoke the selected rule independently of function metadata\n\n* fix(motion): resolve every destination before preparing a group\n\n* fix(motion): export the connection types used by application declarations\n\n* feat(motion): resolve a connected installation to live bindings together\n\n* fix(motion): resolve typed local endpoints before capturing their data\n\n* fix(motion): resolve the complete write set before acquiring any new data\n\n* feat(motion): validate replacements and withdrawals against surviving connections\n\n* refactor(motion): allocate pending bindings only when installing members\n\n* fix(motion): select each connection before the provider moves on\n\n* fix(motion): keep the initial reading selected at installation\n\n* feat(motion): unwind provisional locations on a refused replacement\n\n* fix(motion): discard provisional writes together with pending locations\n\n* fix(motion): preserve the selected cleanup and report capture refusals\n\n* feat(motion): resolve exclusive slot claims against the final assignment\n\n* fix(motion): preserve declared slot consumption when copying a reservation\n\n* fix(motion): index one consuming use per slot and enforce its eligibility\n\n* feat(motion): end outstanding uses and release locations on world disposal\n\n* fix(motion): stop preparation on disposal while preserving earlier releases\n\n* fix(motion): stop selecting bindings after the world ends\n\n* refactor(motion): check world lifetime at each application lookup\n\n* test(motion): preserve native constructor types in the locality probe\n\n* fix(motion): check replacement and method lifetimes and return only issued positions\n\n* fix(motion): keep known positions in variable length edit results\n\n* fix(motion): derive fixed result positions from the declared tuple length\n\n* test(motion): resolve the installed package only in the isolated consumer"
         }
       ]
     },
