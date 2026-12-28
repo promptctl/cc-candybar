@@ -201,3 +201,49 @@ function invalid(
   world.evaluate(width);
 }
 void invalid;
+
+function indexed(name: string, index: number) {
+  const stage = createWorld(Symbol());
+  const qty = result(stage.install({ id: Symbol(), initial: 3 }));
+  const word = result(stage.install({ id: Symbol(), initial: "word" }));
+  const all = { label: word, width: qty };
+  const narrow: { label: typeof word } = all;
+  const check = { role: name, accepts: (s: string) => s.startsWith("w") };
+  const upper = (s: string) => s.toUpperCase();
+  const dictionary: Record<string, typeof word> = { label: word };
+  const query = result(stage.bind(upper, [check], dictionary, (s) => s));
+  const row = Object.assign([word] as const, { "-1": qty, "1.5": qty });
+  const simple: readonly [typeof word] = row;
+  const pos = result(stage.bind(upper, [0], row, (s) => s));
+  if (
+    result(stage.evaluate(query)) !== "WORD" ||
+    result(stage.evaluate(pos)) !== "WORD"
+  )
+    throw Error("proven lookup");
+  const indexed = { "0": qty, "1": word };
+  const exposed: Pick<typeof indexed, "0"> = indexed;
+  if (name === "missing") {
+    // @ts-expect-error A single numeric string key cannot witness all positions.
+    stage.bind(twice, [index], exposed, (n) => n);
+    // @ts-expect-error A numeric rule needs evidence for every possible position.
+    stage.connect([{ role: index, accepts: (n: number) => n > 0 }], exposed);
+    // @ts-expect-error A dynamic rule can select a hidden field of a different type.
+    stage.bind(twice, [check], narrow, () => 1);
+    // @ts-expect-error The same role needs proof for connections.
+    stage.connect([check], narrow);
+    // @ts-expect-error Arbitrary numeric properties are not tuple elements.
+    stage.bind(upper, [index], row, (s) => s);
+    // @ts-expect-error Narrowing cannot prove arbitrary numeric properties.
+    stage.bind(upper, [index], simple, (s) => s);
+    // @ts-expect-error The numeric spelling addresses a numeric property.
+    stage.bind(upper, [-1], row, (s) => s);
+    stage.edit((edit) => {
+      const local = edit.install({ id: Symbol(), initial: "text" });
+      // @ts-expect-error A local provider needs the same declared lookup.
+      edit.connect([check], { label: local });
+      // @ts-expect-error Queries on locals cannot bypass the rule either.
+      edit.bind(twice, [check], { label: local }, () => 1);
+    });
+  }
+}
+indexed("label", 0);

@@ -15,6 +15,7 @@ import {
   select,
   type Declarations,
   type Endpoints,
+  type Provider,
   type Use,
   type requirements,
 } from "./requirements.js";
@@ -40,15 +41,15 @@ export interface Additions<W extends symbol> {
   >(
     operation: Operation<I, O>,
     roles: D,
-    provider: P,
+    provider: Provider<D, P>,
     project: NoInfer<Projection<D, P, I>>,
   ): Local<Query<W, O>>;
   connect<
     const D extends Declarations,
-    Provider extends Endpoints<W, NoInfer<D>, true>,
+    P extends Endpoints<W, NoInfer<D>, true>,
   >(
     roles: D,
-    provider: Provider,
+    provider: Provider<D, P>,
   ): Local<Lifetime<W>>;
 }
 
