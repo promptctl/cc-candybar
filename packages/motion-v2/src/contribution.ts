@@ -1,0 +1,242 @@
+import type { Span } from "./coverage.js";
+import type { AdvanceNeed } from "./needs.js";
+import type { Exchange } from "./evolution.js";
+import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
+import type { Identity, Lifetime, Local, Receiving } from "./access.js";
+import type { Interval, Receiver } from "./description.js";
+import { hold, isScalar, type Capture } from "./values.js";
+
+export interface Flow<Q> {
+  readonly direction: "debit" | "credit";
+  readonly amount: Q;
+}
+export type Port<W extends symbol, Q> =
+  | Receiving<W, Q>
+  | Local<Receiving<W, Q>>;
+export interface Route<W extends symbol, Q> {
+  readonly from: Port<W, Flow<Q>>;
+  readonly to: Port<W, Flow<Q>>;
+}
+interface Ends<End> {
+  readonly to: End;
+  readonly from?: End;
+}
+export type Path<W extends symbol> = Ends<Lifetime<W>>;
+export type Recipients<W extends symbol> = Ends<Identity<W>>;
+export interface Supply<Q> {
+  readonly source: string;
+  readonly decide: (amount: Q) => "once" | "repeat" | "wait";
+}
+export interface Contribution<W extends symbol> extends Path<W> {
+  readonly source: string;
+  readonly read: () => unknown;
+}
+export interface Delivery<W extends symbol> {
+  readonly offer?: Contribution<W>;
+  readonly needs: readonly AdvanceNeed[];
+}
+
+export function sender<W extends symbol, Q, Sample>(
+  path: Path<W>,
+  supply: Supply<Q>,
+  run: (sample: Sample, check: () => void, interval: Interval) => Q,
+  policy: Capture<Q>,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  const source = get(supply, "source"),
+    decide = get(supply, "decide");
+  return {
+    path,
+    needs: [],
+    send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
+      const amount = run(sample, check, interval);
+      check();
+      const choice = Reflect.apply(decide, supply, [amount]);
+      check();
+      if (choice === "wait") return { needs: [] };
+      return {
+        offer: submitted(path, source, amount, policy),
+        needs: choice === "repeat" ? [{ kind: "advance", cause: source }] : [],
+      };
+    },
+  };
+}
+export interface Submission<W extends symbol> {
+  readonly offer: Contribution<W>;
+  readonly origin: {
+    readonly kind: "submission";
+    readonly revision: number;
+    readonly index: number;
+  };
+}
+export type ContributionOrigin =
+  | Submission<symbol>["origin"]
+  | { readonly kind: "computed"; readonly owner: Identity<symbol> };
+interface Delivered extends Recipients<symbol> {
+  readonly origin: ContributionOrigin;
+  readonly kind: "contribution";
+  readonly source: string;
+  readonly amount: unknown;
+}
+interface Solved {
+  readonly kind: "solved";
+  readonly solver: Identity<symbol>;
+  readonly from: Identity<symbol>;
+  readonly to: Identity<symbol>;
+  readonly fromSpan?: Span;
+  readonly toSpan?: Span;
+  readonly source: string;
+  readonly amount: unknown;
+}
+export type Applied = Delivered | Solved;
+
+// Solver observations name positions in the accepted output layout. They
+// never acquire a receiving capability or enter a contribution batch.
+export function solved(
+  solver: Identity<symbol>,
+  outputs: ReadonlyArray<{ reading: Identity<symbol>; coverage?: Span }>,
+  exchanges: readonly Exchange[],
+  check: () => void,
+  transfers: Applied[],
+) {
+  const get = checkedAccess(check);
+  function span(range?: Span) {
+    return range && { start: range.start, end: range.end };
+  }
+  const count = get(exchanges, "length");
+  for (let i = 0; i < count; i++) {
+    const exchange = get(exchanges, i);
+    if (!exchange) throw Error("missing exchange");
+    const a = get(exchange, "from"),
+      b = get(exchange, "to");
+    const from = outputs[a],
+      to = outputs[b];
+    if (
+      !Number.isSafeInteger(a) ||
+      !Number.isSafeInteger(b) ||
+      a === b ||
+      !from ||
+      !to
+    )
+      throw RangeError("exchange outside solver coverage");
+    const read = get(exchange, "read");
+    const source = get(exchange, "source");
+    check();
+    transfers.push({
+      kind: "solved",
+      solver,
+      from: from.reading,
+      to: to.reading,
+      fromSpan: span(from.coverage),
+      toSpan: span(to.coverage),
+      source,
+      amount: Reflect.apply(read, exchange, []),
+    });
+  }
+}
+
+export function submitted<W extends symbol, Q>(
+  path: Path<W>,
+  source: string,
+  amount: Q,
+  policy: Capture<Q>,
+): Contribution<W> {
+  const { read } = hold(amount, policy[0]);
+  return { ...path, source, read };
+}
+
+export function distribute<W extends symbol>(
+  offer: Contribution<W>,
+  origin: ContributionOrigin,
+  deliver: (owner: Lifetime<W>, value: unknown) => void,
+  check: () => void,
+): Applied {
+  const { to, from, source, read } = offer;
+  const amount = read();
+  check();
+  if (from) {
+    deliver(from, { direction: "debit", amount: read() });
+    check();
+    deliver(to, { direction: "credit", amount: read() });
+  } else deliver(to, read());
+  check();
+  return { kind: "contribution", origin, from, to, source, amount };
+}
+
+// Pending submissions belong to the installed receiver, so withdrawing
+// that installation also ends its unconsumed inputs.
+export interface Outstanding {
+  readonly source: string;
+  readonly origin: Submission<symbol>["origin"];
+  readonly amount: unknown;
+}
+export function inbox<W extends symbol, Q = unknown>(
+  owner: Lifetime<W>,
+  receiver: Receiver<Q, unknown>,
+) {
+  const pending: Array<Submission<W>> = [];
+  function copy(amount: unknown) {
+    if (isScalar(amount)) return amount;
+    const policy = receiver.continuation;
+    if (!policy)
+      throw new Unsupported(
+        owner,
+        "pending structured amount requires exact capture",
+      );
+    return policy.exact(amount as Q);
+  }
+  return {
+    snapshot(): Outstanding[] {
+      return pending.map(({ offer, origin }) => ({
+        source: offer.source,
+        origin: { ...origin },
+        amount: savedData(owner, () => copy(offer.read())),
+      }));
+    },
+    resume(items: readonly Outstanding[]) {
+      for (const { source, origin, amount } of items) {
+        const { read } = attempt(owner, () => hold(amount, copy));
+        pending.push({
+          origin: { ...origin },
+          offer: { to: owner, source, read },
+        });
+      }
+    },
+    submit(payment: Submission<W>) {
+      pending.push(payment);
+    },
+    prepare(
+      transfers: Applied[],
+      check: () => void,
+      calculated?: readonly unknown[],
+    ) {
+      if (!pending.length) return calculated ?? [];
+      const values: unknown[] = [];
+      for (const { offer, origin } of pending) {
+        check();
+        transfers.push(
+          distribute(
+            offer,
+            origin,
+            (_owner, value) => values.push(value),
+            check,
+          ),
+        );
+      }
+      return calculated ? values.concat(calculated) : values;
+    },
+    consume() {
+      pending.length = 0;
+    },
+  };
+}
+
+// Admission paired each quantity with this receiver. Keep each attempt's
+// working copies separate from the pending input and accepted report.
+export function reduction<Q, R>(receiver: Receiver<Q, R>) {
+  const receive = receiver.receive;
+  return (values: readonly unknown[]) => {
+    if (!values.length) return undefined;
+    return Reflect.apply(receive, receiver, [values as [Q, ...Q[]]]);
+  };
+}

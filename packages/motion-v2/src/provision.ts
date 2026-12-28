@@ -1,10 +1,60 @@
-import { source, type Location, type Storage } from "./access.js";
+import {
+  source,
+  type Location,
+  type Prepared,
+  type Storage,
+} from "./access.js";
 
-export class Refusal {
+export class Refusal<Cause = unknown> {
   constructor(
     readonly target: object,
-    readonly error: unknown,
+    readonly error: Cause,
   ) {}
+}
+
+export class Unsupported extends Refusal<string> {
+  outcome(revision: number, guarantee = "exact") {
+    return {
+      accepted: false,
+      cause: "continuation unavailable",
+      target: this.target,
+      reason: this.error,
+      guarantee,
+      revision,
+    } as const;
+  }
+}
+export function savedData<T>(owner: object, read: () => T) {
+  const value = attempt(owner, read);
+  if (typeof value === "function")
+    throw new Unsupported(owner, "live callback requires a fresh definition");
+  return value;
+}
+export class NumericalFault extends Refusal<() => unknown> {
+  diagnose() {
+    try {
+      return this.error();
+    } catch (error) {
+      return error;
+    }
+  }
+}
+
+export function attempt<T>(target: object, action: () => T) {
+  try {
+    return action();
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    throw new Refusal(target, error);
+  }
+}
+
+// A declaration, provider or result tuple may be backed by user getters.
+export function checkedAccess(check: () => void) {
+  return function get<S, K extends keyof S>(source: S, key: K): S[K] {
+    check();
+    return source[key];
+  };
 }
 
 // [LAW:single-enforcer] On return from allocation, responsibility passes
@@ -17,38 +67,63 @@ export function provision(
   const undo: Array<() => undefined> = [];
   function prepare<T>(target: object, action: () => T) {
     checkActive();
-    try {
-      return action();
-    } catch (error) {
-      throw new Refusal(target, error);
-    }
+    return attempt(target, action);
   }
   return {
     checkActive,
-    // A declaration, provider or result tuple may be backed by user getters.
-    get<S, K extends keyof S>(source: S, key: K): S[K] {
-      checkActive();
-      return source[key];
-    },
+    get: checkedAccess(checkActive),
     prepare,
-    write<T extends { readonly discard?: () => undefined } | undefined>(
+    write<T>(
       target: object,
-      prepareWrite: () => T,
+      prepareWrite: () => Prepared<T> | undefined,
+      live: () => boolean,
     ) {
-      const prepared = prepare(target, prepareWrite);
-      const discard = prepared?.discard;
-      if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
-      return prepared;
+      return prepare(target, () => {
+        const prepared = prepareWrite();
+        if (!prepared) return undefined;
+        const release = prepared.discard;
+        const discard = release && (() => Reflect.apply(release, prepared, []));
+        if (discard) undo.push(discard);
+        checkActive();
+        if (!live()) return undefined;
+        // Finish selecting provider operations while refusal can still
+        // discard every staged destination. Commit only invokes the action.
+        const publish = prepared.publish;
+        return {
+          read() {
+            checkActive();
+            const read = prepared.read;
+            checkActive();
+            if (!live()) throw Error("retired destination");
+            return Reflect.apply(read, prepared, []);
+          },
+          discard,
+          publish: () => Reflect.apply(publish, prepared, []),
+        };
+      });
     },
-    acquire<T>(provider: () => Location<T>): Location<T> & Storage<T> {
-      const location = prepare(provider, () => exclusive(provider));
+    acquire<T>(
+      provider: () => Location<T>,
+      target: object = provider,
+    ): Location<T> & Storage<T> {
+      const location = prepare(target, () => exclusive(provider));
       const retire = () => location.retire();
       undo.push(retire);
+      const reading = source(() => {
+        const snapshot = sample(() => location.read());
+        return () => snapshot;
+      });
       return {
-        ...source(() => {
-          const snapshot = sample(() => location.read());
-          return () => snapshot;
-        }),
+        ...reading,
+        get continuation() {
+          return sample(() => location.continuation);
+        },
+        get copy() {
+          const policy = this.continuation;
+          return policy
+            ? (sample: unknown) => policy.exact(sample as T)
+            : undefined;
+        },
         prepare(next) {
           // Selecting a method still touches live storage. Only the chosen
           // preparation may re-enter the world before final validation.

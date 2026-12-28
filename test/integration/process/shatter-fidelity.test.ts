@@ -77,7 +77,7 @@ test("the live effect builds on CandyMotion v2 without the prototype or the old 
       metafile: true,
     }).metafile.inputs,
   );
-  expect(inputs).toContain("packages/motion-v2/src/material.ts");
+  expect(inputs).toContain("packages/motion-v2/src/transport.ts");
   expect(inputs).toContain("packages/motion-v2/src/plane.ts");
   expect(inputs).not.toContain("packages/motion-v2/src/rapier.ts");
   expect(

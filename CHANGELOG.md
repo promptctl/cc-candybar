@@ -1,3 +1,47 @@
+## [1.382.0](https://github.com/promptctl/cc-candybar/compare/v1.381.0...v1.382.0) (2026-12-28)
+
+### Features
+
+* **motion:** continue a saved world with independent providers ([#1356](https://github.com/promptctl/cc-candybar/issues/1356)) ([4371017](https://github.com/promptctl/cc-candybar/commit/4371017d37959637370dc243befda53c7fa22cd1))
+
+## [1.381.0](https://github.com/promptctl/cc-candybar/compare/v1.380.0...v1.381.0) (2026-12-28)
+
+### Features
+
+* **motion:** inspect live dependencies and explain accepted work ([#1355](https://github.com/promptctl/cc-candybar/issues/1355)) ([d4d125f](https://github.com/promptctl/cc-candybar/commit/d4d125f2475dd5f485e4168aa76b44e2c510ba3d))
+
+## [1.380.0](https://github.com/promptctl/cc-candybar/compare/v1.379.0...v1.380.0) (2026-12-28)
+
+### Features
+
+* **motion:** derive sleep and wake from declared work ([#1353](https://github.com/promptctl/cc-candybar/issues/1353)) ([811a365](https://github.com/promptctl/cc-candybar/commit/811a365afa1531295cfbb920dc3da5ed1c48a885))
+* **motion:** emit a one-shot occurrence at its scheduled tick ([#1354](https://github.com/promptctl/cc-candybar/issues/1354)) ([04eeec7](https://github.com/promptctl/cc-candybar/commit/04eeec78dee14a73da85e6d66540e4944dfc1b35))
+
+## [1.379.0](https://github.com/promptctl/cc-candybar/compare/v1.378.0...v1.379.0) (2026-12-28)
+
+### Features
+
+* **motion:** observe accepted values and ordered events independently ([#1352](https://github.com/promptctl/cc-candybar/issues/1352)) ([ae0e73e](https://github.com/promptctl/cc-candybar/commit/ae0e73ec71f65b28e91c9a16f09c20156b0a4306))
+
+## [1.378.0](https://github.com/promptctl/cc-candybar/compare/v1.377.0...v1.378.0) (2026-12-28)
+
+### Features
+
+* **motion:** account for accepted transfers and computed material changes ([#1351](https://github.com/promptctl/cc-candybar/issues/1351)) ([3bd3c5c](https://github.com/promptctl/cc-candybar/commit/3bd3c5cc77b02cb7d11a2ebc829cf38d3447cbb5))
+* **motion:** advance stateful participants on shared simulation intervals ([#1350](https://github.com/promptctl/cc-candybar/issues/1350)) ([da36dec](https://github.com/promptctl/cc-candybar/commit/da36dec29e1a149b5cf37a7c07718870b561b3c5))
+
+## [1.377.0](https://github.com/promptctl/cc-candybar/compare/v1.376.0...v1.377.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance simulation time independently of frame delivery ([#1349](https://github.com/promptctl/cc-candybar/issues/1349)) ([5daa454](https://github.com/promptctl/cc-candybar/commit/5daa454a8d5c26857fc699c2a14d9dac94f2f28a))
+
+## [1.376.0](https://github.com/promptctl/cc-candybar/compare/v1.375.0...v1.376.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate affected calculations in dependency order ([#1348](https://github.com/promptctl/cc-candybar/issues/1348)) ([e62e922](https://github.com/promptctl/cc-candybar/commit/e62e9221cb1cbe1d878e0d4efdb9e8d7c4c41672))
+
 ## [1.375.0](https://github.com/promptctl/cc-candybar/compare/v1.374.0...v1.375.0) (2026-12-28)
 
 ### Features

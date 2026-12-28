@@ -6,6 +6,7 @@ export type Operation<Input, Output> = (input: Input) => Output;
 type Batch<T> = readonly [T, ...T[]];
 export interface Receiver<Input, Result> {
   readonly receive: Operation<Batch<Input>, Result>;
+  readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 
 export function propose<Input, Result>({
@@ -59,3 +60,11 @@ export type Bind<T, K extends keyof T> =
   T extends Record<K, infer Choice extends PropertyKey>
     ? { [V in Choice]: T & Readonly<Record<K, V>> }[Choice]
     : never;
+
+export type Tick = Quantity<"simulation tick">;
+export type Step = Quantity<"simulation ms">;
+export interface Interval {
+  readonly start: Tick;
+  readonly end: Tick;
+  readonly step: Step;
+}

@@ -9,7 +9,7 @@ import {
   type Fixture,
   type Attachment,
   type Loading,
-  type Supply,
+  type MaterialSupply,
   type MaterialFrame,
 } from "@promptctl/candymotion";
 import { initializeRapier, rapierFlight } from "@promptctl/candymotion/rapier";
@@ -45,7 +45,7 @@ const socket = {
   tolerance: 1.6,
   alignment: 0.19,
 };
-const feed: Supply = {
+const feed: MaterialSupply = {
   kind: "supply",
   socket,
   start: 0,
@@ -376,7 +376,7 @@ class Cursor {
 }
 const piece = { id: Symbol(), mass: 1, radius: 1 };
 const launch = { x: 10, y: 4, angle: 1, spin: 0, velocity: { x: -1, y: 0 } };
-const delayed: Supply = {
+const delayed: MaterialSupply = {
   ...feed,
   mounts: [
     {

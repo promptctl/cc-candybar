@@ -61,13 +61,13 @@ export interface Loading {
   readonly mounts: ReadonlyArray<Mount<Scatter>>;
 }
 
-export interface Supply {
+export interface MaterialSupply {
   readonly kind: "supply";
   readonly start: number;
   readonly socket: Socket;
   readonly mounts: ReadonlyArray<Mount<Feed>>;
 }
-export type Assembly = Loading | Supply;
+export type MaterialAssembly = Loading | MaterialSupply;
 
 export function failureTime({
   stroke,

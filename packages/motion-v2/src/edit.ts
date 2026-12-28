@@ -1,114 +1,234 @@
+import { prepareFrontier, type Resumed } from "./frontier.js";
+import type { Seed } from "./continuation.js";
+import type { Due } from "./work.js";
+import { material } from "./material.js";
+import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
+import type { registry, Lifetime, Reading } from "./access.js";
+import type { Timing, Request } from "./schedule.js";
+import type { Interval } from "./description.js";
+import { additions } from "./additions.js";
 import type {
-  Local,
-  registry,
-  Lifetime,
-  Reference,
-  Reading,
-} from "./access.js";
-import { additions, type Additions } from "./additions.js";
+  Edit,
+  EvolutionEdit,
+  TimedEdit,
+  Selection,
+  Bindings,
+  MaterialEdit,
+} from "./declaration.js";
 import type { requirements } from "./requirements.js";
-import type { Description, Capture } from "./values.js";
-import { writes, type Writes } from "./writes.js";
-
-export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
-  withdraw(target: Lifetime<W>): undefined;
-  replace<T>(
-    target: Lifetime<W>,
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Reference<W, T>>;
-}
-
-export type Selection<W extends symbol> =
-  | ReadonlyArray<Local<Lifetime<W>>>
-  | undefined;
-type Bound<T> = T extends Local<infer Ref> ? Ref : never;
-// Only numeric positions are published. An author can attach arbitrary
-// metadata to the input tuple without making it part of the output.
-type Issued<R> = { readonly [K in keyof R]: Bound<R[K]> };
-type Positions<
-  R extends readonly unknown[],
-  A extends readonly unknown[] = readonly [],
-> = number extends R["length"]
-  ? readonly [...Issued<R>]
-  : A["length"] extends R["length"]
-    ? A
-    : Positions<R, readonly [...A, Bound<R[A["length"]]>]>;
-export type Bindings<R> = R extends readonly unknown[]
-  ? Positions<R>
-  : undefined;
+import { writes } from "./writes.js";
+export type { Edit, TimedEdit, Selection, Bindings } from "./declaration.js";
 
 // [LAW:locality-or-seam] Names and their proposed authorities live together
 // until acceptance. Only explicitly returned positions cross that boundary.
 export function proposal<W extends symbol, const R extends Selection<W>>(
   members: ReturnType<typeof registry<W>>,
   required: ReturnType<typeof requirements<W>>,
+  graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
-  describe: (draft: Edit<W>) => R,
+  describe: ((draft: TimedEdit<W>) => R) | Request<W> | undefined,
+  timing: Timing<W> | undefined,
+  interval: Interval | undefined,
+  seed?: Seed<W>,
 ) {
-  let open = true;
-  function checkOpen() {
-    if (!open) throw Error("edit already submitted");
-    resources.checkActive();
-  }
+  const due: Array<Due<W>> = [];
   const retiring = new Set<Lifetime<W>>();
+  let removedBy: Map<Lifetime<W>, Lifetime<W>> | undefined;
   let repeated: Lifetime<W> | undefined;
-  const changes = writes(members, checkOpen);
-  let added: ReturnType<typeof additions<W>> | undefined;
-  function adding() {
-    checkOpen();
-    return (added ??= additions<W>(resources)).commands;
-  }
+  const changes = writes(members, resources.checkActive, resources);
+  let added = seed
+    ? additions<W>(resources, timing, interval, seed)
+    : undefined;
+  function declaration(
+    guard: () => void,
+    scope?: { owner: Lifetime<W>; withdrawals: Set<object> },
+  ) {
+    function adding() {
+      guard();
+      return (added ??= additions<W>(resources, timing, interval)).commands;
+    }
 
-  function withdraw(target: Lifetime<W>): undefined {
-    checkOpen();
-    if (retiring.has(target)) repeated = target;
-    retiring.add(target);
-  }
+    function withdraw(target: Lifetime<W>): undefined {
+      guard();
+      if (scope) {
+        scope.withdrawals.add(target);
+        (removedBy ??= new Map()).set(target, scope.owner);
+      }
+      if (retiring.has(target)) repeated = target;
+      retiring.add(target);
+    }
 
-  const draft: Edit<W> = {
-    ...changes.commands,
-    withdraw,
-    replace(target, description, ...policy) {
-      withdraw(target);
-      return draft.install(description, ...policy);
-    },
-    admit(allocate) {
-      return adding().admit(allocate);
-    },
-    slot(description, ...policy) {
-      return adding().slot(description, ...policy);
-    },
-    install(description, ...policy) {
-      return adding().install(description, ...policy);
-    },
-    bind(operation, roles, provider, project) {
-      return adding().bind(operation, roles, provider, project);
-    },
-    connect(roles, provider) {
-      return adding().connect(roles, provider);
-    },
-  };
-  let returned: R;
-  try {
-    returned = describe(draft);
-  } finally {
-    open = false;
+    const draft: Edit<W> & EvolutionEdit<W> = {
+      ...changes.declare(
+        guard,
+        scope && { kind: "consequence", owner: scope.owner },
+      ),
+      emitAt(tick, cause, payload) {
+        return adding().emitAt(tick, cause, payload);
+      },
+      queue(tick, cause, target, update) {
+        return adding().queue(tick, cause, target, update);
+      },
+      queueRelease(tick, cause, target) {
+        return adding().queueRelease(tick, cause, target);
+      },
+      at(tick, cause, target, update) {
+        return adding().at(tick, cause, target, update);
+      },
+      withdraw,
+      replace(target, description, ...policy) {
+        withdraw(target);
+        return draft.install(description, ...policy);
+      },
+      admit(allocate) {
+        return adding().admit(allocate);
+      },
+      slot(description, ...policy) {
+        return adding().slot(description, ...policy);
+      },
+      install(description, ...policy) {
+        return adding().install(description, ...policy);
+      },
+      receive(targets, receiver, ...integration) {
+        return adding().receive(targets, receiver, ...integration);
+      },
+      submit(to, source, amount, ...policy) {
+        return adding().submit(to, source, amount, ...policy);
+      },
+      contribute(to, supply, operation, roles, provider, project, ...policy) {
+        return adding().contribute(
+          to,
+          supply,
+          operation,
+          roles,
+          provider,
+          project,
+          ...policy,
+        );
+      },
+      transfer(pair, supply, operation, roles, provider, project, ...policy) {
+        return adding().transfer(
+          pair,
+          supply,
+          operation,
+          roles,
+          provider,
+          project,
+          ...policy,
+        );
+      },
+      transform(rule, roles, provider, project, resolve, ...policy) {
+        return adding().transform(
+          rule,
+          roles,
+          provider,
+          project,
+          resolve,
+          ...policy,
+        );
+      },
+      onInterval(operation) {
+        return adding().onInterval(operation);
+      },
+      evolve(targets, rule, roles, provider, project) {
+        return adding().evolve(targets, rule, roles, provider, project);
+      },
+      solve(targets, operation, roles, provider, project) {
+        return adding().solve(targets, operation, roles, provider, project);
+      },
+      derive(target, operation, roles, provider, project) {
+        return adding().derive(target, operation, roles, provider, project);
+      },
+      bind(operation, roles, provider, project) {
+        return adding().bind(operation, roles, provider, project);
+      },
+      connect(roles, provider) {
+        return adding().connect(roles, provider);
+      },
+    };
+    return draft;
   }
-
-  // A declaration or any one output getter may have ended the world.
-  const outputs: Array<Lifetime<W>> = [];
-  if (returned) {
-    const count = resources.get(returned, "length");
-    for (let i = 0; i < count; i++) {
-      const name = resources.get(returned, i);
-      const binding = name && added?.binding(name);
-      if (!binding)
-        return { cause: "foreign local", target: name ?? returned } as const;
-      outputs.push(binding);
+  // Close the declaration before calling any accessor on the selected
+  // outputs. Each resolver has its own names, even within one interval.
+  function declare(
+    target: object,
+    action: (guard: () => void) => Selection<W>,
+  ) {
+    let active = true;
+    function guard() {
+      if (!active) throw Error("edit already submitted");
+      resources.checkActive();
+    }
+    let returned;
+    try {
+      returned = action(guard);
+    } finally {
+      active = false;
+    }
+    return resources.prepare(target, () => {
+      if (!returned) {
+        added?.closeNames();
+        return { outputs: undefined, cause: undefined } as const;
+      }
+      const outputs: Array<Lifetime<W>> = [];
+      const count = resources.get(returned, "length");
+      for (let i = 0; i < count; i++) {
+        const name = resources.get(returned, i);
+        const binding = name && added?.binding(name);
+        if (!binding)
+          return { cause: "foreign local", target: name ?? returned } as const;
+        outputs.push(binding);
+      }
+      added?.closeNames();
+      return { outputs, cause: undefined } as const;
+    });
+  }
+  let effects: ReturnType<typeof material<W>> | undefined;
+  let outputs: Array<Lifetime<W>> | undefined;
+  let round: ReturnType<typeof graph.evaluate> | undefined;
+  if (describe && typeof describe !== "function") {
+    retiring.add(describe.owner);
+    if (describe.kind === "release") {
+      if (members.get(describe.target)) retiring.add(describe.target);
+    } else if ("apply" in describe) describe.apply(changes);
+  } else if (describe) {
+    const issue = declare(describe, (guard) => describe(declaration(guard)));
+    if (issue.cause) return issue;
+    outputs = issue.outputs;
+  } else {
+    round = graph.evaluate(
+      due,
+      changes.commands,
+      members.sample,
+      members.snapshot(),
+      changes.current,
+      resources,
+      interval,
+    );
+    for (const { owner, resolve } of round.evidence?.consequences ?? []) {
+      const stale = round.check();
+      if (stale) return stale;
+      const materialChanges = (effects ??= material<W>(resources, (name) =>
+        added?.binding(name),
+      ));
+      const issue = declare(owner, (guard) => {
+        const scope = { owner, withdrawals: new Set<object>() };
+        const edit = declaration(guard, scope);
+        const draft: MaterialEdit<W> = {
+          ...edit,
+          ...materialChanges.commands(owner, guard, scope.withdrawals, edit),
+        };
+        return resources.prepare(owner, () => resolve(draft));
+      });
+      if (issue.cause) return issue;
+      if (issue.outputs)
+        effects.returned.push({ owner, bindings: issue.outputs });
     }
   }
+  let topology:
+    | { current: () => boolean; publish: (prior?: Resumed<W>) => void }
+    | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
@@ -116,26 +236,83 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     for (const target of retiring)
       if (!members.get(target))
         return { cause: "inactive reference", target } as const;
-    return (
-      changes.check(retiring) ??
+    const invalid =
+      round?.check() ??
+      changes.check(retiring, graph.occupied) ??
+      effects?.check(changes.written) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
-      )
+        (ref) => !!members.get(ref) && !departing.has(ref),
+      );
+    if (invalid) return invalid;
+    // Only a nested topology change can invalidate the selected order.
+    if (topology?.current()) return undefined;
+    const proposed = graph.change(
+      added?.calculations ?? [],
+      retiring,
+      added?.incoming,
     );
+    if (proposed?.cause) return proposed;
+    topology = proposed;
+    return undefined;
   }
   const invalid = checkMembership();
   if (invalid) return invalid;
+  effects?.prepare();
   added?.prepare();
-  const selection = changes.prepare(resources);
+  const restore =
+    seed &&
+    added &&
+    prepareFrontier(seed, added.calculations, (ref, value) =>
+      resources.prepare(ref, () => {
+        const copy = added?.value(ref)?.copy;
+        if (!copy) throw Error("missing capture policy");
+        return copy(value);
+      }),
+    );
+  const selection = changes.prepare(() => {
+    if (
+      describe &&
+      typeof describe !== "function" &&
+      !members.get(describe.owner)
+    )
+      return { cause: "inactive reference" as const, target: describe.owner };
+    return round?.check();
+  });
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
-    return prepared.get(ref) ?? added?.value(ref) ?? members.value(ref);
+    return prepared.get(ref) ?? added?.current(ref) ?? members.value(ref);
   }
+  let invalidate: (() => void) | undefined;
   return {
+    cause: undefined,
+    retiring,
+    trace() {
+      return {
+        submissions:
+          added?.contributions.map(({ source, to }) => ({ source, to })) ?? [],
+        assignments: Array.from(changes.records(retiring)),
+        withdrawals: Array.from(retiring, (target) => ({
+          target,
+          owner: removedBy?.get(target),
+        })),
+        evaluated: round?.evidence
+          ? Array.from(round.evidence.evaluated, (step) => step.owner)
+          : [],
+      };
+    },
+    prepared,
+    evidence: round?.evidence && {
+      emissions: round.evidence.emissions,
+      transfers: effects
+        ? [...round.evidence.transfers, ...effects.transfers]
+        : round.evidence.transfers,
+      returned: effects?.returned ?? [],
+    },
     check() {
       // Every preparation may have changed membership or installed new rules.
       const inactive = checkMembership();
@@ -144,13 +321,51 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const conflict = required.checkChange(ref, value, retiring);
         if (conflict) return conflict;
       }
-      return added?.check(required, reading);
+      const invalid = added?.check(required, reading);
+      if (invalid) return invalid;
+      invalidate = graph.invalidate(
+        due,
+        prepared,
+        members.sample,
+        retiring,
+        round ? undefined : changes.covers,
+        round?.evidence && round.responds,
+      );
+      // A final instant can still accept commands and resting results.
+      // Only a surviving request for another interval needs a successor.
+      if (
+        timing &&
+        (interval?.end.value ?? timing.tick().value) === Number.MAX_SAFE_INTEGER
+      ) {
+        const target =
+          added?.calculations[0]?.owner ??
+          added?.incoming[0]?.to ??
+          due.find(({ step }) => !retiring.has(step.owner))?.step.owner;
+        if (target)
+          return { cause: "unrepresentable interval", target } as const;
+      }
+      return undefined;
     },
-    publish() {
-      for (const value of prepared.values()) value.publish();
+    publish(revision: number) {
+      // A retiring donor's current result was available to its collector.
+      // The accepted state has no intermediate version of that donor.
+      const departing: ReadonlySet<object> = retiring;
+      for (const [ref, value] of prepared) {
+        if (departing.has(ref)) value.discard?.();
+        else members.publish(ref, value);
+      }
       added?.publish(members, required);
+      round?.publish();
+      topology?.publish(restore);
+      added?.contributions.forEach((item, index) =>
+        graph.submit({
+          offer: item,
+          origin: { kind: "submission", revision, index },
+        }),
+      );
+      invalidate?.();
       for (const target of retiring) members.retire(target);
-      return (returned && outputs) as unknown as Bindings<R>;
+      return outputs as unknown as Bindings<R>;
     },
   } as const;
 }

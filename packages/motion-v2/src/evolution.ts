@@ -1,0 +1,215 @@
+import { checkedAccess, NumericalFault, Unsupported } from "./provision.js";
+import type { Interval, Step, Operation } from "./description.js";
+import { hold, isScalar, scalar, type Capture, type Scalar } from "./values.js";
+
+import { captureNeeds, type Need } from "./needs.js";
+export function eventPayload(value: unknown): Scalar {
+  if (!isScalar(value)) throw TypeError("expected a scalar occurrence");
+  return value;
+}
+export interface TimedOccurrence<E extends Scalar = Scalar> {
+  readonly offset: Step;
+  readonly payload: E;
+}
+export interface Activity<
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> {
+  readonly occurrences?: ReadonlyArray<E | TimedOccurrence<E>>;
+  readonly needs: ReadonlyArray<Need<K>>;
+}
+// Only the solver knows whether it can recover its previous state.
+export interface LostState {
+  readonly kind: "lost state";
+  readonly error: unknown;
+  readonly next?: never;
+  readonly output?: never;
+  readonly needs?: never;
+  readonly occurrences?: never;
+  readonly exchanges?: never;
+}
+export interface Exchange<
+  F extends number = number,
+  T extends number = number,
+> {
+  readonly from: F;
+  readonly to: T;
+  readonly source: string;
+  readonly read: () => unknown;
+}
+export function exchange<const F extends number, const T extends number, Q>(
+  from: F,
+  to: T,
+  source: string,
+  amount: Q,
+  ...policy: Capture<Q>
+): Exchange<F, T> {
+  const { read } = hold(amount, policy[0]);
+  return { from, to, source, read };
+}
+type Position<K> = K extends `${infer N extends number}` ? N : never;
+type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
+type Covered<O> = O extends readonly unknown[]
+  ? Between<Position<keyof O>>
+  : never;
+export interface Evolved<
+  S,
+  O,
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> extends Activity<E, K> {
+  readonly exchanges?: ReadonlyArray<Covered<O>>;
+  readonly kind?: never;
+  readonly next: S;
+  readonly output: O;
+}
+export type Evolution<
+  S,
+  I,
+  O,
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> = {
+  readonly initial: S;
+  readonly continuation?: "exact";
+  readonly supports?: Operation<Step, boolean>;
+  readonly evolve: (
+    prior: S,
+    input: I,
+    interval: Interval,
+  ) => Evolved<S, O, E, K> | LostState;
+} & ([S] extends [Scalar]
+  ? { readonly capture?: never }
+  : { readonly capture: Operation<S, S> });
+
+export interface PreparedEvolution<O = readonly unknown[]> {
+  readonly needs: readonly Need[];
+  readonly occurrences?: readonly TimedOccurrence[];
+  readonly exchanges?: readonly Exchange[];
+  readonly output: O;
+  readonly publish?: () => void;
+}
+
+// Retain the requested work and facts before the author reuses its buffers.
+function activity(
+  result: Activity<Scalar, PropertyKey>,
+  interval: Interval,
+  check: () => void,
+) {
+  const read = checkedAccess(check);
+  const { step } = interval;
+  const needs = captureNeeds(read(result, "needs"), interval.end.value, check);
+  const values = read(result, "occurrences");
+  if (!values) return { needs };
+  const length = read(values, "length");
+  const occurrences: TimedOccurrence[] = [];
+  for (let i = 0; i < length; i++) {
+    const event = read(values, i);
+    if (!isScalar(event)) {
+      const offset = read(event, "offset"),
+        unit = read(offset, "unit"),
+        value = read(offset, "value");
+      if (
+        unit !== step.unit ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > step.value
+      )
+        throw RangeError("occurrence outside interval");
+      occurrences.push({
+        offset: Object.freeze({ unit, value }),
+        payload: eventPayload(read(event, "payload")),
+      });
+    } else occurrences.push({ offset: step, payload: event });
+  }
+  return { needs, occurrences };
+}
+
+export function periodic(operation: Operation<Interval, Activity>) {
+  return {
+    needs: [],
+    evolve(
+      _sample: unknown,
+      check: () => void,
+      interval: Interval,
+    ): PreparedEvolution {
+      return {
+        output: [],
+        ...activity(operation(interval), interval, check),
+      };
+    },
+  };
+}
+
+// Each installation owns its accepted history. Preparing a result does
+// not replace that history until the entire interval commits.
+export function history<S, I, O, U = never>(
+  owner: object,
+  rule: Evolution<S, I, O, Scalar, PropertyKey>,
+  checkWorld: () => void,
+  restoring: boolean,
+  input: (
+    sample: (use: U) => () => unknown,
+    check: () => void,
+    batch: readonly unknown[],
+  ) => I,
+) {
+  const get = checkedAccess(checkWorld);
+  let prior: S;
+  if (!restoring) prior = get(rule, "initial");
+  const capture = get(rule, "capture") ?? scalar<S>;
+  function exact() {
+    if (get(rule, "continuation") !== "exact")
+      throw new Unsupported(owner, "evolution has no exact continuation");
+  }
+  const evolve = get(rule, "evolve"),
+    supports = get(rule, "supports");
+  return {
+    needs: [],
+    snapshot() {
+      exact();
+      return Reflect.apply(capture, rule, [prior]);
+    },
+    initialize(step: Step, check: () => void, saved?: { value: unknown }) {
+      if (saved) {
+        exact();
+        prior = saved.value as S;
+      }
+      check();
+      if (supports && !Reflect.apply(supports, rule, [step]))
+        throw RangeError("unsupported simulation step");
+      check();
+      prior = Reflect.apply(capture, rule, [prior]);
+    },
+    evolve(
+      sample: (use: U) => () => unknown,
+      check: () => void,
+      interval: Interval,
+      batch: readonly unknown[],
+    ): PreparedEvolution<O> {
+      const value = input(sample, check, batch);
+      check();
+      const read = checkedAccess(check);
+      const before = Reflect.apply(capture, rule, [prior]);
+      check();
+      const result = Reflect.apply(evolve, rule, [before, value, interval]);
+      // A concurrent edit can invalidate the proposal but cannot recover
+      // a lost integration. Consult the live world before its diagnostic.
+      checkWorld();
+      if (result.kind === "lost state")
+        throw new NumericalFault(owner, () => result.error);
+      const proposed = read(result, "next");
+      check();
+      const next = Reflect.apply(capture, rule, [proposed]);
+      const output = read(result, "output");
+      return {
+        ...activity(result, interval, check),
+        exchanges: read(result, "exchanges"),
+        output,
+        publish() {
+          prior = next;
+        },
+      };
+    },
+  };
+}

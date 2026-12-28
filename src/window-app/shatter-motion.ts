@@ -5,7 +5,8 @@ import {
   type Attachment,
   type Fixture,
   type Loading,
-  type Supply,
+  type MaterialAssembly,
+  type MaterialSupply,
   type MaterialFrame,
   type Observation,
   type Region,
@@ -123,7 +124,7 @@ function depart(segment: Segment, start: number, seed: number): Loading {
   };
 }
 
-function feed(segment: Segment, start: number, seed: number): Supply {
+function feed(segment: Segment, start: number, seed: number): MaterialSupply {
   const schedule = draws(seed);
   return {
     kind: "supply",
@@ -232,7 +233,7 @@ export function shatterMotion(
   seed: number,
   style: ShatterStyle = { exit: "shatter", entry: "assemble" },
 ) {
-  const assemblies: Array<Loading | Supply> = [];
+  const assemblies: MaterialAssembly[] = [];
   let lastSurface = 0;
 
   function plan(layout: Layout, starts: Map<string, number>, phase: Phase) {

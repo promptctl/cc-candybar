@@ -1,6 +1,9 @@
+import { attempt } from "./provision.js";
 import {
-  Slot,
+  isSlot,
+  type Association,
   type Claimable,
+  type Identity,
   type Lifetime,
   type Local,
   type Read,
@@ -8,6 +11,9 @@ import {
 } from "./access.js";
 import type { Operation } from "./description.js";
 
+export function roleKey(role: PropertyKey) {
+  return typeof role === "number" ? String(role) : role;
+}
 export interface Requirement<K extends PropertyKey, T> {
   readonly role: K;
   readonly consumes?: never;
@@ -31,9 +37,9 @@ type Declaration =
 export type Declarations = readonly [Declaration, ...Declaration[]];
 // Check each requirement before combining its keys with any wider keys.
 // A provider must be usable by every rule that could be selected.
-type Endpoint<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
+type SuppliedRef<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
 type Supply<K extends PropertyKey, Ref, Draft> = (
-  provider: Readonly<Record<K, Endpoint<Ref, Draft> | undefined>>,
+  provider: Readonly<Record<K, SuppliedRef<Ref, Draft> | undefined>>,
 ) => void;
 type Supplies<W extends symbol, D, Draft> =
   D extends Reservation<infer K, infer T>
@@ -51,18 +57,14 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
     : never;
 
 type Key<D> = D extends { readonly role: infer K } ? K : D;
-type Value<R> =
-  R extends Local<infer Ref>
-    ? Value<Ref>
-    : R extends Reading<symbol, infer T>
-      ? T
-      : never;
 // A dynamic key without an index signature makes no promise about the
 // selected type. A tuple position and its decimal spelling are one key.
-type Alias<K> = K extends number
+export type Alias<K> = K extends number
   ? `${K}`
   : K extends `${infer N extends number}`
-    ? N
+    ? number extends N
+      ? never
+      : N
     : never;
 // A tuple supplies its declared positions. Its number index does not
 // describe arbitrary properties such as "-1" or "1.5".
@@ -91,24 +93,20 @@ export type Provider<D extends Declarations, P> = P &
   ([Missing<NoInfer<P>, Required<D[number]>>] extends [never]
     ? unknown
     : never);
-export type Input<P, D> = P extends unknown
+export type Supplied<P, D> = P extends unknown
   ? [Missing<P, Key<D>>] extends [never]
-    ? Value<P[SelectedKey<P, Key<D>> & keyof P]>
+    ? P[SelectedKey<P, Key<D>> & keyof P]
     : unknown
   : never;
 
-export interface Use<W extends symbol> {
+export interface Use<W extends symbol> extends Association<W> {
   readonly owner: Lifetime<W>;
-  readonly exclusive: boolean;
-  readonly role: PropertyKey;
-  readonly reading: Reading<W, unknown>;
-  readonly accepts?: Operation<unknown, boolean>;
 }
 
 // [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the
 // author’s rule and its key before calling any of the provider's getters.
-type Selected<W extends symbol> =
-  | { readonly uses: ReadonlyArray<Use<W>>; readonly cause?: never }
+type Selected<W extends symbol, Extra> =
+  | { readonly uses: ReadonlyArray<Use<W> & Extra>; readonly cause?: never }
   | {
       readonly cause:
         | "inactive endpoint"
@@ -119,15 +117,17 @@ type Selected<W extends symbol> =
       readonly target: object;
     };
 
-export function select<W extends symbol, D extends Declarations>(
+export function select<
+  W extends symbol,
+  Endpoint extends object,
+  Extra extends { reading: Reading<W, unknown> },
+>(
   owner: Lifetime<W>,
-  roles: D,
-  provider: Endpoints<W, D, true>,
+  roles: Declarations,
+  provider: object,
   get: <S, K extends keyof S>(source: S, key: K) => S[K],
-  resolve: (
-    input: Endpoint<Reading<W, unknown>, true>,
-  ) => Reading<W, unknown> | undefined,
-): Selected<W> {
+  resolve: (input: Endpoint) => Extra | undefined,
+): Selected<W, Extra> {
   const declared = [];
   const seen = new Set<PropertyKey>();
   const count = get(roles, "length");
@@ -139,7 +139,7 @@ export function select<W extends symbol, D extends Declarations>(
       return { cause: "missing role", target: roles, role: index } as const;
     const hasRule = typeof item === "object" || typeof item === "function";
     const role = hasRule ? get(item, "role") : item;
-    const property = typeof role === "number" ? String(role) : role;
+    const property = roleKey(role);
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
@@ -151,25 +151,20 @@ export function select<W extends symbol, D extends Declarations>(
       accepts: rule && ((value: never) => Reflect.apply(rule, item, [value])),
     });
   }
-  const uses: Array<Use<W>> = [];
+  const uses: Array<Use<W> & Extra> = [];
   for (const { role, accepts, exclusive } of declared) {
-    const input = get(
-      provider as Partial<
-        Record<PropertyKey, Endpoint<Reading<W, unknown>, true>>
-      >,
-      role,
-    );
+    const input = get(provider as Partial<Record<PropertyKey, Endpoint>>, role);
     if (input === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
-    const reading = resolve(input);
-    if (!reading)
+    const selected = resolve(input);
+    if (!selected)
       return { cause: "inactive endpoint", target: input, role } as const;
     // Endpoints pairs each operation with a reading of its own input type.
     uses.push({
       owner,
       exclusive,
       role,
-      reading,
+      ...selected,
       accepts: accepts as Operation<unknown, boolean> | undefined,
     });
   }
@@ -177,29 +172,73 @@ export function select<W extends symbol, D extends Declarations>(
 }
 
 function incompatible<W extends symbol>(
-  { role, reading, accepts }: Use<W>,
+  { role, reading, accepts, owner }: Use<W>,
   source: Read<unknown>,
 ) {
-  if (accepts && !accepts(source.read()))
+  if (
+    accepts &&
+    !attempt(owner, () => accepts(attempt(reading, () => source.read())))
+  )
     return { cause: "incompatible endpoint", role, target: reading } as const;
   return undefined;
+}
+
+export interface Endpoint<W extends symbol> {
+  readonly role: PropertyKey;
+  readonly endpoint: Identity<W>;
+  readonly exclusive: boolean;
+}
+export function endpoint<W extends symbol>({
+  role,
+  reading,
+  exclusive,
+}: Use<W>): Endpoint<W> {
+  return { role, endpoint: reading, exclusive };
+}
+export interface Claim<W extends symbol> {
+  readonly owner: Identity<W>;
+  readonly endpoints: ReadonlyArray<Endpoint<W>>;
 }
 
 export function requirements<W extends symbol>() {
   // One entry per actual use. A slot's sole consuming entry is addressable
   // directly even if many independent readers share its location.
-  const occupant = Symbol("occupant");
-  type Index = Map<Use<W> | typeof occupant, Use<W>>;
+  interface Index {
+    readonly readers: Set<Use<W>>;
+    validators?: Set<Use<W>>;
+    occupant?: { use: Use<W>; group: ReadonlyArray<Use<W>> };
+  }
   const incoming = new Map<object, Index>();
-  const key = (use: Use<W>) => (use.exclusive ? occupant : use);
   // [LAW:one-source-of-truth] Subtract the exact departing owners without
   // changing what the currently accepted world retains.
-  function* surviving(target: object, retiring: ReadonlySet<Lifetime<W>>) {
+  function* surviving(
+    target: object,
+    retiring: ReadonlySet<Lifetime<W>> | undefined,
+    purpose: "release" | "change",
+  ) {
     const uses = incoming.get(target);
-    if (uses)
-      for (const use of uses.values()) if (!retiring.has(use.owner)) yield use;
+    if (!uses) return;
+    const claim = uses.occupant?.use;
+    if (claim && !retiring?.has(claim.owner)) yield claim;
+    if (uses.validators)
+      for (const use of uses.validators)
+        if (!retiring?.has(use.owner)) yield use;
+    if (purpose === "release")
+      for (const use of uses.readers) if (!retiring?.has(use.owner)) yield use;
   }
   return {
+    *uses() {
+      for (const target of incoming.keys())
+        yield* surviving(target, undefined, "release");
+    },
+    claimAt(slot: Claimable<W>): Claim<W> | undefined {
+      const accepted = incoming.get(slot)?.occupant;
+      if (!accepted) return undefined;
+      return {
+        owner: accepted.use.owner,
+        endpoints: accepted.group.map(endpoint),
+      };
+    },
     checkConnection(
       uses: ReadonlyArray<Use<W>>,
       resolve: (target: Reading<W, unknown>) => Read<unknown> | undefined,
@@ -228,7 +267,7 @@ export function requirements<W extends symbol>() {
       source: Read<unknown>,
       retiring: ReadonlySet<Lifetime<W>>,
     ) {
-      for (const use of surviving(target, retiring)) {
+      for (const use of surviving(target, retiring, "change")) {
         const conflict = incompatible(use, source);
         if (conflict) return conflict;
       }
@@ -242,9 +281,9 @@ export function requirements<W extends symbol>() {
       for (const { uses } of links)
         for (const { reading, role, exclusive } of uses) {
           if (!exclusive) continue;
-          if (!(reading instanceof Slot))
+          if (!isSlot(reading))
             return { cause: "not a slot", target: reading, role } as const;
-          const previous = incoming.get(reading)?.get(occupant);
+          const previous = incoming.get(reading)?.occupant?.use;
           if (
             claimed.has(reading) ||
             (previous && !retiring.has(previous.owner))
@@ -256,7 +295,7 @@ export function requirements<W extends symbol>() {
     },
     releaseConflict(retiring: ReadonlySet<Lifetime<W>>) {
       for (const target of retiring) {
-        for (const use of surviving(target, retiring))
+        for (const use of surviving(target, retiring, "release"))
           return {
             cause: "required endpoint",
             target,
@@ -268,19 +307,30 @@ export function requirements<W extends symbol>() {
     retain(uses: ReadonlyArray<Use<W>>) {
       for (const use of uses) {
         let entries = incoming.get(use.reading);
-        if (!entries) incoming.set(use.reading, (entries = new Map()));
-        entries.set(key(use), use);
+        if (!entries)
+          incoming.set(use.reading, (entries = { readers: new Set() }));
+        if (use.exclusive) entries.occupant = { use, group: uses };
+        else if (use.accepts) (entries.validators ??= new Set()).add(use);
+        else entries.readers.add(use);
       }
-      return (): undefined => {
-        for (const use of uses) {
-          const current = incoming.get(use.reading);
-          // The retiring claim may have been replaced in this same edit.
-          const at = key(use);
-          if (current?.get(at) === use) {
-            current.delete(at);
-            if (!current.size) incoming.delete(use.reading);
+      return {
+        uses,
+        retire(): undefined {
+          for (const use of uses) {
+            const current = incoming.get(use.reading);
+            // The retiring claim may have been replaced in this same edit.
+            if (!current) continue;
+            if (current.occupant?.use === use) delete current.occupant;
+            else if (use.accepts) current.validators?.delete(use);
+            else current.readers.delete(use);
+            if (
+              !current.readers.size &&
+              !current.occupant &&
+              !current.validators?.size
+            )
+              incoming.delete(use.reading);
           }
-        }
+        },
       };
     },
   };

@@ -348,6 +348,13 @@ For structured data supply a capture function that preserves the value when
 it enters or leaves the world. An immutable value may pass through unchanged.
 The example in `example/membership.ts` copies a mutable width record.
 
+An edit borrows its arguments while the proposal is being checked and
+prepared. Keep them stable until the edit or advancing call returns.
+Storage owners capture values only after the declaration passes membership
+checks. If a later callback reuses a scratch object, pass an owned copy to
+the draft. In particular, use the decision captured by `transform` directly
+in the draft instead of copying it into a shared temporary.
+
 Use `stage.withdraw(reference)` to retire an admission. Use
 `stage.replace(reference, description)` to remove it and install a new one
 in one revision. Only the returned reference addresses that replacement.
@@ -359,6 +366,13 @@ Its original reference follows it. The provider locates the row when it reads
 or publishes the value. Preparation leaves accepted data intact. Publication
 and retirement must complete synchronously without failure. The remaining
 rows are available in bulk without individual references.
+
+Use `world.borrow(layout, select, use)` to read a packed range of scalar
+values at one revision. The provider selects an array-like range from the
+current layout. The consumer can read its length and call `at(index)` until
+the synchronous callback returns or throws. Copy the values you need within
+that callback. A saved accessor expires and the world cannot edit or advance
+during this access period. The result carries the same stamp as a value read.
 
 A provider can make another edit while preparing a change. The world checks
 the target again before publishing it. During publication, a nested read or
@@ -434,8 +448,11 @@ completed acquisitions in reverse order if the proposal fails. See
 
 A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.
-Acceptance calls `publish()` once. Both operations must complete without
-failure.
+Acceptance calls `publish()` once on a surviving destination. When a solver
+supplies a final value to a collector that retires the donor in that same
+interval, the collector sees the prepared value. The world discards that
+preparation and retires the old storage directly. Publication and cleanup
+must complete without failure.
 
 ## Reserve a destination
 
@@ -444,6 +461,12 @@ Use `world.connect(["piece", claim("target")], { piece, target })` to reserve
 it. A plain role reads a target without reserving it. The application supplies
 the matches. `example/claims.ts` swaps two pairs atomically, moves a target
 without moving its piece and removes a target while keeping the piece.
+
+`world.claimAt(target)` observes the accepted choice at this revision.
+Its result is `undefined` for a vacant slot. Otherwise it names the owner
+and its declared endpoint roles, identities and exclusivity. These detached
+records require no value reads. See `example/policy.ts` for a policy that
+uses only the lookup and candidate identities.
 
 Call `world.dispose()` to end remaining connections, retire the world's
 locations and end live access. Detached readings remain usable. In
@@ -501,3 +524,396 @@ operation. In `example/contributions.ts` a plate keeps each load with its
 point of application. The air model sums compatible impulse reactions.
 The same receiver can take a supplied load or the result of the pressure
 calculation. Sampling this proposal leaves momentum unchanged.
+
+## Change a selection
+
+Use `edit.patch(quantity, selection, value)` to change a range in a shared
+quantity. The provider identifies logical elements from `start` (inclusive)
+to `end` (exclusive). Their storage slots can move. A patch supplies
+`replace(whole, value)` to return a new whole that changes only its range.
+Keep the selection stable during use. Treat borrowed data as immutable.
+
+Overlapping writes to the same quantity fail together. Disjoint patches
+prepare one complete value. If a different edit publishes a change to that
+quantity during preparation the older patch fails, leaving the other edit
+intact. See `example/windows.ts` for compaction and independent columns.
+
+## Calculate one result from another
+
+In `world.edit`, use `draft.derive(output, operation, roles, sources, project)`.
+Choose `accepted(x)` for the value before the round and `current(x)` for the
+result prepared by its producer. A current input requires a producer for the
+requested quantity. Several disjoint `portion(quantity, segment)` outputs can
+share storage without becoming a single producer for the whole quantity.
+For a whole structured result use `whole(quantity, same)`. Its comparison
+must cover every observable part of the result. Scalar destinations can be
+given directly. An outside edit that leaves the result equal does no work.
+A segment supplies `read` as well as `replace` so an outside edit only
+wakes the writer when its output changes. For a structured segment pass
+its comparison as a third argument. A one-off `draft.patch` still needs
+only the range and replacement operation.
+
+Call `world.calculate()` to publish a round. In `example/round.ts`, adding
+one to 2 and doubling the current result gives 6. Doubling the accepted input
+gives 4 in that same round. Reversing installation order preserves both
+answers. A failed operation or rejected destination leaves the round
+unpublished. Independent edits survive. An edit that invalidates the graph
+or selected data makes the round stale. Retry against the new inputs.
+
+## Choose which changes matter
+
+Use `accepted(panel, p => p.width)` to depend on width. Changing paint on
+that panel leaves the physical calculation idle. Scalars use `Object.is`.
+For a structured reading, supply the selection and its domain comparison,
+for example `current(size, s => s, (a, b) => a.width === b.width && a.height === b.height)`.
+Only ignore a difference that leaves the operation's result unchanged.
+The provider independently controls whether it copies or lends immutable
+data. A retained copy belongs to its reader.
+
+`world.needsCalculation` reports pending calculations. New calculations
+run once. A changed current result reaches its readers in the same round.
+A changed accepted input requests the following round. An idle call to
+`calculate()` leaves the revision unchanged. See `example/change.ts` for
+a calculation with both timings and `example/joint.ts` for publishing a
+single solution to multiple destinations with `draft.solve`.
+
+## Advance a solver
+
+In a timed edit use `draft.evolve(outputs, rule, roles, sources, project)`.
+Each installation has its own history. A rule supplies `initial`, a capture
+function for structured history, and `evolve(previous, input, interval)`.
+It may check the step with `supports` before installation. The interval
+gives the start and end ticks and the shared duration. A solver can choose
+its own subdivisions inside that interval. See `example/integration.ts`.
+
+Return the next history, one fixed tuple of outputs and the work still
+needed. A need such as `{ kind: "advance", cause: "moving" }` requests
+another interval. Direct `calculate()` runs pure work only. A current
+reader downstream of a solver waits for simulation time. In
+`example/coupled.ts` refusing either output keeps both values, history
+and time together at the last successful interval.
+
+A solver that loses its numerical state must return
+`{ kind: "lost state", error }`. The advance report and `world.fault` identify
+the solver, cause, tick and last complete revision. Live reads and further
+work stop. Retained readings and the completed part of the call stay valid.
+Dispose the world and use a fresh one. See `example/fault.ts`.
+
+For a recoverable refusal, throw from the operation and leave accepted
+state intact. A solver must stage its work or be able to recover it when a
+later consumer rejects the interval.
+
+## Submit a physical input
+
+Use `draft.receive(outputs, receiver, rule)` for an evolution that accepts
+contributions. The receiver combines a nonempty batch once per attempt.
+On an interval without a batch the rule gets `undefined`. The receiver
+owns the physical meaning of the input, including its units.
+
+An integration can also depend on ordinary readings. In
+`example/damping.ts` the same participant takes a changing coefficient
+and a batch of impulses. Supply the roles, inputs and projection before
+the evolution. The projection receives the reduced batch or `undefined`
+followed by the selected readings. Changing a coefficient on its own
+wakes the integration with no impulse.
+
+Use `draft.submit(body, "strike", impulse, copy)` for the next interval.
+Structured amounts require a capture policy. Submission is pending until
+acceptance. A refused attempt preserves the amount for retry. Withdrawing
+the receiver cancels any unspent submissions. The advancing call's
+`transfers` identify each accepted input and its interval.
+See `example/submit.ts` for continuing motion after a one-time input.
+
+Use `draft.contribute(body, supply, operation, roles, inputs, project, copy)`
+to send the operation's result to that same receiver during an interval.
+The supply names the source and decides what the amount means. Return
+`"once"` to send it this interval, `"repeat"` to send it and request the
+next interval, or `"wait"` to send nothing. A changed input wakes a waiting
+sender. The receiver can keep evolving independently. In `example/forces.ts`
+two opposite loads turn the plate, a lamp switches off and a separate
+zero-valued measurement is delivered once.
+
+For a two-way transfer give `draft.transfer` the pair `{ from, to }`.
+Both receivers consume `Flow<Q>`. They see separate views of one amount
+with directions `"debit"` and `"credit"`. If either refuses, the whole
+interval remains unspent. The transfer record identifies both ends.
+The projection gets the actual interval after its declared readings.
+In `example/exchange.ts` drag samples air at the interval start and uses
+its duration. A prescribed wind needs only the one-way form.
+
+## Report a solved exchange
+
+A joint solver that has already integrated an impulse returns its outputs
+and `exchanges: [exchange(0, 1, "impact", impulse, copy)]`. The two positions
+identify distinct outputs in that solver's layout. The `"solved"` record
+names the solver, actual bindings and any covered ranges. It never enters
+a receiver. Use the amount's own capture rule for data such as the contact
+point and vector in `example/contact.ts`. A failed interval publishes no
+record, and earlier accepted intervals remain in the call's report.
+
+## Resolve a physical consequence
+
+A transformation runs an evolution with a decision as its result.
+`draft.transform(rule, roles, provider, project, resolve, copy)` captures
+a structured decision before another solver can reuse the same buffer.
+Omit `copy` for a scalar. After all evolutions, `resolve(decision, edit, self)`
+can propose membership changes in that same interval. Each call has its own
+draft and local names. Return local names as a tuple and read the accepted
+bindings, interval and revision from `advance.bindings(owner)`.
+
+In `example/flight.ts` a vessel loses 8 mL to a new parcel. The resolution
+sets the remaining amount, installs the parcel and records the movement
+with `edit.move(from, to, source, amount, copy)`. Each change needs a debit
+or donor retirement and a destination written or installed by that same
+resolution. `edit.exit(from, source, amount, copy)` records an explicit exit
+with retirement. Cancellation alone produces no such record. A surviving
+writer still owns its outputs. In `example/collection.ts` one decision
+replaces the receiver with its updated inventory and retires the donor.
+The new receiver first advances in the next interval.
+
+### Remap an attachment when material splits
+
+In `example/fracture.ts`, damage reaches the threshold on the second
+interval. The resolver supplies two region identities to `edit.split`,
+a share for each and a check on the combined mass and momenta. Each share
+is captured before the provider supplies another. The check sees its own
+view. If it succeeds, the resolver can use the returned local names to
+connect the successor that contains the live attachment point. The material
+distribution and attachment must both succeed for any child to go live.
+
+The accepted split record links each region to its binding and quantities.
+The previous body and connection retire in that revision. A point on the
+seam requires the author's choice. A unique surviving location needs none.
+
+## Observe accepted changes
+
+Use `world.watch([accepted(panel, p => p.width)], width => width > 3, notify)`
+to receive an initial sample and one evaluation per relevant accepted revision.
+The callback gets the result, revision and, for a timed world, the tick.
+A grouped edit delivers one consistent sample. The watch ends on withdrawal
+of a required reading, explicit `unsubscribe()` or disposal. A failing
+observer stops and reports its own `failure`. Other readers keep working.
+See `example/gauge.ts`.
+
+An active controller uses `world.control(inputs, measure, (sample, respond) => …)`.
+Submit an edit during the callback with `respond(d => d.set(target, value))`.
+The returned receipt gets its `outcome` after this delivery finishes. Responses
+run in submission order, each at its own edit boundary, before the next
+simulation interval. Unsubscribing leaves already submitted edits in place.
+The triggering edit or interval reports its own revision.
+
+For immediate feedback, the measured scalar identifies the controller’s
+progress. Use `respond(edit, progress)` when progress depends on another
+quantity, such as a remaining count. A structured measurement requires
+that explicit scalar. Returning to the same controller and progress value
+along one chain refuses the repeating request with `repeated response`
+and stops that controller. Two separate submissions can still be equal.
+See `example/controller.ts`.
+
+## Emit an occurrence
+
+Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`
+for an alarm on the next interval. No input, stored output or history is
+required. A solver can include `occurrences` in its result too. Each scalar
+payload receives a distinct identity, origin, tick and revision in the
+advancing call's `occurrences`. Within a tick this report follows physical
+instant, breaking ties by producer declaration order and then array order. Refused attempts
+contribute nothing. See `example/alarm.ts`.
+
+Pass the producer to `world.subscribe(producer)` for a reader of subsequent
+occurrences. Each `read()` returns this reader’s unread batch. The events
+carry the same identities as the host report, even between slow reads.
+See `example/deliveries.ts` for independent readers and a failed interval.
+
+To merge streams, pass producers in the desired tie order, for example
+`world.subscribe(second, first)`. Earlier revisions and instants still come
+first. Each producer keeps its local order. A duplicate or inactive source
+refuses the entire request. The host report uses declaration order for ties.
+
+A scalar occurrence happens at the interval end. For an earlier event, supply
+`{ payload, offset: { unit: "simulation ms", value: 2 } }`. The offset is
+measured from the interval start. An offset outside the step refuses the
+interval. The event carries that offset and its integer publication tick.
+See `example/instant.ts` for a merge of three producers.
+
+Withdrawal ends delivery after any final accepted events and one retirement
+record. In a merged stream the other producers remain active. Calling
+`unsubscribe()` on the reader instead drops everything unread. See
+`example/retirement.ts`.
+
+## Inspect live connections
+
+`world.inspect()` returns an observation stamped with the accepted revision
+and, for timed worlds, the simulation tick. Compare member IDs with your
+bindings. `connections` lists ordinary roles and claims. `work` lists
+calculations, their selected inputs, destinations and contribution routes.
+Each ready operation has a `trigger` with the first reason it became due.
+Later changes share that execution. A refused attempt retains its trigger.
+`waits` lists explicit change filters. In a timed world `scheduled` lists
+pending work in dispatch order and `wake` gives the current host request.
+Pausing removes the host request while preserving the work. If one host
+delay cannot represent a request, `unavailable` identifies its simulation
+tick. The request remains pending and can be reached in smaller steps.
+`responses` counts pending controller edits. See `example/reasons.ts`.
+
+The view retains those identities and ranges without reading a value or
+running a rule. See `example/inspect.ts`.
+
+A passive recorder can call `world.trace([accepted(width)], log)`. Its
+subscription starts at the next accepted revision. Each record lists the
+initiating work, calculations evaluated, assignments with their ranges and
+owners, and withdrawals. `changed` contains the positions of the selected
+readings that actually changed. Use an empty input list for revision evidence
+alone. A controller response gets its own revision. Match its controller ID
+with the subscription’s `controller` field. Refusal adds no record.
+See `example/trace.ts` and `example/collection.ts`.
+
+Match the IDs in `trace.transfers` to the amounts in the advance report.
+For a computed contribution, `origin.owner` identifies the installed sender.
+For a submission, `origin.revision` and `origin.index` identify the accepted
+record and its entry in `submissions`. Two independent producers can share
+the same source label. See `example/attribution.ts`.
+
+In `example/opening.ts`, editing the selected face changes its width to
+4 while its published area is still 6. The next pure round publishes 8.
+The gate inspects that area in the next interval, then waits with the
+opening still uncovered. A current query reads the latest accepted values.
+Keep the earlier query result to refer back to its revision.
+
+## Ask when to advance
+
+`world.time.wake` gives the next physical tick and the host delay to reach it.
+When it is undefined, a host can leave its physical timer disarmed. Recheck
+after an edit, wake or playback change. A live body or an unsatisfied
+condition can remain in a sleeping world indefinitely. Pause retains work.
+`world.needsCalculation` only describes what a direct pure round can do.
+See `example/rest.ts`. The timer in `example/host.ts` compares absolute
+host deadlines after elapsed time is accounted for. Its callback returns
+true once for the live timer. Ignore cancelled or duplicate callbacks.
+`example/sleeper.ts` exercises both cases and the 0.045× playback rate.
+
+Return `{ kind: "change", input: "width", cause: "clamp width" }` in
+`needs` to wait for the declared width reading. Only the selected roles
+wake the solver on input changes. Every declared input remains available
+when it runs. Without a change filter, changes to any declared input can
+wake it. An accepted result replaces the previous requests. See
+`example/wait.ts`.
+
+A solver can return `{ kind: "at", tick, cause: "cooldown" }` alongside
+a change wait. Choose a tick after the interval being proposed. At the
+deadline the participant becomes ready for the interval that starts there.
+If it runs earlier, its accepted needs replace the old deadline. See
+`example/replace-deadline.ts`. At the last exact tick, a resting result or
+a one-shot update can still commit. An edit or result requiring a further
+interval is refused with `unrepresentable interval`.
+
+For a one-shot source use `draft.at(tick, "open valve", signal, n => n + 1)`.
+This retains the signal until the update succeeds or the request is withdrawn.
+At the specified future simulation tick the operation receives the then-current
+value. Failure leaves the source due, and the advance reports all completed
+intervals. Correct the condition and retry with `time.advance(0)`, or withdraw
+the source. See `example/source.ts` for both scheduled and live input timing.
+
+At a shared tick the completed interval publishes first. Then `draft.queue`
+has the same arguments as `draft.at` and runs in submission order together
+with `draft.queueRelease(tick, cause, binding)`. A release withdraws a
+still-live binding. Sources run next in declaration order, after responses to earlier edits have run.
+A response takes its place behind already queued edits at that tick.
+A response to one source can still cancel a later source. Cancelling a pending
+source leaves earlier effects in place. See `example/queued.ts`.
+
+Use `draft.emitAt(tick, "contact", "tap")` for a one-shot occurrence.
+It publishes at the requested instant and retires in that revision. The
+advance report and each subscriber see the same fact. It needs no output
+value or subsequent solver interval. See `example/timed-emission.ts`.
+
+## Advance simulation time
+
+Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
+10 ms step. `world.time.advance(4)` requests four intervals. A host can
+instead supply `time.elapse({ unit: "host ms", value: 42.5 }, 1)`. This
+accepts at most one interval. With one completed step, `time.backlog` is 3
+and `time.remainder.decimal` is `"2.5"` simulation milliseconds. The clock
+uses the decimal spelling of each numeric input. The exact remainder can
+be closer to a full step than a JavaScript number can express.
+
+Each result reports `completed` and `tick`, including on refusal. Retry
+unpaid intervals with zero elapsed time. An explicit `advance(2)` that
+completes one interval leaves the other to request with `advance(1)`.
+The report includes all occurrences from completed intervals. See
+`example/elapsed.ts` and `example/prefix.ts`.
+
+`time.setRate(0.5, elapsed)` applies the elapsed host time at the previous
+rate and switches only on success. Without an elapsed argument it changes
+only future accumulation. `time.pause()` preserves the backlog and fraction.
+Elapsed calls during pause add nothing. `time.resume(0.5)` resumes at half
+rate. These controls leave catch-up to the next explicit request. Edits
+and pure calculations remain available while paused. Timed `world.read`
+and `world.evaluate` include the tick selected with the revision.
+
+`time.delayUntil({ unit: "simulation tick", value: 4 })` predicts host
+milliseconds. A paused clock gives `undefined`. Outstanding catch-up gives
+zero. If a numeric estimate falls just short, the request moves up to the
+next representable delay. The host still supplies actual elapsed time at
+wake. Querying the clock schedules nothing. See `example/deadline.ts`.
+
+## Sample a surface without a world
+
+In `example/sample-sun.ts` the same beam samples a suspended plate face and a selected flake at ticks 1, 3 and 1. A second beam and a point-only reader use the same surfaces. The attributes in `example/solar-surfaces.ts` own the conversion from packed geometry to world metres and projected square metres. A selection follows its flake when the last row moves into a vacated slot. A captured population remains readable after disposal.
+
+At 32 and 64 rows, each selected sample visits one row and copies no packed storage. Moving one row copies 32 bytes. Capturing all rows copies 1,024 and 2,048 bytes respectively into one new buffer. These counts cover Float64 data buffers and exclude identity tables, views and ordinary JavaScript objects. Sampling invokes no solver or scheduler.
+
+## Add an interaction to a live world
+
+Start with `example/solar-wind.ts`. On a one-kilogram body guided along world x, drag acts over 100 ms. A 4 m/s wind gives bodies moving at 0 and 6 m/s impulses of +0.4 and −0.2 N s. Changing only the second sample to 6 m/s removes its impulse. The mechanical receiver in `example/solar-mechanics.ts` accepts force at a point and integrates the combined load once.
+
+In `example/solar-pressure.ts`, a fully absorbing surface receives incident intensity times projected area divided by light speed. The author specifies the sample tick and geometry. A current reading supplies the resulting force to that same receiver during the interval. `example/solar-loads.ts` checks individual points and forces as well as the aggregate motion.
+
+| Reading at tick 0 | Plate | Selected flake |
+| --- | ---: | ---: |
+| Projected area | 2 m² | 0.5 m² |
+| Force from light | 8 N | 0.5 N |
+| Impulse with wind and light | 1.2 N s | −0.15 N s |
+| Impulse behind a screen | 0.4 N s | −0.2 N s |
+
+The prescribed beam supplies an external load. For a simulated emitter, one transfer accounts for the recoil of the source and the impulse on the recipient. The screen removes only the light. The wind and mechanical definitions do not depend on the illumination law.
+
+In `example/solar-retarget.ts` an incompatible flake leaves the plate's next exposure pending. Replacing the beam's bindings in one edit redirects it to a valid flake. Both bodies keep moving. With half-second intervals their speeds go from 10 and 4.5 m/s just before replacement to 7 and 5 m/s after the next interval. Withdrawing the beam leaves wind alone to produce 5.5 and 4.5 m/s.
+
+## Let a world sleep with an unmet goal
+
+In `example/solar-rest.ts`, a gust ends at tick 1. That change is scheduled explicitly so even a body already moving at wind speed feels it. Both speeds reach zero at tick 2. The last drag evaluation at tick 3 requests no further work. The speed goal remains below 10 m/s, the flake keeps its connection and a reader still holds an unread stop. None needs a timer.
+
+A new exposure at tick 360003 wakes the light calculation. Only the flake moves in the next interval. Two different exposure instants deliver two impulses even when the force is equal. Copying the same reading, changing paint or adding a passive observer leaves the world asleep. The example checks the same motion at 1×, 0.045× and with playback changes during the run.
+
+The isolated collection probe runs this light interaction with 0, 32 and 64 unrelated sleeping bodies. A new sample evaluates the beam once. Adding a second receiver doubles delivery and integration while keeping one sample. One quiet tick and 360,000 quiet ticks both take two queue size checks, no collection traversal and no evaluations. These measurements count Map and Set operations, entries copied and collection allocations in one process. They exclude general heap allocation and wall time. There are no native solver calls.
+
+## Recover after an interval refuses
+
+In `example/solar-retry.ts`, the host supplies 250 ms for 100 ms steps. The first interval commits. If sampling or receiving the second exposure fails, the report identifies the participant and still contains the first transfer and speed event. The clock owes one step and retains 50 ms. After correcting the provider, calling `world.time.elapse({ unit: "host ms", value: 0 })` completes just that step. The body reaches 3.8 m/s, or 4.3 m/s if the plate's projected area changes to 3 m² before retry. The first report still accounts for its 8 N exposure after disposal.
+
+## Resume the edited experiment
+
+Run `npm --prefix packages/motion-v2 test` from the repository root. The installed consumer in `example/solar-continue.ts` saves at tick 1 with 250 ms carried forward, two unread velocity changes and a future exposure. It then continues, disposes the original world and restores into a new host with the bodies in reverse order.
+
+Two trials save the same geometry and speeds of 6 and 4 m/s. Only the beam's recipient differs. The fresh host reads that choice from `pair.route` and the scheduled instant from `pair.appointment`. At tick 2 the speeds must be 4 and 0 for the first route, 0 and 4 for the second. In the latter case the 4 N pulse cancels drag for one interval. The flake emits no change of speed that tick, but drag must act again after the pulse.
+
+The body supplies the rule for deciding whether sustained drag can still change its velocity. `example/solar-wind.ts` uses one, two and four internal updates per step. Their last representable speeds differ. Each sleeps without a tolerance or a global cutoff. The light and wind laws stay the same.
+
+For an exposure scheduled at tick 5, the next impulse arrives in the interval ending at 6 and the world rests at 8. Moving that appointment to tick 12 moves rest to 15. An edit wakes one restored branch while its peer keeps its own time and pending work. Removing the beam leaves the wind and both bodies live.
+
+## Continue in a fresh world
+
+In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
+
+The version is an agreement by the author. The runtime checks membership and ordered bindings. Keep the concrete types of the original keys and fresh declarations so TypeScript can check values, submitted amounts and event payloads at pairing. Widening both sides to `Lifetime` erases that information. Supply equivalent operations, fresh closures for the new branch and no hidden evolving state. The retained inputs to capture functions are borrowed. Leave them unchanged and return either independent data or immutable shared data. For structured installations use `{exact: copy}` to declare independently retainable data. An ordinary capture function only promises a reading and cannot save a capability such as a field that samples a live host. Supply such operations in the fresh definition and keep their independent input data in storage. External storage opts in with `continuation: {exact: sample => ...}` when its detached reading completely describes it. The fresh provider uses that operation to take an independent copy before preparing its first row. Omit the capability if private state is missing. No callback, host resource or subscription is automatically reattached. Numerical agreement is unavailable.
+
+The same request on a timed world carries the exact clock, including owed steps and the unrounded remainder. A stateful participant declares `continuation: "exact"` when the captured prior includes all evolving data, including random state, and the version identifies the numerical configuration. Its fresh definition must provide the same guarantee. Its initial value is never replayed. Give a receiver of structured submissions its own `continuation: {exact: copyAmount}` policy for pending amounts. In `example/outstanding.ts` two equal submissions retain their original revision and distinct positions on retry. The accepted report of a solved exchange never enters that queue.
+
+Use `pair.outputs(owner)` for the ordered destinations and logical spans of a joint calculation. Input names remain independent of its outputs. For computed contributions, `pair.route(owner)` gives the saved receiving identity and any sending identity. In `example/routes.ts` the same assembly recovers either choice of target. Reading a route grants no authority to change it.
+
+For pending work, declare fresh update operations. Use `pair.appointment(owner)` to recover its time, cause and target or payload. `pair.retired(key)` represents a release target that has already gone. The queue retains original precedence even when declared in reverse. A failed input can leave a host controller response pending. Exact capture refuses that response by controller identity. `example/appointments.ts` covers these cases.
+
+See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.
+
+Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Selecting the same cursor twice preserves one delivery position. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.

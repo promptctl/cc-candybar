@@ -1,92 +1,212 @@
+import {
+  inbox,
+  sender,
+  reduction,
+  submitted,
+  type Port,
+  type Route,
+  type Contribution,
+  type Supply,
+} from "./contribution.js";
+import { Unsupported, type Seed } from "./continuation.js";
+import type { Receiver } from "./description.js";
+import { Portion } from "./output.js";
+import { resolveInput, type InputAt } from "./input.js";
+import type { Calculation, Dependency, Rule } from "./order.js";
+import {
+  checkDeadline,
+  source,
+  type Appointment,
+  type Request,
+  type Timing,
+} from "./schedule.js";
+import type { Interval, Tick } from "./description.js";
+import {
+  history,
+  eventPayload,
+  periodic,
+  type Activity,
+  type Evolution,
+} from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
   registry,
-  type Query,
+  type Inlet,
+  type Emits,
+  type Events,
+  type Produces,
+  type Identity,
   type Reading,
   type Read,
   type Lifetime,
   type Location,
-  type Slot,
   type Storage,
+  type Prepared,
+  type Retained,
   type Reference,
 } from "./access.js";
 import {
   select,
   type Declarations,
-  type Endpoints,
-  type Provider,
   type Use,
   type requirements,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
-import { application, type Projection } from "./operation.js";
-import { hold, type Description, type Capture } from "./values.js";
+import {
+  application,
+  projection,
+  readings,
+  type Inputs,
+  type Projection,
+} from "./operation.js";
+import {
+  hold,
+  type Description,
+  type Retention,
+  type Capture,
+  type Scalar,
+} from "./values.js";
 
-export interface Additions<W extends symbol> {
-  admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
-  slot<T>(
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Slot<W, T>>;
-  install<T>(
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Reference<W, T>>;
-  bind<
-    I,
-    O,
-    const D extends Declarations,
-    const P extends Endpoints<W, NoInfer<D>, true>,
-  >(
-    operation: Operation<I, O>,
-    roles: D,
-    provider: Provider<D, P>,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Query<W, O>>;
-  connect<
-    const D extends Declarations,
-    P extends Endpoints<W, NoInfer<D>, true>,
-  >(
-    roles: D,
-    provider: Provider<D, P>,
-  ): Local<Lifetime<W>>;
+import type {
+  Additions,
+  EvolutionEdit,
+  MaterialEdit,
+  Layout,
+  Roles,
+  Role,
+  Sources,
+  Integration,
+  Selection,
+  Bindings,
+} from "./declaration.js";
+// Only resolved inputs and their operations can outlive the declaration.
+// Keep draft allocation lists and unrelated providers out of durable closures.
+function single<I, T>(operation: Operation<I, T>) {
+  return (input: I) => [operation(input)] as const;
+}
+function sending<W extends symbol, A extends unknown[], I, Q>(
+  inputs: ReadonlyArray<Dependency<W>>,
+  operation: Operation<I, Q>,
+  project: (...args: [...A, Interval]) => I,
+) {
+  const select = readings<Dependency<W>, A>(inputs);
+  return (
+    sample: Parameters<typeof select>[0],
+    check: () => void,
+    interval: Interval,
+  ) => {
+    const value = project(...select(sample, check), interval);
+    check();
+    return operation(value);
+  };
+}
+function reduced<R>(reduce: (batch: readonly unknown[]) => R) {
+  return (_sample: unknown, _check: unknown, batch: readonly unknown[]) =>
+    reduce(batch);
+}
+function combined<W extends symbol, A extends unknown[], R, I>(
+  inputs: ReadonlyArray<Dependency<W>>,
+  reduce: (batch: readonly unknown[]) => R,
+  project: (amount: R, ...args: A) => I,
+) {
+  const select = readings<Dependency<W>, A>(inputs);
+  return (
+    sample: Parameters<typeof select>[0],
+    check: () => void,
+    batch: readonly unknown[],
+  ) => {
+    const amount = reduce(batch);
+    check();
+    return project(amount, ...select(sample, check));
+  };
+}
+function consequence<W extends symbol, S, I, D>(
+  owner: Lifetime<W>,
+  integration: ReturnType<typeof history<S, I, D, Dependency<W>>>,
+  resolve: (
+    decision: D,
+    draft: MaterialEdit<W>,
+    owner: Lifetime<W>,
+  ) => Selection<W>,
+  policy: Capture<D>,
+): Rule<W> {
+  return {
+    needs: [],
+    initialize: integration.initialize,
+    snapshot: integration.snapshot,
+    evolve(sample, check, interval, batch) {
+      const { output, ...prepared } = integration.evolve(
+        sample,
+        check,
+        interval,
+        batch,
+      );
+      check();
+      const decision = policy[0] ? policy[0](output) : output;
+      return {
+        ...prepared,
+        output: [],
+        resolve: (draft) => resolve(decision, draft, owner),
+      };
+    },
+  };
 }
 
 // [LAW:locality-or-seam] Only a proposal installing new members needs a
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
   resources: ReturnType<typeof provision>,
+  timing: Timing<W> | undefined,
+  interval: Interval | undefined,
+  seed?: Seed<W>,
 ) {
+  const step = timing?.step;
+  const deadlines: Array<Request<W>> = [];
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
   interface Connection {
     uses: ReadonlyArray<Use<W>>;
-    enroll: (release: () => undefined) => void;
+    enroll: (release: Retained<W>) => void;
   }
   let failure:
-    | Extract<ReturnType<typeof select<W, Declarations>>, { cause: string }>
+    | Extract<ReturnType<typeof select>, { cause: string }>
     | undefined;
-  const links: Connection[] = [];
+  const links: Array<Connection & { owner: Lifetime<W> }> = [];
+  const calculations: Array<Calculation<W>> = [];
+  const incoming: Array<{ to: Lifetime<W>; capture: () => Contribution<W> }> =
+    [];
+  const contributions: Array<Contribution<W>> = [];
+  let restored: Map<object, Prepared<unknown>> | undefined;
   const requests = new Map<Reading<W, unknown>, () => void>();
 
-  function resolve(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
-    return input instanceof Local
-      ? (names.get(input) as Reference<W, unknown> | undefined)
-      : input;
+  function resolve<R extends Identity<W>>(input: R | Local<R>) {
+    return input instanceof Local ? (names.get(input) as R | undefined) : input;
+  }
+  function reading(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
+    const ref = resolve(input);
+    return ref && { reading: ref };
   }
 
   function initial<T, R extends Reference<W, T>>(
     value: { ref: R; enroll: (data: Storage<T>) => void },
     description: Description<T>,
-    policy: Capture<T>,
+    policy: Retention<T>,
   ) {
     const name = new Local<R>();
-    const selected = resources.get(description, "initial");
+    const selected = seed ? undefined : resources.get(description, "initial");
     names.set(name, value.ref);
     requests.set(value.ref, () =>
       value.enroll(
-        resources.prepare(description, () => hold(selected, policy[0])),
+        resources.prepare(seed ? value.ref : description, () => {
+          const storage = hold(
+            seed ? seed.value(value.ref) : (selected as T),
+            policy[0],
+          );
+          if (seed && !storage.copy)
+            throw new Unsupported(value.ref, "missing exact capture");
+          return storage;
+        }),
       ),
     );
     return name;
@@ -94,61 +214,441 @@ export function additions<W extends symbol>(
 
   // The source can select another row on the next call. Keep only the
   // exact uses resolved here, for both lifetime and evaluation.
-  function attach<R extends Lifetime<W>, D extends Declarations>(
+  function attach<
+    R extends Lifetime<W>,
+    E extends object,
+    Extra extends { reading: Reading<W, unknown> },
+  >(
     ref: R,
-    roles: D,
-    provider: Endpoints<W, D, true>,
-    enroll: (release: () => undefined, uses: ReadonlyArray<Use<W>>) => void,
+    roles: Declarations | undefined,
+    provider: object,
+    endpoint: (input: E) => Extra | undefined,
+    connection: (uses: ReadonlyArray<Use<W> & Extra>) => Connection | undefined,
   ) {
     const name = new Local<R>();
     names.set(name, ref);
-    const selection = select(ref, roles, provider, resources.get, resolve);
-    if (selection.cause) failure ??= selection;
+    const selected = roles
+      ? select(ref, roles, provider, resources.get, endpoint)
+      : { uses: [], cause: undefined };
+    if (selected.cause) failure ??= selected;
     else {
-      const { uses } = selection;
-      links.push({ uses, enroll: (release) => enroll(release, uses) });
+      const link = connection(selected.uses);
+      if (link) links.push({ ...link, owner: ref });
     }
     return name;
   }
 
-  const commands: Additions<W> = {
+  function timed(input: InputAt<W, unknown>) {
+    return resolveInput(input, resolve, resources.get);
+  }
+
+  function calculation<
+    T extends readonly [unknown, ...unknown[]],
+    Capability = unknown,
+  >(
+    targets: Layout<W, T>,
+    roles: Declarations | undefined,
+    provider: object,
+    build: (
+      inputs: ReadonlyArray<Dependency<W>>,
+      owner: Lifetime<W>,
+    ) => Rule<W>,
+  ) {
+    const owner = pending.reserveLink<Capability>();
+    return attach(owner.ref, roles, provider, timed, (inputs) => {
+      const outputs = [];
+      const count = resources.get<readonly unknown[], "length">(
+        targets,
+        "length",
+      );
+      if (!count) {
+        failure ??= {
+          cause: "missing role",
+          role: "output",
+          target: targets,
+        };
+        return undefined;
+      }
+      for (let i = 0; i < count; i++) {
+        const target = resources.get(targets, i);
+        const output =
+          target && Portion.destination(target, owner.ref, resolve);
+        if (!output) {
+          failure ??= {
+            cause: "inactive endpoint",
+            role: i,
+            target: target ?? targets,
+          };
+          return undefined;
+        }
+        outputs.push(output);
+      }
+      const rule = build(inputs, owner.ref);
+      calculations.push({ owner: owner.ref, inputs, outputs, rule });
+      return {
+        uses: [...inputs, ...outputs],
+        enroll: (release) =>
+          owner.enroll(release, "evolve" in rule ? "producer" : "link"),
+      };
+    });
+  }
+
+  function computed<Q, I, const D extends Roles, const P extends Sources<W, D>>(
+    route: { single: Port<W, Q> } | { pair: Route<W, Q> },
+    supply: Supply<Q>,
+    operation: Operation<I, Q>,
+    roles: D,
+    provider: P,
+    project: (...values: [...Inputs<D, P>, Interval]) => I,
+    ...policy: Capture<Q>
+  ) {
+    const owner = pending.reserveLink();
+    return attach(owner.ref, roles, provider, timed, (inputs) => {
+      const target =
+        "single" in route
+          ? resolve(route.single)
+          : resolve(resources.get(route.pair, "to"));
+      const from =
+        "pair" in route
+          ? resolve(resources.get(route.pair, "from"))
+          : undefined;
+      if (!target || ("pair" in route && !from)) {
+        failure ??= {
+          cause: "inactive endpoint",
+          target: "pair" in route ? route.pair : route.single,
+          role: "receiver",
+        };
+        return undefined;
+      }
+      const run = sending<W, Inputs<D, P>, I, Q>(inputs, operation, project);
+      calculations.push({
+        owner: owner.ref,
+        inputs,
+        outputs: [],
+        rule: sender({ to: target, from }, supply, run, policy, resources.get),
+      });
+      return { uses: inputs, enroll: owner.enroll };
+    });
+  }
+
+  function scheduleRequest<C = unknown>(
+    tick: Tick,
+    cause: string,
+    build: (when: Appointment<W>) => Request<W> | undefined,
+  ) {
+    const owner = pending.reserveLink<C>();
+    const name = new Local<typeof owner.ref>();
+    names.set(name, owner.ref);
+    if (!timing)
+      return resources.prepare(owner.ref, () => {
+        throw Error("expected a timed world");
+      });
+    const at = resources.prepare(owner.ref, () => {
+      if (resources.get(tick, "unit") !== "simulation tick")
+        throw Error("expected a simulation tick");
+      return resources.get(tick, "value");
+    });
+    const request = build({ owner: owner.ref, tick: at, cause });
+    if (request) {
+      deadlines.push(request);
+      links.push({
+        owner: owner.ref,
+        uses: "reading" in request ? [request] : [],
+        enroll: (release) =>
+          owner.enroll(
+            {
+              uses: release.uses,
+              retire: timing.pending.add(
+                request,
+                release.retire,
+                seed?.position(owner.ref),
+              ),
+            },
+            request.kind === "event" ? "producer" : "link",
+          ),
+      });
+    }
+    return name;
+  }
+  function destination<R extends Lifetime<W>>(target: R | Local<R>) {
+    const ref = resolve(target);
+    if (!ref)
+      failure ??= { cause: "inactive endpoint", role: "target", target };
+    return ref;
+  }
+  function scheduledUpdate(kind: "input" | "source"): EvolutionEdit<W>["at"] {
+    return (tick, cause, target, update) =>
+      scheduleRequest(tick, cause, (when) => {
+        const ref = destination(target);
+        return ref && source(when, kind, ref, update);
+      });
+  }
+  const releases: Array<Lifetime<W>> = [];
+  const commands: Additions<W> & EvolutionEdit<W> = {
+    at: scheduledUpdate("source"),
+    queue: scheduledUpdate("input"),
+    emitAt<const E extends Scalar>(tick: Tick, cause: string, payload: E) {
+      return scheduleRequest<Emits<E>>(tick, cause, (when) => ({
+        ...when,
+        kind: "event",
+        payload: resources.prepare(when.owner, () => eventPayload(payload)),
+      }));
+    },
+    queueRelease(tick, cause, target) {
+      return scheduleRequest(tick, cause, (when) => {
+        const ref = destination(target);
+        if (!ref) return undefined;
+        if (!seed && !(target instanceof Local)) releases.push(ref);
+        return { ...when, kind: "release", target: ref };
+      });
+    },
+    derive(target, operation, roles, provider, project) {
+      return commands.solve(
+        [target],
+        single(operation),
+        roles,
+        provider,
+        project,
+      );
+    },
+    solve(targets, operation, roles, provider, project) {
+      return calculation(targets, roles, provider, (inputs) => ({
+        evaluate: application(inputs, operation, project),
+      }));
+    },
+    receive<
+      const T extends readonly [unknown, ...unknown[]],
+      Q,
+      R,
+      S,
+      I,
+      const D extends Roles,
+      const P extends Sources<W, D>,
+      const E extends Scalar,
+    >(
+      targets: Layout<W, T>,
+      receiver: Receiver<Q, R>,
+      ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P, E>
+    ) {
+      return calculation<T, Inlet<Q> & Emits<E>>(
+        targets,
+        integration.length === 1 ? undefined : integration[0],
+        integration[1] ?? receiver,
+        (inputs, owner) => {
+          const reduce = reduction(receiver);
+          const installed =
+            integration.length === 1
+              ? history(
+                  owner,
+                  integration[0],
+                  resources.checkActive,
+                  !!seed,
+                  reduced(reduce),
+                )
+              : history<S, I, T, Dependency<W>>(
+                  owner,
+                  integration[3],
+                  resources.checkActive,
+                  !!seed,
+                  combined<W, Inputs<D, P>, R | undefined, I>(
+                    inputs,
+                    reduce,
+                    integration[2],
+                  ),
+                );
+          return Object.assign(installed, {
+            receiving: inbox<W, Q>(owner, receiver),
+          });
+        },
+      );
+    },
+    submit(to, source, amount, ...policy) {
+      const ref = resolve(to);
+      if (!ref) {
+        failure ??= {
+          cause: "inactive endpoint",
+          target: to,
+          role: "receiver",
+        };
+        return;
+      }
+      incoming.push({
+        to: ref,
+        capture: () => submitted({ to: ref }, source, amount, policy),
+      });
+    },
+    contribute(single, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { single },
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    transfer(pair, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { pair },
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    transform<
+      S,
+      I,
+      D,
+      const K extends Roles,
+      const P extends Sources<W, K>,
+      const R extends Selection<W>,
+      const E extends Scalar,
+    >(
+      definition: Evolution<S, I, D, E, Role<K>>,
+      roles: K,
+      provider: P,
+      project: Projection<K, P, I>,
+      resolve: (decision: D, draft: MaterialEdit<W>, owner: Lifetime<W>) => R,
+      ...policy: Capture<D>
+    ) {
+      const owner = pending.reserveLink<Produces<Bindings<R>> & Emits<E>>();
+      return attach(owner.ref, roles, provider, timed, (inputs) => {
+        const integration = history(
+          owner.ref,
+          definition,
+          resources.checkActive,
+          !!seed,
+          projection(inputs, project),
+        );
+        const rule = consequence(owner.ref, integration, resolve, policy);
+        calculations.push({ owner: owner.ref, inputs, outputs: [], rule });
+        return {
+          uses: inputs,
+          enroll: (release) => owner.enroll(release, "producer"),
+        };
+      });
+    },
+    onInterval<const E extends Scalar>(
+      operation: Operation<Interval, Activity<E>>,
+    ) {
+      const owner = pending.reserveLink<Emits<E>>();
+      const name = new Local<Lifetime<W> & Events<W, E>>();
+      names.set(name, owner.ref);
+      links.push({
+        owner: owner.ref,
+        uses: [],
+        enroll: (release) => owner.enroll(release, "producer"),
+      });
+      calculations.push({
+        owner: owner.ref,
+        inputs: [],
+        outputs: [],
+        rule: periodic(operation),
+      });
+      return name;
+    },
+    evolve(targets, rule, roles, provider, project) {
+      return calculation(targets, roles, provider, (inputs, owner) =>
+        history(
+          owner,
+          rule,
+          resources.checkActive,
+          !!seed,
+          projection(inputs, project),
+        ),
+      );
+    },
     admit<T>(allocate: () => Location<T>) {
       const name = new Local<Reference<W, T>>();
       const value = pending.reserve<T>();
       names.set(name, value.ref);
       requests.set(value.ref, () => {
-        const location = resources.acquire(allocate);
+        const location = resources.acquire(allocate, seed && value.ref);
+        if (seed) {
+          const copy = resources.prepare(
+            value.ref,
+            () => location.continuation,
+          );
+          if (!copy)
+            throw new Unsupported(
+              value.ref,
+              "external storage has no exact continuation",
+            );
+          const saved = seed.value<T>(value.ref);
+          const staged = resources.write(
+            value.ref,
+            () => location.prepare(copy.exact(saved)),
+            () => true,
+          );
+          if (!staged)
+            throw new Unsupported(value.ref, "missing restored value");
+          (restored ??= new Map()).set(value.ref, staged);
+        }
         value.enroll(location, location.retire);
       });
       return name;
     },
-    slot<T>(description: Description<T>, ...policy: Capture<T>) {
+    slot<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.slot<T>(), description, policy);
     },
-    install<T>(description: Description<T>, ...policy: Capture<T>) {
+    install<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.reserve<T>(), description, policy);
     },
     connect(roles, provider) {
       const owner = pending.reserveLink();
-      return attach(owner.ref, roles, provider, owner.enroll);
+      return attach(owner.ref, roles, provider, reading, (uses) => ({
+        uses,
+        enroll: owner.enroll,
+      }));
     },
     bind(operation, roles, provider, project) {
       const query = pending.reserveQuery<ReturnType<typeof operation>>();
-      return attach(query.ref, roles, provider, (retire, uses) =>
-        query.enroll(retire, application(uses, operation, project)),
-      );
+      return attach(query.ref, roles, provider, reading, (uses) => ({
+        uses,
+        enroll: (retire) =>
+          query.enroll(retire, application(uses, operation, project)),
+      }));
     },
   };
   return {
     commands,
+    calculations,
+    incoming,
+    contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
+    closeNames() {
+      seed?.bind(names, calculations);
+      names.clear();
+    },
     value: pending.value,
+    current: (ref: Reading<W, unknown>) =>
+      restored?.get(ref) ?? pending.value(ref),
     checkMembership(
       required: ReturnType<typeof requirements<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       survives: (reading: Reading<W, unknown>) => boolean,
+      live: (target: Lifetime<W>) => boolean,
     ) {
       if (failure) return failure;
+      for (const target of releases)
+        if (!live(target))
+          return {
+            cause: "inactive endpoint",
+            role: "release",
+            target,
+          } as const;
+      if (timing && !seed)
+        for (const request of deadlines)
+          resources.prepare(request.owner, () =>
+            checkDeadline(
+              request.tick,
+              interval?.end.value ?? timing.tick().value,
+            ),
+          );
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))
@@ -160,7 +660,27 @@ export function additions<W extends symbol>(
       return required.capacityConflict(links, retiring);
     },
     prepare() {
+      if (seed) {
+        if (timing) seed.appointments(deadlines, calculations, timing);
+        if (incoming.length)
+          throw new Unsupported(incoming, "unexpected submission");
+        for (const link of links) seed.connection(link.owner, link.uses);
+      }
+      for (const { rule, owner } of calculations)
+        if (!("evaluate" in rule))
+          resources.prepare(owner, () => {
+            if (!step) throw Error("expected a timed world");
+            const prior = seed?.frontier.steps.get(seed.before(owner));
+            if ("initialize" in rule)
+              rule.initialize?.(
+                step,
+                resources.checkActive,
+                prior?.kind === "evolution" ? prior.history : undefined,
+              );
+          });
       for (const create of requests.values()) create();
+      for (const { to, capture } of incoming)
+        contributions.push(resources.prepare(to, capture));
     },
     check(
       required: ReturnType<typeof requirements<W>>,
@@ -177,6 +697,7 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
     ) {
       for (const { enroll, uses } of links) enroll(required.retain(uses));
+      if (restored) for (const staged of restored.values()) staged.publish();
       pending.publishInto(members);
     },
   };
