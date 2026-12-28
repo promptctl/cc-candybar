@@ -1,4 +1,10 @@
-import type { Lifetime, Local, Reading, Reference } from "./access.js";
+import type {
+  Identity,
+  Lifetime,
+  Local,
+  Reading,
+  Reference,
+} from "./access.js";
 import { patchOf, type Segment } from "./coverage.js";
 import type { Scalar } from "./values.js";
 import type { Use } from "./requirements.js";
@@ -13,6 +19,19 @@ export interface Destination<W extends symbol> extends Measurement<W> {
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
 
+export interface OutputBinding<W extends symbol> {
+  readonly target: Identity<W>;
+  readonly coverage?: Span;
+}
+// Keep the logical range and the ordered target, never the provider's patch.
+export function destinations<W extends symbol>(
+  outputs: ReadonlyArray<Destination<W>>,
+): ReadonlyArray<OutputBinding<W>> {
+  return outputs.map(({ reading, coverage }) => ({
+    target: reading,
+    coverage: coverage && { start: coverage.start, end: coverage.end },
+  }));
+}
 type Target<W extends symbol, T> = Reference<W, T> | Local<Reference<W, T>>;
 export type Output<W extends symbol, T> =
   | (Target<W, T> & ([T] extends [Scalar] ? unknown : never))

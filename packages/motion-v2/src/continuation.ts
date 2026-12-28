@@ -21,6 +21,7 @@ import {
   type Request,
   type Timing,
 } from "./schedule.js";
+import type { OutputBinding } from "./output.js";
 import type { Recipients } from "./contribution.js";
 import type { Scalar } from "./values.js";
 import type { SavedReader } from "./occurrence.js";
@@ -43,6 +44,7 @@ export interface Checkpoint<
   readonly [original]: [W, Timed, E];
 }
 export interface Pair<Old extends symbol, W extends symbol> {
+  outputs(owner: Identity<Old>): ReadonlyArray<OutputBinding<Old>>;
   route(owner: Identity<Old>): Recipients<Old>;
   appointment(owner: Identity<Old>): Scheduled<Old>;
   retired(target: Identity<Old>): Lifetime<W>;
@@ -56,6 +58,7 @@ export interface Pair<Old extends symbol, W extends symbol> {
 }
 type Key = Identity<symbol>;
 type Admission =
+  | { kind: "work" }
   | { kind: "value" | "slot"; value: unknown }
   | {
       kind: "link" | "query" | "producer";
@@ -89,6 +92,7 @@ export function save<W extends symbol>(
   scheduled: ReadonlyArray<Scheduled<W>> = [],
 ) {
   const admissions = new Map<Key, Admission>();
+  const frontier = captureFrontier(execution, members);
   for (const [id, member] of members.entries()) {
     if (member.kind === "value") {
       const value = savedData(id, () => {
@@ -100,6 +104,8 @@ export function save<W extends symbol>(
         kind: isSlot(id) ? "slot" : "value",
         value,
       });
+    } else if (frontier.steps.has(id)) {
+      admissions.set(id, { kind: "work" });
     } else {
       const roles = member.uses.map(
         ({ role, reading, exclusive, accepts }) => ({
@@ -118,7 +124,7 @@ export function save<W extends symbol>(
     version,
     admissions,
     readers,
-    frontier: captureFrontier(execution, members),
+    frontier,
     clock,
     schedule: new Map(
       scheduled.map((request, position) => [
@@ -150,6 +156,13 @@ function withPair<Old extends symbol, W extends symbol, T>(
   }
   function endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old> {
     const entry = state?.admissions.get(owner);
+    if (entry?.kind === "work") {
+      const input = state?.frontier.steps
+        .get(owner)
+        ?.inputs.find((saved) => roleKey(saved.role) === roleKey(role));
+      if (!input) throw new Unsupported(owner, "expected a saved input");
+      return input.endpoint as Identity<Old>;
+    }
     const matches =
       entry && "roles" in entry
         ? entry.roles.filter((saved) => roleKey(saved.role) === roleKey(role))
@@ -160,6 +173,14 @@ function withPair<Old extends symbol, W extends symbol, T>(
     return match.reading as Identity<Old>;
   }
 
+  function outputs(owner: Identity<Old>) {
+    const step = state?.frontier.steps.get(owner);
+    if (!step) throw new Unsupported(owner, "expected a calculation");
+    return step.outputs.map(({ target, coverage }) => ({
+      target: target as Identity<Old>,
+      coverage: coverage && { ...coverage },
+    }));
+  }
   function route(owner: Identity<Old>): Recipients<Old> {
     const step = state?.frontier.steps.get(owner);
     if (step?.kind !== "contribution")
@@ -181,7 +202,7 @@ function withPair<Old extends symbol, W extends symbol, T>(
   }
   try {
     return declare(
-      Object.assign(bind, { endpoint, route, appointment, retired }),
+      Object.assign(bind, { endpoint, outputs, route, appointment, retired }),
     );
   } finally {
     state = undefined;
@@ -287,14 +308,15 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
       connection(owner: Lifetime<W>, uses: ReadonlyArray<Use<W>>) {
         const key = before(owner),
           entry = state.admissions.get(key);
+        // orderSteps checks the complete calculation, including its input and output order.
+        if (entry?.kind === "work") return;
         if (
           !entry ||
           !("roles" in entry) ||
           entry.kind !==
             (owner instanceof Query
               ? "query"
-              : state.frontier.steps.get(key)?.kind === "evolution" ||
-                  state.schedule.get(key)?.request.kind === "event"
+              : state.schedule.get(key)?.request.kind === "event"
                 ? "producer"
                 : "link") ||
           entry.roles.length !== uses.length ||
