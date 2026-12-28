@@ -1,9 +1,8 @@
 import {
-  Access,
+  registry,
   type Lifetime,
   type Location,
   type Reading,
-  type Read,
   type Reference,
   type Retire,
   type Stored,
@@ -70,7 +69,7 @@ function hold<T>(
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
 export function createWorld<W extends symbol>(_scope: W) {
-  const members = new Map<object, Retire | (Retire & Read<unknown>)>();
+  const members = registry<W>();
   const required = requirements<W>();
   let revision = 0;
   let busy: Busy | undefined;
@@ -100,12 +99,12 @@ export function createWorld<W extends symbol>(_scope: W) {
     return { accepted: true, revision: at, result };
   }
   function resolve<Use, R>(
-    target: Access<W, Use>,
+    target: object,
+    lookup: () => Use | undefined,
     use: (stored: Use) => Outcome<R>,
   ): Outcome<R> {
-    // Only enroll pairs an issued reference with the capabilities it supplies.
     return access<R>(target, () => {
-      const stored = members.get(target) as (Use & Retire) | undefined;
+      const stored = lookup();
       if (!stored)
         return {
           accepted: false,
@@ -116,38 +115,26 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  function issue<Use extends Retire>(use: Use) {
-    const ref = new Access<W, Use>();
-    Object.freeze(ref);
-    members.set(ref, use);
-    return ref;
-  }
-  function enroll<T>(
-    stored: Stored<T>,
-    retire: () => undefined = () => undefined,
-  ): Reference<W, T> {
-    return issue<Location<T>>({
-      read: stored.read,
-      prepare: stored.prepare,
-      retire,
-    });
-  }
   function releasable<R>(
     target: Lifetime<W>,
     next: (member: Retire) => Outcome<R>,
   ): Outcome<R> {
-    return resolve(target, (member) => {
-      const use = required.first(target);
-      if (use)
-        return {
-          accepted: false,
-          target,
-          role: use.role,
-          cause: "required endpoint",
-          revision,
-        };
-      return next(member);
-    });
+    return resolve(
+      target,
+      () => members.get(target),
+      (member) => {
+        const use = required.first(target);
+        if (use)
+          return {
+            accepted: false,
+            target,
+            role: use.role,
+            cause: "required endpoint",
+            revision,
+          };
+        return next(member);
+      },
+    );
   }
 
   function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
@@ -178,7 +165,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     install<T>(description: Description<T>, ...policy: Capture<T>) {
       return access(description, () => {
         const prepared = hold(description.initial, policy[0]);
-        return commit(() => enroll(prepared));
+        return commit(() => members.enroll(prepared));
       });
     },
 
@@ -186,7 +173,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       return access(allocate, () =>
         commit(() => {
           const location = allocate();
-          return enroll<T>(
+          return members.enroll<T>(
             {
               read: () =>
                 exclusive("provider read in progress", () => location.read()),
@@ -200,21 +187,33 @@ export function createWorld<W extends symbol>(_scope: W) {
 
     read<T>(target: Reading<W, T>) {
       const at = revision;
-      return resolve(target, (stored) => accepted(stored.read(), at));
+      return resolve(
+        target,
+        () => members.value(target),
+        (stored) => accepted(stored.read(), at),
+      );
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
-      return resolve(target, (stored) => {
-        const prepared = stored.prepare(next);
-        // Preparation can edit membership or add a new constraint on this value.
-        return resolve(target, () => {
-          const conflict = exclusive("checking requirements", () =>
-            required.checkChange(target, prepared),
+      return resolve(
+        target,
+        () => members.value(target),
+        (stored) => {
+          const prepared = stored.prepare(next);
+          // Preparation can edit membership or add a new constraint on this value.
+          return resolve(
+            target,
+            () => members.value(target),
+            () => {
+              const conflict = exclusive("checking requirements", () =>
+                required.checkChange(target, prepared),
+              );
+              if (conflict) return { accepted: false, ...conflict, revision };
+              return commit(() => prepared.publish());
+            },
           );
-          if (conflict) return { accepted: false, ...conflict, revision };
-          return commit(() => prepared.publish());
-        });
-      });
+        },
+      );
     },
 
     connect<
@@ -225,19 +224,11 @@ export function createWorld<W extends symbol>(_scope: W) {
         const selection = select<W, D>(roles, provider);
         if (selection.cause) return { accepted: false, ...selection, revision };
         const conflict = exclusive("checking requirements", () =>
-          required.checkConnection(selection.uses, (ref) => {
-            const member = members.get(ref);
-            return member && "read" in member ? member : undefined;
-          }),
+          required.checkConnection(selection.uses, members.value),
         );
         if (conflict) return { accepted: false, ...conflict, revision };
         return commit(() => {
-          const release = required.retain(selection.uses);
-          return issue<Retire>({
-            retire() {
-              release();
-            },
-          });
+          return members.link(required.retain(selection.uses));
         });
       });
     },
@@ -253,7 +244,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     ) {
       return releasable(target, () => {
         const prepared = hold(replacement.initial, policy[0]);
-        return retire(target, () => enroll(prepared));
+        return retire(target, () => members.enroll(prepared));
       });
     },
   };

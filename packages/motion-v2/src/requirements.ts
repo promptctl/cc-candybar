@@ -112,7 +112,7 @@ export function requirements<W extends symbol>() {
         if (previous) previous.add(use);
         else incoming.set(use.reading, new Set([use]));
       }
-      return () => {
+      return (): undefined => {
         for (const use of uses) {
           const current = incoming.get(use.reading);
           current?.delete(use);

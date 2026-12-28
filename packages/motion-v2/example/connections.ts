@@ -200,3 +200,23 @@ const changed = result(
 );
 if (result(world.read(changed)).width !== 4)
   throw Error("valid replacement failed");
+
+// Dynamic callers can pass a connection where a value was expected.
+const live = result(world.connect(["subject"], { subject: changed }));
+const unsupported = live as typeof changed;
+const current = world.revision;
+for (const attempt of [
+  world.read(unsupported),
+  world.set(unsupported, { width: 9 }),
+]) {
+  if (
+    attempt.accepted ||
+    attempt.cause !== "inactive reference" ||
+    attempt.target !== live ||
+    attempt.revision !== current
+  )
+    throw Error("a connection granted access to storage");
+}
+refused(world.withdraw(changed), "subject", current);
+result(world.withdraw(live));
+result(world.withdraw(changed));
