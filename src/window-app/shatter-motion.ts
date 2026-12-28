@@ -20,7 +20,7 @@ import {
 } from "../render/shatter/matter.js";
 import { scrambleFrame } from "../render/shatter/lettering.js";
 
-type Layout = readonly { readonly boxes: readonly Rect[] }[];
+type Layout = ReadonlyArray<{ readonly boxes: readonly Rect[] }>;
 
 function mounts(layout: Layout, seed: number, present: boolean) {
   return layout.map(({ boxes }, segment) =>

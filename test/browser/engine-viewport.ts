@@ -67,11 +67,12 @@ function paintArea(canvas: HTMLCanvasElement) {
   const pixels = canvas
     .getContext("2d")!
     .getImageData(0, 0, width, height).data;
-  const area = { blue: 0, green: 0, amber: 0 };
+  const area = { blue: 0, green: 0, amber: 0, red: 0 };
   for (let i = 0; i < pixels.length; i += 4) {
     const r = pixels[i]!,
       g = pixels[i + 1]!,
       b = pixels[i + 2]!;
+    if (r > 3 * Math.max(g, b)) area.red++;
     if (b > 2 * Math.max(r, g)) area.blue++;
     if (g > 2 * Math.max(r, b)) area.green++;
     if (r > g && g > 2 * b) area.amber++;
@@ -491,7 +492,7 @@ async function measure(): Promise<string> {
   }
   const shatter = () =>
     bar.querySelector<HTMLCanvasElement>(":scope > canvas[data-shatter]");
-  async function switchFrames(seed: number, from: "blue" | "green") {
+  async function switchFrames(seed: number, from: "blue" | "red") {
     const to = from === "blue" ? "green" : "blue";
     const frames: Array<ReturnType<typeof paintArea>> = [];
     const finished = () =>
@@ -583,13 +584,19 @@ async function measure(): Promise<string> {
   await state("covered");
   rows = [line("Live"), status];
   changed(SESSION);
+  // The visible panel is already ready. Its old green revision and the
+  // new red terminal snapshot must not be interchangeable.
+  await state("ready");
   await panel.update({
     ...source,
     kind: "panelHandoff",
-    handoff: { direction: "web", seed: 10, frame: updated },
+    handoff: {
+      direction: "web",
+      seed: 10,
+      frame: { ...terminal, revision: 35 },
+    },
   });
-  await state("ready");
-  await switchFrames(10, "green");
+  await switchFrames(10, "red");
   await state("covered");
   choice = "letters";
   rows = [line("Lamp", "lamp")];

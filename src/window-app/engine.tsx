@@ -206,6 +206,18 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           if (terminal && command?.direction === "juiced")
             tell({ kind: "presented", revision: terminal.revision });
           else if (
+            terminal &&
+            command?.direction === "web" &&
+            presence === "ready"
+          ) {
+            // The terminal snapshot reached a panel that was already
+            // visible. Resume the switch now that its source is on screen.
+            const pending = command;
+            queueMicrotask(() => {
+              if (!events.signal.aborted && command === pending && !playing)
+                show();
+            });
+          } else if (
             !terminal &&
             phase().clock &&
             current.view &&
@@ -251,6 +263,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               seed: next.seed,
               reason: "motion disabled",
             });
+          } else if (
+            next.direction === "web" &&
+            id === "shatter" &&
+            (terminal !== next.frame || !presented)
+          ) {
+            // Capture the actual Juiced revision even when native visibility
+            // arrives before the frame or a previous WebKit view is present.
+            terminal = next.frame;
           } else if (presence === "ready") {
             if (id === "backspaceOut" && terminal) {
               erasing = true;
