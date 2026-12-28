@@ -171,9 +171,9 @@ for (const playback of [1, 0.5]) {
     throw Error("captured mutable alarm");
   result(
     w.edit((d) => {
-      // @ts-expect-error An interval cannot lend a mutable payload either.
       d.onInterval(() => ({
         needs: [],
+        // @ts-expect-error An interval cannot lend a mutable payload either.
         occurrences: [{ offset: step, payload: scratch }],
       }));
     }),
