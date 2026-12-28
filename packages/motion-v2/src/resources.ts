@@ -1,4 +1,4 @@
-import type { Local, Provider, Rejection } from "./binding.js";
+import type { Target, Provider, Rejection } from "./binding.js";
 
 // [LAW:no-silent-failure] Even a thrown value without a string conversion
 // must leave fault reporting and resource cleanup able to finish.
@@ -19,18 +19,17 @@ interface Acquired {
 }
 
 interface Request {
-  readonly local: Local;
-  readonly providers: readonly Provider[];
-  readonly member: Acquired;
+  readonly local: Target<symbol>;
+  readonly member: Acquired & { readonly providers: readonly Provider[] };
 }
 
 // [LAW:effects-at-boundaries] Register each acquired use before preparing
 // the next. A provider can refuse after acquiring only part of its resources.
 export function prepare(requests: Iterable<Request>): Rejection | undefined {
   const acquired: Acquired[] = [];
-  for (const { local, member, providers } of requests) {
+  for (const { local, member } of requests) {
     acquired.push(member);
-    for (const provider of providers) {
+    for (const provider of member.providers) {
       let cause: string | void;
       try {
         cause = provider.prepare((end) => {

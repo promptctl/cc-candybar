@@ -303,3 +303,46 @@ export function* ordered(
     if (reasons.length) yield { item, reasons };
   }
 }
+
+// [LAW:no-ambient-temporal-coupling] Installation would introduce new
+// initial work and reject a retry already due on the saved tick.
+export function resume(
+  prior: Execution,
+  ref: (old: Admission) => Admission,
+): Execution | Rejection {
+  // Compile only the static indices, in the saved topological order.
+  // Replanning here would also create spurious initial demands.
+  const items = new Map<Calculation, Calculation>();
+  for (const old of prior.graph.rank.keys())
+    items.set(old, {
+      ...old,
+      ref: ref(old.ref),
+      destinations: old.destinations.map(ref),
+      inputs: old.inputs.map((input) => ({
+        ...input,
+        target: ref(input.target),
+      })),
+    });
+  const graph = compile([...items.values()], (target) => target);
+  if ("accepted" in graph) return graph;
+  return {
+    graph,
+    due: new Map(
+      Array.from(prior.due, ([owner, reasons]) => [
+        items.get(owner)!,
+        reasons.map((reason) =>
+          "target" in reason
+            ? Object.freeze({ ...reason, target: ref(reason.target) })
+            : reason,
+        ),
+      ]),
+    ),
+    agenda: new Calendar(
+      prior.agenda.requests.map((entry) =>
+        entry.kind === "deadline"
+          ? { ...entry, owner: ref(entry.owner), item: items.get(entry.item)! }
+          : { ...entry, owner: ref(entry.owner), target: ref(entry.target) },
+      ),
+    ),
+  };
+}

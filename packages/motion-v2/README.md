@@ -625,3 +625,47 @@ used by that evaluation. They cannot reconstruct an unobserved revision.
 Trace events follow physical time. Use an occurrence cursor to choose how
 producers break ties. If the host clock cannot express a delay near the
 last supported tick, inspection reports `wakeError` alongside the schedule.
+
+## Continue in a fresh world
+
+Request `"exact"` for an in-memory checkpoint in the same environment
+with the same definitions and future inputs. Name the admissions and
+simulation cursors you need in the restored branch. Membership, work,
+eligibility and claims survive whether or not you select a handle.
+A restore gives each saved lifetime a fresh binding in the new world.
+
+```ts
+import { createWorld, tick } from "@promptctl/candymotion";
+
+const lab = createWorld(Symbol());
+const start = lab.edit(d => {
+  const x = d.install({id: Symbol(), initial: 2});
+  d.setAt(Symbol(), tick(3), x, 9, "move target");
+  return {x};
+});
+if (!start.accepted) throw Error(start.cause);
+lab.elapse(15_000_000n);
+const saved = lab.checkpoint("exact", {x: start.result.x});
+if (!saved.accepted) throw Error(saved.cause);
+lab.dispose();
+const branch = saved.result.restore(Symbol());
+if (!branch.accepted) throw Error(branch.cause);
+const {world, bindings} = branch.result;
+if (world.wake?.delayNs !== 15_000_000n) throw Error("clock");
+world.elapse(15_000_000n);
+const result = world.read(bindings.x);
+if (!result.accepted || result.result !== 9) throw Error("pending input");
+```
+
+A participant declares `continuation: "exact"` when its stable rule,
+independent captured history (including its random state) and declared
+inputs determine the next result. Keep ordinary values, payloads and
+stateless operations independent of host state. Use connections and
+query bindings for references to other live subjects. A resource
+provider can declare the same capability when a fresh preparation is
+equivalent. A failed preparation releases that attempt’s acquisitions.
+
+Select an occurrence cursor to keep its unread facts and live producer
+order. New readers start empty. Reconnect the host with fresh listeners
+and use the restored wake. Checkpointing refuses unsupported contributors
+and a controller response still waiting behind a refused input.

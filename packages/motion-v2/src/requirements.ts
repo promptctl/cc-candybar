@@ -4,7 +4,7 @@ export interface Requirement {
   readonly connection: Admission;
   readonly target: Admission;
   readonly role: PropertyKey;
-  readonly accepts?: (read: () => unknown) => boolean;
+  readonly accepts?: (value: unknown) => boolean;
   readonly claim?: true;
 }
 
@@ -55,7 +55,7 @@ export function check(
       };
     }
     if (!endpoint) return conflict("missing endpoint");
-    if (use.accepts && changed(use) && !use.accepts(endpoint.read))
+    if (use.accepts && changed(use) && !use.accepts(endpoint.read()))
       return conflict("incompatible endpoint");
     if (!use.claim) continue;
     if (!endpoint.capacity) return conflict("no declared capacity");
@@ -67,4 +67,18 @@ export function check(
     claim = use.connection;
   }
   return undefined;
+}
+
+export function rebind(
+  prior: Requirements,
+  ref: (old: Admission) => Admission,
+): Requirements {
+  const bindings = Array.from(prior.values()).flatMap((group) =>
+    group.map((use) => ({
+      ...use,
+      target: ref(use.target),
+      connection: ref(use.connection),
+    })),
+  );
+  return arrangement(new Map(), bindings, new Map());
 }
