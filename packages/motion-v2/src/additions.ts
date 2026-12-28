@@ -1,5 +1,6 @@
-import { Portion, type InputAt, type Output } from "./input.js";
-import type { Calculation, Destination } from "./dependencies.js";
+import { Portion, type Output } from "./output.js";
+import type { InputAt } from "./input.js";
+import type { Calculation } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -135,10 +136,8 @@ export function additions<W extends symbol>(
       const name = new Local<Lifetime<W>>();
       const owner = pending.reserveLink();
       names.set(name, owner.ref);
-      const destination = resolve(
-        target instanceof Portion ? target.source : target,
-      );
-      if (!destination) {
+      const output = Portion.destination(target, owner.ref, resolve);
+      if (!output) {
         failure ??= { cause: "inactive endpoint", role: "output", target };
         return name;
       }
@@ -160,18 +159,6 @@ export function additions<W extends symbol>(
       else {
         const inputs = selected.uses;
         const calculate = application(inputs, operation, project);
-        type T = ReturnType<typeof operation>;
-        const output: Destination<W> = {
-          role: "output",
-          owner: owner.ref,
-          exclusive: false,
-          reading: destination,
-          coverage: target instanceof Portion ? target.coverage : undefined,
-          assign: (writes, result) =>
-            target instanceof Portion
-              ? target.write(destination, writes, result as T)
-              : writes.set(destination as Reference<W, T>, result as T),
-        };
         calculations.push({
           owner: owner.ref,
           inputs,

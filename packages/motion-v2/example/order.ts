@@ -1,5 +1,6 @@
 import {
   accepted,
+  portion,
   current,
   createWorld,
   type InputAt,
@@ -142,12 +143,20 @@ function invalid(text: Reading<typeof scope, string>) {
   void mixed;
   stage.edit((d) => {
     const asText = d.install({ id: Symbol(), initial: "" });
-    // @ts-expect-error Replacing a source changes the input passed to the operation.
+    const textPart = portion(asText, {
+      start: 0,
+      end: 1,
+      replace: (_old: string, next: string) => next,
+    });
+    const readOnly: Reading<typeof scope, number> = first;
+    // @ts-expect-error A partial destination cannot write to an unrelated reading.
+    textPart.write(readOnly, d, "text");
     d.derive(
       asText,
       (s: string) => s.toUpperCase(),
       ["input"],
       { input: changed },
+      // @ts-expect-error Replacing a source changes the input passed to the operation.
       (v) => v,
     );
     // @ts-expect-error The selected value must match the operation.
