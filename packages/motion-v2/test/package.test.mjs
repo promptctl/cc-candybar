@@ -77,6 +77,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
     "consumer/composition.ts",
     "consumer/operations.ts",
     "consumer/dependencies.ts",
+    "consumer/clock.ts",
   );
   // [LAW:one-way-deps] A headless consumer has no browser ambient types.
   execFileSync(

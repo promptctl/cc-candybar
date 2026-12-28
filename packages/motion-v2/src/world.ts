@@ -1,4 +1,13 @@
 import {
+  initial,
+  advance,
+  elapsed,
+  delayNs,
+  type Tick,
+  type Clock,
+  type Playback,
+} from "./clock.js";
+import {
   Admission,
   Local,
   Reference,
@@ -377,7 +386,11 @@ function proposal<W extends symbol>(
   return { draft, compute, commit, added, retired, changes };
 }
 
-export function createWorld<W extends symbol>(_scope: W) {
+export function createWorld<W extends symbol>(
+  _scope: W,
+  { stepNs = 10_000_000n } = {},
+) {
+  let clock = initial(stepNs);
   const instance = Symbol();
   const members = new Map<Admission, Member>();
   let requirements: Requirements = new Map();
@@ -398,38 +411,59 @@ export function createWorld<W extends symbol>(_scope: W) {
       : Admission.rejection(target, instance);
   }
 
-  type Pending = ReturnType<typeof proposal<W>>;
-  function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    author: Operation<Pending, R>,
-  ): Outcome<Bindings<R>> {
+  function exclusive<T>(operation: () => Outcome<T>): Outcome<T> {
     if (state !== "available") return reject("world", "available world", state);
     state = "edit in progress";
     try {
-      const pending = proposal<W>(instance, members, requirements, execution);
-      const request = author(pending);
-      return pending.commit(request, (result, next, plan) => {
-        execution = plan;
-        requirements = next;
-        const old: Member[] = [];
-        for (const ref of pending.retired) {
-          const member = members.get(ref);
-          if (member) old.push(member);
-          members.delete(ref);
-        }
-        for (const [ref, member] of pending.changes) members.set(ref, member);
-        for (const [ref, { member }] of pending.added) members.set(ref, member);
-        revision++;
-        return accepted(result, release(old));
-      });
+      return operation();
     } finally {
       state = "available";
     }
   }
 
+  type Pending = ReturnType<typeof proposal<W>>;
+  function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    author: Operation<Pending, R>,
+    at: Clock,
+  ): Outcome<Bindings<R>> {
+    const pending = proposal<W>(instance, members, requirements, execution);
+    const request = author(pending);
+    return pending.commit(request, (result, next, plan) => {
+      clock = at;
+      execution = plan;
+      requirements = next;
+      const old: Member[] = [];
+      for (const ref of pending.retired) {
+        const member = members.get(ref);
+        if (member) old.push(member);
+        members.delete(ref);
+      }
+      for (const [ref, member] of pending.changes) members.set(ref, member);
+      for (const [ref, { member }] of pending.added) members.set(ref, member);
+      revision++;
+      return accepted(result, release(old));
+    });
+  }
+
+  // [LAW:single-enforcer] Both hosts and headless runs use this publication
+  // boundary. Refusing a proposal does not consume its step.
+  function run(count: number, source: "direct" | "host"): Outcome<Clock> {
+    while (count > 0) {
+      if (!execution.due.size) {
+        clock = advance(clock, count, source);
+        break;
+      }
+      const result = transact((p) => p.compute(), advance(clock, 1, source));
+      if (!result.accepted) return result;
+      count--;
+    }
+    return accepted(clock);
+  }
+
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
   ) {
-    return transact((pending) => author(pending.draft));
+    return exclusive(() => transact((pending) => author(pending.draft), clock));
   }
 
   return {
@@ -440,8 +474,36 @@ export function createWorld<W extends symbol>(_scope: W) {
       return members.size;
     },
     edit,
-    compute() {
-      return transact((pending) => pending.compute());
+    get clock() {
+      return clock;
+    },
+    compute(count = 1) {
+      return exclusive(() => {
+        if (clock.paused) return reject("world", "advancing clock", "paused");
+        if (
+          !Number.isSafeInteger(count) ||
+          count < 0 ||
+          !Number.isSafeInteger(count + clock.tick.value)
+        )
+          return reject("world", "whole steps", "invalid count");
+        return run(count, "direct");
+      });
+    },
+    elapse(ns: bigint, update: Playback = {}) {
+      return exclusive(() => {
+        const next = elapsed(clock, ns, update);
+        if (!next)
+          return reject(
+            "world",
+            "elapsed time and playback settings",
+            "invalid clock input",
+          );
+        clock = next.clock;
+        return run(next.count, "host");
+      });
+    },
+    delayNs(target: Tick) {
+      return delayNs(clock, target);
     },
     install<Id extends symbol, T>(
       description: Description<Id, T>,
