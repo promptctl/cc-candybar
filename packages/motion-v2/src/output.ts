@@ -1,6 +1,6 @@
 import type { Lifetime, Local, Reading, Reference } from "./access.js";
 import { patchOf, type Patch } from "./coverage.js";
-import type { Destination } from "./dependencies.js";
+import type { Destination } from "./order.js";
 
 type Target<W extends symbol, T> = Reference<W, T> | Local<Reference<W, T>>;
 export type Output<W extends symbol, T> = Target<W, T> | Portion<W, T>;

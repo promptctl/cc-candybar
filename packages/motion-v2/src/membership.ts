@@ -1,4 +1,5 @@
-import { dependencies, type CycleEdge } from "./dependencies.js";
+import type { CycleEdge } from "./order.js";
+import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
   registry,

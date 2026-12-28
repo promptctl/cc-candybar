@@ -1,6 +1,6 @@
 import { Portion, type Output } from "./output.js";
 import { selection, type InputAt } from "./input.js";
-import type { Calculation } from "./dependencies.js";
+import type { Calculation } from "./order.js";
 import type { provision } from "./provision.js";
 import {
   Local,
