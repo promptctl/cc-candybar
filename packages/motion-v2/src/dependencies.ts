@@ -1,3 +1,4 @@
+import type { Span } from "./coverage.js";
 import { attempt } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
@@ -28,7 +29,8 @@ export function dependencies<W extends symbol>() {
   const ready = new Set<Calculation<W>>();
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
-  const overridden = new Map<Reading<W, unknown>, () => unknown>();
+  type Earlier = WeakMap<Dependency<W>, () => unknown>;
+  const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
     get pending() {
       return ready.size !== 0;
@@ -37,16 +39,24 @@ export function dependencies<W extends symbol>() {
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
       prior: Sample<W>,
       retiring: ReadonlySet<Lifetime<W>>,
-      calculated: boolean,
+      overrides:
+        | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
+        | undefined,
     ) {
       const due: Array<Calculation<W>> = [];
-      const previous: Array<readonly [Reading<W, unknown>, () => unknown]> = [];
+      const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
       for (const [reading, proposed] of prepared) {
-        if (!calculated)
-          for (const { step: writer } of plan.writers.get(reading) ?? []) {
-            if (!retiring.has(writer.owner)) due.push(writer);
+        if (overrides)
+          for (const { step: writer, output } of plan.writers.get(reading) ??
+            []) {
+            if (
+              !retiring.has(writer.owner) &&
+              overrides(reading, output.coverage)
+            )
+              due.push(writer);
           }
-        let preserve = !calculated && !overridden.has(reading);
+        const preserve = !!overrides && !overridden.has(reading);
+        let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
           if (retiring.has(step.owner)) continue;
           if (input.when === "accepted") {
@@ -59,13 +69,17 @@ export function dependencies<W extends symbol>() {
             )
               due.push(step);
           } else if (preserve) {
-            previous.push([reading, attempt(reading, () => prior(input))]);
-            preserve = false;
+            earlier ??= new WeakMap();
+            earlier.set(
+              input,
+              attempt(reading, () => prior(input)),
+            );
           }
         }
+        if (earlier) previous.push([reading, earlier]);
       }
       return () => {
-        if (calculated && overridden.size)
+        if (!overrides && overridden.size)
           for (const reading of prepared.keys()) overridden.delete(reading);
         for (const [reading, capture] of previous)
           overridden.set(reading, capture);
@@ -191,8 +205,27 @@ export function dependencies<W extends symbol>() {
                 const capture = current(reading);
                 checkActive();
                 if (!capture) throw Error("missing producer");
-                const before =
-                  overridden.get(reading) ?? (() => prior(input)());
+                // A comparison may retain its sample. An external location
+                // can issue a fresh view only while that value is live. Each
+                // reader gets its own view of structured data. Without a
+                // fresh view a retry must recompute that reader.
+                const earlier = overridden.get(reading);
+                const previous = earlier
+                  ? earlier.get(input)
+                  : () => prior(input)();
+                if (!previous) {
+                  pending.add(consumer);
+                  continue;
+                }
+                const before = () => {
+                  const value = previous();
+                  if (
+                    typeof value === "function" ||
+                    (value !== null && typeof value === "object")
+                  )
+                    earlier?.delete(input);
+                  return value;
+                };
                 if (differs(input, before, capture, checkActive))
                   pending.add(consumer);
               }

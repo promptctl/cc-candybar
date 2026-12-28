@@ -93,6 +93,10 @@ export function writes<W extends symbol>(
   };
   return {
     commands,
+    covers(target: Reading<W, unknown>, range: Span | undefined) {
+      const parts = assignments.get(target)?.parts;
+      return !parts || parts.some((part) => overlaps(part, range));
+    },
     check(retiring: ReadonlySet<object>) {
       if (duplicate)
         return { cause: "conflicting writes", target: duplicate } as const;
