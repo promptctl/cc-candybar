@@ -1,3 +1,9 @@
+## [1.358.0](https://github.com/promptctl/cc-candybar/compare/v1.357.0...v1.358.0) (2026-12-28)
+
+### Features
+
+* **motion:** preserve world identity through edits and replacement ([#1328](https://github.com/promptctl/cc-candybar/issues/1328)) ([eb58dc2](https://github.com/promptctl/cc-candybar/commit/eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d))
+
 ## [1.357.0](https://github.com/promptctl/cc-candybar/compare/v1.356.0...v1.357.0) (2026-12-28)
 
 ### Features
