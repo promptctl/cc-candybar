@@ -4,15 +4,22 @@
     {
       "version": "pr-1323",
       "ref": "refs/pull/1323/merge",
-      "sha": "b9d4a84b7f638c367c46951c4e9c6149d9f4a130",
-      "timestamp": "2026-12-28T03:29:30.001Z",
+      "sha": "1d5353c9ef4d0b2e542e5de64d5e51537828c897",
+      "timestamp": "2026-12-28T03:32:15.713Z",
       "commits": [
         {
-          "sha": "b9d4a84b7f638c367c46951c4e9c6149d9f4a130",
+          "sha": "1d5353c9ef4d0b2e542e5de64d5e51537828c897",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:26:23Z",
-          "message": "Merge dbb365190079e381bba71df3cfd97db036db57dd into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
+          "timestamp": "2026-12-28T03:28:53Z",
+          "message": "Merge d0eff7f7d09d2167249fe9cb756ce32e0406f4fd into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
+        },
+        {
+          "sha": "d0eff7f7d09d2167249fe9cb756ce32e0406f4fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:28:41-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
         },
         {
           "sha": "dbb365190079e381bba71df3cfd97db036db57dd",
