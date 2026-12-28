@@ -1,5 +1,7 @@
 # @promptctl/motion
 
+This guide covers the existing package. [CandyMotion v2](../../design-docs/motion-v2/README.md) is the approved direction for new development in a separate namespace. Neither package imports the other. The installation steps and examples below use `@promptctl/motion`.
+
 Give a fitted RichJS control a physical response to a changing target. The application still owns its label, action, focus and layout. A device can serve several mounts. Each mount sleeps between changes and advances on its host clock.
 
 From the Candybar checkout, run `pnpm --dir packages/motion pack --pack-destination /tmp`. In a separate browser project, install that archive and a version of `@promptctl/rich-js` in the range listed under [Motion’s peer dependencies](package.json). Bundle as browser ESM. Device creation needs WebGL 2 and WebAssembly.

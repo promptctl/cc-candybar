@@ -1,11 +1,9 @@
 ---
 id: motion-deliver
 name: Verify the reviewed revision and its delivery
-labels: [motion-study]
+labels: [motion-build]
 states: [merge]
 ---
-## 5. Deliver
+Verify `<id>` against `lit workflows show motion-review` and require `node scripts/check-motion.mjs review <id>` before merge. Recheck affected behavior after edits and obtain any missing approval. Keep the review verdict and pass count across revisions.
 
-Confirm the revision still meets `lit workflows show motion-review`. Recheck affected behavior after edits and obtain any missing approval. Keep the prior review verdict and pass count. A change of revision never restarts review.
-
-After merge, verify the delivered behavior through the user's entry point. Leave a reproducible way to try it before closing the ticket.
+Verify the delivered result for `<id>` through its documented entry point after merge, with the existing package absent. Record a reproducible way to try it before closing. Require the independent headless demonstration to pass before closing the foundation.

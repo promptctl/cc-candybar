@@ -2,6 +2,8 @@
 
 **Crosswind through F07 · 0.5.0** · [Replay and compare the final station](README.md#replay-the-retired-station)
 
+This retrospective records the original API experiments. For new work, follow the [approved CandyMotion v2 design](../motion-v2/README.md).
+
 Start a transfer. Grab A17, change the fill, cut the tow and release your grip. While the water is still moving, press **Inspect**. Now ask what the application developer had to say to make all that happen.
 
 **I’d keep the small API we gave the first button. I’d redesign what happens when the application changes its mind.** The author should be able to say which relationships exist *now*, change one of them and leave everything else in flight. Today the physics allows this. The [station](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/station.ts) still has to do much of the bookkeeping.

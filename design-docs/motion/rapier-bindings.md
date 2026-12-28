@@ -1,12 +1,12 @@
 # Investigating Rapier bindings
 
-**Only expose functionality Rapier already provides upstream.** A binding gives JavaScript access to an existing native operation or result. Keep bindings in [our fork](https://github.com/promptctl/rapier) and build them to the quality required for upstream review. [Do not open Rapier pull requests.](../../AGENTS.md#rapier)
+**Only expose functionality Rapier already provides upstream.** A binding gives JavaScript access to an existing native operation or result. Follow [the repository's Rapier policy](../../AGENTS.md#rapier) for the development fork and review standards. Do not open Rapier pull requests.
 
 Start with the smallest scene that answers the caller's question. Can unmodified upstream Rapier already produce the needed result? Can the installed JavaScript package read it?
 
 ## Locate the gap
 
-1. Check [the motion dependency](../../packages/motion/package.json), the lockfile and the version reported by the running package. Use the actual package name and version behind the alias to find its `gitHead`. Trace that commit to its upstream base. The npm package and the Rust crates have separate version numbers.
+1. Check the consuming package's own manifest, lockfile and running version. The [existing motion manifest](../../packages/motion/package.json) describes that package alone. [CandyMotion v2](../motion-v2/README.md) resolves native dependencies independently. Use the actual package name and version behind the alias to find its `gitHead`. Trace that commit to its upstream base. The npm package and the Rust crates have separate version numbers.
 2. Reproduce the behavior in a small world using the published package. Include a control that should work. Check the physical outcome separately from the reported data. A missing callback alone tells you very little about the solve.
 3. Trace the call through TypeScript and WebAssembly to the exact [upstream Rapier](https://github.com/dimforge/rapier) operation or accessible data. Check its inputs, outputs, side effects and cost. Behavior found only in our fork does not establish upstream support.
 
@@ -30,6 +30,8 @@ Keep the engine unchanged. This includes solver, event, collision, storage and l
 
 ## Optional fluid build
 
+The fluid study uses a specific compatibility release from [promptctl/rapier](https://github.com/promptctl/rapier). Its build instructions below apply to that release. The repository's Rapier policy still governs new binding work.
+
 Use [the Salva compatibility build](https://github.com/promptctl/rapier/tree/fb8c666e793d120182dbfa4431bac3723becf019/bindings/typescript/salva) for the entire fluid scene. Two WASM modules cannot share Rapier handles. Keep the ordinary npm alias for other applications. The fluid workspace has its own lockfile and inherits the .10 bindings on the [unmodified engine](https://github.com/dimforge/rapier/tree/475caa3ff4646fd9a796b67d14116256f4962bc7).
 
 Run `salva/build.sh` and `salva/test.sh` from `bindings/typescript` after installing the tools in the linked README. Check the printed reverse dependency tree for one local `rapier2d 0.36.1`. The test installs the packed tarball and compares the same free wall and water with native Rust before advancing the rigid world. The uncoupled wall keeps its velocity. Moving a wall away, removing it or reusing its slot must also leave the fluid free of its former samples.
@@ -52,6 +54,8 @@ Reading the existing impulse slots through `world.softContactImpulses(a, b)` fit
 Use the physics interval in seconds. A rendered frame can contain several solves. Neither the contact count nor an impulse supplies a physical contact area.
 
 ## Existing fork dependencies
+
+These version details and application tests concern the existing motion package. Verify v2 against its own resolved dependency and independent tests.
 
 [`packages/motion/package.json`](../../packages/motion/package.json) pins [`@promptctl/rapier2d-compat`](https://www.npmjs.com/package/@promptctl/rapier2d-compat) under the existing Rapier import using an npm alias. The fork exposes solved soft impulse data, retained particle forces, joint adjacency, motor settings and rebinding, body transforms and kinetic energy, shape mass properties, collider bounds and [Parry spatial queries](https://github.com/brandon-fryslie/rapier/tree/e1ca2d886a1df75c76251576053e548edcc0ee0d/bindings/typescript). The [fork’s workflow](https://github.com/brandon-fryslie/rapier/actions/workflows/promptctl-rapier.yml) tests the ordinary 2D package as well as the deterministic builds. Keep release metadata and automation on the fork’s default branch.
 
