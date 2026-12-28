@@ -16,6 +16,14 @@ export function attempt<T>(target: object, action: () => T) {
   }
 }
 
+// A declaration, provider or result tuple may be backed by user getters.
+export function checkedAccess(check: () => void) {
+  return function get<S, K extends keyof S>(source: S, key: K): S[K] {
+    check();
+    return source[key];
+  };
+}
+
 // [LAW:single-enforcer] On return from allocation, responsibility passes
 // from the provider to the proposal. Acceptance passes it to membership.
 export function provision(
@@ -30,11 +38,7 @@ export function provision(
   }
   return {
     checkActive,
-    // A declaration, provider or result tuple may be backed by user getters.
-    get<S, K extends keyof S>(source: S, key: K): S[K] {
-      checkActive();
-      return source[key];
-    },
+    get: checkedAccess(checkActive),
     prepare,
     write<T extends { readonly discard?: () => undefined } | undefined>(
       target: object,

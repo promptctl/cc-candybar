@@ -250,7 +250,7 @@ export function additions<W extends symbol>(
     },
     evolve(targets, rule, roles, provider, project) {
       return calculation(targets, roles, provider, (inputs) => {
-        const state = history(rule);
+        const state = history(rule, resources.get);
         const sample = application(
           inputs,
           (input: Parameters<typeof rule.evolve>[1]) => input,
@@ -260,9 +260,9 @@ export function additions<W extends symbol>(
           get needs() {
             return state.needs;
           },
-          initialize() {
+          initialize(check) {
             if (!step) throw Error("expected a timed world");
-            state.initialize(step);
+            state.initialize(step, check);
           },
           evolve(read, check, interval) {
             return state.prepare(sample(read, check), interval, check);
@@ -325,8 +325,12 @@ export function additions<W extends symbol>(
     },
     prepare() {
       for (const step of calculations)
-        if ("initialize" in step.rule)
-          resources.prepare(step.owner, step.rule.initialize);
+        if ("initialize" in step.rule) {
+          const { rule } = step;
+          resources.prepare(step.owner, () =>
+            rule.initialize(resources.checkActive),
+          );
+        }
       for (const create of requests.values()) create();
     },
     check(

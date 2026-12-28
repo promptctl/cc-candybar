@@ -154,6 +154,8 @@ export function dependencies<W extends symbol>() {
       interval?: Interval,
     ) {
       const baseline = plan.steps;
+      const initialReady = ready.size,
+        initialTimed = timed.size;
       let checked = snapshot.publication;
       const touched = new Set<Reading<W, unknown>>();
       function stale(target: object) {
@@ -169,6 +171,17 @@ export function dependencies<W extends symbol>() {
         if (checked !== snapshot.publication) {
           for (const target of touched)
             if (!snapshot.unchanged(target)) return stale(target);
+          // Independent edits may have woken a previously sleeping owner.
+          // Its first interval still starts at this tick. Only accepted
+          // rounds can consume work, so a new request grows its queue.
+          if (
+            interval &&
+            (ready.size !== initialReady || timed.size !== initialTimed)
+          ) {
+            for (const queue of [ready, timed])
+              for (const step of queue)
+                if (!pending.scheduled.has(step)) return stale(step.owner);
+          }
           checked = snapshot.publication;
         }
         return undefined;

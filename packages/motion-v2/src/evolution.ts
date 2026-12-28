@@ -1,3 +1,4 @@
+import { checkedAccess } from "./provision.js";
 import type { Interval, Step } from "./clock.js";
 import type { Scalar } from "./values.js";
 import type { Operation } from "./description.js";
@@ -21,7 +22,6 @@ export type Evolution<S, I, O> = {
 
 export interface PreparedEvolution {
   readonly output: readonly unknown[];
-  readonly needs: readonly AdvanceNeed[];
   readonly publish: () => void;
 }
 
@@ -29,42 +29,46 @@ export interface PreparedEvolution {
 // not replace that history until the entire interval commits.
 export function history<S, I, O extends readonly unknown[]>(
   rule: Evolution<S, I, O>,
+  get: ReturnType<typeof checkedAccess>,
 ) {
-  const initial = rule.initial,
-    capture = rule.capture ?? ((v: S) => v);
-  const evolve = rule.evolve,
-    supports = rule.supports;
-  let prior = initial;
+  let prior: S = get(rule, "initial");
+  const capture = get(rule, "capture") ?? ((v: S) => v);
+  const evolve = get(rule, "evolve"),
+    supports = get(rule, "supports");
   let outstanding: readonly AdvanceNeed[] = [];
   return {
     get needs() {
       return outstanding;
     },
-    initialize(step: Step) {
+    initialize(step: Step, check: () => void) {
       if (supports && !Reflect.apply(supports, rule, [step]))
         throw RangeError("unsupported simulation step");
-      prior = Reflect.apply(capture, rule, [initial]);
+      check();
+      prior = Reflect.apply(capture, rule, [prior]);
     },
     prepare(
       input: I,
       interval: Interval,
       check: () => void,
     ): PreparedEvolution {
+      const read = checkedAccess(check);
       const before = Reflect.apply(capture, rule, [prior]);
       check();
       const result = Reflect.apply(evolve, rule, [before, input, interval]);
+      const proposed = read(result, "next");
       check();
-      const next = Reflect.apply(capture, rule, [result.next]);
-      check();
-      const output = result.output;
-      check();
-      const needs = Array.from(result.needs, ({ kind, cause }) => ({
-        kind,
-        cause,
-      }));
+      const next = Reflect.apply(capture, rule, [proposed]);
+      const output = read(result, "output");
+      const requests = read(result, "needs");
+      const count = read(requests, "length");
+      const needs: AdvanceNeed[] = [];
+      for (let i = 0; i < count; i++) {
+        const need = read(requests, i);
+        if (!need) throw Error("missing interval need");
+        needs.push({ kind: read(need, "kind"), cause: read(need, "cause") });
+      }
       return {
         output,
-        needs,
         publish() {
           prior = next;
           outstanding = needs;

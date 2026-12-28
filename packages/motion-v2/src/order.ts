@@ -27,7 +27,7 @@ export type Rule<W extends symbol> =
     }
   | {
       readonly needs: readonly AdvanceNeed[];
-      readonly initialize: () => void;
+      readonly initialize: (check: () => void) => void;
       readonly evolve: (
         sample: Sample<W>,
         check: () => void,
