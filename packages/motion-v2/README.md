@@ -367,3 +367,13 @@ changing which member owns the row under an active write.
 A provider reading live storage gets the same protection against moves
 until it returns. Capturing a previously selected value can still start an
 independent edit. That read reports the revision it selected.
+
+## Connect live endpoints
+
+`world.connect(["stand", anchor], provider)` selects the named stand and the
+symbol-keyed anchor once. The returned lifetime keeps both endpoints available.
+Withdraw that connection to release its uses. Another connection to the same
+endpoint can still require it. The refusal reports the actual role key.
+
+In `example/connections.ts` the same provider contract works with inherited
+getters, different private caches and unrelated data that would throw if read.

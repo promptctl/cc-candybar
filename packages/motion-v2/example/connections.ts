@@ -1,0 +1,137 @@
+import {
+  createWorld,
+  type Lifetime,
+  type Outcome,
+  type Reading,
+} from "@promptctl/candymotion";
+
+function result<T>(outcome: Outcome<T>) {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+function refused(
+  attempt: Outcome<unknown>,
+  key: PropertyKey,
+  revision: number,
+) {
+  if (
+    attempt.accepted ||
+    !("role" in attempt) ||
+    attempt.role !== key ||
+    attempt.revision !== revision
+  )
+    throw Error("wrong requirement or partial edit");
+}
+const scope = Symbol("stage"),
+  joint = Symbol("joint");
+const world = createWorld(scope),
+  other = createWorld(scope);
+const anchor = Symbol("anchor"),
+  alternate = Symbol("anchor");
+const roles = ["stand", anchor] as const;
+const sheet = { id: joint, initial: 4 };
+const admit = () => result(world.install(sheet));
+type Endpoint = Reading<typeof scope, number>;
+type Pair = { stand: Endpoint; [anchor]: Endpoint };
+const stand = admit(),
+  pin = admit();
+const retired = admit();
+result(world.withdraw(retired));
+class Bracket {
+  readonly stand = stand;
+  constructor(private readonly cache: Endpoint) {}
+  get [anchor]() {
+    return this.cache;
+  }
+}
+class Covered {
+  readonly stand = stand;
+  #cache: Endpoint;
+  constructor(target: Endpoint) {
+    this.#cache = target;
+  }
+  get [anchor]() {
+    return this.#cache;
+  }
+  get finish(): never {
+    throw Error("unrequested finish");
+  }
+}
+const plain: Pair = { stand, [anchor]: pin };
+for (const provider of [plain, new Bracket(pin), new Covered(pin)]) {
+  const connection = result(world.connect(roles, provider));
+  const at = world.revision;
+  refused(world.withdraw(stand), "stand", at);
+  refused(world.replace(pin, sheet), anchor, at);
+  result(world.withdraw(connection));
+}
+
+const unused = admit();
+let reads = 0,
+  active = pin;
+const available = {
+  stand,
+  get [anchor]() {
+    reads++;
+    return active;
+  },
+  [alternate]: retired,
+  extra: unused,
+  get paint(): never {
+    throw Error("unrequested appearance");
+  },
+};
+const narrower: Pair = available;
+const first = result(world.connect(roles, narrower));
+active = unused;
+const second = result(world.connect([0], [pin]));
+result(world.withdraw(unused));
+refused(world.withdraw(pin), anchor, world.revision);
+result(world.replace(first, sheet));
+result(world.withdraw(stand));
+refused(world.withdraw(pin), 0, world.revision);
+result(world.withdraw(second));
+result(world.withdraw(pin));
+if (reads !== 1) throw Error("endpoint selected more than once");
+
+const foreign = result(other.install(sheet));
+for (const endpoint of [undefined, retired, foreign]) {
+  const free = admit(),
+    at = world.revision;
+  refused(
+    world.connect([anchor, alternate], {
+      [anchor]: free,
+      [alternate]: endpoint,
+    }),
+    alternate,
+    at,
+  );
+  result(world.withdraw(free));
+}
+
+const early = admit(),
+  later = admit();
+const reentrant = {
+  [anchor]: early,
+  get [alternate]() {
+    result(world.withdraw(early));
+    return later;
+  },
+};
+const start = world.revision;
+refused(world.connect([anchor, alternate], reentrant), anchor, start + 1);
+const link = result(world.connect([anchor], { [anchor]: later }));
+// A dynamically supplied lifetime has no value to read.
+const dynamic = { [anchor]: link } as unknown as Pick<Pair, typeof anchor>;
+refused(world.connect([anchor], dynamic), anchor, world.revision);
+result(world.withdraw(link));
+result(world.withdraw(later));
+
+function invalid(lifetime: Lifetime<typeof scope>) {
+  // @ts-expect-error A required role is absent.
+  world.connect(roles, { stand });
+  // @ts-expect-error An installed connection supplies no reading.
+  world.connect([anchor], { [anchor]: lifetime });
+  // @ts-expect-error A different static world cannot own this relationship.
+  createWorld(joint).connect(roles, plain);
+}

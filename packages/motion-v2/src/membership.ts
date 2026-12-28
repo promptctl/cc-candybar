@@ -1,3 +1,4 @@
+import { requirements, select } from "./requirements.js";
 import type { Operation, Subject } from "./description.js";
 
 declare const scope: unique symbol;
@@ -38,6 +39,16 @@ export type Outcome<T> =
       readonly target: object;
       readonly cause: "inactive reference" | Busy;
       readonly revision: number;
+    }
+  | {
+      readonly accepted: false;
+      readonly target: object;
+      readonly role: PropertyKey;
+      readonly cause:
+        | "missing endpoint"
+        | "inactive endpoint"
+        | "required endpoint";
+      readonly revision: number;
     };
 
 type Scalar = string | number | bigint | boolean | symbol | null | undefined;
@@ -65,7 +76,8 @@ function hold<T>(
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
 export function createWorld<W extends symbol>(_scope: W) {
-  const members = new Map<object, unknown>();
+  const members = new Map<object, Retire>();
+  const required = requirements<Reading<W, unknown>>();
   let revision = 0;
   let busy: Busy | undefined;
 
@@ -98,7 +110,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   ): Outcome<R> {
     // Only enroll pairs an issued reference with the capabilities it supplies.
     return access<R>(target, () => {
-      const stored = members.get(target) as Use | undefined;
+      const stored = members.get(target) as (Use & Retire) | undefined;
       if (!stored)
         return {
           accepted: false,
@@ -109,19 +121,39 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  function enroll<T>(stored: Stored<T>, retire?: () => undefined) {
-    const ref = new Access<W, Location<T>>();
+  function issue<Use extends Retire>(use: Use) {
+    const ref = new Access<W, Use>();
     Object.freeze(ref);
-    const entry: Location<T> = {
-      read: () => stored.read(),
-      prepare: (next) => stored.prepare(next),
-      retire() {
-        members.delete(ref);
-        retire?.();
-      },
-    };
-    members.set(ref, entry);
+    members.set(ref, use);
     return ref;
+  }
+  function enroll<T>(
+    stored: Stored<T>,
+    retire: () => undefined = () => undefined,
+  ) {
+    return issue<Location<T>>({
+      read: stored.read,
+      prepare: stored.prepare,
+      retire,
+    });
+  }
+  function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
+    return resolve(target, (member) => {
+      const use = required.first(target);
+      if (use)
+        return {
+          accepted: false,
+          target,
+          role: use.role,
+          cause: "required endpoint",
+          revision,
+        };
+      return commit(() => {
+        members.delete(target);
+        member.retire();
+        return next();
+      });
+    });
   }
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
@@ -183,8 +215,35 @@ export function createWorld<W extends symbol>(_scope: W) {
       return change(target, (stored) => stored.prepare(next));
     },
 
+    connect<const Keys extends readonly [PropertyKey, ...PropertyKey[]]>(
+      roles: Keys,
+      provider: Readonly<
+        Record<NoInfer<Keys[number]>, Reading<W, unknown> | undefined>
+      >,
+    ): Outcome<Lifetime<W>> {
+      return access<Lifetime<W>>(provider, () => {
+        const selection = select<Keys[number], Reading<W, unknown>>(
+          roles,
+          provider,
+          (ref) => {
+            const member = members.get(ref);
+            return member !== undefined && "read" in member;
+          },
+        );
+        if (selection.cause) return { accepted: false, ...selection, revision };
+        return commit(() => {
+          const release = required.retain(selection.uses);
+          return issue<Retire>({
+            retire() {
+              release();
+            },
+          });
+        });
+      });
+    },
+
     withdraw(target: Lifetime<W>) {
-      return resolve(target, (member) => commit(member.retire));
+      return retire(target, () => undefined);
     },
 
     replace<U>(
@@ -192,12 +251,9 @@ export function createWorld<W extends symbol>(_scope: W) {
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {
-      return change(target, (member) => {
+      return resolve(target, () => {
         const prepared = hold(replacement.initial, policy[0]);
-        return () => {
-          member.retire();
-          return enroll(prepared);
-        };
+        return retire(target, () => enroll(prepared));
       });
     },
   };
