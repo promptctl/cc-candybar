@@ -4,29 +4,44 @@ import {
   type Evolution,
   type InputAt,
   type Point,
+  type Quantity,
   type Tick,
 } from "@promptctl/candymotion";
 import { copyLoad, drag, mount, type guidedBody } from "./solar-mechanics.js";
 import { lightSpeed, type Beam } from "./sunshine.js";
 
+type AirSpeed = Quantity<"m/s">;
+const metresPerSecond = (value: number): AirSpeed => ({ unit: "m/s", value });
+
 // All bodies see the same change at the end of the first interval.
 export function gust<W extends symbol>(
   d: Pick<Assembly<W, true>, "install" | "at">,
 ) {
-  const air = d.install({ id: Symbol("wind m/s"), initial: 4 });
+  const air = d.install(
+    { id: Symbol("wind"), initial: metresPerSecond(4) },
+    { exact: (v) => metresPerSecond(v.value) },
+  );
   const end = d.at(
     { unit: "simulation tick", value: 1 },
     "gust ends",
     air,
-    () => 0,
+    () => metresPerSecond(0),
   );
-  return { air, end };
+  return {
+    air,
+    end,
+    speed: accepted(
+      air,
+      (v) => v,
+      (a, b) => a.value === b.value,
+    ),
+  };
 }
 
 export function inGust<W extends symbol>(
   d: Pick<Assembly<W, true>, "install" | "receive" | "contribute">,
   at: Point<"world">,
-  air: InputAt<W, number>,
+  air: InputAt<W, AirSpeed>,
   body: ReturnType<typeof guidedBody>,
   sampled?: (time: Tick) => void,
 ) {
@@ -41,8 +56,8 @@ export function inGust<W extends symbol>(
       sampled?.(interval.start);
       return {
         at,
-        speed: { unit: "m/s", value: v },
-        air: { unit: "m/s", value: u },
+        speed: metresPerSecond(v),
+        air: u,
       };
     },
     copyLoad,

@@ -60,18 +60,12 @@ function run(
   const winds: number[] = [];
   const [a, v, port, goal, sensor, paint, surface, time, , law, , sender] = ok(
     w.edit((d) => {
-      const { air } = gust(d);
+      const { speed } = gust(d);
       const sample = (t: Tick) => {
         winds.push(t.value);
       };
-      const left = inGust(
-        d,
-        plate.read(front).at,
-        accepted(air),
-        aBody,
-        sample,
-      );
-      const right = inGust(d, flake.at, accepted(air), bBody, sample);
+      const left = inGust(d, plate.read(front).at, speed, aBody, sample);
+      const right = inGust(d, flake.at, speed, bBody, sample);
       const reached = d.install({ id: Symbol("at speed"), initial: false });
       const sensor = d.evolve(
         [reached],

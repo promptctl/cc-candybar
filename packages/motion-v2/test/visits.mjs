@@ -858,8 +858,9 @@ function alarms(size, motion) {
  * @typedef {{at: Point<"world">, x: Quantity<"N">, y: Quantity<"N">}} Load
  * @typedef {{at: Point<"world">, projectedArea: Quantity<"m²">}} Surface
  * @typedef {{sample: (point: Point<"world">, time: Tick) => Quantity<"W/m²">}} Beam
- * @typedef {{tick: Local<Reference<symbol, number>>, load: Local<Reference<symbol, Load>>, force: InputAt<symbol, Load>}} Exposure
- * @typedef {{exposure: (d: Assembly<symbol, true>, s: Surface, beam: Beam, at: Tick) => Exposure, light: Supply<Load>, deliver: (f: Load) => Load}} Pressure
+ * @typedef {Load & {readonly sampledAt: number}} Exposure
+ * @typedef {{tick: Local<Reference<symbol, number>>, load: Local<Reference<symbol, Exposure>>, force: InputAt<symbol, Exposure, "current">}} Light
+ * @typedef {{exposure: (d: Assembly<symbol, true>, s: Surface, beam: Beam, at: Tick) => Light, sameExposure: (a: Exposure, b: Exposure) => boolean, light: Supply<Load>, deliver: (f: Load) => Load}} Pressure
  * @typedef {{receiver: Receiver<Load, number>, motion: Evolution<number, number | undefined, readonly [number, number]>}} Body
  * @typedef {{guidedBody: (initial: number) => Body, copyLoad: (f: Load) => Load}} Mechanics
  */
@@ -878,12 +879,13 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
   const beam = {
     sample(at, time) {
       measurement.calculations++;
-      return sunlight.sample(at, time);
+      // Hold intensity steady across two distinct exposures at ticks 4 and 5.
+      return sunlight.sample(at, time.value > 4 ? tick(4) : time);
     },
   };
   /**
    * @param {Assembly<symbol, true>} d
-   * @param {InputAt<symbol, Load>} force
+   * @param {InputAt<symbol, Exposure, "current">} force
    */
   function attach(d, force) {
     const body = mechanics.guidedBody(0);
@@ -921,10 +923,10 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
         return mechanics.copyLoad(load);
       },
     );
-    return impulse;
+    return /** @type {const} */ ([speed, impulse]);
   }
   const {
-    result: [sample, load, impulse],
+    result: [sample, load, speed, impulse],
     cost: install,
   } = measured(() =>
     ok(
@@ -934,7 +936,7 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
           return /** @type {const} */ ([
             light.tick,
             light.load,
-            attach(d, light.force),
+            ...attach(d, light.force),
           ]);
         }
         const first = add();
@@ -962,18 +964,11 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
   );
   const one = advance(1, 1, 1);
   assert.equal(ok(world.read(impulse)), 3);
-  // The point and direction are fixed. Only the horizontal force varies.
-  const input = motion.current(
-    load,
-    (f) => f,
-    (a, b) => a.x.value === b.x.value,
-  );
+  const input = motion.current(load, (f) => f, pressure.sameExposure);
   const {
-    result: [other],
+    result: [otherSpeed, other],
     cost: topology,
-  } = measured(() =>
-    ok(world.edit((d) => /** @type {const} */ ([attach(d, input)]))),
-  );
+  } = measured(() => ok(world.edit((d) => attach(d, input))));
   const added = advance(1, 0, 1);
   assert.equal(ok(world.read(other)), 3);
   assert.deepEqual(
@@ -983,6 +978,10 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
   const both = advance(1, 1, 2);
   assert.equal(ok(world.read(impulse)), 4);
   assert.equal(ok(world.read(other)), 4);
+  ok(world.set(sample, 5));
+  const steady = advance(1, 1, 2);
+  assert.equal(ok(world.read(speed)), 2 + 3 + 4 + 4);
+  assert.equal(ok(world.read(otherSpeed)), 3 + 4 + 4);
   const idle = advance(1, 0, 0);
   assert.deepEqual(advance(360000, 0, 0), idle);
   assert.equal(
@@ -998,7 +997,7 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
     install,
     startup,
     topology,
-    local: { edit, one, added, both, idle },
+    local: { edit, one, added, both, steady, idle },
   };
 }
 

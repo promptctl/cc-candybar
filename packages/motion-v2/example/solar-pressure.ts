@@ -28,7 +28,7 @@ function sameSurface(a: Surface, b: Surface) {
 }
 // Equal forces from two requested exposures are two deliveries.
 type Exposure = Load & { readonly sampledAt: number };
-function sameLoad(a: Exposure, b: Exposure) {
+export function sameExposure(a: Exposure, b: Exposure) {
   return (
     a.at.x === b.at.x &&
     a.at.y === b.at.y &&
@@ -65,7 +65,7 @@ export function exposure<W extends symbol>(
     },
   );
   const law = d.derive(
-    whole(load, sameLoad),
+    whole(load, sameExposure),
     (incident: ReturnType<typeof illuminate> & { sampledAt: number }) => ({
       ...absorb(incident),
       sampledAt: incident.sampledAt,
@@ -77,7 +77,13 @@ export function exposure<W extends symbol>(
       sampledAt: n,
     }),
   );
-  return { surface, tick, load, law, force: current(load, (f) => f, sameLoad) };
+  return {
+    surface,
+    tick,
+    load,
+    law,
+    force: current(load, (f) => f, sameExposure),
+  };
 }
 
 export const light: Supply<Load> = {
