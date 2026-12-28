@@ -94,11 +94,15 @@ for (const reverse of [false, true]) {
   if (
     first.read(old).accepted ||
     second.read(old).accepted ||
-    result(second.read(live))[0]?.y !== 2
+    result(second.read(live)).get(design.bodies[0].id)?.y !== 2
   )
     throw Error("peer");
   result(second.dispose());
-  if (held[0]?.y !== 2 || held[1]?.y !== -0.25 || !Object.isFrozen(held[0]))
+  if (
+    held.get(design.bodies[0].id)?.y !== 2 ||
+    held.get(design.bodies[1].id)?.y !== -0.25 ||
+    !Object.isFrozen(held.get(design.bodies[0].id))
+  )
     throw Error("lost sample");
 }
 if (log.filter((e) => e.startsWith("-")).length !== Number(serial))

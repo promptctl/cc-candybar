@@ -13,4 +13,11 @@ export function loadRapier(): Promise<typeof rapier> {
   ));
 }
 
-export { boxes, type Box, type Scene, type Frame, type Pose } from "./rigid.js";
+export {
+  boxes,
+  type Box,
+  type Scene,
+  type Frame,
+  type Strike,
+  type Pose,
+} from "./rigid.js";

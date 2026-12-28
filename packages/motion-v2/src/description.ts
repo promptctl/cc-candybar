@@ -6,6 +6,8 @@ export type Operation<Input, Output> = (input: Input) => Output;
 type Batch<T> = readonly [T, ...T[]];
 export interface Receiver<Input, Result> {
   readonly receive: Operation<Batch<Input>, Result>;
+  // An impossible command must not enter an inbox and poison every retry.
+  readonly validateSubmission?: (value: Input) => undefined;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 

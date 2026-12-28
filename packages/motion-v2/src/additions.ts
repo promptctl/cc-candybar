@@ -6,6 +6,7 @@ import {
   type Port,
   type Route,
   type Contribution,
+  type Incoming,
   type Supply,
 } from "./contribution.js";
 import { Unsupported, type Seed } from "./continuation.js";
@@ -174,8 +175,7 @@ export function additions<W extends symbol>(
     | undefined;
   const links: Array<Connection & { owner: Lifetime<W> }> = [];
   const calculations: Array<Calculation<W>> = [];
-  const incoming: Array<{ to: Lifetime<W>; capture: () => Contribution<W> }> =
-    [];
+  const incoming: Array<Incoming<W>> = [];
   const contributions: Array<Contribution<W>> = [];
   let restored: Map<object, Prepared<unknown>> | undefined;
   const requests = new Map<Reading<W, unknown>, () => void>();
@@ -679,8 +679,15 @@ export function additions<W extends symbol>(
               );
           });
       for (const create of requests.values()) create();
-      for (const { to, capture } of incoming)
-        contributions.push(resources.prepare(to, capture));
+      for (const { to, capture, validate } of incoming)
+        contributions.push(
+          resources.prepare(to, () => {
+            const contribution = capture();
+            resources.checkActive();
+            validate?.(contribution.read, resources.checkActive);
+            return contribution;
+          }),
+        );
     },
     check(
       required: ReturnType<typeof requirements<W>>,

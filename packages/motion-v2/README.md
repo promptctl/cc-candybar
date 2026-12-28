@@ -931,11 +931,26 @@ Use `boxes(draft, rapier, scene)` from the optional Rapier entry inside a
 timed edit. Provide a gravity vector in m/s², centre coordinates and half
 extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
 is in m/s. The returned pair names a read-only pose collection and its
-numerical owner. Readings are frozen values in scene order, with identity
-on each row. Angle and angular velocity use radians and radians per second.
+numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
+missing body. Angle and angular velocity use radians and radians per second.
 A failed installation leaves the previous world intact. Withdraw both names
 in one edit to release the solve and its storage. An individual reading
 already captured from the collection survives their retirement.
 
 See `example/rapier-install.ts` for two independent worlds built from the
 same description and for a refusal during a later allocation.
+
+A submission to the numerical owner supplies a world-space `Strike` in N s.
+The receiver checks that the intended body can receive it before accepting
+the edit. A receiver can reject a permanently invalid input in
+`validateSubmission`. Its ordinary `receive` still combines all inputs at
+the interval, including computed contributions. Only a successful interval
+spends the accepted inputs.
+
+The integration takes one private Rapier snapshot at the start of each
+block of 128 physical steps. If an attempt fails, the next solve rebuilds
+from that snapshot and only the accepted native commands in the block.
+There is no application replay. A sleeping world adds nothing to this log.
+In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
+after rejecting tick 113. Restoring its position, angle and velocities
+alone delays sleep to tick 163 on the pinned fork.
