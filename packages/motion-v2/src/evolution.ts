@@ -39,8 +39,13 @@ export function exchange<const F extends number, const T extends number, Q>(
   const { read } = hold(amount, policy[0]);
   return { from, to, source, read };
 }
+type Position<K> = K extends `${infer N extends number}` ? N : never;
+type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
+type Covered<O> = O extends readonly unknown[]
+  ? Between<Position<keyof O>>
+  : never;
 export interface Evolved<S, O> extends Activity {
-  readonly exchanges?: readonly Exchange[];
+  readonly exchanges?: ReadonlyArray<Covered<O>>;
   readonly kind?: never;
   readonly next: S;
   readonly output: O;

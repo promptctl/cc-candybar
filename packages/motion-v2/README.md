@@ -624,6 +624,16 @@ The projection gets the actual interval after its declared readings.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
 
+## Report a solved exchange
+
+A joint solver that has already integrated an impulse returns its outputs
+and `exchanges: [exchange(0, 1, "impact", impulse, copy)]`. The two positions
+identify distinct outputs in that solver's layout. The `"solved"` record
+names the solver, actual bindings and any covered ranges. It never enters
+a receiver. Use the amount's own capture rule for data such as the contact
+point and vector in `example/contact.ts`. A failed interval publishes no
+record, and earlier accepted intervals remain in the call's report.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

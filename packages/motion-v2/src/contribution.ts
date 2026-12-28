@@ -1,6 +1,6 @@
 import type { Span } from "./coverage.js";
 import type { AdvanceNeed, Exchange } from "./evolution.js";
-import type { checkedAccess } from "./provision.js";
+import { checkedAccess } from "./provision.js";
 import type { Identity, Lifetime, Local, Receiving } from "./access.js";
 import type { Interval, Receiver } from "./description.js";
 import { hold, type Capture } from "./values.js";
@@ -85,9 +85,10 @@ export function solved(
   solver: Identity<symbol>,
   outputs: ReadonlyArray<{ reading: Identity<symbol>; coverage?: Span }>,
   exchanges: readonly Exchange[],
-  get: ReturnType<typeof checkedAccess>,
+  check: () => void,
   transfers: Applied[],
 ) {
+  const get = checkedAccess(check);
   function span(range?: Span) {
     return range && { start: range.start, end: range.end };
   }
@@ -109,6 +110,7 @@ export function solved(
       throw RangeError("exchange outside solver coverage");
     const read = get(exchange, "read");
     const source = get(exchange, "source");
+    check();
     transfers.push({
       kind: "solved",
       solver,

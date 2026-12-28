@@ -14,7 +14,7 @@ type Pair = readonly [number, number];
 const impulse = { unit: "N s", value: 2 };
 function exchange(
   attempts: number[],
-  target = () => 1,
+  target: () => 1 = () => 1,
 ): Evolution<number, Pair, Pair> {
   return {
     initial: 0,
@@ -158,6 +158,7 @@ function column(start: number) {
 }
 const calls: number[] = [];
 let destination = 0;
+// @ts-expect-error Exercise the same dynamic positions a JS solver can return.
 const rule = exchange(calls, () => destination);
 const data = [
   accepted(amounts, (a) => a[0] ?? NaN),

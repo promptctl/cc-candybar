@@ -4,7 +4,7 @@ import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
-import { attempt, checkedAccess, NumericalFault } from "./provision.js";
+import { attempt, NumericalFault } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
@@ -268,7 +268,7 @@ export function dependencies<W extends symbol>() {
             step.owner,
             step.outputs,
             result.exchanges,
-            checkedAccess(checkActive),
+            checkActive,
             transfers,
           );
         if (result.occurrences?.length) {
