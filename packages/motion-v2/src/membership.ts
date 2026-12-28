@@ -3,13 +3,20 @@ import type { Operation, Subject } from "./description.js";
 declare const scope: unique symbol;
 declare const value: unique symbol;
 
-// [LAW:types-are-the-program] Widening a writer must not allow a different value.
-class Reference<W extends symbol, T> {
+declare const write: unique symbol;
+
+// [LAW:types-are-the-program] A reader may ask for less information.
+// Writing still requires the full type that was installed.
+class Reading<W extends symbol, T> {
+  declare private readonly admission: void;
   declare readonly [scope]: W;
-  declare readonly [value]: (input: T) => T;
+  declare readonly [value]: T;
+}
+class Reference<W extends symbol, T> extends Reading<W, T> {
+  declare readonly [write]: (input: T) => void;
 }
 
-export type { Reference };
+export type { Reading, Reference };
 
 export type Outcome<T> =
   | { readonly accepted: true; readonly result: T; readonly revision: number }
@@ -42,18 +49,18 @@ export function createWorld<W extends symbol>(_scope: W) {
   const members = new Map<object, unknown>();
   let revision = 0;
 
-  function accepted<T>(result: T): Outcome<T> {
-    return { accepted: true, revision, result };
+  function accepted<T>(result: T, at = revision): Outcome<T> {
+    return { accepted: true, revision: at, result };
   }
   function resolve<T, R>(
-    target: Reference<W, T>,
-    use: (stored: Stored<T>) => R,
+    target: Reading<W, T>,
+    use: (stored: Stored<T>) => Outcome<R>,
   ): Outcome<R> {
     // Only install pairs a reference with storage, for the same invariant T.
     const stored = members.get(target) as Stored<T> | undefined;
     if (!stored)
       return { accepted: false, target, revision, cause: "inactive reference" };
-    return accepted(use(stored));
+    return use(stored);
   }
   return {
     get revision() {
@@ -65,20 +72,23 @@ export function createWorld<W extends symbol>(_scope: W) {
       ...policy: Capture<T>
     ) {
       const stored = hold(description.initial, policy[0]);
-      const ref = Object.freeze(new Reference<W, T>());
+      const ref = new Reference<W, T>();
+      Object.freeze(ref);
       members.set(ref, stored);
       revision++;
       return accepted(ref);
     },
 
-    read<T>(target: Reference<W, T>) {
-      return resolve(target, (stored) => stored.read());
+    read<T>(target: Reading<W, T>) {
+      const at = revision;
+      return resolve(target, (stored) => accepted(stored.read(), at));
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
       return resolve(target, (stored) => {
         stored.write(next);
         revision++;
+        return accepted(undefined);
       });
     },
   };

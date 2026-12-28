@@ -1,6 +1,7 @@
 import {
   createWorld,
   type Outcome,
+  type Reading,
   type Reference,
 } from "@promptctl/candymotion";
 
@@ -83,3 +84,33 @@ const saved = result(
 );
 result(stage.set(saved, { width: 6 }));
 if (result(stage.read(saved)).width !== 6) throw Error("capture");
+
+const pending: Array<() => void> = [];
+const fixture = result(
+  stage.install(
+    { id: sheet.id, initial: { width: 1, label: "A" } },
+    (value) => {
+      pending.shift()?.();
+      return { ...value };
+    },
+  ),
+);
+const reader: Reading<typeof scope, { width: number }> = fixture;
+const at = stage.revision;
+pending.push(() => result(stage.set(fixture, { width: 2, label: "B" })));
+const previously = stage.read(reader);
+const currently = stage.read(reader);
+if (
+  previously.revision !== at ||
+  result(previously).width !== 1 ||
+  currently.revision !== at + 1 ||
+  result(currently).width !== 2
+)
+  throw Error("read crossed revisions");
+
+function readOnly() {
+  // @ts-expect-error Reading a width grants no right to replace the fixture.
+  stage.set(reader, { width: 6 });
+  // @ts-expect-error A spread of a live handle is not a live admission.
+  stage.read({ ...fixture });
+}
