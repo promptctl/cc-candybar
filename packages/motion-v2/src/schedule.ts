@@ -1,3 +1,5 @@
+import type { Use } from "./requirements.js";
+import { attempt } from "./provision.js";
 import type { Lifetime, Reference } from "./access.js";
 import type { Step, Tick } from "./description.js";
 
@@ -9,6 +11,28 @@ export interface Request<W extends symbol> {
     update<T>(target: Reference<W, T>, operation: (value: T) => T): void;
   }) => void;
 }
+// A pending action must not retain the provisional registry or other
+// declarations submitted alongside it. The destination is also its use.
+export function source<W extends symbol, T>(
+  owner: Lifetime<W>,
+  tick: number,
+  cause: string,
+  reading: Reference<W, T>,
+  operation: (v: T) => T,
+) {
+  return {
+    owner,
+    tick,
+    cause,
+    reading,
+    role: "target",
+    exclusive: false,
+    apply({ update }) {
+      update(reading, (value) => attempt(owner, () => operation(value)));
+    },
+  } satisfies Request<W> & Use<W>;
+}
+
 export interface Timing<W extends symbol> {
   readonly step: Step;
   readonly tick: () => Tick;
@@ -63,14 +87,15 @@ export function schedule<W extends symbol>() {
     get next() {
       return entries[0]?.request;
     },
-    add(request: Request<W>) {
+    add(request: Request<W>, release: () => undefined) {
       const entry = { request, index: entries.length, order: order++ };
       place(entry, entry.index);
-      return () => {
+      return (): undefined => {
         if (entry.index < 0) return;
         const last = entries.pop();
         if (last && last !== entry) place(last, entry.index);
         entry.index = -1;
+        release();
       };
     },
   };

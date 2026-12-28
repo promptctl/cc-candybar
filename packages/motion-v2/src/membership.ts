@@ -3,7 +3,7 @@ import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { schedule, type Timing, type Request } from "./schedule.js";
 import { clock } from "./clock.js";
-import type { Step, Interval, Tick } from "./description.js";
+import type { Step, Interval } from "./description.js";
 import {
   streams,
   type Evidence,

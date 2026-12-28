@@ -12,7 +12,12 @@ import type { Receiver } from "./description.js";
 import { Portion } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
-import { checkDeadline, type Timing } from "./schedule.js";
+import {
+  checkDeadline,
+  source,
+  type Request,
+  type Timing,
+} from "./schedule.js";
 import type { Interval, Tick } from "./description.js";
 import {
   history,
@@ -20,7 +25,7 @@ import {
   type Activity,
   type Evolution,
 } from "./evolution.js";
-import { attempt, type provision } from "./provision.js";
+import type { provision } from "./provision.js";
 import {
   Local,
   registry,
@@ -72,7 +77,7 @@ export function additions<W extends symbol>(
   interval: Interval | undefined,
 ) {
   const step = timing?.step;
-  const deadlines: Array<() => void> = [];
+  const deadlines: Array<Request<W>> = [];
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
   interface Connection {
@@ -249,40 +254,29 @@ export function additions<W extends symbol>(
       update: Operation<T, T>,
     ) {
       const owner = pending.reserveLink();
-      const clock = resources.prepare(owner.ref, () => {
-        if (!timing || resources.get(tick, "unit") !== "simulation tick")
-          throw Error("expected a timed world and tick");
-        return timing;
+      const name = new Local<Lifetime<W>>();
+      names.set(name, owner.ref);
+      const ref = resolve(target);
+      if (!ref) {
+        failure ??= { cause: "inactive endpoint", role: "target", target };
+        return name;
+      }
+      if (!timing)
+        return resources.prepare(owner.ref, () => {
+          throw Error("expected a timed world");
+        });
+      const at = resources.prepare(owner.ref, () => {
+        if (resources.get(tick, "unit") !== "simulation tick")
+          throw Error("expected a simulation tick");
+        return resources.get(tick, "value");
       });
-      const at = resources.prepare(owner.ref, () =>
-        resources.get(tick, "value"),
-      );
-      return attach(owner.ref, ["target"], { target }, reading, (uses) => {
-        const ref = resolve(target);
-        if (!ref) throw Error("lost scheduled destination");
-        deadlines.push(() =>
-          resources.prepare(owner.ref, () =>
-            checkDeadline(at, interval?.end.value ?? clock.tick().value),
-          ),
-        );
-        return {
-          uses,
-          enroll(release) {
-            const cancel = clock.pending.add({
-              tick: at,
-              cause,
-              owner: owner.ref,
-              apply({ update: write }) {
-                write(ref, (value) => attempt(owner.ref, () => update(value)));
-              },
-            });
-            owner.enroll(() => {
-              cancel();
-              release();
-            });
-          },
-        };
+      const request = source(owner.ref, at, cause, ref, update);
+      deadlines.push(request);
+      links.push({
+        uses: [request],
+        enroll: (release) => owner.enroll(timing.pending.add(request, release)),
       });
+      return name;
     },
     derive(target, operation, roles, provider, project) {
       return commands.solve(
@@ -497,7 +491,14 @@ export function additions<W extends symbol>(
       survives: (reading: Reading<W, unknown>) => boolean,
     ) {
       if (failure) return failure;
-      for (const validate of deadlines) validate();
+      if (timing)
+        for (const request of deadlines)
+          resources.prepare(request.owner, () =>
+            checkDeadline(
+              request.tick,
+              interval?.end.value ?? timing.tick().value,
+            ),
+          );
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))

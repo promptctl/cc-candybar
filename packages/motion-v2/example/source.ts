@@ -174,3 +174,33 @@ for (const same of [false, true]) {
   )
     throw Error("incorrect retry");
 }
+
+{
+  const w = createTimedWorld(Symbol(), step);
+  const ref = () => result(w.install({ id: Symbol(), initial: 1 }));
+  const a = ref(),
+    b = ref(),
+    c = ref();
+  const [, cancel] = result(
+    w.edit(
+      (d) =>
+        [
+          d.at(tick(4), "soon", a, (n) => n + 1),
+          d.at(tick(5), "cancel", b, (n) => n + 1),
+          d.at(tick(100000), "later", c, (n) => n + 1),
+        ] as const,
+    ),
+  );
+  result(w.withdraw(cancel));
+  result(w.time.advance(4));
+  if (
+    result(w.read(a)) !== 2 ||
+    result(w.read(b)) !== 1 ||
+    w.time.wake?.tick.value !== 100000
+  )
+    throw Error("coupled source lifetimes");
+  result(w.withdraw(a));
+  result(w.withdraw(b));
+  if (w.withdraw(c).accepted) throw Error("live source lost its endpoint");
+  result(w.dispose());
+}
