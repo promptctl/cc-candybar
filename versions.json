@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "37814b9c65d3bf87f53f392889598905a99ad870",
-      "timestamp": "2026-12-28T11:03:50.392Z",
-      "commits": [
-        {
-          "sha": "37814b9c65d3bf87f53f392889598905a99ad870",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T11:01:09Z",
-          "message": "chore(release): set `package.json` to 1.372.0\n\n## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)\n\n### Features\n\n* **motion:** keep live references stable across edits and storage moves ([#1344](https://github.com/promptctl/cc-candybar/issues/1344)) ([c5f2987](https://github.com/promptctl/cc-candybar/commit/c5f2987479742f43b90a3d5e22dd437766ea55af))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1345",
       "ref": "refs/pull/1345/merge",
-      "sha": "9b2e650a19430616fcdf581ac21079551e0fcef9",
-      "timestamp": "2026-12-28T10:59:42.361Z",
+      "sha": "2efbfd930c0f26a3209ee5a7707c823d761add93",
+      "timestamp": "2026-12-28T11:04:58.594Z",
       "commits": [
         {
-          "sha": "9b2e650a19430616fcdf581ac21079551e0fcef9",
+          "sha": "2efbfd930c0f26a3209ee5a7707c823d761add93",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T10:57:07Z",
-          "message": "Merge f15a7e601b28746043c3b10e271f95f8cafba470 into c5f2987479742f43b90a3d5e22dd437766ea55af\n"
+          "timestamp": "2026-12-28T10:58:23Z",
+          "message": "Merge 24a03dd15fdc33919fa0e7edbca552bf4c73016b into c5f2987479742f43b90a3d5e22dd437766ea55af\n"
+        },
+        {
+          "sha": "24a03dd15fdc33919fa0e7edbca552bf4c73016b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:58:12-07:00",
+          "message": "fix(motion): invoke the selected rule independently of function metadata\n"
+        },
+        {
+          "sha": "708ae1c2518b674ada8e2af7f3d765d372c1748d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:57:23-07:00",
+          "message": "fix(motion): reject missing role positions throughout selection\n"
         },
         {
           "sha": "f15a7e601b28746043c3b10e271f95f8cafba470",
@@ -308,6 +307,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:07:17-07:00",
           "message": "test(motion): measure paired sheets from an independent width reading\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "37814b9c65d3bf87f53f392889598905a99ad870",
+      "timestamp": "2026-12-28T11:03:50.392Z",
+      "commits": [
+        {
+          "sha": "37814b9c65d3bf87f53f392889598905a99ad870",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T11:01:09Z",
+          "message": "chore(release): set `package.json` to 1.372.0\n\n## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)\n\n### Features\n\n* **motion:** keep live references stable across edits and storage moves ([#1344](https://github.com/promptctl/cc-candybar/issues/1344)) ([c5f2987](https://github.com/promptctl/cc-candybar/commit/c5f2987479742f43b90a3d5e22dd437766ea55af))\n"
         }
       ]
     },
