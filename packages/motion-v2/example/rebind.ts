@@ -14,7 +14,7 @@ const scope = Symbol("line"),
 const exact = { guarantee: "exact", version } as const;
 const source = createWorld(scope);
 const panel = result(
-  source.install({ id, initial: { width: 1 } }, (p) => ({ ...p })),
+  source.install({ id, initial: { width: 1 } }, { exact: (p) => ({ ...p }) }),
 );
 const label = result(source.install({ id, initial: "ink" }));
 const slot = result(source.slot({ id, initial: 7 }));
@@ -47,7 +47,7 @@ function branch(change?: "missing" | "order" | "target") {
             throw Error("replayed initialization");
           },
         },
-        (v) => ({ ...v }),
+        { exact: (v) => ({ ...v }) },
       ),
     );
     const provider = {
@@ -292,6 +292,26 @@ if (
 )
   throw Error("retained host callback");
 result(moved.world.dispose());
+const host = createWorld(scope);
+const called: number[] = [];
+const field = result(
+  host.install(
+    {
+      id,
+      initial: Object.freeze({
+        sample(t: number) {
+          called.push(t);
+          return 4;
+        },
+      }),
+    },
+    (v) => v,
+  ),
+);
+const noHost = host.checkpoint(exact);
+if (noHost.accepted || noHost.target !== field || called.length)
+  throw Error("copied live sampler");
+result(host.dispose());
 function invalid() {
   // @ts-expect-error A retained reading is not a checkpoint.
   restore({ width: 3 }, scope, version, () => undefined);

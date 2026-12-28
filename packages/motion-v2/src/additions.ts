@@ -59,7 +59,13 @@ import {
   type Inputs,
   type Projection,
 } from "./operation.js";
-import { hold, type Description, type Capture, type Scalar } from "./values.js";
+import {
+  hold,
+  type Description,
+  type Retention,
+  type Capture,
+  type Scalar,
+} from "./values.js";
 
 import type {
   Additions,
@@ -73,6 +79,78 @@ import type {
   Selection,
   Bindings,
 } from "./declaration.js";
+// Only resolved inputs and their operations can outlive the declaration.
+// Keep draft allocation lists and unrelated providers out of durable closures.
+function single<I, T>(operation: Operation<I, T>) {
+  return (input: I) => [operation(input)] as const;
+}
+function sending<W extends symbol, A extends unknown[], I, Q>(
+  inputs: ReadonlyArray<Dependency<W>>,
+  operation: Operation<I, Q>,
+  project: (...args: [...A, Interval]) => I,
+) {
+  const select = readings<Dependency<W>, A>(inputs);
+  return (
+    sample: Parameters<typeof select>[0],
+    check: () => void,
+    interval: Interval,
+  ) => {
+    const value = project(...select(sample, check), interval);
+    check();
+    return operation(value);
+  };
+}
+function reduced<R>(reduce: (batch: readonly unknown[]) => R) {
+  return (_sample: unknown, _check: unknown, batch: readonly unknown[]) =>
+    reduce(batch);
+}
+function combined<W extends symbol, A extends unknown[], R, I>(
+  inputs: ReadonlyArray<Dependency<W>>,
+  reduce: (batch: readonly unknown[]) => R,
+  project: (amount: R, ...args: A) => I,
+) {
+  const select = readings<Dependency<W>, A>(inputs);
+  return (
+    sample: Parameters<typeof select>[0],
+    check: () => void,
+    batch: readonly unknown[],
+  ) => {
+    const amount = reduce(batch);
+    check();
+    return project(amount, ...select(sample, check));
+  };
+}
+function consequence<W extends symbol, S, I, D>(
+  owner: Lifetime<W>,
+  integration: ReturnType<typeof history<S, I, D, Dependency<W>>>,
+  resolve: (
+    decision: D,
+    draft: MaterialEdit<W>,
+    owner: Lifetime<W>,
+  ) => Selection<W>,
+  policy: Capture<D>,
+): Rule<W> {
+  return {
+    needs: [],
+    initialize: integration.initialize,
+    evolve(sample, check, interval, batch) {
+      const { output, ...prepared } = integration.evolve(
+        sample,
+        check,
+        interval,
+        batch,
+      );
+      check();
+      const decision = policy[0] ? policy[0](output) : output;
+      return {
+        ...prepared,
+        output: [],
+        resolve: (draft) => resolve(decision, draft, owner),
+      };
+    },
+  };
+}
+
 // [LAW:locality-or-seam] Only a proposal installing new members needs a
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
@@ -110,16 +188,22 @@ export function additions<W extends symbol>(
   function initial<T, R extends Reference<W, T>>(
     value: { ref: R; enroll: (data: Storage<T>) => void },
     description: Description<T>,
-    policy: Capture<T>,
+    policy: Retention<T>,
   ) {
     const name = new Local<R>();
     const selected = seed ? undefined : resources.get(description, "initial");
     names.set(name, value.ref);
     requests.set(value.ref, () =>
       value.enroll(
-        resources.prepare(seed ? value.ref : description, () =>
-          hold(seed ? seed.value(value.ref) : (selected as T), policy[0]),
-        ),
+        resources.prepare(seed ? value.ref : description, () => {
+          const storage = hold(
+            seed ? seed.value(value.ref) : (selected as T),
+            policy[0],
+          );
+          if (seed && !storage.copy)
+            throw new Unsupported(value.ref, "missing exact capture");
+          return storage;
+        }),
       ),
     );
     return name;
@@ -233,16 +317,7 @@ export function additions<W extends symbol>(
         };
         return undefined;
       }
-      const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
-      const run = (
-        sample: Parameters<typeof selectInputs>[0],
-        check: () => void,
-        interval: Interval,
-      ) => {
-        const value = project(...selectInputs(sample, check), interval);
-        check();
-        return operation(value);
-      };
+      const run = sending<W, Inputs<D, P>, I, Q>(inputs, operation, project);
       calculations.push({
         owner: owner.ref,
         inputs,
@@ -322,7 +397,7 @@ export function additions<W extends symbol>(
     derive(target, operation, roles, provider, project) {
       return commands.solve(
         [target],
-        (input: Parameters<typeof operation>[0]) => [operation(input)] as const,
+        single(operation),
         roles,
         provider,
         project,
@@ -353,25 +428,23 @@ export function additions<W extends symbol>(
         integration[1] ?? receiver,
         (inputs, owner) => {
           const reduce = reduction(receiver);
-          const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
           const installed =
             integration.length === 1
               ? history(
                   owner,
                   integration[0],
                   resources.checkActive,
-                  (_sample, _check, batch) => reduce(batch),
+                  reduced(reduce),
                 )
               : history<S, I, T, Dependency<W>>(
                   owner,
                   integration[3],
                   resources.checkActive,
-                  (sample, check, batch) => {
-                    const amount = reduce(batch);
-                    check();
-                    const project = integration[2];
-                    return project(amount, ...selectInputs(sample, check));
-                  },
+                  combined<W, Inputs<D, P>, R | undefined, I>(
+                    inputs,
+                    reduce,
+                    integration[2],
+                  ),
                 );
           return Object.assign(installed, { receiving: inbox<W>() });
         },
@@ -438,25 +511,7 @@ export function additions<W extends symbol>(
           resources.checkActive,
           projection(inputs, project),
         );
-        const rule: Rule<W> = {
-          needs: [],
-          initialize: integration.initialize,
-          evolve(sample, check, interval, batch) {
-            const { output, ...prepared } = integration.evolve(
-              sample,
-              check,
-              interval,
-              batch,
-            );
-            check();
-            const decision = policy[0] ? policy[0](output) : output;
-            return {
-              ...prepared,
-              output: [],
-              resolve: (draft) => resolve(decision, draft, owner.ref),
-            };
-          },
-        };
+        const rule = consequence(owner.ref, integration, resolve, policy);
         calculations.push({ owner: owner.ref, inputs, outputs: [], rule });
         return {
           uses: inputs,
@@ -517,10 +572,10 @@ export function additions<W extends symbol>(
       });
       return name;
     },
-    slot<T>(description: Description<T>, ...policy: Capture<T>) {
+    slot<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.slot<T>(), description, policy);
     },
-    install<T>(description: Description<T>, ...policy: Capture<T>) {
+    install<T>(description: Description<T>, ...policy: Retention<T>) {
       return initial(pending.reserve<T>(), description, policy);
     },
     connect(roles, provider) {

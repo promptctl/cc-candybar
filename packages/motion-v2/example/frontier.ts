@@ -27,7 +27,9 @@ const cell = (start: number) => ({
 for (const mode of ["sleep", "advance", "return", "retry"] as const) {
   const source = createWorld(scope);
   const x = result(source.install({ id, initial: 3 }));
-  const middle = result(source.install({ id, initial: [0, 22] }, copy));
+  const middle = result(
+    source.install({ id, initial: [0, 22] }, { exact: copy }),
+  );
   const end = result(source.install({ id, initial: 0 }));
   const next = (n: number) => n + 1;
   const row = (n: number) => [timesTwo(n), 22];
@@ -69,7 +71,10 @@ for (const mode of ["sleep", "advance", "return", "retry"] as const) {
   function branch(change?: "when" | "coverage") {
     return restore(saved, scope, version, (d, pair) => {
       const c = pair(end, d.install({ id, initial: 0 }));
-      const b = pair(middle, d.install({ id, initial: [0, 0] }, copy));
+      const b = pair(
+        middle,
+        d.install({ id, initial: [0, 0] }, { exact: copy }),
+      );
       const a = pair(x, d.install({ id, initial: 0 }));
       const job = pair(
         reader,
@@ -168,7 +173,9 @@ const callbacks = createWorld(scope);
 const signal = result(callbacks.install({ id, initial: 0 }));
 type Mixed = number | (() => number);
 const run = () => callbacks.revision;
-const stored = result(callbacks.install<Mixed>({ id, initial: 0 }, (v) => v));
+const stored = result(
+  callbacks.install<Mixed>({ id, initial: 0 }, { exact: (v) => v }),
+);
 const sample = result(callbacks.install({ id, initial: 0 }));
 result(
   callbacks.edit((d) => {

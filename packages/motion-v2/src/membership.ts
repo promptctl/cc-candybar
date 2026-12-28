@@ -65,7 +65,7 @@ import {
   type Batch,
   type Scalar,
   type Description,
-  type Capture,
+  type Retention,
 } from "./values.js";
 
 export interface Observations<
@@ -569,11 +569,11 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       return revision;
     },
 
-    slot<T>(description: Description<T>, ...policy: Capture<T>) {
+    slot<T>(description: Description<T>, ...policy: Retention<T>) {
       return one(description, (draft) => draft.slot(description, ...policy));
     },
 
-    install<T>(description: Description<T>, ...policy: Capture<T>) {
+    install<T>(description: Description<T>, ...policy: Retention<T>) {
       return one(description, (draft) => draft.install(description, ...policy));
     },
 
@@ -615,7 +615,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     replace<U>(
       target: Lifetime<W>,
       replacement: Description<U>,
-      ...policy: Capture<U>
+      ...policy: Retention<U>
     ) {
       // A single replacement already has its complete withdrawal set.
       // In a grouped edit a later withdrawal can release the same target.

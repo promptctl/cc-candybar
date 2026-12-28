@@ -68,7 +68,14 @@ export type { Segment, Span, Patch } from "./coverage.js";
 export type { Projection } from "./operation.js";
 export type { Local, Query } from "./access.js";
 export type { TimedEdit, Edit, Bindings } from "./edit.js";
-export type { Description, Capture, Batch, Scalar } from "./values.js";
+export type {
+  Description,
+  Capture,
+  Retention,
+  Exact,
+  Batch,
+  Scalar,
+} from "./values.js";
 export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";

@@ -22,7 +22,7 @@ import type {
   Provider,
 } from "./requirements.js";
 import type { Inputs, Projection } from "./operation.js";
-import type { Description, Capture, Scalar } from "./values.js";
+import type { Description, Capture, Scalar, Retention } from "./values.js";
 import type { Writes } from "./writes.js";
 
 // A joint operation chooses one fixed output layout. The operation and
@@ -199,11 +199,11 @@ export interface Additions<W extends symbol> {
   admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
   slot<T>(
     description: Description<T>,
-    ...policy: Capture<T>
+    ...policy: Retention<T>
   ): Local<Slot<W, T>>;
   install<T>(
     description: Description<T>,
-    ...policy: Capture<T>
+    ...policy: Retention<T>
   ): Local<Reference<W, T>>;
   bind<
     I,
@@ -230,7 +230,7 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
   replace<T>(
     target: Lifetime<W>,
     description: Description<T>,
-    ...policy: Capture<T>
+    ...policy: Retention<T>
   ): Local<Reference<W, T>>;
 }
 

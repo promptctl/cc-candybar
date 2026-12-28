@@ -118,6 +118,7 @@ type Member<W extends symbol> = Retire &
         ))
   );
 
+function noResource(): undefined {}
 // [LAW:single-enforcer] An entry and its authority are issued together.
 // A lifetime by itself never grants access to storage.
 export function registry<W extends symbol>() {
@@ -139,7 +140,7 @@ export function registry<W extends symbol>() {
       ref,
       enroll(
         storage: Storage<T>,
-        retire: () => undefined = () => undefined,
+        retire: () => undefined = noResource,
       ): Reference<W, T> {
         members.set(ref, {
           kind: "value",
@@ -192,6 +193,7 @@ export function registry<W extends symbol>() {
       add(ref: Identity<W>, member: Member<W>): void;
     }) {
       for (const [ref, member] of members) destination.add(ref, member);
+      members.clear();
     },
     add(ref: Identity<W>, member: Member<W>) {
       members.set(ref, member);
