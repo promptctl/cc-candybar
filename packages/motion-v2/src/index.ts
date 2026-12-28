@@ -11,3 +11,6 @@ export type * from "./loads.js";
 export * from "./membership.js";
 export type { Reading, Reference, Lifetime, Location } from "./access.js";
 export type { Requirement, Declarations, Endpoints } from "./requirements.js";
+export type { Local } from "./access.js";
+export type { Edit, Bindings } from "./edit.js";
+export type { Description, Capture } from "./values.js";

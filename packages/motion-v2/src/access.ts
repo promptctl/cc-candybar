@@ -29,6 +29,11 @@ export type Reading<W extends symbol, T> = Access<W, Read<T>>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
+// A local name cannot designate a live member, even after acceptance.
+export class Local<Ref> {
+  declare private readonly binding: Ref;
+}
+
 type Member = Retire &
   (
     | { readonly kind: "value"; readonly storage: Read<unknown> }
@@ -49,6 +54,12 @@ export function registry<W extends symbol>() {
 
   return {
     value,
+    publishInto(destination: { add(ref: object, member: Member): void }) {
+      for (const [ref, member] of members) destination.add(ref, member);
+    },
+    add(ref: object, member: Member) {
+      members.set(ref, member);
+    },
     get: (ref: Lifetime<W>) => members.get(ref),
     delete: (ref: Lifetime<W>) => members.delete(ref),
     enroll<T>(

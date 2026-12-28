@@ -396,3 +396,26 @@ Use `world.edit(edit => { edit.set(left, 4); edit.set(right, 5); })` to change
 both endpoints at one revision. A duplicate assignment or refused value
 leaves the whole group unchanged. In `example/edits.ts` the second provider
 prepares its change while the previous pair is still readable.
+
+An edit can install both ends of a spring and its connection in the same
+revision. Each local name belongs to the current edit. Return the names
+whose live bindings the application needs, in order.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const world = createWorld(Symbol("stage"));
+const point = { id: Symbol("anchor"), initial: 4 };
+const pair = world.edit(edit => {
+  const left = edit.install(point);
+  const right = edit.install(point);
+  const spring = edit.connect(["left", "right"], { left, right });
+  return [left, right, spring] as const;
+});
+if (!pair.accepted) throw Error(pair.cause);
+const [left, right, spring] = pair.result;
+if (world.withdraw(left).accepted) throw Error("lost the spring");
+```
+
+See `example/assembly.ts` for a separate grip, a refused connection and a
+provider that moves a row during an edit.

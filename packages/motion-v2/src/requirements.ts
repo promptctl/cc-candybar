@@ -1,4 +1,4 @@
-import type { Read, Reading } from "./access.js";
+import type { Local, Read, Reading } from "./access.js";
 import type { Operation } from "./description.js";
 
 export interface Requirement<K extends PropertyKey, T> {
@@ -10,21 +10,26 @@ type Declaration = PropertyKey | Requirement<PropertyKey, never>;
 export type Declarations = readonly [Declaration, ...Declaration[]];
 // Check each requirement before combining its keys with any wider keys.
 // A provider must be usable by every rule that could be selected.
-type Supply<W extends symbol, K extends PropertyKey, T> = (
-  provider: Readonly<Record<K, Reading<W, T> | undefined>>,
+type Endpoint<W extends symbol, T, Draft> =
+  | Reading<W, T>
+  | (Draft extends true ? Local<Reading<W, T>> : never);
+type Supply<W extends symbol, K extends PropertyKey, T, Draft> = (
+  provider: Readonly<Record<K, Endpoint<W, T, Draft> | undefined>>,
 ) => void;
-type Supplies<W extends symbol, D> =
+type Supplies<W extends symbol, D, Draft> =
   D extends Requirement<infer K, infer T>
-    ? Supply<W, K, T>
+    ? Supply<W, K, T, Draft>
     : D extends PropertyKey
-      ? Supply<W, D, unknown>
+      ? Supply<W, D, unknown, Draft>
       : never;
-export type Endpoints<W extends symbol, D extends Declarations> =
-  Supplies<W, D[number]> extends (provider: infer P extends object) => void
+export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
+  Supplies<W, D[number], Draft> extends (
+    provider: infer P extends object,
+  ) => void
     ? P
     : never;
 
-interface Use<W extends symbol> {
+export interface Use<W extends symbol> {
   readonly role: PropertyKey;
   readonly reading: Reading<W, unknown>;
   readonly accepts?: Operation<unknown, boolean>;
@@ -32,10 +37,25 @@ interface Use<W extends symbol> {
 
 // [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the
 // author’s rule and its key before calling any of the provider's getters.
+type Selected<W extends symbol> =
+  | { readonly uses: ReadonlyArray<Use<W>>; readonly cause?: never }
+  | {
+      readonly cause:
+        | "inactive endpoint"
+        | "missing endpoint"
+        | "missing role"
+        | "duplicate role";
+      readonly role: PropertyKey;
+      readonly target: object;
+    };
+
 export function select<W extends symbol, D extends Declarations>(
   roles: D,
-  provider: Endpoints<W, D>,
-) {
+  provider: Endpoints<W, D, true>,
+  resolve: (
+    input: Endpoint<W, unknown, true>,
+  ) => Reading<W, unknown> | undefined,
+): Selected<W> {
   const declared = [];
   const seen = new Set<PropertyKey>();
   const count = roles.length;
@@ -59,11 +79,14 @@ export function select<W extends symbol, D extends Declarations>(
   }
   const uses: Array<Use<W>> = [];
   for (const { role, accepts } of declared) {
-    const reading = (
-      provider as Partial<Record<PropertyKey, Reading<W, unknown>>>
+    const input = (
+      provider as Partial<Record<PropertyKey, Endpoint<W, unknown, true>>>
     )[role];
-    if (reading === undefined)
+    if (input === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
+    const reading = resolve(input);
+    if (!reading)
+      return { cause: "inactive endpoint", target: input, role } as const;
     // Endpoints pairs each operation with a reading of its own input type.
     uses.push({
       role,

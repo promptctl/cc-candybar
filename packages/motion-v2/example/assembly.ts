@@ -1,0 +1,181 @@
+import {
+  createWorld,
+  type Local,
+  type Outcome,
+  type Reference,
+  type Reading,
+} from "@promptctl/candymotion";
+
+function result<T>(outcome: Outcome<T>) {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+const stage = Symbol("stage"),
+  anchor = Symbol("anchor"),
+  pin = Symbol("pin");
+const world = createWorld(stage);
+const point = { id: anchor, initial: 4 };
+const spring = [
+  "left",
+  { role: pin, accepts: (value: number) => value > 0 },
+] as const;
+type Endpoint = Local<Reference<typeof stage, number>>;
+let selected = 0;
+class Mount {
+  constructor(
+    readonly left: Endpoint,
+    private readonly cache: Endpoint | undefined,
+  ) {}
+  get [pin]() {
+    selected++;
+    return this.cache;
+  }
+  get finish(): never {
+    throw Error("read finish");
+  }
+}
+
+function pair() {
+  return world.edit((edit) => {
+    const a = edit.install(point);
+    const b = edit.install(point);
+    const link = edit.connect(spring, new Mount(a, b));
+    return [a, b, link] as const;
+  });
+}
+const [a, b, link] = result(pair());
+const [other] = result(pair());
+if (selected !== 2 || world.revision !== 2 || a === other || a === b)
+  throw Error("shared assembly lifetime");
+result(world.set(a, 5));
+if (
+  result(world.read(a)) !== 5 ||
+  result(world.read(other)) !== 4 ||
+  world.set(b, -1).accepted ||
+  world.withdraw(a).accepted
+)
+  throw Error("missing spring");
+const [grip] = result(world.edit((edit) => [edit.connect([0], [a])] as const));
+result(world.withdraw(link));
+result(world.withdraw(b));
+if (world.withdraw(a).accepted) throw Error("retired grip");
+result(world.withdraw(grip));
+result(world.withdraw(a));
+
+let saved: Endpoint | undefined;
+for (const cause of ["missing endpoint", "incompatible endpoint"] as const) {
+  const before: number = world.revision;
+  const attempt = world.edit((edit) => {
+    const left = edit.install(point);
+    saved = left;
+    const right = edit.install({ id: anchor, initial: -1 });
+    edit.set(other, 11);
+    const connection = edit.connect(
+      spring,
+      new Mount(left, cause === "missing endpoint" ? undefined : right),
+    );
+    return [left, connection] as const;
+  });
+  if (
+    attempt.accepted ||
+    attempt.cause !== cause ||
+    attempt.role !== pin ||
+    "result" in attempt ||
+    world.revision !== before ||
+    result(world.read(other)) !== 4
+  )
+    throw Error("leaked provisional binding");
+}
+function escape(endpoint: Endpoint) {
+  // @ts-expect-error A proposal-local name is never a world reading.
+  if (world.read(endpoint).accepted) throw Error("escaped local");
+  const elsewhere = world.edit(
+    (edit) => [edit.connect([0], [endpoint])] as const,
+  );
+  if (elsewhere.accepted || elsewhere.cause !== "inactive endpoint")
+    throw Error("unowned endpoint");
+  if (world.edit(() => [endpoint] as const).accepted)
+    throw Error("unowned result");
+}
+if (!saved) throw Error("missing local");
+escape(saved);
+function invalid() {
+  // @ts-expect-error A relationship cannot supply a value.
+  world.read(link);
+  // @ts-expect-error A live handle cannot be returned as a newly resolved local.
+  world.edit(() => [other] as const);
+}
+
+const swapped = result(
+  world.edit((edit) => {
+    const number = edit.install(point);
+    const label = edit.install({ id: anchor, initial: "text" });
+    return Object.assign([number, label] as const, {
+      *[Symbol.iterator]() {
+        yield label;
+        yield number;
+      },
+    });
+  }),
+);
+const numeric: Reading<typeof stage, number> = swapped[0];
+if (
+  result(world.read(numeric)) !== 4 ||
+  result(world.read(swapped[1])) !== "text"
+)
+  throw Error("binding positions swapped");
+
+const rows = [11, 3];
+let second = 1;
+function location(slot: () => number, retire: () => undefined) {
+  return {
+    read: () => rows[slot()],
+    prepare: (value: number) => ({
+      read: () => value,
+      publish(): undefined {
+        rows[slot()] = value;
+      },
+    }),
+    retire,
+  };
+}
+const first = result(
+  world.admit(() =>
+    location(
+      () => 0,
+      () => {
+        rows[0] = rows[second];
+        second = 0;
+      },
+    ),
+  ),
+);
+const survivor = result(
+  world.admit(() =>
+    location(
+      () => second,
+      () => undefined,
+    ),
+  ),
+);
+const at = world.revision;
+let lookups = 0;
+const interrupted = world.edit((edit) => {
+  edit.set(first, 99);
+  const local = edit.install(point);
+  return Object.defineProperty([local] as const, 0, {
+    get() {
+      lookups++;
+      result(world.withdraw(first));
+      return local;
+    },
+  });
+});
+if (
+  interrupted.accepted ||
+  interrupted.target !== first ||
+  lookups !== 1 ||
+  world.revision !== at + 1 ||
+  result(world.read(survivor)) !== 3
+)
+  throw Error("stale write to a moved row");
