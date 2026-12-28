@@ -32,20 +32,28 @@ export function partitionSheet<S extends symbol, R extends symbol>(
 ) {
   if (!Number.isInteger(bounds.h) || bounds.h < 1 || !(bounds.w > 0))
     throw RangeError("Expected a sheet of positive width and whole rows");
-  const spans = Array.from({ length: bounds.h }, (_, i) => ({
-    ...coverage(bounds.y + i),
-  }));
+  const spans = Array.from({ length: bounds.h }, (_, i) => {
+    const { left, right } = coverage(bounds.y + i);
+    return { left, right };
+  });
+  const top = bounds.y;
+  const original = { ...source };
   const faces: CutFace<R>[] = [];
   const patches = new Map<symbol, FacePatch<S, R>>();
   for (const box of divide(bounds, cut)) {
     const { x, y, w, h } = box;
+    function covered(i: number) {
+      const row = spans[y - top + i]!;
+      const start = Math.max(x, row.left),
+        end = Math.min(x + w, row.right);
+      return end > start ? { start, end } : undefined;
+    }
     let area = 0;
     let anchor: CutFace<R>["anchor"] | undefined;
     for (let i = 0; i < h; i++) {
-      const row = spans[y - bounds.y + i]!;
-      const start = Math.max(x, row.left);
-      const end = Math.min(x + w, row.right);
-      if (end <= start) continue;
+      const span = covered(i);
+      if (!span) continue;
+      const { start, end } = span;
       area += end - start;
       anchor ??= {
         frame: representation,
@@ -62,12 +70,15 @@ export function partitionSheet<S extends symbol, R extends symbol>(
       anchor,
     });
     patches.set(id, {
-      origin: { face: source, local: { frame: source.representation, x, y } },
+      origin: {
+        face: original,
+        local: { frame: original.representation, x, y },
+      },
       covers(point) {
         if (point.x < 0 || point.x > w || point.y < 0 || point.y > h)
           return false;
-        const row = spans[y - bounds.y + Math.min(h - 1, Math.floor(point.y))]!;
-        return row.left <= x + point.x && x + point.x <= row.right;
+        const span = covered(Math.min(h - 1, Math.floor(point.y)));
+        return !!span && span.start <= x + point.x && x + point.x <= span.end;
       },
     });
   }

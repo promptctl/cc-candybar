@@ -59,3 +59,16 @@ if (
   stacked.partition.survivors(original(11, 20.5)).kind !== "unique"
 )
   throw Error("Changing the row provider moved the cut");
+
+const hollow = partitionSheet(
+  face,
+  pieces,
+  { x: 10, y: 20, w: 6, h: 2 },
+  (y) => ({ left: 12, right: y === 20 ? 12 : 14 }),
+  () => undefined,
+);
+if (
+  hollow.faces[0]?.area !== 2 ||
+  hollow.partition.survivors(original(12, 20.5)).kind !== "missing"
+)
+  throw Error("A zero-width interval cannot carry ink");
