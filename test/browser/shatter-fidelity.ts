@@ -44,7 +44,8 @@ async function compare() {
     const extent = Math.max(source.extent, next.extent);
     original.resize(extent);
     const scale = Math.min(width / (extent + 100), height / 330);
-    panel.resize(extent, {
+    panel.resize({
+      background: "#10101a",
       width,
       height,
       scale,
@@ -79,7 +80,14 @@ async function compare() {
         seed,
         1,
         width,
-        "transparent",
+        {
+          background: "transparent",
+          font:
+            "18px " +
+            getComputedStyle(document.documentElement).getPropertyValue(
+              "--mono",
+            ),
+        },
       ).surface!;
     }
     const before = fitted(source),

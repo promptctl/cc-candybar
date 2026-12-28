@@ -66,13 +66,17 @@ export function fittedArt(
       seed,
       scale,
       width,
-      style.backgroundColor,
+      {
+        background: style.backgroundColor,
+        font: `${parseFloat(style.fontSize) / scale}px ${style.fontFamily}`,
+      },
       anchor,
       previous,
     );
   const { surface, origin } = project();
   const bottom = active.lastIndexOf(true) + 1;
   const viewport = {
+    background: style.backgroundColor,
     width,
     height,
     scale,
@@ -94,7 +98,7 @@ export function panelSurface(
   seed: number,
   scale: number,
   width: number,
-  background: string,
+  paint: { background: string; font: string },
   anchor?: Origin,
   previous?: { seed: number; segments: Layout },
 ) {
@@ -135,13 +139,10 @@ export function panelSurface(
   );
   const origin = { x: center, bottom };
   if (!segments.length) return { surface: undefined, origin };
-  const extent =
-    2 * Math.max(...segments.map(({ box }) => Math.max(-box.x, box.x + box.w)));
   const surface = {
     seed,
     segments,
-    extent,
-    atlas: () => atlas(doc, segments, labels, seed, background),
+    atlas: () => atlas(doc, segments, labels, seed, paint, grid),
   };
   return { surface, origin };
 }
@@ -191,7 +192,8 @@ function atlas(
   segments: Material["segments"],
   labels: Material["labels"],
   seed: number,
-  background: string,
+  { background, font }: { background: string; font: string },
+  grid: Grid,
 ) {
   const width = Math.max(...segments.map((s) => s.box.w)),
     height = segments.length * rowHeight;
@@ -200,7 +202,6 @@ function atlas(
   canvas.height = 2 * height;
   const ctx = canvas.getContext("2d")!;
   ctx.scale(2, 2);
-  ctx.font = font(doc);
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   const rows = labels.map(({ glyphs }, i) => {
@@ -219,7 +220,11 @@ function atlas(
       bg: g.paper ?? background,
       ink: g.ink,
       text: g.text,
-      order: g.ink ? ++count : 0,
+      font:
+        (g.run.attrs?.includes("italic") ? "italic " : "") +
+        (g.run.attrs?.includes("bold") ? "bold " : "") +
+        font,
+      order: g.ink && g.part?.kind === "body" ? ++count : 0,
       keys: Array.from({ length: g.to - g.from }, (_, n) =>
         seedByCodePoint(seed, g.row + ":" + (g.from + n)),
       ),
@@ -250,7 +255,22 @@ function atlas(
                 .join("")
             : cell.text;
         ctx.fillStyle = cell.fg;
-        ctx.fillText(text, cell.x + cell.w / 2, y + rowHeight / 2 + 1, cell.w);
+        // The material boundary and all painted dividers share one outline.
+        if (text === "\ue0b0" || text === "\ue0b2") {
+          grid.forEach((fraction, line) => {
+            const w = Math.round(fraction * cell.w * 2) * 0.5;
+            const x = text === "\ue0b0" ? cell.x : cell.x + cell.w - w;
+            ctx.fillRect(x, y + line, w, 1);
+          });
+        } else {
+          ctx.font = cell.font;
+          ctx.fillText(
+            text,
+            cell.x + cell.w / 2,
+            y + rowHeight / 2 + 1,
+            cell.w,
+          );
+        }
       }
       ctx.restore();
       return true;

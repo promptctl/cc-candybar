@@ -9,6 +9,7 @@ import {
 import type { Surface } from "./shatter-art.js";
 
 export interface Viewport {
+  background: string;
   width: number;
   height: number;
   scale: number;
@@ -135,19 +136,17 @@ const backgroundFragment = `
   uniform sampler2D lightMap;
   uniform vec4 view;
   uniform float floorY;
-  uniform float extent;
+  uniform vec3 background;
   void main(){
     vec2 p=view.xy+vec2(screen.x,1.-screen.y)*view.zw;
     float depth=p.y-floorY;
-    vec2 centre=(p-vec2(0.,30.))/extent;
-    vec3 sky=vec3(.003,.0034,.0065)+exp(-5.*dot(centre,centre))*vec3(.004,.004,.009);
     vec3 radiance=texture2D(lightMap,screen).rgb;
     radiance+=exp(-abs(depth)*1.7)*vec3(.046,.044,.061);
     if(depth>0.){
       vec2 reflection=vec2(screen.x,screen.y+2.*depth/view.w);
       radiance+=exp(-depth/13.)*(vec3(.002,.002,.003)+.27*texture2D(lightMap,reflection).rgb);
     }
-    gl_FragColor=vec4(sky+radiance,1.);
+    gl_FragColor=vec4(background+radiance,1.);
     #include <colorspace_fragment>
   }
 `;
@@ -172,7 +171,7 @@ export function stage(canvas: HTMLCanvasElement) {
     view: { value: new T.Vector4() },
     resolution: { value: new T.Vector2() },
     lightMap: { value: target.texture },
-    extent: { value: 1 },
+    background: { value: new T.Color() },
     floorY: { value: ground },
   };
   const sky = mesh(
@@ -329,9 +328,9 @@ export function stage(canvas: HTMLCanvasElement) {
       target.dispose();
       gpu.dispose();
     },
-    resize(extent: number, { width, height, scale, top, left }: Viewport) {
+    resize({ width, height, scale, top, left, background }: Viewport) {
       globals.view.value.set(left, top, width / scale, height / scale);
-      globals.extent.value = extent;
+      globals.background.value.setStyle(background);
       const ratio = Math.min(
         2,
         canvas.ownerDocument.defaultView!.devicePixelRatio,

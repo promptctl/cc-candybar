@@ -135,8 +135,7 @@ export function fitMaterial(
           g.box.x + g.box.w > box.x &&
           g.box.x < box.x + box.w,
       );
-      const body = row.filter((g) => g.part?.kind === "body");
-      if (!body.length) continue;
+      if (!row.some((g) => g.part?.kind === "body")) continue;
       const left = edge(row, group, "right", profile, box.x),
         right = edge(row, group, "left", profile, box.x + box.w);
       const spans = profile.map((_, i) => ({ left: left(i), right: right(i) }));
@@ -147,7 +146,7 @@ export function fitMaterial(
           : segment(group, box, spans, seed);
       if (!piece.pieces.length) continue;
       segments.push(piece);
-      labels.push({ key, glyphs: body, boxes: [box] });
+      labels.push({ key, glyphs: row, boxes: [box] });
     }
   }
   const unchanged =

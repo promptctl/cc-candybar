@@ -105,10 +105,7 @@ export function shatterDisplay(bar: HTMLElement) {
               effect.seed,
             );
           }
-          display.resize(
-            Math.max(before.extent, next.surface.extent),
-            next.viewport,
-          );
+          display.resize(next.viewport);
         }
         art = next;
         if (!cancel) {
