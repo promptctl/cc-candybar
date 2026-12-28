@@ -19,8 +19,12 @@ const plate = Symbol("plate");
 const target: LoadReceiver<typeof plate, "N"> = { id: plate, accepts: "N" };
 type Force = AppliedLoad<typeof target>;
 type Body = Receiver<Load, readonly Force[]>;
+let deliveries = 0;
 const body: Body = {
-  receive: (loads) => loads.map((load) => ({ ...load, target })),
+  receive(loads) {
+    deliveries++;
+    return loads.map((load) => ({ ...load, target }));
+  },
 };
 const apply: Operation<{ body: Body; load: Load }, readonly Force[]> = ({
   body,
@@ -65,22 +69,35 @@ const calculated = result(
     }),
   ),
 );
-const before = world.revision;
-for (const query of [submitted, calculated, calculated]) {
-  const [force] = result(world.evaluate(query));
+function check(query: typeof submitted, expected: number) {
+  const before = world.revision;
+  const calls = deliveries;
+  const forces = result(world.evaluate(query));
+  const [force] = forces;
   if (
+    deliveries !== calls + 1 ||
+    forces.length !== 1 ||
     !force ||
     force.target.id !== plate ||
     force.at.frame !== "world" ||
     force.at.x !== 3 ||
     force.at.y !== 7 ||
-    force.x.value !== 2 ||
+    force.x.value !== expected ||
     force.x.unit !== "N" ||
     force.y.value !== 0 ||
     world.revision !== before
   )
     throw Error("changed contribution");
 }
+check(submitted, 2);
+check(calculated, 2);
+check(calculated, 2);
+result(world.set(beam, { unit: "W/m²", value: 0 }));
+check(submitted, 2);
+check(calculated, 0);
+result(world.set(input, { ...authored, x: { unit: "N", value: 9 } }));
+check(submitted, 9);
+check(calculated, 0);
 if (world.withdraw(receiving).accepted) throw Error("lost receiver");
 const missing = world.bind(
   apply,
