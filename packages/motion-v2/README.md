@@ -151,13 +151,12 @@ but use opposite ends of the artwork. The consumer supplies a face lookup
 explicitly when a per-face value should apply to each corner.
 
 ```ts
-import type { Attribute, Element, Point, Quantity } from "@promptctl/candymotion";
+import type { Attribute, Point, Quantity } from "@promptctl/candymotion";
 
 const sheet = Symbol("sheet"), copy = Symbol("copy");
-type OnSheet = typeof sheet;
 type UV = Point<"artwork">;
-const origin: Element<OnSheet, "point"> = { representation: sheet, domain: "point", id: Symbol() };
-const left: Element<OnSheet, "face"> = { representation: sheet, domain: "face", id: Symbol() };
+const origin = { representation: sheet, domain: "point", id: Symbol() } as const;
+const left = { representation: sheet, domain: "face", id: Symbol() } as const;
 const right: typeof left = { ...left, id: Symbol() };
 const a = { representation: sheet, domain: "corner", id: Symbol(), point: origin, face: left } as const;
 const b = { ...a, id: Symbol(), face: right };
@@ -181,18 +180,18 @@ if (converted.read(a).x !== 1 || converted.read(b).x !== 0) throw Error("face lo
 const third = { ...a, id: Symbol() };
 if (converted.read(third) !== last) throw Error("reused face");
 
+const piece = { representation: sheet, domain: "piece", id: Symbol() } as const;
 const mass: Attribute<typeof piece, Quantity<"kg">> = {
   representation: sheet, domain: "piece", read: () => ({ unit: "kg", value: 2 }),
 };
-const piece: Element<OnSheet, "piece"> = { representation: sheet, domain: "piece", id: Symbol() };
 if (mass.read(piece).value !== 2) throw Error("mass");
 const height: Attribute<typeof origin, number> = {
   representation: sheet, domain: "point", read: () => 3,
 };
+const instance = { representation: sheet, domain: "instance", id: Symbol() } as const;
 const visible: Attribute<typeof instance, boolean> = {
   representation: sheet, domain: "instance", read: () => true,
 };
-const instance: Element<OnSheet, "instance"> = { representation: sheet, domain: "instance", id: Symbol() };
 if (height.read(origin) !== 3 || !visible.read(instance)) throw Error("domain");
 
 // @ts-expect-error A face cannot supply independent values at its corners.
@@ -203,4 +202,27 @@ ink.read(origin);
 ink.read({ ...a, representation: copy });
 // @ts-expect-error Per-instance data cannot supply a piece property.
 mass.read(instance);
+```
+
+The same binding can address a batch. This provider borrows an existing
+array for a selection of points. One read returns the original storage.
+
+```ts
+import type { Attribute, Selection } from "@promptctl/candymotion";
+
+const cloud = Symbol("cloud");
+const heights = new Float32Array([2, 5, 8]);
+const points = { representation: cloud, domain: "point", heights } as const satisfies Selection & { heights: Float32Array };
+const elevation: Attribute<typeof points, Float32Array> = {
+  representation: cloud, domain: "point", read: selection => selection.heights,
+};
+if (elevation.read(points) !== heights) throw Error("copied heights");
+// @ts-expect-error The same storage attached to another cloud is a different selection.
+elevation.read({ ...points, representation: Symbol("other") });
+const tileId = Symbol("tiles");
+const tiles = { representation: tileId, domain: "face", heights } as const;
+type Either = Attribute<typeof points | typeof tiles, Float32Array>;
+const allowed: Either = elevation;
+// @ts-expect-error One selection cannot borrow the other selection's domain.
+const crossed: Either = { representation: cloud, domain: "face", read: () => heights };
 ```

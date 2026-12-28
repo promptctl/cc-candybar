@@ -49,7 +49,7 @@ export type AppliedLoad<T extends LoadReceiver> = T extends LoadReceiver
   : never;
 
 // [LAW:types-are-the-program] The same position can occur on both sides of a
-// seam. A geometry element is addressed in a representation and a domain.
+// seam. The selection states what its elements mean, independent of storage.
 export type ElementDomain =
   | "shape"
   | "piece"
@@ -58,15 +58,13 @@ export type ElementDomain =
   | "corner"
   | "instance";
 
-export interface Element<R extends symbol, D extends ElementDomain> {
-  readonly representation: R;
-  readonly domain: D;
-  readonly id: symbol;
+export interface Selection {
+  readonly representation: symbol;
+  readonly domain: ElementDomain;
 }
 
 // [LAW:composability] The author supplies access to the values. Reading them
 // does not require an installation or a particular packed storage layout.
-export type Attribute<E extends Element<symbol, ElementDomain>, Value> = Pick<
-  E,
-  "representation" | "domain"
-> & { readonly read: Operation<E, Value> };
+export type Attribute<S extends Selection, Value> = S extends Selection
+  ? Readonly<Pick<S, keyof Selection> & { read: Operation<S, Value> }>
+  : never;
