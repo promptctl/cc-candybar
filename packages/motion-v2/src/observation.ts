@@ -115,10 +115,11 @@ function subscriptions<T>() {
   };
 }
 
-export function observations() {
+export function observations(inputPending: () => boolean) {
   // [LAW:effects-at-boundaries] A response is a new edit. If its own
   // observers respond, they join the tail of this dispatch in turn.
-  let pendingResponses: Array<() => void> | undefined;
+  const responses: Array<(stop?: Rejection) => void> = [];
+  let draining = false;
   let listening = false;
   const errors: unknown[] = [];
   function notify(callback: () => void) {
@@ -131,21 +132,20 @@ export function observations() {
       listening = false;
     }
   }
-  function dispatch<T>(send: () => T): T {
-    if (pendingResponses) return send();
-    const queue: Array<() => void> = [];
-    pendingResponses = queue;
+  // An earlier timed edit can refuse and resume on a later host call.
+  // Only a published repair or cancellation can unblock its successors.
+  function drain(stop?: Rejection) {
+    if (!responses.length || draining || (!stop && inputPending())) return;
+    draining = true;
     try {
-      const result = send();
-      for (const apply of queue) apply();
-      return result;
+      for (const finish of responses) finish(stop);
     } finally {
-      pendingResponses = undefined;
+      responses.length = 0;
+      draining = false;
     }
   }
   function respond<T>(apply: () => Outcome<T>): Promise<Outcome<T>> {
-    const queue = pendingResponses;
-    if (!listening || !queue)
+    if (!listening)
       return Promise.resolve({
         accepted: false,
         target: "world",
@@ -153,9 +153,9 @@ export function observations() {
         cause: "no active observation",
       });
     return new Promise((resolve, reject) => {
-      queue.push(() => {
+      responses.push((stop) => {
         try {
-          resolve(apply());
+          resolve(stop ?? apply());
         } catch (error) {
           reject(error);
         }
@@ -244,7 +244,8 @@ export function observations() {
       }
       listener(at);
     });
-    dispatch(() => notify(() => listener(initial)));
+    notify(() => listener(initial));
+    drain();
     return stop;
   }
 
@@ -254,7 +255,7 @@ export function observations() {
     facts: ReturnType<typeof emissions> | undefined,
     causes: ReadonlyMap<Admission, string>,
   ) {
-    if (!watches.active && !cursors.active) return;
+    if (!watches.active && !cursors.active) return drain();
     const retiring = new Map<Admission, Retirement>();
     for (const [subject, cause] of causes)
       retiring.set(
@@ -268,12 +269,9 @@ export function observations() {
     }
     if (watches.active) {
       const listeners = watches.select(values, causes.keys());
-      if (listeners.size)
-        dispatch(() => {
-          for (const listener of listeners)
-            notify(() => listener(at, retiring));
-        });
+      for (const listener of listeners) notify(() => listener(at, retiring));
     }
+    drain();
   }
-  return { cursor, watch, publish, respond, reported, dispatch };
+  return { cursor, watch, publish, respond, reported, drain };
 }

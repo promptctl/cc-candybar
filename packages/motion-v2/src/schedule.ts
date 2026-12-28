@@ -63,8 +63,27 @@ export function future(
 // need not visit any of the sleeping population's deadlines.
 export class Calendar<T extends { readonly ref: Admission }> {
   private readonly owners: Set<Admission>;
+  private readonly byTarget = new Map<Admission, Admission[]>();
   constructor(readonly requests: ReadonlyArray<Appointment<T>> = []) {
-    this.owners = new Set(requests.map((request) => request.owner));
+    this.owners = new Set();
+    for (const request of requests) {
+      this.owners.add(request.owner);
+      if (request.kind === "deadline") continue;
+      const pending = this.byTarget.get(request.target);
+      if (pending) pending.push(request.owner);
+      else this.byTarget.set(request.target, [request.owner]);
+    }
+  }
+  // [LAW:single-enforcer] An edit can never act on a retired identity.
+  // Follow cancellations of those edits to their own pending callers.
+  cancelRetired(retired: Map<Admission, string>) {
+    for (const target of retired.keys())
+      for (const owner of this.byTarget.get(target) ?? [])
+        if (!retired.has(owner)) retired.set(owner, "target retired");
+  }
+  hasInputAt(at: Tick) {
+    const next = this.first;
+    return next?.tick.value === at.value && next.kind !== "deadline";
   }
   get first() {
     return this.requests[0];

@@ -458,3 +458,68 @@ value(rescheduled.compute(10));
 equal(firedAt.join(), "3,9");
 equal(rescheduled.wake, undefined);
 equal(rescheduled.read(command.raise).accepted, false);
+
+const retired = createWorld(Symbol());
+const owner = value(
+  retired.edit((d) => {
+    const source = d.install(cell(1));
+    const removal = d.withdrawAt(Symbol(), tick(4), source, "stop");
+    const extra = d.setAt(Symbol(), tick(6), source, 2, "old input");
+    const deferred = d.withdrawAt(Symbol(), tick(8), removal, "cancel stop");
+    return { source, removal, extra, deferred };
+  }),
+);
+const replacement = value(retired.replace(owner.source, cell(7)));
+for (const ref of [owner.removal, owner.extra, owner.deferred])
+  equal(retired.read(ref).accepted, false);
+equal(retired.wake, undefined);
+value(retired.compute(10));
+equal(value(retired.read(replacement)), 7);
+
+for (const dispose of [false, true]) {
+  const repair = createWorld(Symbol());
+  const { signal, bound, arrival } = value(
+    repair.edit((d) => {
+      const signal = d.install(cell(0)),
+        arrival = d.install(cell(0)),
+        held = d.install(cell(5));
+      const bound = d.bind(Symbol(), ({ n }: { n: number }) => n, { n: held });
+      d.derive(Symbol(), arrival, () => 1, {});
+      d.withdrawAt(Symbol(), tick(1), held, "stop");
+      d.setAt(Symbol(), tick(1), signal, 2, "queued");
+      return { signal, bound, arrival };
+    }),
+  );
+  const values: number[] = [];
+  const pending: Array<Promise<Outcome<unknown>>> = [];
+  const stop = value(
+    repair.observer.watch([arrival], (s) => {
+      if (s.kind === "value" && s.value[0] === 1)
+        pending.push(
+          repair.respond((d) => {
+            d.set(signal, 3);
+            return {};
+          }),
+        );
+    }),
+  );
+  value(
+    repair.observer.watch([signal], (s) => {
+      if (s.kind === "value") values.push(s.value[0]);
+    }),
+  );
+  const refused = repair.compute(2);
+  if (refused.accepted || refused.cause !== "missing endpoint")
+    throw Error("lost veto");
+  equal(values.join(), "0");
+  stop();
+  if (dispose) value(repair.dispose());
+  else {
+    value(repair.withdraw(bound));
+    equal(values.join(), "0");
+    value(repair.compute(0));
+    equal(values.join(), "0,2,3");
+  }
+  equal(pending.length, 1);
+  equal((await pending[0])?.accepted, !dispose);
+}

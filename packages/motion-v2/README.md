@@ -582,3 +582,8 @@ Use `d.setAt(id, tick, target, value, cause)` or
 returned admission to cancel a request. At a tick the world publishes
 the arriving interval, processes queued edits in order, then services
 surviving deadlines. A refusal leaves the request due for retry.
+
+A pending edit follows one lifetime. If its target retires, the request
+ends with cause `target retired`. If a live connection prevents a scheduled
+withdrawal, remove the connection or cancel the request. Retry the current
+tick with `compute(0)`. Earlier queued edits still precede listener responses.

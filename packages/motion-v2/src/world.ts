@@ -674,6 +674,7 @@ function proposal<W extends symbol>(
       if (member === previous) changes.delete(ref);
       else if (member.cell !== previous?.cell) values.add(ref);
     }
+    execution.agenda.cancelRetired(retired);
     const next = arrangement(current, inputs, retired);
     const affected = new Set([
       ...values,
@@ -741,7 +742,7 @@ export function createWorld<W extends symbol>(
   let requirements: Requirements = new Map();
   let execution = empty();
   let revision = 0;
-  const delivery = observations();
+  const delivery = observations(() => execution.agenda.hasInputAt(clock.tick));
   let state: "available" | "disposed" | "edit in progress" | Fault =
     "available";
 
@@ -859,19 +860,6 @@ export function createWorld<W extends symbol>(
         ? new AggregateError(released, "provider release failed")
         : undefined;
     }
-    function inputs() {
-      for (;;) {
-        const input = execution.agenda.first;
-        if (
-          !input ||
-          input.tick.value !== clock.tick.value ||
-          input.kind === "deadline"
-        )
-          return undefined;
-        const refused = record(transact((p) => p.execute(input)));
-        if (refused) return refused;
-      }
-    }
     // [LAW:no-ambient-temporal-coupling] Finish each arriving interval and
     // its earlier submissions before responses, then consult live work again.
     while (
@@ -885,18 +873,14 @@ export function createWorld<W extends symbol>(
       }
       if (work.kind !== "interval" && work.tick.value > clock.tick.value)
         clock = span.at(work.tick.value);
-      const failure =
-        work.kind === "deadline"
-          ? record(transact((p) => p.compute(clock, work.item)))
-          : delivery.dispatch(() => {
-              if (work.kind === "interval") {
-                const refused = record(
-                  transact((p) => p.compute(span.at(work.tick.value))),
-                );
-                if (refused) return refused;
-              }
-              return inputs();
-            });
+      const failure = record(
+        transact((p) => {
+          if (work.kind === "interval")
+            return p.compute(span.at(work.tick.value));
+          if (work.kind === "deadline") return p.compute(clock, work.item);
+          return p.execute(work);
+        }),
+      );
       if (failure) return { ...failure, accounting, releaseError: failures() };
     }
     return accepted(clock, failures(), accounting);
@@ -1049,6 +1033,7 @@ export function createWorld<W extends symbol>(
       if (typeof state === "string" && state !== "available")
         return reject("world", "available world", state);
       state = "disposed";
+      delivery.drain(reject("world", "available world", state));
       const old = [...members.values()];
       const retired = new Map(
         [...members.keys()].map((ref) => [ref, "disposed"]),
