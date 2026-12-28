@@ -1,10 +1,10 @@
-import type { Admission, Rejection, Target } from "./binding.js";
+import type { Admission, Rejection, Target, Timed } from "./binding.js";
 import type { Operation } from "./description.js";
 
 export interface Dependency {
   readonly key: PropertyKey;
   readonly target: Admission;
-  readonly timing: "accepted" | "current";
+  readonly timing: Timed<symbol, unknown>["timing"];
 }
 
 export interface Calculation {
@@ -138,7 +138,7 @@ export function replan(
 export function calculate(
   execution: Execution,
   read: (input: Dependency) => unknown,
-  write: (ref: Admission, value: unknown) => void,
+  write: (ref: Admission, value: unknown) => boolean,
 ): Execution {
   const { graph } = execution;
   const due = new Set(execution.due),
@@ -155,7 +155,7 @@ export function calculate(
       input.key,
       read(input),
     ]);
-    write(item.destination, item.evaluate(values));
+    if (!write(item.destination, item.evaluate(values))) continue;
     for (const reader of graph.previous.get(item.destination) ?? [])
       next.add(reader);
   }

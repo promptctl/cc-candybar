@@ -33,22 +33,30 @@ import {
   type Requirements,
 } from "./requirements.js";
 
-interface Cell<T> {
-  readonly read: () => T;
-  readonly capture: Operation<T, T>;
+interface Cell {
+  readonly read: () => unknown;
+  readonly update: (input: unknown) => Cell;
 }
 
 interface Member {
-  readonly cell: Pick<Cell<unknown>, "read">;
+  readonly cell: Cell;
   readonly capacity?: 1;
   readonly releases: Array<() => void>;
 }
 
 // [LAW:single-enforcer] The admission carries the type of the captured
 // value. The provider supplies the same independent read to every consumer.
-function cell<T>(input: T, capture: Operation<T, T>): Cell<T> {
-  const value = capture(input);
-  return { read: () => capture(value), capture };
+function cell<T>(input: T, capture: Operation<T, T>): Cell {
+  function stored(value: T): Cell {
+    return {
+      read: () => capture(value),
+      update(next) {
+        const replacement = capture(next as T);
+        return Object.is(value, replacement) ? this : stored(replacement);
+      },
+    };
+  }
+  return stored(capture(input));
 }
 
 function reject(
@@ -139,11 +147,7 @@ function proposal<W extends symbol>(
     return undefined;
   }
 
-  function add<R extends Admission<W>, T>(
-    ref: R,
-    cell: Cell<T>,
-    options: Uses,
-  ) {
+  function add<R extends Admission<W>>(ref: R, cell: Cell, options: Uses) {
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
     locals.set(key, ref);
@@ -174,8 +178,20 @@ function proposal<W extends symbol>(
     if (touch(target)) retired.add(target);
   }
 
-  // [LAW:single-enforcer] Relationships and queries both require these
-  // exact admissions for their lifetime, regardless of which value is read.
+  // [LAW:single-enforcer] Every live binding depends on the lifetime
+  // of each input and destination, independent of how it reads them.
+  function endpoint(
+    connection: Admission<W>,
+    role: PropertyKey,
+    input: Target<W>,
+    rule?: Pick<Requirement, "claim" | "accepts">,
+  ) {
+    const target = resolve(input);
+    if (target)
+      inputs.push({ connection, target, role: String(role), ...rule });
+    return target;
+  }
+
   function endpoints<R extends Record<PropertyKey, Target<W>>>(
     connection: Admission<W>,
     roles: R,
@@ -186,22 +202,18 @@ function proposal<W extends symbol>(
   ) {
     const bound: Array<[PropertyKey, Admission]> = [];
     for (const [key, input] of fields(roles)) {
-      const target = resolve(input);
-      if (!target) continue;
-      inputs.push({
-        connection,
-        target,
-        role: String(key),
-        ...rule?.(key, input),
-      });
-      bound.push([key, target]);
+      const target = endpoint(connection, key, input, rule?.(key, input));
+      if (target) bound.push([key, target]);
     }
     return Object.freeze(assemble(shape(roles), bound)) as Bindings<R>;
   }
 
   function write(target: Admission, member: Member, value: unknown) {
-    const { capture } = member.cell as Cell<unknown>;
-    changes.set(target, { ...member, cell: cell(value, capture) });
+    const cell = member.cell.update(value);
+    const changed = cell !== member.cell;
+    // An unchanged assignment still conflicts with a second assignment.
+    changes.set(target, changed ? { ...member, cell } : member);
+    return changed;
   }
 
   function compute() {
@@ -217,7 +229,7 @@ function proposal<W extends symbol>(
       (ref, value) => {
         const member = members.get(ref);
         if (!member) throw Error("unresolved calculation output");
-        write(ref, member, value);
+        return write(ref, member, value);
       },
     );
     return {};
@@ -250,21 +262,15 @@ function proposal<W extends symbol>(
         cell(id, (v) => v),
         {},
       );
-      const destination = resolve(output);
+      const destination = endpoint(ref, "destination", output);
       if (!destination) return local;
-      inputs.push({
-        connection: ref,
-        target: destination,
-        role: "destination",
-      });
       const dependencies: Dependency[] = [];
       for (const [key, input] of fields<Record<PropertyKey, Timed<W, unknown>>>(
         sources,
       )) {
-        const target = resolve(input.target);
+        const target = endpoint(ref, key, input.target);
         if (!target) continue;
         dependencies.push({ key, target, timing: input.timing });
-        inputs.push({ connection: ref, target, role: String(key) });
       }
       const length = shape(sources);
       calculations.push({
@@ -334,6 +340,8 @@ function proposal<W extends symbol>(
       fields(request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
+    for (const [ref, member] of changes)
+      if (member === members.get(ref)) changes.delete(ref);
     const next = arrangement(current, inputs, retired);
     const affected = new Set([
       ...changes.keys(),

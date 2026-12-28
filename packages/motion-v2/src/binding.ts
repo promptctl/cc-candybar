@@ -148,10 +148,10 @@ export function current<T extends Target<symbol>>(target: T) {
   return { timing: "current", target } as const;
 }
 
-export type Timed<W extends symbol, T> = {
+export interface Timed<W extends symbol, T> {
   readonly timing: "current" | "accepted";
   readonly target: Target<W, T>;
-};
+}
 export type TimedInputs<W extends symbol, I> = I extends Callable
   ? never
   : {

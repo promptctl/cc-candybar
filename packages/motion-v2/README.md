@@ -376,7 +376,10 @@ A refusal still identifies the original cause.
 Use `accepted` for a value at the beginning of a round. Use `current` to
 request a result produced in that round. Initialize destinations first, then
 declare the producers and consumers in either order. A call to `compute`
-publishes the affected results together.
+publishes the affected results together. A changed output feeds its
+`accepted` readers on the next round. Repeating an identical stored value
+(`Object.is`) creates no further work for those readers. A capture that
+produces a new object counts as a change.
 
 ```ts
 import { accepted, createWorld, current, type Operation } from "@promptctl/candymotion";

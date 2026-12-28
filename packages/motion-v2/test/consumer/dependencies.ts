@@ -276,3 +276,29 @@ if (
   value(symmetry.read(pair.b)) !== 6
 )
   throw Error("edited the wrong input");
+
+// A feedback operation reaches a fixed point. Its final assignment cannot
+// make the same accepted input due again.
+const feedback = createWorld(Symbol());
+const history: number[] = [];
+const clamp: typeof increment = ({ x }) => {
+  history.push(x);
+  return Math.min(x + 1, 2);
+};
+const level = value(
+  feedback.edit((d) => {
+    const level = d.install(cell(1));
+    d.derive(Symbol(), level, clamp, { x: accepted(level) });
+    return { level };
+  }),
+).level;
+value(feedback.compute());
+value(feedback.compute());
+value(feedback.compute());
+value(feedback.set(level, 2));
+value(feedback.compute());
+if (history.join() !== "1,2") throw Error("unchanged result scheduled work");
+value(feedback.set(level, 0));
+value(feedback.compute());
+if (history.join() !== "1,2,0" || value(feedback.read(level)) !== 1)
+  throw Error("changed input failed to resume");
