@@ -1,12 +1,7 @@
-import {
-  createTimedWorld,
-  type Elapsed,
-  type Tick,
-} from "@promptctl/candymotion";
-import { drive, step } from "./drive.js";
+import { createTimedWorld, type Tick } from "@promptctl/candymotion";
+import { ms, drive, step } from "./drive.js";
 import { result } from "./result.js";
 
-const ms = (value: number): Elapsed => ({ unit: "host ms", value });
 const tick = (value: number): Tick => ({ unit: "simulation tick", value });
 const example = drive();
 const { world } = example;
@@ -85,6 +80,27 @@ if (fraction.elapse(ms(0.3333333333333333)).tick.value !== 0)
   throw Error("rounded actual arrival");
 if (fraction.delayUntil(tick(1))?.value !== 3.3333333333333335e-17)
   throw Error("forgot early fraction");
+const horizon = createTimedWorld(Symbol(), step).time;
+const last = Number.MAX_SAFE_INTEGER;
+try {
+  horizon.delayUntil(tick(last));
+  throw Error("unusable delay");
+} catch (error) {
+  if (!(error instanceof RangeError)) throw error;
+}
+result(horizon.advance(last - 1));
+const finalWait = horizon.delayUntil(tick(last));
+if (finalWait?.value !== 10 || horizon.elapse(finalWait).tick.value !== last)
+  throw Error("nearby exact deadline");
+const slow = createTimedWorld(Symbol(), step).time;
+result(slow.setRate(0.045));
+const wait = slow.delayUntil(tick(3));
+if (
+  !wait ||
+  wait.value !== 666.6666666666667 ||
+  slow.elapse(wait).tick.value !== 3
+)
+  throw Error("three slow ticks");
 function invalid() {
   // @ts-expect-error Host elapsed time is not a simulation instant.
   quiet.delayUntil(ms(5));

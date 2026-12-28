@@ -1,8 +1,7 @@
-import { createTimedWorld, type Elapsed } from "@promptctl/candymotion";
-import { drive } from "./drive.js";
+import { createTimedWorld } from "@promptctl/candymotion";
+import { ms, drive } from "./drive.js";
 import { result } from "./result.js";
 
-const ms = (value: number): Elapsed => ({ unit: "host ms", value });
 for (const [rate, elapsed] of [
   [1, 200],
   [0.5, 400],

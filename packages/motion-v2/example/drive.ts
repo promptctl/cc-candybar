@@ -2,10 +2,12 @@ import {
   accepted,
   current,
   createTimedWorld,
+  type Elapsed,
   type Location,
   type Step,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
+export const ms = (value: number): Elapsed => ({ unit: "host ms", value });
 export const step: Step = { unit: "simulation ms", value: 10 };
 export function drive() {
   const world = createTimedWorld(Symbol(), step);

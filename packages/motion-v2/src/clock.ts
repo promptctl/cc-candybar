@@ -50,15 +50,23 @@ export function clock(step: Step, run: Run) {
       throw RangeError("expected a representable tick count");
     return spend(() => (paused ? 0 : count));
   }
+  function intervals(host: number) {
+    const next = accumulate(
+      part,
+      scaled(duration(host), duration(rate)),
+      interval,
+    );
+    if (!Number.isSafeInteger(at + owed + next.steps))
+      throw RangeError("unrepresentable tick");
+    return next;
+  }
   function elapse(elapsed: Elapsed, limit = Number.MAX_SAFE_INTEGER): Advance {
     if (!Number.isSafeInteger(limit) || limit < 0)
       throw RangeError("invalid interval budget");
-    const delta = scaled(duration(elapsed.value), duration(rate));
+    const host = elapsed.value;
     return spend(() => {
       if (paused) return 0;
-      const next = accumulate(part, delta, interval);
-      if (!Number.isSafeInteger(at + owed + next.steps))
-        throw RangeError("unrepresentable tick");
+      const next = intervals(host);
       owed += next.steps;
       part = next.remainder;
       return Math.min(limit, owed);
@@ -93,13 +101,11 @@ export function clock(step: Step, run: Run) {
       if (!Number.isSafeInteger(due) || due < 0)
         throw RangeError("expected an exact tick");
       if (paused) return undefined;
-      return {
-        unit: "host ms",
-        value:
-          owed || due <= at
-            ? 0
-            : delay(due - at, interval, part, duration(rate)),
-      };
+      if (owed || due <= at) return { unit: "host ms", value: 0 };
+      const value = delay(due - at, interval, part, duration(rate));
+      if (intervals(value).steps !== due - at)
+        throw RangeError("host delay skips deadline");
+      return { unit: "host ms", value };
     },
     get backlog() {
       return owed;

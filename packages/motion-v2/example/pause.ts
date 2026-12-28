@@ -1,7 +1,6 @@
-import { createTimedWorld, type Elapsed } from "@promptctl/candymotion";
-import { drive, step } from "./drive.js";
+import { createTimedWorld } from "@promptctl/candymotion";
+import { ms, drive, step } from "./drive.js";
 import { result } from "./result.js";
-const ms = (value: number): Elapsed => ({ unit: "host ms", value });
 for (const delta of [1, 4]) {
   const session = drive();
   const { world } = session;
