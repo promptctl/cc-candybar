@@ -155,14 +155,18 @@ globalThis.Uint8Array = new Proxy(Uint8Array, {
 const instantiate = WebAssembly.instantiate;
 WebAssembly.instantiate = (...args) =>
   ++attempts === 1 ? Promise.reject(fail) : instantiate(...args);
-const {initializeRapier: ready} = await import("@promptctl/candymotion/rapier");
+const {loadRapier: ready} = await import("@promptctl/candymotion/rapier");
 assert.deepEqual([attempts, buffers], [0, 0]);
 const pair = () => [ready(), ready()];
 const rejected = await Promise.allSettled(pair());
 assert.deepEqual(rejected.map(x => x.reason), [fail, fail]);
 assert.deepEqual([attempts, buffers], [1, 1]);
-await Promise.all(pair());
-await ready();
+const [first, second] = await Promise.all(pair());
+assert.equal(first, second);
+assert.equal(await ready(), first);
+const a = new first.World({x:0, y:0}), b = new second.World({x:0, y:0});
+a.free();
+try { b.step(); } finally { b.free(); }
 assert.deepEqual([attempts, buffers], [2, 2]);
 `,
   });

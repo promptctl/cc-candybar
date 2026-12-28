@@ -1,11 +1,14 @@
-import { init } from "@promptctl/rapier2d-compat";
+import * as rapier from "@promptctl/rapier2d-compat";
 
-// The fork decodes its embedded bytes on each call, even after WASM is ready.
-// Share that work across callers. Each simulation owns its own world.
-let ready: Promise<void> | undefined;
-export function initializeRapier(): Promise<void> {
-  return (ready ??= init().catch((error: unknown) => {
-    ready = undefined;
-    throw error;
-  }));
+// The fork decodes its embedded bytes on each call. Its WASM belongs to
+// this exact module instance, even when another copy has the same version.
+let ready: Promise<typeof rapier> | undefined;
+export function loadRapier(): Promise<typeof rapier> {
+  return (ready ??= rapier.init().then(
+    () => rapier,
+    (error: unknown) => {
+      ready = undefined;
+      throw error;
+    },
+  ));
 }
