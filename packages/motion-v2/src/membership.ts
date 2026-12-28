@@ -1,4 +1,5 @@
-import type { CycleEdge } from "./order.js";
+import type { Busy, Outcome } from "./outcome.js";
+import { clock, type Step } from "./clock.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
@@ -21,67 +22,9 @@ import type { Projection } from "./operation.js";
 import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
-type Busy =
-  | "calculation in progress"
-  | "checking requirements"
-  | "publication in progress"
-  | "provider read in progress";
-
-export type Outcome<T> =
-  | {
-      readonly accepted: false;
-      readonly cause: "competing writers";
-      readonly revision: number;
-      readonly target: object;
-      readonly owners: readonly [object, object];
-    }
-  | {
-      readonly accepted: false;
-      readonly cause: "current dependency cycle";
-      readonly revision: number;
-      readonly target: object;
-      readonly cycle: readonly CycleEdge[];
-    }
-  | {
-      readonly accepted: false;
-      readonly cause: "provider refused";
-      readonly target: object;
-      readonly error: unknown;
-      readonly revision: number;
-    }
-  | { readonly accepted: true; readonly result: T; readonly revision: number }
-  | {
-      readonly accepted: false;
-      readonly target: object;
-      readonly cause:
-        | "disposed world"
-        | "inactive reference"
-        | "foreign local"
-        | "conflicting writes"
-        | "stale calculation"
-        | Busy;
-      readonly revision: number;
-    }
-  | {
-      readonly accepted: false;
-      readonly target: object;
-      readonly role: PropertyKey;
-      readonly cause:
-        | "missing producer"
-        | "slot occupied"
-        | "not a slot"
-        | "missing role"
-        | "missing endpoint"
-        | "inactive endpoint"
-        | "required endpoint"
-        | "incompatible endpoint"
-        | "duplicate role";
-      readonly revision: number;
-    };
-
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-export function createWorld<W extends symbol>(_scope: W) {
+function open<W extends symbol>(_scope: W) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
@@ -163,6 +106,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   function change<const R extends Selection<W>>(
     target: object,
     describe: ((edit: Edit<W>) => R) | undefined,
+    progress?: () => void,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -185,7 +129,11 @@ export function createWorld<W extends symbol>(_scope: W) {
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
         resources.accept();
-        return commit(plan.publish);
+        return commit(() => {
+          const result = plan.publish();
+          progress?.();
+          return result;
+        });
       } catch (error) {
         if (disposed || error === interrupted) return ended(target);
         if (!(error instanceof Refusal)) throw error;
@@ -230,7 +178,10 @@ export function createWorld<W extends symbol>(_scope: W) {
   }
 
   let calculating = false;
-  function calculate(): Outcome<undefined> {
+  function run(
+    limit: number,
+    progress: (count: number) => void,
+  ): Outcome<undefined> {
     if (calculating)
       return {
         accepted: false,
@@ -238,15 +189,22 @@ export function createWorld<W extends symbol>(_scope: W) {
         target: calculate,
         revision,
       };
-    if (!graph.pending) return access(calculate, () => accepted(undefined));
+    if (!limit || !graph.pending)
+      return access(calculate, () => {
+        progress(limit);
+        return accepted(undefined);
+      });
     calculating = true;
     try {
-      return change<undefined>(calculate, undefined);
+      return change<undefined>(calculate, undefined, () => progress(1));
     } finally {
       calculating = false;
     }
   }
-  return {
+  function calculate() {
+    return run(1, () => {});
+  }
+  const world = {
     calculate,
     get needsCalculation() {
       return graph.pending;
@@ -331,4 +289,14 @@ export function createWorld<W extends symbol>(_scope: W) {
       );
     },
   };
+
+  return { world, run };
+}
+
+export function createWorld<W extends symbol>(scope: W) {
+  return open(scope).world;
+}
+export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
+  const { world, run } = open(scope);
+  return Object.assign(world, { time: clock(step, run) });
 }

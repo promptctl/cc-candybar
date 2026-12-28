@@ -14,6 +14,8 @@ export type {
 export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
+export type { Outcome } from "./outcome.js";
+export type { Step, Tick, Advance } from "./clock.js";
 export type { Reading, Reference, Lifetime, Location } from "./access.js";
 export type { Requirement, Declarations, Endpoints } from "./requirements.js";
 export type { Segment, Span, Patch } from "./coverage.js";
