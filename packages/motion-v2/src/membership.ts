@@ -4,7 +4,6 @@ import {
   type Location,
   type Reading,
   type Reference,
-  type Retire,
   type Local,
 } from "./access.js";
 import {
@@ -13,7 +12,7 @@ import {
   type Endpoints,
 } from "./requirements.js";
 import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
-import { hold, type Description, type Capture } from "./values.js";
+import type { Description, Capture } from "./values.js";
 
 type Busy =
   | "checking requirements"
@@ -94,34 +93,6 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  function releasable<R>(
-    target: Lifetime<W>,
-    next: (member: Retire) => Outcome<R>,
-  ): Outcome<R> {
-    return resolve(target, members.get(target), (member) => {
-      const use = required.first(target);
-      if (use)
-        return {
-          accepted: false,
-          target,
-          role: use.role,
-          cause: "required endpoint",
-          revision,
-        };
-      return next(member);
-    });
-  }
-
-  function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
-    return releasable(target, (member) => {
-      return commit(() => {
-        members.delete(target);
-        member.retire();
-        return next();
-      });
-    });
-  }
-
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
   function commit<T>(publish: () => T) {
@@ -137,12 +108,12 @@ export function createWorld<W extends symbol>(_scope: W) {
     describe: (edit: Edit<W>) => R,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
-      const plan = proposal<W, R>(members, describe);
+      const plan = proposal<W, R>(members, required, describe);
       if (plan.cause) return { accepted: false, ...plan, revision };
       return exclusive("checking requirements", () => {
-        const conflict = plan.check(required);
+        const conflict = plan.check();
         if (conflict) return { accepted: false, ...conflict, revision };
-        return commit(() => plan.publish(required));
+        return commit(plan.publish);
       });
     });
   }
@@ -209,7 +180,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     withdraw(target: Lifetime<W>) {
-      return retire(target, () => undefined);
+      return change(target, (draft) => draft.withdraw(target));
     },
 
     replace<U>(
@@ -217,10 +188,9 @@ export function createWorld<W extends symbol>(_scope: W) {
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {
-      return releasable(target, () => {
-        const prepared = hold(replacement.initial, policy[0]);
-        return retire(target, () => members.reserve<U>().enroll(prepared));
-      });
+      return one(target, (draft) =>
+        draft.replace(target, replacement, ...policy),
+      );
     },
   };
 }

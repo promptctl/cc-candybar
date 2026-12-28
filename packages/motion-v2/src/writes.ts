@@ -27,12 +27,15 @@ export function writes<W extends symbol>(
   };
   return {
     commands,
-    check() {
+    check(retiring: ReadonlySet<object>) {
       if (duplicate)
         return { cause: "conflicting writes", target: duplicate } as const;
-      for (const target of assignments.keys())
+      for (const target of assignments.keys()) {
+        if (retiring.has(target))
+          return { cause: "conflicting writes", target } as const;
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
+      }
       return undefined;
     },
     prepare() {

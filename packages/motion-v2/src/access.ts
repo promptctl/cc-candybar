@@ -79,12 +79,22 @@ export function registry<W extends symbol>() {
       members.set(ref, member);
     },
     get: (ref: Lifetime<W>) => members.get(ref),
-    delete: (ref: Lifetime<W>) => members.delete(ref),
-    link(retire: () => undefined): Lifetime<W> {
-      const ref = new Access<W, Retire>();
+    retire(ref: Lifetime<W>) {
+      const member = members.get(ref);
+      if (member) {
+        members.delete(ref);
+        member.retire();
+      }
+    },
+    reserveLink() {
+      const ref: Lifetime<W> = new Access<W, Retire>();
       Object.freeze(ref);
-      members.set(ref, { kind: "link", retire });
-      return ref;
+      return {
+        ref,
+        enroll(retire: () => undefined) {
+          members.set(ref, { kind: "link", retire });
+        },
+      };
     },
   };
 }

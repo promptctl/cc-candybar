@@ -1,4 +1,4 @@
-import type { Local, Read, Reading } from "./access.js";
+import type { Lifetime, Local, Read, Reading } from "./access.js";
 import type { Operation } from "./description.js";
 
 export interface Requirement<K extends PropertyKey, T> {
@@ -30,6 +30,7 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
     : never;
 
 export interface Use<W extends symbol> {
+  readonly owner: Lifetime<W>;
   readonly role: PropertyKey;
   readonly reading: Reading<W, unknown>;
   readonly accepts?: Operation<unknown, boolean>;
@@ -50,6 +51,7 @@ type Selected<W extends symbol> =
     };
 
 export function select<W extends symbol, D extends Declarations>(
+  owner: Lifetime<W>,
   roles: D,
   provider: Endpoints<W, D, true>,
   resolve: (
@@ -89,6 +91,7 @@ export function select<W extends symbol, D extends Declarations>(
       return { cause: "inactive endpoint", target: input, role } as const;
     // Endpoints pairs each operation with a reading of its own input type.
     uses.push({
+      owner,
       role,
       reading,
       accepts: accepts as Operation<unknown, boolean> | undefined,
@@ -108,6 +111,12 @@ function incompatible<W extends symbol>(
 
 export function requirements<W extends symbol>() {
   const incoming = new Map<object, Set<Use<W>>>();
+  // [LAW:one-source-of-truth] Subtract the exact departing owners without
+  // changing what the currently accepted world retains.
+  function* surviving(target: object, retiring: ReadonlySet<Lifetime<W>>) {
+    const uses = incoming.get(target);
+    if (uses) for (const use of uses) if (!retiring.has(use.owner)) yield use;
+  }
   return {
     checkConnection(
       uses: ReadonlyArray<Use<W>>,
@@ -132,17 +141,27 @@ export function requirements<W extends symbol>() {
       }
       return undefined;
     },
-    checkChange(target: Reading<W, unknown>, source: Read<unknown>) {
-      const uses = incoming.get(target);
-      if (uses)
-        for (const use of uses) {
-          const conflict = incompatible(use, source);
-          if (conflict) return conflict;
-        }
+    checkChange(
+      target: Reading<W, unknown>,
+      source: Read<unknown>,
+      retiring: ReadonlySet<Lifetime<W>>,
+    ) {
+      for (const use of surviving(target, retiring)) {
+        const conflict = incompatible(use, source);
+        if (conflict) return conflict;
+      }
       return undefined;
     },
-    first(target: object): Use<W> | undefined {
-      return incoming.get(target)?.values().next().value;
+    releaseConflict(retiring: ReadonlySet<Lifetime<W>>) {
+      for (const target of retiring) {
+        for (const use of surviving(target, retiring))
+          return {
+            cause: "required endpoint",
+            target,
+            role: use.role,
+          } as const;
+      }
+      return undefined;
     },
     retain(uses: ReadonlyArray<Use<W>>) {
       for (const use of uses) {

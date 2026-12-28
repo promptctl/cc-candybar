@@ -419,3 +419,9 @@ if (world.withdraw(left).accepted) throw Error("lost the spring");
 
 See `example/assembly.ts` for a separate grip, a refused connection and a
 provider that moves a row during an edit.
+
+To replace a connected group, withdraw the old connection, replace the
+endpoints and connect the replacements in one edit. The order of withdrawal
+relative to the other declarations does not change which rules survive.
+In `example/replace.ts` a second connection still enforces a positive length
+after the first connection releases its upper limit.
