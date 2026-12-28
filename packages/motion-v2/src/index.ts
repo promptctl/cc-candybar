@@ -1,5 +1,8 @@
 export type {
   Contribution,
+  Boundary,
+  Combine,
+  Exchange,
   Field,
   Interval,
   Evolution,
