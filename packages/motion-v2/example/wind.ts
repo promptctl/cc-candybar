@@ -2,6 +2,7 @@ import {
   createWorld,
   type Operation,
   type Point,
+  type Reading,
 } from "@promptctl/candymotion";
 import {
   drag,
@@ -16,24 +17,30 @@ import { result } from "./result.js";
 const now: Tick = { unit: "simulation tick", value: 4 };
 const duration = { unit: "simulation s", value: 0.1 } as const;
 const speed = (value: number): Speed => ({ unit: "m/s", value });
-const motion = (x: number, metresPerSecond: number): Motion => ({
-  position: { frame: "world", x, y: 0 },
-  velocity: speed(metresPerSecond),
+const dust: Motion = {
+  position: { frame: "world", x: 0, y: 0 },
+  velocity: speed(0),
+};
+const particles = { x: [99, 1], speed: [22, 6] } as const;
+const ember = (data: typeof particles): Motion => ({
+  position: { frame: "world", x: data.x[1], y: 0 },
+  velocity: speed(data.speed[1]),
 });
-const dust = motion(0, 0),
-  ember = motion(1, 6);
 const analytic: Air = { sample: () => speed(4) };
 function grid(right: number): Air {
   const data = [speed(4), speed(right)] as const;
   return {
     sample(at, time) {
-      if (time.value !== 4 || at.y !== 0 || (at.x !== 0 && at.x !== 1))
+      if (at.y !== 0 || (at.x !== 0 && at.x !== 1))
         throw Error("outside sample");
+      if (time.value === 7) return speed(5);
+      if (time.value !== 4) throw Error("missing time sample");
       return data[at.x];
     },
   };
 }
-const world = createWorld(Symbol());
+const scope = Symbol();
+const world = createWorld(scope);
 const wind = result(
   world.install<Air>({ id: Symbol(), initial: analytic }, (v) => v),
 );
@@ -41,25 +48,41 @@ const time = result(world.install({ id: Symbol(), initial: now }, (v) => v));
 const interval = result(
   world.install({ id: Symbol(), initial: duration }, (v) => v),
 );
-function bind(initial: Motion) {
-  const motion = result(world.install({ id: Symbol(), initial }, (v) => v));
+function bind<T>(
+  motion: Reading<typeof scope, T>,
+  select: Operation<T, Motion>,
+) {
   return result(
     world.bind(
       drag,
       ["motion", "wind", "time", "duration"],
       { motion, wind, time, duration: interval },
-      (motion, wind, time, duration) => ({ motion, wind, time, duration }),
+      (value, wind, time, duration) => ({
+        motion: select(value),
+        wind,
+        time,
+        duration,
+      }),
     ),
   );
 }
-const left = bind(dust),
-  right = bind(ember);
-function check(source: Air, second: number) {
-  const direct = drag({ motion: ember, wind: source, time: now, duration });
+const grain = result(world.install({ id: Symbol(), initial: dust }, (v) => v));
+const cloud = result(
+  world.install({ id: Symbol(), initial: particles }, (v) => v),
+);
+const left = bind(grain, (v) => v),
+  right = bind(cloud, ember);
+function check(source: Air, second: number, instant = now, first = 0.4) {
+  const direct = drag({
+    motion: ember(particles),
+    wind: source,
+    time: instant,
+    duration,
+  });
   const l = result(world.evaluate(left)),
     r = result(world.evaluate(right));
   if (
-    l.value !== 0.4 ||
+    l.value !== first ||
     r.value !== second ||
     direct.value !== second ||
     l.unit !== "N s" ||
@@ -74,9 +97,15 @@ for (const [source, expected] of [
 ] as const) {
   result(world.set(wind, source));
   check(source, expected);
+  const later: Tick = { ...now, value: 7 };
+  result(world.set(time, later));
+  check(source, -0.1, later, 0.5);
+  result(world.set(time, now));
+  check(source, expected);
 }
 
-const read: Operation<Sample, Speed> = (sample) => sample(ember.position, now);
+const read: Operation<Sample, Speed> = (sample) =>
+  sample(ember(particles).position, now);
 const sample = result(
   world.install({ id: Symbol(), initial: grid(6).sample }, (fn) => fn),
 );

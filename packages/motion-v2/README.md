@@ -489,3 +489,7 @@ In `example/pressure.ts` one operation uses an area and the incident intensity
 from the same accepted revision. A plate supplies projected area directly.
 A flake population supplies it from the selected row's area and orientation.
 The result retains the point of application in the world frame.
+
+`example/wind.ts` binds the same drag operation to a dust particle and a row
+from an ember population. An analytic field and a table agree at the supplied
+instant. Changing one spatial sample affects only the particle at that point.
