@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e031de88c607ded248cfdf7dd7b777af2e1f4d46",
-      "timestamp": "2026-12-28T03:19:10.835Z",
+      "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
+      "timestamp": "2026-12-28T03:27:56.213Z",
       "commits": [
         {
-          "sha": "e031de88c607ded248cfdf7dd7b777af2e1f4d46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:16:26-07:00",
-          "message": "feat(motion): establish CandyMotion v2 as an independent package (#1324)\n\nDeliver the approved v2 contracts, independent package and bidirectional dependency checks for candybar-motion-foundation-lejn.as9."
+          "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T03:24:30Z",
+          "message": "chore(release): set `package.json` to 1.355.0\n\n## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)\n\n### Features\n\n* **motion:** establish CandyMotion v2 as an independent package ([#1324](https://github.com/promptctl/cc-candybar/issues/1324)) ([e031de8](https://github.com/promptctl/cc-candybar/commit/e031de88c607ded248cfdf7dd7b777af2e1f4d46))\n"
         }
       ]
     },
