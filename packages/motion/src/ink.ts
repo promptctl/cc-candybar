@@ -74,13 +74,22 @@ export interface GlyphSlot {
   readonly foreground: string;
 }
 
+// A sheet can outlive the control that drew it. Keep the pixels, not
+// the browser's backing surface or a live link to the next repaint.
+export function raster(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas;
+  const { data } = ctx.getImageData(0, 0, width, height);
+  return { width, height, data: new Uint8Array(data.buffer) };
+}
+export type Raster = ReturnType<typeof raster>;
+
 // A glyph can paint beyond its advance. Start from the bare background,
 // including joins and focus, so no stroke from an old glyph survives.
 export function copyCanvas(base: HTMLCanvasElement) {
   const image = base.ownerDocument.createElement("canvas");
   image.width = base.width;
   image.height = base.height;
-  const ctx = image.getContext("2d");
+  const ctx = image.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new MotionError("Cannot draw glyphs");
   ctx.drawImage(base, 0, 0);
   return ctx;
@@ -108,13 +117,13 @@ function substitute(
     ctx.fillText(text[i]!, x + width / 2, y + height / 2, width);
     ctx.restore();
   }
-  return ctx.canvas;
+  return raster(ctx);
 }
 
 // [LAW:decomposition] A retiring sheet can keep its ink and geometry
 // without retaining the application, its original control or its action.
 export interface Sheet extends Bounds {
-  readonly ink: HTMLCanvasElement;
+  readonly ink: Raster;
   readonly lettering?: Lettering;
 }
 
@@ -153,7 +162,7 @@ export function lettering(
     | {
         text: string[];
         on: WeakMap<Sheet, Sheet>;
-        raster(): HTMLCanvasElement;
+        raster(): Raster;
       }
     | undefined;
   return {
@@ -172,7 +181,7 @@ export function lettering(
         const original = text.every((glyph, i) => glyph === slots[i]!.glyph);
         // [LAW:effects-at-boundaries] Freezing the text in a solver step
         // or a fork needs no canvas work. Rasterize on first presentation.
-        let image: HTMLCanvasElement | undefined;
+        let image: Raster | undefined;
         last = {
           text,
           on: new WeakMap(),

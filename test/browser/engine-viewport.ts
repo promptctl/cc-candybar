@@ -226,11 +226,17 @@ async function measure(): Promise<string> {
   const canvases = (child as Window & typeof globalThis).HTMLCanvasElement
     .prototype;
   const getContext = canvases.getContext;
+  const surfaces = new WeakSet<HTMLCanvasElement>();
+  let allocated = 0;
   canvases.getContext = function (
     this: HTMLCanvasElement,
     type: string,
     options?: object,
   ) {
+    if (type === "2d" && !surfaces.has(this)) {
+      surfaces.add(this);
+      allocated++;
+    }
     return getContext.bind(this)(
       type,
       type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options,
@@ -405,6 +411,26 @@ async function measure(): Promise<string> {
     text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row")
       .textContent,
   };
+
+  // A moving meter changes color every tick. It should repaint the same
+  // surface even while the previous picture can still be on screen.
+  const beforeRecolor = allocated;
+  for (const [color, bg] of [
+    ["green", "#00c040"],
+    ["red", "#fe0010"],
+  ] as const) {
+    const before = requests.length;
+    rows = rows.map((row, index) =>
+      index === CHANGED_ROW
+        ? { ...row, runs: row.runs.map((run) => ({ ...run, bg })) }
+        : row,
+    );
+    changed(SESSION);
+    await until(`the row to turn ${color}`, () => requests.length > before);
+    if (!paintArea(surface())[color]) throw Error(`Missing ${color} fill`);
+  }
+  if (allocated !== beforeRecolor)
+    throw Error("A color-only repaint allocated a new canvas");
 
   // A bar shorter than the viewport is pushed to its bottom edge, off the origin.
   rows = rows.slice(0, 2);

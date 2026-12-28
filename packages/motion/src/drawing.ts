@@ -4,7 +4,7 @@ import {
   MeshBasicMaterial,
   Color,
   Matrix4,
-  CanvasTexture,
+  DataTexture,
   Float32BufferAttribute,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -29,13 +29,15 @@ import {
 import { pixelsPerMetre, type Triangle } from "./layout.js";
 import { inscription, Lighting } from "./lighting.js";
 import type { Vec, ParticleBatch } from "./contract.js";
-import type { Image } from "./ink.js";
+import type { Image, Raster } from "./ink.js";
 export type { Image } from "./ink.js";
 
-function textureFor(ink: HTMLCanvasElement) {
-  const texture = new CanvasTexture(ink);
-  texture.generateMipmaps = false;
-  texture.minFilter = LinearFilter;
+function textureFor(ink: Raster) {
+  const texture = new DataTexture();
+  texture.image = ink;
+  texture.flipY = true;
+  texture.magFilter = texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
   return texture;
 }
 
@@ -59,7 +61,7 @@ class Layer<K> {
   mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
   private capacity: number;
   private readonly material: ShaderMaterial;
-  private readonly ink: { value: CanvasTexture };
+  private readonly ink: { value: DataTexture };
   private emission: InstancedBufferAttribute;
   private origin: InstancedBufferAttribute;
   private along: InstancedBufferAttribute;
@@ -76,12 +78,12 @@ class Layer<K> {
   constructor(
     readonly id: unknown,
     readonly key: K,
-    canvas: HTMLCanvasElement,
+    ink: Raster,
     count: number,
     private readonly lighting: Lighting,
   ) {
     this.capacity = Math.max(1, count);
-    this.ink = { value: textureFor(canvas) };
+    this.ink = { value: textureFor(ink) };
     this.material = inscription(this.ink, lighting);
     const built = this.allocateMesh(this.capacity);
     this.emission = built.emission;
@@ -122,7 +124,7 @@ class Layer<K> {
   }
 
   // [LAW:locality-or-seam] Grow instance buffer capacity across progressive
-  // fracture splits without disposing or re-uploading the CanvasTexture.
+  // fracture splits without disposing or re-uploading the texture.
   ensureCapacity(required: number, scene: Scene) {
     if (required <= this.capacity) return;
     const nextCapacity = Math.max(required, this.capacity * 2);
@@ -142,7 +144,7 @@ class Layer<K> {
 
   // [LAW:locality-or-seam] Reuse the uploaded texture across live
   // label changes. Three requires fresh storage when its dimensions change.
-  private inscribe(source: HTMLCanvasElement) {
+  private inscribe(source: Raster) {
     const texture = this.ink.value;
     const old = texture.image;
     if (source === old) return;

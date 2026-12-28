@@ -24,7 +24,13 @@ import {
   type Triangle,
 } from "./layout.js";
 
-import { copyCanvas, lettering, type Ink, type GlyphSlot } from "./ink.js";
+import {
+  copyCanvas,
+  lettering,
+  raster,
+  type Ink,
+  type GlyphSlot,
+} from "./ink.js";
 import { rectangle } from "./geometry.js";
 
 export interface Geometry {
@@ -247,7 +253,7 @@ function sheet<K extends string>(
   // Keep diagonal edges and rotated strokes sharp without changing mass.
   ink.width = Math.ceil(2 * width);
   ink.height = Math.ceil(2 * height);
-  const ctx = ink.getContext("2d", { alpha: false });
+  const ctx = ink.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!ctx) throw new MotionError("Cannot draw control ink");
   ctx.scale(ink.width / width, ink.height / height);
   // A change of text style can split a run without moving any material.
@@ -339,7 +345,7 @@ function sheet<K extends string>(
     originPx: [originPx[0] + left * cw, originPx[1] + top * ch],
     sizePx: [width, height],
     extent: [columns, lines],
-    ink,
+    ink: raster(ctx),
     lettering: letters,
     triangles,
     source: key,

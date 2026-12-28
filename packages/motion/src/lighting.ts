@@ -11,7 +11,6 @@ import {
   UniformsLib,
   UniformsUtils,
   Vector2,
-  type CanvasTexture,
   type InstancedMesh,
   type Scene,
 } from "three";
@@ -294,7 +293,7 @@ export class Lighting {
 
 // [LAW:one-source-of-truth] The optical plane sets lamp and shadow
 // distances. Only the display projection uses the picking tie-breaker.
-export function inscription(ink: { value: CanvasTexture }, lighting: Lighting) {
+export function inscription(ink: { value: DataTexture }, lighting: Lighting) {
   return new ShaderMaterial({
     lights: true,
     shadowSide: FrontSide,

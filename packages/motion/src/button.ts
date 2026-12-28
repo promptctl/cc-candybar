@@ -2,6 +2,8 @@ import { cellLen, graphemes } from "@promptctl/rich-js";
 import {
   copyCanvas,
   lettering,
+  raster,
+  type Raster,
   type Ink,
   type GlyphSlot,
   type Lettering,
@@ -91,7 +93,8 @@ function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
 export interface ButtonInk {
   readonly signature: string;
   readonly lettering?: Lettering;
-  readonly ink: HTMLCanvasElement;
+  readonly ink: Raster;
+  readonly canvas: HTMLCanvasElement;
 }
 
 // [LAW:locality-or-seam] Layout can move the same button repeatedly.
@@ -112,11 +115,14 @@ export function inscribeButton(
   const { label, font, background, foreground, focus } = description;
   const doc = node.ownerDocument;
   const [w, h] = sizePx;
-  const ink = doc.createElement("canvas");
-  ink.width = Math.ceil(w * 2);
-  ink.height = Math.ceil(h * 2);
-  const ctx = ink.getContext("2d");
+  const ink = previous?.canvas ?? doc.createElement("canvas");
+  const width = Math.ceil(w * 2),
+    height = Math.ceil(h * 2);
+  if (ink.width !== width) ink.width = width;
+  if (ink.height !== height) ink.height = height;
+  const ctx = ink.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new MotionError("Cannot draw button text");
+  if (previous) ctx.reset();
   ctx.scale(ink.width / w, ink.height / h);
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, w, h);
@@ -228,7 +234,8 @@ export function inscribeButton(
 
   return {
     signature,
-    ink,
+    canvas: ink,
+    ink: raster(ctx),
     lettering: run && paper && lettering(run, slots, paper),
   };
 }
