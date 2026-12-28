@@ -691,6 +691,7 @@ export function additions<W extends symbol>(
           } as const;
         contributions.push(item);
       }
+      return undefined;
     },
     check(
       required: ReturnType<typeof requirements<W>>,
