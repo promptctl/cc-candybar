@@ -5,7 +5,7 @@ import {
   type Receiving,
 } from "@promptctl/candymotion";
 import { aim } from "./solar-aim.js";
-import { inWind, mechanics, type Load, type Wind } from "./solar-mechanics.js";
+import { inWind, guidedBody, type Load, type Wind } from "./solar-mechanics.js";
 import { front, plate, population, select } from "./solar-surfaces.js";
 import { sunlight } from "./sunshine.js";
 
@@ -28,8 +28,8 @@ const selected = select(flakes.append([3, -1, 0.5, -1]));
 const flake = flakes.surface.read(selected);
 const [left, right, v, u] = ok(
   w.edit((d) => {
-    const a = inWind(d, sheet.at, air, mechanics(0));
-    const b = inWind(d, flake.at, air, mechanics(6));
+    const a = inWind(d, sheet.at, air, guidedBody(0));
+    const b = inWind(d, flake.at, air, guidedBody(6));
     return [a.port, b.port, a.speed, b.speed] as const;
   }),
 );
@@ -118,6 +118,19 @@ check(
   "stale pressure bindings",
 );
 
+// The accepted sample stands on its own after the provider reuses the slot.
+flakes.retire(selected);
+const other = select(flakes.append([9, 8, -2, -1]));
+const invalid = w.set(surface, flakes.surface.read(other));
+check(
+  !invalid.accepted &&
+    invalid.cause === "incompatible endpoint" &&
+    invalid.role === "surface" &&
+    w.revision === previous + 1,
+  "lost live area requirement",
+);
+flakes.dispose();
+
 const peer = createTimedWorld(scope, step);
 const foreign = ok(peer.install({ id: Symbol(), initial: sheet }, (s) => s));
 const revision = w.revision;
@@ -149,7 +162,6 @@ check(
 );
 ok(peer.dispose());
 ok(w.dispose());
-flakes.dispose();
 check(
   held.tick.value === 1 &&
     first.at.x === 1 &&

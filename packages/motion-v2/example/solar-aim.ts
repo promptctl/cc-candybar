@@ -17,7 +17,7 @@ const usable: Requirement<"surface", Surface> = {
 };
 
 export function aim<W extends symbol>(
-  d: Assembly<W, true>,
+  d: Pick<Assembly<W, true>, "install" | "derive" | "connect" | "contribute">,
   selected: Surface,
   beam: Beam,
   time: Tick,
