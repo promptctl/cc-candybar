@@ -774,6 +774,12 @@ For a submission, `origin.revision` and `origin.index` identify the accepted
 record and its entry in `submissions`. Two independent producers can share
 the same source label. See `example/attribution.ts`.
 
+In `example/coverage.ts`, editing the selected face changes its width to
+4 while its published area is still 6. The next pure round publishes 8.
+The gate inspects that area in the next interval, then waits with the
+opening still uncovered. A current query reads the latest accepted values.
+Keep the earlier query result to refer back to its revision.
+
 ## Ask when to advance
 
 `world.time.wake` gives the next physical tick and the host delay to reach it.

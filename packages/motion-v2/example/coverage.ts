@@ -1,124 +1,175 @@
 import {
-  createWorld,
-  type Operation,
-  type Selection,
+  accepted,
+  current,
+  createTimedWorld,
   type Attribute,
-  type Quantity,
+  type Face,
+  type Trace,
 } from "@promptctl/candymotion";
+import { step } from "./drive.js";
 import { result } from "./result.js";
 
-const sheet = Symbol("foil");
-const faces: Selection<typeof sheet, "face"> = {
+const scope = Symbol("stage"),
+  sheet = Symbol("sheet"),
+  front = Symbol("front");
+type Panel = { width: number; paint: string };
+const face: Face<typeof sheet> = {
   representation: sheet,
   domain: "face",
+  id: front,
 };
-type Areas = Attribute<typeof faces, Float64Array>;
-type Mask = Attribute<typeof faces, Uint8Array>;
-// The selection identifies the layout. The calculation only needs aligned views.
-const sample = (areas: Areas, mask: Mask) => ({
-  weights: areas.read(faces),
-  visible: mask.read(faces),
-});
-type Surface = {
-  readonly weights: ArrayLike<number>;
-  readonly visible: ArrayLike<number>;
-};
-
-const covered: Operation<Surface, Quantity<"m²">> = ({ weights, visible }) => {
-  if (weights.length !== visible.length) throw Error("unaligned selections");
-  let value = 0;
-  for (let i = 0; i < weights.length; i++) {
-    const weight = weights[i],
-      flag = visible[i];
-    if (weight === undefined || flag === undefined)
-      throw Error("missing face attribute");
-    if (flag) value += weight;
-  }
-  return { unit: "m²", value };
-};
-
-for (const count of [1, 256, 512]) {
-  let areaReads = 0,
-    maskReads = 0;
-  const geometry = (data: Float64Array): Areas => ({
-    ...faces,
-    read() {
-      areaReads++;
-      return data;
+function width(panel: Panel) {
+  const lengths: Attribute<typeof face, number> = {
+    representation: sheet,
+    domain: "face",
+    read: (selection) => (selection.id === front ? panel.width : 17),
+  };
+  return lengths.read(face);
+}
+for (const copy of [false, true]) {
+  const world = createTimedWorld(scope, step);
+  const panel = result(
+    world.install(
+      {
+        id: sheet,
+        initial: Object.freeze({ width: 3, paint: "blue" }) as Panel,
+      },
+      (p) => (copy ? Object.freeze({ ...p }) : p),
+    ),
+  );
+  const area = result(world.install({ id: Symbol(), initial: 0 }));
+  const open = result(world.install({ id: Symbol(), initial: false }));
+  const label = result(world.install({ id: Symbol(), initial: "unused" }));
+  const available = {
+    width: accepted(panel, width),
+    label: accepted(label),
+    get other() {
+      throw Error("unselected domain");
     },
-  });
-  const coating = (data: Uint8Array): Mask => ({
-    ...faces,
-    read() {
-      maskReads++;
-      return data;
-    },
-  });
-  const weights = new Float64Array(count * 3),
-    flags = new Uint8Array(count * 3);
-  for (let i = 0; i < weights.length; i += 3) {
-    weights.set([2, 4, 8], i);
-    flags.set([1, 0, 1], i);
-  }
-  const areas = geometry(weights),
-    mask = coating(flags);
-  const world = createWorld(Symbol());
-  const [shape, paint, query] = result(
+  };
+  let measured = 0,
+    checked = 0;
+  const [producer, gate] = result(
     world.edit((d) => {
-      const a = d.install({ id: Symbol(), initial: areas }, (v) => v);
-      const m = d.install({ id: Symbol(), initial: mask }, (v) => v);
-      return [
-        a,
-        m,
-        d.bind(covered, ["areas", "mask"], { areas: a, mask: m }, sample),
-      ] as const;
+      const producer = d.derive(
+        area,
+        (n: number) => {
+          measured++;
+          return n * 2;
+        },
+        ["width"],
+        available,
+        (n) => n,
+      );
+      const gate = d.evolve(
+        [open],
+        {
+          initial: 0,
+          evolve(p, n: number) {
+            checked++;
+            return {
+              next: p + 1,
+              output: [n >= 10],
+              needs: [
+                { kind: "change", input: "area", cause: "uncovered opening" },
+              ],
+            };
+          },
+        },
+        ["area"],
+        { area: current(area) },
+        (n) => n,
+      );
+      return [producer, gate] as const;
     }),
   );
-  function check(perSheet: number) {
-    const answer = result(world.evaluate(query));
-    if (answer.unit !== "m²" || answer.value !== count * perSheet)
-      throw Error("coverage");
+  result(world.withdraw(label));
+  const query = result(
+    world.bind(
+      (v: readonly [number, number]) => v,
+      ["face", "coverage"],
+      { face: panel, coverage: area },
+      (p, v) => [width(p), v],
+    ),
+  );
+  const changes: Trace<typeof scope>[] = [];
+  result(
+    world.trace([accepted(panel, width), accepted(area)], (record) =>
+      changes.push(record),
+    ),
+  );
+  result(world.time.advance(1));
+  const first = world.evaluate(query);
+  const old = result(first);
+  function view() {
+    const snapshot = world.inspect(),
+      state = result(snapshot);
+    const reader = state.work.find((c) => c.owner === gate);
+    const writer = state.work.find((c) => c.owner === producer);
+    if (
+      reader?.inputs[0]?.endpoint !== area ||
+      reader.inputs[0].when !== "current" ||
+      reader.waits[0]?.role !== "area" ||
+      writer?.inputs.length !== 1 ||
+      writer.inputs[0]?.endpoint !== panel ||
+      writer.outputs[0]?.target !== area
+    )
+      throw Error("lost physical dependency");
+    return { writer: writer.trigger, reader: reader.trigger, wake: state.wake };
   }
-  check(10);
-  if (areaReads !== 1 || maskReads !== 1) throw Error("bulk access");
-  const views = sample(areas, mask);
+  if (old.join() !== "3,6" || view().wake || result(world.read(open)))
+    throw Error("initial coverage");
+  for (const paint of ["blue", "red"]) {
+    result(world.set(panel, Object.freeze({ width: 3, paint })));
+    const revision = world.revision;
+    result(world.time.advance(30));
+    if (
+      view().wake ||
+      world.revision !== revision ||
+      changes.at(-1)?.changed.length ||
+      checked !== 1 ||
+      measured !== 1
+    )
+      throw Error("presentation woke physical gate");
+  }
+  const edit = world.set(panel, Object.freeze({ width: 4, paint: "red" }));
+  result(edit);
+  const pending = view();
+  const between = world.evaluate(query);
   if (
-    views.weights !== weights ||
-    views.visible !== flags ||
-    covered(views).value !== count * 10
+    between.revision !== edit.revision ||
+    result(between).join() !== "4,6" ||
+    pending.writer?.kind !== "input" ||
+    pending.writer.role !== "width" ||
+    pending.reader ||
+    pending.wake?.tick.value !== 62
   )
-    throw Error("copied bulk values");
-  const reordered = new Float64Array(weights.length),
-    moved = new Uint8Array(flags.length);
-  for (let i = 0; i < weights.length; i += 3) {
-    reordered.set([4, 8, 2], i);
-    moved.set([0, 1, 1], i);
-  }
-  result(world.set(shape, geometry(reordered)));
-  check(6);
-  result(world.set(paint, coating(moved)));
-  check(10);
-  result(world.set(paint, coating(new Uint8Array(flags.length).fill(1))));
-  check(14);
+    throw Error("lost earlier published area");
+  const pure = world.calculate();
+  result(pure);
+  const waiting = view();
+  const changed = changes.at(-1);
+  if (
+    waiting.writer ||
+    waiting.reader?.kind !== "input" ||
+    waiting.reader.role !== "area" ||
+    !waiting.wake ||
+    result(world.evaluate(query)).join() !== "4,8" ||
+    changed?.revision !== pure.revision ||
+    changed.changed.join() !== "1" ||
+    changed.assignments[0]?.origin?.owner !== producer ||
+    checked !== 1
+  )
+    throw Error("cannot explain current area");
+  result(world.time.advance(1));
+  if (
+    view().wake ||
+    result(world.read(open)) ||
+    Number(checked) !== 2 ||
+    Number(measured) !== 2 ||
+    old.join() !== "3,6" ||
+    result(world.evaluate(query)).join() !== "4,8"
+  )
+    throw Error("waiting condition kept world active");
+  result(world.dispose());
 }
-
-// A cropped surface uses two different backing stores with different offsets.
-const weights = new Float32Array([77, 2, 4, 8, 55]).subarray(1, 4);
-const visible = [1, 0, 1] as const;
-if (covered({ weights, visible }).value !== 10)
-  throw Error("assumed a whole buffer");
-const indexed = { 0: 2, 1: 4, 2: 8, length: 3 };
-if (covered({ weights: indexed, visible }).value !== 10)
-  throw Error("requires an iterator");
-const other = Symbol("other");
-function incompatible(
-  areas: Areas,
-  points: Attribute<Selection<typeof sheet, "point">, Uint8Array>,
-  replacement: Attribute<Selection<typeof other, "face">, Uint8Array>,
-) {
-  // @ts-expect-error Point coverage must be converted to faces.
-  sample(areas, points);
-  // @ts-expect-error Face values from another representation need correspondence.
-  sample(areas, replacement);
-}
-void incompatible;
