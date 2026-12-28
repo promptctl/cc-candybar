@@ -1,3 +1,9 @@
+## [1.360.0](https://github.com/promptctl/cc-candybar/compare/v1.359.0...v1.360.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate stateless operations on direct and live inputs ([#1331](https://github.com/promptctl/cc-candybar/issues/1331)) ([69dab2a](https://github.com/promptctl/cc-candybar/commit/69dab2ab2309e41ee1b7d1d7060118e96972d4a4))
+
 ## [1.359.0](https://github.com/promptctl/cc-candybar/compare/v1.358.0...v1.359.0) (2026-12-28)
 
 ### Features
