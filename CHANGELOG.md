@@ -1,3 +1,9 @@
+## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)
+
+### Features
+
+* **motion:** keep live references stable across edits and storage moves ([#1344](https://github.com/promptctl/cc-candybar/issues/1344)) ([c5f2987](https://github.com/promptctl/cc-candybar/commit/c5f2987479742f43b90a3d5e22dd437766ea55af))
+
 ## [1.371.0](https://github.com/promptctl/cc-candybar/compare/v1.370.0...v1.371.0) (2026-12-28)
 
 ### Features
