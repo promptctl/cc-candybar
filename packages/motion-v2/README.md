@@ -868,3 +868,5 @@ The same request on a timed world carries the exact clock, including owed steps 
 For pending work, declare fresh update operations. Use `pair.appointment(owner)` to recover its time, cause and target or payload. `pair.retired(key)` represents a release target that has already gone. The queue retains original precedence even when declared in reverse. A failed input can leave a host controller response pending. Exact capture refuses that response by controller identity. `example/appointments.ts` covers these cases.
 
 See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.
+
+Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.

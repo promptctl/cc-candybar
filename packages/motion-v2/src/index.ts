@@ -42,6 +42,7 @@ export type {
   Retirement,
   Delivery,
   Cursor,
+  Readers,
   Payload,
   Producers,
 } from "./occurrence.js";

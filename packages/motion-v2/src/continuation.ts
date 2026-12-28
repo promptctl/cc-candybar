@@ -21,6 +21,8 @@ import {
   type Request,
   type Timing,
 } from "./schedule.js";
+import type { Scalar } from "./values.js";
+import type { SavedReader } from "./occurrence.js";
 import type { ClockState } from "./clock.js";
 import type { Calculation } from "./order.js";
 import { roleKey, type Use } from "./requirements.js";
@@ -32,8 +34,12 @@ export interface Continuation {
   readonly version: string;
 }
 declare const original: unique symbol;
-export interface Checkpoint<W extends symbol, Timed extends boolean = false> {
-  readonly [original]: [W, Timed];
+export interface Checkpoint<
+  W extends symbol,
+  Timed extends boolean = false,
+  E extends readonly Scalar[] = readonly [],
+> {
+  readonly [original]: [W, Timed, E];
 }
 export interface Pair<Old extends symbol, W extends symbol> {
   appointment(owner: Identity<Old>): Scheduled<Old>;
@@ -65,6 +71,7 @@ interface State {
   frontier: Frontier;
   clock?: ClockState;
   schedule: SavedSchedule;
+  readers: readonly SavedReader[];
 }
 
 // Saved identities are keys only. The record holds neither provider functions
@@ -75,6 +82,7 @@ export function save<W extends symbol>(
   version: string,
   members: ReturnType<typeof registry<W>>,
   execution: Execution<W>,
+  readers: readonly SavedReader[],
   clock?: ClockState,
   scheduled: ReadonlyArray<Scheduled<W>> = [],
 ) {
@@ -102,11 +110,12 @@ export function save<W extends symbol>(
       admissions.set(id, { kind: member.kind, roles });
     }
   }
-  const ticket = Object.freeze({}) as Checkpoint<W, boolean>;
+  const ticket = Object.freeze({}) as Checkpoint<W, boolean, readonly Scalar[]>;
   checkpoints.set(ticket, {
     revision,
     version,
     admissions,
+    readers,
     frontier: captureFrontier(execution, members),
     clock,
     schedule: new Map(
@@ -181,6 +190,8 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
   }
   for (const { request } of state.schedule.values())
     if (request.kind === "release") remember(request.target);
+  for (const reader of state.readers)
+    for (const origin of reader.origins) remember(origin);
   function before(ref: Key) {
     const key = previous.get(ref);
     if (!key) throw new Unsupported(ref, "unpaired declaration");

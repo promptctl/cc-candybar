@@ -27,6 +27,7 @@ import {
   type Issued,
   type Evidence,
   type Cursor,
+  type Readers,
   type Payload,
   type Producers,
 } from "./occurrence.js";
@@ -524,8 +525,11 @@ function open<W extends symbol, Timed extends boolean = false>(
       () => {},
     );
   }
-  function checkpoint(request: Continuation): Outcome<Checkpoint<W, Timed>> {
-    return access<Checkpoint<W, Timed>>(checkpoint, () => {
+  function checkpoint<const E extends readonly Scalar[]>(
+    request: Continuation,
+    ...readers: Readers<E>
+  ): Outcome<Checkpoint<W, Timed, E>> {
+    return access<Checkpoint<W, Timed, E>>(checkpoint, () => {
       if (edits || calculating)
         return {
           accepted: false,
@@ -552,9 +556,10 @@ function open<W extends symbol, Timed extends boolean = false>(
               version,
               members,
               graph.execution(),
+              events.capture(readers),
               timing?.snapshot(),
               timing?.pending.inspect(),
-            ) as Checkpoint<W, Timed>,
+            ) as Checkpoint<W, Timed, E>,
           );
         } catch (error) {
           if (error instanceof Unsupported) return error.outcome(revision);
@@ -651,6 +656,10 @@ function open<W extends symbol, Timed extends boolean = false>(
   return {
     world,
     checkpoint,
+    resumeReaders: (
+      saved: Parameters<typeof events.restore>[0],
+      seed: Seed<W>,
+    ) => events.restore(saved, seed.binding, members.emits),
     resume<const R extends Selection<W>>(
       seed: Seed<W>,
       describe: (d: TimedEdit<W>) => R,
@@ -685,10 +694,18 @@ export interface Submit<W extends symbol, Draft extends Edit<W>> {
   ): Outcome<Bindings<R>>;
 }
 function plain<W extends symbol>(scope: W) {
-  const { world, observations, checkpoint, resume, edit: submit } = open(scope);
+  const {
+    world,
+    observations,
+    checkpoint,
+    resume,
+    resumeReaders,
+    edit: submit,
+  } = open(scope);
   const edit: Submit<W, Edit<W>> = submit;
   return {
     resume,
+    resumeReaders,
     world: Object.assign(
       world,
       { edit, checkpoint },
@@ -706,21 +723,23 @@ export function restore<
   Old extends symbol,
   W extends symbol,
   Timed extends boolean,
+  E extends readonly Scalar[],
   const R extends Selection<W>,
 >(
-  ticket: Checkpoint<Old, Timed>,
+  ticket: Checkpoint<Old, Timed, E>,
   scope: W,
   version: string,
   declare: (d: Assembly<W, Timed>, pair: Pair<Old, W>) => R,
 ): Outcome<{
   world: Branch<W, Timed>;
   bindings: Bindings<R>;
+  readers: Readers<E>;
   identity: (key: Identity<Old>) => Identity<W> | undefined;
 }> {
   try {
     const state = saved(ticket, version);
     const { seed, pair, identity, participant } = assembly<Old, W>(state);
-    const { world, resume } = state.clock
+    const { world, resume, resumeReaders } = state.clock
       ? timed(scope, state.clock.step, state.clock)
       : plain(scope);
     const result = resume(seed, (d) =>
@@ -732,6 +751,7 @@ export function restore<
           result: {
             world: world as Branch<W, Timed>,
             bindings: result.result,
+            readers: resumeReaders(state.readers, seed) as Readers<E>,
             identity,
           },
         }
@@ -771,6 +791,7 @@ function timed<W extends symbol>(scope: W, step: Step, saved?: ClockState) {
     subscribe,
     checkpoint,
     resume,
+    resumeReaders,
   } = open<W, true>(scope, {
     snapshot: () => snapshot(),
     step: fixed,
@@ -785,6 +806,7 @@ function timed<W extends symbol>(scope: W, step: Step, saved?: ClockState) {
   );
   return {
     resume,
+    resumeReaders,
     world: Object.assign(
       world,
       { time, edit, subscribe, checkpoint } as const,

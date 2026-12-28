@@ -1,3 +1,4 @@
+import { Unsupported } from "./provision.js";
 import type { Outcome } from "./outcome.js";
 import type { Identity, Events, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
@@ -85,11 +86,63 @@ function byInstant(
   return b.offset ? a.offset.value - b.offset.value : -1;
 }
 
+export type Readers<E extends readonly Scalar[]> = {
+  readonly [K in keyof E]: Cursor<E[K]>;
+};
+export interface SavedReader {
+  origins: Array<Identity<symbol>>;
+  waiting: Delivery[];
+}
 export function streams() {
+  const active = new WeakMap<Cursor<Scalar>, Reader>();
   interface Reader {
+    rank: Map<Identity<symbol>, number>;
     waiting: Delivery[];
   }
   let subscribers: Map<Identity<symbol>, Set<Reader>> | undefined;
+  function listen(
+    rank: Reader["rank"],
+    waiting: Delivery[],
+    emits?: (id: object) => boolean,
+  ): Cursor<Scalar> {
+    subscribers ??= new Map();
+    const reader = { rank, waiting };
+    for (const origin of rank.keys()) {
+      if (emits && !emits(origin)) continue;
+      let readers = subscribers.get(origin);
+      if (!readers) subscribers.set(origin, (readers = new Set()));
+      readers.add(reader);
+    }
+    const cursor = {
+      unsubscribe() {
+        active.delete(cursor);
+        for (const origin of rank.keys()) {
+          const remaining = subscribers?.get(origin);
+          if (remaining?.delete(reader) && remaining.size === 0)
+            subscribers?.delete(origin);
+        }
+        rank.clear();
+        reader.waiting = [];
+      },
+      read() {
+        const facts = reader.waiting;
+        reader.waiting = [];
+        if (rank.size > 1)
+          facts.sort(
+            (a, b) =>
+              a.revision - b.revision ||
+              a.tick.value - b.tick.value ||
+              byInstant(a, b) ||
+              rank.get(a.origin)! - rank.get(b.origin)!,
+          );
+        for (const fact of facts)
+          if (fact.kind === "retirement") rank.delete(fact.origin);
+        return facts;
+      },
+    };
+    active.set(cursor, reader);
+    return cursor;
+  }
   function retire(
     origin: Identity<symbol>,
     cause: Retirement["cause"],
@@ -148,44 +201,47 @@ export function streams() {
         rank.set(source, i);
       }
 
-      subscribers ??= new Map();
-      const reader: Reader = { waiting: [] };
-      for (const origin of rank.keys()) {
-        let readers = subscribers.get(origin);
-        if (!readers) subscribers.set(origin, (readers = new Set()));
-        readers.add(reader);
-      }
       return {
         accepted: true,
         revision,
-        result: {
-          unsubscribe() {
-            for (const origin of rank.keys()) {
-              const remaining = subscribers?.get(origin);
-              if (remaining?.delete(reader) && remaining.size === 0)
-                subscribers?.delete(origin);
-            }
-            rank.clear();
-            reader.waiting = [];
-          },
-          read() {
-            const facts = reader.waiting as Array<Delivery<E>>;
-            reader.waiting = [];
-            // Stable ties preserve producer-local sequence. The host has a different order.
-            if (rank.size > 1)
-              facts.sort(
-                (a, b) =>
-                  a.revision - b.revision ||
-                  a.tick.value - b.tick.value ||
-                  byInstant(a, b) ||
-                  rank.get(a.origin)! - rank.get(b.origin)!,
-              );
-            for (const fact of facts)
-              if (fact.kind === "retirement") rank.delete(fact.origin);
-            return facts;
-          },
-        },
+        result: listen(rank, []) as Cursor<E>,
       };
+    },
+    capture(cursors: ReadonlyArray<Cursor<Scalar>>): SavedReader[] {
+      return cursors.map((cursor) => {
+        const reader = active.get(cursor);
+        if (!reader)
+          throw new Unsupported(
+            cursor,
+            "expected a subscribed simulation reader",
+          );
+        return {
+          origins: [...reader.rank.keys()],
+          waiting: reader.waiting.slice(),
+        };
+      });
+    },
+    restore(
+      saved: readonly SavedReader[],
+      binding: (key: Identity<symbol>) => Identity<symbol>,
+      emits: (id: object) => boolean,
+    ) {
+      const shared = new Map<Delivery, Delivery>();
+      return saved.map(({ origins, waiting }) => {
+        const rank = new Map(origins.map((id, i) => [binding(id), i]));
+        return listen(
+          rank,
+          waiting.map((fact) => {
+            let copy = shared.get(fact);
+            if (!copy) {
+              copy = Object.freeze({ ...fact, origin: binding(fact.origin) });
+              shared.set(fact, copy);
+            }
+            return copy;
+          }),
+          emits,
+        );
+      });
     },
     recording() {
       return recording((event) => {
