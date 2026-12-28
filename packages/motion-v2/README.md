@@ -479,3 +479,8 @@ For a calculation with multiple inputs, the world selects every reading at
 one revision before calling your capture functions or projection. In
 `example/area.ts`, a capture changes a 3 × 4 panel to 8 × 9. That evaluation
 still returns 12. The next returns 72.
+
+`example/coverage.ts` supplies face areas and a mask from separate providers.
+Each exposes one view over its own buffer. The projection selects both views
+for the same face domain. The operation sums the area at covered positions
+without installing the individual faces.

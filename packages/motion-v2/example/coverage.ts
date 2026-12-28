@@ -20,15 +20,20 @@ const sample = (areas: Areas, mask: Mask) => ({
   visible: mask.read(faces),
 });
 type Surface = {
-  readonly weights: Iterable<number> & { readonly length: number };
+  readonly weights: ArrayLike<number>;
   readonly visible: ArrayLike<number>;
 };
 
 const covered: Operation<Surface, Quantity<"m²">> = ({ weights, visible }) => {
   if (weights.length !== visible.length) throw Error("unaligned selections");
-  let value = 0,
-    index = 0;
-  for (const area of weights) if (visible[index++]) value += area;
+  let value = 0;
+  for (let i = 0; i < weights.length; i++) {
+    const weight = weights[i],
+      flag = visible[i];
+    if (weight === undefined || flag === undefined)
+      throw Error("missing face attribute");
+    if (flag) value += weight;
+  }
   return { unit: "m²", value };
 };
 
@@ -75,12 +80,14 @@ for (const count of [1, 256, 512]) {
       throw Error("coverage");
   }
   check(10);
+  if (areaReads !== 1 || maskReads !== 1) throw Error("bulk access");
+  const views = sample(areas, mask);
   if (
-    areaReads !== 1 ||
-    maskReads !== 1 ||
-    covered(sample(areas, mask)).value !== count * 10
+    views.weights !== weights ||
+    views.visible !== flags ||
+    covered(views).value !== count * 10
   )
-    throw Error("bulk access");
+    throw Error("copied bulk values");
   const reordered = new Float64Array(weights.length),
     moved = new Uint8Array(flags.length);
   for (let i = 0; i < weights.length; i += 3) {
@@ -100,6 +107,9 @@ const weights = new Float32Array([77, 2, 4, 8, 55]).subarray(1, 4);
 const visible = [1, 0, 1] as const;
 if (covered({ weights, visible }).value !== 10)
   throw Error("assumed a whole buffer");
+const indexed = { 0: 2, 1: 4, 2: 8, length: 3 };
+if (covered({ weights: indexed, visible }).value !== 10)
+  throw Error("requires an iterator");
 const other = Symbol("other");
 function incompatible(
   areas: Areas,
