@@ -4,15 +4,22 @@
     {
       "version": "pr-1329",
       "ref": "refs/pull/1329/merge",
-      "sha": "68b2a8ef93b059eba5ab6540c26c572c1c9bfc12",
-      "timestamp": "2026-12-28T05:22:04.900Z",
+      "sha": "c1b9fda895916408f76bddbaa2ba92c3c887028f",
+      "timestamp": "2026-12-28T05:24:51.286Z",
       "commits": [
         {
-          "sha": "68b2a8ef93b059eba5ab6540c26c572c1c9bfc12",
+          "sha": "c1b9fda895916408f76bddbaa2ba92c3c887028f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:18:55-07:00",
-          "message": "Merge bc7c0ee6751479e6ed95a2e1abc9dfd0076a7f7a into 84b22ac698435b392315d1ccf17d5133594a670e\n"
+          "timestamp": "2026-12-28T05:21:34Z",
+          "message": "Merge 9bebddbed769006a725cc4379e26533559e48653 into 84b22ac698435b392315d1ccf17d5133594a670e\n"
+        },
+        {
+          "sha": "9bebddbed769006a725cc4379e26533559e48653",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:21:21-07:00",
+          "message": "fix(motion): retain edit outcomes through cleanup and validate both endpoint sets\n"
         },
         {
           "sha": "bc7c0ee6751479e6ed95a2e1abc9dfd0076a7f7a",
