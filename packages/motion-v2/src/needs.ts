@@ -84,26 +84,35 @@ export function cancelDeadline<D>(rule: Demand<D>) {
 
 // Only the earliest deadline can be reached before this participant either
 // runs again and supplies a replacement set, or permanently leaves the world.
-export function replaceNeeds<W extends symbol, D>(
+export function prepareNeeds<W extends symbol, D>(
   rule: Demand<D>,
   needs: ReadonlyArray<Need<D>>,
   owner: Lifetime<W>,
   future: Timing<W>["pending"] | undefined,
 ) {
-  cancelDeadline(rule);
-  rule.needs = needs;
   let first: Extract<Need, { kind: "at" }> | undefined;
+  let immediate = false;
   for (const need of needs) {
-    if (need.kind === "advance") return true;
+    if (need.kind === "advance") {
+      immediate = true;
+      first = undefined;
+      break;
+    }
     if (need.kind === "at" && (!first || need.tick.value < first.tick.value))
       first = need;
   }
-  if (first)
-    rule.cancelDeadline = future?.add({
-      owner,
-      tick: first.tick.value,
-      cause: first.cause,
-      kind: "wake",
-    });
-  return false;
+  return {
+    immediate,
+    publish() {
+      cancelDeadline(rule);
+      rule.needs = needs;
+      if (first)
+        rule.cancelDeadline = future?.add({
+          owner,
+          tick: first.tick.value,
+          cause: first.cause,
+          kind: "wake",
+        });
+    },
+  };
 }

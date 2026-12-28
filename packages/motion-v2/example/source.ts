@@ -204,3 +204,114 @@ for (const same of [false, true]) {
   if (w.withdraw(c).accepted) throw Error("live source lost its endpoint");
   result(w.dispose());
 }
+
+for (const kind of ["queue", "at"] as const) {
+  const w = createTimedWorld(Symbol(), step);
+  const jobs: Array<() => void> = [];
+  const input = result(
+    w.install({ id: Symbol(), initial: { n: 2 } }, (v) => {
+      jobs.shift()?.();
+      return { ...v };
+    }),
+  );
+  const log: string[] = [];
+  const worker = result(
+    w.admit(() => ({
+      read: () => 1,
+      prepare: (n: number) => ({ read: () => n, publish() {} }),
+      retire() {
+        log.push("released");
+      },
+    })),
+  );
+  const [source] = result(
+    w.edit(
+      (d) =>
+        [
+          d[kind](tick(3), "update", input, (v) => {
+            log.push("ran");
+            return { n: v.n + 1 };
+          }),
+        ] as const,
+    ),
+  );
+  jobs.push(() =>
+    result(
+      w.edit((d) => {
+        d.withdraw(source);
+        d.withdraw(worker);
+      }),
+    ),
+  );
+  const end = w.time.advance(3);
+  if (
+    end.accepted ||
+    end.cause !== "inactive reference" ||
+    end.target !== source ||
+    log.join() !== "released" ||
+    result(w.read(input)).n !== 2 ||
+    w.time.wake
+  )
+    throw Error("executed a retired request");
+}
+
+{
+  const w = createTimedWorld(Symbol(), step);
+  const end = Number.MAX_SAFE_INTEGER;
+  result(w.time.advance(end - 1));
+  const input = result(w.install({ id: Symbol(), initial: 1 }));
+  const output = result(w.install({ id: Symbol(), initial: 0 }));
+  const [owner] = result(
+    w.edit(
+      (d) =>
+        [
+          d.evolve(
+            [output],
+            {
+              initial: 0,
+              evolve(n, k: number) {
+                return {
+                  next: n + 1,
+                  output: [n + 1],
+                  needs: k ? [{ kind: "advance", cause: "running" }] : [],
+                };
+              },
+            },
+            [0],
+            [accepted(input)],
+            (k) => k,
+          ),
+        ] as const,
+    ),
+  );
+  const last = w.time.advance(1);
+  if (
+    last.accepted ||
+    last.cause !== "unrepresentable interval" ||
+    last.target !== owner ||
+    last.tick.value !== end - 1 ||
+    result(w.read(output)) !== 0 ||
+    w.time.wake?.tick.value !== end
+  )
+    throw Error("no next interval");
+  result(w.set(input, 0));
+  result(w.time.advance(1));
+  const restart = w.set(input, 1);
+  if (
+    restart.accepted ||
+    restart.cause !== "unrepresentable interval" ||
+    restart.target !== owner ||
+    result(w.read(output)) !== 1 ||
+    result(w.read(input)) !== 0 ||
+    w.time.wake
+  )
+    throw Error("terminal wake");
+  if (
+    w.edit((d) => {
+      d.onInterval(() => ({ needs: [] }));
+    }).accepted
+  )
+    throw Error("unreachable solver");
+  result(w.withdraw(owner));
+  result(w.set(input, 1));
+}

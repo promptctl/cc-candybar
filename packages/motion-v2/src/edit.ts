@@ -1,3 +1,4 @@
+import type { Calculation } from "./order.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
@@ -28,6 +29,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
 ) {
+  const due: Array<Calculation<W>> = [];
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
@@ -184,6 +186,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     outputs = issue.outputs;
   } else {
     round = graph.evaluate(
+      due,
       changes.commands,
       members.sample,
       members.snapshot(),
@@ -246,7 +249,15 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   if (invalid) return invalid;
   effects?.prepare();
   added?.prepare();
-  const selection = changes.prepare(round?.check);
+  const selection = changes.prepare(() => {
+    if (
+      describe &&
+      typeof describe !== "function" &&
+      !members.get(describe.owner)
+    )
+      return { cause: "inactive reference" as const, target: describe.owner };
+    return round?.check();
+  });
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
@@ -275,12 +286,26 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       const invalid = added?.check(required, reading);
       if (invalid) return invalid;
       invalidate = graph.invalidate(
+        due,
         prepared,
         members.sample,
         retiring,
         round ? undefined : changes.covers,
         round?.evidence && round.responds,
       );
+      // A final instant can still accept commands and resting results.
+      // Only a surviving request for another interval needs a successor.
+      if (
+        timing &&
+        (interval?.end.value ?? timing.tick().value) === Number.MAX_SAFE_INTEGER
+      ) {
+        const target =
+          added?.calculations[0]?.owner ??
+          added?.incoming[0]?.to ??
+          due.find((step) => !retiring.has(step.owner))?.owner;
+        if (target)
+          return { cause: "unrepresentable interval", target } as const;
+      }
       return undefined;
     },
     publish() {
