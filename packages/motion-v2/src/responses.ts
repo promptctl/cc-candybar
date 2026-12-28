@@ -67,11 +67,12 @@ function deliver<W extends symbol, R>(
 export function responses<W extends symbol>(
   submit: (controller: object, action: Action<W>) => Outcome<undefined>,
   revision: () => number,
+  earlierInput: () => boolean,
 ) {
   let prior: Cause | undefined;
   let pending: Array<Pending<W>> = [];
   function drain() {
-    if (prior || !pending.length) return;
+    if (prior || !pending.length || earlierInput()) return;
     try {
       while (pending.length) {
         const batch = pending;

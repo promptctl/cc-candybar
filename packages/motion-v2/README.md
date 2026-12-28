@@ -770,8 +770,9 @@ the source. See `example/source.ts` for both scheduled and live input timing.
 At a shared tick the completed interval publishes first. Then `draft.queue`
 has the same arguments as `draft.at` and runs in submission order together
 with `draft.queueRelease(tick, cause, binding)`. A release withdraws a
-still-live binding. Sources run next in declaration order, with each edit
-and its responses complete before the next dispatch. Cancelling a pending
+still-live binding. Sources run next in declaration order, after responses to earlier edits have run.
+A response takes its place behind already queued edits at that tick.
+A response to one source can still cancel a later source. Cancelling a pending
 source leaves earlier effects in place. See `example/queued.ts`.
 
 ## Advance simulation time

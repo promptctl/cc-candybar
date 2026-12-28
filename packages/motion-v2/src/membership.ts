@@ -80,6 +80,12 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   const replies = responses<W>(
     (controller, action) => change<undefined>(controller, action),
     () => revision,
+    () => {
+      const next = timing?.pending.next;
+      return (
+        !!next && next.kind !== "source" && next.tick === timing?.tick().value
+      );
+    },
   );
   let stopped: "disposed" | Fault | undefined;
   const interrupted = Symbol("world unavailable");
@@ -247,10 +253,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           }
           return result;
         });
-        if (notify) {
-          exclusive("delivering observations", notify);
-          replies.drain();
-        }
+        if (notify) exclusive("delivering observations", notify);
+        // An input may have been consumed or cancelled without changing any
+        // observed value. Responses behind it can now take their turn.
+        replies.drain();
         return published;
       } catch (error) {
         const stoppedAt = unavailable(target);
@@ -306,7 +312,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
 
   function dispose(): Outcome<undefined> {
     if (stopped === "disposed") return ended(dispose);
-    return enter(dispose, () =>
+    const result = enter(dispose, () =>
       commit((at) => {
         stopped = "disposed";
         if (timing) events.dispose(at, timing.tick());
@@ -316,6 +322,8 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         return undefined;
       }),
     );
+    if (result.accepted) replies.drain();
+    return result;
   }
 
   let calculating = false;
