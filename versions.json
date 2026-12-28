@@ -4,15 +4,22 @@
     {
       "version": "pr-1356",
       "ref": "refs/pull/1356/merge",
-      "sha": "2e62f8a0d50b3f7f36b5a031fb6c8ee8597ad950",
-      "timestamp": "2026-12-28T17:13:39.340Z",
+      "sha": "1c4008601e9117504fa55b1dc80e3ec6082360af",
+      "timestamp": "2026-12-28T17:15:57.856Z",
       "commits": [
         {
-          "sha": "2e62f8a0d50b3f7f36b5a031fb6c8ee8597ad950",
+          "sha": "1c4008601e9117504fa55b1dc80e3ec6082360af",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:11:03Z",
-          "message": "Merge cd88fb0e5a51dff4b42cdc7acb5106f66175e49c into 58401b63fe7d317514bff4ae8137a6a7f41ea568\n"
+          "timestamp": "2026-12-28T17:13:09Z",
+          "message": "Merge 206edfe5851fa826c0ff34626f8eb34dfb902c86 into 58401b63fe7d317514bff4ae8137a6a7f41ea568\n"
+        },
+        {
+          "sha": "206edfe5851fa826c0ff34626f8eb34dfb902c86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:12:32-07:00",
+          "message": "fix(motion): preserve stored, incoming and emitted types across pairing\n"
         },
         {
           "sha": "cd88fb0e5a51dff4b42cdc7acb5106f66175e49c",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T07:55:06-07:00",
           "message": "fix(motion): discard intermediate donor writes at acceptance\n"
-        },
-        {
-          "sha": "1b1da02606ed1e18e6b6bfaf24d6d01fc63cc40d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T07:54:37-07:00",
-          "message": "Merge branch 'motion/accepted-transfers' into motion/independent-observations\n"
         }
       ]
     },
