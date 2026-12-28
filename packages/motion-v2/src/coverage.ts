@@ -14,6 +14,25 @@ export interface Segment<Whole, Value> extends Patch<Whole, Value> {
   readonly read: Operation<Whole, Value>;
 }
 
+// Select the callable once and keep its receiver, including for methods
+// with unrelated properties of their own.
+export function patchOf<Whole, T>(
+  patch: Patch<Whole, T>,
+  check: () => void = () => {},
+) {
+  check();
+  const start = patch.start;
+  check();
+  const coverage = span(start, patch.end);
+  check();
+  const replace = patch.replace;
+  return {
+    ...coverage,
+    replace: (whole: Whole, next: T) =>
+      Reflect.apply(replace, patch, [whole, next]),
+  };
+}
+
 // An absent restriction covers the entire quantity.
 export function overlaps(a: Span | undefined, b: Span | undefined) {
   return !a || !b || (a.start < b.end && b.start < a.end);

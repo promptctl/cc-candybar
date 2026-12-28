@@ -132,3 +132,79 @@ function invalid() {
   });
 }
 void invalid;
+
+const alternate = result(
+  stage.install({ id: Symbol(), initial: [1, 2] }, (v) => v.slice()),
+);
+const replace = Object.assign(
+  (whole: number[], n: number) => [n, ...whole.slice(1)],
+  { bind: "named operation" },
+);
+const item = { start: 0, end: 1, replace };
+result(stage.edit((d) => d.patch(alternate, item, 3)));
+if (result(stage.read(alternate)).join() !== "3,2") throw Error("direct patch");
+result(
+  stage.edit((d) => {
+    d.derive(
+      portion(alternate, item),
+      Number,
+      [0],
+      [accepted(total)],
+      (n) => n,
+    );
+  }),
+);
+result(stage.calculate());
+if (result(stage.read(alternate)).join() !== "10,2")
+  throw Error("calculated patch");
+
+for (const scenario of ["withdraw", "overwrite", "other"]) {
+  const world = createWorld(Symbol());
+  const order: string[] = [];
+  const input = result(world.install({ id: Symbol(), initial: 2 }));
+  const other = result(world.install({ id: Symbol(), initial: 0 }));
+  const pending: Array<() => void> = [];
+  function destination(name: string) {
+    return result(
+      world.admit<number>(() => ({
+        read: () => 0,
+        retire() {},
+        prepare(next) {
+          order.push("+" + name);
+          pending.shift()?.();
+          return {
+            read: () => next,
+            publish() {
+              order.push("=" + name);
+            },
+            discard() {
+              order.push("-" + name);
+            },
+          };
+        },
+      })),
+    );
+  }
+  const a = destination("a"),
+    b = destination("b");
+  const [job] = result(
+    world.edit((d) => {
+      d.derive(a, Number, [0], [accepted(input)], (n) => n);
+      return [d.derive(b, Number, [0], [accepted(input)], (n) => n)] as const;
+    }),
+  );
+  pending.push(() => {
+    if (scenario === "withdraw") result(world.withdraw(job));
+    else result(world.set(scenario === "other" ? other : input, 9));
+  });
+  const round = world.calculate();
+  if (scenario === "other") {
+    if (!round.accepted || order.join() !== "+a,+b,=a,=b")
+      throw Error("lost disjoint write");
+  } else if (
+    round.accepted ||
+    round.cause !== "stale calculation" ||
+    order.join() !== "+a,-a"
+  )
+    throw Error("stale preparation");
+}

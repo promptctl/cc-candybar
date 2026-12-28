@@ -51,56 +51,53 @@ function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
       writers.set(output.reading, entries);
     }
   const done = new Map<Lifetime<W>, Step>();
-  const stack = new Map<Step, number>();
+  const active = new Map<Step, number>();
   const path: CycleEdge[] = [];
-  type ErrorDetail =
-    | {
-        readonly cause: "missing producer";
-        readonly target: object;
-        readonly role: PropertyKey;
+  const pending: Array<{ step: Step; next: number }> = [];
+  function enter(step: Step) {
+    active.set(step, path.length);
+    pending.push({ step, next: 0 });
+  }
+  // Use explicit frames so a consumer-first generated assembly does not
+  // need one JavaScript call frame per link.
+  for (const root of all.values()) {
+    if (done.has(root.owner)) continue;
+    enter(root);
+    for (let frame = pending.at(-1); frame; frame = pending.at(-1)) {
+      const { step } = frame;
+      const input = step.inputs[frame.next++];
+      if (!input) {
+        active.delete(step);
+        done.set(step.owner, step);
+        pending.pop();
+        path.pop();
+        continue;
       }
-    | {
-        readonly cause: "current dependency cycle";
-        readonly target: object;
-        readonly cycle: readonly CycleEdge[];
-      };
-  function visit(step: Step): ErrorDetail | undefined {
-    if (done.has(step.owner)) return undefined;
-    const start = stack.get(step);
-    if (start !== undefined)
-      return {
-        cause: "current dependency cycle",
-        target: step.owner,
-        cycle: path.slice(start),
-      };
-    stack.set(step, path.length);
-    for (const input of step.inputs) {
       if (input.when === "accepted") continue;
       const producer = writers
         .get(input.reading)
-        ?.find((entry) => !entry.output.coverage);
+        ?.find((entry) => !entry.output.coverage)?.step;
       if (!producer)
         return {
           cause: "missing producer",
           target: input.reading,
           role: input.role,
-        };
+        } as const;
+      if (done.has(producer.owner)) continue;
       path.push({
         owner: step.owner,
         role: input.role,
-        target: producer.step.owner,
+        target: producer.owner,
       });
-      const error = visit(producer.step);
-      if (error) return error;
-      path.pop();
+      const start = active.get(producer);
+      if (start !== undefined)
+        return {
+          cause: "current dependency cycle",
+          target: producer.owner,
+          cycle: path.slice(start),
+        } as const;
+      enter(producer);
     }
-    stack.delete(step);
-    done.set(step.owner, step);
-    return undefined;
-  }
-  for (const step of all.values()) {
-    const error = visit(step);
-    if (error) return error;
   }
   return { steps: done } as const;
 }

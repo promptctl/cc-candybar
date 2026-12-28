@@ -1,5 +1,5 @@
 import type { Lifetime, Local, Reading, Reference } from "./access.js";
-import { span, type Patch } from "./coverage.js";
+import { patchOf, type Patch } from "./coverage.js";
 import type { Destination } from "./dependencies.js";
 
 type Target<W extends symbol, T> = Reference<W, T> | Local<Reference<W, T>>;
@@ -47,8 +47,7 @@ export function portion<W extends symbol, Whole, T>(
   target: Target<W, Whole>,
   patch: Patch<NoInfer<Whole>, T>,
 ) {
-  const coverage = span(patch.start, patch.end);
-  const selected = { ...coverage, replace: patch.replace.bind(patch) };
+  const selected = patchOf(patch);
   return new Portion<W, T>((owner, resolve) => {
     const reading = resolve(target);
     return (
@@ -57,7 +56,7 @@ export function portion<W extends symbol, Whole, T>(
         role: "output",
         exclusive: false,
         reading,
-        coverage,
+        coverage: selected,
         assign: (writes, next) => writes.patch(reading, selected, next as T),
       }
     );

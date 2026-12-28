@@ -198,3 +198,35 @@ if (
   stage.withdraw(other).accepted
 )
   throw Error("lost nested producer");
+
+// A generated assembly can exceed the host's recursion limit.
+for (const reverse of [true, false]) {
+  const w = createWorld(Symbol());
+  const count = 8192;
+  const [end] = result(
+    w.edit((d) => {
+      const chain = Array.from({ length: count + 1 }, () =>
+        d.install({ id: Symbol(), initial: 0 }),
+      );
+      for (let index = 0; index < count; index++) {
+        const i = reverse ? count - index : index + 1;
+        const target = chain[i],
+          previous = chain[i - 1];
+        if (!target || !previous) throw Error("invalid chain");
+        d.derive(
+          target,
+          add,
+          [0],
+          [i === 1 ? accepted(previous) : current(previous)],
+          (v) => v,
+        );
+      }
+      const final = chain[count];
+      if (!final) throw Error("empty chain");
+      return [final] as const;
+    }),
+  );
+  result(w.calculate());
+  if (result(w.read(end)) !== count) throw Error("truncated chain");
+  result(w.dispose());
+}

@@ -1,4 +1,4 @@
-import { overlaps, span, type Span, type Patch } from "./coverage.js";
+import { overlaps, patchOf, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
 import type { Reading, Reference, Stored, registry } from "./access.js";
 
@@ -70,11 +70,7 @@ export function writes<W extends symbol>(
     },
     patch<T, V>(target: Reference<W, T>, selection: Patch<T, V>, next: V) {
       checkOpen();
-      const coverage = span(
-        resources.get(selection, "start"),
-        resources.get(selection, "end"),
-      );
-      const replace = resources.get(selection, "replace");
+      const coverage = patchOf(selection, resources.checkActive);
       const current = assignments.get(target);
       if (
         current &&
@@ -88,9 +84,9 @@ export function writes<W extends symbol>(
       // backing type. A provider sees the entire change once.
       const parts = current?.parts ?? [];
       parts.push({
-        ...coverage,
-        apply: (previous) =>
-          Reflect.apply(replace, selection, [previous as T, next]),
+        start: coverage.start,
+        end: coverage.end,
+        apply: (previous) => coverage.replace(previous as T, next),
       });
       if (!current) assignments.set(target, partial(target, parts));
     },
@@ -116,9 +112,13 @@ export function writes<W extends symbol>(
       if (!value) throw Error("missing current result");
       return () => value.read();
     },
-    prepare() {
+    prepare<Failure extends { cause: string }>(
+      check?: () => Failure | undefined,
+    ) {
       for (const [target, assignment] of assignments) {
         const value = stage(target, assignment);
+        const stale = check?.();
+        if (stale) return stale;
         if (!value) {
           resources.checkActive();
           return members.value(target)
