@@ -33,17 +33,21 @@ export function partitionSheet<S extends symbol, R extends symbol>(
   >,
   cut: Operation<Region, Slice | undefined>,
 ) {
-  if (!Number.isInteger(bounds.h) || bounds.h < 1 || !(bounds.w > 0))
+  const original: Face<S> = {
+    id: source.id,
+    domain: "face",
+    representation: source.representation,
+  };
+  const { x, y: top, w, h } = bounds;
+  if (!Number.isInteger(h) || h < 1 || !(w > 0))
     throw RangeError("Expected a sheet of positive width and whole rows");
-  const spans = Array.from({ length: bounds.h }, (_, i) => {
-    const { left, right } = coverage(bounds.y + i);
+  const spans = Array.from({ length: h }, (_, i) => {
+    const { left, right } = coverage(top + i);
     return { left, right };
   });
-  const top = bounds.y;
-  const original = { ...source };
   const faces: Array<CutFace<R>> = [];
   const patches = new Map<symbol, FacePatch<S, R>>();
-  for (const box of divide(bounds, cut)) {
+  for (const box of divide({ x, y: top, w, h }, cut)) {
     const { x, y, w, h } = box;
     function covered(i: number) {
       const row = spans[y - top + i]!;
@@ -88,7 +92,7 @@ export function partitionSheet<S extends symbol, R extends symbol>(
   return {
     faces,
     partition: translatedPartition(
-      source.representation,
+      original.representation,
       representation,
       patches,
     ),
@@ -96,7 +100,7 @@ export function partitionSheet<S extends symbol, R extends symbol>(
 }
 
 function* divide(bounds: Region, cut: Operation<Region, Slice | undefined>) {
-  const pending = [{ ...bounds }];
+  const pending = [bounds];
   while (pending.length) {
     const box = pending.pop()!;
     const { x, y, w, h } = box;

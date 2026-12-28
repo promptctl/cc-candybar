@@ -1,5 +1,6 @@
 import type { createWorld, Outcome } from "./membership.js";
 import type { Reading } from "./access.js";
+import { positive } from "./scale.js";
 import {
   captures,
   exchangeMomentum,
@@ -7,6 +8,8 @@ import {
   signedTurn,
   type Flight,
   type FreeBody,
+  type Inertia,
+  type Spring,
   type Pose,
   type Position,
   type Socket,
@@ -17,8 +20,7 @@ import {
   type Scatter,
   type Assembly,
   type Attachment,
-  type Fixture,
-  type Loading,
+  type Stroke,
 } from "./attachment.js";
 
 export interface Transport {
@@ -53,25 +55,43 @@ type Connection =
   | { kind: "approaching"; body: FreeBody; since: number; socket: Socket }
   | { kind: "removed"; since: number };
 interface Link {
-  readonly bond: Attachment;
+  readonly piece: Inertia;
+  readonly rest: Position;
   mode: Connection;
   pose: Pose;
 }
 interface Rack {
-  readonly support: Fixture;
+  readonly mass: number;
+  readonly suspension: Spring;
   readonly links: Link[];
-  readonly load?: Pick<Loading, "stroke" | "strength"> & { failure: number };
+  readonly load?: {
+    stroke: Stroke;
+    displacement: number;
+    rebound: number;
+    failure: number;
+  };
   y: number;
   vy: number;
   capturedAt?: number;
 }
 const zero = { x: 0, y: 0 };
 const atRest = (p: Position): Pose => ({
-  ...p,
+  x: p.x,
+  y: p.y,
   velocity: zero,
   spin: 0,
   angle: 0,
 });
+
+// A provider can expose a cursor over packed data. Capture all components
+// of its reading before the next lookup can move the cursor.
+function readPose({ x, y, angle, spin, velocity }: Pose): Pose {
+  return { x, y, angle, spin, velocity: { x: velocity.x, y: velocity.y } };
+}
+
+function spring({ frequency, dampingRatio }: Spring): Spring {
+  return { frequency, dampingRatio };
+}
 
 function prepare(assemblies: readonly Assembly[], hz: number): Rack[] {
   const pieces = new Set<symbol>();
@@ -82,35 +102,56 @@ function prepare(assemblies: readonly Assembly[], hz: number): Rack[] {
       throw RangeError("Expected a distinct populated support");
     supports.add(support.id);
     function attach(bond: Attachment, mode: Connection): Link {
-      const grain = bond.endpoints.piece;
+      const { id, mass, radius } = bond.endpoints.piece;
       if (
         bond.endpoints.support !== support ||
-        pieces.has(grain.id) ||
-        !(grain.mass > 0 && grain.radius > 0)
+        pieces.has(id) ||
+        !(mass > 0 && radius > 0)
       )
         throw RangeError("A piece needs one unambiguous attachment");
-      pieces.add(grain.id);
-      return { bond, mode, pose: atRest(bond.rest) };
+      pieces.add(id);
+      const { x, y } = bond.rest;
+      const rest = { x, y };
+      return { piece: { mass, radius }, rest, mode, pose: atRest(rest) };
     }
-    const base = { support, y: 0, vy: 0 };
+    const base = {
+      mass: support.mass,
+      suspension: spring(support.suspension),
+      y: 0,
+      vy: 0,
+    };
     if (assembly.kind === "load") {
       const { failure, releases } = releaseSchedule(assembly, hz);
+      const { start, duration, travel } = assembly.stroke;
+      const { displacement, rebound } = assembly.strength;
       return {
         ...base,
-        load: { stroke: assembly.stroke, strength: assembly.strength, failure },
+        load: {
+          stroke: { start, duration, travel },
+          displacement,
+          rebound,
+          failure,
+        },
         links: releases.map(({ bond, ...release }) =>
           attach(bond, { kind: "attached", since: 0, release }),
         ),
       };
     }
+    const { translation, rotation, alignment, tolerance } = assembly.socket;
+    const socket = {
+      translation: spring(translation),
+      rotation: spring(rotation),
+      alignment,
+      tolerance,
+    };
     return {
       ...base,
       links: assembly.mounts.map(({ bond, input }) =>
         attach(bond, {
           kind: "waiting",
           at: assembly.start + input.delay,
-          pose: input.pose,
-          socket: assembly.socket,
+          pose: readPose(input.pose),
+          socket,
         }),
       ),
     };
@@ -118,46 +159,44 @@ function prepare(assemblies: readonly Assembly[], hz: number): Rack[] {
 }
 
 function attachedMass(rack: Rack) {
-  let mass = rack.support.mass;
+  let mass = rack.mass;
   for (const link of rack.links)
-    if (link.mode.kind === "attached") mass += link.bond.endpoints.piece.mass;
+    if (link.mode.kind === "attached") mass += link.piece.mass;
   return mass;
 }
 
 function moveSupport(rack: Rack, time: number, hz: number) {
   const { load } = rack;
   if (load) {
-    const { stroke, strength, failure } = load;
+    const { stroke, displacement, rebound, failure } = load;
     if (Math.round(time * hz) <= failure) {
       const f = Math.min(
         1,
         Math.max(0, (time - stroke.start) / stroke.duration),
       );
-      const y = Math.min(strength.displacement, stroke.travel * f * f * f);
+      const y = Math.min(displacement, stroke.travel * f * f * f);
       rack.vy = (y - rack.y) * hz;
       rack.y = y;
-      if (Math.round(time * hz) === failure) rack.vy *= -strength.rebound;
+      if (Math.round(time * hz) === failure) rack.vy *= -rebound;
       return;
     }
   }
-  rack.vy +=
-    restoringAcceleration(rack.support.suspension, -rack.y, -rack.vy) / hz;
+  rack.vy += restoringAcceleration(rack.suspension, -rack.y, -rack.vy) / hz;
   rack.y += rack.vy / hz;
   if (Math.abs(rack.y) < 0.006 && Math.abs(rack.vy) < 0.1) rack.y = rack.vy = 0;
 }
 
-function prepareFlight(rack: Rack, flight: Flight, tick: number, hz: number) {
+function transfer(rack: Rack, flight: Flight, tick: number, hz: number) {
   const time = tick / hz;
   for (const link of rack.links) {
-    const { mode, bond } = link;
-    const piece = bond.endpoints.piece;
+    const { mode, rest, piece } = link;
     if (mode.kind === "attached") {
       if (!mode.release || tick < mode.release.tick) continue;
       const velocity = { x: 0, y: rack.vy };
       const { energy: work, scatter: kick } = mode.release;
       link.pose = {
-        ...atRest(bond.rest),
-        y: bond.rest.y + rack.y,
+        ...atRest(rest),
+        y: rest.y + rack.y,
         ...detachmentVelocity(piece, velocity, work, kick),
       };
       link.mode = {
@@ -183,8 +222,8 @@ function prepareFlight(rack: Rack, flight: Flight, tick: number, hz: number) {
 
 function relative(link: Link, displacement: number) {
   return {
-    x: link.bond.rest.x - link.pose.x,
-    y: link.bond.rest.y + displacement - link.pose.y,
+    x: link.rest.x - link.pose.x,
+    y: link.rest.y + displacement - link.pose.y,
   };
 }
 
@@ -208,16 +247,16 @@ function engage(rack: Rack, link: Link, gravity: number, dt: number) {
 function receive(rack: Rack, previousY: number, time: number) {
   let impulse = 0;
   for (const link of rack.links) {
-    const { mode, bond } = link;
+    const { mode, piece } = link;
     if (mode.kind !== "free" && mode.kind !== "approaching") continue;
     const start = relative(link, previousY);
-    link.pose = mode.body.read();
+    link.pose = readPose(mode.body.read());
     if (
       mode.kind !== "approaching" ||
       !captures(mode.socket, start, relative(link, rack.y), link.pose.angle)
     )
       continue;
-    impulse += bond.endpoints.piece.mass * (link.pose.velocity.y - rack.vy);
+    impulse += piece.mass * (link.pose.velocity.y - rack.vy);
     mode.body.remove();
     link.mode = { kind: "attached", since: time };
   }
@@ -233,13 +272,13 @@ function receive(rack: Rack, previousY: number, time: number) {
 // A mounted piece follows the support, including the reaction in the
 // capture step. Waiting and retired pieces have no further pose changes.
 function observePiece(
-  { mode, bond, pose }: Link,
+  { mode, rest, pose }: Link,
   support: Rack,
   previous?: Observation,
 ): Observation {
   const phase = mode.kind;
   if (phase === "attached") {
-    const y = bond.rest.y + support.y;
+    const y = rest.y + support.y;
     if (
       previous?.phase === phase &&
       previous.y === y &&
@@ -247,7 +286,7 @@ function observePiece(
     )
       return previous;
     return Object.freeze({
-      ...atRest(bond.rest),
+      ...atRest(rest),
       y,
       velocity: Object.freeze({ x: 0, y: support.vy }),
       phase,
@@ -258,7 +297,7 @@ function observePiece(
     return previous;
   return Object.freeze({
     ...pose,
-    velocity: Object.freeze({ ...pose.velocity }),
+    velocity: Object.freeze(pose.velocity),
     phase,
     since: mode.kind === "waiting" ? 0 : mode.since,
   });
@@ -303,13 +342,19 @@ function take<T>(result: Outcome<T>) {
 export function materialSystem<W extends symbol>(
   world: ReturnType<typeof createWorld<W>>,
   assemblies: readonly Assembly[],
-  { frequency: hz, medium }: Transport,
+  { frequency: hz, medium: exchange }: Transport,
   acquire: () => Flight,
 ) {
+  positive(hz, "frequency");
+  const medium = exchange && {
+    radius: positive(exchange.radius, "exchange radius"),
+    rate: exchange.rate,
+  };
   const racks = prepare(assemblies, hz);
+  const initial = observe(racks, 0);
   const flight = acquire();
   const admission = world.install(
-    { id: Symbol("material"), initial: observe(racks, 0) },
+    { id: Symbol("material"), initial },
     (s) => s,
   );
   if (!admission.accepted) {
@@ -323,23 +368,23 @@ export function materialSystem<W extends symbol>(
   let lower = take(world.read(reading)),
     upper = lower;
   function advance() {
+    if (!tick) for (const rack of racks) transfer(rack, flight, 0, hz);
     const previous = racks.map((r) => r.y);
     tick++;
     const now = tick / hz;
-    for (const rack of racks) {
-      moveSupport(rack, now, hz);
-      prepareFlight(rack, flight, tick, hz);
-    }
+    for (const rack of racks) moveSupport(rack, now, hz);
     const air = [];
     for (const rack of racks)
       for (const link of rack.links) {
-        const { mode, pose, bond } = link;
+        const { mode, pose, piece } = link;
         if (mode.kind === "free" || mode.kind === "approaching") {
           engage(rack, link, flight.gravity, dt);
           if (medium)
             air.push({
-              ...pose,
-              mass: bond.endpoints.piece.mass,
+              x: pose.x,
+              y: pose.y,
+              velocity: pose.velocity,
+              mass: piece.mass,
               body: mode.body,
               ax: 0,
               ay: 0,
@@ -355,20 +400,39 @@ export function materialSystem<W extends symbol>(
         body.body.accelerate({ x: body.ax, y: body.ay }, 0, dt);
     }
     flight.step(dt);
-    racks.forEach((rack, i) => receive(rack, previous[i]!, now));
+    // The interval belongs to the bodies active at its start. A newly
+    // liberated piece inherits the evolved support and flies next tick.
+    racks.forEach((rack, i) => {
+      receive(rack, previous[i]!, now);
+      transfer(rack, flight, tick, hz);
+    });
     return observe(racks, now, upper);
   }
   // A requirement can reject a candidate. Retry the same solver interval
   // until the world accepts it, keeping both public observations intact.
-  let pending: MaterialFrame | undefined;
+  let proposal: { frame: MaterialFrame } | { fault: Error } | undefined;
   function step() {
-    take(world.read(reading));
+    const last = world.read(reading);
+    take(last);
     if (upper.idle) return upper;
-    pending ??= advance();
-    take(world.set(member, pending));
+    if (!proposal) {
+      try {
+        proposal = { frame: advance() };
+      } catch (cause) {
+        // A failed native step has no rollback. Keep the last accepted
+        // reading available for inspection and allow only withdrawal.
+        proposal = {
+          fault: new Error(`Motion stopped at revision ${last.revision}`, {
+            cause,
+          }),
+        };
+      }
+    }
+    if ("fault" in proposal) throw proposal.fault;
+    take(world.set(member, proposal.frame));
     lower = upper;
-    upper = pending;
-    pending = undefined;
+    upper = proposal.frame;
+    proposal = undefined;
     return upper;
   }
   return {

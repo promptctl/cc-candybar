@@ -1,5 +1,6 @@
 import type { Inertia, Pose, Position, Socket, Spring } from "./flight.js";
 import type { Subject, Relationship } from "./description.js";
+import { positive } from "./scale.js";
 
 // Position, mass, seconds and radians. The provider converts the spatial
 // unit to metres at the solver boundary.
@@ -90,6 +91,7 @@ export function transit(attachment: Attachment, speed: number) {
 }
 
 export function releaseSchedule(load: Loading, hz: number) {
+  positive(hz, "frequency");
   const failure = Math.ceil(failureTime(load) * hz);
   const mass = load.mounts.reduce(
     (sum, m) => sum + m.bond.endpoints.piece.mass,
@@ -98,12 +100,14 @@ export function releaseSchedule(load: Loading, hz: number) {
   const { frequency, displacement, waveSpeed } = load.strength;
   const energy =
     (mass * (frequency * displacement) ** 2) / (2 * load.mounts.length);
-  const releases = load.mounts.map(({ bond, input }) => ({
-    bond,
-    scatter: input,
-    energy,
-    tick: failure + Math.ceil(transit(bond, waveSpeed) * hz),
-  }));
+  const releases = load.mounts.map(
+    ({ bond, input: { share, bearing, spin, lifetime } }) => ({
+      bond,
+      scatter: { share, bearing, spin, lifetime },
+      energy,
+      tick: failure + Math.ceil(transit(bond, waveSpeed) * hz),
+    }),
+  );
   return { failure, releases };
 }
 export function clearance(load: Loading, hz: number) {

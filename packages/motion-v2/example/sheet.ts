@@ -43,10 +43,34 @@ if (
 // A packed provider reuses its cursor. Even reversing which axis was cut
 // should leave the occupied area and input coordinates unchanged.
 const cursor = { left: 0, right: 16 };
+class Stencil {
+  get representation(): typeof stock {
+    return stock;
+  }
+  get domain() {
+    return "face" as const;
+  }
+  get id() {
+    return face.id;
+  }
+  get x() {
+    return 10;
+  }
+  get y() {
+    return 20;
+  }
+  get w() {
+    return 6;
+  }
+  get h() {
+    return 2;
+  }
+}
+const stencil = new Stencil();
 const stacked = partitionSheet(
-  face,
+  stencil,
   pieces,
-  { x: 10, y: 20, w: 6, h: 2 },
+  stencil,
   (y) => {
     cursor.left = y === 20 ? 10 : 14;
     return cursor;

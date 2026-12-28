@@ -1,4 +1,5 @@
 import type { Components } from "./description.js";
+import { positive } from "./scale.js";
 
 export type Position = Components<number>;
 export interface Pose extends Position {
@@ -78,15 +79,16 @@ export function exchangeMomentum<
   rate: number,
   apply: (target: T, acceleration: Position) => void,
 ) {
+  positive(radius, "exchange radius");
   const bins = new Map<number, Map<number, T[]>>();
   for (const point of points) {
     const i = Math.floor(point.x / radius),
       j = Math.floor(point.y / radius);
-    for (let y = j - 1; y <= j + 1; y++) {
-      const row = bins.get(y);
+    for (let dy = -1; dy <= 1; dy++) {
+      const row = bins.get(j + dy);
       if (!row) continue;
-      for (let x = i - 1; x <= i + 1; x++) {
-        const neighbors = row.get(x);
+      for (let dx = -1; dx <= 1; dx++) {
+        const neighbors = row.get(i + dx);
         if (!neighbors) continue;
         for (const other of neighbors) {
           const r2 = (point.x - other.x) ** 2 + (point.y - other.y) ** 2;

@@ -94,6 +94,13 @@ function run(energy: number, gravity: number) {
       frames.find((f) => f.fixtures[0]!.pieces[index]!.phase === "free")!.time;
     if (released(0) !== 0.1 || released(1) !== clearance(load, field.frequency))
       throw Error("Fracture front skipped distance");
+    const broken = frames.find((f) => f.time === released(0))!.fixtures[0]!;
+    if (
+      broken.pieces[0]!.x !== 0 ||
+      broken.pieces[0]!.y !== broken.displacement ||
+      frames[12]!.fixtures[0]!.pieces[0]!.x <= 0
+    )
+      throw Error("The first free step did not follow release");
     const landed = frames.filter((f) => f.fixtures[1]!.capturedAt === f.time);
     if (landed.length !== 1 || !landed[0]!.fixtures[1]!.velocity)
       throw Error("Latch did not deliver its reaction once");
@@ -203,6 +210,26 @@ exchangeMomentum(pair, 5, 2, (p, a) => {
 if (count !== 2 || balance !== 0)
   throw Error("Air exchange created net impulse");
 
+for (const invalid of [
+  () => exchangeMomentum(pair, 0, 1, () => {}),
+  () => materialSystem(world, [feed], { frequency: -1 }, () => plane(0)),
+  () =>
+    materialSystem(
+      world,
+      [feed],
+      { ...field, medium: { radius: 0, rate: 1 } },
+      () => plane(0),
+    ),
+]) {
+  const prior = world.revision;
+  try {
+    invalid();
+    throw Error("Accepted a nonpositive step or bin");
+  } catch (error) {
+    if (!(error instanceof RangeError) || world.revision !== prior) throw error;
+  }
+}
+
 function observed(times: number[]) {
   const system = materialSystem(
     createWorld(Symbol()),
@@ -265,3 +292,94 @@ try {
 } catch (e) {
   if (e !== absent || unstarted.revision !== 0) throw e;
 }
+
+// The author reuses the original inputs while the solver returns a cursor
+// with inherited fields. Neither provider owns a published trajectory.
+class Cursor {
+  get x() {
+    return 6;
+  }
+  get y() {
+    return -12;
+  }
+  get velocity() {
+    return this;
+  }
+  get angle() {
+    return 0.7;
+  }
+  get spin() {
+    return 3;
+  }
+}
+const piece = { id: Symbol(), mass: 1, radius: 1 };
+const launch = { x: 10, y: 4, angle: 1, spin: 0, velocity: { x: -1, y: 0 } };
+const delayed: Supply = {
+  ...feed,
+  mounts: [
+    {
+      bond: {
+        id: Symbol(),
+        endpoints: { piece, support: fixture() },
+        rest: center,
+      },
+      input: { delay: 1 / field.frequency, pose: launch },
+    },
+  ],
+};
+const failure = new Error("solver fault");
+let steps = 0;
+let disposed = false;
+const delayedWorld = createWorld(Symbol());
+const testFlight = materialSystem(delayedWorld, [delayed], field, () => ({
+  gravity: 0,
+  launch(body, from) {
+    if (body.mass !== 1 || from.x !== 10 || from.velocity.x !== -1)
+      throw Error("An author changed the admitted launch");
+    return { read: () => new Cursor(), accelerate() {}, remove() {} };
+  },
+  step() {
+    if (++steps === 3) throw failure;
+  },
+  dispose() {
+    disposed = true;
+  },
+}));
+launch.x = 42;
+launch.velocity.x = 20;
+piece.mass = 12;
+testFlight.step();
+const complete = testFlight.step();
+const actual = complete.fixtures[0]!.pieces[0]!;
+if (
+  actual.x !== 6 ||
+  actual.y !== -12 ||
+  actual.velocity.y !== -12 ||
+  actual.angle !== 0.7 ||
+  actual.spin !== 3
+)
+  throw Error("Lost a cursor field");
+const last = delayedWorld.revision;
+for (const attempt of [testFlight.step, () => testFlight.sample(1)]) {
+  try {
+    attempt();
+    throw Error("Faulted provider kept advancing");
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.cause !== failure ||
+      !error.message.includes(String(last))
+    )
+      throw error;
+  }
+}
+const stopped = delayedWorld.read(testFlight.reading);
+if (
+  steps !== 3 ||
+  !stopped.accepted ||
+  stopped.revision !== last ||
+  stopped.result !== complete
+)
+  throw Error("A failed step changed an accepted frame or retried the solver");
+testFlight.dispose();
+if (!disposed) throw Error("Faulted provider leaked");
