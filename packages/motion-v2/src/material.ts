@@ -63,15 +63,16 @@ export function material<W extends symbol>(
             },
           });
         },
-        split<K extends symbol, T>(
+        split<const R extends readonly [symbol, symbol, ...symbol[]], T>(
           from: Value & Lifetime<W>,
           source: string,
-          regions: readonly [K, K, ...K[]],
-          supply: (region: K) => T,
-          complete: (values: ReadonlyMap<K, T>) => boolean,
+          regions: R,
+          supply: (region: R[number]) => T,
+          complete: (values: ReadonlyMap<R[number], T>) => boolean,
           ...policy: Capture<T>
         ) {
           checkOpen();
+          type K = R[number];
           const shares = new Map<K, T>();
           const review = new Map<K, T>();
           const copy = policy[0] ?? ((v: T) => v);

@@ -5,20 +5,21 @@ import {
   captureSurfacePoint,
   type Evolution,
 } from "@promptctl/candymotion";
-import { left, right, split, source, back } from "./partition.js";
+import { left, right, split, source, back, type Source } from "./partition.js";
 import { support } from "./anchor.js";
 import { result } from "./result.js";
 import { step } from "./drive.js";
 
 type Ring = { kg: number; inertia: number; omega: number };
 type Half = { kg: number; x: number; py: number; spin: number };
-type Impact = { ring: Ring; impulse: number; at: number };
+type Impact = { anchor: Source; ring: Ring; impulse: number; at: number };
 const copy = (part: Half) => ({ ...part });
 const start = { kg: 12, inertia: 40, omega: 6 };
 const seam = source(2, 0.5),
   pin = source(3.5, 2);
 for (const reverse of [false, true])
-  for (const original of [seam, pin]) {
+  for (const scenario of ["seam", "pin", "relocated"]) {
+    const original = scenario === "seam" ? seam : pin;
     const scope = Symbol();
     const w = createTimedWorld(scope, step);
     const ring = result(
@@ -41,16 +42,19 @@ for (const reverse of [false, true])
     const history: number[] = [];
     const damage: Evolution<
       number,
-      readonly [Ring, string],
+      readonly [Ring, string, Source],
       (Impact & { choice: string }) | undefined
     > = {
       initial: 0,
-      evolve(prior, [ring, choice]) {
+      evolve(prior, [ring, choice, anchor]) {
         history.push(prior);
         const next = prior + 0.5;
         return {
           next,
-          output: next >= 1 ? { ring, choice, impulse: 24, at: 2 } : undefined,
+          output:
+            next >= 1
+              ? { ring, choice, anchor, impulse: 24, at: 2 }
+              : undefined,
           occurrences: next >= 1 ? ["split"] : [],
           needs: [{ kind: "advance", cause: "under load" }],
         };
@@ -62,7 +66,7 @@ for (const reverse of [false, true])
           [
             d.transform(
               damage,
-              ["sheet", "policy"],
+              ["sheet", "policy", "anchor"],
               {
                 sheet: accepted(
                   ring,
@@ -73,13 +77,22 @@ for (const reverse of [false, true])
                     a.omega === b.omega,
                 ),
                 policy: accepted(choice),
+                anchor: accepted(
+                  anchor,
+                  (v) => v,
+                  (a, b) =>
+                    a.face.id === b.face.id &&
+                    a.face.representation === b.face.representation &&
+                    a.local.frame === b.local.frame &&
+                    a.local.x === b.local.x &&
+                    a.local.y === b.local.y,
+                ),
               },
-              (sheet, policy) => [sheet, policy] as const,
+              (sheet, policy, anchor) => [sheet, policy, anchor] as const,
               (decision, edit, self) => {
                 if (!decision) return undefined;
                 const mode = decision.choice;
-                const location =
-                  mode === "absent" ? { ...original, face: back } : original;
+                const location = decision.anchor;
                 const regions = reverse
                   ? ([right.id, left.id] as const)
                   : ([left.id, right.id] as const);
@@ -156,7 +169,12 @@ for (const reverse of [false, true])
                 );
                 return [a, b, fresh, replacement, height] as const;
               },
-              (v) => v && { ...v, ring: { ...v.ring } },
+              (v) =>
+                v && {
+                  ...v,
+                  ring: { ...v.ring },
+                  anchor: captureSurfacePoint(v.anchor),
+                },
             ),
           ] as const,
       ),
@@ -167,7 +185,13 @@ for (const reverse of [false, true])
         ? ["absent", "missing", "spin", "ambiguous"]
         : ["absent", "missing", "spin"];
     for (const mode of cases) {
-      result(w.set(choice, mode));
+      const held = mode === "absent" ? { ...original, face: back } : original;
+      result(
+        w.edit((d) => {
+          d.set(anchor, held);
+          d.set(choice, mode);
+        }),
+      );
       const revision = w.revision;
       const refused = w.time.advance(1);
       if (
@@ -180,11 +204,14 @@ for (const reverse of [false, true])
         w.time.tick.value !== 1 ||
         result(w.claimAt(seat))?.owner !== old ||
         result(w.read(ring)).kg !== 12 ||
+        result(w.read(anchor)).face.id !== held.face.id ||
         result(w.read(anchor)).local.x !== original.local.x
       )
         throw Error("partial " + mode);
     }
     result(w.set(choice, original === seam ? "choose" : "unique"));
+    const moved = scenario === "relocated";
+    if (moved) result(w.set(anchor, source(0.5, 2)));
     const done = w.time.advance(1);
     result(done);
     const change = done.bindings(solver)[0],
@@ -214,9 +241,11 @@ for (const reverse of [false, true])
       w.read(anchor).accepted ||
       !next ||
       next.owner !== replaced ||
-      !next.endpoints.some((v) => v.role === "body" && v.endpoint === b) ||
-      mapped.face.id !== right.id ||
-      mapped.local.x !== original.local.x - 2 ||
+      !next.endpoints.some(
+        (v) => v.role === "body" && v.endpoint === (moved ? a : b),
+      ) ||
+      mapped.face.id !== (moved ? left : right).id ||
+      mapped.local.x !== (moved ? 0.5 : original.local.x - 2) ||
       mapped.local.y !== original.local.y
     )
       throw Error("lost attachment");
