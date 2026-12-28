@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "061eed8c08ab12ecb63abcf9a8c8505c68e24db1",
-      "timestamp": "2026-12-28T06:07:44.261Z",
+      "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
+      "timestamp": "2026-12-28T06:16:37.953Z",
       "commits": [
         {
-          "sha": "061eed8c08ab12ecb63abcf9a8c8505c68e24db1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:05:08-07:00",
-          "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets (#1330)\n\nTune and mix seeded exit and entrance effects, control their timing independently, and keep adjustments across reloads in the Shatter prototype."
+          "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T06:13:31Z",
+          "message": "chore(release): set `package.json` to 1.361.0\n\n## [1.361.0](https://github.com/promptctl/cc-candybar/compare/v1.360.0...v1.361.0) (2026-12-28)\n\n### Features\n\n* **site:** tune Shatter with per-segment effects, easing and saved presets ([#1330](https://github.com/promptctl/cc-candybar/issues/1330)) ([061eed8](https://github.com/promptctl/cc-candybar/commit/061eed8c08ab12ecb63abcf9a8c8505c68e24db1))\n"
         }
       ]
     },
