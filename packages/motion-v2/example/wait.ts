@@ -112,9 +112,10 @@ const source = value(2),
   live = value(0),
   previous = value(1),
   display = value(0);
-let input: symbol | string = a;
+type Sensor = typeof a | typeof b;
+let input: Sensor = a;
 const samples: string[] = [];
-const wait = (): Need<symbol | string> => ({
+const wait = (): Need<Sensor> => ({
   kind: "change",
   input,
   cause: "selected sensor",
@@ -152,6 +153,7 @@ result(world.set(source, 3));
 result(world.time.advance(1));
 check(1);
 if (world.withdraw(live).accepted) throw Error("input lost its lifetime");
+// @ts-expect-error A dynamic provider must receive a runtime refusal too.
 input = "absent";
 result(world.set(previous, 4));
 if (world.time.advance(1).accepted || result(world.read(display)) !== 1)
@@ -167,6 +169,20 @@ check(3);
 if (samples.join("|") !== "1,2|4,3|4,3|5,6")
   throw Error("wrong selected inputs");
 
+const alarm = createTimedWorld(Symbol(), step);
+result(
+  alarm.edit((d) => {
+    const unknown = {
+      kind: "change",
+      input: "width",
+      cause: "no such input",
+    } as const;
+    // @ts-expect-error An alarm has no declared readings.
+    d.onInterval(() => ({ needs: [unknown] }));
+  }),
+);
+if (alarm.time.advance(1).accepted)
+  throw Error("alarm waiting on an absent role");
 // Switch to a wait on a reading that changes during this very interval.
 const other = value(1),
   derived = value(0),

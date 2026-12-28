@@ -58,10 +58,12 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
 type Key<D> = D extends { readonly role: infer K } ? K : D;
 // A dynamic key without an index signature makes no promise about the
 // selected type. A tuple position and its decimal spelling are one key.
-type Alias<K> = K extends number
+export type Alias<K> = K extends number
   ? `${K}`
   : K extends `${infer N extends number}`
-    ? N
+    ? number extends N
+      ? never
+      : N
     : never;
 // A tuple supplies its declared positions. Its number index does not
 // describe arbitrary properties such as "-1" or "1.5".

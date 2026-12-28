@@ -7,9 +7,12 @@ export interface TimedOccurrence<E extends Scalar = Scalar> {
   readonly offset: Step;
   readonly payload: E;
 }
-export interface Activity<E extends Scalar = Scalar> {
+export interface Activity<
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> {
   readonly occurrences?: ReadonlyArray<E | TimedOccurrence<E>>;
-  readonly needs: readonly Need[];
+  readonly needs: ReadonlyArray<Need<K>>;
 }
 // Only the solver knows whether it can recover its previous state.
 export interface LostState {
@@ -45,20 +48,31 @@ type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
 type Covered<O> = O extends readonly unknown[]
   ? Between<Position<keyof O>>
   : never;
-export interface Evolved<S, O, E extends Scalar = Scalar> extends Activity<E> {
+export interface Evolved<
+  S,
+  O,
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> extends Activity<E, K> {
   readonly exchanges?: ReadonlyArray<Covered<O>>;
   readonly kind?: never;
   readonly next: S;
   readonly output: O;
 }
-export type Evolution<S, I, O, E extends Scalar = Scalar> = {
+export type Evolution<
+  S,
+  I,
+  O,
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> = {
   readonly initial: S;
   readonly supports?: Operation<Step, boolean>;
   readonly evolve: (
     prior: S,
     input: I,
     interval: Interval,
-  ) => Evolved<S, O, E> | LostState;
+  ) => Evolved<S, O, E, K> | LostState;
 } & ([S] extends [Scalar]
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
@@ -72,7 +86,11 @@ export interface PreparedEvolution<O = readonly unknown[]> {
 }
 
 // Retain the requested work and facts before the author reuses its buffers.
-function activity(result: Activity, step: Step, check: () => void) {
+function activity(
+  result: Activity<Scalar, PropertyKey>,
+  step: Step,
+  check: () => void,
+) {
   const read = checkedAccess(check);
   const needs = captureNeeds(read(result, "needs"), check);
   const values = read(result, "occurrences");
@@ -124,7 +142,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
 // not replace that history until the entire interval commits.
 export function history<S, I, O, U = never>(
   owner: object,
-  rule: Evolution<S, I, O>,
+  rule: Evolution<S, I, O, Scalar, PropertyKey>,
   checkWorld: () => void,
   input: (
     sample: (use: U) => () => unknown,

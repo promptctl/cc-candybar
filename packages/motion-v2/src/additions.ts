@@ -57,6 +57,7 @@ import type {
   MaterialEdit,
   Layout,
   Roles,
+  Role,
   Sources,
   Integration,
   Selection,
@@ -341,7 +342,7 @@ export function additions<W extends symbol>(
       const R extends Selection<W>,
       const E extends Scalar,
     >(
-      definition: Evolution<S, I, D, E>,
+      definition: Evolution<S, I, D, E, Role<K>>,
       roles: K,
       provider: P,
       project: Projection<K, P, I>,
