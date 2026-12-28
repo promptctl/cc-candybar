@@ -586,6 +586,20 @@ For a recoverable refusal, throw from the operation and leave accepted
 state intact. A solver must stage its work or be able to recover it when a
 later consumer rejects the interval.
 
+## Submit a physical input
+
+Use `draft.receive(outputs, receiver, rule)` for an evolution that accepts
+contributions. The receiver combines a nonempty batch once per attempt.
+On an interval without a batch the rule gets `undefined`. The receiver
+owns the physical meaning of the input, including its units.
+
+Use `draft.submit(body, "strike", impulse, copy)` for the next interval.
+Structured amounts require a capture policy. Submission is pending until
+acceptance. A refused attempt preserves the amount for retry. Withdrawing
+the receiver cancels any unspent submissions. The advancing call's
+`transfers` identify each accepted input and its interval.
+See `example/submit.ts` for continuing motion after a one-time input.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

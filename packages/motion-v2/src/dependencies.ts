@@ -46,18 +46,19 @@ export function dependencies<W extends symbol>() {
   // from accepted storage. Preserve that earlier reading until recalculation.
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
+  function recipient(steps: typeof plan.steps, owner: Lifetime<W>) {
+    const step = steps.get(owner);
+    if (step && "receiving" in step.rule && step.rule.receiving)
+      return { step, inbox: step.rule.receiving };
+    return undefined;
+  }
   return {
-    receiving(owner: Lifetime<W>) {
-      const step = plan.steps.get(owner);
-      return !!step && "receiving" in step.rule;
-    },
     submit(contribution: Contribution<W>) {
-      const step = plan.steps.get(contribution.to);
-      if (!step || !("receiving" in step.rule) || !step.rule.receiving)
-        throw Error("lost receiver");
-      step.rule.receiving.submit(contribution);
+      const resolved = recipient(plan.steps, contribution.to);
+      if (!resolved) throw Error("lost receiver");
+      resolved.inbox.submit(contribution);
       latest = { to: contribution.to };
-      schedule(step);
+      schedule(resolved.step);
     },
     get pending() {
       return ready.size !== 0;
@@ -127,6 +128,7 @@ export function dependencies<W extends symbol>() {
     change(
       added: ReadonlyArray<Calculation<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
+      incoming?: ReadonlyArray<Pick<Contribution<W>, "to">>,
     ) {
       let next: typeof plan.steps | undefined;
       for (const owner of retiring)
@@ -134,10 +136,20 @@ export function dependencies<W extends symbol>() {
           next ??= new Map(plan.steps);
           next.delete(owner);
         }
-      if (!next && !added.length) return undefined;
-      const proposed = next ?? new Map(plan.steps);
-      for (const step of added) proposed.set(step.owner, step);
-      const ordered = order(proposed);
+      for (const step of added) {
+        next ??= new Map(plan.steps);
+        next.set(step.owner, step);
+      }
+      if (incoming)
+        for (const { to } of incoming)
+          if (!recipient(next ?? plan.steps, to))
+            return {
+              cause: "inactive endpoint",
+              target: to,
+              role: "receiver",
+            } as const;
+      if (!next) return undefined;
+      const ordered = order(next);
       if (ordered.cause) return ordered;
       const baseline = plan.steps;
       return {

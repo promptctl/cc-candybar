@@ -384,6 +384,7 @@ export function additions<W extends symbol>(
   return {
     commands,
     calculations,
+    incoming,
     contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
     value: pending.value,
@@ -391,22 +392,8 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       survives: (reading: Reading<W, unknown>) => boolean,
-      receiving: (target: Lifetime<W>) => boolean,
     ) {
       if (failure) return failure;
-      for (const { to } of incoming)
-        if (
-          retiring.has(to) ||
-          !(
-            receiving(to) ||
-            calculations.some((c) => c.owner === to && "receiving" in c.rule)
-          )
-        )
-          return {
-            cause: "inactive endpoint",
-            target: to,
-            role: "receiver",
-          } as const;
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))

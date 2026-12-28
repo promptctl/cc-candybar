@@ -150,6 +150,23 @@ if (
 )
   throw Error("failed submission retry");
 
+// Both existing and local recipients must survive the complete edit.
+const revision = w.revision;
+let copies = 0;
+const rejected = w.edit((d) => {
+  d.submit(body, "retiring", impulse, (q) => {
+    copies++;
+    return copy(q);
+  });
+  d.withdraw(body);
+});
+if (
+  rejected.accepted ||
+  rejected.cause !== "inactive endpoint" ||
+  copies ||
+  w.revision !== revision
+)
+  throw Error("acquired for retired receiver");
 const other = createTimedWorld(scope, step);
 const foreign = other.edit((d) => d.submit(body, "foreign", impulse, copy));
 if (foreign.accepted || foreign.cause !== "inactive endpoint")

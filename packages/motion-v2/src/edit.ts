@@ -164,12 +164,15 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
-        graph.receiving,
       );
     if (invalid) return invalid;
     // Only a nested topology change can invalidate the selected order.
     if (topology?.current()) return undefined;
-    const proposed = graph.change(added?.calculations ?? [], retiring);
+    const proposed = graph.change(
+      added?.calculations ?? [],
+      retiring,
+      added?.incoming,
+    );
     if (proposed && "cause" in proposed) return proposed;
     topology = proposed;
     return undefined;
