@@ -6,9 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 // [LAW:behavior-not-structure] Only the archive travels to the consumer.
-test("a clean consumer can load the package and use its public types", (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+function install(cwd) {
   const archive = execFileSync(
     "npm",
     ["pack", "--silent", "--pack-destination", cwd],
@@ -33,7 +31,24 @@ test("a clean consumer can load the package and use its public types", (t) => {
     ],
     { cwd },
   );
-  const pkg = join(cwd, "node_modules/@promptctl/candymotion");
+  return join(cwd, "node_modules/@promptctl/candymotion");
+}
+
+function examplesFrom(pkg, cwd) {
+  const readme = readFileSync(join(pkg, "README.md"), "utf8");
+  const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
+  assert.ok(examples.length);
+  return examples.map(([, code], index) => {
+    const file = `example-${index}.ts`;
+    writeFileSync(join(cwd, file), code + "\n");
+    return file;
+  });
+}
+
+test("a clean consumer can load the package and use its public types", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const pkg = install(cwd);
   const installed = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
   for (const group of [
     "dependencies",
@@ -41,24 +56,27 @@ test("a clean consumer can load the package and use its public types", (t) => {
     "peerDependencies",
   ])
     assert.deepEqual(Object.keys(installed[group] ?? {}), [], group);
-  const readme = readFileSync(join(pkg, "README.md"), "utf8");
-  const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
-  assert.ok(examples.length);
-  const files = examples.map(([, code], index) => {
-    const file = `example-${index}.ts`;
-    writeFileSync(join(cwd, file), code + "\n");
-    return file;
-  });
-  execFileSync(
-    "tsc",
-    ["--strict", "--module", "NodeNext", "--target", "ES2022", ...files],
-    { cwd, stdio: "inherit" },
-  );
-  for (const file of files)
-    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], { cwd });
   execFileSync(
     process.execPath,
     ["--input-type=module", "-e", 'import "@promptctl/candymotion"'],
     { cwd },
   );
+  const files = examplesFrom(pkg, cwd);
+  // [LAW:one-way-deps] A headless consumer has no browser ambient types.
+  execFileSync(
+    "tsc",
+    [
+      "--strict",
+      "--module",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      "--lib",
+      "ES2022",
+      ...files,
+    ],
+    { cwd, stdio: "inherit" },
+  );
+  for (const file of files)
+    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], { cwd });
 });
