@@ -206,11 +206,22 @@ for (const [owner, peer] of [
       const code = `const { createRequire: make } = require("node:module"); const load = make(__filename);`;
       run({ [common]: `${code} function f(load){load("${peer.name}")}` });
       rejects({ [common]: `${code} load("${peer.name}")` });
+      const dynamic =
+        'const {createRequire: make} = await import("node:module"); const load = make(import.meta.url);';
+      run({ [script]: `${dynamic} function f(load){load("${peer.name}")}` });
+      rejects({ [script]: `${dynamic} load("${peer.name}")` });
+      rejects({ [script]: `import.meta.resolve("${peer.name}")` });
+      run({
+        [script]: `const local = {resolve: x => x}; local.resolve("${peer.name}")`,
+      });
       rejects({
         [script]: `/** @typedef {import("${peer.name}").Value} Value */\nexport const x = 1`,
       });
       rejects({
         [script]: `/** @import { Value } from "${peer.name}" */\nexport const x = 1`,
+      });
+      rejects({
+        [script]: `/** @typedef {{\n * value: import("${peer.name}").Value\n * }} Box */\n/** @type {Box} */ const box = { value: 1 }`,
       });
       assert.throws(
         () => run({ [script]: loader + "load(variable)" }),

@@ -60,6 +60,13 @@ function loaderBindings(source: ts.SourceFile) {
   ): string | undefined {
     if (seen.has(node)) return;
     seen.add(node);
+    if (ts.isParenthesizedExpression(node) || ts.isAwaitExpression(node))
+      return binding(node.expression, seen);
+    if (
+      ts.isMetaProperty(node) &&
+      node.keywordToken === ts.SyntaxKind.ImportKeyword
+    )
+      return "import.meta";
     if (ts.isIdentifier(node)) {
       const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
       if (!decl)
@@ -92,16 +99,23 @@ function loaderBindings(source: ts.SourceFile) {
     if (ts.isPropertyAccessExpression(node)) {
       const owner = binding(node.expression, seen);
       if (owner === "module") return node.name.text;
+      if (owner === "import.meta" && node.name.text === "resolve")
+        return "import";
       if (owner === "require" && node.name.text === "resolve") return "require";
     }
     if (ts.isCallExpression(node)) {
       const call = binding(node.expression, seen);
       if (call === "createRequire") return "require";
-      if (call === "require" && nodeModule(node.arguments[0])) return "module";
+      if (
+        (call === "require" ||
+          node.expression.kind === ts.SyntaxKind.ImportKeyword) &&
+        nodeModule(node.arguments[0])
+      )
+        return "module";
     }
     return undefined;
   }
-  return (node: ts.Expression) => binding(node) === "require";
+  return binding;
 }
 
 function runtimeTarget(file: string, name: string, mode: ts.ResolutionMode) {
@@ -231,10 +245,6 @@ export function imports(
     );
   }
   let loader: ReturnType<typeof loaderBindings> | undefined;
-  const hasLoader = /\b(require|createRequire)\b/.test(source.text);
-  const jsdoc =
-    /\.[cm]?jsx?$/.test(file) &&
-    /@(import|[a-zA-Z]+[^\n]*import\s*\()/.test(source.text);
   function collect(node: ts.Node) {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       if (node.moduleSpecifier) follow(node.moduleSpecifier, executes(node));
@@ -244,17 +254,19 @@ export function imports(
     else if (ts.isExternalModuleReference(node))
       follow(node.expression, !node.parent.isTypeOnly, ts.ModuleKind.CommonJS);
     else if (ts.isCallExpression(node)) {
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword)
+      const kind =
+        node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ? "import"
+          : (loader ??= loaderBindings(source))(node.expression);
+      if (kind === "import")
         follow(node.arguments[0], true, ts.ModuleKind.ESNext);
-      else if (
-        hasLoader &&
-        (loader ??= loaderBindings(source))(node.expression)
-      )
+      if (kind === "require")
         follow(node.arguments[0], true, ts.ModuleKind.CommonJS);
     }
-    if (jsdoc) {
-      for (const child of node.getChildren(source)) collect(child);
-    } else ts.forEachChild(node, collect);
+    // TypeScript stores parsed JSDoc outside the children visited by forEachChild.
+    if ("jsDoc" in node && Array.isArray(node.jsDoc))
+      for (const doc of node.jsDoc) collect(doc);
+    ts.forEachChild(node, collect);
   }
   collect(source);
   return result;
