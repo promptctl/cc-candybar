@@ -19,12 +19,11 @@ const accent = {
     [3, 6],
   ],
 };
-let live = {
+const initial = {
   text: "A\u0301",
   accent,
   ink: ({ local }: Original) => `ink at ${local.x},${local.y}`,
 };
-const capture = live;
 const area = 4 * 4 - 2 * 2;
 if (left.area !== 6 || right.area !== 6 || left.area + right.area !== area)
   throw Error("ring area");
@@ -34,9 +33,8 @@ for (const order of [
   [right, left],
 ]) {
   const { sourceAt, survivors } = partition(order);
-  const paint = { ...capture, ink: clip(sourceAt, capture.ink, "red") };
-  if (paint.accent !== accent || paint.text !== "A\u0301")
-    throw Error("cluster");
+  const live = { ...initial };
+  const paint = { ...live, ink: clip(sourceAt, live.ink, "red") };
   const displayed = (part: typeof left, dx: number, x: number, y: number) => {
     const point = part.at(x - dx, y);
     return point && paint.ink(point);
@@ -55,7 +53,7 @@ for (const order of [
   const density = clip(sourceAt, (p: Original) => p.local.x * 2, 0);
   if (density(seam) !== 4 || density(edge) !== 0)
     throw Error("material density");
-  const blue = clip(sourceAt, capture.ink, "blue");
+  const blue = clip(sourceAt, initial.ink, "blue");
   if (
     paint.ink(edge) !== "red" ||
     blue(edge) !== "blue" ||
@@ -63,8 +61,12 @@ for (const order of [
     paint.ink(seam) !== blue(seam)
   )
     throw Error("edge appearance");
-  live = { text: "B", accent: { outline: [] }, ink: () => "reshaped" };
+  live.text = "B";
+  live.accent = { outline: [] };
+  live.ink = () => "reshaped";
   if (
+    paint.text !== "A\u0301" ||
+    paint.accent !== accent ||
     clip(sourceAt, live.ink, "red")(seam) !== "reshaped" ||
     displayed(right, 10, 13.5, 2) !== "ink at 3.5,2"
   )
@@ -109,7 +111,7 @@ function controls(map: Split, at: Fragment, old: Original) {
   // @ts-expect-error A position alone cannot distinguish the faces at a seam.
   map.sourceAt(at.local);
   // @ts-expect-error A newly exposed edge has no inherited sample.
-  capture.ink(map.sourceAt(at));
+  initial.ink(map.sourceAt(at));
   // @ts-expect-error There may be no survivor or several.
   const unchecked: Fragment = map.survivors(old).value;
   // @ts-expect-error A face and its local coordinates share a representation.
@@ -129,5 +131,5 @@ function controls(map: Split, at: Fragment, old: Original) {
   // @ts-expect-error The backward mapping cannot resolve an attachment.
   cut({ shape: sheet, anchor: old }, pieces, map.sourceAt);
   // @ts-expect-error The forward mapping cannot recover ink.
-  clip(map.survivors, capture.ink, "red");
+  clip(map.survivors, initial.ink, "red");
 }
