@@ -84,11 +84,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     open = false;
   }
 
-  // Resolve output positions while the caller can still run getters.
+  // A declaration or any one output getter may have ended the world.
+  resources.checkActive();
   const outputs: Array<Lifetime<W>> = [];
   if (returned) {
     const count = returned.length;
     for (let i = 0; i < count; i++) {
+      resources.checkActive();
       const name = returned[i];
       const binding = name && added?.binding(name);
       if (!binding)

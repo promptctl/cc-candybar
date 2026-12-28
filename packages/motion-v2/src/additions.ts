@@ -53,6 +53,7 @@ export function additions<W extends symbol>(
   const requests = new Map<Reading<W, unknown>, () => void>();
 
   function resolve(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
+    resources.checkActive();
     return input instanceof Local
       ? (names.get(input) as Reference<W, unknown> | undefined)
       : input;

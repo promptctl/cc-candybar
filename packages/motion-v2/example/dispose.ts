@@ -151,3 +151,44 @@ for (const phase of ["declaration", "result", "capture"]) {
   )
     throw Error("provider work outlived disposal");
 }
+
+// A returned tuple and a provider can both select values through getters.
+// Once one selection ends the world, no later application lookup is needed.
+for (const phase of ["before results", "first result", "first endpoint"]) {
+  const w = createWorld(stage);
+  function unexpected(): never {
+    throw Error("lookup after disposal");
+  }
+  const stopped = w.edit((d) => {
+    const a = d.install({ id, initial: 1 });
+    if (phase === "first endpoint") {
+      d.connect(["x", "y"], {
+        get x() {
+          result(w.dispose());
+          return a;
+        },
+        get y() {
+          return unexpected();
+        },
+      });
+    }
+    if (phase === "before results") result(w.dispose());
+    const names = [a, a] as const;
+    return Object.defineProperties(names, {
+      0: {
+        get() {
+          if (phase === "first result") result(w.dispose());
+          else unexpected();
+          return a;
+        },
+      },
+      1: { get: unexpected },
+    });
+  });
+  if (
+    stopped.accepted ||
+    stopped.cause !== "disposed world" ||
+    stopped.revision !== 1
+  )
+    throw Error("completed a disposed edit");
+}
