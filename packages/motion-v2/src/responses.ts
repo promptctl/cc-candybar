@@ -1,3 +1,4 @@
+import type { Scalar } from "./values.js";
 import type { Edit } from "./declaration.js";
 import type { Outcome } from "./outcome.js";
 import type { AcceptedInputs, Sample, Subscription, Watch } from "./watch.js";
@@ -6,17 +7,29 @@ export interface Response {
   readonly outcome: Outcome<undefined> | undefined;
 }
 type Action<W extends symbol> = (draft: Edit<W>) => undefined;
-export type Respond<W extends symbol> = (action: Action<W>) => Response;
+type Progress<R> = [R] extends [Scalar]
+  ? [progress?: Scalar]
+  : [progress: Scalar];
+export type Respond<W extends symbol, R = Scalar> = (
+  action: Action<W>,
+  ...progress: Progress<R>
+) => Response;
 
 export interface Control<W extends symbol, Stamp extends object> {
   <const T extends readonly [unknown, ...unknown[]], R>(
     inputs: AcceptedInputs<W, T>,
     measure: (...values: T) => R,
-    notify: (sample: Sample<R> & Stamp, respond: Respond<W>) => void,
+    notify: (sample: Sample<R> & Stamp, respond: Respond<W, R>) => void,
   ): Outcome<Subscription>;
 }
 
+interface Cause {
+  readonly controller: symbol;
+  readonly progress: Scalar;
+  readonly prior: Cause | undefined;
+}
 interface Pending<W extends symbol> {
+  cause: Cause;
   action: Action<W>;
   receipt: { outcome?: Outcome<undefined> };
 }
@@ -24,9 +37,10 @@ interface Pending<W extends symbol> {
 function request<W extends symbol>(
   action: Action<W>,
   queue: Array<Pending<W>>,
+  cause: Cause,
 ): Response {
   const item: Pending<W>["receipt"] = {};
-  queue.push({ action, receipt: item });
+  queue.push({ action, receipt: item, cause });
   return {
     get outcome() {
       return item.outcome;
@@ -34,14 +48,14 @@ function request<W extends symbol>(
   };
 }
 
-function deliver<W extends symbol>(
-  notify: (respond: Respond<W>) => void,
-  submit: Respond<W> | undefined,
+function deliver<W extends symbol, R>(
+  notify: (respond: Respond<W, R>) => void,
+  submit: Respond<W, R> | undefined,
 ) {
   try {
-    notify((action) => {
+    notify((action, ...progress) => {
       if (!submit) throw Error("response outside observation");
-      return submit(action);
+      return submit(action, ...progress);
     });
   } finally {
     submit = undefined;
@@ -54,16 +68,16 @@ export function responses<W extends symbol>(
   submit: (action: Action<W>) => Outcome<undefined>,
   revision: () => number,
 ) {
-  let draining = false;
+  let prior: Cause | undefined;
   let pending: Array<Pending<W>> = [];
   function drain() {
-    if (draining || !pending.length) return;
-    draining = true;
+    if (prior || !pending.length) return;
     try {
       while (pending.length) {
         const batch = pending;
         pending = [];
-        for (const { action, receipt } of batch) {
+        for (const { action, receipt, cause } of batch) {
+          prior = cause;
           try {
             receipt.outcome = submit(action);
           } catch (error) {
@@ -78,18 +92,44 @@ export function responses<W extends symbol>(
         }
       }
     } finally {
-      draining = false;
+      prior = undefined;
     }
   }
   function control<Stamp extends object>(
     watch: Watch<W, Stamp>,
   ): Control<W, Stamp> {
-    return (inputs, measure, notify) => {
+    return function <const T extends readonly [unknown, ...unknown[]], R>(
+      inputs: AcceptedInputs<W, T>,
+      measure: (...values: T) => R,
+      notify: (sample: Sample<R> & Stamp, respond: Respond<W, R>) => void,
+    ) {
+      const controller = Symbol();
       const subscription = watch(inputs, measure, (sample) => {
-        deliver<W>(
+        let cycle: Outcome<undefined> | undefined;
+        deliver<W, R>(
           (respond) => notify(sample, respond),
-          (action) => request(action, pending),
+          (action, ...key) => {
+            const progress = key.length ? key[0] : (sample.result as Scalar);
+            // Only ancestors can form a cycle. Equal independent submissions
+            // from this delivery must each enter their own edit boundary.
+            for (let parent = prior; parent; parent = parent.prior) {
+              if (
+                parent.controller === controller &&
+                Object.is(parent.progress, progress)
+              ) {
+                cycle = {
+                  accepted: false,
+                  cause: "repeated response",
+                  target: notify,
+                  revision: sample.revision,
+                };
+                return { outcome: cycle };
+              }
+            }
+            return request(action, pending, { controller, progress, prior });
+          },
         );
+        if (cycle) throw cycle;
       });
       if (subscription.accepted) drain();
       return subscription;

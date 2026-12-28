@@ -344,6 +344,7 @@ function open<W extends symbol>(
       calculating = true;
       try {
         let remaining = begin();
+        let last = revision;
         while (
           remaining &&
           (graph.pending || (timed && graph.requiresInterval))
@@ -357,10 +358,14 @@ function open<W extends symbol>(
             interval,
           });
           if (!result.accepted) return result;
+          // A controller can have accepted a later edit before change returns.
+          last = result.revision;
           remaining--;
+          const closed = unavailable(calculate);
+          if (remaining && closed) return closed;
         }
         if (remaining) progress(remaining);
-        return accepted(undefined);
+        return accepted(undefined, last);
       } finally {
         calculating = false;
       }

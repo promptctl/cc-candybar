@@ -48,6 +48,7 @@ export type Outcome<T> =
         | "foreign local"
         | "conflicting writes"
         | "stale calculation"
+        | "repeated response"
         | Busy;
       readonly revision: number;
     }

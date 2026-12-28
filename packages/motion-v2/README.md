@@ -700,7 +700,15 @@ Submit an edit during the callback with `respond(d => d.set(target, value))`.
 The returned receipt gets its `outcome` after this delivery finishes. Responses
 run in submission order, each at its own edit boundary, before the next
 simulation interval. Unsubscribing leaves already submitted edits in place.
-The triggering edit reports its own revision. See `example/controller.ts`.
+The triggering edit or interval reports its own revision.
+
+For immediate feedback, the measured scalar identifies the controller’s
+progress. Use `respond(edit, progress)` when progress depends on another
+quantity, such as a remaining count. A structured measurement requires
+that explicit scalar. Returning to the same controller and progress value
+along one chain refuses the repeating request with `repeated response`
+and stops that controller. Two separate submissions can still be equal.
+See `example/controller.ts`.
 
 ## Emit an occurrence
 

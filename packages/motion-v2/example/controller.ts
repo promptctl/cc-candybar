@@ -155,3 +155,171 @@ result(
 const two = w.time.advance(2);
 if (!two.accepted || result(w.read(x)) !== 13 || starts.join() !== "0,1")
   throw Error("response missed next interval");
+
+for (const timed of [false, true]) {
+  const stage = createTimedWorld(scope, step);
+  const point = (initial: number) =>
+    result(stage.install({ id: Symbol(), initial }));
+  const input = point(1),
+    output = point(0),
+    response = point(0);
+  const samples: number[] = [];
+  result(
+    stage.control(
+      [accepted(output)],
+      (n) => n,
+      (sample, send) => {
+        if (sample.result === 1) {
+          samples.push(sample.revision);
+          send((d) => d.set(response, 2));
+        }
+      },
+    ),
+  );
+  result(
+    stage.edit((d) => {
+      if (timed)
+        d.evolve(
+          [output],
+          {
+            initial: 0,
+            evolve(p, n: number) {
+              return {
+                next: p + 1,
+                output: [n],
+                needs: [],
+                occurrences: ["done"],
+              };
+            },
+          },
+          [0],
+          [accepted(input)],
+          (n) => n,
+        );
+      else d.derive(output, Number, [0], [accepted(input)], (n) => n);
+    }),
+  );
+  const before = stage.revision;
+  const interval = timed ? stage.time.advance(3) : undefined;
+  const completed = interval ?? stage.calculate();
+  if (
+    !completed.accepted ||
+    completed.revision !== before + 1 ||
+    samples.join() !== String(completed.revision) ||
+    (interval &&
+      (interval.tick.value !== 3 ||
+        interval.occurrences[0]?.revision !== completed.revision)) ||
+    result(stage.read(response)) !== 2 ||
+    stage.revision !== before + 2
+  )
+    throw Error("response relabelled its cause");
+}
+
+const mirrors = createTimedWorld(scope, step);
+const cell = () => result(mirrors.install({ id: Symbol(), initial: 2 }));
+const a = cell(),
+  b = cell();
+const submitted: Response[] = [];
+function mirror(from: typeof a, to: typeof a) {
+  return result(
+    mirrors.control(
+      [accepted(from)],
+      (n) => n,
+      (s, send) => {
+        if (submitted.length >= 12) throw Error("cycle escaped");
+        submitted.push(send((d) => d.set(to, s.result)));
+      },
+    ),
+  );
+}
+const left = mirror(a, b),
+  right = mirror(b, a);
+submitted.length = 0;
+const original = mirrors.edit((d) => {
+  d.set(a, 1);
+  d.set(b, 0);
+});
+const failures = submitted.filter(
+  (r) =>
+    r.outcome && !r.outcome.accepted && r.outcome.cause === "repeated response",
+);
+if (
+  !original.accepted ||
+  !left.failure ||
+  !right.failure ||
+  submitted.length >= 12 ||
+  failures.length !== 2 ||
+  mirrors.time.tick.value !== 0
+)
+  throw Error("immediate cycle");
+const steps: Response[] = [];
+let remaining = 40;
+const progress = result(
+  mirrors.control(
+    [accepted(a)],
+    (n) => ({ n }),
+    (s, send) => {
+      if (remaining)
+        steps.push(send((d) => d.set(a, 1 - s.result.n), remaining--));
+    },
+  ),
+);
+if (
+  progress.failure ||
+  steps.length !== 40 ||
+  steps.some((r) => !r.outcome?.accepted)
+)
+  throw Error("lost progressing response");
+const sameAction = () => undefined;
+const distinct: Response[] = [];
+result(
+  mirrors.control([accepted(a)], Number, (_, respond) =>
+    distinct.push(respond(sameAction), respond(sameAction)),
+  ),
+);
+if (
+  distinct.length !== 2 ||
+  distinct[0]?.outcome?.revision === distinct[1]?.outcome?.revision
+)
+  throw Error("coalesced submissions");
+
+const closing = createTimedWorld(scope, step);
+const target = result(closing.install({ id: Symbol(), initial: 0 }));
+result(
+  closing.control([accepted(target)], Number, (s, send) => {
+    if (s.result === 1)
+      send(() => {
+        result(closing.dispose());
+      });
+  }),
+);
+result(
+  closing.edit((d) => {
+    d.evolve(
+      [target],
+      {
+        initial: 0,
+        evolve(p, n: number) {
+          return {
+            next: p + 1,
+            output: [n + 1],
+            needs: [{ kind: "advance", cause: "live" }],
+            occurrences: [1],
+          };
+        },
+      },
+      [0],
+      [accepted(target)],
+      (n) => n,
+    );
+  }),
+);
+const ended = closing.time.advance(8);
+if (
+  ended.accepted ||
+  ended.cause !== "disposed world" ||
+  ended.completed !== 1 ||
+  ended.occurrences.length !== 1 ||
+  closing.time.tick.value !== 1
+)
+  throw Error("idle span after disposal");
