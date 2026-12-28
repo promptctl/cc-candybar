@@ -96,7 +96,8 @@ const lightVertex =
   attributes +
   `
   varying vec3 local;
-  varying float incoming;
+  varying vec3 light;
+  uniform sampler2D paint;
   void main(){
     float speed=length(velocity.xy);
     vec2 direction=velocity.xy/max(speed,.001);
@@ -104,18 +105,14 @@ const lightVertex =
     float trail=min(16.,speed*.01);
     local=vec3(position.x*(60.+trail)-trail*.5,position.y*60.,trail);
     vec2 offset=local.x*direction+local.y*vec2(-direction.y,direction.x);
-    incoming=velocity.w;
-    tint=intensity;
-    ink=uvOf(vec2(.5));
-    gl_Position=projectPoint(pose.xy+offset*step(.0001,tint.a+incoming),0.);
+    light=intensity.rgb*pow(intensity.a,.8);
+    if(velocity.w>0.)light+=(texture2D(paint,uvOf(vec2(.5))).rgb+.14)*velocity.w;
+    gl_Position=projectPoint(pose.xy+offset*step(.0001,intensity.a+velocity.w),0.);
   }
 `;
 const lightFragment = `
   varying vec3 local;
-  varying float incoming;
-  varying vec2 ink;
-  varying vec4 tint;
-  uniform sampler2D paint;
+  varying vec3 light;
   void main(){
     float back=clamp(-local.x,0.,local.z);
     vec2 d=local.xy+vec2(back,0.);
@@ -123,7 +120,6 @@ const lightFragment = `
     float weight=1.-.82*back/max(.01,local.z);
     float bulb=4.6*exp(-3.2*r)+.25*exp(-.48*r);
     float spill=.78*max(0.,1./(18.+r)-1./918.);
-    vec3 light=tint.rgb*pow(tint.a,.8)+(texture2D(paint,ink).rgb+.14)*incoming;
     gl_FragColor=vec4(light*weight*(bulb+spill),1.);
   }
 `;
@@ -300,8 +296,11 @@ export function stage(canvas: HTMLCanvasElement) {
           });
         });
         geom.instanceCount = n;
-        for (const attribute of [tile, pose, velocity, intensity])
+        for (const attribute of [tile, pose, velocity, intensity]) {
+          attribute.clearUpdateRanges();
+          attribute.addUpdateRange(0, n * 4);
           attribute.needsUpdate = true;
+        }
       },
       dispose() {
         paint.dispose();
@@ -340,6 +339,15 @@ export function stage(canvas: HTMLCanvasElement) {
       if (canvas.width !== w || canvas.height !== h) gpu.setSize(w, h, false);
       gpu.getDrawingBufferSize(globals.resolution.value);
       target.setSize(Math.round(width), Math.round(height));
+    },
+    clearRow(row: number, fraction: number) {
+      const edge = (n: number) =>
+        Math.round(canvas.height * (1 - n * fraction));
+      const bottom = edge(row + 1);
+      gpu.setScissor(0, bottom, canvas.width, edge(row) - bottom);
+      gpu.setScissorTest(true);
+      gpu.clear();
+      gpu.setScissorTest(false);
     },
     paint(frame: ShatterFrame, before: Surface | undefined, after: Surface) {
       if (old?.layout !== before?.segments) {

@@ -60,13 +60,19 @@ function line(text: string, action?: string): PanelRow {
   };
 }
 
+function readPixels(canvas: HTMLCanvasElement, height = canvas.height) {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = height;
+  const context = copy.getContext("2d")!;
+  context.drawImage(canvas, 0, 0);
+  return context.getImageData(0, 0, copy.width, height);
+}
+
 // [LAW:behavior-not-structure] Measure the area still carrying each
 // label's color. Fragments can tumble, cool and change brightness.
 function paintArea(canvas: HTMLCanvasElement) {
-  const { width, height } = canvas;
-  const pixels = canvas
-    .getContext("2d")!
-    .getImageData(0, 0, width, height).data;
+  const pixels = readPixels(canvas).data;
   const area = { blue: 0, green: 0, amber: 0, red: 0 };
   for (let i = 0; i < pixels.length; i += 4) {
     const r = pixels[i]!,
@@ -196,6 +202,22 @@ async function measure(): Promise<string> {
   const child = need(frame.contentWindow, "child window");
   const doc = child.document;
 
+  // The probe inspects frames after the compositor has consumed them.
+  // Retain WebGL pixels only in this child, for the duration of the test.
+  const canvases = (child as Window & typeof globalThis).HTMLCanvasElement
+    .prototype;
+  const getContext = canvases.getContext;
+  canvases.getContext = function (
+    this: HTMLCanvasElement,
+    type: string,
+    options?: object,
+  ) {
+    return getContext.call(
+      this,
+      type,
+      type === "webgl2" ? { ...options, preserveDrawingBuffer: true } : options,
+    );
+  } as typeof getContext;
   const requests: string[] = [];
   const proto = (child as Window & typeof globalThis).CanvasRenderingContext2D
     .prototype;
@@ -701,9 +723,7 @@ async function measure(): Promise<string> {
       throw Error("Shatter preview disappeared before breakup");
     return paintArea(layer).blue < beforeBreak / 2;
   });
-  const menuPixels = layer
-    .getContext("2d")!
-    .getImageData(0, 0, layer.width, CELL * 4);
+  const menuPixels = readPixels(layer, CELL * 4);
   if (menuPixels.data.some((v, i) => i % 4 === 3 && v))
     throw Error("Shatter covered the preview menu");
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));

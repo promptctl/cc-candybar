@@ -16,8 +16,7 @@ export function shatterDisplay(bar: HTMLElement) {
   const doc = bar.ownerDocument;
   const grid = contour(doc);
   const display = stage(doc.createElement("canvas"));
-  const overlay = doc.createElement("canvas");
-  const ctx = overlay.getContext("2d")!;
+  const overlay = display.canvas;
   overlay.dataset.shatter = "";
   overlay.setAttribute("aria-hidden", "true");
   overlay.style.cssText =
@@ -60,32 +59,20 @@ export function shatterDisplay(bar: HTMLElement) {
       display.clear();
     }
 
-    function draw() {
+    function draw(elapsed: number) {
       if (!motion || !art.surface) return false;
-      const frame = motion.sample((now() - start) / 1000);
+      const frame = motion.sample(elapsed);
       if (frame.idle) return false;
       display.paint(frame, before, art.surface);
-      // Only transfer the WebGL result. A preview menu can occupy rows
-      // above or between the animated rows and stays fully interactive.
-      const { width, height } = display.canvas;
-      if (overlay.width !== width) overlay.width = width;
-      if (overlay.height !== height) overlay.height = height;
-      ctx.clearRect(0, 0, width, height);
-      ctx.save();
-      ctx.beginPath();
-      const ratio = height / art.viewport.height;
-      for (const [row, active] of art.active.entries()) {
-        if (active)
-          ctx.rect(0, row * art.line * ratio, width, art.line * ratio);
-      }
-      ctx.clip();
-      ctx.drawImage(display.canvas, 0, 0);
-      ctx.restore();
+      // Preview controls occupy real rows and remain interactive.
+      art.active.forEach((active, row) => {
+        if (!active) display.clearRow(row, art.line / art.viewport.height);
+      });
       return true;
     }
     function animate() {
       try {
-        if (draw()) return 0;
+        if (draw((now() - start) / 1000)) return 0;
       } catch (error) {
         dispose();
         failed(error instanceof Error ? error : Error(String(error)));
@@ -122,11 +109,13 @@ export function shatterDisplay(bar: HTMLElement) {
         }
         art = next;
         if (!cancel) {
-          start = now();
           bar.append(overlay);
+          // First use can compile shaders. Start elapsed time once the
+          // first picture exists so compilation never ages the material.
+          draw(0);
+          start = now();
           cancel = animatePanel(doc.defaultView!, now, start, animate);
         }
-        draw();
       },
     };
   }
