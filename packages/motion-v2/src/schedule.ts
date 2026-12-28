@@ -33,14 +33,14 @@ export function captureNeeds(needs: readonly Need[]) {
 
 // [LAW:one-source-of-truth] The host and the execution loop ask the
 // same question. At a tick, previously submitted edits precede deadlines.
-export function nextWork<T>(
+export function nextWork<T extends { readonly ref: Admission }>(
   now: Tick,
   work: {
     readonly due: ReadonlyMap<T, string>;
-    readonly agenda: ReadonlyArray<Appointment<T>>;
+    readonly agenda: Calendar<T>;
   },
 ) {
-  const first = work.agenda[0];
+  const first = work.agenda.first;
   if (!work.due.size || (first && first.tick.value <= now.value)) return first;
   return { kind: "interval", tick: tick(now.value + 1) } as const;
 }
@@ -59,27 +59,46 @@ export function future(
   };
 }
 
-// [LAW:no-ambient-temporal-coupling] Keep submission order among equals.
-// An input can cancel a deadline even when both name the arriving tick.
-export function schedule<T>(
-  prior: ReadonlyArray<Appointment<T>>,
-  retired: ReadonlyMap<Admission, string>,
-  evaluated: ReadonlySet<T>,
-  added: ReadonlyArray<Appointment<T>>,
-): ReadonlyArray<Appointment<T>> {
-  if (!added.length && (!prior.length || (!retired.size && !evaluated.size)))
-    return prior;
-  const next = prior.filter(
-    (request) =>
-      !retired.has(request.owner) &&
-      (request.kind !== "deadline" || !evaluated.has(request.item)),
-  );
-  if (!added.length) return next;
-  return next
-    .concat(added)
-    .sort(
-      (a, b) =>
-        a.tick.value - b.tick.value ||
-        Number(a.kind === "deadline") - Number(b.kind === "deadline"),
+// [LAW:locality-or-seam] A step with no changes to scheduled owners
+// need not visit any of the sleeping population's deadlines.
+export class Calendar<T extends { readonly ref: Admission }> {
+  private readonly owners: Set<Admission>;
+  constructor(readonly requests: ReadonlyArray<Appointment<T>> = []) {
+    this.owners = new Set(requests.map((request) => request.owner));
+  }
+  get first() {
+    return this.requests[0];
+  }
+
+  update(
+    retired: ReadonlyMap<Admission, string>,
+    evaluated: ReadonlySet<T>,
+    added: ReadonlyArray<Appointment<T>>,
+  ): Calendar<T> {
+    if (!added.length && !this.affected(retired, evaluated)) return this;
+    const next = this.requests.filter(
+      (request) =>
+        !retired.has(request.owner) &&
+        (request.kind !== "deadline" || !evaluated.has(request.item)),
     );
+    // Stable sorting preserves submission order among equals. A queued
+    // input can cancel a deadline even on the very tick it is due.
+    for (const request of added) next.push(request);
+    if (added.length)
+      next.sort(
+        (a, b) =>
+          a.tick.value - b.tick.value ||
+          Number(a.kind === "deadline") - Number(b.kind === "deadline"),
+      );
+    return new Calendar(next);
+  }
+  private affected(
+    retired: ReadonlyMap<Admission, string>,
+    evaluated: ReadonlySet<T>,
+  ) {
+    if (!this.owners.size) return false;
+    for (const ref of retired.keys()) if (this.owners.has(ref)) return true;
+    for (const item of evaluated) if (this.owners.has(item.ref)) return true;
+    return false;
+  }
 }

@@ -1,5 +1,5 @@
 import type { Need, Tick } from "./description.js";
-import { future, schedule, type Appointment, type Input } from "./schedule.js";
+import { future, Calendar, type Appointment, type Input } from "./schedule.js";
 import type { Admission, Rejection, Target, Timed } from "./binding.js";
 
 export interface Dependency {
@@ -25,7 +25,7 @@ interface Graph {
 export interface Execution {
   readonly graph: Graph;
   readonly due: ReadonlyMap<Calculation, string>;
-  readonly agenda: ReadonlyArray<Appointment<Calculation>>;
+  readonly agenda: Calendar<Calculation>;
 }
 
 export function empty(): Execution {
@@ -37,7 +37,7 @@ export function empty(): Execution {
       current: new Map(),
     },
     due: new Map(),
-    agenda: [],
+    agenda: new Calendar<Calculation>(),
   };
 }
 
@@ -228,7 +228,7 @@ export function replan(
   return {
     graph,
     due,
-    agenda: schedule(prior.agenda, retired, evaluated, requests),
+    agenda: prior.agenda.update(retired, evaluated, requests),
   };
 }
 

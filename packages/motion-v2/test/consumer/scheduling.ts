@@ -424,3 +424,37 @@ equal(
   }).accepted,
   false,
 );
+
+// Replacing the set consumes the old deadline even when the change and
+// the deadline would otherwise both run before the end of this call.
+const rescheduled = createWorld(Symbol());
+const firedAt: number[] = [];
+const interrupt: Motor = {
+  id: Symbol(),
+  initial: 0,
+  initialNeeds: [change, due(6)],
+  evolution(n, { drive }, when) {
+    firedAt.push(when.to.value);
+    return {
+      kind: "advance",
+      next: n + 1,
+      output: [drive],
+      needs: n === 0 ? [due(9)] : [],
+    };
+  },
+};
+const command = value(
+  rescheduled.edit((d) => {
+    const drive = d.install(cell(0));
+    d.evolve(interrupt, { drive: accepted(drive) }, [d.install(cell(0))]);
+    return {
+      raise: d.setAt(Symbol(), tick(2), drive, 1, "raise"),
+      cancel: d.setAt(Symbol(), tick(5), drive, 2, "unused"),
+    };
+  }),
+);
+value(rescheduled.withdraw(command.cancel));
+value(rescheduled.compute(10));
+equal(firedAt.join(), "3,9");
+equal(rescheduled.wake, undefined);
+equal(rescheduled.read(command.raise).accepted, false);

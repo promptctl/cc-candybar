@@ -861,7 +861,7 @@ export function createWorld<W extends symbol>(
     }
     function inputs() {
       for (;;) {
-        const input = execution.agenda[0];
+        const input = execution.agenda.first;
         if (
           !input ||
           input.tick.value !== clock.tick.value ||
@@ -876,7 +876,7 @@ export function createWorld<W extends symbol>(
     // its earlier submissions before responses, then consult live work again.
     while (
       clock.tick.value < span.end ||
-      execution.agenda[0]?.tick.value === clock.tick.value
+      execution.agenda.first?.tick.value === clock.tick.value
     ) {
       const work = nextWork(clock.tick, execution);
       if (!work || work.tick.value > span.end) {
