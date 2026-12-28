@@ -2,39 +2,73 @@ import { accepted, createTimedWorld } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { step, ms } from "./drive.js";
 
-// Only this adapter owns host timer state. It receives no object list,
-// solver state, completion predicate or observer cursor.
-export function host(
-  time: {
-    readonly wake:
-      | { tick: { value: number }; delay: { value: number } }
-      | undefined;
-  },
-  arm: (delay: number) => () => void,
-) {
-  let armed: { tick: number; delay: number; cancel: () => void } | undefined;
+import { host } from "./host.js";
+
+function timersFor(time: Parameters<typeof host>[0]) {
+  const live = new Set<{ delay: number; fire: () => boolean }>();
+  let requests = 0,
+    cancellations = 0;
+  const update = host(time, (delay, fire) => {
+    const entry = { delay, fire };
+    requests++;
+    live.add(entry);
+    return () => {
+      cancellations++;
+      live.delete(entry);
+    };
+  });
   return {
-    update() {
-      const wake = time.wake;
-      if (
-        wake &&
-        armed?.tick === wake.tick.value &&
-        armed.delay === wake.delay.value
-      )
-        return;
-      armed?.cancel();
-      armed = wake
-        ? {
-            tick: wake.tick.value,
-            delay: wake.delay.value,
-            cancel: arm(wake.delay.value),
-          }
-        : undefined;
+    update,
+    get requests() {
+      return requests;
     },
-    fired() {
-      armed = undefined;
+    get cancellations() {
+      return cancellations;
+    },
+    get size() {
+      return live.size;
+    },
+    only() {
+      const timer = live.values().next().value;
+      if (!timer || live.size !== 1) throw Error("expected exactly one timer");
+      return timer;
+    },
+    deliver() {
+      const timer = this.only();
+      live.delete(timer);
+      if (!timer.fire() || timer.fire()) throw Error("wrong callback identity");
+      return timer.delay;
     },
   };
+}
+
+for (const elapsed of [0, 5]) {
+  const w = createTimedWorld(Symbol(), step);
+  result(
+    w.edit((d) => {
+      d.onInterval(() => ({ needs: [] }));
+    }),
+  );
+  const timers = timersFor(w.time);
+  timers.update(0);
+  const old = timers.only();
+  result(w.time.setRate(0.5, ms(elapsed)));
+  timers.update(elapsed);
+  const current = timers.only();
+  if (
+    current === old ||
+    elapsed + current.delay !== 20 - elapsed ||
+    timers.cancellations !== 1
+  )
+    throw Error("stale absolute deadline");
+  if (old.fire()) throw Error("cancelled alarm");
+  result(w.time.elapse(ms(10 - elapsed)));
+  timers.update(10);
+  if (timers.only() !== current || timers.requests !== 2)
+    throw Error("duplicate host timer");
+  result(w.time.elapse(ms(elapsed + timers.deliver() - 10)));
+  timers.update(20 - elapsed);
+  if (w.time.tick.value !== 1 || timers.size) throw Error("wrong interval");
 }
 
 for (const playback of [1, 0.045]) {
@@ -78,39 +112,29 @@ for (const playback of [1, 0.045]) {
       (s) => conditions.push(s.result),
     ),
   );
-  const timers = new Set<number>();
-  let requests = 0;
-  const adapter = host(w.time, (delay) => {
-    requests++;
-    timers.add(delay);
-    return () => {
-      timers.delete(delay);
-    };
-  });
+  const timers = timersFor(w.time);
+  let now = 0;
   function deliver() {
-    const wait = timers.values().next().value;
-    if (wait === undefined || timers.size !== 1)
-      throw Error("expected one timer");
-    timers.delete(wait);
-    adapter.fired();
-    result(w.time.elapse(ms(wait)));
-    adapter.update();
+    const waited = timers.deliver();
+    now += waited;
+    result(w.time.elapse(ms(waited)));
+    timers.update(now);
   }
-  adapter.update();
+  timers.update(now);
   for (let n = 0; n < 4; n++) deliver();
   if (
     timers.size ||
-    requests !== 4 ||
+    timers.requests !== 4 ||
     starts.join() !== "0,1,2,3" ||
     conditions.some(Boolean)
   )
     throw Error("target kept world running");
   result(w.time.advance(360000));
-  adapter.update();
+  timers.update(now);
   if (timers.size || starts.length !== 4 || reader.read().length !== 1)
     throw Error("poll at rest");
   result(w.set(signal, 1));
-  adapter.update();
+  timers.update(now);
   deliver();
   if (starts.at(-1) !== 360004 || timers.size || result(w.read(speed)) !== 0)
     throw Error("incorrect wake");

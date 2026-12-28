@@ -748,7 +748,10 @@ When it is undefined, a host can leave its physical timer disarmed. Recheck
 after an edit, wake or playback change. A live body or an unsatisfied
 condition can remain in a sleeping world indefinitely. Pause retains work.
 `world.needsCalculation` only describes what a direct pure round can do.
-See `example/rest.ts`.
+See `example/rest.ts`. The timer in `example/host.ts` compares absolute
+host deadlines after elapsed time is accounted for. Its callback returns
+true once for the live timer. Ignore cancelled or duplicate callbacks.
+`example/sleeper.ts` exercises both cases and the 0.045× playback rate.
 
 Return `{ kind: "change", input: "width", cause: "clamp width" }` in
 `needs` to wait for the declared width reading. Only the selected roles
