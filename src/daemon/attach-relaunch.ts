@@ -217,13 +217,41 @@ async function pressInPane(
       ok: false,
       reason: `tmux pane ${hint.pane} shows another session's ${name}`,
     };
-  const exited = await interruptUntilExit(
-    clock,
-    name,
-    running,
-    () => tmux([["send-keys", "-t", hint.pane, "C-c"]]),
-    signal,
-  );
+  const interrupt = () =>
+    interruptUntilExit(
+      clock,
+      name,
+      running,
+      () => tmux([["send-keys", "-t", hint.pane, "C-c"]]),
+      signal,
+    );
+  // With Claude as the pane's command, there is no shell to type into
+  // after it exits. Keep this pane until tmux can start the helper in it.
+  if (pane.pid === pid) {
+    const saved = await tmux([
+      ["show-options", "-pqv", "-t", hint.pane, "remain-on-exit"],
+      ["set-option", "-p", "-t", hint.pane, "remain-on-exit", "on"],
+    ]);
+    if (!saved.ok) return saved;
+    const option = saved.out.trim();
+    let result: Pressed;
+    let restored: Read;
+    try {
+      const exited = await interrupt();
+      // Without -k tmux refuses to replace a running process.
+      result = exited.ok
+        ? await tmux([["respawn-pane", "-t", hint.pane, command]])
+        : exited;
+    } finally {
+      restored = await tmux([
+        option
+          ? ["set-option", "-p", "-t", hint.pane, "remain-on-exit", option]
+          : ["set-option", "-pu", "-t", hint.pane, "remain-on-exit"],
+      ]);
+    }
+    return restored.ok ? result : restored;
+  }
+  const exited = await interrupt();
   if (!exited.ok) return exited;
   return tmux([
     ["send-keys", "-t", hint.pane, "-l", command],

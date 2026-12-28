@@ -48,6 +48,9 @@ function relaunch(terminal: Terminal) {
   }
   const sid = sessionIdOf("00000000-0000-4000-8000-000000000001");
   const pid = 1234;
+  const rootPid =
+    terminal.kind === "pane" && terminal.closesOnExit ? pid : 4321;
+  const options: string[] = [];
   const hint = { socket: "/test/tmux", pane: "%1", server: 9, truecolor: null };
   const keyboard = stage("bin/cc-candybar-window");
   const firstOnPath = stage("bin/claude");
@@ -155,7 +158,7 @@ function relaunch(terminal: Terminal) {
     sourceEdges: {
       async inspect(pane, claims) {
         expect(terminal.kind).toBe("pane");
-        expect(pane).toEqual({ pid: 4321, tty: "/dev/ttys004" });
+        expect(pane).toEqual({ pid: rootPid, tty: "/dev/ttys004" });
         expect(claims).toEqual([{ sid, pid }]);
         return terminal.kind === "pane" && terminal.foreground
           ? { kind: "confirmed", sid, pid, through: pid }
@@ -207,7 +210,32 @@ function relaunch(terminal: Terminal) {
                 hint.pane,
                 "#{pane_pid} #{pane_tty}",
               ]);
-              return ok("4321 /dev/ttys004\n");
+              return ok(`${rootPid} /dev/ttys004\n`);
+            }
+            if (name === "show-options") {
+              expect(words).toEqual([
+                "-pqv",
+                "-t",
+                hint.pane,
+                "remain-on-exit",
+              ]);
+              continue;
+            }
+            if (name === "set-option") {
+              expect(words.slice(1, 4)).toEqual([
+                "-t",
+                hint.pane,
+                "remain-on-exit",
+              ]);
+              options.push(words[0] === "-pu" ? "inherit" : words[4]!);
+              continue;
+            }
+            if (name === "respawn-pane") {
+              expect(words).toEqual(["-t", hint.pane, expect.any(String)]);
+              expect(options).toEqual(["on"]);
+              expect(claudeRuns()).toBe(false);
+              await run(words[2]!);
+              continue;
             }
             expect(name).toBe("send-keys");
             const [pane, keys] =
@@ -243,6 +271,7 @@ function relaunch(terminal: Terminal) {
   });
   return {
     click,
+    options,
     messages,
     typed,
     turns,
@@ -355,20 +384,24 @@ test("a pane where Claude is not in front takes no key", async () => {
   expect([received("%1"), received(active)]).toEqual([[], []]);
 });
 
-// Claude as the pane's own command closes the pane as it exits, so the line
-// has nowhere to go once Claude is gone.
-test("a pane that closes as Claude exits gives the copied resume line", async () => {
-  const { click, sid, typed } = relaunch({
+test("a direct Claude pane restarts the attached client in place and restores inheritance", async () => {
+  const { click, options, received, messages, sid } = relaunch({
     kind: "pane",
     foreground: true,
     closesOnExit: true,
   });
-  await expect(click).rejects.toThrow(
-    new RegExp(
-      `can't find pane: %1.*\\. Claude Code has exited\\. Clear any partial command in its terminal, then run .*--resume ${sid}$`,
-    ),
-  );
-  expect(typed).toEqual([]);
+  await click;
+  expect(received("%1")).toEqual([
+    { keys: ["C-c"], claudeRan: true },
+    { keys: ["C-c"], claudeRan: true },
+  ]);
+  expect(options).toEqual(["on", "inherit"]);
+  expect(JSON.parse(messages[0]!).resume).toEqual([
+    "--model",
+    "opus",
+    "--resume",
+    sid,
+  ]);
 });
 
 // The pane gives up on a Claude that outlasts its Ctrl+C at the same limit

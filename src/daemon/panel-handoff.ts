@@ -41,15 +41,17 @@ function drawing({ cells, fit }: JuicedFrame, revision: number): PanelFrame {
   };
 }
 
-interface Switch {
+type Source =
+  | { direction: "web"; terminal: JuicedFrame }
+  | { direction: "hold" | "juiced"; terminal?: JuicedFrame };
+
+type Switch = Source & {
   readonly owner: RendererName;
   readonly seed: number;
   cancelTimer: () => void;
-  direction: "hold" | "web" | "juiced";
-  terminal?: JuicedFrame;
   revision?: number;
   presented?: { revision: number; terminal: JuicedFrame };
-}
+};
 
 interface Ports {
   clock: Pick<Timekeeper, "after">;
@@ -71,8 +73,7 @@ export class PanelHandoffs {
     { deep: false },
   );
   private revision = 0;
-  // The one session the display shows, and so the only one with a panel to
-  // hand off.
+  // Only a switch leaving WebKit already has a panel.
   private bound: SessionId | null = null;
   constructor(private readonly ports: Ports) {}
 
@@ -88,28 +89,22 @@ export class PanelHandoffs {
     );
   }
 
-  private open(
-    session: SessionId,
-    owner: RendererName,
-    direction: Switch["direction"],
-  ) {
+  private open(session: SessionId, owner: RendererName, source: Source) {
     const seed = this.ports.seed();
     // The attached controller may retry after five seconds on its next poll.
     // A lost destination can abandon a hold, never authorize a late start.
     const cancelTimer = this.ports.clock.after(
       "release pending statusline " + session,
-      direction === "hold" ? ATTACH_BUDGET_MS : 15000,
+      source.direction === "hold" ? ATTACH_BUDGET_MS : 15000,
       () => this.end(session, "destination did not arrive", seed),
       { unref: true },
     );
-    const value: Switch = { owner, seed, cancelTimer, direction };
+    const value: Switch = { owner, seed, cancelTimer, ...source };
     runInAction(() => this.active.set(session, value));
     return value;
   }
 
-  // [LAW:single-enforcer] A switch joins a session's terminal and its panel,
-  // and only the bound session has a panel: a session the display leaves
-  // ends its switch, and none opens for another.
+  // A session the display leaves ends its switch.
   bind(session: SessionId | null) {
     this.bound = session;
     for (const other of [...this.sessions()])
@@ -120,7 +115,7 @@ export class PanelHandoffs {
   resume(session: SessionId, owner: RendererName) {
     if (!this.ports.visible(session)) return;
     this.end(session, "superseded");
-    const value = this.open(session, owner, "hold");
+    const value = this.open(session, owner, { direction: "hold" });
     this.ports.send(session, owner, { direction: "hold", seed: value.seed });
   }
 
@@ -135,24 +130,22 @@ export class PanelHandoffs {
       if (next === (held.direction === "web" ? "window" : "statusline")) return;
       return this.end(session, "superseded");
     }
-    if (previous === next || !previous || session !== this.bound) return;
+    if (previous === next || !previous) return;
     if (previous === "window" && next === "statusline") {
+      if (session !== this.bound) return;
       if (held?.direction === "hold") {
         held.cancelTimer();
         runInAction(() => this.active.delete(session));
       } else if (!this.ports.visible(session)) return;
-      const value = this.open(session, owner, "juiced");
+      const value = this.open(session, owner, { direction: "juiced" });
       this.ports.send(session, owner, { direction: "hold", seed: value.seed });
       this.arrive(session);
     } else if (previous === "statusline" && next === "window") {
+      // The route releases the terminal feed before WebKit can measure its
+      // first inset. Keep the confirmed drawing across that gap.
       const terminal = this.ports.terminal(session);
-      const visible = this.ports.printed(session);
-      if (
-        !terminal?.fit.transitions ||
-        visible?.rows !== terminal.cells.rows.length
-      )
-        return;
-      this.open(session, owner, "web").terminal = terminal;
+      if (terminal?.fit.transitions)
+        this.open(session, owner, { direction: "web", terminal });
     } else this.end(session, "selection changed");
   }
 
@@ -160,15 +153,18 @@ export class PanelHandoffs {
   // or the shared screen observation changes. Those arrive in either order.
   arrive(
     session: SessionId,
-    change: "layout" | "terminal" | "visibility" = "visibility",
+    change:
+      | { height: number | undefined }
+      | "terminal"
+      | "visibility" = "visibility",
   ) {
     const active = this.active.get(session);
     if (!active || active.direction === "hold") return;
-    if (
-      active.direction === "web" &&
-      (change !== "layout" || active.revision !== undefined)
-    )
-      return;
+    if (active.direction === "web") {
+      if (typeof change !== "object" || active.revision !== undefined) return;
+      if (change.height !== active.terminal.cells.rows.length)
+        return this.end(session, "terminal height changed");
+    }
     const terminal =
       active.direction === "web"
         ? active.terminal
