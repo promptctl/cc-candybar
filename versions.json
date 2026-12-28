@@ -4,15 +4,22 @@
     {
       "version": "pr-1330",
       "ref": "refs/pull/1330/merge",
-      "sha": "34c1df71fd5aa79ea80332c1e104eb185eaee3d1",
-      "timestamp": "2026-12-28T05:45:06.189Z",
+      "sha": "da9f87c4bbe0f91e01bdd2928d574793b87cca1a",
+      "timestamp": "2026-12-28T05:48:09.885Z",
       "commits": [
         {
-          "sha": "34c1df71fd5aa79ea80332c1e104eb185eaee3d1",
+          "sha": "da9f87c4bbe0f91e01bdd2928d574793b87cca1a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:38:10Z",
-          "message": "Merge 717460c6c6f2bc81cf791e95f7c8c663e890a749 into b6fa08304fd64495dfc0b17f6923b38e24b4f106\n"
+          "timestamp": "2026-12-27T22:43:25-07:00",
+          "message": "Merge 2e242efbe35be65ff1653ca6938de2bb79b6b213 into b6fa08304fd64495dfc0b17f6923b38e24b4f106\n"
+        },
+        {
+          "sha": "2e242efbe35be65ff1653ca6938de2bb79b6b213",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:43:15-07:00",
+          "message": "test(site): isolate Shatter playback and tuning in separate Chrome visits\n\nLinux software WebGL crossed the test deadline after context restoration. Exercise the loop and effects in one visit and start the tuning checks in a fresh document with an explicit row order.\n"
         },
         {
           "sha": "717460c6c6f2bc81cf791e95f7c8c663e890a749",
