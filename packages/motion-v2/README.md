@@ -695,6 +695,13 @@ of a required reading, explicit `unsubscribe()` or disposal. A failing
 observer stops and reports its own `failure`. Other readers keep working.
 See `example/gauge.ts`.
 
+An active controller uses `world.control(inputs, measure, (sample, respond) => …)`.
+Submit an edit during the callback with `respond(d => d.set(target, value))`.
+The returned receipt gets its `outcome` after this delivery finishes. Responses
+run in submission order, each at its own edit boundary, before the next
+simulation interval. Unsubscribing leaves already submitted edits in place.
+The triggering edit reports its own revision. See `example/controller.ts`.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

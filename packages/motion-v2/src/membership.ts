@@ -1,3 +1,4 @@
+import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
@@ -48,6 +49,7 @@ import {
 
 export interface Observations<W extends symbol, Stamp extends object> {
   readonly watch: Watch<W, Stamp>;
+  readonly control: Control<W, Stamp>;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   borrow<T, V extends Scalar, R>(
@@ -77,6 +79,10 @@ function open<W extends symbol>(
     );
   }
   let revision = 0;
+  const replies = responses<W>(
+    (action) => change<undefined>(action, action),
+    () => revision,
+  );
   let stopped: "disposed" | Fault | undefined;
   const interrupted = Symbol("world unavailable");
   let busy: Busy | undefined;
@@ -147,14 +153,15 @@ function open<W extends symbol>(
       return { ...result, ...when };
     }
     const register = observers.register(() => revision, stamp);
+    const watch: Watch<W, Stamp> = (inputs, measure, notify) =>
+      access(inputs, () =>
+        exclusive("delivering observations", () =>
+          register(inputs, measure, notify),
+        ),
+      );
     return {
-      watch(inputs, measure, notify) {
-        return access(inputs, () =>
-          exclusive("delivering observations", () =>
-            register(inputs, measure, notify),
-          ),
-        );
-      },
+      watch,
+      control: replies.control(watch),
       claimAt(slot) {
         return observe(
           slot,
@@ -240,7 +247,10 @@ function open<W extends symbol>(
           }
           return result;
         });
-        if (notify) exclusive("delivering observations", notify);
+        if (notify) {
+          exclusive("delivering observations", notify);
+          replies.drain();
+        }
         return published;
       } catch (error) {
         const stoppedAt = unavailable(target);
@@ -281,7 +291,9 @@ function open<W extends symbol>(
     add: (edit: Edit<W>) => Local<T>,
   ): Outcome<T> {
     const changed = change(target, (d) => [add(d)] as const);
-    return changed.accepted ? accepted(changed.result[0]) : changed;
+    return changed.accepted
+      ? accepted(changed.result[0], changed.revision)
+      : changed;
   }
 
   function edit(

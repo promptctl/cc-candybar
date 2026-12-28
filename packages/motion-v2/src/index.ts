@@ -14,6 +14,7 @@ export type {
 export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
+export type { Control, Response, Respond } from "./responses.js";
 export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
 export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
