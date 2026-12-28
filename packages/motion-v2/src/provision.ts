@@ -1,0 +1,68 @@
+import type { Location } from "./access.js";
+
+export class Refusal {
+  constructor(
+    readonly target: object,
+    readonly error: unknown,
+  ) {}
+}
+
+// [LAW:single-enforcer] On return from allocation, responsibility passes
+// from the provider to the proposal. Acceptance passes it to membership.
+export function provision(
+  checkActive: () => void,
+  exclusive: <T>(action: () => T) => T,
+  sample: <T>(action: () => T) => T,
+) {
+  const undo: Array<() => undefined> = [];
+  function prepare<T>(target: object, action: () => T) {
+    checkActive();
+    try {
+      return action();
+    } catch (error) {
+      throw new Refusal(target, error);
+    }
+  }
+  return {
+    checkActive,
+    // A declaration, provider or result tuple may be backed by user getters.
+    get<S, K extends keyof S>(source: S, key: K): S[K] {
+      checkActive();
+      return source[key];
+    },
+    prepare,
+    write<T extends { readonly discard?: () => undefined } | undefined>(
+      target: object,
+      prepareWrite: () => T,
+    ) {
+      const prepared = prepare(target, prepareWrite);
+      const discard = prepared?.discard;
+      if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
+      return prepared;
+    },
+    acquire<T>(provider: () => Location<T>): Location<T> {
+      const location = prepare(provider, () => exclusive(provider));
+      const retire = () => location.retire();
+      undo.push(retire);
+      return {
+        read: () => sample(() => location.read()),
+        prepare(next) {
+          // Selecting a method still touches live storage. Only the chosen
+          // preparation may re-enter the world before final validation.
+          const prepareWrite = sample(() => location.prepare);
+          return Reflect.apply(prepareWrite, location, [next]);
+        },
+        retire,
+      };
+    },
+    accept() {
+      undo.length = 0;
+    },
+    rollback() {
+      if (undo.length)
+        exclusive(() => {
+          for (const release of undo.reverse()) release();
+        });
+    },
+  };
+}

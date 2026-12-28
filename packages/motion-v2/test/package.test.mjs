@@ -10,7 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import process from "node:process";
+import { fileURLToPath, URL } from "node:url";
 import test from "node:test";
 
 // [LAW:behavior-not-structure] Only the archive travels to the consumer.
@@ -82,7 +83,21 @@ export const world = createWorld(Symbol("stage"));
   );
   files.push("consumer.ts");
   const solver = "example/rapier.ts";
-  run(cwd, files.filter((file) => file !== solver), "ES2022");
+  run(
+    cwd,
+    files.filter((file) => file !== solver),
+    "ES2022",
+  );
+
+  // The probe instruments JS collections in its own process.
+  cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd,
+    input: `import * as motion from "@promptctl/candymotion";
+import { verifyVisits } from "./visits.mjs";
+verifyVisits(motion);
+`,
+  });
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(

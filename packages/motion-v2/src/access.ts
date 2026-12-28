@@ -18,6 +18,7 @@ export interface Retire {
 export interface Stored<T> extends Read<T> {
   readonly prepare: (next: T) => Read<T> & {
     readonly publish: () => undefined;
+    readonly discard?: () => undefined;
   };
 }
 
@@ -28,6 +29,21 @@ export type Location<T> = Stored<T> & Retire;
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
+
+declare const capacity: unique symbol;
+export type Claimable<W extends symbol> = Reading<W, unknown> & {
+  readonly [capacity]: 1;
+};
+export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
+  declare readonly [capacity]: 1;
+}
+
+// A local name cannot designate a live member, even after acceptance.
+declare const binding: unique symbol;
+export class Local<Ref> {
+  declare private readonly local: void;
+  declare readonly [binding]: Ref;
+}
 
 type Member = Retire &
   (
@@ -47,24 +63,55 @@ export function registry<W extends symbol>() {
     return entry?.kind === "value" ? entry.storage : undefined;
   }
 
+  function reserve<T, R extends Reference<W, T> = Reference<W, T>>(ref: R) {
+    Object.freeze(ref);
+    return {
+      ref,
+      enroll(
+        storage: Stored<T>,
+        retire: () => undefined = () => undefined,
+      ): Reference<W, T> {
+        members.set(ref, { kind: "value", storage, retire });
+        return ref;
+      },
+    };
+  }
+
   return {
+    reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
+    slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
-    get: (ref: Lifetime<W>) => members.get(ref),
-    delete: (ref: Lifetime<W>) => members.delete(ref),
-    enroll<T>(
-      storage: Stored<T>,
-      retire: () => undefined = () => undefined,
-    ): Reference<W, T> {
-      const ref = new Access<W, Location<T>>();
-      Object.freeze(ref);
-      members.set(ref, { kind: "value", storage, retire });
-      return ref;
+    publishInto(destination: { add(ref: object, member: Member): void }) {
+      for (const [ref, member] of members) destination.add(ref, member);
     },
-    link(retire: () => undefined): Lifetime<W> {
-      const ref = new Access<W, Retire>();
+    add(ref: object, member: Member) {
+      members.set(ref, member);
+    },
+    get: (ref: Lifetime<W>) => members.get(ref),
+    retire(ref: Lifetime<W>) {
+      const member = members.get(ref);
+      if (member) {
+        members.delete(ref);
+        member.retire();
+      }
+    },
+    dispose() {
+      // Release obligations before giving their endpoints back to providers.
+      for (const member of members.values())
+        if (member.kind === "link") member.retire();
+      for (const member of members.values())
+        if (member.kind === "value") member.retire();
+      members.clear();
+    },
+    reserveLink() {
+      const ref: Lifetime<W> = new Access<W, Retire>();
       Object.freeze(ref);
-      members.set(ref, { kind: "link", retire });
-      return ref;
+      return {
+        ref,
+        enroll(retire: () => undefined) {
+          members.set(ref, { kind: "link", retire });
+        },
+      };
     },
   };
 }

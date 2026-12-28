@@ -389,3 +389,63 @@ value and a synchronous `publish()` that installs the same value. As with a live
 reading, a rule may keep its sample without gaining access to the stored data.
 In `example/limits.ts` a change to the caller's copy leaves the
 prepared length and the decision unchanged.
+
+## Change several values together
+
+Use `world.edit(edit => { edit.set(left, 4); edit.set(right, 5); })` to change
+both endpoints at one revision. A duplicate assignment or refused value
+leaves the whole group unchanged. In `example/edits.ts` the second provider
+prepares its change while the previous pair is still readable.
+
+An edit can install both ends of a spring and its connection in the same
+revision. Each local name belongs to the current edit. Return the names
+whose live bindings the application needs, in order.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const world = createWorld(Symbol("stage"));
+const point = { id: Symbol("anchor"), initial: 4 };
+const pair = world.edit(edit => {
+  const left = edit.install(point);
+  const right = edit.install(point);
+  const spring = edit.connect(["left", "right"], { left, right });
+  return [left, right, spring] as const;
+});
+if (!pair.accepted) throw Error(pair.cause);
+const [left, right, spring] = pair.result;
+if (world.withdraw(left).accepted) throw Error("lost the spring");
+```
+
+See `example/assembly.ts` for a separate grip, a refused connection and a
+provider that moves a row during an edit.
+
+To replace a connected group, withdraw the old connection, replace the
+endpoints and connect the replacements in one edit. The order of withdrawal
+relative to the other declarations does not change which rules survive.
+In `example/replace.ts` a second connection still enforces a positive length
+after the first connection releases its upper limit.
+
+Use `edit.admit(allocate)` for a location that owns resources. If allocation
+throws, the provider releases its partial acquisition before throwing. The
+rejection identifies the provider and preserves its error. The world retires
+completed acquisitions in reverse order if the proposal fails. See
+`example/resources.ts` for two failure points and a successful retry.
+
+A prepared write that owns temporary resources can supply a synchronous
+`discard()`. Rejection discards the prepared change and keeps the location.
+Acceptance calls `publish()` once. Both operations must complete without
+failure.
+
+## Reserve a destination
+
+`world.slot(description)` installs a location with capacity for one claim.
+Use `world.connect(["piece", claim("target")], { piece, target })` to reserve
+it. A plain role reads a target without reserving it. The application supplies
+the matches. `example/claims.ts` swaps two pairs atomically, moves a target
+without moving its piece and removes a target while keeping the piece.
+
+Call `world.dispose()` to end remaining connections, retire the world's
+locations and end live access. Detached readings remain usable. In
+`example/dispose.ts` the provider releases its shared resource only after
+both worlds have given back their locations.
