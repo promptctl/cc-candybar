@@ -293,17 +293,16 @@ applies both operations to one supplied ring split in both storage orders.
 
 The authored name can be reused. An accepted reference addresses one
 installation in one world. A value edit preserves it. Replacement returns a
-fresh reference and retires the original. The author supplies a capture
-operation for retaining and reading independent values.
+fresh reference and retires the original. Numbers and other primitive values
+travel directly. For objects, supply a pure `capture` operation that returns
+an independent value for installation, edits and reads.
 
 ```ts
-import { createWorld, type Description } from "@promptctl/candymotion";
+import { createWorld } from "@promptctl/candymotion";
 
 const lab = Symbol("lab"), sheet = Symbol("sheet");
 const world = createWorld(lab);
-const panel: Description<typeof sheet, number> = {
-  id: sheet, initial: 4, capture: width => width,
-};
+const panel = { id: sheet, initial: 4 };
 const installed = world.install(panel);
 if (!installed.accepted) throw Error(installed.cause);
 const original = installed.result;

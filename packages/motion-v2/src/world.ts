@@ -1,11 +1,17 @@
 import type { Operation, Subject } from "./description.js";
 
-// [LAW:one-way-deps] The author knows how to take an independent value
-// from its storage. Immutable values can travel unchanged.
+// [LAW:one-way-deps] Scalars already travel by value. Only a provider
+// with reference data has to define how to retain an independent value.
+type Scalar = number | string | boolean | bigint | symbol | null | undefined;
+type Capture<T> = [T] extends [Scalar]
+  ? { capture?: Operation<T, T> }
+  : { capture: Operation<T, T> };
+
 export type Description<Id extends symbol, Value> = Subject<
   Id,
-  { initial: Value; capture: Operation<Value, Value> }
->;
+  { initial: Value }
+> &
+  Readonly<Capture<Value>>;
 
 declare const scope: unique symbol;
 declare const writable: unique symbol;
@@ -70,7 +76,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   function admit<Id extends symbol, T>({
     id,
     initial,
-    capture,
+    capture = (value) => value,
   }: Description<Id, T>) {
     const ref = new Reference<W, Id, T>(instance, id);
     members.set(ref, { value: capture(initial), capture } satisfies Cell<T>);

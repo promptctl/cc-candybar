@@ -18,7 +18,6 @@ type Body = Reference<typeof scope, typeof body, number>;
 const description: Description<typeof body, number> = {
   id: body,
   initial: 5,
-  capture: (x) => x,
 };
 const original = value(world.install(description));
 const sibling = value(world.install(description));
@@ -126,6 +125,13 @@ if (
 
 function controls(result: Outcome<Body>) {
   const elsewhere = Symbol("elsewhere");
+  // @ts-expect-error A mutable value must supply its capture operation.
+  world.install({ id: material, initial: { width: 4 } });
+  // @ts-expect-error All possible values must support independent capture.
+  const mixed: Description<typeof material, number | { width: number }> = {
+    id: material,
+    initial: 4,
+  };
   // @ts-expect-error A distinct static scope cannot address this reference.
   createWorld(elsewhere).read(sibling);
   // @ts-expect-error An authored name cannot create a live reference.
