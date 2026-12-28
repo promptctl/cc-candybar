@@ -67,7 +67,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     source: Events<W, E>,
   ): Outcome<Cursor<E>> {
     return resolve(source, graph.emits(source) ? source : undefined, (origin) =>
-      accepted(events.subscribe<E>(origin)),
+      accepted(events.subscribe(origin)),
     );
   }
   let revision = 0;

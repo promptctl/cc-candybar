@@ -1,5 +1,5 @@
 import type { Outcome } from "./outcome.js";
-import type { Identity, Transformation } from "./access.js";
+import type { Identity, Events, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
 import type { Applied } from "./contribution.js";
 import type { MaterialTransfer, AcceptedBindings } from "./material.js";
@@ -45,22 +45,32 @@ export interface Cursor<E extends Scalar> {
 }
 
 export function streams() {
-  const subscribers = new Map<object, Set<Occurrence[]>>();
+  interface Reader {
+    waiting: Occurrence[];
+  }
+  let subscribers: Map<object, Set<Reader>> | undefined;
   return {
-    subscribe<E extends Scalar>(origin: object): Cursor<E> {
-      const waiting: Occurrence[] = [];
+    subscribe<E extends Scalar>(origin: Events<symbol, E>): Cursor<E> {
+      subscribers ??= new Map();
+      const reader: Reader = { waiting: [] };
       let readers = subscribers.get(origin);
       if (!readers) subscribers.set(origin, (readers = new Set()));
-      readers.add(waiting);
-      // Membership checked this exact producer before enrollment.
-      return { read: () => waiting.splice(0) as Array<Occurrence<E>> };
+      readers.add(reader);
+      return {
+        read() {
+          // Only this exact admitted producer can append to this queue.
+          const facts = reader.waiting as Array<Occurrence<E>>;
+          reader.waiting = [];
+          return facts;
+        },
+      };
     },
     publish(event: Occurrence) {
-      const readers = subscribers.get(event.origin);
-      if (readers) for (const queue of readers) queue.push(event);
+      const readers = subscribers?.get(event.origin);
+      if (readers) for (const reader of readers) reader.waiting.push(event);
     },
     dispose() {
-      subscribers.clear();
+      subscribers = undefined;
     },
   };
 }

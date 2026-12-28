@@ -695,6 +695,11 @@ advancing call's `occurrences`. Within a tick this report follows producer
 declaration order, then each producer's array order. Refused attempts
 contribute nothing. See `example/alarm.ts`.
 
+Pass the producer to `world.subscribe(producer)` for a reader of subsequent
+occurrences. Each `read()` returns this reader’s unread batch. The events
+carry the same identities as the host report, even between slow reads.
+See `example/deliveries.ts` for independent readers and a failed interval.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

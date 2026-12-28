@@ -77,7 +77,8 @@ if (
   reports.map((e) => e.tick.value).join() !== "1,2,3,4"
 )
   throw Error("four distinct completions");
-verify(a.read(), reports);
+const kept = a.read();
+verify(kept, reports);
 verify(a.read(), []);
 verify(b.read(), reports);
 verify(later.read(), reports.slice(2));
@@ -103,3 +104,4 @@ if (
   throw Error("accepted prefix");
 verify(a.read(), prefix.occurrences);
 verify(b.read(), prefix.occurrences);
+verify(kept, reports);
