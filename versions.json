@@ -2,38 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1324",
-      "ref": "refs/pull/1324/merge",
-      "sha": "079d50fd4b5979b4f3431f43cba62aba7c27699a",
-      "timestamp": "2026-12-28T03:11:47.779Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e031de88c607ded248cfdf7dd7b777af2e1f4d46",
+      "timestamp": "2026-12-28T03:19:10.835Z",
       "commits": [
         {
-          "sha": "079d50fd4b5979b4f3431f43cba62aba7c27699a",
+          "sha": "e031de88c607ded248cfdf7dd7b777af2e1f4d46",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:09:32Z",
-          "message": "Merge 5e17b4e3beeda5a4775acb27308e7d51eca08e9e into a4e78294516c9c861c7c9fab93e602a784b85710\n"
-        },
-        {
-          "sha": "5e17b4e3beeda5a4775acb27308e7d51eca08e9e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:09:21-07:00",
-          "message": "fix(motion): anchor test ownership to the checkout and link the published guide\n"
-        },
-        {
-          "sha": "f1effe2da1130e0a986583b8461c44db2afdd780",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:07:45-07:00",
-          "message": "feat(motion): establish CandyMotion v2 as an independent package\n"
-        },
-        {
-          "sha": "e85f8224040ee1fe771e929deae9ae3f77b795f9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:07:45-07:00",
-          "message": "docs(motion): record the approved v2 contracts and their Lit workflow\n"
+          "timestamp": "2026-12-27T20:16:26-07:00",
+          "message": "feat(motion): establish CandyMotion v2 as an independent package (#1324)\n\nDeliver the approved v2 contracts, independent package and bidirectional dependency checks for candybar-motion-foundation-lejn.as9."
         }
       ]
     },
@@ -77,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T15:45:29-07:00",
           "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a4e78294516c9c861c7c9fab93e602a784b85710",
-      "timestamp": "2026-12-27T14:31:03.517Z",
-      "commits": [
-        {
-          "sha": "a4e78294516c9c861c7c9fab93e602a784b85710",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-27T14:27:27Z",
-          "message": "chore(release): set `package.json` to 1.354.0\n\n## [1.354.0](https://github.com/promptctl/cc-candybar/compare/v1.353.4...v1.354.0) (2026-12-27)\n\n### Features\n\n* **webkit:** bundle JetBrainsMono Nerd Font Mono for Candybar text ([#1321](https://github.com/promptctl/cc-candybar/issues/1321)) ([7e58ac5](https://github.com/promptctl/cc-candybar/commit/7e58ac5f2e4f1355fa0ad607b1d79fd1a156ff04))\n\n### Bug Fixes\n\n* **webkit:** keep large Shatter previews within the memory budget ([#1322](https://github.com/promptctl/cc-candybar/issues/1322)) ([375d6f5](https://github.com/promptctl/cc-candybar/commit/375d6f56b8db2292df66028647a4c2b7c934645b))\n"
         }
       ]
     },
