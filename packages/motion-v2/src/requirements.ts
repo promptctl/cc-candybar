@@ -1,3 +1,4 @@
+import { attempt } from "./provision.js";
 import {
   Slot,
   type Claimable,
@@ -168,10 +169,13 @@ export function select<
 }
 
 function incompatible<W extends symbol>(
-  { role, reading, accepts }: Use<W>,
+  { role, reading, accepts, owner }: Use<W>,
   source: Read<unknown>,
 ) {
-  if (accepts && !accepts(source.read()))
+  if (
+    accepts &&
+    !attempt(owner, () => accepts(attempt(reading, () => source.read())))
+  )
     return { cause: "incompatible endpoint", role, target: reading } as const;
   return undefined;
 }

@@ -108,7 +108,8 @@ export function writes<W extends symbol>(
     },
     current(target: Reading<W, unknown>) {
       const assignment = assignments.get(target);
-      const value = assignment && stage(target, assignment);
+      if (!assignment) return undefined;
+      const value = stage(target, assignment);
       if (!value) throw Error("missing current result");
       return () => value.read();
     },

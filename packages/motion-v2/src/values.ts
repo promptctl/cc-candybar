@@ -1,7 +1,14 @@
 import { source, type Storage } from "./access.js";
 import type { Operation, Subject } from "./description.js";
 
-type Scalar = string | number | bigint | boolean | symbol | null | undefined;
+export type Scalar =
+  | string
+  | number
+  | bigint
+  | boolean
+  | symbol
+  | null
+  | undefined;
 export type Description<T> = Subject<symbol, { initial: T }>;
 export type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 

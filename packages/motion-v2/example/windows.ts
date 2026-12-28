@@ -9,6 +9,8 @@ import {
 import { result } from "./result.js";
 
 type Rows = Float64Array;
+const sameRows = (a: Rows, b: Rows) =>
+  a.length === b.length && a.every((n, i) => n === b[i]);
 function window(start: number, end: number): Segment<Rows, Rows> {
   return {
     start,
@@ -121,7 +123,7 @@ for (const moved of [false, true])
             portion(width, part),
             (r: Rows) => r,
             [0],
-            [accepted(other)],
+            [accepted(other, (rows) => rows, sameRows)],
             (r) => part.read(r),
           );
         if (reverse) {
@@ -135,7 +137,7 @@ for (const moved of [false, true])
           portion(paint, bc),
           (r: Rows) => r,
           [0],
-          [accepted(other)],
+          [accepted(other, (rows) => rows, sameRows)],
           (r) => bc.read(r),
         );
       });
@@ -153,7 +155,7 @@ for (const moved of [false, true])
         other,
         (r: Rows) => r,
         [0],
-        [current(width)],
+        [current(width, (rows) => rows, sameRows)],
         (r) => r,
       );
     });

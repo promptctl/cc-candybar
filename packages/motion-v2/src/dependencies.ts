@@ -1,4 +1,6 @@
-import type { Lifetime, Reading, Sample } from "./access.js";
+import { attempt } from "./provision.js";
+import { work } from "./work.js";
+import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Use } from "./requirements.js";
 import type { InputAt } from "./input.js";
 import type { Span } from "./coverage.js";
@@ -6,7 +8,10 @@ import { overlaps } from "./coverage.js";
 import type { Writes } from "./writes.js";
 
 export type Dependency<W extends symbol> = Use<W> &
-  Pick<InputAt<W, unknown>, "when">;
+  Pick<InputAt<W, unknown>, "when"> & {
+    select: (whole: unknown) => unknown;
+    same: (a: unknown, b: unknown) => boolean;
+  };
 export interface Destination<W extends symbol> extends Use<W> {
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
@@ -102,9 +107,82 @@ function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   return { steps: done } as const;
 }
 
+type Step<W extends symbol> = Calculation<W>;
+function index<W extends symbol>(steps: Map<Lifetime<W>, Step<W>>) {
+  const consumers = new Map<
+    object,
+    Array<{ input: Dependency<W>; step: Step<W> }>
+  >();
+  const writers = new Map<object, Array<Step<W>>>();
+  const rank = new Map<Step<W>, number>();
+  for (const step of steps.values()) {
+    rank.set(step, rank.size);
+    for (const input of step.inputs) {
+      const entries = consumers.get(input.reading) ?? [];
+      entries.push({ input, step });
+      consumers.set(input.reading, entries);
+    }
+    for (const output of step.outputs) {
+      const list = writers.get(output.reading) ?? [];
+      list.push(step);
+      writers.set(output.reading, list);
+    }
+  }
+  return { rank, writers, consumers };
+}
+
+function differs<W extends symbol>(
+  input: Dependency<W>,
+  prior: Sample<W>,
+  next: () => unknown,
+  check?: () => void,
+) {
+  const before = prior(input)();
+  check?.();
+  const after = next();
+  check?.();
+  const a = input.select(before);
+  check?.();
+  const b = input.select(after);
+  check?.();
+  return !input.same(a, b);
+}
 export function dependencies<W extends symbol>() {
   let installed = new Map<Lifetime<W>, Calculation<W>>();
+  let lookup = index(installed);
+  const ready = new Set<Calculation<W>>();
+  // An external override may already equal the next result. Compare a
+  // current reading to what its consumer saw, not the intervening edit.
+  const consumed = new WeakMap<Dependency<W>, unknown>();
   return {
+    get pending() {
+      return ready.size !== 0;
+    },
+    invalidate(
+      prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
+      prior: Sample<W>,
+      retiring: ReadonlySet<Lifetime<W>>,
+      calculated: boolean,
+    ) {
+      const due: Array<Calculation<W>> = [];
+      for (const [reading, proposed] of prepared) {
+        if (!calculated)
+          for (const writer of lookup.writers.get(reading) ?? []) {
+            if (!retiring.has(writer.owner)) due.push(writer);
+          }
+        for (const { input, step } of lookup.consumers.get(reading) ?? []) {
+          if (
+            input.when === "accepted" &&
+            !retiring.has(step.owner) &&
+            attempt(reading, () => differs(input, prior, () => proposed.read()))
+          )
+            due.push(step);
+        }
+      }
+      return () => {
+        for (const step of due) ready.add(step);
+      };
+    },
     change(
       added: ReadonlyArray<Calculation<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
@@ -124,7 +202,13 @@ export function dependencies<W extends symbol>() {
       return {
         current: () => baseline === installed,
         publish() {
+          for (const owner of retiring) {
+            const step = installed.get(owner);
+            if (step) ready.delete(step);
+          }
+          for (const step of added) ready.add(step);
           installed = ordered.steps;
+          lookup = index(installed);
         },
       };
     },
@@ -135,7 +219,7 @@ export function dependencies<W extends symbol>() {
         readonly publication: number;
         unchanged: (ref: Reading<W, unknown>) => boolean;
       },
-      current: (target: Reading<W, unknown>) => () => unknown,
+      current: (target: Reading<W, unknown>) => (() => unknown) | undefined,
       resources: {
         prepare: <T>(target: object, action: () => T) => T;
         checkActive: () => void;
@@ -168,18 +252,37 @@ export function dependencies<W extends symbol>() {
         const invalid = check();
         if (invalid) throw invalid;
       }
-      const sample = (input: Dependency<W>) =>
-        input.when === "accepted" ? prior(input) : current(input.reading);
-      for (const step of baseline.values()) {
+      const pending = work(ready, lookup.rank);
+      const observed = new Map<Dependency<W>, unknown>();
+      const sample = (input: Dependency<W>) => {
+        const capture = resources.prepare(input.reading, () =>
+          input.when === "accepted"
+            ? prior(input)
+            : (current(input.reading) ?? prior(input)),
+        );
+        return () => {
+          const value = resources.prepare(input.reading, capture);
+          checkActive();
+          const selected = input.select(value);
+          if (input.when === "current") observed.set(input, selected);
+          return selected;
+        };
+      };
+      function failed(invalid: ReturnType<typeof stale>) {
+        return { check: () => invalid, publish: () => {} };
+      }
+      for (let step = pending.next(); step; step = pending.next()) {
         const invalid = check();
-        if (invalid) return () => invalid;
+        if (invalid) return failed(invalid);
         for (const uses of [step.inputs, step.outputs])
           for (const { reading } of uses) {
-            if (!snapshot.unchanged(reading)) return () => stale(reading);
+            if (!snapshot.unchanged(reading)) return failed(stale(reading));
             touched.add(reading);
           }
         try {
+          const active = step;
           resources.prepare(step.owner, () => {
+            const step = active;
             const values = step.evaluate(sample, checkActive);
             checkActive();
             if (values.length !== step.outputs.length)
@@ -190,17 +293,42 @@ export function dependencies<W extends symbol>() {
               checkActive();
               output.assign(writes, value);
             }
+            for (const { reading } of step.outputs)
+              for (const { input, step: consumer } of lookup.consumers.get(
+                reading,
+              ) ?? []) {
+                if (input.when !== "current" || pending.scheduled.has(consumer))
+                  continue;
+                checkActive();
+                const capture = current(reading);
+                checkActive();
+                if (!capture) throw Error("missing producer");
+                const next = resources.prepare(reading, capture);
+                checkActive();
+                const selected = input.select(next);
+                checkActive();
+                if (!input.same(consumed.get(input), selected))
+                  pending.add(consumer);
+              }
           });
         } catch (error) {
           const conflict = check();
-          if (conflict) return () => conflict;
+          if (conflict) return failed(conflict);
           throw error;
         }
       }
-      return check;
+      return {
+        check,
+        publish() {
+          for (const step of pending.scheduled) ready.delete(step);
+          for (const [input, value] of observed) consumed.set(input, value);
+        },
+      };
     },
     dispose() {
       installed.clear();
+      ready.clear();
+      lookup = index(installed);
     },
   };
 }

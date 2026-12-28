@@ -193,8 +193,8 @@ for (const during of ["prepare", "capture"])
               dst,
               twice,
               ["value"],
-              { value: accepted(source) },
-              (point) => point.x,
+              { value: accepted(source, (point) => point.x) },
+              (x) => x,
             ),
           ] as const,
       ),
@@ -335,11 +335,15 @@ for (const mode of [
             return items.reduce((sum, n) => sum + n, 0);
           },
           [0, 1, 2],
-          [accepted(a), current(p), accepted(a)],
+          [
+            accepted(a, (v) => v.width),
+            current(p),
+            accepted(a, (v) => v.width),
+          ],
           (l, n, r) => {
             projections++;
             if (mode === "project") pending.shift()?.();
-            return [l.width, n, r.width];
+            return [l, n, r];
           },
         ),
       ] as const;

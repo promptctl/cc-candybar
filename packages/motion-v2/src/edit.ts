@@ -102,11 +102,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     return draft;
   }
   let returned: R | undefined;
-  let checkRound: ReturnType<typeof graph.evaluate> | undefined;
+  let round: ReturnType<typeof graph.evaluate> | undefined;
   try {
     if (describe) returned = describe(declaration());
     else
-      checkRound = graph.evaluate(
+      round = graph.evaluate(
         changes.commands,
         members.sample,
         members.snapshot(),
@@ -138,7 +138,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       if (!members.get(target))
         return { cause: "inactive reference", target } as const;
     const invalid =
-      checkRound?.() ??
+      round?.check() ??
       changes.check(retiring) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(
@@ -157,12 +157,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   const invalid = checkMembership();
   if (invalid) return invalid;
   added?.prepare();
-  const selection = changes.prepare(checkRound);
+  const selection = changes.prepare(round?.check);
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
     return prepared.get(ref) ?? added?.value(ref) ?? members.value(ref);
   }
+  let invalidate: (() => void) | undefined;
   return {
     check() {
       // Every preparation may have changed membership or installed new rules.
@@ -172,12 +173,22 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const conflict = required.checkChange(ref, value, retiring);
         if (conflict) return conflict;
       }
-      return added?.check(required, reading);
+      const invalid = added?.check(required, reading);
+      if (invalid) return invalid;
+      invalidate = graph.invalidate(
+        prepared,
+        members.sample,
+        retiring,
+        !!round,
+      );
+      return undefined;
     },
     publish() {
       for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
       topology?.publish();
+      round?.publish();
+      invalidate?.();
       for (const target of retiring) members.retire(target);
       return (returned && outputs) as unknown as Bindings<R>;
     },

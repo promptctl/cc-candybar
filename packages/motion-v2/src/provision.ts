@@ -7,6 +7,15 @@ export class Refusal {
   ) {}
 }
 
+export function attempt<T>(target: object, action: () => T) {
+  try {
+    return action();
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    throw new Refusal(target, error);
+  }
+}
+
 // [LAW:single-enforcer] On return from allocation, responsibility passes
 // from the provider to the proposal. Acceptance passes it to membership.
 export function provision(
@@ -17,12 +26,7 @@ export function provision(
   const undo: Array<() => undefined> = [];
   function prepare<T>(target: object, action: () => T) {
     checkActive();
-    try {
-      return action();
-    } catch (error) {
-      if (error instanceof Refusal) throw error;
-      throw new Refusal(target, error);
-    }
+    return attempt(target, action);
   }
   return {
     checkActive,

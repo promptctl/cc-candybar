@@ -1,5 +1,5 @@
 import { Portion, type Output } from "./output.js";
-import type { InputAt } from "./input.js";
+import { selection, type InputAt } from "./input.js";
 import type { Calculation } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import {
@@ -151,8 +151,11 @@ export function additions<W extends symbol>(
   }
 
   function timed(input: InputAt<W, unknown>) {
-    const use = reading(resources.get(input, "source"));
-    return use && { ...use, when: resources.get(input, "when") };
+    const entry = resources.get(input, selection);
+    if (!entry) return undefined;
+    const { source, select, same } = entry;
+    const use = reading(source);
+    return use && { ...use, when: resources.get(input, "when"), select, same };
   }
 
   const commands: Additions<W> = {

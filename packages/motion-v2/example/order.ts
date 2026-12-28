@@ -155,8 +155,8 @@ function invalid(text: Reading<typeof scope, string>) {
       asText,
       (s: string) => s.toUpperCase(),
       ["input"],
+      // @ts-expect-error Spreading the declaration cannot grant a different source.
       { input: changed },
-      // @ts-expect-error Replacing a source changes the input passed to the operation.
       (v) => v,
     );
     // @ts-expect-error The selected value must match the operation.

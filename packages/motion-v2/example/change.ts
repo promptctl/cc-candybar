@@ -1,0 +1,301 @@
+import {
+  accepted,
+  current,
+  createWorld,
+  type InputAt,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+type Panel = Readonly<{ width: number; paint: string }>;
+const panel = (width: number, paint = "blue"): Panel =>
+  Object.freeze({ width, paint });
+const width = (p: Panel) => p.width;
+
+for (const copy of [false, true]) {
+  const scope = Symbol();
+  const w = createWorld(scope);
+  const capture = (p: Panel) => (copy ? Object.freeze({ ...p }) : p);
+  const sheet = result(w.install({ id: Symbol(), initial: panel(3) }, capture));
+  const label = result(w.install({ id: Symbol(), initial: "unused" }));
+  const scalar = (initial = 0) => result(w.install({ id: Symbol(), initial }));
+  const doubled = scalar(),
+    left = scalar(),
+    right = scalar(),
+    joined = scalar(),
+    clamped = scalar(),
+    seen = scalar();
+  let calls = 0,
+    joins = 0,
+    limits = 0;
+  const wide = {
+    subject: accepted(sheet, width),
+    label: accepted(label),
+    unused: current(doubled),
+  };
+  const narrow: { subject: InputAt<typeof scope, number> } = wide;
+  const twice = (x: number) => {
+    calls++;
+    return 2 * x;
+  };
+  const [root] = result(
+    w.edit((d) => {
+      const first = d.derive(doubled, twice, ["subject"], narrow, (x) => x);
+      d.derive(
+        left,
+        (x: number) => x + 1,
+        [0],
+        [current(doubled)],
+        (n) => n,
+      );
+      d.derive(
+        right,
+        (x: number) => x - 1,
+        [0],
+        [current(doubled)],
+        (n) => n,
+      );
+      d.derive(
+        joined,
+        ([l, r]: readonly [number, number]) => {
+          joins++;
+          return l + r;
+        },
+        [0, 1],
+        [current(left), current(right)],
+        (l, r) => [l, r],
+      );
+      d.derive(
+        clamped,
+        (v: number) => Math.min(5, v),
+        [0],
+        [current(doubled)],
+        (v) => v,
+      );
+      d.derive(
+        seen,
+        (v: number) => {
+          limits++;
+          return v;
+        },
+        [0],
+        [current(clamped)],
+        (v) => v,
+      );
+      return [first] as const;
+    }),
+  );
+  function check(value: number, count: number) {
+    if (
+      result(w.read(doubled)) !== value ||
+      result(w.read(joined)) !== value * 2 ||
+      calls !== count ||
+      joins !== count ||
+      limits !== 1 ||
+      w.needsCalculation
+    )
+      throw Error("wrong affected set");
+  }
+  result(w.calculate());
+  check(6, 1);
+  result(w.set(sheet, panel(3, "red")));
+  result(w.set(label, "unrelated"));
+  result(w.withdraw(label));
+  const at = w.revision;
+  result(w.calculate());
+  if (w.revision !== at) throw Error("idle revision");
+  check(6, 1);
+  result(w.set(sheet, panel(4, "red")));
+  if (!w.needsCalculation) throw Error("missed width");
+  result(w.calculate());
+  check(8, 2);
+  const other = scalar(5);
+  result(
+    w.edit((d) => {
+      d.withdraw(root);
+      d.withdraw(sheet);
+      d.derive(doubled, twice, [0], [accepted(other)], (n) => n);
+    }),
+  );
+  result(w.calculate());
+  check(10, 3);
+
+  const prior = result(w.install({ id: Symbol(), initial: panel(3) }, capture));
+  let actual = 0;
+  const meaningful = (a: Panel, b: Panel) => a.width === b.width;
+  result(
+    w.edit((d) => {
+      d.derive(
+        prior,
+        (p: Panel) => {
+          actual++;
+          return p;
+        },
+        [0],
+        [accepted(prior, (p) => p, meaningful)],
+        (p) => p,
+      );
+    }),
+  );
+  function settled(n: number) {
+    result(w.calculate());
+    if (w.needsCalculation || actual !== n) throw Error("copy created work");
+  }
+  settled(1);
+  settled(1);
+  result(w.set(prior, panel(4)));
+  settled(2);
+  const token = Symbol("id");
+  const id = result(w.install<symbol>({ id: Symbol(), initial: token }));
+  const match = scalar();
+  result(
+    w.edit((d) => {
+      d.derive(
+        match,
+        (v: symbol) => Number(v === token),
+        [0],
+        [accepted(id)],
+        (v) => v,
+      );
+    }),
+  );
+  result(w.calculate());
+  if (result(w.read(match)) !== 1) throw Error("initial identity");
+  result(w.set(id, token));
+  if (w.needsCalculation) throw Error("same identity");
+  result(w.set(id, Symbol("id")));
+  result(w.calculate());
+  if (result(w.read(match)) !== 0) throw Error("distinct identity");
+  const missing = w.edit((d) => {
+    d.derive(match, twice, [0], [structuredClone(accepted(other))], (n) => n);
+  });
+  if (
+    missing.accepted ||
+    missing.cause !== "inactive endpoint" ||
+    missing.role !== 0
+  )
+    throw Error("missing selection");
+}
+
+const stage = createWorld(Symbol());
+const number = (initial: number) =>
+  result(stage.install({ id: Symbol(), initial }));
+const x = number(2),
+  previous = number(0),
+  present = number(0);
+let before = 0,
+  now = 0;
+const history: string[] = [];
+const summary = result(stage.install({ id: Symbol(), initial: "" }));
+result(
+  stage.edit((d) => {
+    d.derive(
+      previous,
+      (n: number) => {
+        before++;
+        return 2 * n;
+      },
+      [0],
+      [accepted(x)],
+      (n) => n,
+    );
+    d.derive(
+      present,
+      (n: number) => {
+        now++;
+        return 2 * n;
+      },
+      [0],
+      [current(x)],
+      (n) => n,
+    );
+    d.derive(
+      summary,
+      (data: string) => {
+        history.push(data);
+        return data;
+      },
+      [0, 1],
+      [accepted(x), current(x)],
+      (a, b) => [a, b].join(),
+    );
+    d.derive(
+      x,
+      (n: number) => Math.min(n + 1, 3),
+      [0],
+      [accepted(x)],
+      (n) => n,
+    );
+  }),
+);
+result(stage.calculate());
+if (
+  result(stage.read(previous)) !== 4 ||
+  result(stage.read(present)) !== 6 ||
+  !stage.needsCalculation
+)
+  throw Error("early delay");
+result(stage.calculate());
+if (
+  history.join("/") !== "2,3/3,3" ||
+  before !== 2 ||
+  now !== 1 ||
+  stage.needsCalculation
+)
+  throw Error("timing by role");
+const a = number(2),
+  product = number(0),
+  observed = number(0);
+result(
+  stage.edit((d) => {
+    d.derive(
+      product,
+      (n: number) => 2 * n,
+      [0],
+      [accepted(a)],
+      (n) => n,
+    );
+    d.derive(
+      observed,
+      ([old, next]: readonly [number, number]) => old * 100 + next,
+      [0, 1],
+      [accepted(product), current(product)],
+      (o, n) => [o, n],
+    );
+  }),
+);
+result(stage.calculate());
+result(stage.calculate());
+result(stage.set(product, 99));
+result(stage.calculate());
+if (result(stage.read(observed)) !== 9904 || result(stage.read(product)) !== 4)
+  throw Error("lost current producer after override");
+
+const final = number(0);
+let downstream = 0;
+result(
+  stage.edit((d) => {
+    d.derive(
+      final,
+      (v: number) => {
+        downstream++;
+        return v + 1;
+      },
+      [0],
+      [current(product)],
+      (v) => v,
+    );
+  }),
+);
+result(stage.calculate());
+result(
+  stage.edit((d) => {
+    d.set(a, 4);
+    d.set(product, 8);
+  }),
+);
+result(stage.calculate());
+if (result(stage.read(final)) !== 9) throw Error("override masked new result");
+result(stage.set(product, 99));
+result(stage.calculate());
+if (downstream !== 2 || result(stage.read(final)) !== 9)
+  throw Error("override invented a result change");

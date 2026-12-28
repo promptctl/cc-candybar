@@ -237,6 +237,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         target: calculate,
         revision,
       };
+    if (!graph.pending) return access(calculate, () => accepted(undefined));
     calculating = true;
     try {
       return change<undefined>(calculate, undefined);
@@ -246,6 +247,9 @@ export function createWorld<W extends symbol>(_scope: W) {
   }
   return {
     calculate,
+    get needsCalculation() {
+      return graph.pending;
+    },
     dispose,
     get revision() {
       return revision;
