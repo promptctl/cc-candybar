@@ -60,9 +60,15 @@ export type Target<W extends symbol, T = unknown> =
   | Admission<W, symbol, T>
   | Local<Admission<W, symbol, T>>;
 
-export type Inputs<W extends symbol, I> = {
-  readonly [K in keyof I]: Target<W, I[K]>;
-};
+// [LAW:types-are-the-program] Fields can supply a function, but enumerating
+// its properties cannot reconstruct a call signature.
+export type Inputs<W extends symbol, I> = I extends (
+  ...args: never[]
+) => unknown
+  ? never
+  : {
+      readonly [K in keyof I]: Target<W, I[K]>;
+    };
 
 // [LAW:types-are-the-program] A query binds inputs. Its result is a value
 // at evaluation time, not a writable member or a retained sample.
@@ -71,7 +77,11 @@ export class Query<
   Id extends symbol,
   I extends object,
   O,
-> extends Admission<W, Id, Bindings<Inputs<W, I>>> {
+> extends Admission<
+  W,
+  Id,
+  { readonly [K in keyof I]: Admission<W, symbol, I[K]> }
+> {
   constructor(
     world: symbol,
     id: Id,

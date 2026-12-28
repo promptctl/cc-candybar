@@ -242,6 +242,9 @@ value(world.set(projected.coverage, attribute(new Float64Array([0, 1, 1]))));
 measure(8);
 
 function controls(d: Parameters<Parameters<typeof world.edit>[0]>[0]) {
+  const sample: Operation<Air["sample"], Speed> = (f) => f(at(0), tick(0));
+  // @ts-expect-error A field record cannot supply the operation's call signature.
+  d.bind(Symbol(), sample, {});
   // @ts-expect-error Prescribed wind receives no momentum.
   analytic.receive(quantity("N s", 1));
   // @ts-expect-error An impulse receiver cannot take a force.
@@ -279,3 +282,29 @@ for (const stale of [foreign, intensity]) {
   if (attempt.accepted || attempt.target !== stale || world.revision !== before)
     throw Error("invalid input admitted");
 }
+
+const gain = Symbol("gain");
+type Scaled = { 0: number; 1: number; scale: number; [gain]: number };
+const scaled: Operation<Scaled, number> = (p) =>
+  p[0] * p[1] * p.scale * p[gain];
+const pair = value(
+  world.edit((d) => {
+    const width = d.install(source(3)),
+      height = d.install(source(4));
+    const scale = d.install(source(2)),
+      adjustment = d.install(source(1));
+    const args = Object.assign([width, height] as const, {
+      scale,
+      [gain]: adjustment,
+    });
+    return { scale, adjustment, query: d.bind(Symbol(), scaled, args) };
+  }),
+);
+if (
+  value(world.evaluate(pair.query)) !== 24 ||
+  world.withdraw(pair.scale).accepted ||
+  world.withdraw(pair.adjustment).accepted
+)
+  throw Error("missing named tuple values");
+value(world.set(pair.adjustment, 2));
+if (value(world.evaluate(pair.query)) !== 48) throw Error("lost symbol input");

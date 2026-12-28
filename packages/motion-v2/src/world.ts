@@ -57,11 +57,11 @@ interface Addition {
 // [LAW:single-enforcer] An author can declare roles with class getters.
 // Compare the same visible keys in both directions, reading overrides once.
 function keys(record: object): Set<string | symbol> {
-  if (Array.isArray(record)) return new Set(Array.from(record.keys(), String));
   const names = new Set(Reflect.ownKeys(record));
+  if (Array.isArray(record)) names.delete("length");
   for (
     let base = Reflect.getPrototypeOf(record);
-    base && base !== Object.prototype;
+    base && base !== Object.prototype && base !== Array.prototype;
     base = Reflect.getPrototypeOf(base)
   ) {
     for (const key of Reflect.ownKeys(base))
@@ -82,9 +82,10 @@ function fields<T extends object>(
 // [LAW:composability] Resolve a tuple positionally and a record by name.
 // Both the binding and its values keep the operation's input shape.
 function assemble<T>(shape: object, entries: Array<[PropertyKey, T]>) {
+  const fields = Object.fromEntries(entries);
   return Array.isArray(shape)
-    ? entries.map(([, value]) => value)
-    : Object.fromEntries(entries);
+    ? Object.assign(new Array<T>(shape.length), fields)
+    : fields;
 }
 
 function proposal<W extends symbol>(
