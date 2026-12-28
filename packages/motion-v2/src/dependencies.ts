@@ -1,4 +1,4 @@
-import type { Lifetime } from "./access.js";
+import type { Lifetime, Reading, Sample } from "./access.js";
 import type { Use } from "./requirements.js";
 import type { InputAt } from "./input.js";
 import type { Span } from "./coverage.js";
@@ -129,6 +129,22 @@ export function dependencies<W extends symbol>() {
           installed = ordered.steps;
         },
       };
+    },
+    evaluate(
+      writes: Writes<W>,
+      prior: Sample<W>,
+      current: (target: Reading<W, unknown>) => () => unknown,
+      prepare: <T>(target: object, action: () => T) => T,
+    ) {
+      const sample = (input: Dependency<W>) =>
+        input.when === "accepted" ? prior(input) : current(input.reading);
+      for (const step of installed.values()) {
+        prepare(step.owner, () => {
+          const values = step.evaluate(sample);
+          for (const [index, output] of step.outputs.entries())
+            output.assign(writes, values[index]);
+        });
+      }
     },
     dispose() {
       installed.clear();

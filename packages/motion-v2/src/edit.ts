@@ -47,7 +47,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   required: ReturnType<typeof requirements<W>>,
   graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
-  describe: (draft: Edit<W>) => R,
+  describe: ((draft: Edit<W>) => R) | undefined,
 ) {
   let open = true;
   function checkOpen() {
@@ -95,9 +95,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       return adding().connect(roles, provider);
     },
   };
-  let returned: R;
+  let returned: R | undefined;
   try {
-    returned = describe(draft);
+    if (describe) returned = describe(draft);
+    else
+      graph.evaluate(
+        changes.commands,
+        members.sample,
+        changes.current,
+        resources.prepare,
+      );
   } finally {
     open = false;
   }

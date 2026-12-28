@@ -21,6 +21,7 @@ import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
 type Busy =
+  | "calculation in progress"
   | "checking requirements"
   | "publication in progress"
   | "provider read in progress";
@@ -159,7 +160,7 @@ export function createWorld<W extends symbol>(_scope: W) {
 
   function change<const R extends Selection<W>>(
     target: object,
-    describe: (edit: Edit<W>) => R,
+    describe: ((edit: Edit<W>) => R) | undefined,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -170,13 +171,11 @@ export function createWorld<W extends symbol>(_scope: W) {
         (action) => exclusive("provider read in progress", action),
       );
       try {
-        const plan = proposal<W, R>(
-          members,
-          required,
-          graph,
-          resources,
-          describe,
-        );
+        const assemble = () =>
+          proposal<W, R>(members, required, graph, resources, describe);
+        const plan = describe
+          ? assemble()
+          : exclusive("calculation in progress", assemble);
         if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
@@ -226,7 +225,11 @@ export function createWorld<W extends symbol>(_scope: W) {
     );
   }
 
+  function calculate(): Outcome<undefined> {
+    return change<undefined>(calculate, undefined);
+  }
   return {
+    calculate,
     dispose,
     get revision() {
       return revision;

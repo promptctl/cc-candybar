@@ -1,4 +1,4 @@
-import type { Local, Reading, Reference } from "./access.js";
+import type { Local, Reading } from "./access.js";
 
 type Source<W extends symbol, T> = Reading<W, T> | Local<Reading<W, T>>;
 export interface InputAt<W extends symbol, T> {

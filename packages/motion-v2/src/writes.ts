@@ -29,6 +29,14 @@ export function writes<W extends symbol>(
   resources: ReturnType<typeof provision>,
 ) {
   const assignments = new Map<Reading<W, unknown>, Assignment>();
+  const prepared = new Map<Reading<W, unknown>, Prepared>();
+  function stage(target: Reading<W, unknown>, assignment: Assignment) {
+    const ready = prepared.get(target);
+    if (ready) return ready;
+    const value = resources.write(target, assignment.prepare);
+    if (value) prepared.set(target, value);
+    return value;
+  }
   let duplicate: Reading<W, unknown> | undefined;
 
   function partial<T>(target: Reference<W, T>, parts: Change[]): Assignment {
@@ -101,17 +109,21 @@ export function writes<W extends symbol>(
       }
       return undefined;
     },
+    current(target: Reading<W, unknown>) {
+      const assignment = assignments.get(target);
+      const value = assignment && stage(target, assignment);
+      if (!value) throw Error("missing current result");
+      return () => value.read();
+    },
     prepare() {
-      const prepared = new Map<Reading<W, unknown>, Prepared>();
       for (const [target, assignment] of assignments) {
-        const value = resources.write(target, assignment.prepare);
+        const value = stage(target, assignment);
         if (!value) {
           resources.checkActive();
           return members.value(target)
             ? ({ cause: "conflicting writes", target } as const)
             : ({ cause: "inactive reference", target } as const);
         }
-        prepared.set(target, value);
       }
       return { prepared } as const;
     },

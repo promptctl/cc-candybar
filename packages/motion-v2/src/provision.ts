@@ -20,6 +20,7 @@ export function provision(
     try {
       return action();
     } catch (error) {
+      if (error instanceof Refusal) throw error;
       throw new Refusal(target, error);
     }
   }
