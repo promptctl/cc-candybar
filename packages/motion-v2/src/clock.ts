@@ -1,5 +1,5 @@
 import type { Quantity, Tick } from "./description.js";
-import { accumulate, duration, milliseconds } from "./duration.js";
+import { accumulate, duration, milliseconds, scaled } from "./duration.js";
 import type { Outcome } from "./outcome.js";
 
 export type Elapsed = Quantity<"host ms">;
@@ -24,6 +24,7 @@ export function clock(step: Step, run: Run) {
   let at = 0,
     owed = 0;
   let part = duration(0);
+  let rate = 1;
   const instant = (): Tick => ({ unit: "simulation tick", value: at });
   function spend(begin: () => number): Advance {
     const start = at;
@@ -45,7 +46,7 @@ export function clock(step: Step, run: Run) {
   function elapse(elapsed: Elapsed, limit = Number.MAX_SAFE_INTEGER): Advance {
     if (!Number.isSafeInteger(limit) || limit < 0)
       throw RangeError("invalid interval budget");
-    const delta = duration(elapsed.value);
+    const delta = scaled(duration(elapsed.value), duration(rate));
     return spend(() => {
       const next = accumulate(part, delta, interval);
       if (!Number.isSafeInteger(at + owed + next.steps))
@@ -55,7 +56,21 @@ export function clock(step: Step, run: Run) {
       return Math.min(limit, owed);
     });
   }
+  function setRate(
+    next: number,
+    elapsed: Elapsed = { unit: "host ms", value: 0 },
+  ): Advance {
+    if (!Number.isFinite(next) || next <= 0)
+      throw RangeError("expected a positive playback rate");
+    const outcome = elapse(elapsed);
+    if (outcome.accepted) rate = next;
+    return outcome;
+  }
   return {
+    setRate,
+    get rate() {
+      return rate;
+    },
     elapse,
     get backlog() {
       return owed;

@@ -1,0 +1,83 @@
+import { createTimedWorld, type Elapsed } from "@promptctl/candymotion";
+import { drive } from "./drive.js";
+import { result } from "./result.js";
+
+const ms = (value: number): Elapsed => ({ unit: "host ms", value });
+for (const [rate, elapsed] of [
+  [1, 200],
+  [0.5, 400],
+  [0.1, 2000],
+] as const) {
+  const scenario = drive();
+  const { time } = scenario.world;
+  result(time.setRate(rate));
+  const report = time.elapse(ms(elapsed));
+  if (
+    !report.accepted ||
+    report.tick.value !== 20 ||
+    report.completed !== 20 ||
+    time.remainder.decimal !== "0" ||
+    scenario.readings.length !== 20 ||
+    scenario.readings.some((v, i) => v !== (i + 3) * 2) ||
+    scenario.state() !== "22,44,44"
+  )
+    throw Error("rate changed motion");
+}
+const mixed = drive();
+const { time } = mixed.world;
+result(time.setRate(0.5, ms(6)));
+if (time.tick.value || time.remainder.decimal !== "6" || time.rate !== 0.5)
+  throw Error("rate applied retroactively");
+if (time.elapse(ms(8)).tick.value !== 1 || mixed.state() !== "3,6,6")
+  throw Error("rate ignored");
+for (const value of [0, -1, Infinity, NaN]) {
+  try {
+    time.setRate(value, ms(20));
+    throw Error("accepted invalid rate");
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
+}
+if (
+  Number(time.tick.value) !== 1 ||
+  time.rate !== 0.5 ||
+  mixed.readings.join() !== "6"
+)
+  throw Error("charged rejected input");
+
+for (const frames of [[10], Array<number>(10).fill(1)]) {
+  const { time } = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 1,
+  });
+  result(time.setRate(0.1));
+  for (const delta of frames) result(time.elapse(ms(delta)));
+  if (time.tick.value !== 1 || time.remainder.decimal !== "0")
+    throw Error("scaled carry");
+  result(time.elapse(ms(9.999999999999998)));
+  if (
+    time.tick.value !== 1 ||
+    String(time.remainder.decimal) !== "0.9999999999999998"
+  )
+    throw Error("early step");
+}
+const refused = drive();
+refused.rejectSecond(true);
+const playback = refused.world.time;
+const failed = playback.setRate(2, ms(25));
+if (
+  failed.accepted ||
+  failed.completed !== 1 ||
+  playback.rate !== 1 ||
+  playback.backlog !== 1 ||
+  playback.remainder.decimal !== "5"
+)
+  throw Error("lost rate boundary");
+refused.rejectSecond(false);
+result(playback.setRate(2));
+if (
+  playback.tick.value !== 2 ||
+  Number(playback.rate) !== 2 ||
+  playback.elapse(ms(2.5)).tick.value !== 3
+)
+  throw Error("rate retry");

@@ -19,6 +19,12 @@ export function milliseconds({ units, places }: Duration) {
   const tail = digits.slice(-places).replace(/0+$/, "");
   return digits.slice(0, -places) + (tail ? "." + tail : "");
 }
+export function scaled(elapsed: Duration, rate: Duration): Duration {
+  return {
+    units: elapsed.units * rate.units,
+    places: elapsed.places + rate.places,
+  };
+}
 export function accumulate(
   previous: Duration,
   elapsed: Duration,
