@@ -11,28 +11,31 @@ import { result } from "./result.js";
 
 const scope = Symbol("stage"),
   sheet = Symbol("sheet"),
-  front = Symbol("front");
-type Panel = { width: number; paint: string };
-const face: Face<typeof sheet> = {
-  representation: sheet,
-  domain: "face",
-  id: front,
-};
-function width(panel: Panel) {
-  const lengths: Attribute<typeof face, number> = {
+  front = Symbol("front"),
+  back = Symbol("back");
+type Panel = Attribute<Face<typeof sheet>, number> & { readonly paint: string };
+function panelWith(width: number, paint: string, other = 17): Panel {
+  return Object.freeze({
     representation: sheet,
-    domain: "face",
-    read: (selection) => (selection.id === front ? panel.width : 17),
-  };
-  return lengths.read(face);
+    domain: "face" as const,
+    paint,
+    read: (selection: Face<typeof sheet>) => {
+      if (selection.id === front) return width;
+      if (selection.id === back) return other;
+      throw Error("unknown face");
+    },
+  });
 }
+const select = (id: symbol) => (panel: Panel) =>
+  panel.read({ representation: sheet, domain: "face", id });
+const width = select(front);
 for (const copy of [false, true]) {
   const world = createTimedWorld(scope, step);
   const panel = result(
     world.install(
       {
         id: sheet,
-        initial: Object.freeze({ width: 3, paint: "blue" }) as Panel,
+        initial: panelWith(3, "blue"),
       },
       (p) => (copy ? Object.freeze({ ...p }) : p),
     ),
@@ -119,8 +122,12 @@ for (const copy of [false, true]) {
   }
   if (old.join() !== "3,6" || view().wake || result(world.read(open)))
     throw Error("initial coverage");
-  for (const paint of ["blue", "red"]) {
-    result(world.set(panel, Object.freeze({ width: 3, paint })));
+  for (const data of [
+    panelWith(3, "blue"),
+    panelWith(3, "red"),
+    panelWith(3, "red", 21),
+  ]) {
+    result(world.set(panel, data));
     const revision = world.revision;
     result(world.time.advance(30));
     if (
@@ -132,7 +139,9 @@ for (const copy of [false, true]) {
     )
       throw Error("presentation woke physical gate");
   }
-  const edit = world.set(panel, Object.freeze({ width: 4, paint: "red" }));
+  if (select(back)(result(world.read(panel))) !== 21)
+    throw Error("lost other face");
+  const edit = world.set(panel, panelWith(4, "red", 21));
   result(edit);
   const pending = view();
   const between = world.evaluate(query);
@@ -142,7 +151,7 @@ for (const copy of [false, true]) {
     pending.writer?.kind !== "input" ||
     pending.writer.role !== "width" ||
     pending.reader ||
-    pending.wake?.tick.value !== 62
+    pending.wake?.tick.value !== 92
   )
     throw Error("lost earlier published area");
   const pure = world.calculate();
