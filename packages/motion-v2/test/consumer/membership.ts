@@ -146,3 +146,30 @@ function controls(result: Outcome<Body>) {
   const anyValue: Reference<typeof scope, typeof body, number | string> =
     sibling;
 }
+
+// [LAW:verifiable-goals] A provider can implement capture with an instance
+// method. Every accepted observation reports exactly the revision it saw.
+class Panel {
+  readonly id: typeof body = body;
+  readonly initial = { width: 7 };
+  private readonly copy = (p: { width: number }) => ({ ...p });
+  capture(p: { width: number }) {
+    return this.copy(p);
+  }
+}
+const lab = createWorld(scope);
+function at<T>(revision: number, outcome: Outcome<T>) {
+  if (
+    !outcome.accepted ||
+    outcome.revision !== revision ||
+    lab.revision !== revision
+  )
+    throw Error("unexpected publication");
+  return outcome.result;
+}
+const panel = at(1, lab.install(new Panel()));
+at(2, lab.set(panel, { width: 9 }));
+if (at(2, lab.read(panel)).width !== 9) throw Error("panel edit");
+const fresh = at(3, lab.replace(panel, new Panel()));
+if (at(3, lab.read(fresh)).width !== 7) throw Error("panel replacement");
+at(4, lab.withdraw(fresh));

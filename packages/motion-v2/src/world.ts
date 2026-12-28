@@ -73,11 +73,11 @@ export function createWorld<W extends symbol>(_scope: W) {
     return cell ? use(cell) : Admission.rejection(target, instance);
   }
 
-  function admit<Id extends symbol, T>({
-    id,
-    initial,
-    capture = (value) => value,
-  }: Description<Id, T>) {
+  function admit<Id extends symbol, T>(description: Description<Id, T>) {
+    const { id, initial } = description;
+    // [LAW:composability] A provider method keeps its receiver for later reads.
+    const capture: Operation<T, T> =
+      description.capture?.bind(description) ?? ((value) => value);
     const ref = new Reference<W, Id, T>(instance, id);
     members.set(ref, { value: capture(initial), capture } satisfies Cell<T>);
     return ref;
