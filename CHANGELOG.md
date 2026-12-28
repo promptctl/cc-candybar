@@ -1,3 +1,9 @@
+## [1.365.0](https://github.com/promptctl/cc-candybar/compare/v1.364.0...v1.365.0) (2026-12-28)
+
+### Features
+
+* **motion:** account for transfers and retirement at acceptance ([#1335](https://github.com/promptctl/cc-candybar/issues/1335)) ([2cbc342](https://github.com/promptctl/cc-candybar/commit/2cbc3425e464f5ded4b3f888967bb0289adc418d))
+
 ## [1.364.0](https://github.com/promptctl/cc-candybar/compare/v1.363.0...v1.364.0) (2026-12-28)
 
 ### Features
