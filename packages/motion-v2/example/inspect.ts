@@ -89,6 +89,8 @@ if (
   snapshot.tick.value !== 0 ||
   snapshot.revision !== w.revision ||
   prior.members.length !== 12 ||
+  !prior.members.some((m) => m.kind === "slot" && m.id === slot) ||
+  !prior.members.some((m) => m.kind === "query" && m.id === query) ||
   prior.work.length !== 4 ||
   old.length !== 2 ||
   !old.some((c) => c.role === width && c.endpoint === n && !c.exclusive) ||

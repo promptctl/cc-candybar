@@ -1,7 +1,7 @@
 import type { Identity } from "./access.js";
 import type { Span } from "./coverage.js";
 import type { Use } from "./requirements.js";
-import type { Calculation } from "./order.js";
+import type { InstalledPlan } from "./order.js";
 
 interface Endpoint<W extends symbol> {
   readonly role: PropertyKey;
@@ -11,7 +11,7 @@ interface Endpoint<W extends symbol> {
 export interface Inspection<W extends symbol> {
   readonly members: ReadonlyArray<{
     readonly id: Identity<W>;
-    readonly kind: "value" | "producer" | "query" | "link";
+    readonly kind: "value" | "slot" | "producer" | "query" | "link";
   }>;
   readonly connections: ReadonlyArray<
     Endpoint<W> & { readonly owner: Identity<W>; readonly exclusive: boolean }
@@ -40,11 +40,10 @@ export type Installed<W extends symbol> = {
 
 // Project resolved roles and destinations. The values, predicates, patch
 // functions and solver history belong to their providers.
-export function inspect<W extends symbol>(
+export function describe<W extends symbol>(
   members: Inspection<W>["members"],
   uses: Iterable<Use<W>>,
-  steps: ReadonlyMap<Identity<W>, Calculation<W>>,
-  timed: ReadonlySet<Calculation<W>>,
+  { steps, timed }: InstalledPlan<W>,
 ): Inspection<W> {
   const connections = [];
   for (const { owner, role, reading, exclusive } of uses)

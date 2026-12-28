@@ -73,7 +73,7 @@ export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
 }
 
 export function isSlot<W extends symbol>(
-  endpoint: Reading<W, unknown>,
+  endpoint: Identity<W>,
 ): endpoint is Claimable<W> {
   return endpoint instanceof Slot;
 }
@@ -126,7 +126,10 @@ export function registry<W extends symbol>() {
 
   return {
     identities() {
-      return Array.from(members, ([id, { kind }]) => ({ id, kind }));
+      return Array.from(members, ([id, { kind }]) => ({
+        id,
+        kind: isSlot(id) ? ("slot" as const) : kind,
+      }));
     },
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),

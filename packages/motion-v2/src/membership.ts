@@ -1,4 +1,4 @@
-import type { Inspection } from "./inspection.js";
+import { describe as describeWork, type Inspection } from "./inspection.js";
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
@@ -168,7 +168,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       control: replies.control(watch),
       inspect: function inspect() {
         return observe(inspect, members, (registry) =>
-          graph.inspect(registry.identities(), required.uses()),
+          describeWork(registry.identities(), required.uses(), graph.installed),
         );
       },
       claimAt(slot) {
