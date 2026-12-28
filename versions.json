@@ -4,15 +4,22 @@
     {
       "version": "pr-1351",
       "ref": "refs/pull/1351/merge",
-      "sha": "b07905ee14eb6c628a108600133db144926144b2",
-      "timestamp": "2026-12-28T14:52:15.095Z",
+      "sha": "f7058aad3589afde03f20f882410f629d0218c3a",
+      "timestamp": "2026-12-28T14:57:25.088Z",
       "commits": [
         {
-          "sha": "b07905ee14eb6c628a108600133db144926144b2",
+          "sha": "f7058aad3589afde03f20f882410f629d0218c3a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T07:49:01-07:00",
-          "message": "Merge 3c71f11da69739c6b70dc5ce126c22765c061ce0 into da36dec29e1a149b5cf37a7c07718870b561b3c5\n"
+          "timestamp": "2026-12-28T14:54:49Z",
+          "message": "Merge 621cfd131fd6e4d266dab575fe4c0876df7a3045 into da36dec29e1a149b5cf37a7c07718870b561b3c5\n"
+        },
+        {
+          "sha": "621cfd131fd6e4d266dab575fe4c0876df7a3045",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:54:17-07:00",
+          "message": "fix(motion): declare transfer direction and collect an active donor's final output\n"
         },
         {
           "sha": "3c71f11da69739c6b70dc5ce126c22765c061ce0",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T05:08:54-07:00",
           "message": "refactor(motion): share physical coverage and resolved output uses with calculations\n"
-        },
-        {
-          "sha": "f7a668e0e4f35143d366bd6293db3506f6a7616e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:04:46-07:00",
-          "message": "feat(motion): validate current and accepted dependencies over final membership\n"
         }
       ]
     },
