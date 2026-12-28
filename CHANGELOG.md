@@ -1,3 +1,9 @@
+## [1.370.0](https://github.com/promptctl/cc-candybar/compare/v1.369.1...v1.370.0) (2026-12-28)
+
+### Features
+
+* **motion:** describe a powered suspension independently of its loads ([#1341](https://github.com/promptctl/cc-candybar/issues/1341)) ([1b77619](https://github.com/promptctl/cc-candybar/commit/1b776190668256dd9cf2c9e88c9638a4be40c60e))
+
 ## [1.369.1](https://github.com/promptctl/cc-candybar/compare/v1.369.0...v1.369.1) (2026-12-28)
 
 ### Bug Fixes
