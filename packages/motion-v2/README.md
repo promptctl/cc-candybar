@@ -759,6 +759,15 @@ tick. The request remains pending and can be reached in smaller steps.
 The view retains those identities and ranges without reading a value or
 running a rule. See `example/inspect.ts`.
 
+A passive recorder can call `world.trace([accepted(width)], log)`. Its
+subscription starts at the next accepted revision. Each record lists the
+initiating work, calculations evaluated, assignments with their ranges and
+owners, and withdrawals. `changed` contains the positions of the selected
+readings that actually changed. Use an empty input list for revision evidence
+alone. A controller response gets its own revision. Match its controller ID
+with the subscription’s `controller` field. Refusal adds no record.
+See `example/trace.ts` and `example/collection.ts`.
+
 ## Ask when to advance
 
 `world.time.wake` gives the next physical tick and the host delay to reach it.

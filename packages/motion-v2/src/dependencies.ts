@@ -227,7 +227,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
     },
     evaluate(
       due: Array<Due<W>>,
-      writes: Writes<W>,
+      writes: (owner: Lifetime<W>) => Writes<W>,
       prior: Sample<W>,
       snapshot: {
         readonly publication: number;
@@ -404,12 +404,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             checkActive();
             if (values.length !== step.outputs.length)
               throw Error("wrong result count");
-            for (const [index, output] of step.outputs.entries()) {
-              checkActive();
-              const value = values[index];
-              checkActive();
-              output.assign(writes, value);
-            }
+            const destinations = step.outputs.length
+              ? writes(step.owner)
+              : undefined;
+            if (destinations)
+              for (const [index, output] of step.outputs.entries()) {
+                checkActive();
+                const value = values[index];
+                checkActive();
+                output.assign(destinations, value);
+              }
             for (const { reading } of step.outputs)
               for (const { input, step: consumer } of plan.consumers.get(
                 reading,
@@ -457,6 +461,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           return listening(step, input, proposedNeeds?.get(step));
         },
         evidence: {
+          evaluated: pending.scheduled,
           consequences,
           emissions,
           transfers,

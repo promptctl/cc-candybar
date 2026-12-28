@@ -3,6 +3,7 @@ import {
   type Inspection,
   type TimedRequests,
 } from "./inspection.js";
+import { traces, type TraceChanges, type Cause } from "./trace.js";
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
@@ -59,6 +60,7 @@ export interface Observations<
   Extra extends object = object,
 > {
   readonly watch: Watch<W, Stamp>;
+  readonly trace: TraceChanges<W, Stamp>;
   readonly control: Control<W, Stamp>;
   inspect(): Outcome<Inspection<W> & Extra> & Stamp;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
@@ -79,6 +81,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   const graph = dependencies<W>(timing?.pending);
   const events = streams();
   const observers = watches(members);
+  const log = traces(members);
   function subscribe<const P extends Producers<W>>(
     ...sources: P
   ): Outcome<Cursor<Payload<P[number]>>> {
@@ -88,7 +91,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   }
   let revision = 0;
   const replies = responses<W>(
-    (controller, action) => change<undefined>(controller, action),
+    (controller, action) => change<undefined>(controller, action, controller),
     () => revision,
     () => {
       const next = timing?.pending.next;
@@ -165,6 +168,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       );
       return { ...result, ...when };
     }
+    const trace = log.register(stamp, () => revision);
     const register = observers.register(() => revision, stamp);
     const watch: Watch<W, Stamp> = (inputs, measure, notify) =>
       access(inputs, () =>
@@ -174,6 +178,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       );
     return {
       watch,
+      trace: (inputs, notify) =>
+        access(inputs, () =>
+          exclusive("delivering observations", () => trace(inputs, notify)),
+        ),
       control: replies.control(watch),
       inspect: function inspect() {
         return observe(inspect, members, (registry) =>
@@ -240,6 +248,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           readonly advance: (revision: number, events?: Evidence) => void;
           readonly interval?: Interval;
         },
+    controller?: object,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -265,9 +274,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
-        const notify = exclusive("delivering observations", () =>
-          observers.prepare(plan.prepared, plan.retiring),
-        );
+        const notify = exclusive("delivering observations", () => {
+          if (log.active) log.prepare(plan.prepared, plan.retiring);
+          return observers.prepare(plan.prepared, plan.retiring);
+        });
         resources.accept();
         const published = commit((at) => {
           const result = plan.publish();
@@ -291,6 +301,23 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           }
           return result;
         });
+        if (log.active)
+          exclusive("delivering observations", () => {
+            const cause: Cause<W> = round
+              ? request.interval
+                ? { kind: "interval", interval: request.interval }
+                : { kind: "calculation" }
+              : typeof request !== "function"
+                ? {
+                    kind: request.kind,
+                    owner: request.owner,
+                    cause: request.cause,
+                  }
+                : controller
+                  ? { kind: "response", controller }
+                  : { kind: "edit" };
+            log.publish({ ...plan.trace(), revision, cause });
+          });
         if (notify) exclusive("delivering observations", notify);
         // An input may have been consumed or cancelled without changing any
         // observed value. Responses behind it can now take their turn.
@@ -350,6 +377,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
 
   function dispose(): Outcome<undefined> {
     if (stopped === "disposed") return ended(dispose);
+    const finish = log.active ? log.disposal() : undefined;
     const result = enter(dispose, () =>
       commit((at) => {
         stopped = "disposed";
@@ -360,7 +388,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         return undefined;
       }),
     );
-    if (result.accepted) replies.drain();
+    if (result.accepted) {
+      finish?.(revision);
+      replies.drain();
+    }
     return result;
   }
 

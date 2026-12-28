@@ -20,7 +20,7 @@ export interface Control<W extends symbol, Stamp extends object> {
     inputs: AcceptedInputs<W, T>,
     measure: (...values: T) => R,
     notify: (sample: Sample<R> & Stamp, respond: Respond<W, R>) => void,
-  ): Outcome<Subscription>;
+  ): Outcome<Subscription & { readonly controller: object }>;
 }
 
 interface Cause {
@@ -132,8 +132,10 @@ export function responses<W extends symbol>(
         );
         if (cycle) throw cycle;
       });
-      if (subscription.accepted) drain();
-      return subscription;
+      if (!subscription.accepted) return subscription;
+      const result = Object.assign(subscription.result, { controller });
+      drain();
+      return { ...subscription, result };
     };
   }
   return {

@@ -4,6 +4,7 @@ import {
   createTimedWorld,
   type Evolution,
   type Receiver,
+  type Trace,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { step } from "./drive.js";
@@ -177,6 +178,10 @@ for (const change of ["still", "active", "routed"]) {
       if (change === "routed") d.submit(solver, "arrival input", 1);
     }),
   );
+  const seen: Trace<symbol>[] = [];
+  const tracing = result(
+    w.trace([accepted(donor), accepted(recipient)], (v) => seen.push(v)),
+  );
   const before = w.revision;
   const failed = w.time.advance(1);
   if (
@@ -191,6 +196,21 @@ for (const change of ["still", "active", "routed"]) {
   log.length = 0;
   refuse = false;
   const final = w.time.advance(1);
+  tracing.unsubscribe();
+  const report = seen[0];
+  const credit = report?.assignments[0];
+  if (
+    seen.length !== 1 ||
+    report?.revision !== final.revision ||
+    report.changed.join() !== "1" ||
+    report.assignments.length !== 1 ||
+    credit?.target !== recipient ||
+    credit.origin?.kind !== "consequence" ||
+    !report.withdrawals.some(
+      (item) => item.target === donor && item.owner === credit.origin?.owner,
+    )
+  )
+    throw Error("traced an unaccepted donation");
   const expected = change === "routed" ? 9 : 8;
   if (
     !final.accepted ||

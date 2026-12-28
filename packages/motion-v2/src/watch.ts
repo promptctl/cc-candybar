@@ -29,7 +29,7 @@ export interface Watch<W extends symbol, Stamp extends object> {
 }
 
 // Retaining a failure report must not retain the observer or the world.
-function subscription(unlink: (() => void) | undefined) {
+export function subscription(unlink: (() => void) | undefined) {
   let failure: Subscription["failure"];
   const handle: Subscription = {
     get failure() {

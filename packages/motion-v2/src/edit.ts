@@ -31,6 +31,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 ) {
   const due: Array<Due<W>> = [];
   const retiring = new Set<Lifetime<W>>();
+  let removedBy: Map<Lifetime<W>, Lifetime<W>> | undefined;
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
   let added: ReturnType<typeof additions<W>> | undefined;
@@ -45,13 +46,19 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     function withdraw(target: Lifetime<W>): undefined {
       guard();
-      scope?.withdrawals.add(target);
+      if (scope) {
+        scope.withdrawals.add(target);
+        (removedBy ??= new Map()).set(target, scope.owner);
+      }
       if (retiring.has(target)) repeated = target;
       retiring.add(target);
     }
 
     const draft: Edit<W> & EvolutionEdit<W> = {
-      ...changes.declare(guard, scope?.owner),
+      ...changes.declare(
+        guard,
+        scope && { kind: "consequence", owner: scope.owner },
+      ),
       emitAt(tick, cause, payload) {
         return adding().emitAt(tick, cause, payload);
       },
@@ -267,6 +274,18 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   return {
     cause: undefined,
     retiring,
+    trace() {
+      return {
+        assignments: Array.from(changes.records(retiring)),
+        withdrawals: Array.from(retiring, (target) => ({
+          target,
+          owner: removedBy?.get(target),
+        })),
+        evaluated: round?.evidence
+          ? Array.from(round.evidence.evaluated, (step) => step.owner)
+          : [],
+      };
+    },
     prepared,
     evidence: round?.evidence && {
       emissions: round.evidence.emissions,

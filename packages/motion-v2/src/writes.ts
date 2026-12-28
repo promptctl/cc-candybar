@@ -1,6 +1,7 @@
 import { overlaps, patchOf, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
 import type {
+  Identity,
   Lifetime,
   Reading,
   Reference,
@@ -19,17 +20,25 @@ export interface Writes<W extends symbol> {
 
 // A solver can supply the last reading used to retire an active body.
 // An ordinary edit or material consequence cannot assign a retired target.
-type Origin = object | "calculation" | undefined;
-interface Change extends Span {
-  readonly owner?: Origin;
+type Origin<W extends symbol> = {
+  readonly kind: "calculation" | "consequence";
+  readonly owner: Identity<W>;
+};
+export interface AssignmentRecord<W extends symbol> {
+  readonly target: Identity<W>;
+  readonly coverage?: Span;
+  readonly origin?: Origin<W>;
+}
+interface Change<W extends symbol> extends Span {
+  readonly owner?: Origin<W>;
   apply(previous: unknown): unknown;
 }
-type Assignment = {
+type Assignment<W extends symbol> = {
   readonly valid?: () => boolean;
   prepare: () => Prepared<unknown> | undefined;
 } & (
-  | { readonly owner?: Origin; readonly parts?: never }
-  | { readonly parts: Change[] }
+  | { readonly owner?: Origin<W>; readonly parts?: never }
+  | { readonly parts: Array<Change<W>> }
 );
 
 // [LAW:one-source-of-truth] Each declared write keeps the pairing of the
@@ -39,9 +48,9 @@ export function writes<W extends symbol>(
   checkOpen: () => void,
   resources: ReturnType<typeof provision>,
 ) {
-  const assignments = new Map<Reading<W, unknown>, Assignment>();
+  const assignments = new Map<Reading<W, unknown>, Assignment<W>>();
   const prepared = new Map<Reading<W, unknown>, Prepared<unknown>>();
-  function stage(target: Reading<W, unknown>, assignment: Assignment) {
+  function stage(target: Reading<W, unknown>, assignment: Assignment<W>) {
     const ready = prepared.get(target);
     if (ready) return ready;
     const value = resources.write(
@@ -57,9 +66,9 @@ export function writes<W extends symbol>(
   function changing<T>(
     target: Reference<W, T>,
     transform:
-      | { parts: Change[] }
+      | { parts: Array<Change<W>> }
       | { source: Lifetime<W>; apply: (current: T) => T },
-  ): Assignment {
+  ): Assignment<W> {
     let valid = () => true;
     return {
       ...transform,
@@ -85,7 +94,7 @@ export function writes<W extends symbol>(
     };
   }
 
-  function declare(checkOpen: () => void, owner?: Origin): Writes<W> {
+  function declare(checkOpen: () => void, owner?: Origin<W>): Writes<W> {
     return {
       set(target, next) {
         checkOpen();
@@ -129,11 +138,28 @@ export function writes<W extends symbol>(
     ) {
       assignments.set(target, changing(target, { source, apply }));
     },
-    commands: declare(checkOpen, "calculation"),
+    commands: (owner: Lifetime<W>) =>
+      declare(checkOpen, { kind: "calculation", owner }),
+    *records(
+      retiring: ReadonlySet<object>,
+    ): IterableIterator<AssignmentRecord<W>> {
+      for (const [target, assignment] of assignments) {
+        if (retiring.has(target)) continue;
+        if (assignment.parts)
+          for (const { start, end, owner } of assignment.parts)
+            yield { target, coverage: { start, end }, origin: owner };
+        else yield { target, origin: assignment.owner };
+      }
+    },
     declare,
     written(ref: Reading<W, unknown>, owner: object) {
       const item = assignments.get(ref);
-      return !!item && !item.parts && item.owner === owner;
+      return (
+        !!item &&
+        !item.parts &&
+        item.owner?.kind === "consequence" &&
+        item.owner.owner === owner
+      );
     },
     covers(target: Reading<W, unknown>, range: Span | undefined) {
       const parts = assignments.get(target)?.parts;
@@ -152,8 +178,8 @@ export function writes<W extends symbol>(
       for (const [target, assignment] of assignments) {
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
-        const conflicts = (owner: Origin, range?: Span) =>
-          owner !== "calculation" &&
+        const conflicts = (owner: Origin<W> | undefined, range?: Span) =>
+          owner?.kind !== "calculation" &&
           (retiring.has(target) ||
             (owner && occupied(target, range, retiring)));
         const conflict = assignment.parts
