@@ -48,6 +48,14 @@ const { time } = run.world;
 result(time.elapse(ms(35), 1));
 result(time.pause());
 result(time.elapse(ms(400)));
+for (const value of [NaN, -1, Infinity]) {
+  try {
+    time.setRate(3, ms(value));
+    throw Error("invalid paused elapsed");
+  } catch (error) {
+    if (!(error instanceof RangeError) || time.rate !== 1) throw error;
+  }
+}
 result(time.setRate(2));
 if (time.backlog !== 2 || time.remainder.decimal !== "5" || !time.paused)
   throw Error("changed paused debt");

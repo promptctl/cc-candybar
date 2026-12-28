@@ -5,6 +5,7 @@ import {
   milliseconds,
   scaled,
   delay,
+  type Duration,
 } from "./duration.js";
 import type { Outcome } from "./outcome.js";
 
@@ -50,12 +51,8 @@ export function clock(step: Step, run: Run) {
       throw RangeError("expected a representable tick count");
     return spend(() => (paused ? 0 : count));
   }
-  function intervals(host: number) {
-    const next = accumulate(
-      part,
-      scaled(duration(host), duration(rate)),
-      interval,
-    );
+  function intervals(host: Duration) {
+    const next = accumulate(part, scaled(host, duration(rate)), interval);
     if (!Number.isSafeInteger(at + owed + next.steps))
       throw RangeError("unrepresentable tick");
     return next;
@@ -63,7 +60,7 @@ export function clock(step: Step, run: Run) {
   function elapse(elapsed: Elapsed, limit = Number.MAX_SAFE_INTEGER): Advance {
     if (!Number.isSafeInteger(limit) || limit < 0)
       throw RangeError("invalid interval budget");
-    const host = elapsed.value;
+    const host = duration(elapsed.value);
     return spend(() => {
       if (paused) return 0;
       const next = intervals(host);
@@ -103,7 +100,7 @@ export function clock(step: Step, run: Run) {
       if (paused) return undefined;
       if (owed || due <= at) return { unit: "host ms", value: 0 };
       const value = delay(due - at, interval, part, duration(rate));
-      if (intervals(value).steps !== due - at)
+      if (intervals(duration(value)).steps !== due - at)
         throw RangeError("host delay skips deadline");
       return { unit: "host ms", value };
     },
