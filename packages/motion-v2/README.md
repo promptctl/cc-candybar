@@ -716,8 +716,8 @@ Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`
 for an alarm on the next interval. No input, stored output or history is
 required. A solver can include `occurrences` in its result too. Each scalar
 payload receives a distinct identity, origin, tick and revision in the
-advancing call's `occurrences`. Within a tick this report follows producer
-declaration order, then each producer's array order. Refused attempts
+advancing call's `occurrences`. Within a tick this report follows physical
+instant, breaking ties by producer declaration order and then array order. Refused attempts
 contribute nothing. See `example/alarm.ts`.
 
 Pass the producer to `world.subscribe(producer)` for a reader of subsequent
@@ -728,7 +728,7 @@ See `example/deliveries.ts` for independent readers and a failed interval.
 To merge streams, pass producers in the desired tie order, for example
 `world.subscribe(second, first)`. Earlier revisions and instants still come
 first. Each producer keeps its local order. A duplicate or inactive source
-refuses the entire request. The host report keeps its own declaration order.
+refuses the entire request. The host report uses declaration order for ties.
 
 A scalar occurrence happens at the interval end. For an earlier event, supply
 `{ payload, offset: { unit: "simulation ms", value: 2 } }`. The offset is
