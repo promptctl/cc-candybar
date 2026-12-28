@@ -1,4 +1,11 @@
-import type { Operation, Relationship, Subject, Tick } from "./description.js";
+import type {
+  Evolution,
+  State,
+  Operation,
+  Relationship,
+  Subject,
+  Tick,
+} from "./description.js";
 
 // [LAW:one-way-deps] Only a provider with reference data has to define
 // how to retain an independent value.
@@ -63,9 +70,34 @@ export type Target<W extends symbol, T = unknown> =
 // [LAW:types-are-the-program] Fields can supply a function, but enumerating
 // its properties cannot reconstruct a call signature.
 type Callable = (...args: never[]) => unknown;
-export type Inputs<W extends symbol, I> = I extends Callable
+// [LAW:types-are-the-program] A role from a different input alternative
+// cannot bypass its binding type as an extra property of this one.
+// Index signatures cover a range of keys. Only the named roles of a
+// different alternative can be missing here. A tuple names its slots "0", ...
+type Keys<I> = I extends unknown
+  ? keyof {
+      [K in keyof I as string extends K
+        ? never
+        : number extends K
+          ? never
+          : symbol extends K
+            ? never
+            : K]: unknown;
+    }
+  : never;
+type OtherRoles<I, K extends PropertyKey> = {
+  readonly [P in Exclude<
+    K,
+    keyof I | (number extends keyof I ? `${number}` : never)
+  >]?: never;
+};
+export type Inputs<
+  W extends symbol,
+  I,
+  K extends PropertyKey = Keys<I>,
+> = I extends Callable
   ? never
-  : {
+  : OtherRoles<I, K> & {
       readonly [K in keyof I]: Target<W, I[K]>;
     };
 
@@ -120,6 +152,7 @@ export interface Uses {
 }
 
 export interface Rejection {
+  readonly fault?: Fault;
   readonly releaseError?: AggregateError;
   readonly accepted: false;
   readonly target: Target<symbol> | "world";
@@ -158,12 +191,44 @@ export interface Timed<W extends symbol, T> {
   readonly timing: "current" | "accepted";
   readonly target: Target<W, T>;
 }
-export type TimedInputs<W extends symbol, I> = I extends Callable
+export type TimedInputs<
+  W extends symbol,
+  I,
+  K extends PropertyKey = Keys<I>,
+> = I extends Callable
   ? never
-  : {
+  : OtherRoles<I, K> & {
       readonly [K in keyof I]: Timed<W, I[K]>;
     };
 
+// A producer requires only the write capability of its destination.
+type Writer<W extends symbol, T> = Admission<W> & {
+  readonly [writable]: Operation<T, unknown>;
+};
 export type Destination<W extends symbol, T> =
-  | Reference<W, symbol, T>
-  | Local<Reference<W, symbol, T>>;
+  | Writer<W, T>
+  | Local<Writer<W, T>>;
+
+export type Participant<
+  Id extends symbol,
+  S,
+  I extends object,
+  O extends readonly [unknown, ...unknown[]],
+> = Description<Id, S> & State<S, Evolution<S, I, O>>;
+
+// [LAW:types-are-the-program] Each output slot must accept every value
+// returned there, even when a rule can return alternative tuples.
+export type Destinations<W extends symbol, O> = [O] extends [
+  readonly [infer Head, ...infer Rest],
+]
+  ? readonly [Destination<W, Head>, ...Destinations<W, Rest>]
+  : [O] extends [readonly []]
+    ? readonly []
+    : never;
+
+export interface Fault {
+  readonly participant: Admission;
+  readonly cause: string;
+  readonly revision: number;
+  readonly tick: Tick;
+}

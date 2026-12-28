@@ -1,5 +1,4 @@
 import type { Admission, Rejection, Target, Timed } from "./binding.js";
-import type { Operation } from "./description.js";
 
 export interface Dependency {
   readonly key: PropertyKey;
@@ -9,9 +8,9 @@ export interface Dependency {
 
 export interface Calculation {
   readonly ref: Admission;
-  readonly destination: Admission;
+  readonly destinations: readonly Admission[];
   readonly inputs: readonly Dependency[];
-  readonly evaluate: Operation<Array<[PropertyKey, unknown]>, unknown>;
+  readonly length?: number;
 }
 
 interface Graph {
@@ -46,16 +45,18 @@ function compile(
   // Resolve by admission before deriving any ordering.
   const writers = new Map<Admission, Calculation>();
   for (const item of calculations) {
-    const earlier = writers.get(item.destination);
-    if (earlier)
-      return {
-        accepted: false,
-        target: name(item.destination),
-        requirement: "one producer",
-        cause: "competing producers",
-        conflicts: [name(earlier.ref), name(item.ref)],
-      };
-    writers.set(item.destination, item);
+    for (const destination of item.destinations) {
+      const earlier = writers.get(destination);
+      if (earlier)
+        return {
+          accepted: false,
+          target: name(destination),
+          requirement: "one producer",
+          cause: "competing producers",
+          conflicts: [name(earlier.ref), name(item.ref)],
+        };
+      writers.set(destination, item);
+    }
   }
   const rank = new Map<Calculation, number>();
   const previous = new Map<Admission, Calculation[]>();
@@ -124,6 +125,7 @@ export function replan(
   retired: ReadonlySet<Admission>,
   changes: Iterable<Admission>,
   name: (ref: Admission) => Target<symbol>,
+  continuous?: ReadonlySet<Calculation>,
 ): Execution | Rejection {
   let graph = prior.graph;
   if (added.length || retired.size) {
@@ -136,41 +138,27 @@ export function replan(
       graph = compiled;
     }
   }
-  const due = new Set([...prior.due].filter((item) => !retired.has(item.ref)));
+  // [LAW:one-source-of-truth] Once a step completes only continuous work
+  // persists. Edits preserve work still due from the previous acceptance.
+  const due = new Set(
+    continuous ?? [...prior.due].filter((item) => !retired.has(item.ref)),
+  );
   for (const item of added) due.add(item);
   for (const changed of changes) {
-    const producer = graph.writers.get(changed);
+    const producer = !continuous && graph.writers.get(changed);
     if (producer) due.add(producer);
     for (const reader of graph.previous.get(changed) ?? []) due.add(reader);
   }
   return { graph, due };
 }
 
-// [LAW:no-ambient-temporal-coupling] A round starts from accepted inputs.
-// A changed result can make a previous-value reader due on the next round.
-export function calculate(
-  execution: Execution,
-  read: (input: Dependency) => unknown,
-  write: (ref: Admission, value: unknown) => boolean,
-): Execution {
+export function ordered(execution: Execution) {
   const { graph } = execution;
-  const due = new Set(execution.due),
-    next = new Set<Calculation>();
+  const due = new Set(execution.due);
   // Set iteration visits newly added consumers once, including at joins.
   for (const item of due)
-    for (const reader of graph.current.get(item.destination) ?? [])
-      due.add(reader);
-  const order = [...due].sort(
-    (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
-  );
-  for (const item of order) {
-    const values = item.inputs.map((input): [PropertyKey, unknown] => [
-      input.key,
-      read(input),
-    ]);
-    if (!write(item.destination, item.evaluate(values))) continue;
-    for (const reader of graph.previous.get(item.destination) ?? [])
-      next.add(reader);
-  }
-  return { graph, due: next };
+    for (const destination of item.destinations)
+      for (const reader of graph.current.get(destination) ?? [])
+        due.add(reader);
+  return [...due].sort((a, b) => graph.rank.get(a)! - graph.rank.get(b)!);
 }
