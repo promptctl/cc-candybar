@@ -566,3 +566,11 @@ be closer to a full step than a JavaScript number can express.
 
 Each result reports `completed` and `tick`, including on refusal. Retry
 unpaid intervals with zero elapsed time. See `example/elapsed.ts`.
+
+`time.setRate(0.5, elapsed)` applies the elapsed host time at the previous
+rate and switches only on success. Without an elapsed argument it changes
+only future accumulation. `time.pause()` preserves the backlog and fraction.
+Elapsed calls during pause add nothing. `time.resume(0.5)` resumes at half
+rate. These controls leave catch-up to the next explicit request. Edits
+and pure calculations remain available while paused. Timed `world.read`
+and `world.evaluate` include the tick selected with the revision.

@@ -74,10 +74,48 @@ if (
 )
   throw Error("lost rate boundary");
 refused.rejectSecond(false);
-result(playback.setRate(2));
+result(playback.setRate(2, ms(0)));
 if (
   playback.tick.value !== 2 ||
   Number(playback.rate) !== 2 ||
   playback.elapse(ms(2.5)).tick.value !== 3
 )
   throw Error("rate retry");
+
+const budget = drive();
+const controls = budget.world.time;
+result(controls.elapse(ms(35), 1));
+result(controls.setRate(0.045));
+result(controls.setRate(0.045));
+if (
+  controls.tick.value !== 1 ||
+  controls.backlog !== 2 ||
+  controls.remainder.decimal !== "5" ||
+  budget.readings.join() !== "6"
+)
+  throw Error("control drained backlog");
+result(controls.elapse(ms(0), 1));
+if (Number(controls.tick.value) !== 2 || Number(controls.backlog) !== 1)
+  throw Error("budget ignored");
+result(controls.elapse(ms(1000)));
+if (
+  Number(controls.tick.value) !== 8 ||
+  String(controls.remainder.decimal) !== "0" ||
+  budget.state() !== "10,20,20"
+)
+  throw Error("slow playback");
+result(
+  controls.setRate(0.5, {
+    unit: "host ms",
+    get value() {
+      result(controls.pause());
+      return 1000;
+    },
+  }),
+);
+if (
+  !controls.paused ||
+  controls.rate !== 0.5 ||
+  Number(controls.tick.value) !== 8
+)
+  throw Error("overwrote pause");

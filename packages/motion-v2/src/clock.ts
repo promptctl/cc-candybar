@@ -58,13 +58,14 @@ export function clock(step: Step, run: Run) {
       return Math.min(limit, owed);
     });
   }
-  function playback(next: number, stop: boolean, elapsed?: Elapsed): Advance {
+  function playback(next: number, change?: boolean | Elapsed): Advance {
     if (!Number.isFinite(next) || next <= 0)
       throw RangeError("expected a positive playback rate");
-    const outcome = elapsed ? elapse(elapsed) : spend(() => 0);
+    const outcome =
+      typeof change === "object" ? elapse(change) : spend(() => 0);
     if (outcome.accepted) {
       rate = next;
-      paused = stop;
+      if (typeof change === "boolean") paused = change;
     }
     return outcome;
   }
@@ -74,8 +75,8 @@ export function clock(step: Step, run: Run) {
     get paused() {
       return paused;
     },
-    setRate(next: number, elapsed: Elapsed = { unit: "host ms", value: 0 }) {
-      return playback(next, paused, elapsed);
+    setRate(next: number, elapsed?: Elapsed) {
+      return playback(next, elapsed);
     },
     get rate() {
       return rate;
