@@ -600,6 +600,15 @@ the receiver cancels any unspent submissions. The advancing call's
 `transfers` identify each accepted input and its interval.
 See `example/submit.ts` for continuing motion after a one-time input.
 
+Use `draft.contribute(body, supply, operation, roles, inputs, project, copy)`
+to send the operation's result to that same receiver during an interval.
+The supply names the source and decides what the amount means. Return
+`"once"` to send it this interval, `"repeat"` to send it and request the
+next interval, or `"wait"` to send nothing. A changed input wakes a waiting
+sender. The receiver can keep evolving independently. In `example/forces.ts`
+two opposite loads turn the plate, a lamp switches off and a separate
+zero-valued measurement is delivered once.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

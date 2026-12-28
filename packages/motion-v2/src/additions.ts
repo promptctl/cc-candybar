@@ -1,5 +1,6 @@
 import {
   inbox,
+  sender,
   reduction,
   submitted,
   type Contribution,
@@ -356,30 +357,11 @@ export function additions<W extends symbol>(
           return undefined;
         }
         const run = application(inputs, operation, project);
-        const source = resources.get(supply, "source"),
-          decide = resources.get(supply, "decide");
         calculations.push({
           owner: owner.ref,
           inputs,
           outputs: [],
-          rule: {
-            to: target,
-            needs: [],
-            send(sample, check) {
-              const result = run(sample, check);
-              check();
-              const decision = Reflect.apply(decide, supply, [result]);
-              check();
-              if (decision === "wait") return { needs: [] };
-              return {
-                offer: submitted(target, source, result, policy),
-                needs:
-                  decision === "repeat"
-                    ? [{ kind: "advance", cause: source }]
-                    : [],
-              };
-            },
-          },
+          rule: sender(target, supply, run, policy, resources.get),
         });
         return { uses: inputs, enroll: owner.enroll };
       });
@@ -464,10 +446,11 @@ export function additions<W extends symbol>(
     },
     prepare() {
       for (const { rule, owner } of calculations)
-        if ("evolve" in rule)
+        if (!("evaluate" in rule))
           resources.prepare(owner, () => {
             if (!step) throw Error("expected a timed world");
-            rule.initialize?.(step, resources.checkActive);
+            if ("initialize" in rule)
+              rule.initialize?.(step, resources.checkActive);
           });
       for (const create of requests.values()) create();
       for (const { to, capture } of incoming)

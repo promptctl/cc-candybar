@@ -1,3 +1,5 @@
+import type { AdvanceNeed } from "./evolution.js";
+import type { checkedAccess } from "./provision.js";
 import type { Identity, Lifetime } from "./access.js";
 import type { Interval, Receiver } from "./description.js";
 import { hold, type Capture } from "./values.js";
@@ -10,6 +12,36 @@ export interface Contribution<W extends symbol> {
   readonly to: Lifetime<W>;
   readonly source: string;
   readonly read: () => unknown;
+}
+export interface Delivery<W extends symbol> {
+  readonly offer?: Contribution<W>;
+  readonly needs: readonly AdvanceNeed[];
+}
+
+export function sender<W extends symbol, Q, Sample>(
+  to: Lifetime<W>,
+  supply: Supply<Q>,
+  run: (sample: Sample, check: () => void) => Q,
+  policy: Capture<Q>,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  const source = get(supply, "source"),
+    decide = get(supply, "decide");
+  return {
+    to,
+    needs: [],
+    send(sample: Sample, check: () => void): Delivery<W> {
+      const amount = run(sample, check);
+      check();
+      const choice = Reflect.apply(decide, supply, [amount]);
+      check();
+      if (choice === "wait") return { needs: [] };
+      return {
+        offer: submitted(to, source, amount, policy),
+        needs: choice === "repeat" ? [{ kind: "advance", cause: source }] : [],
+      };
+    },
+  };
 }
 export interface Applied {
   readonly to: Identity<symbol>;
@@ -56,6 +88,7 @@ export function inbox<W extends symbol>() {
           amount: offer.read(),
         });
       }
+      check();
       return values;
     },
     consume() {

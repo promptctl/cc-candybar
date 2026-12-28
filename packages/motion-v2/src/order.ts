@@ -1,4 +1,4 @@
-import type { inbox, Contribution } from "./contribution.js";
+import type { inbox, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
@@ -22,10 +22,7 @@ type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
   | {
       readonly to: Lifetime<W>;
-      readonly send: (
-        sample: Sample<W>,
-        check: () => void,
-      ) => { offer?: Contribution<W>; needs: readonly AdvanceNeed[] };
+      readonly send: (sample: Sample<W>, check: () => void) => Delivery<W>;
       needs: readonly AdvanceNeed[];
     }
   | {

@@ -32,8 +32,10 @@ for (const reverse of [false, true])
       angular = scalar(0);
     const report = result(w.install({ id: Symbol(), initial: "" }));
     const batches: string[] = [];
+    let refuse = false;
     const plate: Receiver<Load, Net> = {
       receive(batch) {
+        if (refuse) throw Error("offline");
         const ordered = batch
           .slice()
           .sort((a, b) => direction * (a.at.y - b.at.y));
@@ -199,6 +201,11 @@ for (const reverse of [false, true])
           ] as const,
       ),
     );
+    refuse = true;
+    const refused = w.time.advance(1);
+    if (refused.accepted || refused.transfers.length || refused.completed)
+      throw Error("spent on refusal");
+    refuse = false;
     advance(0.3, -1.2, [0]);
     const quiet = w.revision;
     result(w.time.advance(20));

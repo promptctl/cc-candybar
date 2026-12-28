@@ -1,4 +1,5 @@
-import type { Applied, Contribution } from "./contribution.js";
+import type { PreparedEvolution } from "./evolution.js";
+import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
@@ -229,35 +230,36 @@ export function dependencies<W extends symbol>() {
           commit.push(() => schedule(step));
         else pending.add(step);
       }
+      function deliver({ offer, needs }: Delivery<W>): PreparedEvolution {
+        checkActive();
+        if (offer) {
+          const receiver = plan.steps.get(offer.to);
+          if (!receiver) throw Error("lost receiver");
+          calculated ??= new Map();
+          const offers = calculated.get(receiver) ?? [];
+          offers.push(offer);
+          calculated.set(receiver, offers);
+          pending.add(receiver);
+        }
+        return { output: [], needs };
+      }
       function evaluate(step: Calculation<W>) {
         const { rule } = step;
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
-        if ("send" in rule) {
-          const receiver = plan.steps.get(rule.to);
-          if (!receiver) throw Error("lost receiver");
-          const { offer, needs } = rule.send(sample, checkActive);
-          if (offer) {
-            calculated ??= new Map();
-            const offers = calculated.get(receiver) ?? [];
-            offers.push(offer);
-            calculated.set(receiver, offers);
-            pending.add(receiver);
-          }
-          commit.push(() => {
-            rule.needs = needs;
-            if (needs.length) schedule(step);
-          });
-          return [];
-        }
-        const batch =
-          rule.receiving?.prepare(
-            transfers,
-            checkActive,
-            calculated?.get(step),
-          ) ?? noInput;
-        checkActive();
-        const result = rule.evolve(sample, checkActive, interval, batch);
+        const result =
+          "send" in rule
+            ? deliver(rule.send(sample, checkActive))
+            : rule.evolve(
+                sample,
+                checkActive,
+                interval,
+                rule.receiving?.prepare(
+                  transfers,
+                  checkActive,
+                  calculated?.get(step),
+                ) ?? noInput,
+              );
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
@@ -268,7 +270,7 @@ export function dependencies<W extends symbol>() {
           });
         }
         commit.push(() => {
-          rule.receiving?.consume();
+          if ("receiving" in rule) rule.receiving?.consume();
           result.publish?.();
           rule.needs = result.needs;
           if (rule.needs.length) schedule(step);
