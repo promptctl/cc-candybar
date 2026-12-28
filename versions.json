@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1b776190668256dd9cf2c9e88c9638a4be40c60e",
-      "timestamp": "2026-12-28T10:05:16.821Z",
+      "sha": "df6f900a92875af7a0dc4873ce4c15f3e69e8df0",
+      "timestamp": "2026-12-28T10:15:23.161Z",
       "commits": [
         {
-          "sha": "1b776190668256dd9cf2c9e88c9638a4be40c60e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:02:46-07:00",
-          "message": "feat(motion): describe a powered suspension independently of its loads (#1341)\n\n* feat(candymotion): describe a powered sheet suspension and its local impulse\n\n* refactor(candymotion): separate the drive target, geometry selection and physical frame\n\n* refactor(candymotion): let an anchor support a hinge without accepting a load\n\n* fix(candymotion): retain the selected receiver and commanded hinge"
+          "sha": "df6f900a92875af7a0dc4873ce4c15f3e69e8df0",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T10:11:03Z",
+          "message": "chore(release): set `package.json` to 1.370.0\n\n## [1.370.0](https://github.com/promptctl/cc-candybar/compare/v1.369.1...v1.370.0) (2026-12-28)\n\n### Features\n\n* **motion:** describe a powered suspension independently of its loads ([#1341](https://github.com/promptctl/cc-candybar/issues/1341)) ([1b77619](https://github.com/promptctl/cc-candybar/commit/1b776190668256dd9cf2c9e88c9638a4be40c60e))\n"
         }
       ]
     },
