@@ -53,6 +53,7 @@ result(time.setRate(2));
 if (time.backlog !== 2 || time.remainder.decimal !== "5" || !time.paused)
   throw Error("changed paused debt");
 result(time.resume());
+if (time.resume().completed) throw Error("duplicate resume spent debt");
 if (
   time.tick.value !== 1 ||
   time.rate !== 2 ||
@@ -67,3 +68,23 @@ if (
   Number(time.backlog)
 )
   throw Error("lost debt");
+
+const guarded = drive();
+guarded.actions.push(() => {
+  for (const attempt of [
+    () => guarded.world.time.pause(),
+    () => guarded.world.time.resume(5),
+    () => guarded.world.time.setRate(2),
+  ]) {
+    const nested = attempt();
+    if (nested.accepted || nested.cause !== "calculation in progress")
+      throw Error("recursive playback");
+  }
+});
+result(guarded.world.time.elapse(ms(20)));
+if (
+  guarded.world.time.paused ||
+  guarded.world.time.rate !== 1 ||
+  guarded.readings.join() !== "6,8"
+)
+  throw Error("nested control changed playback");
