@@ -988,3 +988,14 @@ Run `npm --prefix packages/motion-v2 test` for the installed headless and
 display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 1× after rest. Strike affects interval 199 to 200. The floor responds at
 281 and the box settles at 346. Both rests retain the original installation.
+
+## Locate material in a flat part
+
+In `example/region.ts`, construct `new Region(frame, contours)` directly
+from iterables of points in that representation. Each contour closes from
+its last point to its first. Omit the duplicate closing vertex. Contours
+must be simple and may nest but cannot touch or intersect each other.
+Each crossing toggles coverage regardless of winding or contour order.
+`locate(region, point)` returns `material`, `void` for an enclosed opening,
+`boundary` on any edge or `exterior` outside the outlines. The region owns
+its captured vertices. The provider can immediately reuse its packed rows.
