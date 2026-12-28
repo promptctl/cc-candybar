@@ -1,6 +1,6 @@
 {
   "name": "@promptctl/cc-candybar",
-  "version": "1.368.0",
+  "version": "1.372.0",
   "description": "Statusline renderer for Claude Code — a JSON5-configurable DSL with daemon-cached data sources, byte-clean palette-aware composition, and OSC8 click verbs.",
   "type": "module",
   "main": "./dist/index.mjs",
@@ -116,6 +116,7 @@
     "globals": "^14.0.0",
     "hdr-histogram-js": "3.0.1",
     "highlight.js": "11.11.1",
+    "import-meta-resolve": "4.2.0",
     "jest": "^30.0.5",
     "jest-environment-node": "^30.0.5",
     "json5": "^2.2.3",

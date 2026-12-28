@@ -1,3 +1,33 @@
+## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)
+
+### Features
+
+* **motion:** keep live references stable across edits and storage moves ([#1344](https://github.com/promptctl/cc-candybar/issues/1344)) ([c5f2987](https://github.com/promptctl/cc-candybar/commit/c5f2987479742f43b90a3d5e22dd437766ea55af))
+
+## [1.371.0](https://github.com/promptctl/cc-candybar/compare/v1.370.0...v1.371.0) (2026-12-28)
+
+### Features
+
+* **motion:** trace lettering and anchors through a supplied material split ([#1343](https://github.com/promptctl/cc-candybar/issues/1343)) ([f34737f](https://github.com/promptctl/cc-candybar/commit/f34737f73bce750ccf88d5c8051ee88a781665f4))
+
+## [1.370.0](https://github.com/promptctl/cc-candybar/compare/v1.369.1...v1.370.0) (2026-12-28)
+
+### Features
+
+* **motion:** describe a powered suspension independently of its loads ([#1341](https://github.com/promptctl/cc-candybar/issues/1341)) ([1b77619](https://github.com/promptctl/cc-candybar/commit/1b776190668256dd9cf2c9e88c9638a4be40c60e))
+
+## [1.369.1](https://github.com/promptctl/cc-candybar/compare/v1.369.0...v1.369.1) (2026-12-28)
+
+### Bug Fixes
+
+* **motion:** restore the independent CandyMotion package and remove the discarded runtime ([#1340](https://github.com/promptctl/cc-candybar/issues/1340)) ([2a14028](https://github.com/promptctl/cc-candybar/commit/2a1402895f33cc471673c9a6108a2d2206655b9b))
+
+## [1.369.0](https://github.com/promptctl/cc-candybar/compare/v1.368.0...v1.369.0) (2026-12-28)
+
+### Features
+
+* **motion:** resume a saved world with fresh bindings ([#1339](https://github.com/promptctl/cc-candybar/issues/1339)) ([f3b9953](https://github.com/promptctl/cc-candybar/commit/f3b99533fd2815e4fe87cbe0a8ab089b9815f778))
+
 ## [1.368.0](https://github.com/promptctl/cc-candybar/compare/v1.367.0...v1.368.0) (2026-12-28)
 
 ### Features

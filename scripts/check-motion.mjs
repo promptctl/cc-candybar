@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { checkCycle, checkDesign, records } from './motion-evidence.mjs'
+import { checkCycle, checkDesign, checkPhase, checkSignoff, records } from './motion-evidence.mjs'
 
 const spec = 'candybar-motion-contracts-21t5'
 const foundation = 'candybar-motion-foundation-lejn'
@@ -58,9 +58,8 @@ function checkExamples() {
 function check(step, id) {
   const revision = checkSpecification()
   if (!step) return
-  const history = records(lit('show', spec))
+  const history = records(lit('show', spec)).steps
   if (!id) return checkDesign(history, step, revision)
-  assert(['build', 'pass', 'review'].includes(step), 'Use build, pass or review with a ticket')
   const [state, blocked, tags] = lit('ls', '--ids', id, '--columns', 'state,blocked,labels').split(' | ')
   assert(state === 'in_progress' && blocked === '-', 'Expected an active, unblocked ticket')
   assert(tags, 'Expected workflow labels on ' + id)
@@ -68,13 +67,20 @@ function check(step, id) {
   assert(labels.includes('motion-v2') && labels.includes('motion-build') && !labels.includes('motion-spec'),
     'Expected only the build workflow for this CandyMotion ticket')
   assert.equal(lit('show', spec, '--field', 'status'), 'closed', 'Specification review is still open')
-  if (step !== 'review') assert.equal(lit('show', id, '--field', 'phase'), 'impl', 'Enter implementation first')
+  checkPhase(step, lit('show', id, '--field', 'phase'))
   // [LAW:locality-or-seam] Approval pins the initial model. Later counterexamples can refine the current specification.
-  const results = records(lit('show', id))
-  const starting = step === 'build' && !results.length && !lit('ls', '--parent', foundation, '--status', 'closed', '--columns', 'id')
+  const ticket = records(lit('show', id))
+  const starting = !ticket.steps.length && !lit('ls', '--parent', foundation, '--status', 'closed', '--columns', 'id')
   checkDesign(history, 'approved', starting ? revision : undefined)
-  const item = checkCycle(lit('show', id, '--field', 'plan'), results, step)
-  console.log(step, item)
+  const author = lit('show', id, '--field', 'assignee')
+  checkSignoff(ticket, author)
+  const action = step === 'plan' ? 'build' : step === 'merge' ? 'review' : step
+  const item = checkCycle(lit('show', id, '--field', 'plan'), ticket.steps, action)
+  if (step === 'merge') {
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    checkSignoff(ticket, author, head)
+    console.log('Verified commit', head)
+  } else console.log(step, item)
 }
 
 try {

@@ -10,13 +10,14 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": ["dist", "example"],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "prepack": "npm run build",
     "test": "node --test test/package.test.mjs"
   },
   "devDependencies": {
+    "@promptctl/rapier2d-compat": "0.21.0-promptctl.10",
     "typescript": "^5.0.0"
   }
 }

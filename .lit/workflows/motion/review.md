@@ -1,21 +1,15 @@
 ---
 id: motion-review
-name: Check the working result before merge
+name: Obtain an independent design and architecture verdict
 labels: [motion-build]
 states: [review]
 ---
-Verify the evidence for every behavior on `<id>` with `node scripts/check-motion.mjs review <id>`. Compare each recorded revision or diff to its predecessor under `design-docs/motion-v2/EVOLUTION.md`. For each pass, challenge its stopping decision across the entire application. Trace each responsibility and try the changes claimed to be local. Verify that each part serves one purpose, the old coordination code is gone and unrelated parts can change independently. Check the results yourself. Reject unfinished simplifications, moved complexity or lost behavior. Resolve every discrepancy before merge.
+Run `node scripts/check-motion.mjs review <id>` to check readiness. Assign a fresh reviewer who did not design or implement `<id>`. Supply the ticket, approved design, relevant cases in `design-docs/motion-v2/FOUNDATION-REVIEW.md`, base and proposed commit. The author supplies the working result, tests and corrections. The reviewer owns the substantive assessment and final decision.
 
-Review the running result of `<id>` against the v2 specification. Verify independence in both directions, including type imports, re-exports, tests and generated artifacts. Each package must build and run its tests without the other. Exercise the foundation without a UI. Check migrated behavior through the public composition against the original use case.
+Have the independent reviewer exercise `<id>` against CORE.DESIGN.md, MODEL.md, PARTICIPATION.md, CONFORMANCE.md and authoring.ts in design-docs/motion-v2. They must derive a distinguishing case before reading author tests and exercise it through the public surface. Change a declared cause, then change unrelated provider storage while preserving its promises. Compare observations, lifetime, work, recovery and actual costs where applicable. Require independent builds in both directions. Check migrated behavior at actual speed and size, including interaction during interruption and resize. Apply AGENTS.md to Rapier bindings.
 
-Exercise the controls for `<id>`. Change or remove the cause, compare the response with the prediction and try another provider or material. Check idle work and wake-up in combination. For visible work verify the intended appearance at actual size and speed. For interaction verify that users can still read and act on current information during interruption and resize.
+Have the reviewer compare the build and both full consistency passes for each behavior of `<id>` to their immediate predecessors under EVOLUTION.md. Require them to challenge both stopping decisions across the whole application, trace what must change together and reject hidden dependencies, moved complexity or lost behavior. Apply `/laws:law-review <pr> <pass>` if missing. Count passes across revisions. Verify corrections to accepted findings without restarting completed review.
 
-For Rapier bindings, apply the Rapier policy in `AGENTS.md`. Compare the JavaScript result with the existing upstream operation. Check API conventions, tests and the cost to existing callers. Reject avoidable scans, allocations and extra queries.
+Require the reviewer to record their own verdict for `<id>` directly with `lit comment add <id> --by "$CODEX_THREAD_ID" --body-file -`. The first line is `Architecture review | full commit SHA | approved or changes | design clause and independent result`. Require one decision, predictions, actual results, reproduction and judgment on both passes. Only the reviewer may approve or clear their findings.
 
-Check prior results first. Use the global law review for each new implementation. If Lit omitted it, run `/laws:law-review <pr> <pass>` once in a fresh context. Count passes across agents and commits. `NO MAJOR FINDINGS` or no accepted majors ends review of this work, even after edits or handoff. Otherwise re-review only substantial fixes to accepted majors that need independent verification.
-
-Fix concrete bugs in the change even if the fix adds code. Judge the finding separately from its proposed remedy. On passes 1–2, accept other findings only for clear design, simplicity or usability gains worth the cost. From pass 3, bug fixes only. Batch fixes and recheck affected behavior.
-
-For a requested tuning session or any change to a previously approved feel, show the working preview to Brandon and get his explicit approval for the affected version before merge. Keep the version and approval together on the ticket. A prototype can ship for its first tuning session.
-
-Before deploying or entering merge, require the investigation, plan and running-result checks to pass, all applicable approvals, no unresolved accepted blockers and a clean core. When resuming, recover the first two checks with `lit workflows show motion-investigate`. Use the current plan, comparisons and reviews. Recheck anything you cannot verify.
+Fix accepted findings for `<id>` and return changed candidates to the same reviewer for verification. Obtain all applicable approvals, including Brandon's approval of requested tuning or a change to an approved feel. Require `node scripts/check-motion.mjs merge <id>` to pass. For merge or auto-merge use `gh pr merge --match-head-commit <verified-sha>` with the full SHA printed by that check. Stop on a mismatch and return the new candidate to the reviewer.
