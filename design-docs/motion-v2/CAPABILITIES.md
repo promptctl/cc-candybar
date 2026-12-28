@@ -6,7 +6,7 @@ An author cuts a flat part and keeps a mark on it. Another author strikes the ma
 
 ## What Brandon can run and see
 
-**As soon as the first native step is reliable, deliver a runnable view of the supported box.** Give the developer a single documented way to open the example. A marked box falls under gravity, hits a visible floor and settles. Its off-centre mark makes rotation visible. Leave the box on screen at rest. A fresh physical strike makes that same box lift and rotate. Provide a host control to strike again. Use the existing recovery fixture and our Rapier fork inside CandyMotion. The early strike can be the fixture’s own accepted input. The later demonstration uses the public point-load capability.
+**Start with our Rapier fork. The first ticket delivers a runnable view of the supported box.** The box and floor are native cuboids, so they need no planar geometry algorithm. Give the developer a single documented way to open the example. A marked box falls under gravity, hits a visible floor and settles. Its off-centre mark makes rotation visible. Leave the box on screen at rest. A fresh physical strike makes that same box lift and rotate. Provide a host control to strike again. Use the existing recovery fixture and our Rapier fork inside CandyMotion. The early strike can be the fixture’s own accepted input. The later demonstration uses the public point-load capability.
 
 The working view is required evidence. Attaching it to a simulation is optional. A small browser example can draw these shapes directly. Keep the same presenter when the rectangular outline becomes a cut piece, including its open notch and surviving mark.
 
@@ -25,6 +25,12 @@ The working view is required evidence. Attaching it to a simulation is optional.
 4. Keep evidence from the actual run. Include a launch command, a short recording of fall, impact, rest and wake, the matching accepted ticks and the result of the no-view comparison. The first recording uses the native box. The final one uses the cut part and the same presenter.
 
 The [presenter and host roles](PARTICIPATION.md#12-presenter) already describe this separation. No display callback steps the solver. A drawing can request another frame without requesting another physical interval.
+
+### Strike after an idle interval
+
+Use the actual **Strike** action at 1× on a 10 ms grid. With no queued work or fractional remainder, let the host receive no callbacks for 850 ms after the body settles. On input, first account for elapsed time under [the clock contract](MODEL.md#clock-and-work). The world skips 85 ticks without a single native advance. Then submit the impulse. If sleep began at tick 407, the first affected interval runs from 492 to 493. A fresh hit cannot change what already happened.
+
+In a timed-world check, reversing the two actions ran 85 extra intervals but still advertised tick 493 as the next wake. Record the start of the first affected interval, native step count and subsequent impact tick. Compare the visible trial to the same physical input after an explicit headless skip. Repeat on the cut part with a rate change and a saved fractional step.
 
 ## What needs a decision
 
@@ -175,11 +181,13 @@ The stamp identifies the simulation instant of the sample. The host may provide 
 
 ## Acceptance, refusal and the next interval
 
-A mutable Rapier world can advance before another participant refuses. The foundation delays publication of a new history value. That alone cannot undo mutations behind a handle. This is the first native integration decision. Prove the obligations below before relying on the solver for complex shapes.
+A mutable Rapier world can advance before another participant refuses. The foundation delays publication of a new history value. That alone cannot undo mutations behind a handle. Recovery has to cover the first native mutation through final publication. Test a failure while obtaining the first output and a refusal after another participant has prepared. The first case has no staged destination to clean up.
+
+**Direct failure check.** A deliberately incomplete consumer advanced our fork and then failed to read the second output. Only tick 1 had reached output preparation. The accepted position was 0.03 m, the native position was 0.06 m and there was no discard callback for the failed step. Retrying without recovery published 0.09 m at tick 2. The first ticket must instead deliver the result below without a full-world snapshot on every successful interval.
 
 | Test | Expected observation | What must remain true |
 | --- | --- | --- |
-| Advance 25 ms at 10 ms per tick. A free body moves at 3 m/s. Refuse the second proposal after the numerical step. | Only tick 1 and x = 0.03 m are accepted. One step and 5 ms remain. Retry with zero elapsed and reach x = 0.06 at tick 2. | Match 10 then 15 ms. No duplicate load or event. An unrelated accepted edit survives. |
+| Advance 25 ms at 10 ms per tick. A free body moves at 3 m/s. Fail the second proposal before output preparation and, separately, after preparation. | Only tick 1 and x = 0.03 m are accepted. One step and 5 ms remain. Retry with zero elapsed and reach x = 0.06 at tick 2. | Match 10 then 15 ms. No duplicate load or event. An unrelated accepted edit survives. |
 | Refuse the attempt just before native sleep. | Compare the next sleep tick and subsequent wake against an uninterrupted control with identical physical inputs and solver settings. | A planning probe on the pinned fork moved sleep from tick 52 to 101 by restoring only pose and velocity after a rejected step 51. Snapshot recovery was the control. Those ticks belong to that fixture. |
 | Lose the solver's ability to recover. | Report the failed owner and accepted prefix. The damaged solver cannot be entered again. | Another world and retained samples survive. Refusing a request for exact continuation does not itself damage the live solver. |
 | Submit to B, then replace A with C in the same coupled solve before delivery. | B receives exactly one correctly attributed input or the membership edit fails before altering the group. Try the replacement again after delivery. | B’s pose alone cannot prove its inbox survived. An obsolete A command never reaches C. |
@@ -191,8 +199,8 @@ Recovery from an attempted interval and continuation in a different host are sep
 
 | Lit suffix | First use | Independent challenge | What stays unchanged |
 | --- | --- | --- | --- |
+| `.xbz` | See a Rapier box fall, settle and wake | Fail before the first output, then separately after preparation. Force a repaint before retry and strike after idle time. | Accepted prefix, hidden history, peer state and the last accepted picture |
 | `.37o` | Region and boundary queries on the ring | Bind the same measure to a triangle, move the data in packed storage, change only paint | Frame, selected coverage and idle work |
-| `.xbz` | See a Rapier box fall, settle and wake | Hide the view during a late refusal. Repeat with a forced repaint before retry. | Accepted prefix, hidden history, peer state and the last accepted picture |
 | `.7u8` | Recover source artwork after a cut | Follow an edited anchor on an unpainted sheet using the same computed mapping | A refused ambiguous remap leaves the original connection intact |
 | `.kj6` | Hollow rigid shape | Rotate a concave part and compare an independently measured probe and centre | Voids, mass properties and unrelated identity |
 | `.fqs` | A submitted impulse at a mark | A computed second impulse creates a pure couple. Replace a different group member before delivery. | Correct force duration, target, points and transfer count |
@@ -217,7 +225,7 @@ For **Welding** a mark can survive while the live label changes. **Machinery** c
 
 ## Review and delivery
 
-The proposal and all eight Lit plans form one review candidate. They cover 29 observable behaviors. Measure the region directly before installing a reader. Prove recovery with a native box before making a solver depend on generated shapes. The cut depends only on the planar region. It follows the recovery trial in the queue so we learn early whether the solver can meet the acceptance contract.
+The proposal and all eight Lit plans form one review candidate. They cover 29 observable behaviors. The first ticket uses native cuboids and the v2 foundation to settle recovery, visible motion and host timing. The second measures the region independently of the solver. The cut depends only on the planar region. Bring the two paths together when converting material into a rigid shape.
 
 The combined demonstration tests composition. It must require no additional runtime behavior. A missing capability belongs with the ticket that owns it.
 
