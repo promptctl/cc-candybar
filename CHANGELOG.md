@@ -1,3 +1,9 @@
+## [1.373.0](https://github.com/promptctl/cc-candybar/compare/v1.372.0...v1.373.0) (2026-12-28)
+
+### Features
+
+* **motion:** bind live connections to declared endpoint capabilities ([#1345](https://github.com/promptctl/cc-candybar/issues/1345)) ([b37475b](https://github.com/promptctl/cc-candybar/commit/b37475be2959b945249a244d4d9fa94e9bc4aeb4))
+
 ## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)
 
 ### Features
