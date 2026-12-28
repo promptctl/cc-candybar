@@ -1,10 +1,5 @@
 import type { Point, Quantity, Tick } from "@promptctl/candymotion";
-
-// The beam travels along +x. Each provider projects onto the plane normal to it.
-export interface Surface {
-  readonly at: Point<"world">;
-  readonly projectedArea: Quantity<"m²">;
-}
+import type { Surface } from "./solar-surfaces.js";
 
 export interface Beam {
   readonly sample: (at: Point<"world">, time: Tick) => Quantity<"W/m²">;

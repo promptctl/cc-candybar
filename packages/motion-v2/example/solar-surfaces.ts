@@ -60,17 +60,18 @@ function locate(index: ReadonlyMap<symbol, number>, which: Flake) {
   }
   return slot;
 }
+
 function attribute(
-  rows: Float64Array,
+  data: { rows: Float64Array; visits: number },
   index: ReadonlyMap<symbol, number>,
-  meter = { visits: 0 },
 ): Attribute<Flake, Surface> {
   return {
     representation: cloud,
     domain: "instance",
     read(which) {
       const i = locate(index, which) * width;
-      meter.visits++;
+      data.visits++;
+      const { rows } = data;
       return {
         at: { frame: "world", x: rows[i]!, y: rows[i + 1]! },
         projectedArea: {
@@ -83,59 +84,58 @@ function attribute(
 }
 
 export function population(capacity: number) {
-  let data = new Float64Array(capacity * width);
+  const data = { rows: new Float64Array(capacity * width), visits: 0 };
   const ids: symbol[] = [];
   const slots = new Map<symbol, number>();
 
-  // Count rows read, bytes copied between packed rows and Float64 buffers allocated.
+  // Count rows read, bytes copied between packed rows and nonempty Float64 buffers allocated.
   // Exclude initial storage, identity bookkeeping, JS records, views and VM costs.
-  const meter = { visits: 0 };
   let bytes = 0;
   let buffers = 0;
   function cost() {
-    const result = { visits: meter.visits, bytes, buffers };
-    meter.visits = bytes = buffers = 0;
+    const result = { visits: data.visits, bytes, buffers };
+    data.visits = bytes = buffers = 0;
     return result;
   }
 
   function copy(from: number, destination: Float64Array, to: number) {
-    const row = data.subarray(from * width, (from + 1) * width);
-    meter.visits++;
+    const row = data.rows.subarray(from * width, (from + 1) * width);
+    data.visits++;
     destination.set(row, to * width);
     bytes += row.byteLength;
   }
   return {
-    surface: attribute(data, slots, meter),
+    surface: attribute(data, slots),
     cost,
     append(row: Row) {
       const id = Symbol();
-      data.set(row, ids.length * width);
+      data.rows.set(row, ids.length * width);
       slots.set(id, ids.length);
       ids.push(id);
       return id;
     },
     update(which: Flake, row: Row) {
-      data.set(row, locate(slots, which) * width);
+      data.rows.set(row, locate(slots, which) * width);
     },
     retire(which: Flake) {
       const at = locate(slots, which);
       const last = ids.pop()!;
       slots.delete(which.id);
       if (last === which.id) return;
-      copy(ids.length, data, at);
+      copy(ids.length, data.rows, at);
       ids[at] = last;
       slots.set(last, at);
     },
     capture() {
       const all = new Float64Array(ids.length * width);
-      buffers++;
+      if (all.length) buffers++;
       for (let i = 0; i < ids.length; i++) copy(i, all, i);
-      return attribute(all, new Map(slots));
+      return attribute({ rows: all, visits: 0 }, new Map(slots));
     },
     dispose() {
       slots.clear();
       ids.length = 0;
-      data = new Float64Array(0);
+      data.rows = new Float64Array(0);
     },
   };
 }
