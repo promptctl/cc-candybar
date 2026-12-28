@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1341",
+      "ref": "refs/pull/1341/merge",
+      "sha": "eb5e68ff0843c462e2ad781125679b003b549696",
+      "timestamp": "2026-12-28T09:57:55.492Z",
+      "commits": [
+        {
+          "sha": "eb5e68ff0843c462e2ad781125679b003b549696",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T02:55:18-07:00",
+          "message": "Merge aeb10f82e703996f916bd7662d475a7a096992b5 into 24fab186309804455e6af9a3b1ad15c58a77d6e4\n"
+        },
+        {
+          "sha": "aeb10f82e703996f916bd7662d475a7a096992b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T02:54:58-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/typed-descriptions\n"
+        },
+        {
+          "sha": "d76f9922d941c1fd82713bfb09506019b8ab1578",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T02:53:20-07:00",
+          "message": "refactor(candymotion): let an anchor support a hinge without accepting a load\n"
+        },
+        {
+          "sha": "6fd33bb6fb170774efc10715a350a90f7b2bcde6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T02:51:21-07:00",
+          "message": "refactor(candymotion): separate the drive target, geometry selection and physical frame\n"
+        },
+        {
+          "sha": "47373aac173f8e9833c770ffc2afa504de0dc72d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T02:49:40-07:00",
+          "message": "feat(candymotion): describe a powered sheet suspension and its local impulse\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "24fab186309804455e6af9a3b1ad15c58a77d6e4",

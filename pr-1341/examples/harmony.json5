@@ -1,0 +1,14 @@
+// An ordinary bar in Tokyo Night. The first authored cell is at place 3 after the three built-in controls.
+{
+  globals: { palette: 'tokyo-night', variation: 'harmony-split', shade: 'middle' },
+  actions: { chooseVariation: { set: 'variation', from: 'variations' } },
+  segments: {
+    branch: { template: 'branch' },
+    review: { template: 'review' },
+    build: { template: 'build' },
+    checks: { template: 'checks' },
+    deploy: { template: 'deploy' },
+    schemes: { template: '{{ menu "chooseVariation" "schemes" "schemes" (dict "paged" false) }}' },
+  },
+  root: { v: [{ h: ['branch', 'review', 'build', 'checks', 'deploy', 'schemes'] }, 'harmony'] },
+}
