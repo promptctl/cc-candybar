@@ -96,7 +96,7 @@ const box=()=>result(world.install({id:Symbol(),initial:{n:0}}, v=>({...v})));
 const a=box(), b=box();
 result(world.edit(d=>{
   d.derive(whole(a,(left,right)=>left.n===right.n),(n:number)=>({n:n*2}),[0],[accepted(x)],v=>v);
-  d.derive(portion(b,{start:0,end:1,read:v=>v.n,replace:(_,n:number)=>({n})}),(n:number)=>n+1,[0],[accepted(x)],v=>v);
+  d.derive(portion(b,{start:0,end:1,read:(v:{n:number})=>v.n,replace:(_,n:number)=>({n})}),(n:number)=>n+1,[0],[accepted(x)],v=>v);
 }));
 result(world.calculate());
 if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cross-package output");
