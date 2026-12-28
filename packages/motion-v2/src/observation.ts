@@ -1,4 +1,4 @@
-import type { Events, Emission, Tick } from "./description.js";
+import { type Events, Emission, type Tick } from "./description.js";
 import type { Admission, Rejection, Outcome } from "./binding.js";
 
 interface Publication {
@@ -41,8 +41,21 @@ export function emissions() {
     value: Emission;
     offsetNs: bigint;
   }> = [];
-  function emit(producer: Admission, value: Emission, offsetNs: bigint) {
+  function emit(
+    producer: Admission,
+    value: Emission,
+    offsetNs: bigint,
+  ): Rejection | undefined {
+    // Object.assign retains the nominal type but drops the capture method.
+    if (!(value instanceof Emission))
+      return {
+        accepted: false,
+        target: producer,
+        requirement: "captured event",
+        cause: "invalid emission",
+      };
     staged.push({ producer, value, offsetNs });
+    return undefined;
   }
   function publish(publication: Publication) {
     const batch: Batch = new Map();

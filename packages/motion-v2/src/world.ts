@@ -369,7 +369,7 @@ function proposal<W extends symbol>(
         for (const { event, offsetNs } of result.events ?? []) {
           if (offsetNs < 0n || offsetNs > interval.stepNs)
             return reject(item.ref, "physical instant", "outside interval");
-          (facts ??= emissions()).emit(item.ref, event, offsetNs);
+          failure ??= (facts ??= emissions()).emit(item.ref, event, offsetNs);
         }
         continuous.add(item);
         changes.set(item.ref, { ...member, computation: result.next });
@@ -481,7 +481,7 @@ function proposal<W extends symbol>(
       if (!ref) return;
       if (!members.has(ref) && !added.has(ref))
         failure = Admission.rejection(ref, instance);
-      else (facts ??= emissions()).emit(ref, event, 0n);
+      else failure ??= (facts ??= emissions()).emit(ref, event, 0n);
     },
     replace<Id extends symbol, T>(
       target: Admission<W>,

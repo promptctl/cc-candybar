@@ -65,6 +65,21 @@ for (const reverse of [false, true]) {
       if (sample.kind === "value") seen.push(sample.value[0]);
     }),
   );
+  for (const copy of [
+    Object.assign({}, completion),
+    Object.assign({}, completion, { read: () => "abc" }),
+  ]) {
+    const failed = lab.edit((d) => {
+      d.emit(a, copy);
+      return {};
+    });
+    if (
+      failed.accepted ||
+      failed.cause !== "invalid emission" ||
+      first.take().length
+    )
+      throw Error("copied event entered the stream");
+  }
   const result = lab.compute(2);
   if (
     result.accepted ||
