@@ -1,5 +1,5 @@
-import type { InputAt } from "./input.js";
-import type { Calculation } from "./dependencies.js";
+import { Portion, type InputAt, type Output } from "./input.js";
+import type { Calculation, Destination } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -34,7 +34,7 @@ export interface Additions<W extends symbol> {
       Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
     >,
   >(
-    target: Reference<W, T> | Local<Reference<W, T>>,
+    target: Output<W, T>,
     operation: Operation<I, NoInfer<T>>,
     roles: D,
     provider: P,
@@ -135,7 +135,9 @@ export function additions<W extends symbol>(
       const name = new Local<Lifetime<W>>();
       const owner = pending.reserveLink();
       names.set(name, owner.ref);
-      const destination = resolve(target);
+      const destination = resolve(
+        target instanceof Portion ? target.source : target,
+      );
       if (!destination) {
         failure ??= { cause: "inactive endpoint", role: "output", target };
         return name;
@@ -158,28 +160,26 @@ export function additions<W extends symbol>(
       else {
         const inputs = selected.uses;
         const calculate = application(inputs, operation, project);
+        type T = ReturnType<typeof operation>;
+        const output: Destination<W> = {
+          role: "output",
+          owner: owner.ref,
+          exclusive: false,
+          reading: destination,
+          coverage: target instanceof Portion ? target.coverage : undefined,
+          assign: (writes, result) =>
+            target instanceof Portion
+              ? target.write(destination, writes, result as T)
+              : writes.set(destination as Reference<W, T>, result as T),
+        };
         calculations.push({
           owner: owner.ref,
           inputs,
-          outputs: [
-            {
-              reading: destination,
-              assign: (writes, result) =>
-                writes.set(destination, result as ReturnType<typeof operation>),
-            },
-          ],
+          outputs: [output],
           evaluate: (sample) => [calculate(sample)],
         });
         links.push({
-          uses: [
-            ...inputs,
-            {
-              role: "output",
-              owner: owner.ref,
-              exclusive: false,
-              reading: destination,
-            },
-          ],
+          uses: [...inputs, output],
           enroll: owner.enroll,
         });
       }

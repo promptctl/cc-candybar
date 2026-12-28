@@ -1,5 +1,8 @@
 import {
   createWorld,
+  accepted,
+  current,
+  portion,
   type Segment,
   type Location,
 } from "@promptctl/candymotion";
@@ -111,6 +114,51 @@ for (const moved of [false, true])
     )
       throw Error("disjoint");
     result(world.withdraw(retained));
+    function writers(second: Segment<Rows, Rows>) {
+      return world.edit((d) => {
+        const write = (part: Segment<Rows, Rows>) =>
+          d.derive(
+            portion(width, part),
+            (r: Rows) => r,
+            [0],
+            [accepted(other)],
+            (r) => part.read(r),
+          );
+        if (reverse) {
+          write(second);
+          write(ab);
+        } else {
+          write(ab);
+          write(second);
+        }
+        d.derive(
+          portion(paint, bc),
+          (r: Rows) => r,
+          [0],
+          [accepted(other)],
+          (r) => bc.read(r),
+        );
+      });
+    }
+    const competing = writers(bc);
+    if (
+      competing.accepted ||
+      competing.cause !== "competing writers" ||
+      packed.preparations !== 1
+    )
+      throw Error("competing ranges");
+    result(writers(cd));
+    const incomplete = world.edit((d) => {
+      d.derive(
+        other,
+        (r: Rows) => r,
+        [0],
+        [current(width)],
+        (r) => r,
+      );
+    });
+    if (incomplete.accepted || incomplete.cause !== "missing producer")
+      throw Error("no whole producer");
     const all = world.edit((d) => {
       d.set(width, new Float64Array(4));
       d.patch(width, bc, new Float64Array(2));

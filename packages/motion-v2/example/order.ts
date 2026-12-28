@@ -141,6 +141,15 @@ function invalid(text: Reading<typeof scope, string>) {
   const mixed: InputAt<typeof scope, string> = changed;
   void mixed;
   stage.edit((d) => {
+    const asText = d.install({ id: Symbol(), initial: "" });
+    // @ts-expect-error Replacing a source changes the input passed to the operation.
+    d.derive(
+      asText,
+      (s: string) => s.toUpperCase(),
+      ["input"],
+      { input: changed },
+      (v) => v,
+    );
     // @ts-expect-error The selected value must match the operation.
     d.derive(first, twice, [0], [accepted(text)], (v) => v);
     // @ts-expect-error A result needs a writable destination.

@@ -1,4 +1,4 @@
-import type { Lifetime, Reading } from "./access.js";
+import type { Lifetime } from "./access.js";
 import type { Use } from "./requirements.js";
 import type { InputAt } from "./input.js";
 import type { Span } from "./coverage.js";
@@ -7,8 +7,7 @@ import type { Writes } from "./writes.js";
 
 export type Dependency<W extends symbol> = Use<W> &
   Pick<InputAt<W, unknown>, "when">;
-export interface Destination<W extends symbol> {
-  readonly reading: Reading<W, unknown>;
+export interface Destination<W extends symbol> extends Use<W> {
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }
