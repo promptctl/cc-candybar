@@ -4,15 +4,22 @@
     {
       "version": "pr-1346",
       "ref": "refs/pull/1346/merge",
-      "sha": "80c8a171f450a5c50c77e69769da8efba2cc938f",
-      "timestamp": "2026-12-28T11:33:33.576Z",
+      "sha": "e1adb1eb4667a2e1e83131658b0e057cf5e68abf",
+      "timestamp": "2026-12-28T11:36:01.522Z",
       "commits": [
         {
-          "sha": "80c8a171f450a5c50c77e69769da8efba2cc938f",
+          "sha": "e1adb1eb4667a2e1e83131658b0e057cf5e68abf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T11:31:22Z",
-          "message": "Merge ad8b3e34c9274e432edba728d16c84f16e16f5d3 into f04462a2d2499bce33e6b782c08a868beee322a8\n"
+          "timestamp": "2026-12-28T11:33:51Z",
+          "message": "Merge e42162705f1edd4c3429071c8dda051e12a72993 into f04462a2d2499bce33e6b782c08a868beee322a8\n"
+        },
+        {
+          "sha": "e42162705f1edd4c3429071c8dda051e12a72993",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:33:15-07:00",
+          "message": "fix(motion): keep known positions in variable length edit results\n"
         },
         {
           "sha": "ad8b3e34c9274e432edba728d16c84f16e16f5d3",
