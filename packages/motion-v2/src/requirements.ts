@@ -10,8 +10,16 @@ export function select<K extends PropertyKey, Ref extends object>(
   provider: Readonly<Record<K, Ref | undefined>>,
   readable: (candidate: Ref) => boolean,
 ) {
+  const declared = [...roles];
+  const seen = new Set<PropertyKey>();
+  for (const role of declared) {
+    const property = typeof role === "number" ? String(role) : role;
+    if (seen.has(property))
+      return { cause: "duplicate role", target: roles, role } as const;
+    seen.add(property);
+  }
   const uses: Use<Ref>[] = [];
-  for (const role of [...roles]) {
+  for (const role of declared) {
     const reading = provider[role];
     if (reading === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;

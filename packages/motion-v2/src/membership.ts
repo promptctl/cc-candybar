@@ -47,7 +47,8 @@ export type Outcome<T> =
       readonly cause:
         | "missing endpoint"
         | "inactive endpoint"
-        | "required endpoint";
+        | "required endpoint"
+        | "duplicate role";
       readonly revision: number;
     };
 
@@ -215,12 +216,12 @@ export function createWorld<W extends symbol>(_scope: W) {
       return change(target, (stored) => stored.prepare(next));
     },
 
-    connect<const Keys extends readonly [PropertyKey, ...PropertyKey[]]>(
-      roles: Keys,
-      provider: Readonly<
+    connect<
+      const Keys extends readonly [PropertyKey, ...PropertyKey[]],
+      Provider extends Readonly<
         Record<NoInfer<Keys[number]>, Reading<W, unknown> | undefined>
       >,
-    ): Outcome<Lifetime<W>> {
+    >(roles: Keys, provider: Provider): Outcome<Lifetime<W>> {
       return access<Lifetime<W>>(provider, () => {
         const selection = select<Keys[number], Reading<W, unknown>>(
           roles,

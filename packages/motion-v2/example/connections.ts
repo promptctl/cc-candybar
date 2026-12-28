@@ -135,3 +135,36 @@ function invalid(lifetime: Lifetime<typeof scope>) {
   // @ts-expect-error A different static world cannot own this relationship.
   createWorld(joint).connect(roles, plain);
 }
+
+// Numeric 0 and "0" address the same property. Repeating it cannot pin a second endpoint.
+const one = admit(),
+  two = admit();
+let lookups = 0;
+const changing = {
+  get 0() {
+    return lookups++ === 0 ? one : two;
+  },
+};
+const duplicates = world.connect([0, "0"], changing);
+if (
+  duplicates.accepted ||
+  !("role" in duplicates) ||
+  duplicates.role !== "0" ||
+  lookups > 1
+)
+  throw Error("repeated lookup");
+const inline = result(
+  world.connect([anchor], {
+    [anchor]: one,
+    [alternate]: retired,
+    extra: two,
+    get label(): never {
+      throw Error("unselected label");
+    },
+  }),
+);
+const inlineNamed = result(world.connect(["left"], { left: one, right: two }));
+result(world.withdraw(two));
+result(world.withdraw(inline));
+result(world.withdraw(inlineNamed));
+result(world.withdraw(one));
