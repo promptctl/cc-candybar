@@ -22,7 +22,11 @@ type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
   | {
       readonly path: Path<W>;
-      readonly send: (sample: Sample<W>, check: () => void) => Delivery<W>;
+      readonly send: (
+        sample: Sample<W>,
+        check: () => void,
+        interval: Interval,
+      ) => Delivery<W>;
       needs: readonly AdvanceNeed[];
     }
   | {

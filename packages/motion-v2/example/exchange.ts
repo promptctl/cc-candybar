@@ -2,6 +2,7 @@ import {
   accepted,
   createTimedWorld,
   type Flow,
+  type Interval,
   type Receiver,
   type Evolution,
   type TimedEdit,
@@ -121,18 +122,24 @@ const invalid = w.edit((d) => {
 });
 if (invalid.accepted) throw Error("self exchange");
 
-const wind: Air = { sample: () => ({ unit: "m/s", value: 4 }) };
+const times: number[] = [];
+const wind: Air = {
+  sample(_point, time) {
+    times.push(time.value);
+    return { unit: "m/s", value: 4 };
+  },
+};
 const air = result(w.install({ id: Symbol(), initial: wind }, (v) => v));
 const dust = value(0),
   ember = value(6);
-const input = (speed: number, wind: Air) =>
+const input = (speed: number, wind: Air, { step, start }: Interval) =>
   ({
     motion: {
       position: { frame: "world", x: speed, y: 1 },
       velocity: { unit: "m/s", value: speed },
     },
     wind,
-    time: { unit: "simulation tick", value: 0 },
+    time: start,
     duration: { unit: "simulation s", value: step.value / 1000 },
   }) as const;
 for (const reverse of [false, true]) {
@@ -159,6 +166,8 @@ for (const reverse of [false, true]) {
   const tick = w.time.advance(1);
   result(tick);
   if (
+    times.splice(0).join() !==
+      [w.time.tick.value - 1, w.time.tick.value - 1].join() ||
     tick.transfers.length !== 2 ||
     left.amount !== 0.4 ||
     right.amount !== -0.2 ||
@@ -209,6 +218,7 @@ for (const reverse of [false, true]) {
   const external = w.time.advance(1);
   result(external);
   if (
+    times.splice(0).join() !== String(w.time.tick.value - 1) ||
     external.transfers.length !== 1 ||
     external.transfers[0]?.from ||
     result(w.read(prescribed)) !== 0.4 ||

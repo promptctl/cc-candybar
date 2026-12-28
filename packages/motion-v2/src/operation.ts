@@ -12,7 +12,7 @@ type Value<R> =
         ? never
         : unknown;
 
-type Inputs<D extends Declarations, P> = {
+export type Inputs<D extends Declarations, P> = {
   -readonly [J in keyof D]: Value<Supplied<P, D[J]>>;
 };
 export type Projection<D extends Declarations, P, I> = (
@@ -21,11 +21,8 @@ export type Projection<D extends Declarations, P, I> = (
 
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
-export function projection<U, Args extends unknown[], I>(
-  uses: readonly U[],
-  project: (...args: Args) => I,
-) {
-  return (sample: (use: U) => () => unknown, check?: () => void): I => {
+export function readings<U, Args extends unknown[]>(uses: readonly U[]) {
+  return (sample: (use: U) => () => unknown, check?: () => void): Args => {
     // Keep references to accepted values before any capture can edit them.
     const selected = uses.map((use) => {
       check?.();
@@ -36,7 +33,16 @@ export function projection<U, Args extends unknown[], I>(
       return capture();
     }) as Args;
     check?.();
-    const input = project(...values);
+    return values;
+  };
+}
+export function projection<U, Args extends unknown[], I>(
+  uses: readonly U[],
+  project: (...args: Args) => I,
+) {
+  const select = readings<U, Args>(uses);
+  return (sample: (use: U) => () => unknown, check?: () => void): I => {
+    const input = project(...select(sample, check));
     check?.();
     return input;
   };

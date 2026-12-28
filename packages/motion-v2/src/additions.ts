@@ -43,7 +43,13 @@ import {
   type requirements,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
-import { application, projection, type Projection } from "./operation.js";
+import {
+  application,
+  projection,
+  readings,
+  type Inputs,
+  type Projection,
+} from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
 // A joint operation chooses one fixed output layout. The operation and
@@ -69,10 +75,7 @@ type Integration<S, R, I, T, D extends Roles, P> =
   | [
       roles: D,
       provider: P,
-      project: (
-        batch: R | undefined,
-        ...inputs: Parameters<Projection<D, P, I>>
-      ) => NoInfer<I>,
+      project: (batch: R | undefined, ...inputs: Inputs<D, P>) => I,
       rule: Evolution<S, I, T>,
     ];
 export interface BatchEdit<W extends symbol> {
@@ -80,6 +83,22 @@ export interface BatchEdit<W extends symbol> {
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
     rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>>,
+  ): Local<Receiving<W, Q>>;
+  receive<
+    const T extends readonly [unknown, ...unknown[]],
+    Q,
+    R,
+    S,
+    I,
+    const D extends Roles,
+    const P extends Sources<W, D>,
+  >(
+    targets: Layout<W, T>,
+    receiver: Receiver<Q, R>,
+    roles: D,
+    provider: P,
+    project: (batch: NoInfer<R> | undefined, ...inputs: Inputs<D, P>) => I,
+    rule: Evolution<S, I, NoInfer<T>>,
   ): Local<Receiving<W, Q>>;
 }
 export interface EvolutionEdit<W extends symbol> {
@@ -108,7 +127,7 @@ export interface EvolutionEdit<W extends symbol> {
     operation: Operation<I, NoInfer<Q>>,
     roles: D,
     provider: P,
-    project: NoInfer<Projection<D, P, I>>,
+    project: NoInfer<(...values: [...Inputs<D, P>, Interval]) => I>,
     ...policy: Capture<NoInfer<Q>>
   ): Local<Lifetime<W>>;
   onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
@@ -340,10 +359,7 @@ export function additions<W extends symbol>(
         integration[1] ?? receiver,
         (inputs, owner) => {
           const reduce = reduction(receiver);
-          const selectInputs = projection(
-            inputs,
-            (...values: Parameters<Projection<D, P, I>>) => values,
-          );
+          const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
           const installed =
             integration.length === 1
               ? history(
@@ -382,7 +398,15 @@ export function additions<W extends symbol>(
         capture: () => submitted({ to: ref }, source, amount, policy),
       });
     },
-    contribute(to, supply, operation, roles, provider, project, ...policy) {
+    contribute<Q, I, const D extends Roles, const P extends Sources<W, D>>(
+      to: Route<W, Q>,
+      supply: Supply<Q>,
+      operation: Operation<I, Q>,
+      roles: D,
+      provider: P,
+      project: (...values: [...Inputs<D, P>, Interval]) => I,
+      ...policy: Capture<Q>
+    ) {
       const owner = pending.reserveLink();
       return attach(owner.ref, roles, provider, timed, (inputs) => {
         const pair = "from" in to ? to : undefined;
@@ -397,7 +421,16 @@ export function additions<W extends symbol>(
           };
           return undefined;
         }
-        const run = application(inputs, operation, project);
+        const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
+        const run = (
+          sample: Parameters<typeof selectInputs>[0],
+          check: () => void,
+          interval: Interval,
+        ) => {
+          const value = project(...selectInputs(sample, check), interval);
+          check();
+          return operation(value);
+        };
         calculations.push({
           owner: owner.ref,
           inputs,

@@ -252,7 +252,7 @@ export function dependencies<W extends symbol>() {
         if (!interval) throw Error("missing simulation interval");
         const result =
           "send" in rule
-            ? send(rule.send(sample, checkActive))
+            ? send(rule.send(sample, checkActive, interval))
             : rule.evolve(
                 sample,
                 checkActive,

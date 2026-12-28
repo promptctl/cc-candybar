@@ -32,7 +32,7 @@ export interface Delivery<W extends symbol> {
 export function sender<W extends symbol, Q, Sample>(
   path: Path<W>,
   supply: Supply<Q>,
-  run: (sample: Sample, check: () => void) => Q,
+  run: (sample: Sample, check: () => void, interval: Interval) => Q,
   policy: Capture<Q>,
   get: ReturnType<typeof checkedAccess>,
 ) {
@@ -41,8 +41,8 @@ export function sender<W extends symbol, Q, Sample>(
   return {
     path,
     needs: [],
-    send(sample: Sample, check: () => void): Delivery<W> {
-      const amount = run(sample, check);
+    send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
+      const amount = run(sample, check, interval);
       check();
       const choice = Reflect.apply(decide, supply, [amount]);
       check();

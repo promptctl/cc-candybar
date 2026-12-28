@@ -29,7 +29,7 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
 
 export type TimedEdit<W extends symbol> = Edit<W> &
   BatchEdit<W> &
-  EvolutionEdit<W>;
+  Omit<EvolutionEdit<W>, "receive">;
 
 export type Selection<W extends symbol> =
   | ReadonlyArray<Local<Lifetime<W>>>

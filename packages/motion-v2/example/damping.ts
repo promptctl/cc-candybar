@@ -71,3 +71,25 @@ step(0.5625, 0);
 if (w.withdraw(keep).accepted) throw Error("dropped coefficient");
 result(w.time.advance(50));
 if (seen.length) throw Error("unexpected wake");
+const extra = result(w.install({ id: Symbol(), initial: 10 }));
+result(
+  w.edit((d) => {
+    const port = d.receive(
+      [extra],
+      load,
+      [0],
+      [accepted(keep)],
+      (kick, speed) => ({ kick, speed }),
+      {
+        initial: 0,
+        evolve(p, v) {
+          const next = p + v.speed + (v.kick ?? 0);
+          return { next, output: [next], needs: [] };
+        },
+      },
+    );
+    d.submit(port, "extra", 2);
+  }),
+);
+result(w.time.advance(1));
+if (result(w.read(extra)) !== 2.25) throw Error("inline integration");
