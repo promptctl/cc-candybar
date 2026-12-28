@@ -857,11 +857,56 @@ zero. If a numeric estimate falls just short, the request moves up to the
 next representable delay. The host still supplies actual elapsed time at
 wake. Querying the clock schedules nothing. See `example/deadline.ts`.
 
+## Sample a surface without a world
+
+In `example/sample-sun.ts` the same beam samples a suspended plate face and a selected flake at ticks 1, 3 and 1. A second beam and a point-only reader use the same surfaces. The attributes in `example/solar-surfaces.ts` own the conversion from packed geometry to world metres and projected square metres. A selection follows its flake when the last row moves into a vacated slot. A captured population remains readable after disposal.
+
+At 32 and 64 rows, each selected sample visits one row and copies no packed storage. Moving one row copies 32 bytes. Capturing all rows copies 1,024 and 2,048 bytes respectively into one new buffer. These counts cover Float64 data buffers and exclude identity tables, views and ordinary JavaScript objects. Sampling invokes no solver or scheduler.
+
+## Add an interaction to a live world
+
+Start with `example/solar-wind.ts`. On a one-kilogram body guided along world x, drag acts over 100 ms. A 4 m/s wind gives bodies moving at 0 and 6 m/s impulses of +0.4 and −0.2 N s. Changing only the second sample to 6 m/s removes its impulse. The mechanical receiver in `example/solar-mechanics.ts` accepts force at a point and integrates the combined load once.
+
+In `example/solar-pressure.ts`, a fully absorbing surface receives incident intensity times projected area divided by light speed. The author specifies the sample tick and geometry. A current reading supplies the resulting force to that same receiver during the interval. `example/solar-loads.ts` checks individual points and forces as well as the aggregate motion.
+
+| Reading at tick 0 | Plate | Selected flake |
+| --- | ---: | ---: |
+| Projected area | 2 m² | 0.5 m² |
+| Force from light | 8 N | 0.5 N |
+| Impulse with wind and light | 1.2 N s | −0.15 N s |
+| Impulse behind a screen | 0.4 N s | −0.2 N s |
+
+The prescribed beam supplies an external load. For a simulated emitter, one transfer accounts for the recoil of the source and the impulse on the recipient. The screen removes only the light. The wind and mechanical definitions do not depend on the illumination law.
+
+In `example/solar-retarget.ts` an incompatible flake leaves the plate's next exposure pending. Replacing the beam's bindings in one edit redirects it to a valid flake. Both bodies keep moving. With half-second intervals their speeds go from 10 and 4.5 m/s just before replacement to 7 and 5 m/s after the next interval. Withdrawing the beam leaves wind alone to produce 5.5 and 4.5 m/s.
+
+## Let a world sleep with an unmet goal
+
+In `example/solar-rest.ts`, a gust ends at tick 1. That change is scheduled explicitly so even a body already moving at wind speed feels it. Both speeds reach zero at tick 2. The last drag evaluation at tick 3 requests no further work. The speed goal remains below 10 m/s, the flake keeps its connection and a reader still holds an unread stop. None needs a timer.
+
+A new exposure at tick 360003 wakes the light calculation. Only the flake moves in the next interval. Two different exposure instants deliver two impulses even when the force is equal. Copying the same reading, changing paint or adding a passive observer leaves the world asleep. The example checks the same motion at 1×, 0.045× and with playback changes during the run.
+
+The isolated collection probe runs this light interaction with 0, 32 and 64 unrelated sleeping bodies. A new sample evaluates the beam once. Adding a second receiver doubles delivery and integration while keeping one sample. One quiet tick and 360,000 quiet ticks both take two queue size checks, no collection traversal and no evaluations. These measurements count Map and Set operations, entries copied and collection allocations in one process. They exclude general heap allocation and wall time. There are no native solver calls.
+
+## Recover after an interval refuses
+
+In `example/solar-retry.ts`, the host supplies 250 ms for 100 ms steps. The first interval commits. If sampling or receiving the second exposure fails, the report identifies the participant and still contains the first transfer and speed event. The clock owes one step and retains 50 ms. After correcting the provider, calling `world.time.elapse({ unit: "host ms", value: 0 })` completes just that step. The body reaches 3.8 m/s, or 4.3 m/s if the plate's projected area changes to 3 m² before retry. The first report still accounts for its 8 N exposure after disposal.
+
+## Resume the edited experiment
+
+Run `npm --prefix packages/motion-v2 test` from the repository root. The installed consumer in `example/solar-continue.ts` saves at tick 1 with 250 ms carried forward, two unread velocity changes and a future exposure. It then continues, disposes the original world and restores into a new host with the bodies in reverse order.
+
+Two trials save the same geometry and speeds of 6 and 4 m/s. Only the beam's recipient differs. The fresh host reads that choice from `pair.route` and the scheduled instant from `pair.appointment`. At tick 2 the speeds must be 4 and 0 for the first route, 0 and 4 for the second. In the latter case the 4 N pulse cancels drag for one interval. The flake emits no change of speed that tick, but drag must act again after the pulse.
+
+The body supplies the rule for deciding whether sustained drag can still change its velocity. `example/solar-wind.ts` uses one, two and four internal updates per step. Their last representable speeds differ. Each sleeps without a tolerance or a global cutoff. The light and wind laws stay the same.
+
+For an exposure scheduled at tick 5, the next impulse arrives in the interval ending at 6 and the world rests at 8. Moving that appointment to tick 12 moves rest to 15. An edit wakes one restored branch while its peer keeps its own time and pending work. Removing the beam leaves the wind and both bodies live.
+
 ## Continue in a fresh world
 
 In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
 
-The version is an agreement by the author. The runtime checks membership and ordered bindings. Supply equivalent operations, fresh closures for the new branch and no hidden evolving state. The retained inputs to capture functions are borrowed. Leave them unchanged and return either independent data or immutable shared data. For structured installations use `{exact: copy}` to declare independently retainable data. An ordinary capture function only promises a reading and cannot save a capability such as a field that samples a live host. Supply such operations in the fresh definition and keep their independent input data in storage. External storage opts in with `continuation: {exact: sample => ...}` when its detached reading completely describes it. The fresh provider uses that operation to take an independent copy before preparing its first row. Omit the capability if private state is missing. No callback, host resource or subscription is automatically reattached. Numerical agreement is unavailable.
+The version is an agreement by the author. The runtime checks membership and ordered bindings. Keep the concrete types of the original keys and fresh declarations so TypeScript can check values, submitted amounts and event payloads at pairing. Widening both sides to `Lifetime` erases that information. Supply equivalent operations, fresh closures for the new branch and no hidden evolving state. The retained inputs to capture functions are borrowed. Leave them unchanged and return either independent data or immutable shared data. For structured installations use `{exact: copy}` to declare independently retainable data. An ordinary capture function only promises a reading and cannot save a capability such as a field that samples a live host. Supply such operations in the fresh definition and keep their independent input data in storage. External storage opts in with `continuation: {exact: sample => ...}` when its detached reading completely describes it. The fresh provider uses that operation to take an independent copy before preparing its first row. Omit the capability if private state is missing. No callback, host resource or subscription is automatically reattached. Numerical agreement is unavailable.
 
 The same request on a timed world carries the exact clock, including owed steps and the unrounded remainder. A stateful participant declares `continuation: "exact"` when the captured prior includes all evolving data, including random state, and the version identifies the numerical configuration. Its fresh definition must provide the same guarantee. Its initial value is never replayed. Give a receiver of structured submissions its own `continuation: {exact: copyAmount}` policy for pending amounts. In `example/outstanding.ts` two equal submissions retain their original revision and distinct positions on retry. The accepted report of a solved exchange never enters that queue.
 

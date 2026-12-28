@@ -115,8 +115,11 @@ if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cros
   execFileSync(process.execPath, ["--input-type=module"], {
     cwd,
     input: `import * as motion from "@promptctl/candymotion";
+import * as pressure from "./example/solar-pressure.js";
+import * as mechanics from "./example/solar-mechanics.js";
+import { sunlight } from "./example/sunshine.js";
 import { verifyVisits } from "./visits.mjs";
-verifyVisits(motion);
+verifyVisits(motion, pressure, mechanics, sunlight);
 `,
   });
 

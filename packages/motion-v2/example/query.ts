@@ -1,11 +1,32 @@
 import {
   createWorld,
+  accepted,
+  type Assembly,
   type Operation,
   type Quantity,
   type Reading,
 } from "@promptctl/candymotion";
 
 import { result } from "./result.js";
+
+// The helper knows the shape of the measurements before it knows which
+// world will use them. Generic scope must not erase a resolved value.
+function measurements<W extends symbol>(d: Assembly<W, false>) {
+  const value = d.install({ id: Symbol(), initial: 3 });
+  const label = d.install({ id: Symbol(), initial: "wide" });
+  const output = d.install({ id: Symbol(), initial: 0 });
+  if (false) {
+    // @ts-expect-error The local label still supplies text.
+    d.bind(twice, ["width"], { width: label }, (n) => n);
+    // @ts-expect-error Timing the same reading cannot change its type.
+    d.derive(output, twice, [0], [accepted(label)], (n) => n);
+  }
+  d.derive(output, twice, [0], [accepted(value)], (n) => n);
+  return [
+    output,
+    d.bind(twice, ["width"], { width: value }, (n) => n),
+  ] as const;
+}
 
 const stage = Symbol("stage"),
   span = Symbol("span");
@@ -247,3 +268,13 @@ function indexed(name: string, index: number) {
   }
 }
 indexed("label", 0);
+
+const group = createWorld(stage);
+const [calculated, measured] = result(group.edit(measurements));
+result(group.calculate());
+if (
+  result(group.read(calculated)) !== 6 ||
+  result(group.evaluate(measured)) !== 6
+)
+  throw Error("generic measurements");
+result(group.dispose());

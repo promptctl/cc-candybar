@@ -851,8 +851,163 @@ function alarms(size, motion) {
   return { add, cancel, idle, none, one, two };
 }
 
-/** @param {Motion} motion */
-export function verifyVisits(motion) {
+// The installed examples resolve against the archive. The repo checks this
+// probe before the archive exists, using the same source types as Motion.
+/**
+ * @import {Assembly, Evolution, InputAt, Local, Point, Quantity, Receiver, Reference, Supply, Tick} from "../src/index.js"
+ * @typedef {{at: Point<"world">, x: Quantity<"N">, y: Quantity<"N">}} Load
+ * @typedef {{at: Point<"world">, projectedArea: Quantity<"m²">}} Surface
+ * @typedef {{sample: (point: Point<"world">, time: Tick) => Quantity<"W/m²">}} Beam
+ * @typedef {Load & {readonly sampledAt: number}} Exposure
+ * @typedef {{tick: Local<Reference<symbol, number>>, load: Local<Reference<symbol, Exposure>>, force: InputAt<symbol, Exposure, "current">}} Light
+ * @typedef {{exposure: (d: Assembly<symbol, true>, s: Surface, beam: Beam, at: Tick) => Light, sameExposure: (a: Exposure, b: Exposure) => boolean, light: Supply<Load>, deliver: (f: Load) => Load}} Pressure
+ * @typedef {{receiver: Receiver<Load, number>, motion: Evolution<number, number | undefined, readonly [number, number]>}} Body
+ * @typedef {{guidedBody: (initial: number) => Body, copyLoad: (f: Load) => Load}} Mechanics
+ */
+
+/** @param {Motion} motion @param {Pressure} pressure @param {Mechanics} mechanics @param {Beam} sunlight */
+function illuminate(size, motion, pressure, mechanics, sunlight) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 100,
+  });
+  const surface = /** @type {const} */ ({
+    at: { frame: "world", x: 1, y: 2 },
+    projectedArea: { unit: "m²", value: 5 },
+  });
+  /** @type {typeof sunlight} */
+  const beam = {
+    sample(at, time) {
+      measurement.calculations++;
+      // Hold intensity steady across two distinct exposures at ticks 4 and 5.
+      return sunlight.sample(at, time.value > 4 ? tick(4) : time);
+    },
+  };
+  /**
+   * @param {Assembly<symbol, true>} d
+   * @param {InputAt<symbol, Exposure, "current">} force
+   */
+  function attach(d, force) {
+    const body = mechanics.guidedBody(0);
+    const speed = d.install({ id: Symbol(), initial: 0 });
+    const impulse = d.install({ id: Symbol(), initial: 0 });
+    const port = d.receive(
+      [speed, impulse],
+      {
+        ...body.receiver,
+        receive(loads) {
+          measurement.reductions += loads.length;
+          return body.receiver.receive(loads);
+        },
+      },
+      {
+        ...body.motion,
+        evolve(prior, input, interval) {
+          measurement.evaluations++;
+          return body.motion.evolve(prior, input, interval);
+        },
+      },
+    );
+    d.contribute(
+      port,
+      pressure.light,
+      (load) => {
+        measurement.calls++;
+        return pressure.deliver(load);
+      },
+      [0],
+      [force],
+      (v) => v,
+      (load) => {
+        measurement.copies++;
+        return mechanics.copyLoad(load);
+      },
+    );
+    return /** @type {const} */ ([speed, impulse]);
+  }
+  const {
+    result: [sample, load, speed, impulse],
+    cost: install,
+  } = measured(() =>
+    ok(
+      world.edit((d) => {
+        function add() {
+          const light = pressure.exposure(d, surface, beam, tick(0));
+          return /** @type {const} */ ([
+            light.tick,
+            light.load,
+            ...attach(d, light.force),
+          ]);
+        }
+        const first = add();
+        for (let i = 0; i < size; i++) add();
+        return first;
+      }),
+    ),
+  );
+  function advance(ticks, samples, deliveries) {
+    const { result, cost } = measured(() => world.time.advance(ticks));
+    ok(result);
+    assert.equal(cost.calculations, samples);
+    assert.equal(cost.calls, deliveries);
+    assert.equal(cost.evaluations, deliveries);
+    assert.equal(cost.reductions, deliveries);
+    assert.equal(result.transfers.length, deliveries);
+    return cost;
+  }
+  const startup = advance(1, size + 1, size + 1);
+  assert.equal(ok(world.read(impulse)), 2);
+  const edit = measure(() => ok(world.set(sample, 2)));
+  assert.equal(
+    edit.calculations + edit.calls + edit.evaluations + edit.reductions,
+    0,
+  );
+  const one = advance(1, 1, 1);
+  assert.equal(ok(world.read(impulse)), 3);
+  const input = motion.current(load, (f) => f, pressure.sameExposure);
+  const {
+    result: [otherSpeed, other],
+    cost: topology,
+  } = measured(() => ok(world.edit((d) => attach(d, input))));
+  const added = advance(1, 0, 1);
+  assert.equal(ok(world.read(other)), 3);
+  assert.deepEqual(
+    measure(() => ok(world.set(sample, 4))),
+    edit,
+  );
+  const both = advance(1, 1, 2);
+  assert.equal(ok(world.read(impulse)), 4);
+  assert.equal(ok(world.read(other)), 4);
+  ok(world.set(sample, 5));
+  const steady = advance(1, 1, 2);
+  assert.equal(ok(world.read(speed)), 2 + 3 + 4 + 4);
+  assert.equal(ok(world.read(otherSpeed)), 3 + 4 + 4);
+  const idle = advance(1, 0, 0);
+  assert.deepEqual(advance(360000, 0, 0), idle);
+  assert.equal(
+    idle.visits +
+      idle.operations +
+      idle.copies +
+      idle.copied +
+      idle.collections,
+    0,
+  );
+  ok(world.dispose());
+  return {
+    install,
+    startup,
+    topology,
+    local: { edit, one, added, both, steady, idle },
+  };
+}
+
+/** @param {Motion} motion @param {Pressure} pressure @param {Mechanics} mechanics @param {Beam} sunlight */
+export function verifyVisits(motion, pressure, mechanics, sunlight) {
+  const light = (size) =>
+    illuminate(size, motion, pressure, mechanics, sunlight);
+  const baseLight = light(0);
+  for (const size of [32, 64])
+    assert.deepEqual(light(size).local, baseLight.local);
   let previous = continuation(0, motion);
   for (const size of [32, 64]) {
     const next = continuation(size, motion);
