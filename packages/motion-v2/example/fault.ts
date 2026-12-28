@@ -143,6 +143,36 @@ result(fresh.w.time.advance(2));
 if (result(fresh.w.read(fresh.out)) !== 6) throw Error("fresh world");
 result(fresh.w.dispose());
 
+// A timed call from an unrelated edit can lose the provider while the
+// outer declaration is open. Do not acquire the remaining location.
+const nested = setup(true);
+let allocations = 0;
+const outer = nested.w.edit((d) => {
+  d.admit<number>(() => {
+    allocations++;
+    throw Error("late allocation");
+  });
+  const failed = nested.w.time.advance(2);
+  if (failed.accepted || failed.cause !== "numerical fault")
+    throw Error("nested failure");
+});
+if (
+  outer.accepted ||
+  outer.cause !== "numerical fault" ||
+  allocations ||
+  outer.revision !== nested.w.revision ||
+  nested.w.time.tick.value !== 1
+)
+  throw Error("continued after fault");
+result(nested.w.dispose());
+const retired = nested.w.read(nested.out);
+if (
+  retired.accepted ||
+  retired.cause !== "disposed world" ||
+  outer.error !== damage
+)
+  throw Error("lost fault or retirement");
+
 const w = createTimedWorld(Symbol(), step);
 const input = result(w.install({ id: Symbol(), initial: 1 }));
 const slot = result(w.slot({ id: Symbol(), initial: 5 }));

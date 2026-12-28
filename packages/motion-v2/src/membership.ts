@@ -46,8 +46,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   const required = requirements<W>();
   const graph = dependencies<W>();
   let revision = 0;
-  let disposed = false;
-  let fault: Fault | undefined;
+  let stopped: "disposed" | Fault | undefined;
   const interrupted = Symbol("world unavailable");
   let busy: Busy | undefined;
 
@@ -69,21 +68,15 @@ function open<W extends symbol>(_scope: W, step?: Step) {
       revision,
     } as const;
   }
-  function access<T>(
-    target: object,
-    use: () => Outcome<T>,
-    disposing = false,
-  ): Outcome<T> {
-    if (disposed) return ended(target);
-    if (fault && !disposing) return fault;
-    if (busy)
-      return {
-        accepted: false,
-        target,
-        revision,
-        cause: busy,
-      };
+  function unavailable(target: object) {
+    return stopped === "disposed" ? ended(target) : stopped;
+  }
+  function enter<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    if (busy) return { accepted: false, target, revision, cause: busy };
     return use();
+  }
+  function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    return unavailable(target) ?? enter(target, use);
   }
 
   function accepted<T>(result: T, at = revision): Outcome<T> {
@@ -170,7 +163,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
         () => {
-          if (disposed || fault) throw interrupted;
+          if (stopped) throw interrupted;
         },
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
@@ -185,8 +178,8 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           step,
           typeof request === "function" ? undefined : request.interval,
         );
-        if (disposed) return ended(target);
-        if (fault) return fault;
+        const stoppedAt = unavailable(target);
+        if (stoppedAt) return stoppedAt;
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
@@ -198,14 +191,14 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           return result;
         });
       } catch (error) {
-        if (disposed) return ended(target);
-        if (fault) return fault;
+        const stoppedAt = unavailable(target);
+        if (stoppedAt) return stoppedAt;
         if (
           error instanceof NumericalFault &&
           typeof request !== "function" &&
           request.interval
         ) {
-          fault = Object.freeze({
+          stopped = Object.freeze({
             accepted: false,
             cause: "numerical fault",
             target: error.target,
@@ -213,7 +206,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
             revision,
             tick: request.interval.start,
           });
-          return fault;
+          return stopped;
         }
         if (!(error instanceof Refusal)) throw error;
         return {
@@ -250,16 +243,14 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   }
 
   function dispose(): Outcome<undefined> {
-    return access(
-      dispose,
-      () =>
-        commit(() => {
-          disposed = true;
-          graph.dispose();
-          members.dispose();
-          return undefined;
-        }),
-      true,
+    if (stopped === "disposed") return ended(dispose);
+    return enter(dispose, () =>
+      commit(() => {
+        stopped = "disposed";
+        graph.dispose();
+        members.dispose();
+        return undefined;
+      }),
     );
   }
 
@@ -316,10 +307,10 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   const world = {
     calculate,
     get fault() {
-      return fault;
+      return stopped === "disposed" ? undefined : stopped;
     },
     get needsCalculation() {
-      return !fault && graph.pending;
+      return !stopped && graph.pending;
     },
     dispose,
     get revision() {
