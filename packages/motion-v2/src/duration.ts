@@ -1,6 +1,9 @@
 // Convert a supplied decimal duration once at the host boundary. Alignment
 // uses powers of ten so grouping identical elapsed inputs cannot lose a step.
-export type Duration = { readonly units: bigint; readonly places: number };
+export interface Duration {
+  readonly units: bigint;
+  readonly places: number;
+}
 export function duration(ms: number): Duration {
   if (!Number.isFinite(ms) || ms < 0)
     throw RangeError("expected nonnegative elapsed milliseconds");
