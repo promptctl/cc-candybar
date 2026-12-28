@@ -493,3 +493,11 @@ The result retains the point of application in the world frame.
 `example/wind.ts` binds the same drag operation to a dust particle and a row
 from an ember population. An analytic field and a table agree at the supplied
 instant. Changing one spatial sample affects only the particle at that point.
+
+## Propose inputs to a receiver
+
+`propose` gives a nonempty batch of compatible inputs to the receiver's
+operation. In `example/contributions.ts` a plate keeps each load with its
+point of application. The air model sums compatible impulse reactions.
+The same receiver can take a supplied load or the result of the pressure
+calculation. Sampling this proposal leaves momentum unchanged.

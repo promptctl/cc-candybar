@@ -2,7 +2,7 @@ import {
   createWorld,
   type AppliedLoad,
   type LoadReceiver,
-  type Operation,
+  propose,
   type Receiver,
   type Point,
 } from "@promptctl/candymotion";
@@ -26,10 +26,11 @@ const body: Body = {
     return loads.map((load) => ({ ...load, target }));
   },
 };
-const apply: Operation<{ body: Body; load: Load }, readonly Force[]> = ({
-  body,
-  load,
-}) => body.receive([load]);
+const apply = propose<Load, readonly Force[]>;
+const supplied = (receiver: Body, load: Load) => ({
+  receiver,
+  inputs: [load] as const,
+});
 
 const world = createWorld(Symbol());
 const at: Point<"world"> = { frame: "world", x: 3, y: 7 };
@@ -55,7 +56,7 @@ const submitted = result(
     apply,
     ["body", "load"],
     { body: receiving, load: input },
-    (body, load) => ({ body, load }),
+    supplied,
   ),
 );
 const calculated = result(
@@ -63,10 +64,8 @@ const calculated = result(
     apply,
     ["body", "surface", "intensity"],
     { body: receiving, surface: shape, intensity: beam },
-    (body, surface, intensity) => ({
-      body,
-      load: radiationPressure({ surface, intensity }),
-    }),
+    (body, surface, intensity) =>
+      supplied(body, radiationPressure({ surface, intensity })),
   ),
 );
 function check(query: typeof submitted, expected: number) {
@@ -103,7 +102,7 @@ const missing = world.bind(
   apply,
   ["body", "load"],
   { body: undefined, load: input },
-  (body, load) => ({ body, load }),
+  supplied,
 );
 if (
   missing.accepted ||
@@ -144,21 +143,24 @@ for (const [x, y] of [
 ] as const) {
   const combined = result(
     world.bind(
-      (batch: { air: typeof air; inputs: readonly [Impulse, Impulse] }) =>
-        batch.air.receive(batch.inputs),
+      propose<Impulse, Impulse>,
       ["air", "x", "y"],
       { air: endpoint, x, y },
-      (air, x, y) => ({ air, inputs: [x, y] }),
+      (receiver, x, y) => ({ receiver, inputs: [x, y] }),
     ),
   );
   if (result(world.evaluate(combined)).value !== -0.2)
     throw Error("air reaction");
+  result(world.set(right, { unit: "N s", value: 0 }));
+  if (result(world.evaluate(combined)).value !== -0.4)
+    throw Error("missed source");
+  result(world.set(right, b));
 }
 function invalid(screen: Point<"screen">) {
   // @ts-expect-error A sampling-only field cannot receive a reaction.
   const receiver: Receiver<Impulse, Impulse> = wind;
   // @ts-expect-error A force cannot be supplied in place of impulse.
-  air.receive([authored.x]);
+  propose({ receiver: air, inputs: [authored.x] });
   // @ts-expect-error Screen coordinates do not specify an application point.
   body.receive([{ ...authored, at: screen }]);
   void receiver;

@@ -1,3 +1,4 @@
+export { propose } from "./description.js";
 export type {
   Operation,
   Point,
