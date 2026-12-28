@@ -1,4 +1,9 @@
-import { Region, boundaryNormal, type Point } from "@promptctl/candymotion";
+import {
+  locate,
+  Region,
+  boundaryNormal,
+  type Point,
+} from "@promptctl/candymotion";
 
 function direction<R extends symbol>(
   part: Region<R>,
@@ -69,4 +74,27 @@ for (let start = 0; start < run.length; start++) {
     run.slice(start).concat(run.slice(0, start)),
   ]);
   direction(region, p(1, 4), 4 / Math.sqrt(17), -1 / Math.sqrt(17));
+}
+
+// Alternate material and void at each successive perimeter.
+const nested = new Region(
+  local,
+  [1, 3, 4, 2].map((r) => [p(-r, -r), p(r, -r), p(r, r), p(-r, r)]),
+);
+for (const r of [1, 2, 3, 4]) {
+  const sign = r % 2 ? -1 : 1;
+  const wall = p(r, 0);
+  direction(nested, wall, sign, 0);
+  if (
+    locate(nested, wall) !== "boundary" ||
+    locate(nested, p(r - sign * 0.25, 0)) !== "material" ||
+    locate(nested, p(r + sign * 0.25, 0)) === "material"
+  )
+    throw Error("direction disagrees with material");
+  const extension = p(r, 5);
+  if (
+    locate(nested, extension) !== "exterior" ||
+    boundaryNormal(nested, extension).kind !== "missing"
+  )
+    throw Error("infinite edge");
 }

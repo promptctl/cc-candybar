@@ -19,23 +19,24 @@ function between(a: Place, b: Place, p: Place) {
   );
 }
 
+// A collinear point is only on the finite wall between its endpoints.
+function side(a: Place, b: Place, p: Place) {
+  const orientation = turn(a, b, p);
+  return !orientation && between(a, b, p) ? "wall" : orientation;
+}
+
 // Adjacent edges share one captured vertex. A second common point is
 // an overlap, even when the shared vertex is the contour's first.
 function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
   if (d === a) return overlaps(c, d, a, b);
   if (b === c) return !turn(a, b, d) && !between(a, d, b);
-  const abC = turn(a, b, c),
-    abD = turn(a, b, d);
-  if ((abC === 0 && between(a, b, c)) || (abD === 0 && between(a, b, d)))
-    return true;
+  const abC = side(a, b, c),
+    abD = side(a, b, d);
+  if (abC === "wall" || abD === "wall") return true;
   if (abC * abD > 0) return false;
-  const cdA = turn(c, d, a),
-    cdB = turn(c, d, b);
-  return (
-    (cdA === 0 && between(c, d, a)) ||
-    (cdB === 0 && between(c, d, b)) ||
-    (abC * abD < 0 && cdA * cdB < 0)
-  );
+  const cdA = side(c, d, a),
+    cdB = side(c, d, b);
+  return cdA === "wall" || cdB === "wall" || (abC * abD < 0 && cdA * cdB < 0);
 }
 
 function* edges(loop: readonly Place[]) {
@@ -66,13 +67,28 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
 function contains(loop: readonly Place[], p: Place) {
   let inside = false;
   for (const [a, b] of edges(loop)) {
-    const side = turn(a, b, p);
-    if (!side && between(a, b, p)) return "boundary";
+    const where = side(a, b, p);
+    if (where === "wall") return "boundary";
     const ascending = a.y <= p.y && b.y > p.y;
     const descending = a.y > p.y && b.y <= p.y;
-    if ((ascending && side > 0) || (descending && side < 0)) inside = !inside;
+    if ((ascending && where > 0) || (descending && where < 0)) inside = !inside;
   }
   return inside;
+}
+
+function coverage(
+  loops: ReadonlyArray<readonly Place[]>,
+  p: Place,
+  skip?: readonly Place[],
+) {
+  let depth = 0;
+  for (const loop of loops) {
+    if (loop === skip) continue;
+    const covered = contains(loop, p);
+    if (covered === "boundary") return covered;
+    if (covered) depth++;
+  }
+  return depth % 2 ? "material" : depth ? "void" : "exterior";
 }
 
 // The lowest, leftmost extreme has a convex turn on a simple loop.
@@ -86,9 +102,7 @@ function orient(loop: Place[], loops: Place[][]) {
   const extreme = loop[pivot]!;
   const ccw =
     turn(loop.at(pivot - 1)!, extreme, loop[(pivot + 1) % loop.length]!) > 0;
-  let outer = true;
-  for (const other of loops)
-    if (loop !== other && contains(other, extreme)) outer = !outer;
+  const outer = coverage(loops, extreme, loop) !== "material";
   if (outer !== ccw) loop.reverse();
 }
 
@@ -120,13 +134,7 @@ export function locate<R extends symbol>(
   at: Point<NoInfer<R>>,
 ) {
   const p = capturePoint(region.representation, at);
-  let depth = 0;
-  for (const loop of region.contours) {
-    const covered = contains(loop, p);
-    if (covered === "boundary") return covered;
-    if (covered) depth++;
-  }
-  return depth % 2 ? "material" : depth ? "void" : "exterior";
+  return coverage(region.contours, p);
 }
 
 export interface Normal<R extends symbol> {
@@ -151,7 +159,7 @@ export function boundaryNormal<R extends symbol>(
   for (const loop of region.contours)
     for (const edge of edges(loop)) {
       const [a, b] = edge;
-      if (!between(a, b, p) || turn(a, b, p)) continue;
+      if (side(a, b, p) !== "wall") continue;
       if (!first) first = edge;
       else if (turn(...first, a) || turn(...first, b))
         return {
