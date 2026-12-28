@@ -213,8 +213,10 @@ export function controls(
     if (state.state === "failed" || state.state === "stale")
       failed(state.error);
     if (state.state === "current") {
-      if (waiting && transitionView && !transitionView.present(artwork))
-        cancelShatter();
+      if (waiting && transitionView) {
+        if (transitionView.holding || !transitionView.present(artwork))
+          cancelShatter();
+      }
       waiting = false;
       accepted();
     }
@@ -237,6 +239,17 @@ export function controls(
     }, delay);
   }
   function commit() {
+    // During a full transition the buttons supply metrics only. Retire
+    // their drawing until the assembled frame is ready for the handoff.
+    if (currentEffect?.layout && transitionView && !transitionView.holding) {
+      if (transitionView.present(artwork)) {
+        waiting = false;
+        layout.commit(null);
+        accepted();
+        return;
+      }
+      cancelShatter();
+    }
     // [LAW:one-source-of-truth] The whole bar can scroll into view. Only
     // material below its last row has finished falling through the scene.
     bottom.set(bar.getBoundingClientRect().height / pixelsPerMetre);
@@ -288,6 +301,7 @@ export function controls(
             effect,
             now,
             () => {
+              if (effect.layout) return commit();
               transitionView = undefined;
               publish();
             },
@@ -483,7 +497,7 @@ export function controls(
         recoilPending = pushes.length > 0;
         commit();
         if (flowing.size && !flowFrame) flowFrame = world.beforeFrame(move);
-        if (pushes.length)
+        if (pushes.length && !(effect?.layout && transitionView))
           world.beforeFrame(() => {
             recoilPending = false;
             for (const key of pushes)

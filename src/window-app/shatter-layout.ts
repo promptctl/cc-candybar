@@ -61,7 +61,7 @@ export function segment(
   const stock = Symbol("ink"),
     result = Symbol("broken faces");
   function grain(r: Region): Slice | undefined {
-    const key = [r.x, r.y, r.w, r.h].join("/");
+    const key = `${r.x}/${r.y}/${r.w}/${r.h}`;
     const span = Math.max(r.w, r.h);
     if (span <= 13 && r.w * r.h <= 17 + 120 * random("grain/" + key) ** 3)
       return;

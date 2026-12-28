@@ -43,6 +43,7 @@ export function shatterDisplay(bar: HTMLElement) {
     let motion: ReturnType<typeof shatterMotion> | undefined;
     let start: number;
     let cancel: (() => void) | undefined;
+    let holding = false;
 
     function dispose() {
       cancel?.();
@@ -54,13 +55,13 @@ export function shatterDisplay(bar: HTMLElement) {
     function draw(elapsed: number) {
       if (!motion || !art.surface) return false;
       const frame = motion.sample(elapsed);
-      if (frame.idle) return false;
+      if (frame.idle && !effect.layout) return false;
       display.paint(frame, before, art.surface);
       // Preview controls occupy real rows and remain interactive.
       art.active.forEach((active, row) => {
         if (!active) display.clearRow(row, art.line / art.viewport.height);
       });
-      return true;
+      return !frame.idle;
     }
     function animate() {
       try {
@@ -70,13 +71,19 @@ export function shatterDisplay(bar: HTMLElement) {
         failed(error instanceof Error ? error : Error(String(error)));
         return;
       }
-      dispose();
+      // A full layout owns the whole image. Keep its last frame until
+      // the interactive controls have actually produced a replacement.
+      if (effect.layout) holding = true;
+      else dispose();
       complete();
       return undefined;
     }
 
     return {
       dispose,
+      get holding() {
+        return holding;
+      },
       covers: (row: number) => art?.active[row],
       present(view: PanelArtwork) {
         // A full transition owns the fitted pieces until the newest bar
