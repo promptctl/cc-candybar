@@ -4,15 +4,22 @@
     {
       "version": "pr-1341",
       "ref": "refs/pull/1341/merge",
-      "sha": "eb5e68ff0843c462e2ad781125679b003b549696",
-      "timestamp": "2026-12-28T09:57:55.492Z",
+      "sha": "38acf57a6de5446c947eb5b6f69f0f25608c39cd",
+      "timestamp": "2026-12-28T10:00:54.880Z",
       "commits": [
         {
-          "sha": "eb5e68ff0843c462e2ad781125679b003b549696",
+          "sha": "38acf57a6de5446c947eb5b6f69f0f25608c39cd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:55:18-07:00",
-          "message": "Merge aeb10f82e703996f916bd7662d475a7a096992b5 into 24fab186309804455e6af9a3b1ad15c58a77d6e4\n"
+          "timestamp": "2026-12-28T09:56:18Z",
+          "message": "Merge f1bf20d5e4f0ae4a8e6e86ace694da2fa17d9fa4 into 24fab186309804455e6af9a3b1ad15c58a77d6e4\n"
+        },
+        {
+          "sha": "f1bf20d5e4f0ae4a8e6e86ace694da2fa17d9fa4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T02:56:06-07:00",
+          "message": "fix(candymotion): retain the selected receiver and commanded hinge\n"
         },
         {
           "sha": "aeb10f82e703996f916bd7662d475a7a096992b5",
