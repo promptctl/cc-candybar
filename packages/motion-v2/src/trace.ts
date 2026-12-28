@@ -1,15 +1,14 @@
 import {
-  Local,
   type Identity,
   type Read,
   type Reading,
   type registry,
 } from "./access.js";
-import { differs, resolveInput, type InputAt } from "./input.js";
+import { differs, type InputAt } from "./input.js";
 import type { Interval } from "./description.js";
 import type { Outcome } from "./outcome.js";
 import type { Request } from "./schedule.js";
-import { subscription, type Subscription } from "./watch.js";
+import { selectReadings, subscription, type Subscription } from "./watch.js";
 import type { AssignmentRecord } from "./writes.js";
 
 export type Cause<W extends symbol> =
@@ -58,30 +57,9 @@ export function traces<W extends symbol>(
     revision: () => number,
   ): TraceChanges<W, Stamp> {
     return function trace(inputs, notify) {
-      const selected: Array<
-        NonNullable<ReturnType<typeof resolveInput<W>>> & {
-          index: number;
-          owner: object;
-        }
-      > = [];
-      const count = inputs.length;
-      for (let index = 0; index < count; index++) {
-        const input = inputs[index];
-        const use =
-          input &&
-          resolveInput(input, (source) =>
-            source instanceof Local ? undefined : source,
-          );
-        if (!use || use.when !== "accepted" || !members.value(use.reading))
-          return {
-            accepted: false,
-            cause: "inactive endpoint",
-            target: use?.reading ?? input ?? inputs,
-            role: index,
-            revision: revision(),
-          };
-        selected.push({ ...use, index, owner: trace });
-      }
+      const interests = selectReadings(inputs, members, revision());
+      if (!interests.accepted) return interests;
+      let selected = interests.result.map((use) => ({ ...use, owner: trace }));
       let changed: number[] = [];
       const { handle, check, fail } = subscription(() => {
         readers.delete(reader);
@@ -91,11 +69,12 @@ export function traces<W extends symbol>(
         prepare(writes, retiring) {
           changed = [];
           try {
+            if (retiring.size)
+              selected = selected.filter((use) => !retiring.has(use.reading));
             for (const use of selected) {
               const next = writes.get(use.reading);
               if (
                 next &&
-                !retiring.has(use.reading) &&
                 differs(
                   use,
                   () => members.sample(use)(),

@@ -234,3 +234,34 @@ function invalid() {
   w.trace([current(a)], () => {});
 }
 void invalid;
+
+{
+  const world = createWorld(scope);
+  const retired = result(world.install({ id: Symbol(), initial: 1 }));
+  const kept = result(world.install({ id: Symbol(), initial: 2 }));
+  const evidence: string[] = [];
+  result(
+    world.trace([accepted(retired), accepted(kept)], (e) =>
+      evidence.push(e.changed.join()),
+    ),
+  );
+  result(world.withdraw(retired));
+  for (const attempt of [
+    world.trace([accepted(kept), accepted(retired)], () => {}),
+    world.watch(
+      [accepted(kept), accepted(retired)],
+      (n) => n,
+      () => {},
+    ),
+  ]) {
+    if (
+      attempt.accepted ||
+      attempt.cause !== "inactive endpoint" ||
+      attempt.role !== 1 ||
+      attempt.target !== retired
+    )
+      throw Error("stale observer use");
+  }
+  result(world.set(kept, 3));
+  if (evidence.join("|") !== "|1") throw Error("renumbered reading");
+}
