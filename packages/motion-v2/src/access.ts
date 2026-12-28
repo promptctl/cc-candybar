@@ -1,0 +1,70 @@
+declare const scope: unique symbol;
+declare const authority: unique symbol;
+
+// [LAW:types-are-the-program] An issued reference can be passed with only
+// the authority needed by its recipient. Resolution preserves that restriction.
+class Access<W extends symbol, Use> {
+  declare private readonly admission: void;
+  declare readonly [scope]: W;
+  declare readonly [authority]: Use;
+}
+
+export interface Read<T> {
+  readonly read: () => T;
+}
+export interface Retire {
+  readonly retire: () => undefined;
+}
+export interface Stored<T> extends Read<T> {
+  readonly prepare: (next: T) => Read<T> & {
+    readonly publish: () => undefined;
+  };
+}
+
+// A provider resolves the member at use time, including after relocation.
+// Preparation leaves live data alone. Publish and retire complete synchronously.
+export type Location<T> = Stored<T> & Retire;
+
+export type Reading<W extends symbol, T> = Access<W, Read<T>>;
+export type Lifetime<W extends symbol> = Access<W, Retire>;
+export type Reference<W extends symbol, T> = Access<W, Location<T>>;
+
+type Member = Retire &
+  (
+    | { readonly kind: "value"; readonly storage: Read<unknown> }
+    | { readonly kind: "link" }
+  );
+
+// [LAW:single-enforcer] An entry and its authority are issued together.
+// A lifetime by itself never grants access to storage.
+export function registry<W extends symbol>() {
+  const members = new Map<object, Member>();
+
+  function value<T>(ref: Reference<W, T>): Stored<T> | undefined;
+  function value<T>(ref: Reading<W, T>): Read<T> | undefined;
+  function value(ref: object) {
+    const entry = members.get(ref);
+    return entry?.kind === "value" ? entry.storage : undefined;
+  }
+
+  return {
+    value,
+    get: (ref: Lifetime<W>) => members.get(ref),
+    delete: (ref: Lifetime<W>) => members.delete(ref),
+    enroll<T>(
+      storage: Stored<T>,
+      retire: () => undefined = () => undefined,
+    ): Reference<W, T> {
+      const ref = new Access<W, Location<T>>();
+      Object.freeze(ref);
+      members.set(ref, { kind: "value", storage, retire });
+      return ref;
+    },
+    link(retire: () => undefined): Lifetime<W> {
+      const ref = new Access<W, Retire>();
+      Object.freeze(ref);
+      members.set(ref, { kind: "link", retire });
+      return ref;
+    },
+  };
+}
