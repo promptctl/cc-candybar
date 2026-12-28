@@ -53,14 +53,27 @@ function quantity({ unit, value }: Amount) {
 // [LAW:single-enforcer] A measured transfer has one magnitude and two
 // signs. The assembly supplies the order independently of installation.
 export function transfers(name: (ref: Admission) => Target<symbol>) {
-  const batches = new Map<Admission, Array<Contribution<Amount>>>();
   const records: RecordOfChange[] = [];
-  function add(subject: Admission, amount: Amount) {
-    const item = Object.freeze({ amount });
-    const batch = batches.get(subject);
-    if (batch) batch.push(item);
-    else batches.set(subject, [item]);
+
+  function batches() {
+    const grouped = new Map<Admission, Array<Contribution<Amount>>>();
+    function add(subject: Admission, amount: Amount) {
+      const item = Object.freeze({ amount });
+      const previous = grouped.get(subject);
+      if (previous) previous.push(item);
+      else grouped.set(subject, [item]);
+    }
+    for (const record of records) {
+      if (record.kind === "external") add(record.subject, record.quantity);
+      if (record.kind === "transfer") {
+        const { unit, value } = record.quantity;
+        add(record.from, quantity({ unit, value: -value }));
+        add(record.to, record.quantity);
+      }
+    }
+    return grouped;
   }
+
   function transfer(
     from: Admission,
     to: Admission,
@@ -73,19 +86,14 @@ export function transfers(name: (ref: Admission) => Target<symbol>) {
         requirement: "distinct endpoints",
         cause: "same receiver",
       };
-    const amount = quantity(input);
-    add(from, quantity({ unit: amount.unit, value: -amount.value }));
-    add(to, amount);
-    records.push({ kind: "transfer", from, to, quantity: amount });
+    records.push({ kind: "transfer", from, to, quantity: quantity(input) });
     return undefined;
   }
   function external(subject: Admission, input: Amount, boundary: Boundary) {
-    const amount = quantity(input);
-    add(subject, amount);
     records.push({
       kind: "external",
       subject,
-      quantity: amount,
+      quantity: quantity(input),
       boundary: Object.freeze({ kind: boundary.kind, cause: boundary.cause }),
     });
   }

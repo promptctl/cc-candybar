@@ -347,3 +347,24 @@ for (const swap of [false, true]) {
   )
     throw Error("receiver order or representation");
 }
+
+const lab = createWorld(Symbol());
+let called = 0;
+const { from, to } = success(
+  lab.edit((d) => ({
+    from: d.receiver(cell(3), ((prior, batch, at) => {
+      called++;
+      return sum(prior, batch, at);
+    }) satisfies typeof sum),
+    to: d.receiver(cell(0), sum),
+  })),
+).result;
+success(lab.withdraw(to));
+const stale = refused(
+  lab.edit((d) => {
+    d.transfer(impulse(1), from, to);
+    return {};
+  }),
+);
+if (stale.target !== to || called !== 0 || success(lab.read(from)).result !== 3)
+  throw Error("started an invalid transfer");

@@ -220,13 +220,18 @@ function proposal<W extends symbol>(
     return ref;
   }
 
+  function unmodified(ref: Admission) {
+    const member = added.get(ref)?.member ?? members.get(ref);
+    if (!member) return Admission.rejection(ref, instance);
+    if (changes.has(ref) || retired.has(ref))
+      return reject(name(ref), "one change per subject", "conflicting edits");
+    return member;
+  }
   function touch(ref: Admission<W>) {
     if (closed) throw Error("edit is closed");
-    const member = members.get(ref);
-    if (!member) failure = Admission.rejection(ref, instance);
-    else if (changes.has(ref) || retired.has(ref))
-      failure = reject(ref, "one change per subject", "conflicting edits");
-    else return member;
+    const member = unmodified(ref);
+    if (!("accepted" in member)) return member;
+    failure = member;
     return undefined;
   }
 
@@ -234,8 +239,7 @@ function proposal<W extends symbol>(
     ref: R,
     cell: Cell,
     options: Uses,
-    computation?: Computation,
-    combine?: Combine<unknown, string>,
+    role?: { computation: Computation } | { combine: Combine<unknown, string> },
   ) {
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
@@ -245,8 +249,7 @@ function proposal<W extends symbol>(
       providers: options.providers ?? [],
       member: {
         cell,
-        computation,
-        combine,
+        ...role,
         capacity: options.capacity,
         releases: [],
       },
@@ -303,7 +306,10 @@ function proposal<W extends symbol>(
     const cell = member.cell.update(value);
     const changed = cell !== member.cell;
     // An unchanged assignment still conflicts with a second assignment.
-    changes.set(target, changed ? { ...member, cell } : member);
+    const updated = changed ? { ...member, cell } : member;
+    const addition = added.get(target);
+    if (addition) added.set(target, { ...addition, member: updated });
+    else changes.set(target, updated);
   }
 
   function compute(at: Clock) {
@@ -369,7 +375,7 @@ function proposal<W extends symbol>(
       ref,
       cell(id, (v) => v),
       options,
-      computation,
+      { computation },
     );
     const destinations: Admission[] = [];
     for (const [index, output] of outputs.entries()) {
@@ -391,15 +397,15 @@ function proposal<W extends symbol>(
   }
 
   function distribute(): Rejection | undefined {
-    for (const [ref, batch] of movements.batches) {
-      const addition = added.get(ref);
-      const member = addition?.member ?? members.get(ref);
-      if (!member) return Admission.rejection(ref, instance);
+    const ready = [];
+    for (const [ref, batch] of movements.batches()) {
+      const member = unmodified(ref);
+      if ("accepted" in member) return member;
       if (!member.combine)
         return reject(name(ref), "contribution receiver", "missing receiver");
-      if (changes.has(ref) || retired.has(ref))
-        return reject(name(ref), "one change per subject", "conflicting edits");
-      const { combine } = member;
+      ready.push({ ref, member, batch, combine: member.combine });
+    }
+    for (const { ref, member, batch, combine } of ready) {
       const result = combine(
         member.cell.read(),
         Object.freeze(batch),
@@ -408,15 +414,10 @@ function proposal<W extends symbol>(
       if (result.kind === "refuse")
         return reject(name(ref), "contribution", result.cause);
       if (result.kind === "retire") {
-        if (addition)
+        if (added.has(ref))
           return reject(name(ref), "live donor", "retired during installation");
         retired.add(ref);
         movements.retire(ref, result.cause);
-      } else if (addition) {
-        added.set(ref, {
-          ...addition,
-          member: { ...member, cell: member.cell.update(result.value) },
-        });
       } else write(ref, member, result.value);
     }
     return undefined;
@@ -433,8 +434,7 @@ function proposal<W extends symbol>(
         new Receiving<W, Id, T, U>(instance, description.id),
         captured(description),
         options,
-        undefined,
-        combine as Combine<unknown, string>,
+        { combine: combine as Combine<unknown, string> },
       );
     },
     transfer<U extends string>(
@@ -562,8 +562,10 @@ function proposal<W extends symbol>(
       fields(change.request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
-    const refusedBatch = distribute();
-    if (refusedBatch) return refusedBatch;
+    if (!change.step) {
+      const refusedBatch = distribute();
+      if (refusedBatch) return refusedBatch;
+    }
     // Private solver history can change without changing any reading.
     const values = new Set<Admission>();
     for (const [ref, member] of changes) {
