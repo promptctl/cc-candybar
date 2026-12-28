@@ -1,0 +1,99 @@
+import type { Operation, Relationship, Subject } from "./description.js";
+
+// [LAW:one-way-deps] Only a provider with reference data has to define
+// how to retain an independent value.
+type Scalar = number | string | boolean | bigint | symbol | null | undefined;
+type Capture<T> = [T] extends [Scalar]
+  ? { capture?: Operation<T, T> }
+  : { capture: Operation<T, T> };
+
+export type Description<Id extends symbol, T> = Subject<Id, { initial: T }> &
+  Readonly<Capture<T>>;
+
+declare const scope: unique symbol;
+declare const reading: unique symbol;
+declare const writable: unique symbol;
+declare const pending: unique symbol;
+
+// [LAW:types-are-the-program] A name can be installed twice. Object identity
+// names one admission. A reader can use just part of the admitted value.
+export class Admission<
+  W extends symbol = symbol,
+  Id extends symbol = symbol,
+  T = unknown,
+> {
+  declare readonly [scope]: W;
+  declare readonly [reading]: T;
+  constructor(
+    private readonly world: symbol,
+    readonly id: Id,
+  ) {}
+
+  static rejection(target: Admission, instance: symbol) {
+    return {
+      accepted: false,
+      target,
+      requirement: "live subject",
+      cause: target.world === instance ? "retired reference" : "foreign world",
+    } as const;
+  }
+}
+
+// [LAW:types-are-the-program] Widening a writable reference would admit
+// a string into a numeric cell. Connections expose only the reading.
+export class Reference<
+  W extends symbol,
+  Id extends symbol,
+  T,
+> extends Admission<W, Id, T> {
+  declare readonly [writable]: Operation<T, T>;
+}
+
+// [LAW:parse-dont-validate] Only a successful edit translates local names
+// into live references. A local name contains no provisional admission.
+export class Local<R extends Admission = Admission> {
+  declare readonly [pending]: R;
+  constructor(readonly id: R["id"]) {}
+}
+
+export type Target<W extends symbol> = Admission<W> | Local<Admission<W>>;
+export type Resolved<T> = T extends Local<infer R> ? R : T;
+export type Bindings<Roles> = {
+  readonly [K in keyof Roles]: Resolved<Roles[K]>;
+};
+type Reading<T> =
+  Resolved<T> extends Admission<symbol, symbol, infer V> ? V : never;
+
+export type Connection<
+  Id extends symbol,
+  Roles extends Record<string, Target<symbol>>,
+> = Relationship<Id, Roles> & {
+  readonly requirements: NoInfer<{
+    readonly [K in keyof Roles]: {
+      readonly accepts: Operation<Reading<Roles[K]>, boolean>;
+      readonly claim?: true;
+    };
+  }>;
+};
+
+export interface Provider {
+  readonly name: string;
+  prepare(retain: (release: () => void) => void): void | string;
+}
+
+export interface Uses {
+  readonly providers?: readonly Provider[];
+  readonly capacity?: 1;
+}
+
+export interface Rejection {
+  readonly accepted: false;
+  readonly target: Target<symbol> | "world";
+  readonly requirement: string;
+  readonly cause: string;
+  readonly conflicts?: readonly [Target<symbol>, Target<symbol>];
+}
+
+export type Outcome<T> =
+  | { readonly accepted: true; readonly result: T; readonly revision: number }
+  | Rejection;

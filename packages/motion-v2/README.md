@@ -314,3 +314,36 @@ if (world.set(original, 6).accepted) throw Error("retired");
 const current = world.read(next.result);
 if (!current.accepted || current.result !== 4) throw Error("replacement");
 ```
+
+## Edit a connected group
+
+A draft gives each new subject a local name. Return the names you want to
+keep. Success resolves them to live references at the same revision. A
+relationship requires each endpoint to remain usable across later edits.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const lab = Symbol("lab"), body = Symbol("body"), joint = Symbol("joint");
+const world = createWorld(lab);
+const anchor = { accepts: (height: number) => height >= 0 };
+const group = world.edit(draft => {
+  const left = draft.install({ id: body, initial: 2 });
+  const right = draft.install({ id: body, initial: 6 });
+  const spring = draft.connect({
+    id: joint,
+    endpoints: { left, right },
+    requirements: { left: anchor, right: anchor },
+  });
+  return { left, spring };
+});
+if (!group.accepted) throw Error(group.cause);
+const { left, spring } = group.result;
+if (world.withdraw(left).accepted) throw Error("dangling spring");
+const removed = world.edit(draft => {
+  draft.withdraw(left);
+  draft.withdraw(spring);
+  return {};
+});
+if (!removed.accepted || world.size !== 1) throw Error("scoped withdrawal");
+```
