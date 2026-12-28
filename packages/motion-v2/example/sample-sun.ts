@@ -79,7 +79,7 @@ function packed(size: number) {
       "packed storage cost",
     );
   }
-  function retired(which: Flake) {
+  function unavailable(which: Flake) {
     try {
       flakes.read(which);
     } catch (error) {
@@ -88,6 +88,24 @@ function packed(size: number) {
     }
     throw new Error("retired selection reached live storage");
   }
+
+  // Two populations can occupy the same row number. Neither shares an identity.
+  const peer = population(1);
+  const neighbor = select(peer.append([9, 1, 1, -1]));
+  unavailable(neighbor);
+  const incident = illuminate(
+    peer.surface.read(neighbor),
+    {
+      sample: ({ x }, tick) => ({ unit: "W/m²", value: x + tick.value }),
+    },
+    u,
+  );
+  peer.dispose();
+  check(
+    incident.intensity.value === 12 && incident.at.x === 9,
+    "substituted beam or host",
+  );
+  cost(0, 0, 0);
 
   const held = sample(flakes.read(b), t, 3, -1, 0.5, 599_584_916);
   cost(1, 0, 0);
@@ -100,7 +118,7 @@ function packed(size: number) {
   batch.retire(a);
   cost(1, 32, 0);
   const c = select(batch.append([8, 1, 3, -1]));
-  retired(a);
+  unavailable(a);
   sample(flakes.read(b), t, 3, -1, 0.5, 599_584_916);
   sample(flakes.read(c), t, 8, 1, 3, 1_199_169_832);
   batch.update(b, [5, -1, 0.5, 1]);
@@ -113,8 +131,8 @@ function packed(size: number) {
 
   cost(1, 0, 0);
   batch.dispose();
-  retired(b);
-  retired(c);
+  unavailable(b);
+  unavailable(c);
   check(
     squaredDistance(saved.read(a)) === 100 &&
       squaredDistance(saved.read(b)) === 10,

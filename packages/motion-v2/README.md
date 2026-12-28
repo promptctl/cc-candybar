@@ -857,6 +857,12 @@ zero. If a numeric estimate falls just short, the request moves up to the
 next representable delay. The host still supplies actual elapsed time at
 wake. Querying the clock schedules nothing. See `example/deadline.ts`.
 
+## Sample a surface without a world
+
+In `example/sample-sun.ts` the same beam samples a suspended plate face and a selected flake at ticks 1, 3 and 1. A second beam and a point-only reader use the same surfaces. The attributes in `example/solar-surfaces.ts` own the conversion from packed geometry to world metres and projected square metres. A selection follows its flake when the last row moves into a vacated slot. A captured population remains readable after disposal.
+
+At 32 and 64 rows, each selected sample visits one row and copies no packed storage. Moving one row copies 32 bytes. Capturing all rows copies 1,024 and 2,048 bytes respectively into one new buffer. These counts cover Float64 data buffers and exclude identity tables, views and ordinary JavaScript objects. Sampling invokes no solver or scheduler.
+
 ## Continue in a fresh world
 
 In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
