@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1df10132e146f01728e0497cb6f84be8cd3652d4",
-      "timestamp": "2026-12-28T03:46:13.556Z",
+      "sha": "9e0a44bafbcd19a0501aca28ccc44232fb475d43",
+      "timestamp": "2026-12-28T03:54:44.507Z",
       "commits": [
         {
-          "sha": "1df10132e146f01728e0497cb6f84be8cd3652d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:43:55-07:00",
-          "message": "feat(motion): type CandyMotion subjects, mechanical loads and geometry selections (#1325)\n\nDescribe typed subjects, supported relationships, applied loads and geometry properties before world admission. Verify the independent package and compile-time controls for candybar-motion-foundation-lejn.8ge."
+          "sha": "9e0a44bafbcd19a0501aca28ccc44232fb475d43",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T03:51:45Z",
+          "message": "chore(release): set `package.json` to 1.356.0\n\n## [1.356.0](https://github.com/promptctl/cc-candybar/compare/v1.355.0...v1.356.0) (2026-12-28)\n\n### Features\n\n* **motion:** type CandyMotion subjects, mechanical loads and geometry selections ([#1325](https://github.com/promptctl/cc-candybar/issues/1325)) ([1df1013](https://github.com/promptctl/cc-candybar/commit/1df10132e146f01728e0497cb6f84be8cd3652d4))\n"
         }
       ]
     },
