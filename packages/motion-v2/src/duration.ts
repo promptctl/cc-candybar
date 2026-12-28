@@ -25,13 +25,45 @@ export function scaled(elapsed: Duration, rate: Duration): Duration {
     places: elapsed.places + rate.places,
   };
 }
+function aligned(...values: Duration[]) {
+  const places = Math.max(...values.map((v) => v.places));
+  return {
+    places,
+    units: (v: Duration) => v.units * 10n ** BigInt(places - v.places),
+  };
+}
+
+export function delay(
+  steps: number,
+  step: Duration,
+  part: Duration,
+  rate: Duration,
+) {
+  const { units } = aligned(step, part, rate);
+  const remaining = BigInt(steps) * units(step) - units(part);
+  const speed = units(rate);
+  // Divide in decimal before converting the final host estimate. The
+  // scaled numerator and denominator can independently exceed Number.
+  const places = Math.max(
+    0,
+    String(speed).length - String(remaining).length + 18,
+  );
+  const value = Number(
+    milliseconds({
+      units: (remaining * 10n ** BigInt(places)) / speed,
+      places,
+    }),
+  );
+  if (!Number.isFinite(value) || value === 0)
+    throw RangeError("unrepresentable host delay");
+  return value;
+}
 export function accumulate(
   previous: Duration,
   elapsed: Duration,
   step: Duration,
 ) {
-  const places = Math.max(previous.places, elapsed.places, step.places);
-  const units = (v: Duration) => v.units * 10n ** BigInt(places - v.places);
+  const { places, units } = aligned(previous, elapsed, step);
   const total = units(previous) + units(elapsed),
     interval = units(step);
   return {

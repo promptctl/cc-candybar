@@ -1,5 +1,11 @@
 import type { Quantity, Tick } from "./description.js";
-import { accumulate, duration, milliseconds, scaled } from "./duration.js";
+import {
+  accumulate,
+  duration,
+  milliseconds,
+  scaled,
+  delay,
+} from "./duration.js";
 import type { Outcome } from "./outcome.js";
 
 export type Elapsed = Quantity<"host ms">;
@@ -82,6 +88,19 @@ export function clock(step: Step, run: Run) {
       return rate;
     },
     elapse,
+    delayUntil(deadline: Tick): Elapsed | undefined {
+      const due = deadline.value;
+      if (!Number.isSafeInteger(due) || due < 0)
+        throw RangeError("expected an exact tick");
+      if (paused) return undefined;
+      return {
+        unit: "host ms",
+        value:
+          owed || due <= at
+            ? 0
+            : delay(due - at, interval, part, duration(rate)),
+      };
+    },
     get backlog() {
       return owed;
     },
