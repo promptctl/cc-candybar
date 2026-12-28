@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b5ca2f218885b791fc09c020fc89aae5c9d206a3",
+      "timestamp": "2026-12-28T07:11:09.396Z",
+      "commits": [
+        {
+          "sha": "b5ca2f218885b791fc09c020fc89aae5c9d206a3",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T07:07:33Z",
+          "message": "chore(release): set `package.json` to 1.364.0\n\n## [1.364.0](https://github.com/promptctl/cc-candybar/compare/v1.363.0...v1.364.0) (2026-12-28)\n\n### Features\n\n* **motion:** advance stateful and coupled participants once per interval ([#1334](https://github.com/promptctl/cc-candybar/issues/1334)) ([093ffa2](https://github.com/promptctl/cc-candybar/commit/093ffa27fe407e59aa714561177642e066c81902))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1335",
       "ref": "refs/pull/1335/merge",
       "sha": "d8e835040959f90986a602b363e7940916ab4b9e",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T00:04:42-07:00",
           "message": "feat(motion): account for transfers, external changes and integrated exchanges\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "093ffa27fe407e59aa714561177642e066c81902",
-      "timestamp": "2026-12-28T07:03:08.210Z",
-      "commits": [
-        {
-          "sha": "093ffa27fe407e59aa714561177642e066c81902",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:00:29-07:00",
-          "message": "feat(motion): advance stateful and coupled participants once per interval (#1334)\n\n* feat(motion): stage a participant’s state and coupled results together\n\n* refactor(motion): keep private history with its rule and bind all output alternatives\n\n* refactor(motion): invalidate readers from accepted public value changes\n\n* fix(motion): check input alternatives and preserve failures at provider boundaries\n\n* fix(motion): preserve valid tuple and dictionary input alternatives"
         }
       ]
     },
