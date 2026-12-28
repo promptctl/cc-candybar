@@ -80,7 +80,7 @@ function open<W extends symbol>(
   }
   let revision = 0;
   const replies = responses<W>(
-    (action) => change<undefined>(action, action),
+    (controller, action) => change<undefined>(controller, action),
     () => revision,
   );
   let stopped: "disposed" | Fault | undefined;
@@ -333,6 +333,13 @@ function open<W extends symbol>(
       record: (facts: Evidence, interval: Interval, revision: number) => void;
     },
   ): Outcome<undefined> {
+    if (replies.active)
+      return {
+        accepted: false,
+        cause: "responses in progress",
+        target: calculate,
+        revision,
+      };
     if (calculating)
       return {
         accepted: false,

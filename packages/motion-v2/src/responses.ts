@@ -24,7 +24,7 @@ export interface Control<W extends symbol, Stamp extends object> {
 }
 
 interface Cause {
-  readonly controller: symbol;
+  readonly controller: object;
   readonly progress: Scalar;
   readonly prior: Cause | undefined;
 }
@@ -65,7 +65,7 @@ function deliver<W extends symbol, R>(
 // Only an initial sample or a changed selection can request a response.
 // Each delivery finishes before any of its requests is applied.
 export function responses<W extends symbol>(
-  submit: (action: Action<W>) => Outcome<undefined>,
+  submit: (controller: object, action: Action<W>) => Outcome<undefined>,
   revision: () => number,
 ) {
   let prior: Cause | undefined;
@@ -79,13 +79,13 @@ export function responses<W extends symbol>(
         for (const { action, receipt, cause } of batch) {
           prior = cause;
           try {
-            receipt.outcome = submit(action);
+            receipt.outcome = submit(cause.controller, action);
           } catch (error) {
             receipt.outcome = {
               accepted: false,
               cause: "provider refused",
               error,
-              target: action,
+              target: cause.controller,
               revision: revision(),
             };
           }
@@ -103,7 +103,7 @@ export function responses<W extends symbol>(
       measure: (...values: T) => R,
       notify: (sample: Sample<R> & Stamp, respond: Respond<W, R>) => void,
     ) {
-      const controller = Symbol();
+      const controller = Object.freeze({});
       const subscription = watch(inputs, measure, (sample) => {
         let cycle: Outcome<undefined> | undefined;
         deliver<W, R>(
@@ -120,7 +120,7 @@ export function responses<W extends symbol>(
                 cycle = {
                   accepted: false,
                   cause: "repeated response",
-                  target: notify,
+                  target: controller,
                   revision: sample.revision,
                 };
                 return { outcome: cycle };
@@ -135,5 +135,11 @@ export function responses<W extends symbol>(
       return subscription;
     };
   }
-  return { drain, control };
+  return {
+    drain,
+    control,
+    get active() {
+      return prior !== undefined;
+    },
+  };
 }

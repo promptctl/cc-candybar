@@ -4,6 +4,7 @@ export type Busy =
   | "calculation in progress"
   | "checking requirements"
   | "delivering observations"
+  | "responses in progress"
   | "publication in progress"
   | "provider read in progress";
 
