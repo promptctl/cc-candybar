@@ -1,7 +1,14 @@
 import { whole } from "./output.js";
+import type { Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
 import type { Receiver, Step } from "./description.js";
-import type { Local, Reading, Lifetime, Receiving } from "./access.js";
+import type {
+  Local,
+  Reading,
+  Lifetime,
+  Receiving,
+  Location,
+} from "./access.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 import { recoverable } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
@@ -189,18 +196,13 @@ function observe(
   return frame(moving, still);
 }
 
-export function boxes<W extends symbol>(
-  draft: Pick<TimedEdit<W>, "admit" | "receive">,
-  rapier: Native,
-  scene: Scene,
-): readonly [
-  Local<Reading<W, Frame> & Lifetime<W>>,
-  Local<Receiving<W, Strike>>,
-] {
-  let engine: ReturnType<typeof acquire>;
-  let proposed: ReturnType<typeof observe> | undefined;
-  const state = draft.admit<Frame>(() => {
-    engine = acquire(rapier, scene);
+// Only installed state belongs to the live participant. Keep the assembly
+// inputs (including the author's scene and the draft) out of its scope.
+function participant() {
+  let engine: Engine;
+  let proposed: Engine["current"] | undefined;
+  function install(value: Engine): Location<Frame> {
+    engine = value;
     return {
       read: () => engine.current.value,
       prepare(next) {
@@ -219,33 +221,48 @@ export function boxes<W extends symbol>(
         engine.simulation.retire();
       },
     };
-  });
+  }
   const receiver: Receiver<Strike, readonly Push[]> = {
     validateSubmission(kick) {
       command(engine, kick);
     },
     receive: (batch) => batch.map((kick) => command(engine, kick)),
   };
-  const owner = draft.receive([whole(state, Object.is)], receiver, {
-    initial: 0,
-    supports(step) {
-      return seconds(step) > 0;
-    },
-    evolve(prior, pushes = [], interval) {
-      const world = engine.simulation.step(
-        prior,
-        seconds(interval.step),
-        pushes,
-      );
-      proposed = observe(engine, world, pushes);
-      return {
-        next: prior + 1,
-        output: [proposed.value] as const,
-        needs: proposed.moving.size
-          ? [{ kind: "advance" as const, cause: "motion" }]
-          : [],
-      };
-    },
-  });
-  return [state, owner] as const;
+  const rule: Evolution<number, readonly Push[] | undefined, readonly [Frame]> =
+    {
+      initial: 0,
+      supports(step) {
+        return seconds(step) > 0;
+      },
+      evolve(prior, pushes = [], interval) {
+        const world = engine.simulation.step(
+          prior,
+          seconds(interval.step),
+          pushes,
+        );
+        proposed = observe(engine, world, pushes);
+        return {
+          next: prior + 1,
+          output: [proposed.value] as const,
+          needs: proposed.moving.size
+            ? [{ kind: "advance" as const, cause: "motion" }]
+            : [],
+        };
+      },
+    };
+  return { install, receiver, rule };
+}
+
+export function boxes<W extends symbol>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Native,
+  scene: Scene,
+): readonly [
+  Local<Reading<W, Frame> & Lifetime<W>>,
+  Local<Receiving<W, Strike>>,
+] {
+  const { install, receiver, rule } = participant();
+  const state = draft.admit(() => install(acquire(rapier, scene)));
+  const owner = draft.receive([whole(state, Object.is)], receiver, rule);
+  return [state, owner];
 }

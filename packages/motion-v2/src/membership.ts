@@ -257,6 +257,16 @@ function open<W extends symbol, Timed extends boolean = false>(
     });
   }
 
+  function provisioning() {
+    return provision(
+      () => {
+        if (stopped) throw interrupted;
+      },
+      (action) => exclusive("publication in progress", action),
+      (action) => exclusive("provider read in progress", action),
+    );
+  }
+
   function change<const R extends Selection<W>>(
     target: object,
     request:
@@ -277,13 +287,7 @@ function open<W extends symbol, Timed extends boolean = false>(
     seed?: Seed<W>,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
-      const resources = provision(
-        () => {
-          if (stopped) throw interrupted;
-        },
-        (action) => exclusive("publication in progress", action),
-        (action) => exclusive("provider read in progress", action),
-      );
+      const resources = provisioning();
       const round = typeof request !== "function" && "advance" in request;
       edits++;
       try {

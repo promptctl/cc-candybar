@@ -140,7 +140,7 @@ verifyVisits(motion, pressure, mechanics, sunlight);
     ],
   );
   // The fork coalesces instantiation itself but decodes bytes on every init.
-  execFileSync(process.execPath, ["--input-type=module"], {
+  execFileSync(process.execPath, ["--expose-gc", "--input-type=module"], {
     cwd,
     stdio: ["pipe", "inherit", "inherit"],
     input: `
@@ -159,7 +159,7 @@ WebAssembly.instantiate = (...args) => {
   return attempts.length === 1 ? Promise.reject(fail) : instantiate(...args);
 };
 const count = () => [attempts.length, allocations.filter(n => n === attempts[0]).length];
-const {loadRapier: ready} = await import("@promptctl/candymotion/rapier");
+const {loadRapier: ready,boxes} = await import("@promptctl/candymotion/rapier");
 assert.deepEqual(count(), [0, 0]);
 const pair = () => [ready(), ready()];
 const rejected = await Promise.allSettled(pair());
@@ -172,6 +172,26 @@ const a = new first.World({x:0, y:0}), b = new second.World({x:0, y:0});
 a.free();
 try { b.step(); } finally { b.free(); }
 assert.deepEqual(count(), [2, 2]);
+
+// Neither live allocation should retain the draft or its source descriptions.
+const {createTimedWorld}=await import("@promptctl/candymotion");
+const world=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+function location(n) {return {read:()=>n, retire(){}, prepare(){throw Error()}}}
+function assemble(){
+  const raw={x:3};
+  const scene={gravity:{x:0,y:0},bodies:[{id:Symbol(),x:0,y:0,
+    halfWidth:1,halfHeight:1,motion:{kind:"dynamic",density:1}}]};
+  const a=world.admit(()=>location(raw.x));
+  const b=world.edit(d=>boxes(d,first,scene));
+  assert.ok(a.accepted && b.accepted);
+  return [new WeakRef(raw),new WeakRef(scene)];
+}
+const inputs=assemble();
+await new Promise(setImmediate);
+global.gc();
+assert.deepEqual(inputs.map(ref=>ref.deref()), [undefined,undefined]);
+assert.ok(world.time.advance(1).accepted);
+assert.ok(world.dispose().accepted);
 `,
   });
   run(cwd, solvers, "ES2022,ESNext.Disposable,WebWorker");
