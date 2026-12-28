@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d",
-      "timestamp": "2026-12-28T05:12:24.254Z",
+      "sha": "84b22ac698435b392315d1ccf17d5133594a670e",
+      "timestamp": "2026-12-28T05:20:10.991Z",
       "commits": [
         {
-          "sha": "eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:10:11-07:00",
-          "message": "feat(motion): preserve world identity through edits and replacement (#1328)\n\n* feat(motion): address live subjects by world and admission lifetime\n\n* refactor(motion): resolve lifetime before exposing a member to an operation\n\n* refactor(motion): require capture only for values with reference data\n\n* fix(motion): preserve the value provider when capturing world data"
+          "sha": "84b22ac698435b392315d1ccf17d5133594a670e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T05:16:49Z",
+          "message": "chore(release): set `package.json` to 1.358.0\n\n## [1.358.0](https://github.com/promptctl/cc-candybar/compare/v1.357.0...v1.358.0) (2026-12-28)\n\n### Features\n\n* **motion:** preserve world identity through edits and replacement ([#1328](https://github.com/promptctl/cc-candybar/issues/1328)) ([eb58dc2](https://github.com/promptctl/cc-candybar/commit/eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d))\n"
         }
       ]
     },
