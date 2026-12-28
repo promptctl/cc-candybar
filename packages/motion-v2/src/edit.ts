@@ -173,7 +173,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       retiring,
       added?.incoming,
     );
-    if (proposed && "cause" in proposed) return proposed;
+    if (proposed?.cause) return proposed;
     topology = proposed;
     return undefined;
   }
