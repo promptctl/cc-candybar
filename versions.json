@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
-      "timestamp": "2026-12-28T05:52:09.102Z",
-      "commits": [
-        {
-          "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:48:54-07:00",
-          "message": "feat(motion): evaluate stateless operations on direct and live inputs (#1331)\n\n* feat(motion): evaluate stateless operations on live inputs or plain values\n\n* refactor(motion): resolve stateless inputs through accepted readings\n\n* refactor(motion): preserve tuple and record inputs through the same binding\n\n* fix(motion): retain named tuple inputs and reject empty callable bindings"
-        }
-      ]
-    },
-    {
       "version": "pr-1330",
       "ref": "refs/pull/1330/merge",
-      "sha": "da9f87c4bbe0f91e01bdd2928d574793b87cca1a",
-      "timestamp": "2026-12-28T05:48:09.885Z",
+      "sha": "84be79f00a47729b918c2a128c78782601f22d92",
+      "timestamp": "2026-12-28T05:52:51.207Z",
       "commits": [
         {
-          "sha": "da9f87c4bbe0f91e01bdd2928d574793b87cca1a",
+          "sha": "84be79f00a47729b918c2a128c78782601f22d92",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:43:25-07:00",
-          "message": "Merge 2e242efbe35be65ff1653ca6938de2bb79b6b213 into b6fa08304fd64495dfc0b17f6923b38e24b4f106\n"
+          "timestamp": "2026-12-28T05:50:10Z",
+          "message": "Merge a30109d597d1a3ee6f49e4df74e7b2964d0052a8 into 69dab2ab2309e41ee1b7d1d7060118e96972d4a4\n"
+        },
+        {
+          "sha": "a30109d597d1a3ee6f49e4df74e7b2964d0052a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:50:07-07:00",
+          "message": "Merge branch 'main' into codex/shatter-controls"
         },
         {
           "sha": "2e242efbe35be65ff1653ca6938de2bb79b6b213",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T22:32:39-07:00",
           "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
+      "timestamp": "2026-12-28T05:52:09.102Z",
+      "commits": [
+        {
+          "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:48:54-07:00",
+          "message": "feat(motion): evaluate stateless operations on direct and live inputs (#1331)\n\n* feat(motion): evaluate stateless operations on live inputs or plain values\n\n* refactor(motion): resolve stateless inputs through accepted readings\n\n* refactor(motion): preserve tuple and record inputs through the same binding\n\n* fix(motion): retain named tuple inputs and reject empty callable bindings"
         }
       ]
     },
