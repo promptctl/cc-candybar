@@ -44,6 +44,8 @@ export type Outcome<T> =
       readonly target: object;
       readonly role: PropertyKey;
       readonly cause:
+        | "slot occupied"
+        | "not a slot"
         | "missing role"
         | "missing endpoint"
         | "inactive endpoint"
@@ -161,6 +163,10 @@ export function createWorld<W extends symbol>(_scope: W) {
   return {
     get revision() {
       return revision;
+    },
+
+    slot<T>(description: Description<T>, ...policy: Capture<T>) {
+      return one(description, (draft) => draft.slot(description, ...policy));
     },
 
     install<T>(description: Description<T>, ...policy: Capture<T>) {

@@ -30,6 +30,14 @@ export type Reading<W extends symbol, T> = Access<W, Read<T>>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
+declare const capacity: unique symbol;
+export type Claimable<W extends symbol> = Reading<W, unknown> & {
+  readonly [capacity]: 1;
+};
+export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
+  declare readonly [capacity]: 1;
+}
+
 // A local name cannot designate a live member, even after acceptance.
 declare const binding: unique symbol;
 export class Local<Ref> {
@@ -55,8 +63,7 @@ export function registry<W extends symbol>() {
     return entry?.kind === "value" ? entry.storage : undefined;
   }
 
-  function reserve<T>() {
-    const ref: Reference<W, T> = new Access<W, Location<T>>();
+  function reserve<T, R extends Reference<W, T> = Reference<W, T>>(ref: R) {
     Object.freeze(ref);
     return {
       ref,
@@ -71,7 +78,8 @@ export function registry<W extends symbol>() {
   }
 
   return {
-    reserve,
+    reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
+    slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
     publishInto(destination: { add(ref: object, member: Member): void }) {
       for (const [ref, member] of members) destination.add(ref, member);

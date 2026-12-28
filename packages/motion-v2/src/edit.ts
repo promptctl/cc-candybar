@@ -66,6 +66,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     admit(allocate) {
       return adding().admit(allocate);
     },
+    slot(description, ...policy) {
+      return adding().slot(description, ...policy);
+    },
     install(description, ...policy) {
       return adding().install(description, ...policy);
     },
@@ -103,6 +106,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       changes.check(retiring) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(
+        required,
+        retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
       )
     );

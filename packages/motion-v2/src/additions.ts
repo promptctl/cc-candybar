@@ -6,6 +6,8 @@ import {
   type Read,
   type Lifetime,
   type Location,
+  type Slot,
+  type Stored,
   type Reference,
 } from "./access.js";
 import {
@@ -19,6 +21,10 @@ import { hold, type Description, type Capture } from "./values.js";
 
 export interface Additions<W extends symbol> {
   admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
+  slot<T>(
+    description: Description<T>,
+    ...policy: Capture<T>
+  ): Local<Slot<W, T>>;
   install<T>(
     description: Description<T>,
     ...policy: Capture<T>
@@ -52,6 +58,22 @@ export function additions<W extends symbol>(
       : input;
   }
 
+  function initial<T, R extends Reference<W, T>>(
+    value: { ref: R; enroll: (data: Stored<T>) => void },
+    description: Description<T>,
+    policy: Capture<T>,
+  ) {
+    const name = new Local<R>();
+    const selected = description.initial;
+    names.set(name, value.ref);
+    requests.set(value.ref, () =>
+      value.enroll(
+        resources.prepare(description, () => hold(selected, policy[0])),
+      ),
+    );
+    return name;
+  }
+
   const commands: Additions<W> = {
     admit<T>(allocate: () => Location<T>) {
       const name = new Local<Reference<W, T>>();
@@ -63,17 +85,11 @@ export function additions<W extends symbol>(
       });
       return name;
     },
+    slot<T>(description: Description<T>, ...policy: Capture<T>) {
+      return initial(pending.slot<T>(), description, policy);
+    },
     install<T>(description: Description<T>, ...policy: Capture<T>) {
-      const name = new Local<Reference<W, T>>();
-      const value = pending.reserve<T>();
-      const initial = description.initial;
-      names.set(name, value.ref);
-      requests.set(value.ref, () =>
-        value.enroll(
-          resources.prepare(description, () => hold(initial, policy[0])),
-        ),
-      );
-      return name;
+      return initial(pending.reserve<T>(), description, policy);
     },
     connect(roles, provider) {
       const name = new Local<Lifetime<W>>();
@@ -91,7 +107,11 @@ export function additions<W extends symbol>(
     commands,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
     value: pending.value,
-    checkMembership(survives: (reading: Reading<W, unknown>) => boolean) {
+    checkMembership(
+      required: ReturnType<typeof requirements<W>>,
+      retiring: ReadonlySet<Lifetime<W>>,
+      survives: (reading: Reading<W, unknown>) => boolean,
+    ) {
       if (failure) return failure;
       for (const { uses } of links)
         for (const { reading, role } of uses)
@@ -101,7 +121,7 @@ export function additions<W extends symbol>(
               target: reading,
               role,
             } as const;
-      return undefined;
+      return required.capacityConflict(links, retiring);
     },
     prepare() {
       for (const create of requests.values()) create();

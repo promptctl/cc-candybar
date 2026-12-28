@@ -436,3 +436,11 @@ A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.
 Acceptance calls `publish()` once. Both operations must complete without
 failure.
+
+## Reserve a destination
+
+`world.slot(description)` installs a location with capacity for one claim.
+Use `world.connect(["piece", claim("target")], { piece, target })` to reserve
+it. A plain role reads a target without reserving it. The application supplies
+the matches. `example/claims.ts` swaps two pairs atomically, moves a target
+without moving its piece and removes a target while keeping the piece.
