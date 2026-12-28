@@ -4,22 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "2a1402895f33cc471673c9a6108a2d2206655b9b",
-      "timestamp": "2026-12-28T09:52:17.188Z",
+      "sha": "24fab186309804455e6af9a3b1ad15c58a77d6e4",
+      "timestamp": "2026-12-28T09:56:19.952Z",
       "commits": [
         {
-          "sha": "2a1402895f33cc471673c9a6108a2d2206655b9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:44:00-07:00",
-          "message": "fix(motion): restore the independent CandyMotion package and remove the discarded runtime (#1340)\n\n* revert(motion): retain the first three v2 foundation tickets\n\nKeep the independent package, typed descriptions and single-purpose operations through #1326. Remove the subsequent v2 implementation from #1327–1329 and #1331–1339 without disturbing Shatter, the approved contracts or published release history.\n\n* fix(motion): require independent approval of each plan and candidate\n\n* test(candymotion): run the packed consumer alone and with our Rapier fork\n\n* fix(motion): use one record of review decisions through delivery\n\n* fix(candymotion): check compiler and runtime dependencies in their importing context\n\n* refactor(candymotion): type-check the solver application apart from its reusable reading\n\n* refactor(candymotion): run the examples consumers receive in the archive\n\n* fix(candymotion): preserve endpoint, local frame and selection identity across alternatives\n\n* fix(candymotion): exclude retired output and follow the remaining loader and type references"
-        },
-        {
-          "sha": "c7f31edae74946e33c26eda43f7a8447b97428db",
+          "sha": "24fab186309804455e6af9a3b1ad15c58a77d6e4",
           "author_name": "semantic-release-bot",
           "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T08:52:48Z",
-          "message": "chore(release): set `package.json` to 1.369.0\n\n## [1.369.0](https://github.com/promptctl/cc-candybar/compare/v1.368.0...v1.369.0) (2026-12-28)\n\n### Features\n\n* **motion:** resume a saved world with fresh bindings ([#1339](https://github.com/promptctl/cc-candybar/issues/1339)) ([f3b9953](https://github.com/promptctl/cc-candybar/commit/f3b99533fd2815e4fe87cbe0a8ab089b9815f778))\n"
+          "timestamp": "2026-12-28T09:53:12Z",
+          "message": "chore(release): set `package.json` to 1.369.1\n\n## [1.369.1](https://github.com/promptctl/cc-candybar/compare/v1.369.0...v1.369.1) (2026-12-28)\n\n### Bug Fixes\n\n* **motion:** restore the independent CandyMotion package and remove the discarded runtime ([#1340](https://github.com/promptctl/cc-candybar/issues/1340)) ([2a14028](https://github.com/promptctl/cc-candybar/commit/2a1402895f33cc471673c9a6108a2d2206655b9b))\n"
         }
       ]
     },
