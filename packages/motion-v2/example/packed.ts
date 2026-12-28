@@ -135,7 +135,7 @@ const sparse = world.borrow(
       reads.push(77);
       return 11;
     },
-    get 78() {
+    get 78(): never {
       throw Error("read unrelated row");
     },
   }),
