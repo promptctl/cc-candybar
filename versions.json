@@ -2,6 +2,112 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1343",
+      "ref": "refs/pull/1343/merge",
+      "sha": "406b20e8a36f9b3e6f1708e7fb718f29cbee2a6d",
+      "timestamp": "2026-12-28T10:29:23.477Z",
+      "commits": [
+        {
+          "sha": "406b20e8a36f9b3e6f1708e7fb718f29cbee2a6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:26:52-07:00",
+          "message": "Merge d346b827f082ad41b2b4877427e8812a6638b493 into 16d610611447359fbeb8de8d3f5ade5360976688\n"
+        },
+        {
+          "sha": "d346b827f082ad41b2b4877427e8812a6638b493",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:26:10-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/material-correspondence\n"
+        },
+        {
+          "sha": "a3d22ae7dbb82e937ca0bf5d4d7b826fd4f902bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:26:10-07:00",
+          "message": "fix(motion): retain the material location and preferred face before remapping\n"
+        },
+        {
+          "sha": "d6ab0e332ed4671602d380130a407201af842615",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:24:03-07:00",
+          "message": "fix(motion): keep a material sample stable across borrowed face traversal\n"
+        },
+        {
+          "sha": "fb1d9261f662b106300f691846281653cb49926b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:20:36-07:00",
+          "message": "style(motion): use the repository tuple rest type syntax\n"
+        },
+        {
+          "sha": "ee124b4bb5f87ada0dfffcd89eee91f887e7120a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:19:26-07:00",
+          "message": "refactor(motion): translate the face and point checked at each read\n"
+        },
+        {
+          "sha": "c428d95ddd447fb257ddd9559b04f430903549db",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:18:22-07:00",
+          "message": "refactor(motion): query the active face data without a second map\n"
+        },
+        {
+          "sha": "cf22bd475a79dcff82c7f1cecdfd41d262adfad5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:16:19-07:00",
+          "message": "feat(motion): trace material through a supplied split for lettering and supports\n"
+        },
+        {
+          "sha": "44ccc61546f86b8f1824263e068265d13291b0be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:16:08-07:00",
+          "message": "fix(motion): keep each shipped consumer covered by its own check\n"
+        },
+        {
+          "sha": "c0602a2d21dee31210c5ba527d09d8a07ba0172a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:12:24-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/material-correspondence\n"
+        },
+        {
+          "sha": "2e4b686fc27096c703222a2745b4b9b56afdf103",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:10:56-07:00",
+          "message": "test(motion): exercise each packed example in its consumer environment\n"
+        },
+        {
+          "sha": "337723f340970f3d5ce015b0dc72554b44c775a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:09:18-07:00",
+          "message": "refactor(motion): let solver and standalone callers import the reading alone\n"
+        },
+        {
+          "sha": "e1e31b4872ecf9767b6ab5252ef2fd305004d599",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:08:06-07:00",
+          "message": "refactor(motion): select the reading once for each use of the scalar operation\n"
+        },
+        {
+          "sha": "10ab189973c950598c31eec97638b51a8a8cdff8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:07:17-07:00",
+          "message": "test(motion): measure paired sheets from an independent width reading\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "16d610611447359fbeb8de8d3f5ade5360976688",
