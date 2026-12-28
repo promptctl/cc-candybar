@@ -3,6 +3,7 @@ import {
   type Attribute,
   type Location,
   type Outcome,
+  type Reading,
   type Selection,
 } from "@promptctl/candymotion";
 
@@ -91,12 +92,11 @@ const values: Attribute<Window, Float64Array> = {
 };
 const description = { id: points, initial: domain };
 const layout = result(world.install(description, (value) => ({ ...value })));
-const read = (start: number, end: number) =>
-  values.read({
-    ...result(world.read(layout)),
-    start,
-    end,
-  });
+function windows(target: Reading<typeof stage, typeof domain>) {
+  return (start: number, end: number) =>
+    values.read({ ...result(world.read(target)), start, end });
+}
+const read = windows(layout);
 const buffer = read(0, 3);
 if (buffer[0] !== 11 || buffer[1] !== 70 || buffer[2] !== 3)
   throw Error("initial slots");
@@ -154,6 +154,18 @@ if (
   result(world.read(b)) !== 5
 )
   throw Error("representation lifetime");
+const restored = windows(current);
+const selected = restored(1, 3);
+if (
+  selected[0] !== 5 ||
+  selected[1] !== 70 ||
+  restored(0, 1)[0] !== 19 ||
+  selected.buffer !== buffer.buffer
+)
+  throw Error("replacement selection");
+const previous = world.read(layout);
+if (previous.accepted || previous.target !== layout)
+  throw Error("reused representation");
 result(world.withdraw(c));
 result(world.withdraw(b));
 if (captured !== 3) throw Error("invalidated capture");
