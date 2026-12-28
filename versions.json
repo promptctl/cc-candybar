@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1337",
-      "ref": "refs/pull/1337/merge",
-      "sha": "17546345aee14de78993ea11ae95ab7de893391b",
-      "timestamp": "2026-12-28T07:48:18.371Z",
-      "commits": [
-        {
-          "sha": "17546345aee14de78993ea11ae95ab7de893391b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T07:45:00Z",
-          "message": "Merge 920c85be990ceb71f3a07897e4345b479aed89ac into f45a24901ee434112c91804ee38398952b9c51ec\n"
-        },
-        {
-          "sha": "920c85be990ceb71f3a07897e4345b479aed89ac",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:44:46-07:00",
-          "message": "fix(motion): preserve edit order through retry and retire stranded requests\n"
-        },
-        {
-          "sha": "7b00a737024a43c05046e84eff6b4167fda819c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:41:51-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-scheduling-5se\n"
-        },
-        {
-          "sha": "2e29933d3c0c212eaa2e5dda4ce471bd76b89515",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:41:38-07:00",
-          "message": "perf(motion): reuse pending deadlines through unrelated steps\n"
-        },
-        {
-          "sha": "bf36241f767020fecfb6489a03e014da922d3f45",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:40:14-07:00",
-          "message": "refactor(motion): share the next work decision across clock and host\n"
-        },
-        {
-          "sha": "88b8b1bf93f91b3efb6d09a0ca96d95bc7ca11fc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:38:39-07:00",
-          "message": "feat(motion): derive the next wake from accepted work\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f45a24901ee434112c91804ee38398952b9c51ec",
-      "timestamp": "2026-12-28T07:44:07.299Z",
+      "sha": "8cd226aaecb498cb36fd6eb236e20a6188624eb8",
+      "timestamp": "2026-12-28T07:55:23.212Z",
       "commits": [
         {
-          "sha": "f45a24901ee434112c91804ee38398952b9c51ec",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T07:41:08Z",
-          "message": "chore(release): set `package.json` to 1.366.0\n\n## [1.366.0](https://github.com/promptctl/cc-candybar/compare/v1.365.0...v1.366.0) (2026-12-28)\n\n### Features\n\n* **motion:** observe accepted values and ordered occurrences ([#1336](https://github.com/promptctl/cc-candybar/issues/1336)) ([c92e1e1](https://github.com/promptctl/cc-candybar/commit/c92e1e1514aa502bf8efcd417e06e9e090125767))\n"
+          "sha": "8cd226aaecb498cb36fd6eb236e20a6188624eb8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T00:53:07-07:00",
+          "message": "feat(motion): let installed participants rest and wake on demand (#1337)\n\n* feat(motion): derive the next wake from accepted work\n\n* refactor(motion): share the next work decision across clock and host\n\n* perf(motion): reuse pending deadlines through unrelated steps\n\n* fix(motion): preserve edit order through retry and retire stranded requests"
         }
       ]
     },
