@@ -250,7 +250,7 @@ void invalid;
     world.trace([accepted(kept), accepted(retired)], () => {}),
     world.watch(
       [accepted(kept), accepted(retired)],
-      (n) => n,
+      (n, m) => n + m,
       () => {},
     ),
   ]) {
