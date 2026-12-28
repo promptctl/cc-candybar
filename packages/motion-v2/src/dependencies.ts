@@ -3,23 +3,32 @@ import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
 import { empty, order, type Calculation, type Dependency } from "./order.js";
+
+// Both timings compare selected domain values. Capture through the storage
+// owner, separately from any copy handed to application code.
 function differs<W extends symbol>(
   input: Dependency<W>,
-  prior: Sample<W>,
-  next: () => unknown,
+  before: () => unknown,
+  after: () => unknown,
+  check?: () => void,
 ) {
-  const before = prior(input)();
-  const after = next();
-  const a = input.select(before);
-  const b = input.select(after);
-  return !input.same(a, b);
+  const sample = (read: () => unknown) => {
+    const value = attempt(input.reading, read);
+    check?.();
+    const selected = attempt(input.owner, () => input.select(value));
+    check?.();
+    return selected;
+  };
+  const a = sample(before),
+    b = sample(after);
+  return !attempt(input.owner, () => input.same(a, b));
 }
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
   const ready = new Set<Calculation<W>>();
-  // An external override may already equal the next result. Compare a
-  // current reading to what its consumer saw, not the intervening edit.
-  const consumed = new WeakMap<Dependency<W>, unknown>();
+  // Only an external override separates the most recent calculated result
+  // from accepted storage. Preserve that earlier reading until recalculation.
+  const overridden = new Map<Reading<W, unknown>, () => unknown>();
   return {
     get pending() {
       return ready.size !== 0;
@@ -31,21 +40,35 @@ export function dependencies<W extends symbol>() {
       calculated: boolean,
     ) {
       const due: Array<Calculation<W>> = [];
+      const previous: Array<readonly [Reading<W, unknown>, () => unknown]> = [];
       for (const [reading, proposed] of prepared) {
         if (!calculated)
           for (const { step: writer } of plan.writers.get(reading) ?? []) {
             if (!retiring.has(writer.owner)) due.push(writer);
           }
+        let preserve = !calculated && !overridden.has(reading);
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
-          if (
-            input.when === "accepted" &&
-            !retiring.has(step.owner) &&
-            attempt(reading, () => differs(input, prior, () => proposed.read()))
-          )
-            due.push(step);
+          if (retiring.has(step.owner)) continue;
+          if (input.when === "accepted") {
+            if (
+              differs(
+                input,
+                () => prior(input)(),
+                () => proposed.read(),
+              )
+            )
+              due.push(step);
+          } else if (preserve) {
+            previous.push([reading, attempt(reading, () => prior(input))]);
+            preserve = false;
+          }
         }
       }
       return () => {
+        if (calculated && overridden.size)
+          for (const reading of prepared.keys()) overridden.delete(reading);
+        for (const [reading, capture] of previous)
+          overridden.set(reading, capture);
         for (const step of due) ready.add(step);
       };
     },
@@ -74,6 +97,8 @@ export function dependencies<W extends symbol>() {
           }
           for (const step of added) ready.add(step);
           plan = ordered.plan;
+          for (const reading of overridden.keys())
+            if (!plan.writers.has(reading)) overridden.delete(reading);
         },
       };
     },
@@ -118,7 +143,7 @@ export function dependencies<W extends symbol>() {
         if (invalid) throw invalid;
       }
       const pending = work(ready, plan.rank);
-      const observed = new Map<Dependency<W>, unknown>();
+
       const sample = (input: Dependency<W>) => {
         const capture = resources.prepare(input.reading, () =>
           input.when === "accepted"
@@ -128,9 +153,7 @@ export function dependencies<W extends symbol>() {
         return () => {
           const value = resources.prepare(input.reading, capture);
           checkActive();
-          const selected = input.select(value);
-          if (input.when === "current") observed.set(input, selected);
-          return selected;
+          return input.select(value);
         };
       };
       function failed(invalid: ReturnType<typeof stale>) {
@@ -168,11 +191,9 @@ export function dependencies<W extends symbol>() {
                 const capture = current(reading);
                 checkActive();
                 if (!capture) throw Error("missing producer");
-                const next = resources.prepare(reading, capture);
-                checkActive();
-                const selected = input.select(next);
-                checkActive();
-                if (!input.same(consumed.get(input), selected))
+                const before =
+                  overridden.get(reading) ?? (() => prior(input)());
+                if (differs(input, before, capture, checkActive))
                   pending.add(consumer);
               }
           });
@@ -186,13 +207,13 @@ export function dependencies<W extends symbol>() {
         check,
         publish() {
           for (const step of pending.scheduled) ready.delete(step);
-          for (const [input, value] of observed) consumed.set(input, value);
         },
       };
     },
     dispose() {
       plan = empty<W>();
       ready.clear();
+      overridden.clear();
     },
   };
 }

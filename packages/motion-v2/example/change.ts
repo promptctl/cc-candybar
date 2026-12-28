@@ -297,3 +297,55 @@ result(stage.set(product, 99));
 result(stage.calculate());
 if (downstream !== 2 || result(stage.read(final)) !== 9)
   throw Error("override invented a result change");
+
+for (const override of [false, true]) {
+  const w = createWorld(Symbol());
+  const src = result(w.install({ id: Symbol(), initial: 3 }));
+  const box = result(
+    w.install({ id: Symbol(), initial: { n: 0 } }, (v) => ({ ...v })),
+  );
+  const output = result(w.install({ id: Symbol(), initial: 0 }));
+  type Box = { n: number };
+  const copies: Box[] = [];
+  result(
+    w.edit((d) => {
+      d.derive(
+        box,
+        (n: number) => ({ n: 2 * n }),
+        [0],
+        [accepted(src)],
+        (n) => n,
+      );
+      d.derive(
+        output,
+        (value: Box) => {
+          copies.push(value);
+          return value.n + 1;
+        },
+        [0],
+        [
+          current(
+            box,
+            (v) => v,
+            (a: Box, b: Box) => a.n === b.n,
+          ),
+        ],
+        (v) => v,
+      );
+    }),
+  );
+  result(w.calculate());
+  const sample = copies[0];
+  if (!sample || sample.n !== 6 || result(w.read(output)) !== 7)
+    throw Error("first reading");
+  sample.n = 8;
+  if (result(w.read(box)).n !== 6) throw Error("leaked capture");
+  result(w.set(src, 4));
+  if (override) {
+    result(w.set(box, { n: -1 }));
+    result(w.set(box, { n: 8 }));
+  }
+  result(w.calculate());
+  if (copies.length !== 2 || result(w.read(output)) !== 9 || w.needsCalculation)
+    throw Error("changed comparison through user snapshot");
+}

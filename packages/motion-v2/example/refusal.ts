@@ -94,7 +94,11 @@ for (const fault of [
   const before = w.revision;
   const failed = w.calculate();
   const expected =
-    fault === "predicate" ? limit : fault === "operation" ? consumer : mid;
+    fault === "predicate"
+      ? limit
+      : fault === "prepared" || fault === "reading"
+        ? mid
+        : consumer;
   if (
     failed.accepted ||
     failed.cause !== "provider refused" ||

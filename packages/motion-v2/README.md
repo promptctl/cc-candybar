@@ -529,3 +529,20 @@ gives 4 in that same round. Reversing installation order preserves both
 answers. A failed operation or rejected destination leaves the round
 unpublished. Independent edits survive. An edit that invalidates the graph
 or selected data makes the round stale. Retry against the new inputs.
+
+## Choose which changes matter
+
+Use `accepted(panel, p => p.width)` to depend on width. Changing paint on
+that panel leaves the physical calculation idle. Scalars use `Object.is`.
+For a structured reading, supply the selection and its domain comparison,
+for example `current(size, s => s, (a, b) => a.width === b.width && a.height === b.height)`.
+Only ignore a difference that leaves the operation's result unchanged.
+The provider independently controls whether it copies or lends immutable
+data. A retained copy belongs to its reader.
+
+`world.needsCalculation` reports pending calculations. New calculations
+run once. A changed current result reaches its readers in the same round.
+A changed accepted input requests the following round. An idle call to
+`calculate()` leaves the revision unchanged. See `example/change.ts` for
+a calculation with both timings and `example/joint.ts` for publishing a
+single solution to multiple destinations with `draft.solve`.
