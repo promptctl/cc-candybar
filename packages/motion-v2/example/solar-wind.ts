@@ -48,34 +48,45 @@ baseline(4, -0.2);
 baseline(6, 0);
 baseline(4, -0.2, false);
 
-// At 100 ms the last nonzero impulse is too small to change the speed.
-// The next sample would report the same value forever.
-const tunnel = createTimedWorld(Symbol(), {
-  unit: "simulation ms",
-  value: 100,
-});
-const [speed] = ok(
-  tunnel.edit(
-    (d) =>
-      [
-        inWind(
-          d,
-          { frame: "world", x: 1, y: 2 },
-          { sample: () => ({ unit: "m/s", value: 4 }) },
-          guidedBody(0),
-        ).speed,
-      ] as const,
-  ),
-);
-ok(tunnel.time.advance(400));
-const settled = ok(tunnel.read(speed));
-if (
-  settled >= 4 ||
-  settled + (4 - settled) / 10 !== settled ||
-  tunnel.time.wake
-)
-  throw Error("drag did not stop at its representable fixed point");
-const quiet = tunnel.time.advance(360_000);
-ok(quiet);
-if (quiet.transfers.length) throw Error("stationary speed kept receiving drag");
-ok(tunnel.dispose());
+// Splitting a 100 ms impulse into smaller numerical updates changes
+// the last representable speed. It must not require a different wind law.
+for (const count of [1, 2, 4]) {
+  const guide = guidedBody(0, (speed, force, step) => {
+    const impulse = (force * step.value) / 1000;
+    let next = speed;
+    for (let i = 0; i < count; i++) next += impulse / count;
+    return { next, impulse };
+  });
+  const tunnel = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 100,
+  });
+  const [speed] = ok(
+    tunnel.edit(
+      (d) =>
+        [
+          inWind(
+            d,
+            { frame: "world", x: 1, y: 2 },
+            { sample: () => ({ unit: "m/s", value: 4 }) },
+            guide,
+          ).speed,
+        ] as const,
+    ),
+  );
+  ok(tunnel.time.advance(400));
+  const settled = ok(tunnel.read(speed));
+  if (
+    settled >= 4 ||
+    settled + (4 - settled) / 10 / count !== settled ||
+    // Doubling that substep must still make progress.
+    settled + (4 - settled) / 5 / count === settled ||
+    tunnel.time.wake
+  )
+    throw Error("drag did not stop at its representable fixed point");
+  const quiet = tunnel.time.advance(360_000);
+  ok(quiet);
+  if (quiet.transfers.length)
+    throw Error("stationary speed kept receiving drag");
+  ok(tunnel.dispose());
+}

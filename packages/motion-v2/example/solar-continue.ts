@@ -1,8 +1,10 @@
+import { horizontalNewtons } from "./solar-report.js";
 import {
   createTimedWorld,
   restore,
   type Assembly,
   type Advance,
+  type Tick,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { aim } from "./solar-aim.js";
@@ -30,7 +32,7 @@ function instrument(initial: number, resumable = true) {
       return { ...update, occurrences: [update.next] };
     },
   };
-  return { receiver: body.receiver, motion };
+  return { ...body, motion };
 }
 
 function surfaces(reversed: boolean) {
@@ -43,20 +45,21 @@ function surfaces(reversed: boolean) {
   return { sheet: plate.read(front), flake };
 }
 
-function appointment(d: Draft, light: ReturnType<typeof aim<symbol>>) {
-  return d.at(
-    { unit: "simulation tick", value: 5 },
-    "expose again",
-    light[1],
-    () => 5,
-  );
+function appointment(
+  d: Draft,
+  light: ReturnType<typeof aim<symbol>>,
+  tick: Tick,
+) {
+  const [, sample] = light;
+  return d.at(tick, "expose again", sample, () => tick.value);
 }
 
 interface Trial {
   readonly onPlate: boolean;
+  readonly due: number;
   readonly geometry: "face" | "instance";
 }
-function start({ onPlate, geometry }: Trial) {
+function start({ onPlate, geometry, due }: Trial) {
   const w = createTimedWorld(Symbol(), step);
   const { sheet, flake } = surfaces(false);
   const bodies = result(
@@ -92,7 +95,10 @@ function start({ onPlate, geometry }: Trial) {
         w.time.tick,
         onPlate ? left : right,
       );
-      return [...light, appointment(d, light)] as const;
+      return [
+        ...light,
+        appointment(d, light, { unit: "simulation tick", value: due }),
+      ] as const;
     }),
   );
   const keys = [...bodies, ...replacement] as const;
@@ -180,32 +186,19 @@ function reopen(
       pair(old.law, law),
       pair(old.valid, valid),
       pair(old.sender, sender),
-      pair(old.request, appointment(d, light)),
+      pair(
+        old.request,
+        appointment(d, light, pair.appointment(old.request).tick),
+      ),
     ] as const;
   });
-}
-
-function newtons(amount: unknown) {
-  check(
-    typeof amount === "object" &&
-      amount !== null &&
-      "x" in amount &&
-      typeof amount.x === "object" &&
-      amount.x !== null &&
-      "unit" in amount.x &&
-      amount.x.unit === "N" &&
-      "value" in amount.x &&
-      typeof amount.x.value === "number",
-    "missing horizontal force",
-  );
-  return amount.x.value;
 }
 
 type Live = Pick<Experiment, "w" | "keys" | "reader">;
 
 function continueRun(
   { w, keys, reader }: Live,
-  { onPlate, geometry }: Trial,
+  { onPlate, geometry, due }: Trial,
   first: Advance,
   rate: number,
 ) {
@@ -230,7 +223,7 @@ function continueRun(
       route.to === target &&
       result(w.read(surface)).at.x === (geometry === "face" ? 1 : 3) &&
       view.scheduled.some(
-        (job) => job.owner === request && job.tick.value === 5,
+        (job) => job.owner === request && job.tick.value === due,
       ),
     "saved associations",
   );
@@ -250,15 +243,21 @@ function continueRun(
     lit: boolean,
     events: number[],
   ) {
+    const count = tick - w.time.tick.value;
     const wake = w.time.wake;
     check(
-      wake?.tick.value === tick && wake.delay.value === 750 / rate,
+      wake?.tick.value === tick &&
+        wake.delay.value === (1000 * count - 250) / rate,
       "next deadline",
     );
-    const report = w.time.elapse({ unit: "host ms", value: 1000 / rate });
+    const report = w.time.elapse({
+      unit: "host ms",
+      value: (1000 * count) / rate,
+    });
     result(report);
     check(
-      report.tick.value === tick &&
+      report.completed === count &&
+        report.tick.value === tick &&
         result(w.read(v)) === plateSpeed &&
         result(w.read(u)) === flakeSpeed,
       "wrong speed at " + tick,
@@ -275,7 +274,7 @@ function continueRun(
             ray.origin.kind === "computed" &&
             ray.origin.owner === sender &&
             ray.interval.end.value === tick &&
-            newtons(ray.amount) === force &&
+            horizontalNewtons(ray.amount) === force &&
             result(w.read(load)).x.value === force)),
       "delivery",
     );
@@ -288,7 +287,7 @@ function continueRun(
             (t) =>
               t.kind === "contribution" &&
               t.to === recipients[i] &&
-              newtons(t.amount) === expected,
+              horizontalNewtons(t.amount) === expected,
           ),
         ),
       "wind at " + tick,
@@ -315,10 +314,10 @@ function continueRun(
   next(2, a, b, [-6, -4], true, b === 4 ? [a] : [b, a]);
   next(3, 0, 0, [-a, -b], false, [0]);
   next(4, 0, 0, [0], false, []);
-  next(5, 0, 0, [], false, []);
-  next(6, a, b, [], true, [force]);
-  next(7, 0, 0, [-force], false, [0]);
-  next(8, 0, 0, [0], false, []);
+  next(due, 0, 0, [], false, []);
+  next(due + 1, a, b, [], true, [force]);
+  next(due + 2, 0, 0, [-force], false, [0]);
+  next(due + 3, 0, 0, [0], false, []);
   check(
     !w.time.wake && !w.needsCalculation && w.time.remainder.decimal === "250",
     "rest",
@@ -328,11 +327,12 @@ function continueRun(
 // A guide can receive the load from either collector. The first two
 // checkpoints have identical geometry, exposure time and velocities.
 for (const trial of [
-  { onPlate: true, geometry: "face" },
-  { onPlate: false, geometry: "face" },
-  { onPlate: false, geometry: "instance" },
+  { onPlate: true, geometry: "face", due: 5 },
+  { onPlate: false, geometry: "face", due: 5 },
+  { onPlate: false, geometry: "instance", due: 5 },
+  { onPlate: false, geometry: "instance", due: 12 },
 ] as const) {
-  const { onPlate, geometry } = trial;
+  const { onPlate, geometry, due } = trial;
   const experiment = start(trial);
   const { saved, keys, first } = experiment;
   continueRun(experiment, trial, first, 1);
@@ -360,11 +360,11 @@ for (const trial of [
     first,
     0.5,
   );
-  result(w.set(live.sample, 8));
+  result(w.set(live.sample, due + 3));
   const awake = w.time.advance(1);
   result(awake);
   check(
-    awake.tick.value === 9 &&
+    awake.tick.value === due + 4 &&
       awake.transfers.length === 1 &&
       result(w.read(onPlate ? live.v : live.u)) ===
         (geometry === "face" ? 4 : 1),

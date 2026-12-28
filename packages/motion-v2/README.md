@@ -892,6 +892,16 @@ The isolated collection probe runs this light interaction with 0, 32 and 64 unre
 
 In `example/solar-retry.ts`, the host supplies 250 ms for 100 ms steps. The first interval commits. If sampling or receiving the second exposure fails, the report identifies the participant and still contains the first transfer and speed event. The clock owes one step and retains 50 ms. After correcting the provider, calling `world.time.elapse({ unit: "host ms", value: 0 })` completes just that step. The body reaches 3.8 m/s, or 4.3 m/s if the plate's projected area changes to 3 m² before retry. The first report still accounts for its 8 N exposure after disposal.
 
+## Resume the edited experiment
+
+Run `npm --prefix packages/motion-v2 test` from the repository root. The installed consumer in `example/solar-continue.ts` saves at tick 1 with 250 ms carried forward, two unread velocity changes and a future exposure. It then continues, disposes the original world and restores into a new host with the bodies in reverse order.
+
+Two trials save the same geometry and speeds of 6 and 4 m/s. Only the beam's recipient differs. The fresh host reads that choice from `pair.route` and the scheduled instant from `pair.appointment`. At tick 2 the speeds must be 4 and 0 for the first route, 0 and 4 for the second. In the latter case the 4 N pulse cancels drag for one interval. The flake emits no change of speed that tick, but drag must act again after the pulse.
+
+The body supplies the rule for deciding whether sustained drag can still change its velocity. `example/solar-wind.ts` uses one, two and four internal updates per step. Their last representable speeds differ. Each sleeps without a tolerance or a global cutoff. The light and wind laws stay the same.
+
+For an exposure scheduled at tick 5, the next impulse arrives in the interval ending at 6 and the world rests at 8. Moving that appointment to tick 12 moves rest to 15. An edit wakes one restored branch while its peer keeps its own time and pending work. Removing the beam leaves the wind and both bodies live.
+
 ## Continue in a fresh world
 
 In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.

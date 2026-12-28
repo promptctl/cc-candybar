@@ -1,3 +1,4 @@
+import { horizontalNewtons } from "./solar-report.js";
 import { createTimedWorld, type Advance } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { aim } from "./solar-aim.js";
@@ -99,17 +100,8 @@ function run(
         transfer.interval.end.value === tick,
       "unaccounted exposure",
     );
-    const amount = transfer.amount;
     check(
-      typeof amount === "object" &&
-        amount !== null &&
-        "x" in amount &&
-        typeof amount.x === "object" &&
-        amount.x !== null &&
-        "unit" in amount.x &&
-        amount.x.unit === "N" &&
-        "value" in amount.x &&
-        amount.x.value === newtons,
+      horizontalNewtons(transfer.amount) === newtons,
       "wrong reported force",
     );
     return { transfer: transfer.id, event: event.id };

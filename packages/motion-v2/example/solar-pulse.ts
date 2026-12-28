@@ -10,7 +10,7 @@ import {
 import {
   airflow,
   copyDrag,
-  drag,
+  sustainedDrag,
   mount,
   type WindPort,
   type guidedBody,
@@ -65,7 +65,7 @@ export function inGust<W extends symbol>(
   const wind = d.contribute(
     target,
     airflow,
-    drag,
+    sustainedDrag(body),
     ["speed", "air"],
     { speed: accepted(speed), air },
     (v, u, interval) => {

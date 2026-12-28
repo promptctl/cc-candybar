@@ -30,9 +30,7 @@ export function copyLoad({ at, x, y }: Load): Load {
 export interface Wind {
   readonly sample: (at: Point<"world">) => Quantity<"m/s">;
 }
-// The 1 kg guide uses the same step to predict drag alone and to
-// integrate the received total. Only the latter advances history.
-function integrate(speed: number, force: number, step: Step) {
+function singleStep(speed: number, force: number, step: Step) {
   const impulse = (force * step.value) / 1000;
   return { next: speed + impulse, impulse };
 }
@@ -52,21 +50,29 @@ export function drag({
   at,
   air,
   speed,
-  step,
 }: {
   at: Point<"world">;
   air: Quantity<"m/s">;
   speed: Quantity<"m/s">;
-  step: Step;
-}): Drag {
-  const force = air.value - speed.value; // linear coefficient 1 kg/s
-  // A one-off pulse can cancel drag. Keep sampling while drag alone
-  // can change this speed, even when the combined forces balance.
-  const resample = integrate(speed.value, force, step).next !== speed.value;
-  return { ...horizontal(at, force), resample };
+}): Load {
+  return horizontal(at, air.value - speed.value); // linear coefficient 1 kg/s
 }
 
-export function guidedBody(initial: number) {
+// A transient load may cancel drag for one interval. The body decides
+// whether the sustained force alone can still change its motion.
+export function sustainedDrag({
+  responds,
+}: Pick<ReturnType<typeof guidedBody>, "responds">) {
+  return (sample: Parameters<typeof drag>[0] & { step: Step }): Drag => {
+    const load = drag(sample);
+    return { ...load, resample: responds(sample.speed, load, sample.step) };
+  };
+}
+
+export function guidedBody(initial: number, integrate = singleStep) {
+  function responds(speed: Quantity<"m/s">, load: Load, step: Step) {
+    return integrate(speed.value, load.x.value, step).next !== speed.value;
+  }
   const receiver: Receiver<Load, number> = {
     continuation: { exact: copyLoad },
     receive(loads) {
@@ -85,12 +91,13 @@ export function guidedBody(initial: number) {
       return { next, output: [next, impulse], needs: [] };
     },
   };
-  return { receiver, motion };
+  return { receiver, motion, responds };
 }
 
 // Only the measurement fixture keeps past batches. The body needs no log.
 export function mechanics(initial: number) {
-  const { receiver, motion } = guidedBody(initial);
+  const body = guidedBody(initial);
+  const { receiver } = body;
   const batches: Array<readonly Load[]> = [];
   const measured: Receiver<Load, number> = {
     ...receiver,
@@ -99,12 +106,12 @@ export function mechanics(initial: number) {
       return receiver.receive(loads);
     },
   };
-  return { receiver: measured, motion, batches };
+  return { ...body, receiver: measured, batches };
 }
 
 export function mount<W extends symbol>(
   edit: Pick<Assembly<W, true>, "install" | "receive">,
-  body: ReturnType<typeof guidedBody>,
+  body: Pick<ReturnType<typeof guidedBody>, "receiver" | "motion">,
 ) {
   const speed = edit.install({
     id: Symbol("m/s"),
@@ -126,7 +133,7 @@ export function inWind<W extends symbol>(
   const wind = edit.contribute(
     target,
     airflow,
-    drag,
+    sustainedDrag(body),
     ["speed"],
     { speed: accepted(speed) },
     (v, interval) => ({
