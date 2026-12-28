@@ -95,6 +95,14 @@ export function registry<W extends symbol>() {
         member.retire();
       }
     },
+    dispose() {
+      // Release obligations before giving their endpoints back to providers.
+      for (const member of members.values())
+        if (member.kind === "link") member.retire();
+      for (const member of members.values())
+        if (member.kind === "value") member.retire();
+      members.clear();
+    },
     reserveLink() {
       const ref: Lifetime<W> = new Access<W, Retire>();
       Object.freeze(ref);

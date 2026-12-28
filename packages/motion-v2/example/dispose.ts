@@ -1,0 +1,112 @@
+import {
+  claim,
+  createWorld,
+  type Location,
+  type Outcome,
+} from "@promptctl/candymotion";
+function result<T>(outcome: Outcome<T>) {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+const stage = Symbol("stage"),
+  id = Symbol("position");
+for (const reverse of [false, true]) {
+  let users = 0,
+    releases = 0,
+    allocations = 0;
+  function allocate(): Location<number> {
+    users++;
+    allocations++;
+    let value = 3;
+    return {
+      read: () => value,
+      prepare(next) {
+        return {
+          read: () => next,
+          publish() {
+            value = next;
+          },
+        };
+      },
+      retire() {
+        if (--users === 0) releases++;
+      },
+    };
+  }
+  function scene() {
+    const w = createWorld(stage);
+    const [point, slot, attachment, holder] = result(
+      w.edit((d) => {
+        const point = d.admit(allocate),
+          slot = d.slot({ id, initial: 1 });
+        return [
+          point,
+          slot,
+          d.connect(["point"], { point }),
+          d.connect(["point", claim("slot")], { point, slot }),
+        ] as const;
+      }),
+    );
+    const sample = result(w.read(point));
+    return { w, point, slot, attachment, holder, sample };
+  }
+  const a = scene(),
+    b = scene();
+  const first = reverse ? b : a,
+    last = reverse ? a : b;
+  result(first.w.withdraw(first.attachment));
+  if (first.w.withdraw(first.point).accepted)
+    throw Error("dropped a required provider");
+  result(first.w.dispose());
+  const stamp = first.w.revision;
+  for (const attempt of [
+    first.w.read(first.point),
+    first.w.withdraw(first.holder),
+    first.w.set(first.slot, 7),
+    first.w.dispose(),
+    first.w.admit(allocate),
+    first.w.edit(() => {
+      throw Error("ran a disposed edit");
+    }),
+  ]) {
+    if (
+      attempt.accepted ||
+      attempt.cause !== "disposed world" ||
+      attempt.revision !== stamp
+    )
+      throw Error("live access after disposal");
+  }
+  if (users !== 1 || releases !== 0 || allocations !== 2)
+    throw Error("lost peer ownership");
+  result(last.w.set(last.point, 11));
+  if (
+    result(last.w.read(last.point)) !== 11 ||
+    first.sample !== 3 ||
+    last.w.withdraw(last.slot).accepted
+  )
+    throw Error("changed a peer or detached data");
+  result(last.w.dispose());
+  if (Number(users) !== 0 || Number(releases) !== 1 || allocations !== 2)
+    throw Error("shared resource release");
+}
+
+const world = createWorld(stage);
+let released = 0;
+const value = result(
+  world.admit<number>(() => ({
+    read: () => 4,
+    prepare: (next) => ({ read: () => next, publish() {} }),
+    retire() {
+      released++;
+    },
+  })),
+);
+const one = result(world.connect([0], [value]));
+const two = result(world.connect(["position"], { position: value }));
+result(world.withdraw(one));
+result(world.withdraw(two));
+if (released || result(world.read(value)) !== 4)
+  throw Error("last use owned the endpoint");
+result(world.withdraw(value));
+result(world.dispose());
+if (released !== 1) throw Error("double retirement");

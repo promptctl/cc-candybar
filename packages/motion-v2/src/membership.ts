@@ -33,6 +33,7 @@ export type Outcome<T> =
       readonly accepted: false;
       readonly target: object;
       readonly cause:
+        | "disposed world"
         | "inactive reference"
         | "foreign local"
         | "conflicting writes"
@@ -61,6 +62,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   const members = registry<W>();
   const required = requirements<W>();
   let revision = 0;
+  let disposed = false;
   let busy: Busy | undefined;
 
   function exclusive<T>(cause: Busy, perform: () => T): T {
@@ -73,7 +75,16 @@ export function createWorld<W extends symbol>(_scope: W) {
     }
   }
 
+  function ended(target: object) {
+    return {
+      accepted: false,
+      cause: "disposed world",
+      target,
+      revision,
+    } as const;
+  }
   function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    if (disposed) return ended(target);
     if (busy)
       return {
         accepted: false,
@@ -124,6 +135,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       );
       try {
         const plan = proposal<W, R>(members, required, resources, describe);
+        if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
@@ -160,7 +172,18 @@ export function createWorld<W extends symbol>(_scope: W) {
     return change(describe, describe);
   }
 
+  function dispose(): Outcome<undefined> {
+    return access(dispose, () =>
+      commit(() => {
+        disposed = true;
+        members.dispose();
+        return undefined;
+      }),
+    );
+  }
+
   return {
+    dispose,
     get revision() {
       return revision;
     },
