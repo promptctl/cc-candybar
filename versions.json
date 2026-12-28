@@ -2,6 +2,714 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1357",
+      "ref": "refs/pull/1357/merge",
+      "sha": "9c991921c8da761ab97d64469a59eafb7409bf73",
+      "timestamp": "2026-12-28T17:56:31.452Z",
+      "commits": [
+        {
+          "sha": "9c991921c8da761ab97d64469a59eafb7409bf73",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:54:01-07:00",
+          "message": "Merge 097dd1ce0af247a3b92d31812d36d31fa364be66 into 12db2b0da6467a4437de80987927d17c8b8d729d\n"
+        },
+        {
+          "sha": "097dd1ce0af247a3b92d31812d36d31fa364be66",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:50:33-07:00",
+          "message": "refactor(motion): let the body decide progress and restore the saved appointment\n"
+        },
+        {
+          "sha": "98ebb38ed40a4b60dd796e5b0326c849ca030f62",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:50:28-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/headless-composition\n"
+        },
+        {
+          "sha": "f8ae02b60a7a76227b9bf861db40a1a9a5cf7cc5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:47:53-07:00",
+          "message": "fix(motion): keep drag after a balanced pulse and stop at representable rest\n"
+        },
+        {
+          "sha": "fdf618e662c2ccdfa8b81001bada76a0bdabdd13",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:45:01-07:00",
+          "message": "test(motion): continue the retargeted beam and two bodies in a fresh host\n"
+        },
+        {
+          "sha": "a7b7418eacc3cb828128791b3084a87927ed7543",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:40:39-07:00",
+          "message": "test(motion): verify the original exposure report independently after disposal\n"
+        },
+        {
+          "sha": "6104faed49686fe82d6a003a71f6f21846806fa5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:39:54-07:00",
+          "message": "test(motion): recompute refused work from the latest accepted geometry\n"
+        },
+        {
+          "sha": "c805c3b6a7faa042990d93aad6dd22ae85b77fed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:39:07-07:00",
+          "message": "test(motion): recover the accepted exposure when the second interval refuses\n"
+        },
+        {
+          "sha": "7d5ef1632cb5da06bac1d6c69a69d15261ef9d31",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:37:12-07:00",
+          "message": "test(motion): use the same exposure rule on both readers and give the gust a speed unit\n"
+        },
+        {
+          "sha": "d366ddc9ef95df81d9dbf9848bccb90bd1a9aaed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:35:56-07:00",
+          "message": "fix(motion): keep a requested exposure distinct from a copy of the last force\n"
+        },
+        {
+          "sha": "c9b46a4d6e803e0c329a5b76a95e43868cc083a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:34:17-07:00",
+          "message": "fix(motion): schedule the falling wind even when the body matches its speed\n"
+        },
+        {
+          "sha": "5061c1e686fe7e500b2bf9a3ae37ab5d42f5162d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:31:34-07:00",
+          "message": "test(motion): follow the cause of rest and wake in a live light and wind experiment\n"
+        },
+        {
+          "sha": "b61c69927f1c6951ab9bace3f5dd89fb41ed0643",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:28:34-07:00",
+          "message": "test(motion): preserve momentum across a beam change at two integration steps\n"
+        },
+        {
+          "sha": "a8678629647d399a7cc26c29d31a3af9e49ab1f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:27:52-07:00",
+          "message": "refactor(motion): separate live illumination from the sample provider and batch recorder\n"
+        },
+        {
+          "sha": "34609e73d5971c4cc9d7fe6231e0cf74b2e10fba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:25:03-07:00",
+          "message": "test(motion): redirect a live beam without replacing either body\n"
+        },
+        {
+          "sha": "a7b4751080f6ce0e160065ea5299f3d2d70347b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:22:38-07:00",
+          "message": "refactor(motion): let the wind act on an uninstrumented body\n"
+        },
+        {
+          "sha": "a7d2f358937056b2e5cec05e3c5c843362bc0e33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:21:46-07:00",
+          "message": "fix(motion): retain only physical coordinates and quantities in the solar example\n"
+        },
+        {
+          "sha": "a751bdb03bbc484a7b625ce6bdcfe3f5ae5cf539",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:20:42-07:00",
+          "message": "Merge identical reviewed #1356 tree from main\n"
+        },
+        {
+          "sha": "12fb0843381c2f91bdedd6ef2084ca486ab30aa3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:20:33-07:00",
+          "message": "test(motion): check the impulse unit at the force argument\n"
+        },
+        {
+          "sha": "05a22b72f22c35cb6c9b894c40427eb4856970f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:20:08-07:00",
+          "message": "feat(motion): bind public radiation pressure to wind-driven bodies across generic scopes\n"
+        },
+        {
+          "sha": "f06b174e344d94331618ac12119ad6cf0a4b2a4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:14:23-07:00",
+          "message": "test(motion): distinguish beam and population changes from storage order\n"
+        },
+        {
+          "sha": "886ed61866dfeec3a66c9b227b2d1f6bab99c909",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:13:38-07:00",
+          "message": "fix(motion): release storage through retained attributes and share the surface contract\n"
+        },
+        {
+          "sha": "9c45c68c7acce4646c20728fa9d56d989f3b3d64",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:13:08-07:00",
+          "message": "refactor(motion): separate packed surface ownership from sampling\n"
+        },
+        {
+          "sha": "a3f8cfae5d0c8e562243567c3a4a28c96d8cd8f4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:12:54-07:00",
+          "message": "Merge branch 'motion/continuation' into motion/headless-composition\n"
+        },
+        {
+          "sha": "206edfe5851fa826c0ff34626f8eb34dfb902c86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:12:32-07:00",
+          "message": "fix(motion): preserve stored, incoming and emitted types across pairing\n"
+        },
+        {
+          "sha": "45aee99bb75d5e9c801388d0f008fb83788898a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:11:26-07:00",
+          "message": "Merge branch 'motion/continuation' into motion/headless-composition\n"
+        },
+        {
+          "sha": "66c1d6670a5b5365f40fa1544c657496d9c0dcf1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:10:38-07:00",
+          "message": "test(motion): sample independent plate and packed flake geometry\n"
+        },
+        {
+          "sha": "cd88fb0e5a51dff4b42cdc7acb5106f66175e49c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:10:26-07:00",
+          "message": "fix(motion): restore named inputs and ordered joint destinations independently\n"
+        },
+        {
+          "sha": "1a8f7aa455715447fe71189feea801f3d1696963",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:05:25-07:00",
+          "message": "fix(motion): preserve shared reader positions and release cancelled subscriptions\n"
+        },
+        {
+          "sha": "3399dd4164c54f5e977285e040519683716db9a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:04:43-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/continuation\n"
+        },
+        {
+          "sha": "35358f19024b75715ee81b3cc5b4aea12e7f9c92",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:04:08-07:00",
+          "message": "fix(motion): expose the accepted receiver route when restoring an interaction\n"
+        },
+        {
+          "sha": "d31c27eda1c18de52a1b70fb7b05f02b08aa0a4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:02:43-07:00",
+          "message": "feat(motion): continue independent unread streams and retired origins\n"
+        },
+        {
+          "sha": "2abd8590283e550640341c55d6f90c518caa2734",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:57:46-07:00",
+          "message": "fix(motion): publish restored provider rows only after full acceptance\n"
+        },
+        {
+          "sha": "8aad2cd5d21a1c26cf366a4917243b0b650c46ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:56:54-07:00",
+          "message": "refactor(motion): compare the same appointment a host can inspect\n"
+        },
+        {
+          "sha": "e50b2bb9beecc33ee1422c8409dd5ff4ec1539b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:55:18-07:00",
+          "message": "feat(motion): restore queued edits, alarms and actual remaining deadlines\n"
+        },
+        {
+          "sha": "bd3fcceb7539a50b8bd8a1aebb47ec93a7941872",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:52:45-07:00",
+          "message": "fix(motion): end role selection when the assembly declaration returns\n"
+        },
+        {
+          "sha": "953ec02bac5820bf25bfc377a85042f04bdaad06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:52:13-07:00",
+          "message": "refactor(motion): keep pending inputs and routes with their participant kind\n"
+        },
+        {
+          "sha": "804cb20acd4e980c6a579f356d2b9658f90c53d0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:51:21-07:00",
+          "message": "fix(motion): recover the accepted attachment from the saved roles\n"
+        },
+        {
+          "sha": "af15240e73406771c68bc2ace47c1a4cf8a42f09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:50:21-07:00",
+          "message": "feat(motion): resume pending receiver inputs with original delivery evidence\n"
+        },
+        {
+          "sha": "0eccbd8becfbdcc6d181d586a397056cacb76ad7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:48:30-07:00",
+          "message": "feat(motion): retain independent split children under the same value contract\n"
+        },
+        {
+          "sha": "0902ef0957b8d1ae0ef58ce3c2cc0ef2f8deea6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:47:32-07:00",
+          "message": "fix(motion): select each initial history once and require independent copies\n"
+        },
+        {
+          "sha": "c9429146a69d78f4df6b5f272dd60c7c61fe6408",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:46:32-07:00",
+          "message": "feat(motion): continue exact time and private evolution in a fresh host\n"
+        },
+        {
+          "sha": "567a2d73f91bd3b09f14df8d6df140161ea62091",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:43:52-07:00",
+          "message": "fix(motion): separate exact data from host capabilities and release assembly captures\n"
+        },
+        {
+          "sha": "3c972ca447e019be1ced93d635d23f190fad5b26",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:42:12-07:00",
+          "message": "refactor(motion): publish a graph with its actual pending work\n"
+        },
+        {
+          "sha": "8c106471190e7232fa5534906f0dce2d008d59a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:41:45-07:00",
+          "message": "Merge identical reviewed #1355 tree from main\n"
+        },
+        {
+          "sha": "2977a12ddbcc8b98e382ea5bf260357784e137f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:40:46-07:00",
+          "message": "feat(motion): continue the accepted calculation order and prior readings\n"
+        },
+        {
+          "sha": "71caf4f4a93537c73d7e39a185b00ec9f429d0ba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:37:47-07:00",
+          "message": "fix(motion): identify failed restoration by the saved participant\n"
+        },
+        {
+          "sha": "955569b7474459138539b82c72731c847d366866",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:36:49-07:00",
+          "message": "refactor(motion): let storage own the guarantee for a retained reading\n"
+        },
+        {
+          "sha": "bd286e9b977ef4ad63ea1c8e5b1dd032461fa62f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:36:15-07:00",
+          "message": "Merge branch 'motion/explain-work' into motion/continuation\n"
+        },
+        {
+          "sha": "f6156692e82a2b25773514fc9f8521bd8c27648c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:35:45-07:00",
+          "message": "fix(motion): count queued responses remaining in the active dispatch\n"
+        },
+        {
+          "sha": "f5f504a6aa1a6771a9e906700cbc1a53c5443e20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:35:06-07:00",
+          "message": "feat(motion): restore values and ordered claims into independent storage\n"
+        },
+        {
+          "sha": "17270d081d0bd5ad19c8f251736e528eb8dab7d0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:25:36-07:00",
+          "message": "test(motion): show the same waiting gate settles on either side of its threshold\n"
+        },
+        {
+          "sha": "3b865a331f211ba2bb30daf98db5d2e9066a3efa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:25:30-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/explain-work\n"
+        },
+        {
+          "sha": "400c47f1ac84ed8ec2d89574a719af2d9d598a71",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:24:45-07:00",
+          "message": "test(motion): distinguish the selected face from changing adjacent geometry\n"
+        },
+        {
+          "sha": "d8f67cd0f0b6149d4f54eade79ed2c8df71d1702",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:23:45-07:00",
+          "message": "test(motion): run the resting gate alongside the existing face mask consumer\n"
+        },
+        {
+          "sha": "82ec895ab807926bc83a918d70a606f264b13982",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:23:31-07:00",
+          "message": "feat(motion): inspect a pending coverage calculation and resting gate\n"
+        },
+        {
+          "sha": "604bae3af6599c051174676f59e5dc815d1c4000",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:22:23-07:00",
+          "message": "refactor(motion): bind submitted amounts to their accepted positions\n"
+        },
+        {
+          "sha": "03d80f55f32869ad7fe7de7314e9577f1d806606",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:21:05-07:00",
+          "message": "refactor(motion): use the live issuer contract for every retirement\n"
+        },
+        {
+          "sha": "521f8e6972ffc8a3684b8d403921c9176db5cf2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:19:33-07:00",
+          "message": "feat(motion): link accepted transfers and events to exact producers\n"
+        },
+        {
+          "sha": "6c1bc1f8f72c23baa0733c7cefa10cd0e8281d69",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:17:08-07:00",
+          "message": "test(motion): resolve both readings in the stale observer control\n"
+        },
+        {
+          "sha": "f6ac771818401516e0da33ad9a38b7c2fedfe4d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:16:45-07:00",
+          "message": "refactor(motion): share accepted observation selection and release retired readings\n"
+        },
+        {
+          "sha": "38b2d9c1053e734e4ee0bed12a94807b46030457",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:15:55-07:00",
+          "message": "fix(motion): report actual evaluation order including newly woken readers\n"
+        },
+        {
+          "sha": "d19e059e286766ede3302cee7c22046183f488ed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:15:08-07:00",
+          "message": "Merge identical reviewed #1354 tree from main\n"
+        },
+        {
+          "sha": "31dc9cb1117545399e04a1fd3d545d3733db4a28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:15:01-07:00",
+          "message": "feat(motion): trace accepted assignments and withdrawals to their origin\n"
+        },
+        {
+          "sha": "a9fd73f66ed49a9b91b08be00074b0dfb656dc79",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:11:40-07:00",
+          "message": "refactor(motion): share dispatch ordering and preserve request authority\n"
+        },
+        {
+          "sha": "18c57bfdbb173b4056a0c5647769947ef30c7b90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:10:38-07:00",
+          "message": "fix(motion): keep exact simulation deadlines inspectable beyond one host delay\n"
+        },
+        {
+          "sha": "cf12e1ae585b089fb08943c33d74f932bdc8093b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:09:33-07:00",
+          "message": "feat(motion): explain pending work from accepted triggers and timers\n"
+        },
+        {
+          "sha": "01fd843a58bf9bb66aadb838a217d8b14695e93c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:06:45-07:00",
+          "message": "fix(motion): distinguish draft references from observed endpoints\n"
+        },
+        {
+          "sha": "e52b6a0adf75d2fc73db27de1359554765f342e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:06:28-07:00",
+          "message": "refactor(motion): report a resolved endpoint once for claims and inspection\n"
+        },
+        {
+          "sha": "c0935d2d50d4ac75255ab16250f2c7a2b1e608a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:05:24-07:00",
+          "message": "refactor(motion): assemble inspection at the observation boundary\n"
+        },
+        {
+          "sha": "0fdf002a31b4696a6c092bc4b65c102af91e47e6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:04:38-07:00",
+          "message": "Merge branch 'motion/scheduled-occurrences' into motion/explain-work\n"
+        },
+        {
+          "sha": "c88d46d68aa1c6d858b67cfa370aaf70fcad7087",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:04:27-07:00",
+          "message": "Merge identical reviewed #1353 tree from main\n"
+        },
+        {
+          "sha": "5f1bc77b3691cbb83b11182ec8e5f196aecf62ea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:03:49-07:00",
+          "message": "feat(motion): inspect live members and resolved physical uses\n"
+        },
+        {
+          "sha": "238bbad0aa6a7966d688c33cf0e0dfedc421751f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:59:37-07:00",
+          "message": "refactor(motion): require a recorder for scheduled event dispatch\n"
+        },
+        {
+          "sha": "a3bc35695edaf04c93bbb04fa39100019a358210",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:59:19-07:00",
+          "message": "Merge branch 'motion/declared-work' into motion/scheduled-occurrences\n"
+        },
+        {
+          "sha": "d931b2cbbff2ff2f390968a558419061b62fd446",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:58:49-07:00",
+          "message": "fix(motion): honor source retirement and require a reachable next interval\n"
+        },
+        {
+          "sha": "2ddaef9fa4d83abd0acdb109c10186c7e7e65adf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:56:51-07:00",
+          "message": "test(motion): check the nested interval payload type\n"
+        },
+        {
+          "sha": "878f8931bbd577c2e4e276a7f4b7765ff74dbfe0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:56:28-07:00",
+          "message": "fix(motion): keep event payloads detached across readers\n"
+        },
+        {
+          "sha": "1953ebf04928dc66c3a3b2761c4dd307320e8f05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:52:34-07:00",
+          "message": "feat(motion): publish scheduled occurrences at their own tick\n"
+        },
+        {
+          "sha": "3cbfc8a81c21ef657e0f752f048356b6f87acdf0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:48:49-07:00",
+          "message": "refactor(motion): let the accepted needs own deadline replacement\n"
+        },
+        {
+          "sha": "f729e4668c47a798783606d207459fcf9cf582fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:47:54-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/declared-work\n"
+        },
+        {
+          "sha": "7b5921dff25cace1429c134455f821494fb2883f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:46:19-07:00",
+          "message": "fix(motion): require a representable interval at each solver deadline\n"
+        },
+        {
+          "sha": "125ed084a8127863a095ccf6a7c3552723266fa3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:43:28-07:00",
+          "message": "feat(motion): wake a solver on its earliest remaining deadline or selected input\n"
+        },
+        {
+          "sha": "b346783040175f2ee01e2eda01c4c760c0c2aeca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:40:56-07:00",
+          "message": "fix(motion): keep responses behind previously submitted edits at a tick\n"
+        },
+        {
+          "sha": "32b8a5573c80f910acca7ef61c3155de865406cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:39:36-07:00",
+          "message": "perf(motion): validate only rules affected by the current write\n"
+        },
+        {
+          "sha": "881f21735a1a555ac2540696053b5fea312fd23e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:38:17-07:00",
+          "message": "feat(motion): apply queued inputs and cancellations before due sources\n"
+        },
+        {
+          "sha": "8c6d06f9332fc840151ed4158dfe2c34a2698a5a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:36:26-07:00",
+          "message": "refactor(motion): retain only a pending source and its own destination\n"
+        },
+        {
+          "sha": "3d75909cfeb245e817b431b898a1ade6c851bf36",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:34:55-07:00",
+          "message": "fix(motion): reject stale source updates through the shared write path\n"
+        },
+        {
+          "sha": "624449a1706e4924500215c0503d8eece3f07b5c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:33:30-07:00",
+          "message": "feat(motion): dispatch a cancellable source at its exact simulation tick\n"
+        },
+        {
+          "sha": "b62b5c659519a3582d3f954c9b259b529b90258f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:31:44-07:00",
+          "message": "Merge identical reviewed #1352 tree from main\n"
+        },
+        {
+          "sha": "3ac5194af07dc1ee097c7ee551193ab0e891748f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:30:59-07:00",
+          "message": "fix(motion): type change waits against declared roles on each participant\n"
+        },
+        {
+          "sha": "f2ab54b0b362b238e0c1e969ddd4f88fb189392a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:29:41-07:00",
+          "message": "refactor(motion): keep wait selection with the needs that own it\n"
+        },
+        {
+          "sha": "36fa78a65bbd53bcfcf8fac82003dd65da3a2389",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:28:08-07:00",
+          "message": "fix(motion): keep exactly one live host timer across playback changes\n"
+        },
+        {
+          "sha": "9f2cf3af36acc002681fc50808a4c9597e6ea1f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:27:05-07:00",
+          "message": "feat(motion): wake a participant on the declared readings it selects\n"
+        },
+        {
+          "sha": "1664da5ce2489290ac816cddeeaa92bcf3be9640",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:25:38-07:00",
+          "message": "Merge branch 'motion/independent-observations' into motion/declared-work\n"
+        },
+        {
+          "sha": "43bdf740aa3600cf19d2732e493191609b596fa0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:25:23-07:00",
+          "message": "docs(motion): distinguish occurrence time from producer tie order\n"
+        },
+        {
+          "sha": "fd24791b176ec9f02ac8415eb03ed16049c91c58",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:22:49-07:00",
+          "message": "Merge branch 'motion/independent-observations' into motion/declared-work\n"
+        },
+        {
+          "sha": "133aae5f4ba5f5f675d9dc515ba18034a7dbd1af",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:22:47-07:00",
+          "message": "fix(motion): retain controller identity without retaining callbacks\n"
+        },
+        {
+          "sha": "bac039469f03f43dfa72d3551c3e262b78198618",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:21:46-07:00",
+          "message": "test(motion): drive a resting population from one host timer\n"
+        },
+        {
+          "sha": "9645f10a2eb65983b958df340c43fd019177061b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:21:44-07:00",
+          "message": "fix(motion): preserve physical timing on callable event providers\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "12db2b0da6467a4437de80987927d17c8b8d729d",
