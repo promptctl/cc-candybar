@@ -52,11 +52,26 @@ interface Addition {
   readonly member: Member;
 }
 
-// [LAW:composability] Preserve authored role keys, including symbols.
+// [LAW:single-enforcer] An author can declare roles with class getters.
+// Compare the same visible keys in both directions, reading overrides once.
+function keys(record: object) {
+  const names = new Set(Reflect.ownKeys(record));
+  for (
+    let base = Reflect.getPrototypeOf(record);
+    base && base !== Object.prototype;
+    base = Reflect.getPrototypeOf(base)
+  ) {
+    for (const key of Reflect.ownKeys(base))
+      if (key !== "constructor") names.add(key);
+  }
+  return names;
+}
+
 function fields<T extends object>(
   record: T,
-): Array<readonly [PropertyKey, T[keyof T]]> {
-  return Reflect.ownKeys(record).map(
+): Array<readonly [string | symbol, T[keyof T]]> {
+  return Array.from(
+    keys(record),
     (name) => [name, record[name as keyof T]] as const,
   );
 }
@@ -153,12 +168,13 @@ function proposal<W extends symbol>(
     ) {
       const ref = new Admission<W, Id, Bindings<Roles>>(instance, link.id);
       const endpoints: Array<[PropertyKey, Admission]> = [];
+      const required = keys(link.requirements);
       for (const [key, input] of fields(link.endpoints)) {
         const role = String(key);
         const target = resolve(input);
         if (!target) continue;
         const rule = link.requirements[key];
-        if (!rule) {
+        if (!required.delete(key) || !rule) {
           failure = reject(input, role, "missing requirement");
           continue;
         }
@@ -178,12 +194,8 @@ function proposal<W extends symbol>(
         cell(bound, (value) => value),
         options,
       );
-      // [LAW:parse-dont-validate] A structural type can carry additional
-      // required roles when a declaration is reused with fewer endpoints.
-      for (const role of Reflect.ownKeys(link.requirements)) {
-        if (!Object.hasOwn(link.endpoints, role))
-          failure = reject(local, String(role), "missing endpoint");
-      }
+      for (const role of required)
+        failure = reject(local, String(role), "missing endpoint");
       return local;
     },
   };

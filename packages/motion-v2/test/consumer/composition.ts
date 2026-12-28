@@ -298,6 +298,38 @@ function controls(d: Draft, local: Local<Body>) {
 
 const joint = Symbol("link"),
   role = Symbol("support");
+class Requirements {
+  readonly left = anchor;
+  get [role]() {
+    return anchor;
+  }
+}
+const required = new Requirements();
+const full = value(
+  world.edit((d) => ({
+    link: d.connect({
+      id: joint,
+      endpoints: { left: a, [role]: b },
+      requirements: required,
+    }),
+  })),
+);
+if (value(world.read(full.link))[role] !== b)
+  throw Error("lost inherited requirement");
+const acceptedRevision = world.revision;
+const partial = refused(
+  world.edit((d) => ({
+    link: d.connect({
+      id: joint,
+      endpoints: { left: a },
+      requirements: required,
+    }),
+  })),
+  "missing endpoint",
+);
+if (partial.requirement !== String(role) || world.revision !== acceptedRevision)
+  throw Error("ignored inherited role");
+
 const connections = value(
   world.edit((d) => ({
     [joint]: d.connect({
