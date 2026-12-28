@@ -92,10 +92,12 @@ function keys(record: object): Set<string | symbol> {
 function fields<T extends object>(
   record: T,
 ): Array<readonly [string | symbol, T[keyof T]]> {
+  // An optional binding may be explicitly absent. A bound reference
+  // that reads as undefined is still present and retains its lifetime.
   return Array.from(
     keys(record),
     (name) => [name, record[name as keyof T]] as const,
-  );
+  ).filter(([, binding]) => binding !== undefined);
 }
 
 // [LAW:composability] Resolve a tuple positionally and a record by name.

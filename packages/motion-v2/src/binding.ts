@@ -126,6 +126,11 @@ export interface Rejection {
   readonly requirement: string;
   readonly cause: string;
   readonly connection?: Target<symbol>;
+  readonly cycle?: ReadonlyArray<{
+    readonly connection: Target<symbol>;
+    readonly input: PropertyKey;
+    readonly target: Target<symbol>;
+  }>;
   readonly conflicts?: readonly [Target<symbol>, Target<symbol>];
 }
 

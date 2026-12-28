@@ -59,7 +59,10 @@ for (const reverse of [true, false]) {
   if (
     cycle.accepted ||
     cycle.cause !== "current dependency cycle" ||
-    !cycle.conflicts ||
+    cycle.cycle?.length !== 2 ||
+    !cycle.cycle.some(
+      (edge) => edge.connection === twice && edge.target === x,
+    ) ||
     lab.revision !== revision ||
     snapshot() !== "6,12,10"
   )
@@ -302,3 +305,58 @@ value(feedback.set(level, 0));
 value(feedback.compute());
 if (history.join() !== "1,2,0" || value(feedback.read(level)) !== 1)
   throw Error("changed input failed to resume");
+
+const optional = createWorld(Symbol());
+const defaulted: Operation<{ x?: number }, number> = ({ x = 2 }) => x * 2;
+const defaults = value(
+  optional.edit((d) => {
+    const result = d.install(cell(0));
+    const input = d.install({
+      id: Symbol(),
+      initial: undefined as number | undefined,
+    });
+    d.derive(Symbol(), result, defaulted, { x: undefined });
+    return {
+      result,
+      input,
+      missing: d.bind(Symbol(), defaulted, { x: undefined }),
+      live: d.bind(Symbol(), defaulted, { x: input }),
+    };
+  }),
+);
+value(optional.compute());
+if (
+  value(optional.read(defaults.result)) !== 4 ||
+  value(optional.evaluate(defaults.missing)) !== 4 ||
+  value(optional.evaluate(defaults.live)) !== 4 ||
+  optional.withdraw(defaults.input).accepted
+)
+  throw Error("optional binding");
+value(optional.set(defaults.input, 7));
+if (value(optional.evaluate(defaults.live)) !== 14)
+  throw Error("lost live binding");
+
+const loop = createWorld(Symbol());
+const ids = [Symbol("first"), Symbol("second"), Symbol("third")] as const;
+const trouble = loop.edit((d) => {
+  const a = d.install(cell(1)),
+    b = d.install(cell(2)),
+    c = d.install(cell(3));
+  d.derive(Symbol("observer"), d.install(cell(4)), double, { x: current(a) });
+  d.derive(ids[0], a, double, { x: current(b) });
+  d.derive(ids[1], b, double, { x: current(c) });
+  d.derive(ids[2], c, ({ back }: { back: number }) => back, {
+    back: current(a),
+  });
+  return {};
+});
+if (
+  trouble.accepted ||
+  trouble.cycle?.length !== 3 ||
+  trouble.cycle.some(
+    (edge, i) =>
+      edge.connection.id !== ids[i] || edge.input !== ["x", "x", "back"][i],
+  ) ||
+  loop.size !== 0
+)
+  throw Error("incomplete or extraneous cycle participants");

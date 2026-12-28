@@ -62,43 +62,56 @@ function compile(
   const current = new Map<Admission, Calculation[]>();
   // [LAW:dataflow-not-control-flow] The pending inputs form an explicit
   // stack so the depth of an authored chain need not fit the JS call stack.
-  const path = new Set<Calculation>();
+  const path = new Map<Calculation, number>();
   function enter(item: Calculation) {
-    path.add(item);
-    return { item, pending: item.inputs.values() };
+    path.set(item, path.size);
+    return { item, position: 0 };
   }
   for (const root of calculations) {
     if (rank.has(root)) continue;
     const stack = [enter(root)];
     for (let frame = stack.at(-1); frame; frame = stack.at(-1)) {
-      const { item, pending } = frame;
-      const input = pending.next();
-      if (input.done) {
+      const { item } = frame;
+      const input = item.inputs[frame.position++];
+      if (!input) {
         path.delete(item);
         rank.set(item, rank.size);
         stack.pop();
         continue;
       }
-      const { target, timing, key } = input.value;
+      const { target, timing, key } = input;
       const index = timing === "current" ? current : previous;
       const uses = index.get(target);
       if (uses) uses.push(item);
       else index.set(target, [item]);
       if (timing === "accepted") continue;
       const producer = writers.get(target);
-      if (!producer || path.has(producer))
+      if (!producer)
         return {
           accepted: false,
           target: name(target),
           connection: name(item.ref),
           requirement: String(key),
-          cause: producer
-            ? "current dependency cycle"
-            : "missing current producer",
-          conflicts: producer
-            ? [name(item.ref), name(producer.ref)]
-            : undefined,
+          cause: "missing current producer",
         };
+      const start = path.get(producer);
+      if (start !== undefined) {
+        return {
+          accepted: false,
+          target: name(target),
+          connection: name(item.ref),
+          requirement: String(key),
+          cause: "current dependency cycle",
+          cycle: stack.slice(start).map(({ item, position }) => {
+            const edge = item.inputs[position - 1]!;
+            return {
+              connection: name(item.ref),
+              input: edge.key,
+              target: name(edge.target),
+            };
+          }),
+        };
+      }
       if (!rank.has(producer)) stack.push(enter(producer));
     }
   }
