@@ -8,7 +8,7 @@ import {
   type Lifetime,
   type Location,
   type Slot,
-  type Stored,
+  type Storage,
   type Reference,
 } from "./access.js";
 import {
@@ -76,7 +76,7 @@ export function additions<W extends symbol>(
   }
 
   function initial<T, R extends Reference<W, T>>(
-    value: { ref: R; enroll: (data: Stored<T>) => void },
+    value: { ref: R; enroll: (data: Storage<T>) => void },
     description: Description<T>,
     policy: Capture<T>,
   ) {

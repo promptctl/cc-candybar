@@ -24,10 +24,15 @@ export interface Stored<T> extends Read<T> {
 
 // A provider resolves the member at use time, including after relocation.
 // Preparation leaves live data alone. Publish and retire complete synchronously.
+export interface Storage<T> extends Stored<T> {
+  readonly select: () => () => T;
+}
 export type Location<T> = Stored<T> & Retire;
 
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
-export type Sample<W extends symbol> = (ref: Reading<W, unknown>) => unknown;
+export type Sample<W extends symbol> = (
+  ref: Reading<W, unknown>,
+) => () => unknown;
 export type Evaluation<W extends symbol, T> = (sample: Sample<W>) => T;
 export class Query<W extends symbol, T> extends Access<
   W,
@@ -54,7 +59,10 @@ export class Local<Ref> {
 
 type Member<W extends symbol> = Retire &
   (
-    | { readonly kind: "value"; readonly storage: Read<unknown> }
+    | {
+        readonly kind: "value";
+        readonly storage: Pick<Storage<unknown>, "read" | "select">;
+      }
     | { readonly kind: "link" }
     | { readonly kind: "query"; readonly evaluate: Evaluation<W, unknown> }
   );
@@ -64,7 +72,7 @@ type Member<W extends symbol> = Retire &
 export function registry<W extends symbol>() {
   const members = new Map<object, Member<W>>();
 
-  function value<T>(ref: Reference<W, T>): Stored<T> | undefined;
+  function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
   function value<T>(ref: Reading<W, T>): Read<T> | undefined;
   function value(ref: object) {
     const entry = members.get(ref);
@@ -76,7 +84,7 @@ export function registry<W extends symbol>() {
     return {
       ref,
       enroll(
-        storage: Stored<T>,
+        storage: Storage<T>,
         retire: () => undefined = () => undefined,
       ): Reference<W, T> {
         members.set(ref, { kind: "value", storage, retire });
@@ -90,9 +98,9 @@ export function registry<W extends symbol>() {
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
     sample(ref: Reading<W, unknown>) {
-      const source = value(ref);
-      if (!source) throw Error("lost required reading");
-      return source.read();
+      const source = members.get(ref);
+      if (source?.kind !== "value") throw Error("lost required reading");
+      return source.storage.select();
     },
     publishInto(destination: { add(ref: object, member: Member<W>): void }) {
       for (const [ref, member] of members) destination.add(ref, member);

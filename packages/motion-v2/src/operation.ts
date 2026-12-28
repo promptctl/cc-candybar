@@ -40,7 +40,9 @@ export function application<W extends symbol, Args extends unknown[], I, O>(
   project: (...args: Args) => I,
 ): Evaluation<W, O> {
   return (sample) => {
-    const values = uses.map((use) => sample(use.reading)) as Args;
+    // Keep references to accepted values before any capture can edit them.
+    const selected = uses.map((use) => sample(use.reading));
+    const values = selected.map((capture) => capture()) as Args;
     return operation(project(...values));
   };
 }

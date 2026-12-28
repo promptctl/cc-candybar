@@ -1,4 +1,4 @@
-import type { Stored } from "./access.js";
+import type { Storage } from "./access.js";
 import type { Operation, Subject } from "./description.js";
 
 type Scalar = string | number | bigint | boolean | symbol | null | undefined;
@@ -10,10 +10,14 @@ export type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 export function hold<T>(
   initial: T,
   capture: Operation<T, T> = (value) => value,
-): Stored<T> {
+): Storage<T> {
   let value = capture(initial);
   return {
     read: () => capture(value),
+    select() {
+      const selected = value;
+      return () => capture(selected);
+    },
     prepare(next: T) {
       const captured = capture(next);
       return {
