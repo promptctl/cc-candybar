@@ -37,27 +37,38 @@ const fragment = (
 // Each row holds the inherited face index, source x offset and notch start.
 const rows = new Float64Array([0, 0, 1, 1, 2, 0]);
 const faces = [left, right];
-const patches = new Map<symbol, FacePatch<typeof sheet, typeof pieces>>();
-function supply() {
-  patches.clear();
+type Patch = FacePatch<typeof sheet, typeof pieces>;
+function* records(): IterableIterator<readonly [symbol, Patch]> {
   for (let start = 0; start < rows.length; start += 3) {
     const [index, offset, notch] = rows.subarray(start, start + 3);
-    patches.set(faces[index].id, {
-      origin: source(offset, 0),
-      covers: ({ x, y }) =>
-        x >= 0 &&
-        x <= 2 &&
-        y >= 0 &&
-        y <= 4 &&
-        (y <= 1 || y >= 3 || (notch === 0 ? x >= 1 : x <= 1)),
-    });
+    yield [
+      faces[index].id,
+      {
+        origin: source(offset, 0),
+        covers: ({ x, y }) =>
+          x >= 0 &&
+          x <= 2 &&
+          y >= 0 &&
+          y <= 4 &&
+          (y <= 1 || y >= 3 || (notch === 0 ? x >= 1 : x <= 1)),
+      },
+    ];
   }
-  patches.set(cut.id, {
-    origin: "new surface",
-    covers: ({ x, y }) => x === 0 && ((y >= 0 && y <= 1) || (y >= 3 && y <= 4)),
-  });
+  yield [
+    cut.id,
+    {
+      origin: "new surface",
+      covers: ({ x, y }) =>
+        x === 0 && ((y >= 0 && y <= 1) || (y >= 3 && y <= 4)),
+    },
+  ];
 }
-supply();
+const patches = {
+  [Symbol.iterator]: records,
+  get(id: symbol) {
+    for (const [face, patch] of records()) if (face === id) return patch;
+  },
+};
 const split = translatedPartition(sheet, pieces, patches);
 
 // A host supplies a single cluster and a separately shaped accent.
@@ -165,7 +176,17 @@ const first = rows.slice(0, 3);
 rows.copyWithin(0, 3);
 rows.set(first, 3);
 if (rows[1] !== 2 || rows[4] !== 0) throw Error("record relocation");
-supply();
+// Only the provider moves the origin. Both queries must see the same revision.
+rows[1] = 4;
+const moved = split.sourceAt(rightSample);
+if (
+  !moved ||
+  moved === "new surface" ||
+  moved.local.x !== 5.5 ||
+  split.survivors(pin).kind !== "missing"
+)
+  throw Error("stale face data");
+rows[1] = 2;
 live.paint = "blue";
 live.cluster = { ...cluster };
 check();

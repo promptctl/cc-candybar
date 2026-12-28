@@ -60,6 +60,10 @@ export interface FacePatch<S extends symbol, R extends symbol> {
   readonly origin: SurfacePoint<S> | "new surface";
 }
 
+interface Patches<T> extends Iterable<readonly [symbol, T]> {
+  get(face: symbol): T | undefined;
+}
+
 // [LAW:parse-dont-validate] A dynamically chosen representation can be typed
 // as symbol. Even a repeated face key must address the selected geometry.
 function requireFrame<R extends symbol>(frame: R, point: SurfacePoint<R>) {
@@ -72,7 +76,7 @@ function requireFrame<R extends symbol>(frame: R, point: SurfacePoint<R>) {
 export function translatedPartition<S extends symbol, R extends symbol>(
   source: S,
   result: R,
-  patches: ReadonlyMap<symbol, FacePatch<NoInfer<S>, NoInfer<R>>>,
+  patches: Patches<FacePatch<NoInfer<S>, NoInfer<R>>>,
 ): Partition<S, R> {
   return {
     sourceAt(at) {
