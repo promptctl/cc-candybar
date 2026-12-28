@@ -16,7 +16,10 @@ import {
   type SessionRenderRequest,
 } from "../../src/daemon/foundations/protocol";
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
-import { SATURATION_THRESHOLD } from "../../src/daemon/saturation";
+import {
+  SATURATION_THRESHOLD,
+  SATURATION_WINDOW,
+} from "../../src/daemon/saturation";
 import { render, renderBody } from "../helpers/daemon-e2e";
 import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
@@ -79,6 +82,10 @@ describe("statusline requests read too late to answer the bar", () => {
     // A bar drawn in time before anything was late carries no warning.
     expect(indicatorOf(await render(running, sid, projectDir))).toBeNull();
 
+    // Fill the judged window with known requests. The first draw can retry,
+    // so its attempts must have left the window when the warning trips.
+    for (let i = 0; i < SATURATION_WINDOW - SATURATION_THRESHOLD; i++)
+      await ask(running, sid, running.now() + 10_000, false);
     for (let i = 0; i < SATURATION_THRESHOLD; i++)
       await ask(running, sid, running.now() - 1_000, true);
 
@@ -101,15 +108,14 @@ describe("statusline requests read too late to answer the bar", () => {
     expect(
       lines.filter(
         (line) =>
-          line.includes(`render sid=${sid} `) &&
-          line.includes(" late=late "),
+          line.includes(`render sid=${sid} `) && line.includes(" late=late "),
       ),
     ).toHaveLength(SATURATION_THRESHOLD);
     const warned = lines.filter(
       (line) => line.includes("[warn]") && line.includes(READ_TOO_LATE),
     );
     expect(warned[0]).toContain(
-      `${SATURATION_THRESHOLD} of the last ${SATURATION_THRESHOLD + 1} reached the daemon`,
+      `${SATURATION_THRESHOLD} of the last ${SATURATION_WINDOW} reached the daemon`,
     );
     expect(warned.length).toBeLessThan(SATURATION_THRESHOLD);
     for (const line of warned.slice(1))
