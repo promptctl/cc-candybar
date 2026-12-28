@@ -106,8 +106,14 @@ export function history<S, I, O extends readonly unknown[], U>(
       const before = Reflect.apply(capture, rule, [prior]);
       check();
       const result = Reflect.apply(evolve, rule, [before, value, interval]);
-      if (result.kind === "lost state")
-        return { kind: "lost state", error: result.error };
+      if (result.kind === "lost state") {
+        // Loss is final even when the native diagnostic is unavailable.
+        try {
+          return { kind: "lost state", error: result.error };
+        } catch (error) {
+          return { kind: "lost state", error };
+        }
+      }
       const proposed = read(result, "next");
       check();
       const next = Reflect.apply(capture, rule, [proposed]);

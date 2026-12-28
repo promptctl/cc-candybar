@@ -7,7 +7,7 @@ import { result } from "./result.js";
 import { step, ms } from "./drive.js";
 
 const damage = Error("numerical state lost");
-function setup(fail: boolean) {
+function setup(fail: boolean, diagnosticFails = false) {
   const w = createTimedWorld(Symbol(), step);
   let held = 0;
   const trace: string[] = [];
@@ -40,7 +40,13 @@ function setup(fail: boolean) {
       native += v;
       if (fail && n === 1) {
         native = NaN;
-        return { kind: "lost state", error: damage };
+        return {
+          kind: "lost state",
+          get error() {
+            if (diagnosticFails) throw damage;
+            return damage;
+          },
+        };
       }
       return {
         fault: undefined,
@@ -59,78 +65,79 @@ function setup(fail: boolean) {
   );
   return { w, out, owner, trace, held: () => held, native: () => native };
 }
-for (const elapsed of [true, false]) {
-  const { w, out, owner, trace, held, native } = setup(true);
-  const earlier = result(w.read(out));
-  const peer = setup(false);
-  const at = w.revision;
-  const stopped = elapsed ? w.time.elapse(ms(25)) : w.time.advance(2);
-  const fault = w.fault;
-  if (
-    stopped.accepted ||
-    stopped.cause !== "numerical fault" ||
-    stopped.error !== damage ||
-    stopped.target !== owner ||
-    stopped.completed !== 1 ||
-    stopped.tick.value !== 1 ||
-    stopped.revision !== at + 1 ||
-    !fault ||
-    fault.revision !== at + 1 ||
-    fault.tick.value !== 1 ||
-    fault.target !== owner ||
-    fault.error !== damage ||
-    !Number.isNaN(native()) ||
-    held() !== 3 ||
-    stopped.occurrences.length !== 1 ||
-    stopped.occurrences[0]?.tick.value !== 1
-  )
-    throw Error("lost fault or prefix");
-  const before = trace.join();
-  for (const outcome of [
-    w.time.advance(1),
-    w.time.elapse(ms(100)),
-    w.time.resume(),
-    w.time.setRate(0.5),
-    w.calculate(),
-    w.read(out),
-    w.set(out, 77),
-    w.withdraw(owner),
-    w.admit<number>(() => {
-      throw Error("acquired");
-    }),
-  ]) {
+for (const diagnosticFails of [false, true])
+  for (const elapsed of [true, false]) {
+    const { w, out, owner, trace, held, native } = setup(true, diagnosticFails);
+    const earlier = result(w.read(out));
+    const peer = setup(false);
+    const at = w.revision;
+    const stopped = elapsed ? w.time.elapse(ms(25)) : w.time.advance(2);
+    const fault = w.fault;
     if (
-      outcome.accepted ||
-      outcome.cause !== "numerical fault" ||
-      outcome.error !== damage ||
-      outcome.target !== owner
+      stopped.accepted ||
+      stopped.cause !== "numerical fault" ||
+      stopped.error !== damage ||
+      stopped.target !== owner ||
+      stopped.completed !== 1 ||
+      stopped.tick.value !== 1 ||
+      stopped.revision !== at + 1 ||
+      !fault ||
+      fault.revision !== at + 1 ||
+      fault.tick.value !== 1 ||
+      fault.target !== owner ||
+      fault.error !== damage ||
+      !Number.isNaN(native()) ||
+      held() !== 3 ||
+      stopped.occurrences.length !== 1 ||
+      stopped.occurrences[0]?.tick.value !== 1
     )
-      throw Error("faulted world was live");
+      throw Error("lost fault or prefix");
+    const before = trace.join();
+    for (const outcome of [
+      w.time.advance(1),
+      w.time.elapse(ms(100)),
+      w.time.resume(),
+      w.time.setRate(0.5),
+      w.calculate(),
+      w.read(out),
+      w.set(out, 77),
+      w.withdraw(owner),
+      w.admit<number>(() => {
+        throw Error("acquired");
+      }),
+    ]) {
+      if (
+        outcome.accepted ||
+        outcome.cause !== "numerical fault" ||
+        outcome.error !== damage ||
+        outcome.target !== owner
+      )
+        throw Error("faulted world was live");
+    }
+    if (
+      trace.join() !== before ||
+      w.revision !== at + 1 ||
+      w.time.tick.value !== 1 ||
+      w.time.backlog !== (elapsed ? 1 : 0) ||
+      w.time.remainder.decimal !== (elapsed ? "5" : "0") ||
+      w.time.rate !== 1 ||
+      w.needsCalculation
+    )
+      throw Error("retried damaged provider");
+    result(peer.w.time.advance(2));
+    result(w.dispose());
+    if (
+      w.dispose().accepted ||
+      trace.join() !== before + ",retire" ||
+      earlier !== 0 ||
+      stopped.occurrences[0]?.payload !== "solved"
+    )
+      throw Error("lost snapshot or double disposal");
+    result(peer.w.time.advance(1));
+    if (result(peer.w.read(peer.out)) !== 9 || peer.w.fault)
+      throw Error("fault escaped world");
+    result(peer.w.dispose());
   }
-  if (
-    trace.join() !== before ||
-    w.revision !== at + 1 ||
-    w.time.tick.value !== 1 ||
-    w.time.backlog !== (elapsed ? 1 : 0) ||
-    w.time.remainder.decimal !== (elapsed ? "5" : "0") ||
-    w.time.rate !== 1 ||
-    w.needsCalculation
-  )
-    throw Error("retried damaged provider");
-  result(peer.w.time.advance(2));
-  result(w.dispose());
-  if (
-    w.dispose().accepted ||
-    trace.join() !== before + ",retire" ||
-    earlier !== 0 ||
-    stopped.occurrences[0]?.payload !== "solved"
-  )
-    throw Error("lost snapshot or double disposal");
-  result(peer.w.time.advance(1));
-  if (result(peer.w.read(peer.out)) !== 9 || peer.w.fault)
-    throw Error("fault escaped world");
-  result(peer.w.dispose());
-}
 const fresh = setup(false);
 result(fresh.w.time.advance(2));
 if (result(fresh.w.read(fresh.out)) !== 6) throw Error("fresh world");
