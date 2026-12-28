@@ -76,27 +76,28 @@ export function select<W extends symbol, D extends Declarations>(
   owner: Lifetime<W>,
   roles: D,
   provider: Endpoints<W, D, true>,
+  get: <S, K extends keyof S>(source: S, key: K) => S[K],
   resolve: (
     input: Endpoint<Reading<W, unknown>, true>,
   ) => Reading<W, unknown> | undefined,
 ): Selected<W> {
   const declared = [];
   const seen = new Set<PropertyKey>();
-  const count = roles.length;
+  const count = get(roles, "length");
   if (count === 0)
     return { cause: "missing role", target: roles, role: 0 } as const;
   for (let index = 0; index < count; index++) {
-    const item = roles[index];
+    const item = get<Declarations, number>(roles, index);
     if (item === undefined)
       return { cause: "missing role", target: roles, role: index } as const;
     const hasRule = typeof item === "object" || typeof item === "function";
-    const role = hasRule ? item.role : item;
+    const role = hasRule ? get(item, "role") : item;
     const property = typeof role === "number" ? String(role) : role;
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
-    const exclusive = hasRule && item.consumes === 1;
-    const rule = hasRule ? item.accepts : undefined;
+    const exclusive = hasRule && get(item, "consumes") === 1;
+    const rule = hasRule ? get(item, "accepts") : undefined;
     declared.push({
       role,
       exclusive,
@@ -105,11 +106,12 @@ export function select<W extends symbol, D extends Declarations>(
   }
   const uses: Array<Use<W>> = [];
   for (const { role, accepts, exclusive } of declared) {
-    const input = (
+    const input = get(
       provider as Partial<
         Record<PropertyKey, Endpoint<Reading<W, unknown>, true>>
-      >
-    )[role];
+      >,
+      role,
+    );
     if (input === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
     const reading = resolve(input);

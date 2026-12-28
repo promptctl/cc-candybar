@@ -192,3 +192,23 @@ for (const phase of ["before results", "first result", "first endpoint"]) {
   )
     throw Error("completed a disposed edit");
 }
+
+const declaring = createWorld(stage);
+const interrupted = declaring.connect(
+  [
+    {
+      role: "width",
+      get accepts() {
+        result(declaring.dispose());
+        return (n: number) => n > 0;
+      },
+    },
+  ],
+  {
+    get width(): never {
+      throw Error("selected a provider after disposal");
+    },
+  },
+);
+if (interrupted.accepted || interrupted.cause !== "disposed world")
+  throw Error("late selection");

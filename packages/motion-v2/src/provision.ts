@@ -25,6 +25,11 @@ export function provision(
   }
   return {
     checkActive,
+    // A declaration, provider or result tuple may be backed by user getters.
+    get<S, K extends keyof S>(source: S, key: K): S[K] {
+      checkActive();
+      return source[key];
+    },
     prepare,
     write<T extends { readonly discard?: () => undefined } | undefined>(
       target: object,

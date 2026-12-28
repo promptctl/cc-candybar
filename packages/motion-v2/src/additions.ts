@@ -53,7 +53,6 @@ export function additions<W extends symbol>(
   const requests = new Map<Reading<W, unknown>, () => void>();
 
   function resolve(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
-    resources.checkActive();
     return input instanceof Local
       ? (names.get(input) as Reference<W, unknown> | undefined)
       : input;
@@ -65,7 +64,7 @@ export function additions<W extends symbol>(
     policy: Capture<T>,
   ) {
     const name = new Local<R>();
-    const selected = description.initial;
+    const selected = resources.get(description, "initial");
     names.set(name, value.ref);
     requests.set(value.ref, () =>
       value.enroll(
@@ -98,7 +97,13 @@ export function additions<W extends symbol>(
       names.set(name, owner.ref);
       // Capture only what this call selected. A provider may move its
       // cursor to a different row for the next connection.
-      const selection = select(owner.ref, roles, provider, resolve);
+      const selection = select(
+        owner.ref,
+        roles,
+        provider,
+        resources.get,
+        resolve,
+      );
       if (selection.cause) failure ??= selection;
       else links.push({ owner, uses: selection.uses });
       return name;

@@ -85,13 +85,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
 
   // A declaration or any one output getter may have ended the world.
-  resources.checkActive();
   const outputs: Array<Lifetime<W>> = [];
   if (returned) {
-    const count = returned.length;
+    const count = resources.get(returned, "length");
     for (let i = 0; i < count; i++) {
-      resources.checkActive();
-      const name = returned[i];
+      const name = resources.get(returned, i);
       const binding = name && added?.binding(name);
       if (!binding)
         return { cause: "foreign local", target: name ?? returned } as const;
