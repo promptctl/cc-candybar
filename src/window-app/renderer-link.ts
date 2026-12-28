@@ -39,7 +39,7 @@ interface Picture {
 type View = Picture &
   Pick<
     PanelView,
-    "sampledAt" | "preview" | "transitions" | "switchAnimation"
+    "sampledAt" | "preview" | "transitions" | "switchAnimation" | "startupSeed"
   > & {
     id: number;
     sampled: boolean;
@@ -128,6 +128,7 @@ export function serveViews(
         preview: view.preview,
         transitions: view.transitions,
         switchAnimation: view.switchAnimation,
+        startupSeed: view.startupSeed,
         sampled: view.canvas.kind === "sampled",
       };
       views.set(id, view);
@@ -294,6 +295,7 @@ export function remoteViews(
         preview,
         transitions,
         switchAnimation,
+        startupSeed: reply.startupSeed,
         canvas: reply.sampled
           ? {
               kind: "sampled",

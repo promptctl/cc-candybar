@@ -48,6 +48,7 @@ export interface PanelView extends PanelPaint {
   readonly sampledAt: number;
   readonly transitions: boolean;
   readonly switchAnimation?: SwitchAnimation;
+  readonly startupSeed?: number;
   readonly preview?: WindowPreview;
   readonly canvas: PanelCanvas;
   commit(reason?: "presentation" | "press"): void;

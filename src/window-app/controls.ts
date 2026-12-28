@@ -63,6 +63,7 @@ export interface Effect {
   seed: number;
   rate?: number;
   barRows?: readonly number[];
+  layout?: "startup" | "menu";
 }
 
 export function controls(
@@ -263,7 +264,7 @@ export function controls(
         if (
           effect?.id === "shatter" &&
           rows.length &&
-          artwork.rows.length &&
+          (effect.layout === "startup" || artwork.rows.length) &&
           !reduced.matches
         ) {
           transitionView = (display ??= shatterDisplay(bar)).play(

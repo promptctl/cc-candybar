@@ -1,3 +1,4 @@
+import { hashUtf16 } from "../utils/seed.js";
 import { loadBarFonts } from "./fonts.js";
 import {
   switchName,
@@ -170,6 +171,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let finished: number | undefined;
       let preview: Effect | undefined;
       let previewing: Effect | undefined;
+      let menuOpen: boolean | undefined;
+      let menuChanges = 0;
       let stopAnimation = () => {};
       let live: DisplayView | undefined;
       let presented = false;
@@ -294,6 +297,40 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           preview = view.preview;
           previewing = effect = view.preview;
           if (effect.id === "backspaceOut") erasing = true;
+        }
+        // An opening or closing menu changes the fitted bar. Subsequent
+        // meter samples and hover paints update the same motion in place.
+        if (
+          view &&
+          phase().clock &&
+          view.rows.some((row) => row.role === "bar")
+        ) {
+          const open = view.rows.some((row) => row.role === "menu");
+          const entering =
+            menuOpen === undefined && view.startupSeed !== undefined;
+          const toggled = menuOpen !== undefined && open !== menuOpen;
+          menuOpen = open;
+          if (
+            !view.transitions ||
+            view.switchAnimation !== "shatter" ||
+            reduced.matches
+          ) {
+            if (previewing?.layout) previewing = undefined;
+          } else if (
+            !next &&
+            !terminal &&
+            !view.preview &&
+            (entering || toggled)
+          ) {
+            previewing = {
+              id: "shatter",
+              layout: entering ? "startup" : "menu",
+              seed: entering
+                ? view.startupSeed!
+                : hashUtf16(source.session + "/menu/" + ++menuChanges),
+              rate: entering ? 1 : 2,
+            };
+          }
         }
         if (!next && previewing) effect = previewing;
         const rows = terminal?.rows ??

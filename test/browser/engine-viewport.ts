@@ -150,12 +150,18 @@ async function measure(): Promise<string> {
   // Holders, so the engine's callbacks fill them and narrowing does not hide that.
   const seen: { page?: RendererPage } = {};
   let preview: PanelView["preview"];
+  let startupSeed: number | undefined;
   let choice: "letters" | "shatter" = "shatter";
   const engine: WindowEngine = {
     receive() {},
     paintFailed: (_, { line }) => warnings.push(line),
     height: () => rows.length,
-    view: () => ({ ...viewOf(rows), preview, switchAnimation: choice }),
+    view: () => ({
+      ...viewOf(rows),
+      preview,
+      startupSeed,
+      switchAnimation: choice,
+    }),
   };
   // [LAW:effects-at-boundaries] Loop the two owners' messages through the
   // production link, so viewport changes race the same asynchronous replies.
@@ -615,6 +621,28 @@ async function measure(): Promise<string> {
     },
   });
   await switchFrames(10, "red");
+  const menuRow = { ...line("Menu", "menu"), role: "menu" as const };
+  for (const open of [true, false]) {
+    rows = open ? [menuRow, status] : [status];
+    changed(SESSION);
+    await until(
+      "a local menu transition",
+      () => !!shatter() || !!warnings.length,
+    );
+    if (warnings.length) throw Error(warnings.join(" "));
+    checkShatterBounds(need(shatter(), "menu change"));
+    let broke = false;
+    await until("menu assembly", () => {
+      const layer = shatter();
+      if (!layer) return true;
+      broke ||= paintArea(layer).amber > 0;
+      return false;
+    });
+    if (!broke) throw Error("Missing menu breakup");
+    changed(SESSION);
+    await nextFrame();
+    if (shatter()) throw Error("Unchanged menu replayed the effect");
+  }
   await state("covered");
   choice = "letters";
   rows = [line("Lamp", "lamp")];
@@ -690,10 +718,42 @@ async function measure(): Promise<string> {
   preview = { ...preview, seed: 11 };
   changed(SESSION);
   await until("preview before detach", () => !!shatter());
-  child.cancelAnimationFrame(turn);
   panel.dispose();
   if (shatter() || bar.querySelector("[data-motion-view]"))
     throw Error("Motion view leaked");
+
+  // A new WebKit session has no departing surface. The host can issue
+  // several paints before the first presentation reaches it.
+  rows = [status];
+  choice = "shatter";
+  preview = undefined;
+  startupSeed = 55;
+  const fresh = page.attach(child, source, tell, () => ++sequence, 0);
+  await fresh.ready();
+  const ready = {
+    ...source,
+    kind: "panelState",
+    state: "ready",
+    reason: "on screen",
+  } as const;
+  await fresh.update(ready);
+  const assembly = () =>
+    doc.querySelector<HTMLCanvasElement>("canvas[data-shatter]");
+  await until("startup assembly", () => !!assembly() || !!warnings.length);
+  if (warnings.length) throw Error(warnings.join(" "));
+  const firstBlue = paintArea(need(assembly(), "startup")).blue;
+  let built = false;
+  await until("startup settles", () => {
+    const layer = assembly();
+    if (!layer) return true;
+    built ||= paintArea(layer).blue > firstBlue;
+    return false;
+  });
+  if (!built) throw Error("Startup did not assemble the live blue row");
+  await fresh.update(ready);
+  if (assembly()) throw Error("A second presentation replayed startup");
+  child.cancelAnimationFrame(turn);
+  fresh.dispose();
   return JSON.stringify({
     initial,
     warnings,

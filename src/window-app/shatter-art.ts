@@ -28,13 +28,16 @@ export function fittedArt(
   seed: number,
   grid: Grid,
   previous?: Surface,
+  includeMenu = false,
 ) {
   const bounds = bar.getBoundingClientRect();
   const doc = bar.ownerDocument;
   const style = doc.defaultView!.getComputedStyle(bar);
   const line = parseFloat(style.lineHeight);
   const active = rows.map(({ role }, i) =>
-    role ? role === "bar" : (barRows?.includes(i) ?? true),
+    role
+      ? role === "bar" || (includeMenu && role === "menu")
+      : (barRows?.includes(i) ?? true),
   );
   const picture = pictureOf(
     rows.map(({ runs }, i) => ({

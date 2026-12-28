@@ -517,6 +517,24 @@ test("switching renderers spends an admission even before its first receipt", ()
   expect(selectStartup(pane, "pane")).toBe(pane);
   const switched = selectStartup(pane, "statusline");
   expect(selectStartup(switched, "pane").kind).toBe("finished");
-  for (const lane of [null, "window"] as const)
-    expect(selectStartup(fresh, lane).kind).toBe("finished");
+  expect(selectStartup(fresh, null).kind).toBe("finished");
+});
+
+test("a fresh window admits one assembly on presentation, and honors Startup off", () => {
+  const initial = selectStartup({ kind: "admitted", seed: 7 }, "window");
+  const frame = bar("Live");
+  const sample = (startupAnimation: "auto" | "off") =>
+    startupViewOf("webkit", { transitions: true, startupAnimation }, false);
+  expect(drawStartup(initial, frame, "passive", at(0)).change).toBeUndefined();
+  const { change } = drawStartup(initial, frame, sample("auto"), at(1));
+  expect(change).toMatchObject({
+    from: { lane: "window", seed: 7 },
+    event: "started",
+  });
+  expect(
+    drawStartup(change!.next, frame, sample("auto"), at(2)).change,
+  ).toBeUndefined();
+  expect(drawStartup(initial, frame, sample("off"), at(1)).change?.event).toBe(
+    "disabled",
+  );
 });

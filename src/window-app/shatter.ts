@@ -25,16 +25,28 @@ export function shatterDisplay(bar: HTMLElement) {
 
   function play(
     previous: PanelArtwork,
-    effect: { seed: number; barRows?: readonly number[] },
+    effect: {
+      seed: number;
+      barRows?: readonly number[];
+      layout?: "startup" | "menu";
+    },
     now: () => number,
     complete: () => void,
     failed: (error: Error) => void,
   ) {
     const fit = (view: PanelArtwork, prior?: Surface) =>
-      fittedArt(bar, view, effect.barRows, effect.seed, grid, prior);
-    const captured = fit(previous);
-    if (!captured.surface) return;
-    let before = captured.surface;
+      fittedArt(
+        bar,
+        view,
+        effect.barRows,
+        effect.seed,
+        grid,
+        prior,
+        !!effect.layout,
+      );
+    const captured = effect.layout === "startup" ? undefined : fit(previous);
+    if (captured && !captured.surface) return;
+    let before = captured?.surface;
 
     let art: Fit;
     let motion: ReturnType<typeof shatterMotion> | undefined;
@@ -93,14 +105,15 @@ export function shatterDisplay(bar: HTMLElement) {
           if (art?.surface?.segments !== next.surface.segments) {
             // Both hosts share a left edge and a baseline, even when the
             // new statusline has a different width or number of rows.
-            before =
-              captured.origin.x === next.origin.x &&
-              captured.origin.bottom === next.origin.bottom
-                ? captured.surface!
-                : captured.project(next.origin).surface!;
+            if (captured)
+              before =
+                captured.origin.x === next.origin.x &&
+                captured.origin.bottom === next.origin.bottom
+                  ? captured.surface
+                  : captured.project(next.origin).surface;
             motion?.dispose();
             motion = shatterMotion(
-              before.segments,
+              before?.segments ?? [],
               next.surface.segments,
               effect.seed,
             );

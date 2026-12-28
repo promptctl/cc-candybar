@@ -341,25 +341,25 @@ export function stage(canvas: HTMLCanvasElement) {
       gpu.getDrawingBufferSize(globals.resolution.value);
       target.setSize(Math.round(width), Math.round(height));
     },
-    paint(frame: ShatterFrame, before: Surface, after: Surface) {
-      if (old?.layout !== before.segments) {
+    paint(frame: ShatterFrame, before: Surface | undefined, after: Surface) {
+      if (old?.layout !== before?.segments) {
         old?.dispose();
-        old = sheet(before);
+        old = before && sheet(before);
       }
       if (live?.layout !== after.segments) {
         live?.dispose();
         live = sheet(after);
       }
-      old.write(before, frame.outgoing, frame.time);
+      if (before) old?.write(before, frame.outgoing, frame.time);
       live.write(after, frame.incoming, frame.time);
       gpu.setRenderTarget(target);
       gpu.clear();
-      gpu.render(old.lights, camera);
+      if (old) gpu.render(old.lights, camera);
       gpu.render(live.lights, camera);
       gpu.setRenderTarget(null);
       gpu.clear();
       gpu.render(sky, camera);
-      gpu.render(old.faces, camera);
+      if (old) gpu.render(old.faces, camera);
       gpu.render(live.faces, camera);
     },
   };

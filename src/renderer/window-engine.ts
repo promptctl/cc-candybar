@@ -163,6 +163,7 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
       return {
         sampledAt,
         transitions: frame?.[transitions] === true,
+        startupSeed: draw?.startupSeed,
         preview: draw?.preview,
         switchAnimation: choice(sessionIdOf(session)),
         nextChangeMs:

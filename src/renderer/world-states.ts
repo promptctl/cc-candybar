@@ -12,7 +12,7 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { Subscriptions } from "../renderer-interface/interface.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
-import type { TerminalLane } from "../config/lanes.js";
+import type { Lane } from "../config/lanes.js";
 import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -133,7 +133,7 @@ export class WorldStates {
   private startupEvent(
     session: SessionId,
     event: StartupEvent,
-    lane?: TerminalLane,
+    lane?: Lane,
   ): void {
     const source = lane === undefined ? "" : ` lane=${lane}`;
     this.log(

@@ -203,6 +203,7 @@ export function windowFrame(
   pointer: Pointer,
 ): {
   frame: Frame;
+  startupSeed?: number;
   preview?: WindowPreview;
   sample?: SceneSample;
   commit(shown?: (events: readonly DaemonEvent[]) => void): void;
@@ -227,6 +228,11 @@ export function windowFrame(
     const order = parts.renderCache.presentations.nextOrder();
     return {
       frame: drawn.body,
+      startupSeed:
+        candidate.startup?.from.lane === "window" &&
+        candidate.startup.event === "started"
+          ? candidate.startup.from.seed
+          : undefined,
       preview: drawn.preview,
       sample,
       // The panel accepts the frame after this draw returns. A new clock
