@@ -1,5 +1,6 @@
 import {
   inspect,
+  inspectWake,
   scheduled as describeRequest,
   recorder,
   type Inspection,
@@ -1063,7 +1064,7 @@ export function createWorld<W extends symbol>(
           members: [...members.keys()],
           disposed: state === "disposed",
           fault: typeof state === "object" ? state : undefined,
-          wake: wake(),
+          ...inspectWake(wake),
           ...inspect(execution, requirements, (item) => {
             const rule = members.get(item.ref)?.computation;
             return rule && "needs" in rule ? rule.needs : undefined;

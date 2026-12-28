@@ -324,3 +324,56 @@ for (const target of [sum.left, sum.right])
   );
 equal(value(joined.read(sum.total)), 4);
 equal(joined.observer.inspect().ready.length, 0);
+
+const limit = createWorld(Symbol(), { stepNs: 1n });
+const last = tick(Number.MAX_SAFE_INTEGER);
+value(limit.compute(last.value - 1));
+value(limit.elapse(0n, { rate: { numerator: 2n, denominator: 1n } }));
+const final = value(
+  limit.edit((d) => {
+    const x = d.install(cell(0));
+    const change = d.setAt(Symbol(), last, x, 7, "final sample");
+    return { x, change };
+  }),
+);
+const pending = limit.observer.inspect();
+equal(pending.scheduled[0]?.owner, final.change);
+equal(pending.wakeError, "delay exceeds tick range");
+value(limit.compute());
+equal(value(limit.read(final.x)), 7);
+
+const repeated = createWorld(Symbol());
+const input = value(repeated.install(cell(0)));
+const aliases: Participant<
+  symbol,
+  number,
+  Record<string, number>,
+  readonly [number]
+> = {
+  id: Symbol(),
+  initial: 0,
+  initialNeeds: Array.from({ length: 100 }, (_, i) => ({
+    kind: "change",
+    input: String(i),
+    cause: "role " + i,
+  })),
+  evolution(n) {
+    return { kind: "advance", next: n + 1, output: [n + 1], needs: [] };
+  },
+};
+value(
+  repeated.edit((d) => {
+    const slots = Object.fromEntries(
+      Array.from({ length: 100 }, (_, i) => [i, accepted(input)]),
+    );
+    d.evolve(aliases, slots, [d.install(cell(0))]);
+    return {};
+  }),
+);
+value(repeated.set(input, 1));
+equal(repeated.observer.inspect().ready[0]?.reasons.length, 100);
+const terminal: Trace[] = [];
+value(repeated.observer.trace((t) => terminal.push(t)));
+value(repeated.dispose());
+equal(terminal.length, 1);
+equal(terminal[0]?.origin.kind, "dispose");

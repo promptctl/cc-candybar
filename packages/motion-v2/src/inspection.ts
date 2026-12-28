@@ -59,6 +59,18 @@ export interface Inspection {
   }>;
   readonly scheduled: readonly Scheduled[];
   readonly wake?: { readonly tick: Tick; readonly delayNs: bigint };
+  readonly wakeError?: string;
+}
+
+// A final headless tick may still be reachable when the minimum host
+// duration at the current rate would overshoot it.
+export function inspectWake(wake: () => Inspection["wake"]) {
+  try {
+    return { wake: wake() };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return { wakeError: error.message };
+  }
 }
 
 // [LAW:one-source-of-truth] Only an explicit inspection walks the live

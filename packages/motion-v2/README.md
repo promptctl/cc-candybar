@@ -621,3 +621,7 @@ if (coverage?.inputs[0]?.read() !== 3 || coverage.outputs[0]?.read() !== 6 ||
 
 A trace starts at subscription. The captured readers recall the cells
 used by that evaluation. They cannot reconstruct an unobserved revision.
+
+Trace events follow physical time. Use an occurrence cursor to choose how
+producers break ties. If the host clock cannot express a delay near the
+last supported tick, inspection reports `wakeError` alongside the schedule.

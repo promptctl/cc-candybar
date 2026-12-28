@@ -18,8 +18,8 @@ export interface Calculation {
 interface Graph {
   readonly rank: ReadonlyMap<Calculation, number>;
   readonly writers: ReadonlyMap<Admission, Calculation>;
-  readonly previous: ReadonlyMap<Admission, readonly Calculation[]>;
-  readonly current: ReadonlyMap<Admission, readonly Calculation[]>;
+  readonly previous: ReadonlyMap<Admission, ReadonlySet<Calculation>>;
+  readonly current: ReadonlyMap<Admission, ReadonlySet<Calculation>>;
 }
 
 export type Reason = { readonly cause: string } & (
@@ -68,8 +68,8 @@ function compile(
     }
   }
   const rank = new Map<Calculation, number>();
-  const previous = new Map<Admission, Calculation[]>();
-  const current = new Map<Admission, Calculation[]>();
+  const previous = new Map<Admission, Set<Calculation>>();
+  const current = new Map<Admission, Set<Calculation>>();
   // [LAW:dataflow-not-control-flow] The pending inputs form an explicit
   // stack so the depth of an authored chain need not fit the JS call stack.
   const path = new Map<Calculation, number>();
@@ -92,8 +92,8 @@ function compile(
       const { target, timing, key } = input;
       const index = timing === "current" ? current : previous;
       const uses = index.get(target);
-      if (uses) uses.push(item);
-      else index.set(target, [item]);
+      if (uses) uses.add(item);
+      else index.set(target, new Set([item]));
       if (timing === "accepted") continue;
       const producer = writers.get(target);
       if (!producer)
@@ -291,11 +291,14 @@ export function* ordered(
     (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
   )) {
     const triggers: Reason[] = [];
+    const sources = new Set<Admission>();
     for (const input of item.inputs) {
       if (input.timing !== "current" || !changed(input.target)) continue;
-      for (const cause of interests(item, input.target, needs, "current"))
-        triggers.push(changedInput(input.target, cause));
+      sources.add(input.target);
     }
+    for (const target of sources)
+      for (const cause of interests(item, target, needs, "current"))
+        triggers.push(changedInput(target, cause));
     const reasons = combine(due.get(item) ?? [], triggers);
     if (reasons.length) yield { item, reasons };
   }

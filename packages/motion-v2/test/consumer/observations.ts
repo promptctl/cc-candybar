@@ -62,6 +62,12 @@ for (const reverse of [false, true]) {
   const slow = value(occurrences(completed, [a, b]));
   const other = value(occurrences(completed, [b, a]));
   const seen: number[] = [];
+  const times: bigint[] = [];
+  value(
+    lab.observer.trace((t) => {
+      for (const event of t.occurrences) times.push(event.offsetNs);
+    }),
+  );
   const stop = value(
     watch([x], (sample) => {
       if (sample.kind === "value") seen.push(sample.value[0]);
@@ -119,6 +125,7 @@ for (const reverse of [false, true]) {
     return found;
   }
   const one = check(first.take(), "b0,a0,a1,b1");
+  if (times.join() !== "2,5,5,5") throw Error("trace physical time");
   for (const e of one) {
     ids.add(e.identity);
     e.value.load = -1;
