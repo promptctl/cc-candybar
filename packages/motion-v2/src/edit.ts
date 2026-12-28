@@ -236,6 +236,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let invalidate: (() => void) | undefined;
   return {
     cause: undefined,
+    retiring,
     evidence: round?.evidence && {
       emissions: round.evidence.emissions,
       transfers: effects

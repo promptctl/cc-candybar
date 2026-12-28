@@ -1,6 +1,6 @@
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
-import type { Step, Interval } from "./description.js";
+import type { Step, Interval, Tick } from "./description.js";
 import {
   streams,
   type Evidence,
@@ -58,7 +58,10 @@ export interface Observations<W extends symbol, Stamp extends object> {
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(_scope: W, step?: Step) {
+function open<W extends symbol>(
+  _scope: W,
+  timing?: { step: Step; tick: () => Tick },
+) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
@@ -204,7 +207,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           graph,
           resources,
           typeof request === "function" ? request : undefined,
-          step,
+          timing?.step,
           typeof request === "function" ? undefined : request.interval,
         );
         const stoppedAt = unavailable(target);
@@ -216,6 +219,11 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         return commit((at) => {
           const result = plan.publish();
           if (typeof request !== "function") request.advance(at, plan.evidence);
+          if (timing && plan.retiring.size) {
+            const tick = timing.tick();
+            for (const target of plan.retiring)
+              events.retire(target, "withdrawn", at, tick);
+          }
           return result;
         });
       } catch (error) {
@@ -275,9 +283,9 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   function dispose(): Outcome<undefined> {
     if (stopped === "disposed") return ended(dispose);
     return enter(dispose, () =>
-      commit(() => {
+      commit((at) => {
         stopped = "disposed";
-        events.dispose();
+        if (timing) events.dispose(at, timing.tick());
         graph.dispose();
         members.dispose();
         return undefined;
@@ -445,8 +453,11 @@ export function createWorld<W extends symbol>(scope: W) {
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
-  const { world, advance, edit, observations, subscribe } = open(scope, fixed);
-  const time = clock(fixed, advance);
+  const { world, advance, edit, observations, subscribe } = open(scope, {
+    step: fixed,
+    tick: () => time.tick,
+  });
+  const time: ReturnType<typeof clock> = clock(fixed, advance);
   return Object.assign(
     world,
     { time, edit, subscribe } as const,

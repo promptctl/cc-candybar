@@ -2,6 +2,7 @@ import {
   createTimedWorld,
   type Events,
   type Occurrence,
+  type Delivery,
   type Lifetime,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
@@ -69,7 +70,7 @@ const later = result(w.subscribe(alarm));
 advance();
 advance();
 function verify(
-  facts: ReadonlyArray<Occurrence<"complete">>,
+  facts: ReadonlyArray<Delivery<"complete">>,
   expected: readonly Occurrence[],
 ) {
   if (
@@ -95,7 +96,7 @@ verify(kept, reports);
 verify(a.read(), []);
 verify(b.read(), reports);
 verify(later.read(), reports.slice(2));
-const mixture: ReadonlyArray<Occurrence<42 | "complete">> = both.read();
+const mixture: ReadonlyArray<Delivery<42 | "complete">> = both.read();
 if (
   mixture.map((e) => e.payload).join() !==
   "42,complete,complete,complete,complete"

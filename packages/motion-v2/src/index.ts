@@ -23,6 +23,8 @@ export { exchange } from "./evolution.js";
 export type {
   Transfer,
   Occurrence,
+  Retirement,
+  Delivery,
   Cursor,
   Payload,
   Producers,
