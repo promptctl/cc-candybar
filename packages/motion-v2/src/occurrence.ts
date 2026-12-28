@@ -13,7 +13,7 @@ export type Transfer = Movement & {
 };
 export interface Evidence {
   readonly returned: readonly AcceptedBindings[];
-  readonly emissions: readonly Emission[];
+  readonly emissions: Emission[];
   readonly transfers: readonly Movement[];
 }
 
@@ -141,7 +141,11 @@ function recording(publish: (event: Occurrence) => void) {
       const tick = interval.end;
       for (const entry of evidence.returned)
         bindings.push({ ...entry, revision, interval });
-      const { emissions } = evidence;
+      // The accepted report takes ownership of the staged emissions. Execution
+      // order is causal, while the host requests declaration order for ties.
+      const emissions = evidence.emissions.sort(
+        (a, b) => a.position - b.position,
+      );
       for (const movement of evidence.transfers)
         transfers.push({ ...movement, id: Symbol(), interval, revision });
       for (const { origin, payloads } of emissions)

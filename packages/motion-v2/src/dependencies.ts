@@ -412,7 +412,7 @@ export function dependencies<W extends symbol>() {
       return {
         evidence: {
           consequences,
-          emissions: emissions.sort((a, b) => a.position - b.position),
+          emissions,
           transfers,
         },
         check,

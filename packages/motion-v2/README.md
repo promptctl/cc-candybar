@@ -700,6 +700,11 @@ occurrences. Each `read()` returns this reader’s unread batch. The events
 carry the same identities as the host report, even between slow reads.
 See `example/deliveries.ts` for independent readers and a failed interval.
 
+To merge streams, pass producers in the desired tie order, for example
+`world.subscribe(second, first)`. Earlier revisions and instants still come
+first. Each producer keeps its local order. A duplicate or inactive source
+refuses the entire request. The host report keeps its own declaration order.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
