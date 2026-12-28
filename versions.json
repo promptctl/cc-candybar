@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1333",
+      "ref": "refs/pull/1333/merge",
+      "sha": "12778efac0bd8692e638a59195cb578f62977291",
+      "timestamp": "2026-12-28T06:32:16.215Z",
+      "commits": [
+        {
+          "sha": "12778efac0bd8692e638a59195cb578f62977291",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:28:50-07:00",
+          "message": "Merge eb1d6fe82e543621eb80b921a1aa5539e9c325e2 into 525d20a6c950b68f83e69bb3947098ab5198f076\n"
+        },
+        {
+          "sha": "eb1d6fe82e543621eb80b921a1aa5539e9c325e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:28:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-clock-3cr\n"
+        },
+        {
+          "sha": "303a96b71da670c805a21484dc585e91acc6c2c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:26:55-07:00",
+          "message": "refactor(motion): publish the accepted tick with its calculation result\n"
+        },
+        {
+          "sha": "c5a6a3b71da6e16aa12cb5b5c09fc08f4deeb7b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:25:00-07:00",
+          "message": "refactor(motion): let the clock bound direct and elapsed advances\n"
+        },
+        {
+          "sha": "bf327af2ccf9a6b49a57924717cf90316e8d4a67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:23:44-07:00",
+          "message": "feat(motion): advance a shared fixed step from exact elapsed time\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "525d20a6c950b68f83e69bb3947098ab5198f076",
