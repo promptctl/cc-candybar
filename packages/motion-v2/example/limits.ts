@@ -260,3 +260,15 @@ removed.pop();
 const empty = world.connect(removed, { [anchor]: measured });
 if (empty.accepted || empty.cause !== "missing role" || empty.role !== 0)
   throw Error("a connection must have an endpoint");
+
+const independent = Object.assign((n: number) => n < 2, {
+  bind: () => () => true,
+});
+incompatible(
+  world.connect([{ role: anchor, accepts: independent }], {
+    [anchor]: measured,
+  }),
+  measured,
+  anchor,
+  world.revision,
+);

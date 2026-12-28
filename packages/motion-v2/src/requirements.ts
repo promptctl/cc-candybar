@@ -53,7 +53,9 @@ export function select<W extends symbol, D extends Declarations>(
     seen.add(property);
     declared.push({
       role,
-      accepts: hasRule ? item.accepts.bind(item) : undefined,
+      accepts: hasRule
+        ? Function.prototype.bind.call(item.accepts, item)
+        : undefined,
     });
   }
   const uses: Array<Use<W>> = [];
