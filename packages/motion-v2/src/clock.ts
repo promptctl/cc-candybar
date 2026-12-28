@@ -23,7 +23,11 @@ type Run = (
 
 // Only an accepted interval spends a step. Idle time can advance in one
 // span. A separately accepted edit cannot increment the simulation clock.
-export function clock(step: Step, run: Run) {
+export function clock(
+  step: Step,
+  run: Run,
+  due: (at: number) => number | undefined,
+) {
   const ms = step.value;
   if (!Number.isFinite(ms) || ms <= 0)
     throw RangeError("expected a positive simulation step");
@@ -88,6 +92,17 @@ export function clock(step: Step, run: Run) {
     if (outcome.accepted) paused = stop;
     return outcome;
   }
+  function delayUntil(deadline: Tick): Elapsed | undefined {
+    const due = deadline.value;
+    if (!Number.isSafeInteger(due) || due < 0)
+      throw RangeError("expected an exact tick");
+    if (paused) return undefined;
+    if (owed || due <= at) return { unit: "host ms", value: 0 };
+    const value = delay(due - at, interval, part, duration(rate));
+    if (intervals(duration(value)).steps !== due - at)
+      throw RangeError("host delay skips deadline");
+    return { unit: "host ms", value };
+  }
   return {
     pause: () => playback(true),
     resume: (next?: number) => playback(false, next),
@@ -99,22 +114,19 @@ export function clock(step: Step, run: Run) {
       return rate;
     },
     elapse,
-    delayUntil(deadline: Tick): Elapsed | undefined {
-      const due = deadline.value;
-      if (!Number.isSafeInteger(due) || due < 0)
-        throw RangeError("expected an exact tick");
-      if (paused) return undefined;
-      if (owed || due <= at) return { unit: "host ms", value: 0 };
-      const value = delay(due - at, interval, part, duration(rate));
-      if (intervals(duration(value)).steps !== due - at)
-        throw RangeError("host delay skips deadline");
-      return { unit: "host ms", value };
-    },
     get backlog() {
       return owed;
     },
     get remainder() {
       return { unit: "simulation ms", decimal: milliseconds(part) } as const;
+    },
+    delayUntil,
+    get wake() {
+      const requested = due(at);
+      if (requested === undefined || paused) return undefined;
+      const tick = instant(requested);
+      const wait = delayUntil(tick);
+      return wait && { tick, delay: wait };
     },
     get step(): Step {
       return { unit: "simulation ms", value: ms };

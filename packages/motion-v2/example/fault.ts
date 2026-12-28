@@ -87,6 +87,7 @@ for (const diagnosticFails of [false, true])
       stopped.completed !== 1 ||
       stopped.tick.value !== 1 ||
       stopped.revision !== at + 1 ||
+      w.time.wake ||
       !fault ||
       fault.revision !== at + 1 ||
       fault.tick.value !== 1 ||

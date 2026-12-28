@@ -741,6 +741,15 @@ record. In a merged stream the other producers remain active. Calling
 `unsubscribe()` on the reader instead drops everything unread. See
 `example/retirement.ts`.
 
+## Ask when to advance
+
+`world.time.wake` gives the next physical tick and the host delay to reach it.
+When it is undefined, a host can leave its physical timer disarmed. Recheck
+after an edit, wake or playback change. A live body or an unsatisfied
+condition can remain in a sleeping world indefinitely. Pause retains work.
+`world.needsCalculation` only describes what a direct pure round can do.
+See `example/rest.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

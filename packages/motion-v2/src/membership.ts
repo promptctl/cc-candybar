@@ -457,6 +457,11 @@ function open<W extends symbol>(
   return {
     world,
     edit,
+    due(at: number) {
+      return !stopped && (graph.pending || graph.requiresInterval)
+        ? at + 1
+        : undefined;
+    },
     advance(
       begin: () => number,
       progress: (count: number) => void,
@@ -487,11 +492,11 @@ export function createWorld<W extends symbol>(scope: W) {
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
-  const { world, advance, edit, observations, subscribe } = open(scope, {
+  const { world, advance, due, edit, observations, subscribe } = open(scope, {
     step: fixed,
     tick: () => time.tick,
   });
-  const time: ReturnType<typeof clock> = clock(fixed, advance);
+  const time: ReturnType<typeof clock> = clock(fixed, advance, due);
   return Object.assign(
     world,
     { time, edit, subscribe } as const,
