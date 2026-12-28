@@ -246,37 +246,60 @@ export function additions<W extends symbol>(
     });
   }
 
-  const commands: Additions<W> & EvolutionEdit<W> = {
-    at<T>(
-      tick: Tick,
-      cause: string,
-      target: Reference<W, T> | Local<Reference<W, T>>,
-      update: Operation<T, T>,
-    ) {
-      const owner = pending.reserveLink();
-      const name = new Local<Lifetime<W>>();
-      names.set(name, owner.ref);
-      const ref = resolve(target);
-      if (!ref) {
-        failure ??= { cause: "inactive endpoint", role: "target", target };
-        return name;
-      }
-      if (!timing)
-        return resources.prepare(owner.ref, () => {
-          throw Error("expected a timed world");
-        });
-      const at = resources.prepare(owner.ref, () => {
-        if (resources.get(tick, "unit") !== "simulation tick")
-          throw Error("expected a simulation tick");
-        return resources.get(tick, "value");
-      });
-      const request = source(owner.ref, at, cause, ref, update);
-      deadlines.push(request);
-      links.push({
-        uses: [request],
-        enroll: (release) => owner.enroll(timing.pending.add(request, release)),
-      });
+  function scheduleRequest<R extends Lifetime<W>>(
+    tick: Tick,
+    cause: string,
+    target: R | Local<R>,
+    build: (
+      when: { owner: Lifetime<W>; tick: number; cause: string },
+      ref: R,
+    ) => Request<W>,
+  ) {
+    const owner = pending.reserveLink();
+    const name = new Local<Lifetime<W>>();
+    names.set(name, owner.ref);
+    const ref = resolve(target);
+    if (!ref) {
+      failure ??= { cause: "inactive endpoint", role: "target", target };
       return name;
+    }
+    if (!timing)
+      return resources.prepare(owner.ref, () => {
+        throw Error("expected a timed world");
+      });
+    const at = resources.prepare(owner.ref, () => {
+      if (resources.get(tick, "unit") !== "simulation tick")
+        throw Error("expected a simulation tick");
+      return resources.get(tick, "value");
+    });
+    const request = build({ owner: owner.ref, tick: at, cause }, ref);
+    deadlines.push(request);
+    if (request.kind === "release" && !(target instanceof Local))
+      releases.push(request.target);
+    links.push({
+      uses: request.kind === "release" ? [] : [request],
+      enroll: (release) => owner.enroll(timing.pending.add(request, release)),
+    });
+    return name;
+  }
+  const releases: Array<Lifetime<W>> = [];
+  const commands: Additions<W> & EvolutionEdit<W> = {
+    at(tick, cause, target, update) {
+      return scheduleRequest(tick, cause, target, (when, ref) =>
+        source(when, "source", ref, update),
+      );
+    },
+    queue(tick, cause, target, update) {
+      return scheduleRequest(tick, cause, target, (when, ref) =>
+        source(when, "input", ref, update),
+      );
+    },
+    queueRelease(tick, cause, target) {
+      return scheduleRequest(tick, cause, target, (when, ref) => ({
+        ...when,
+        kind: "release",
+        target: ref,
+      }));
     },
     derive(target, operation, roles, provider, project) {
       return commands.solve(
@@ -489,8 +512,16 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       survives: (reading: Reading<W, unknown>) => boolean,
+      live: (target: Lifetime<W>) => boolean,
     ) {
       if (failure) return failure;
+      for (const target of releases)
+        if (!live(target))
+          return {
+            cause: "inactive endpoint",
+            role: "release",
+            target,
+          } as const;
       if (timing)
         for (const request of deadlines)
           resources.prepare(request.owner, () =>

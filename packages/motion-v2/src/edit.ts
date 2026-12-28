@@ -50,6 +50,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     const draft: Edit<W> & EvolutionEdit<W> = {
       ...changes.declare(guard, scope?.owner),
+      queue(tick, cause, target, update) {
+        return adding().queue(tick, cause, target, update);
+      },
+      queueRelease(tick, cause, target) {
+        return adding().queueRelease(tick, cause, target);
+      },
       at(tick, cause, target, update) {
         return adding().at(tick, cause, target, update);
       },
@@ -166,7 +172,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let round: ReturnType<typeof graph.evaluate> | undefined;
   if (describe && typeof describe !== "function") {
     retiring.add(describe.owner);
-    describe.apply(changes);
+    if (describe.kind === "release") {
+      if (members.get(describe.target)) retiring.add(describe.target);
+    } else describe.apply(changes);
   } else if (describe) {
     const issue = declare(describe, (guard) => describe(declaration(guard)));
     if (issue.cause) return issue;
@@ -217,6 +225,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
+        (ref) => !!members.get(ref) && !departing.has(ref),
       );
     if (invalid) return invalid;
     // Only a nested topology change can invalidate the selected order.

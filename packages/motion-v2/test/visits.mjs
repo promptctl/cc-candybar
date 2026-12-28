@@ -22,6 +22,12 @@ globalThis.Set = class extends Set {
     super(items);
     allocated(this, items);
   }
+  // Polling an empty ready set never visits an entry.
+  /** @override */
+  get size() {
+    if (measurement) measurement.sizeReads++;
+    return super.size;
+  }
 };
 function instrument(prototype) {
   const base = Object.getPrototypeOf(prototype);
@@ -52,6 +58,7 @@ instrument(Set.prototype);
 function measure(fn) {
   measurement = {
     visits: 0,
+    sizeReads: 0,
     operations: 0,
     copied: 0,
     collections: 0,
@@ -519,6 +526,99 @@ function observations(size, motion) {
 }
 
 /** @param {Motion} motion */
+function deadlines(size, motion) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const { time } = world;
+  const width = ok(world.admit(location));
+  /** @type {import("../src/index.js").Evolution<number, number, readonly [number], never, "width">} */
+  const rule = {
+    initial: 0,
+    evolve(_, next) {
+      if (measurement) measurement.calculations++;
+      return {
+        next,
+        output: [next],
+        needs: [{ kind: "change", input: "width", cause: "resize" }],
+      };
+    },
+  };
+  /**
+   * @param {import("../src/index.js").TimedEdit<symbol>} d
+   * @param {import("../src/index.js").InputAt<symbol, number>} input
+   */
+  function reader(d, input) {
+    d.evolve([d.admit(location)], rule, ["width"], { width: input }, (n) => n);
+  }
+  /** @param {number} value */
+  function increment(value) {
+    if (measurement) measurement.calls++;
+    return value + 1;
+  }
+  /** @returns {import("../src/index.js").Tick} */
+  const tick = (value) => ({ unit: "simulation tick", value });
+  ok(
+    world.edit((d) => {
+      reader(d, motion.accepted(width));
+      for (let i = 0; i < size; i++) {
+        const other = d.admit(location);
+        reader(d, motion.accepted(other));
+        d.at(tick(1000000 + i), "later", other, increment);
+      }
+    }),
+  );
+  function run(count, readers, sources = 0) {
+    const cost = measure(() => ok(time.advance(count)));
+    assert.equal(cost.calculations, readers);
+    assert.equal(cost.calls, sources);
+    return cost;
+  }
+  run(1, size + 1);
+  const edit = measure(() => ok(world.set(width, 5)));
+  assert.equal(edit.calculations, 0);
+  const active = run(1, 1);
+  const schedule = (after) =>
+    ok(
+      world.edit(
+        (d) =>
+          /** @type {const} */ ([
+            d.at(tick(time.tick.value + after), "resize", width, increment),
+          ]),
+      ),
+    )[0];
+  const source = schedule(10);
+  assert.equal(time.wake?.delay.value, 100);
+  const cancel = measure(() => ok(world.withdraw(source)));
+  assert.equal(cancel.calls, 0);
+  const idle = run(360000, 0);
+  assert.equal(idle.visits, 0);
+  assert.equal(idle.captures, 0);
+  assert.deepEqual(run(1, 0), idle);
+
+  const topology = measure(() =>
+    ok(
+      world.edit((d) => {
+        reader(d, motion.accepted(width));
+      }),
+    ),
+  );
+  assert.equal(topology.acquired, 1);
+  assert.equal(topology.calculations, 0);
+  run(1, 1);
+  const add = measure(() => schedule(180000));
+  assert.equal(add.calls, 0);
+  const quiet = run(360000, 2, 1);
+  assert.equal(ok(world.read(width)), 6);
+  // Keep one idle span on each side of the dispatch and shorten both.
+  schedule(1);
+  assert.deepEqual(run(3, 2, 1), quiet);
+  assert.equal(ok(world.read(width)), 7);
+  return { edit, active, cancel, idle, add, quiet };
+}
+
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
   const extra = (size) =>
     active(size, true, motion).visits - active(size, false, motion).visits;
@@ -527,7 +627,14 @@ export function verifyVisits(motion) {
     extra(64),
     "one nested change must not rescan every prefix",
   );
-  for (const run of [exercise, reassign, incremental, advance, transfers]) {
+  for (const run of [
+    exercise,
+    reassign,
+    incremental,
+    advance,
+    transfers,
+    deadlines,
+  ]) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
   }

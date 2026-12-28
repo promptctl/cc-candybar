@@ -89,6 +89,12 @@ export interface EvolutionEdit<W extends symbol> {
     target: Reference<W, T> | Local<Reference<W, T>>,
     update: Operation<NoInfer<T>, NoInfer<T>>,
   ): Local<Lifetime<W>>;
+  queue: EvolutionEdit<W>["at"];
+  queueRelease(
+    tick: Tick,
+    cause: string,
+    target: Lifetime<W> | Local<Lifetime<W>>,
+  ): Local<Lifetime<W>>;
   transform<
     S,
     I,

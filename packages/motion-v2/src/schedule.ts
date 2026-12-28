@@ -3,34 +3,43 @@ import { attempt } from "./provision.js";
 import type { Lifetime, Reference } from "./access.js";
 import type { Step, Tick } from "./description.js";
 
-export interface Request<W extends symbol> {
+interface Appointment<W extends symbol> {
   readonly tick: number;
   readonly cause: string;
   readonly owner: Lifetime<W>;
-  readonly apply: (commands: {
-    update<T>(target: Reference<W, T>, operation: (value: T) => T): void;
-  }) => void;
 }
+
+export type Request<W extends symbol> = Appointment<W> &
+  (
+    | {
+        readonly kind: "release";
+        readonly target: Lifetime<W>;
+      }
+    | (Use<W> & {
+        readonly kind: "source" | "input";
+        readonly apply: (commands: {
+          update<T>(target: Reference<W, T>, operation: (value: T) => T): void;
+        }) => void;
+      })
+  );
 // A pending action must not retain the provisional registry or other
 // declarations submitted alongside it. The destination is also its use.
 export function source<W extends symbol, T>(
-  owner: Lifetime<W>,
-  tick: number,
-  cause: string,
+  when: Appointment<W>,
+  kind: "input" | "source",
   reading: Reference<W, T>,
   operation: (v: T) => T,
 ) {
   return {
-    owner,
-    tick,
-    cause,
+    ...when,
+    kind,
     reading,
     role: "target",
     exclusive: false,
     apply({ update }) {
-      update(reading, (value) => attempt(owner, () => operation(value)));
+      update(reading, (value) => attempt(when.owner, () => operation(value)));
     },
-  } satisfies Request<W> & Use<W>;
+  } satisfies Request<W>;
 }
 
 export interface Timing<W extends symbol> {
@@ -55,9 +64,11 @@ export function schedule<W extends symbol>() {
   const entries: Entry[] = [];
   let order = 0;
   function before(a: Entry, b: Entry) {
-    return a.request.tick === b.request.tick
-      ? a.order < b.order
-      : a.request.tick < b.request.tick;
+    if (a.request.tick !== b.request.tick)
+      return a.request.tick < b.request.tick;
+    const due = a.request.kind === "source",
+      other = b.request.kind === "source";
+    return due === other ? a.order < b.order : !due;
   }
   function move(entry: Entry, here: number) {
     entries[here] = entry;
