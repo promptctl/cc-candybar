@@ -662,11 +662,12 @@ export function additions<W extends symbol>(
         if (!("evaluate" in rule))
           resources.prepare(owner, () => {
             if (!step) throw Error("expected a timed world");
+            const prior = seed?.frontier.steps.get(seed.before(owner));
             if ("initialize" in rule)
               rule.initialize?.(
                 step,
                 resources.checkActive,
-                seed?.frontier.steps.get(seed.before(owner))?.history,
+                prior?.kind === "evolution" ? prior.history : undefined,
               );
           });
       for (const create of requests.values()) create();
