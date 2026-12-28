@@ -3,6 +3,7 @@ import type { Identity, Events, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
 import type { Applied } from "./contribution.js";
 import type { MaterialTransfer, AcceptedBindings } from "./material.js";
+import type { TimedOccurrence } from "./evolution.js";
 import type { Scalar } from "./values.js";
 
 type Movement = Applied | MaterialTransfer;
@@ -17,10 +18,9 @@ export interface Evidence {
   readonly transfers: readonly Movement[];
 }
 
-export interface Emission {
+export interface Emission extends TimedOccurrence {
   readonly origin: Identity<symbol>;
   readonly position: number;
-  readonly payloads: readonly Scalar[];
 }
 interface Fact {
   readonly origin: Identity<symbol>;
@@ -29,9 +29,9 @@ interface Fact {
   readonly revision: number;
 }
 
-export interface Occurrence<E extends Scalar = Scalar> extends Fact {
+export interface Occurrence<E extends Scalar = Scalar>
+  extends Fact, TimedOccurrence<E> {
   readonly kind: "occurrence";
-  readonly payload: E;
 }
 export interface Retirement extends Fact {
   readonly kind: "retirement";
@@ -150,8 +150,8 @@ export function streams() {
                 (a, b) =>
                   a.revision - b.revision ||
                   a.tick.value - b.tick.value ||
-                  Number(a.kind === "retirement") -
-                    Number(b.kind === "retirement") ||
+                  (a.kind === "occurrence" ? a.offset.value : Infinity) -
+                    (b.kind === "occurrence" ? b.offset.value : Infinity) ||
                   rank.get(a.origin)! - rank.get(b.origin)!,
               );
             for (const fact of facts)
@@ -190,23 +190,23 @@ function recording(publish: (event: Occurrence) => void) {
       // The accepted report takes ownership of the staged emissions. Execution
       // order is causal, while the host requests declaration order for ties.
       const emissions = evidence.emissions.sort(
-        (a, b) => a.position - b.position,
+        (a, b) => a.offset.value - b.offset.value || a.position - b.position,
       );
       for (const movement of evidence.transfers)
         transfers.push({ ...movement, id: Symbol(), interval, revision });
-      for (const { origin, payloads } of emissions)
-        for (const payload of payloads) {
-          const fact = Object.freeze({
-            kind: "occurrence" as const,
-            origin,
-            payload,
-            id: Symbol(),
-            tick,
-            revision,
-          });
-          occurrences.push(fact);
-          publish(fact);
-        }
+      for (const { origin, offset, payload } of emissions) {
+        const fact = Object.freeze({
+          kind: "occurrence" as const,
+          origin,
+          offset,
+          payload,
+          id: Symbol(),
+          tick,
+          revision,
+        });
+        occurrences.push(fact);
+        publish(fact);
+      }
     },
     report(outcome: Outcome<undefined>): Report {
       return {

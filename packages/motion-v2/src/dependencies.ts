@@ -311,11 +311,8 @@ export function dependencies<W extends symbol>() {
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
-          emissions.push({
-            origin: step.owner,
-            position,
-            payloads: result.occurrences,
-          });
+          for (const fact of result.occurrences)
+            emissions.push({ origin: step.owner, position, ...fact });
         }
         commit.push(() => {
           if ("receiving" in rule) rule.receiving?.consume();

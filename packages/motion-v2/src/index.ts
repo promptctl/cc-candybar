@@ -31,6 +31,7 @@ export type {
 } from "./occurrence.js";
 export type {
   Activity,
+  TimedOccurrence,
   Exchange,
   Evolution,
   Evolved,

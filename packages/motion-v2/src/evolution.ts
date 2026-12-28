@@ -6,8 +6,12 @@ export interface AdvanceNeed {
   readonly kind: "advance";
   readonly cause: string;
 }
+export interface TimedOccurrence<E extends Scalar = Scalar> {
+  readonly offset: Step;
+  readonly payload: E;
+}
 export interface Activity<E extends Scalar = Scalar> {
-  readonly occurrences?: readonly E[];
+  readonly occurrences?: ReadonlyArray<E | TimedOccurrence<E>>;
   readonly needs: readonly AdvanceNeed[];
 }
 // Only the solver knows whether it can recover its previous state.
@@ -62,14 +66,20 @@ export type Evolution<S, I, O, E extends Scalar = Scalar> = {
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
 
-export interface PreparedEvolution<O = readonly unknown[]> extends Activity {
+export interface PreparedEvolution<O = readonly unknown[]> {
+  readonly needs: readonly AdvanceNeed[];
+  readonly occurrences?: readonly TimedOccurrence[];
   readonly exchanges?: readonly Exchange[];
   readonly output: O;
   readonly publish?: () => void;
 }
 
 // Retain the requested work and facts before the author reuses its buffers.
-function activity(result: Activity, read: ReturnType<typeof checkedAccess>) {
+function activity(
+  result: Activity,
+  step: Step,
+  read: ReturnType<typeof checkedAccess>,
+) {
   const requests = read(result, "needs");
   const count = read(requests, "length");
   const needs: AdvanceNeed[] = [];
@@ -81,8 +91,26 @@ function activity(result: Activity, read: ReturnType<typeof checkedAccess>) {
   const values = read(result, "occurrences");
   if (!values) return { needs };
   const length = read(values, "length");
-  const occurrences: Scalar[] = [];
-  for (let i = 0; i < length; i++) occurrences.push(read(values, i));
+  const occurrences: TimedOccurrence[] = [];
+  for (let i = 0; i < length; i++) {
+    const event = read(values, i);
+    if (event !== null && typeof event === "object") {
+      const offset = read(event, "offset"),
+        unit = read(offset, "unit"),
+        value = read(offset, "value");
+      if (
+        unit !== step.unit ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > step.value
+      )
+        throw RangeError("occurrence outside interval");
+      occurrences.push({
+        offset: Object.freeze({ unit, value }),
+        payload: read(event, "payload"),
+      });
+    } else occurrences.push({ offset: step, payload: event });
+  }
   return { needs, occurrences };
 }
 
@@ -96,7 +124,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
     ): PreparedEvolution {
       return {
         output: [],
-        ...activity(operation(interval), checkedAccess(check)),
+        ...activity(operation(interval), interval.step, checkedAccess(check)),
       };
     },
   };
@@ -149,7 +177,7 @@ export function history<S, I, O, U = never>(
       const next = Reflect.apply(capture, rule, [proposed]);
       const output = read(result, "output");
       return {
-        ...activity(result, read),
+        ...activity(result, interval.step, read),
         exchanges: read(result, "exchanges"),
         output,
         publish() {

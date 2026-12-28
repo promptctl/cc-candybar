@@ -705,6 +705,17 @@ To merge streams, pass producers in the desired tie order, for example
 first. Each producer keeps its local order. A duplicate or inactive source
 refuses the entire request. The host report keeps its own declaration order.
 
+A scalar occurrence happens at the interval end. For an earlier event, supply
+`{ payload, offset: { unit: "simulation ms", value: 2 } }`. The offset is
+measured from the interval start. An offset outside the step refuses the
+interval. The event carries that offset and its integer publication tick.
+See `example/instant.ts` for a merge of three producers.
+
+Withdrawal ends delivery after any final accepted events and one retirement
+record. In a merged stream the other producers remain active. Calling
+`unsubscribe()` on the reader instead drops everything unread. See
+`example/retirement.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
