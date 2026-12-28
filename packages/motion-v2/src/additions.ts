@@ -3,6 +3,7 @@ import {
   reduction,
   submitted,
   type Contribution,
+  type Supply,
 } from "./contribution.js";
 import type { Receiver } from "./description.js";
 import { Portion, type Output } from "./output.js";
@@ -69,6 +70,22 @@ export interface EvolutionEdit<W extends symbol> {
     amount: NoInfer<Q>,
     ...policy: Capture<NoInfer<Q>>
   ): undefined;
+  contribute<
+    Q,
+    I,
+    const D extends readonly [PropertyKey, ...PropertyKey[]],
+    const P extends Readonly<
+      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
+    >,
+  >(
+    to: Receiving<W, Q> | Local<Receiving<W, Q>>,
+    supply: Supply<NoInfer<Q>>,
+    operation: Operation<I, NoInfer<Q>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<Projection<D, P, I>>,
+    ...policy: Capture<NoInfer<Q>>
+  ): Local<Lifetime<W>>;
   onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
   evolve<
     const T extends readonly [unknown, ...unknown[]],
@@ -324,6 +341,47 @@ export function additions<W extends symbol>(
       incoming.push({
         to: ref,
         capture: () => submitted(ref, source, amount, policy),
+      });
+    },
+    contribute(to, supply, operation, roles, provider, project, ...policy) {
+      const owner = pending.reserveLink();
+      return attach(owner.ref, roles, provider, timed, (inputs) => {
+        const target = resolve(to);
+        if (!target) {
+          failure ??= {
+            cause: "inactive endpoint",
+            target: to,
+            role: "receiver",
+          };
+          return undefined;
+        }
+        const run = application(inputs, operation, project);
+        const source = resources.get(supply, "source"),
+          decide = resources.get(supply, "decide");
+        calculations.push({
+          owner: owner.ref,
+          inputs,
+          outputs: [],
+          rule: {
+            to: target,
+            needs: [],
+            send(sample, check) {
+              const result = run(sample, check);
+              check();
+              const decision = Reflect.apply(decide, supply, [result]);
+              check();
+              if (decision === "wait") return { needs: [] };
+              return {
+                offer: submitted(target, source, result, policy),
+                needs:
+                  decision === "repeat"
+                    ? [{ kind: "advance", cause: source }]
+                    : [],
+              };
+            },
+          },
+        });
+        return { uses: inputs, enroll: owner.enroll };
       });
     },
     onInterval(operation) {

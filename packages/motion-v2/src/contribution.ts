@@ -2,6 +2,10 @@ import type { Identity, Lifetime } from "./access.js";
 import type { Interval, Receiver } from "./description.js";
 import { hold, type Capture } from "./values.js";
 
+export interface Supply<Q> {
+  readonly source: string;
+  readonly decide: (amount: Q) => "once" | "repeat" | "wait";
+}
 export interface Contribution<W extends symbol> {
   readonly to: Lifetime<W>;
   readonly source: string;
@@ -36,9 +40,13 @@ export function inbox<W extends symbol>() {
     submit(item: Contribution<W>) {
       pending.push(item);
     },
-    prepare(transfers: Applied[], check: () => void) {
+    prepare(
+      transfers: Applied[],
+      check: () => void,
+      calculated?: ReadonlyArray<Contribution<W>>,
+    ) {
       const values: unknown[] = [];
-      for (const offer of pending) {
+      for (const offer of calculated ? pending.concat(calculated) : pending) {
         check();
         values.push(offer.read());
         check();

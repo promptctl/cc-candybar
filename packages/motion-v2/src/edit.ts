@@ -98,6 +98,17 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       submit(to, source, amount, ...policy) {
         return adding().submit(to, source, amount, ...policy);
       },
+      contribute(to, supply, operation, roles, provider, project, ...policy) {
+        return adding().contribute(
+          to,
+          supply,
+          operation,
+          roles,
+          provider,
+          project,
+          ...policy,
+        );
+      },
       onInterval(operation) {
         return adding().onInterval(operation);
       },

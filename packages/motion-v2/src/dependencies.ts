@@ -228,6 +228,7 @@ export function dependencies<W extends symbol>() {
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
       const transfers: Applied[] = [];
+      let calculated: Map<Calculation<W>, Array<Contribution<W>>> | undefined;
       function enqueue(step: Calculation<W>) {
         if (!interval && plan.timed.has(step))
           commit.push(() => schedule(step));
@@ -237,8 +238,29 @@ export function dependencies<W extends symbol>() {
         const { rule } = step;
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
+        if ("send" in rule) {
+          const receiver = plan.steps.get(rule.to);
+          if (!receiver) throw Error("lost receiver");
+          const { offer, needs } = rule.send(sample, checkActive);
+          if (offer) {
+            calculated ??= new Map();
+            const offers = calculated.get(receiver) ?? [];
+            offers.push(offer);
+            calculated.set(receiver, offers);
+            pending.add(receiver);
+          }
+          commit.push(() => {
+            rule.needs = needs;
+            if (needs.length) schedule(step);
+          });
+          return [];
+        }
         const batch =
-          rule.receiving?.prepare(transfers, checkActive) ?? noInput;
+          rule.receiving?.prepare(
+            transfers,
+            checkActive,
+            calculated?.get(step),
+          ) ?? noInput;
         checkActive();
         const result = rule.evolve(sample, checkActive, interval, batch);
         if (result.occurrences?.length) {

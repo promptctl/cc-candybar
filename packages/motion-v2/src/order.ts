@@ -1,4 +1,4 @@
-import type { inbox } from "./contribution.js";
+import type { inbox, Contribution } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
@@ -20,6 +20,14 @@ export interface Destination<W extends symbol> extends Measurement<W> {
 }
 type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
+  | {
+      readonly to: Lifetime<W>;
+      readonly send: (
+        sample: Sample<W>,
+        check: () => void,
+      ) => { offer?: Contribution<W>; needs: readonly AdvanceNeed[] };
+      needs: readonly AdvanceNeed[];
+    }
   | {
       readonly evaluate: (
         sample: Sample<W>,
@@ -63,14 +71,27 @@ export function empty<W extends symbol>(
     writers: new Map<object, Array<{ step: Step; output: Destination<W> }>>(),
   };
 }
-// Only current inputs require a producer. Follow their edges to report a
+// Follow current inputs and contributions to their producers to report a
 // real loop without including a downstream consumer that led to the loop.
 export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   type Step = Calculation<W>;
   const plan = empty(all);
   const { writers, consumers, declared, rank } = plan;
+  const senders = new Map<Step, Step[]>();
   for (const step of all.values()) {
     if ("evolve" in step.rule) declared.set(step, declared.size);
+    if ("send" in step.rule) {
+      const receiver = all.get(step.rule.to);
+      if (!receiver || !("receiving" in receiver.rule))
+        return {
+          cause: "inactive endpoint",
+          target: step.rule.to,
+          role: "receiver",
+        } as const;
+      const sources = senders.get(receiver) ?? [];
+      sources.push(step);
+      senders.set(receiver, sources);
+    }
     for (const input of step.inputs) {
       const entries = consumers.get(input.reading) ?? [];
       entries.push({ input, step });
@@ -100,7 +121,7 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
     if (plan.timed.has(producer)) plan.timed.add(consumer);
   }
   function enter(step: Step) {
-    if ("evolve" in step.rule) plan.timed.add(step);
+    if (!("evaluate" in step.rule)) plan.timed.add(step);
     active.set(step, path.length);
     pending.push({ step, next: 0 });
   }
@@ -111,8 +132,12 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
     enter(root);
     for (let frame = pending.at(-1); frame; frame = pending.at(-1)) {
       const { step } = frame;
-      const input = step.inputs[frame.next++];
-      if (!input) {
+      const index = frame.next++;
+      const input = step.inputs[index];
+      const sender = input
+        ? undefined
+        : senders.get(step)?.[index - step.inputs.length];
+      if (!input && !sender) {
         active.delete(step);
         rank.set(step, rank.size);
         pending.pop();
@@ -121,15 +146,16 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
         path.pop();
         continue;
       }
-      if (input.when === "accepted") continue;
-      const producer = writers
-        .get(input.reading)
-        ?.find((entry) => !entry.output.coverage)?.step;
+      if (input?.when === "accepted") continue;
+      const producer = input
+        ? writers.get(input.reading)?.find((entry) => !entry.output.coverage)
+            ?.step
+        : sender;
       if (!producer)
         return {
           cause: "missing producer",
-          target: input.reading,
-          role: input.role,
+          target: input?.reading ?? step.owner,
+          role: input?.role ?? "contribution",
         } as const;
       if (rank.has(producer)) {
         inherit(step, producer);
@@ -137,7 +163,7 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
       }
       path.push({
         owner: step.owner,
-        role: input.role,
+        role: input?.role ?? "contribution",
         target: producer.owner,
       });
       const start = active.get(producer);

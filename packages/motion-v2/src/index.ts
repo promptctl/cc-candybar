@@ -16,7 +16,7 @@ export type * from "./loads.js";
 export * from "./membership.js";
 export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
-export type { Transfer } from "./contribution.js";
+export type { Transfer, Supply } from "./contribution.js";
 export type { Receiving } from "./access.js";
 export type { Occurrence } from "./occurrence.js";
 export type {
