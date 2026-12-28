@@ -1,3 +1,4 @@
+import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
 import type { PreparedEvolution } from "./evolution.js";
@@ -15,28 +16,8 @@ import {
   recipient,
   type Calculation,
   type Dependency,
-  type Measurement,
 } from "./order.js";
 
-// Both timings compare selected domain values. Capture through the storage
-// owner, separately from any copy handed to application code.
-function differs<W extends symbol>(
-  input: Measurement<W>,
-  before: () => unknown,
-  after: () => unknown,
-  check?: () => void,
-) {
-  const sample = (read: () => unknown) => {
-    const value = attempt(input.reading, read);
-    check?.();
-    const selected = attempt(input.owner, () => input.select(value));
-    check?.();
-    return selected;
-  };
-  const a = sample(before),
-    b = sample(after);
-  return !attempt(input.owner, () => input.same(a, b));
-}
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
   const noInput: readonly unknown[] = [];
@@ -71,6 +52,11 @@ export function dependencies<W extends symbol>() {
       resolved.inbox.submit(contribution);
       latest = { to: contribution.to };
       schedule(resolved.step);
+    },
+    emits(owner: object) {
+      const steps: ReadonlyMap<object, Calculation<W>> = plan.steps;
+      const step = steps.get(owner);
+      return !!step && plan.declared.has(step);
     },
     get pending() {
       return ready.size !== 0;
@@ -306,11 +292,8 @@ export function dependencies<W extends symbol>() {
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
-          emissions.push({
-            origin: step.owner,
-            position,
-            payloads: result.occurrences,
-          });
+          for (const fact of result.occurrences)
+            emissions.push({ origin: step.owner, position, ...fact });
         }
         commit.push(() => {
           if ("receiving" in rule) rule.receiving?.consume();
@@ -407,7 +390,7 @@ export function dependencies<W extends symbol>() {
       return {
         evidence: {
           consequences,
-          emissions: emissions.sort((a, b) => a.position - b.position),
+          emissions,
           transfers,
         },
         check,

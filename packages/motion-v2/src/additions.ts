@@ -10,15 +10,22 @@ import {
 } from "./contribution.js";
 import type { Receiver } from "./description.js";
 import { Portion } from "./output.js";
-import { selection, type InputAt } from "./input.js";
+import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
 import type { Step, Interval } from "./description.js";
-import { history, periodic, type Evolution } from "./evolution.js";
+import {
+  history,
+  periodic,
+  type Activity,
+  type Evolution,
+} from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
   registry,
   type Inlet,
+  type Emits,
+  type Events,
   type Produces,
   type Identity,
   type Reading,
@@ -42,7 +49,7 @@ import {
   type Inputs,
   type Projection,
 } from "./operation.js";
-import { hold, type Description, type Capture } from "./values.js";
+import { hold, type Description, type Capture, type Scalar } from "./values.js";
 
 import type {
   Additions,
@@ -128,11 +135,7 @@ export function additions<W extends symbol>(
   }
 
   function timed(input: InputAt<W, unknown>) {
-    const entry = resources.get(input, selection);
-    if (!entry) return undefined;
-    const { source, select, same } = entry;
-    const use = reading(source);
-    return use && { ...use, when: resources.get(input, "when"), select, same };
+    return resolveInput(input, resolve, resources.get);
   }
 
   function calculation<
@@ -256,12 +259,13 @@ export function additions<W extends symbol>(
       I,
       const D extends Roles,
       const P extends Sources<W, D>,
+      const E extends Scalar,
     >(
       targets: Layout<W, T>,
       receiver: Receiver<Q, R>,
-      ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P>
+      ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P, E>
     ) {
-      return calculation<T, Inlet<Q>>(
+      return calculation<T, Inlet<Q> & Emits<E>>(
         targets,
         integration.length === 1 ? undefined : integration[0],
         integration[1] ?? receiver,
@@ -335,15 +339,16 @@ export function additions<W extends symbol>(
       const K extends Roles,
       const P extends Sources<W, K>,
       const R extends Selection<W>,
+      const E extends Scalar,
     >(
-      definition: Evolution<S, I, D>,
+      definition: Evolution<S, I, D, E>,
       roles: K,
       provider: P,
       project: Projection<K, P, I>,
       resolve: (decision: D, draft: MaterialEdit<W>, owner: Lifetime<W>) => R,
       ...policy: Capture<D>
     ) {
-      const owner = pending.reserveLink<Produces<Bindings<R>>>();
+      const owner = pending.reserveLink<Produces<Bindings<R>> & Emits<E>>();
       return attach(owner.ref, roles, provider, timed, (inputs) => {
         const integration = history(
           owner.ref,
@@ -374,9 +379,11 @@ export function additions<W extends symbol>(
         return { uses: inputs, enroll: owner.enroll };
       });
     },
-    onInterval(operation) {
-      const owner = pending.reserveLink();
-      const name = new Local<Lifetime<W>>();
+    onInterval<const E extends Scalar>(
+      operation: Operation<Interval, Activity<E>>,
+    ) {
+      const owner = pending.reserveLink<Emits<E>>();
+      const name = new Local<Lifetime<W> & Events<W, E>>();
       names.set(name, owner.ref);
       links.push({ uses: [], enroll: owner.enroll });
       calculations.push({

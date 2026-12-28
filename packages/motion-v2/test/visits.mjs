@@ -62,6 +62,8 @@ function measure(fn) {
     copies: 0,
     reductions: 0,
     calls: 0,
+    selections: 0,
+    evaluations: 0,
   };
   try {
     fn();
@@ -428,6 +430,95 @@ function transfers(size, motion) {
 }
 
 /** @param {Motion} motion */
+function observations(size, motion) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const point = () => ok(world.admit(location));
+  /** @param {ReturnType<typeof point>} subject */
+  function watch(subject, samples) {
+    const input = motion.accepted(subject, (n) => {
+      if (measurement) measurement.selections++;
+      return n;
+    });
+    return ok(
+      world.watch(
+        [input],
+        (n) => {
+          if (measurement) measurement.evaluations++;
+          return n > 3;
+        },
+        (sample) => {
+          if (measurement) measurement.calls++;
+          samples.push(sample.result);
+        },
+      ),
+    );
+  }
+  const unrelated = [];
+  for (let i = 0; i < size; i++) watch(point(), unrelated);
+  assert.deepEqual(unrelated, Array(size).fill(false));
+  const width = point();
+  const a = [],
+    b = [];
+  const first = watch(width, a);
+  assert.deepEqual(a, [false]);
+  function check(readers, run, calculations = 0) {
+    const cost = measure(run);
+    assert.equal(cost.calculations, calculations);
+    assert.equal(cost.evaluations, readers);
+    assert.equal(cost.calls, readers);
+    if (readers) assert.ok(cost.captures > 0 && cost.selections > 0);
+    return cost;
+  }
+  const one = check(1, () => ok(world.set(width, 5)));
+  const equal = check(0, () => ok(world.set(width, 5)));
+  const second = watch(width, b);
+  assert.deepEqual(b, [true]);
+  const both = check(2, () => ok(world.set(width, 3)));
+
+  // A real interval owes one physical evaluation regardless of audience.
+  const signal = ok(world.install({ id: Symbol(), initial: 5 }));
+  /** @type {import("../src/index.js").Evolution<number, number, readonly [number]>} */
+  const drive = {
+    initial: 3,
+    evolve(_, next) {
+      if (measurement) measurement.calculations++;
+      return { next, output: [next], needs: [] };
+    },
+  };
+  ok(
+    world.edit((d) => {
+      d.evolve([width], drive, [0], [motion.accepted(signal)], (n) => n);
+    }),
+  );
+  const step = () => ok(world.time.advance(1));
+  const active = check(2, step, 1);
+  const idle = check(0, () => ok(world.time.advance(360000)));
+  assert.equal(idle.visits, 0);
+  assert.equal(idle.captures, 0);
+  assert.equal(idle.selections, 0);
+  const cancel = check(0, () => first.unsubscribe());
+  ok(world.set(signal, 3));
+  const remaining = check(1, step, 1);
+  const last = check(0, () => second.unsubscribe());
+  ok(world.set(signal, 5));
+  const detached = check(0, step, 1);
+  assert.equal(detached.captures, 0);
+  assert.equal(detached.selections, 0);
+  assert.equal(detached.copied, 0);
+  assert.equal(ok(world.read(width)), 5);
+  assert.deepEqual(a, [false, true, false, true]);
+  assert.deepEqual(b, [true, false, true, false]);
+  assert.equal(unrelated.length, size);
+  return {
+    attached: { one, equal, both, active, idle, cancel, remaining, last },
+    detached,
+  };
+}
+
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
   const extra = (size) =>
     active(size, true, motion).visits - active(size, false, motion).visits;
@@ -440,4 +531,9 @@ export function verifyVisits(motion) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
   }
+  // Once both local readers leave, an entirely empty index skips the lookup.
+  const local = observations(0, motion);
+  const shared = observations(32, motion);
+  assert.deepEqual(shared.attached, local.attached);
+  assert.deepEqual(observations(64, motion), shared);
 }

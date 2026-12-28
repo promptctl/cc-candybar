@@ -36,3 +36,37 @@ export function hold<T>(
     },
   };
 }
+
+export interface Batch<T> {
+  readonly length: number;
+  readonly at: (index: number) => T | undefined;
+}
+
+// A saved accessor must neither follow a reused slot nor retain the buffer.
+export function borrow<T extends Scalar, R>(
+  rows: ArrayLike<T>,
+  use: (batch: Batch<T>) => R,
+): R {
+  const length = rows.length;
+  let live: ArrayLike<T> | undefined = rows;
+  function view() {
+    if (!live) throw Error("expired batch");
+    return live;
+  }
+  try {
+    return use({
+      get length() {
+        view();
+        return length;
+      },
+      at(index) {
+        const data = view();
+        if (Number.isInteger(index) && index >= 0 && index < length)
+          return data[index];
+        return undefined;
+      },
+    });
+  } finally {
+    live = undefined;
+  }
+}

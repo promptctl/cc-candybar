@@ -3,6 +3,8 @@ import type { CycleEdge } from "./order.js";
 export type Busy =
   | "calculation in progress"
   | "checking requirements"
+  | "delivering observations"
+  | "responses in progress"
   | "publication in progress"
   | "provider read in progress";
 
@@ -47,6 +49,7 @@ export type Outcome<T> =
         | "foreign local"
         | "conflicting writes"
         | "stale calculation"
+        | "repeated response"
         | Busy;
       readonly revision: number;
     }

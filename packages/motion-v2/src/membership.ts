@@ -1,7 +1,15 @@
+import { responses, type Control } from "./responses.js";
+import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
-import type { Step, Interval } from "./description.js";
-import { recording, type Evidence } from "./occurrence.js";
+import type { Step, Interval, Tick } from "./description.js";
+import {
+  streams,
+  type Evidence,
+  type Cursor,
+  type Payload,
+  type Producers,
+} from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
@@ -31,21 +39,50 @@ import {
   type Bindings,
   type Selection,
 } from "./edit.js";
-import type { Description, Capture } from "./values.js";
+import {
+  borrow,
+  type Batch,
+  type Scalar,
+  type Description,
+  type Capture,
+} from "./values.js";
 
 export interface Observations<W extends symbol, Stamp extends object> {
+  readonly watch: Watch<W, Stamp>;
+  readonly control: Control<W, Stamp>;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
+  borrow<T, V extends Scalar, R>(
+    target: Reading<W, T>,
+    select: (value: T) => ArrayLike<V>,
+    use: (batch: Batch<V>) => R,
+  ): Outcome<R> & Stamp;
   evaluate<T>(query: Query<W, T>): Outcome<T> & Stamp;
 }
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(_scope: W, step?: Step) {
+function open<W extends symbol>(
+  _scope: W,
+  timing?: { step: Step; tick: () => Tick },
+) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
+  const events = streams();
+  const observers = watches(members);
+  function subscribe<const P extends Producers<W>>(
+    ...sources: P
+  ): Outcome<Cursor<Payload<P[number]>>> {
+    return access(sources, () =>
+      events.subscribe(sources, graph.emits, revision),
+    );
+  }
   let revision = 0;
+  const replies = responses<W>(
+    (controller, action) => change<undefined>(controller, action),
+    () => revision,
+  );
   let stopped: "disposed" | Fault | undefined;
   const interrupted = Symbol("world unavailable");
   let busy: Busy | undefined;
@@ -115,7 +152,16 @@ function open<W extends symbol>(_scope: W, step?: Step) {
       );
       return { ...result, ...when };
     }
+    const register = observers.register(() => revision, stamp);
+    const watch: Watch<W, Stamp> = (inputs, measure, notify) =>
+      access(inputs, () =>
+        exclusive("delivering observations", () =>
+          register(inputs, measure, notify),
+        ),
+      );
     return {
+      watch,
+      control: replies.control(watch),
       claimAt(slot) {
         return observe(
           slot,
@@ -129,6 +175,13 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         );
       },
 
+      borrow(target, select, use) {
+        return observe(target, members.value(target), (stored) =>
+          exclusive("provider read in progress", () =>
+            borrow(select(stored.read()), use),
+          ),
+        );
+      },
       evaluate<T>(query: Query<W, T>) {
         return observe(query, members.query(query), (evaluate) =>
           evaluate(members.sample),
@@ -172,7 +225,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           graph,
           resources,
           typeof request === "function" ? request : undefined,
-          step,
+          timing?.step,
           typeof request === "function" ? undefined : request.interval,
         );
         const stoppedAt = unavailable(target);
@@ -180,12 +233,25 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
+        const notify = exclusive("delivering observations", () =>
+          observers.prepare(plan.prepared, plan.retiring),
+        );
         resources.accept();
-        return commit((at) => {
+        const published = commit((at) => {
           const result = plan.publish();
           if (typeof request !== "function") request.advance(at, plan.evidence);
+          if (timing && plan.retiring.size) {
+            const tick = timing.tick();
+            for (const target of plan.retiring)
+              events.retire(target, "withdrawn", at, tick);
+          }
           return result;
         });
+        if (notify) {
+          exclusive("delivering observations", notify);
+          replies.drain();
+        }
+        return published;
       } catch (error) {
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
@@ -225,7 +291,9 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     add: (edit: Edit<W>) => Local<T>,
   ): Outcome<T> {
     const changed = change(target, (d) => [add(d)] as const);
-    return changed.accepted ? accepted(changed.result[0]) : changed;
+    return changed.accepted
+      ? accepted(changed.result[0], changed.revision)
+      : changed;
   }
 
   function edit(
@@ -243,8 +311,10 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   function dispose(): Outcome<undefined> {
     if (stopped === "disposed") return ended(dispose);
     return enter(dispose, () =>
-      commit(() => {
+      commit((at) => {
         stopped = "disposed";
+        if (timing) events.dispose(at, timing.tick());
+        observers.dispose();
         graph.dispose();
         members.dispose();
         return undefined;
@@ -260,9 +330,16 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     progress: (count: number) => void,
     timed?: {
       next: () => Interval;
-      record: ReturnType<typeof recording>["record"];
+      record: (facts: Evidence, interval: Interval, revision: number) => void;
     },
   ): Outcome<undefined> {
+    if (replies.active)
+      return {
+        accepted: false,
+        cause: "responses in progress",
+        target: calculate,
+        revision,
+      };
     if (calculating)
       return {
         accepted: false,
@@ -274,6 +351,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
       calculating = true;
       try {
         let remaining = begin();
+        let last = revision;
         while (
           remaining &&
           (graph.pending || (timed && graph.requiresInterval))
@@ -287,10 +365,14 @@ function open<W extends symbol>(_scope: W, step?: Step) {
             interval,
           });
           if (!result.accepted) return result;
+          // A controller can have accepted a later edit before change returns.
+          last = result.revision;
           remaining--;
+          const closed = unavailable(calculate);
+          if (remaining && closed) return closed;
         }
         if (remaining) progress(remaining);
-        return accepted(undefined);
+        return accepted(undefined, last);
       } finally {
         calculating = false;
       }
@@ -379,7 +461,20 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     },
   };
 
-  return { world, edit, run, observations };
+  return {
+    world,
+    edit,
+    advance(
+      begin: () => number,
+      progress: (count: number) => void,
+      next: () => Interval,
+    ) {
+      const { record, report } = events.recording();
+      return report(run(begin, progress, { next, record }));
+    },
+    observations,
+    subscribe,
+  };
 }
 
 export interface Submit<W extends symbol, Draft extends Edit<W>> {
@@ -399,14 +494,14 @@ export function createWorld<W extends symbol>(scope: W) {
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
-  const { world, run, edit, observations } = open(scope, fixed);
-  const time = clock(fixed, (begin, progress, next) => {
-    const { record, report } = recording();
-    return report(run(begin, progress, { next, record }));
+  const { world, advance, edit, observations, subscribe } = open(scope, {
+    step: fixed,
+    tick: () => time.tick,
   });
+  const time: ReturnType<typeof clock> = clock(fixed, advance);
   return Object.assign(
     world,
-    { time, edit } as const,
+    { time, edit, subscribe } as const,
     observations(() => ({ tick: time.tick }) as const),
   );
 }

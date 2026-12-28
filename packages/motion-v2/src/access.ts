@@ -47,6 +47,10 @@ export class Query<W extends symbol, T> extends Access<
 
 export type Identity<W extends symbol> = Access<W, unknown>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
+export interface Emits<E> {
+  readonly occurrence: E;
+}
+export type Events<W extends symbol, E> = Access<W, Emits<E>>;
 export interface Produces<R> {
   readonly bindings: () => R;
 }

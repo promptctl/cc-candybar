@@ -367,6 +367,13 @@ or publishes the value. Preparation leaves accepted data intact. Publication
 and retirement must complete synchronously without failure. The remaining
 rows are available in bulk without individual references.
 
+Use `world.borrow(layout, select, use)` to read a packed range of scalar
+values at one revision. The provider selects an array-like range from the
+current layout. The consumer can read its length and call `at(index)` until
+the synchronous callback returns or throws. Copy the values you need within
+that callback. A saved accessor expires and the world cannot edit or advance
+during this access period. The result carries the same stamp as a value read.
+
 A provider can make another edit while preparing a change. The world checks
 the target again before publishing it. During publication, a nested read or
 edit is refused with `publication in progress`. This keeps a provider from
@@ -441,8 +448,11 @@ completed acquisitions in reverse order if the proposal fails. See
 
 A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.
-Acceptance calls `publish()` once. Both operations must complete without
-failure.
+Acceptance calls `publish()` once on a surviving destination. When a solver
+supplies a final value to a collector that retires the donor in that same
+interval, the collector sees the prepared value. The world discards that
+preparation and retires the old storage directly. Publication and cleanup
+must complete without failure.
 
 ## Reserve a destination
 
@@ -675,15 +685,61 @@ The accepted split record links each region to its binding and quantities.
 The previous body and connection retire in that revision. A point on the
 seam requires the author's choice. A unique surviving location needs none.
 
+## Observe accepted changes
+
+Use `world.watch([accepted(panel, p => p.width)], width => width > 3, notify)`
+to receive an initial sample and one evaluation per relevant accepted revision.
+The callback gets the result, revision and, for a timed world, the tick.
+A grouped edit delivers one consistent sample. The watch ends on withdrawal
+of a required reading, explicit `unsubscribe()` or disposal. A failing
+observer stops and reports its own `failure`. Other readers keep working.
+See `example/gauge.ts`.
+
+An active controller uses `world.control(inputs, measure, (sample, respond) => …)`.
+Submit an edit during the callback with `respond(d => d.set(target, value))`.
+The returned receipt gets its `outcome` after this delivery finishes. Responses
+run in submission order, each at its own edit boundary, before the next
+simulation interval. Unsubscribing leaves already submitted edits in place.
+The triggering edit or interval reports its own revision.
+
+For immediate feedback, the measured scalar identifies the controller’s
+progress. Use `respond(edit, progress)` when progress depends on another
+quantity, such as a remaining count. A structured measurement requires
+that explicit scalar. Returning to the same controller and progress value
+along one chain refuses the repeating request with `repeated response`
+and stops that controller. Two separate submissions can still be equal.
+See `example/controller.ts`.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`
 for an alarm on the next interval. No input, stored output or history is
 required. A solver can include `occurrences` in its result too. Each scalar
 payload receives a distinct identity, origin, tick and revision in the
-advancing call's `occurrences`. Within a tick this report follows producer
-declaration order, then each producer's array order. Refused attempts
+advancing call's `occurrences`. Within a tick this report follows physical
+instant, breaking ties by producer declaration order and then array order. Refused attempts
 contribute nothing. See `example/alarm.ts`.
+
+Pass the producer to `world.subscribe(producer)` for a reader of subsequent
+occurrences. Each `read()` returns this reader’s unread batch. The events
+carry the same identities as the host report, even between slow reads.
+See `example/deliveries.ts` for independent readers and a failed interval.
+
+To merge streams, pass producers in the desired tie order, for example
+`world.subscribe(second, first)`. Earlier revisions and instants still come
+first. Each producer keeps its local order. A duplicate or inactive source
+refuses the entire request. The host report uses declaration order for ties.
+
+A scalar occurrence happens at the interval end. For an earlier event, supply
+`{ payload, offset: { unit: "simulation ms", value: 2 } }`. The offset is
+measured from the interval start. An offset outside the step refuses the
+interval. The event carries that offset and its integer publication tick.
+See `example/instant.ts` for a merge of three producers.
+
+Withdrawal ends delivery after any final accepted events and one retirement
+record. In a merged stream the other producers remain active. Calling
+`unsubscribe()` on the reader instead drops everything unread. See
+`example/retirement.ts`.
 
 ## Advance simulation time
 

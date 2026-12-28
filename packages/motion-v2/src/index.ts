@@ -14,15 +14,26 @@ export type {
 export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
+export type { Control, Response, Respond } from "./responses.js";
+export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
 export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
 export type { Supply, Flow, Route } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
 export type { Receiving, Transformation } from "./access.js";
 export { exchange } from "./evolution.js";
-export type { Transfer, Occurrence } from "./occurrence.js";
+export type {
+  Transfer,
+  Occurrence,
+  Retirement,
+  Delivery,
+  Cursor,
+  Payload,
+  Producers,
+} from "./occurrence.js";
 export type {
   Activity,
+  TimedOccurrence,
   Exchange,
   Evolution,
   Evolved,
@@ -33,6 +44,7 @@ export type { Interval, Step } from "./description.js";
 export type { Elapsed, Advance } from "./clock.js";
 export type {
   Identity,
+  Events,
   Reading,
   Reference,
   Lifetime,
@@ -43,7 +55,7 @@ export type { Segment, Span, Patch } from "./coverage.js";
 export type { Projection } from "./operation.js";
 export type { Local, Query } from "./access.js";
 export type { TimedEdit, Edit, Bindings } from "./edit.js";
-export type { Description, Capture } from "./values.js";
+export type { Description, Capture, Batch, Scalar } from "./values.js";
 export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";
