@@ -1,3 +1,4 @@
+import type { Accounting } from "./transfer.js";
 import type {
   Evolution,
   State,
@@ -152,6 +153,7 @@ export interface Uses {
 }
 
 export interface Rejection {
+  readonly accounting?: readonly Accounting[];
   readonly fault?: Fault;
   readonly releaseError?: AggregateError;
   readonly accepted: false;
@@ -171,6 +173,7 @@ export type Outcome<T> =
   | {
       readonly accepted: true;
       readonly result: T;
+      readonly accounting: readonly Accounting[];
       readonly revision: number;
       readonly tick: Tick;
       readonly releaseError?: AggregateError;
@@ -232,3 +235,22 @@ export interface Fault {
   readonly revision: number;
   readonly tick: Tick;
 }
+
+declare const accepts: unique symbol;
+
+export class Receiving<
+  W extends symbol,
+  Id extends symbol,
+  T,
+  U extends string,
+> extends Reference<W, Id, T> {
+  declare readonly [accepts]: Operation<U, void>;
+}
+
+type Inlet<W extends symbol, U extends string> = Admission<W> & {
+  readonly [accepts]: Operation<U, void>;
+};
+
+export type Recipient<W extends symbol, U extends string> =
+  | Inlet<W, U>
+  | Local<Inlet<W, U>>;

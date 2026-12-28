@@ -36,6 +36,7 @@ function half(name: string, regions: readonly Rect[]) {
     face,
     edge,
     at,
+    firstMoment: regions.reduce((L, [x, , w, h]) => L + (x + w / 2) * w * h, 0),
     area: regions.reduce((a, [, , w, h]) => a + w * h, 0),
   };
 }

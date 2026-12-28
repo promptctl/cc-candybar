@@ -465,3 +465,37 @@ proposed state in the supplied copy until acceptance. Return
 `{kind: "refuse", cause}` when the step is safe to retry. Returning
 `{kind: "fault", cause}` or throwing from the evolution stops advances and
 edits. Inspect `world.fault` and the last accepted readings before disposal.
+
+## Move a quantity between receivers
+
+Specify the signed amount once. A transfer delivers its negative to the
+first endpoint and its positive to the second. Each receiver gets a single
+batch in the order you submit contributions within the edit. Its rule owns
+the combination, the representation and the decision to keep, retire or
+refuse. A refusal leaves both endpoints untouched.
+
+```ts
+import { createWorld, type Combine } from "@promptctl/candymotion";
+
+const lab = createWorld(Symbol());
+const add: Combine<number, "N s"> = (prior, batch) => ({
+  kind: "keep",
+  value: batch.reduce((p, entry) => p + entry.amount.value, prior),
+});
+const result = lab.edit(d => {
+  const left = d.receiver({id: Symbol(), initial: 10}, add);
+  const right = d.receiver({id: Symbol(), initial: 0}, add);
+  d.transfer({amount: {unit: "N s", value: 1}}, left, right);
+  return {left, right};
+});
+if (!result.accepted || result.accounting.length !== 1) throw Error("transfer");
+const right = lab.read(result.result.right);
+if (!right.accepted || right.result !== 1) throw Error("missing credit");
+```
+
+Use `external` with a signed contribution, receiver and named source or
+outlet for a change across the world boundary. A coupled computation can
+instead report `exchanges` with zero-based output positions `from` and
+`to` plus the measured `quantity`. Those results are already integrated.
+The command’s `accounting` lists the accepted changes with their ticks
+and revisions, including completed intervals before a later refusal.

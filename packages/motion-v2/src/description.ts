@@ -65,7 +65,12 @@ export interface Interval {
 // [LAW:types-are-the-program] A private advance supplies all its results at
 // once. Only a provider that can retry from the accepted state may refuse.
 export type EvolutionResult<S, O> =
-  | { readonly kind: "advance"; readonly next: S; readonly output: O }
+  | {
+      readonly kind: "advance";
+      readonly next: S;
+      readonly output: O;
+      readonly exchanges?: readonly Exchange[];
+    }
   | { readonly kind: "refuse"; readonly cause: string }
   | { readonly kind: "fault"; readonly cause: string };
 
@@ -74,3 +79,20 @@ export type Evolution<S, I, O> = (
   inputs: I,
   interval: Interval,
 ) => EvolutionResult<S, O>;
+
+// [LAW:one-way-deps] Only the receiver interprets a signed batch in the
+// context of its stored representation.
+export type Combine<T, Unit extends string> = (
+  prior: T,
+  batch: ReadonlyArray<Contribution<Quantity<Unit>>>,
+  at: Tick,
+) =>
+  | { readonly kind: "keep"; readonly value: T }
+  | { readonly kind: "retire"; readonly cause: string }
+  | { readonly kind: "refuse"; readonly cause: string };
+
+export interface Exchange {
+  readonly from: number;
+  readonly to: number;
+  readonly quantity: Quantity<string>;
+}

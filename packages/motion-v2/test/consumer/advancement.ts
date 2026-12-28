@@ -89,7 +89,12 @@ const pair: Pair = {
   capture: (state) => ({ ...state }),
   evolution(history, { left, right }) {
     const n = ++history.count;
-    return { kind: "advance", next: history, output: [left - n, right + n] };
+    return {
+      kind: "advance",
+      next: history,
+      output: [left - n, right + n],
+      exchanges: [{ from: 0, to: 1, quantity: { unit: "N s", value: n } }],
+    };
   },
 };
 function branch() {
@@ -125,7 +130,19 @@ function branch() {
 }
 const { w, s, state, joins } = branch();
 const uninterrupted = branch();
-value(w.compute());
+const event = w.compute();
+const solved = event.accounting?.[0];
+if (
+  !event.accepted ||
+  event.accounting.length !== 1 ||
+  solved?.kind !== "solved" ||
+  solved.quantity.value !== 1 ||
+  solved.from !== s.a ||
+  solved.to !== s.b ||
+  solved.participant !== s.solver ||
+  solved.interval.to.value !== 1
+)
+  throw Error("integrated exchange");
 if (state() !== "9,1,8,10" || joins() !== 1) throw Error("coupled step");
 const revision = w.revision;
 const speed = accepted(s.a);
@@ -172,6 +189,7 @@ const failed = w.elapse(25_000_000n);
 if (
   failed.accepted ||
   failed.connection !== veto ||
+  failed.accounting?.length ||
   w.revision !== prior ||
   w.clock.tick.value !== 1 ||
   w.clock.pendingNs.numerator !== 25_000_000n ||
@@ -180,7 +198,12 @@ if (
   throw Error("leaked result");
 value(w.withdraw(veto));
 const recovered = value(w.elapse(0n));
-value(uninterrupted.w.elapse(35_000_000n));
+const combined = uninterrupted.w.elapse(35_000_000n);
+if (
+  !combined.accepted ||
+  combined.accounting.map((f) => f.tick.value).join() !== "1,2,3"
+)
+  throw Error("lost exchange");
 if (
   state() !== "4,6,-2,4" ||
   state() !== uninterrupted.state() ||

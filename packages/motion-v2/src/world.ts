@@ -1,3 +1,4 @@
+import { transfers, type Accounting, type Boundary } from "./transfer.js";
 import {
   initial,
   steps,
@@ -8,6 +9,8 @@ import {
 } from "./clock.js";
 import {
   Admission,
+  Receiving,
+  type Recipient,
   Local,
   Reference,
   Query,
@@ -33,6 +36,9 @@ import type {
   Evolution,
   Interval,
   EvolutionResult,
+  Combine,
+  Contribution,
+  Quantity,
 } from "./description.js";
 import {
   ordered,
@@ -58,6 +64,7 @@ interface Cell {
 interface Member {
   readonly cell: Cell;
   readonly computation?: Computation;
+  readonly combine?: Combine<unknown, string>;
   readonly capacity?: 1;
   readonly releases: Array<() => void>;
 }
@@ -109,6 +116,7 @@ function perform(
     return {
       kind: "advance",
       output: result.output,
+      exchanges: result.exchanges,
       next: { ...rule, history: rule.history.update(result.next) },
     };
   } catch (error) {
@@ -200,6 +208,8 @@ function proposal<W extends symbol>(
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
+  const name = (ref: Admission) => added.get(ref)?.local ?? ref;
+  const movements = transfers(name);
   let failure: Rejection | undefined;
   let closed = false;
 
@@ -225,6 +235,7 @@ function proposal<W extends symbol>(
     cell: Cell,
     options: Uses,
     computation?: Computation,
+    combine?: Combine<unknown, string>,
   ) {
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
@@ -232,7 +243,13 @@ function proposal<W extends symbol>(
     added.set(ref, {
       local: key,
       providers: options.providers ?? [],
-      member: { cell, computation, capacity: options.capacity, releases: [] },
+      member: {
+        cell,
+        computation,
+        combine,
+        capacity: options.capacity,
+        releases: [],
+      },
     });
     return key;
   }
@@ -326,6 +343,10 @@ function proposal<W extends symbol>(
       if (result.output.length !== item.destinations.length)
         return reject(item.ref, "complete result", "wrong output count");
       if (result.kind === "advance") {
+        if (result.exchanges) {
+          const issue = movements.solved(item, interval, result.exchanges);
+          if (issue) return issue;
+        }
         continuous.add(item);
         changes.set(item.ref, { ...member, computation: result.next });
       }
@@ -369,8 +390,72 @@ function proposal<W extends symbol>(
     return local;
   }
 
+  function distribute(): Rejection | undefined {
+    for (const [ref, batch] of movements.batches) {
+      const addition = added.get(ref);
+      const member = addition?.member ?? members.get(ref);
+      if (!member) return Admission.rejection(ref, instance);
+      if (!member.combine)
+        return reject(name(ref), "contribution receiver", "missing receiver");
+      if (changes.has(ref) || retired.has(ref))
+        return reject(name(ref), "one change per subject", "conflicting edits");
+      const { combine } = member;
+      const result = combine(
+        member.cell.read(),
+        Object.freeze(batch),
+        clock.tick,
+      );
+      if (result.kind === "refuse")
+        return reject(name(ref), "contribution", result.cause);
+      if (result.kind === "retire") {
+        if (addition)
+          return reject(name(ref), "live donor", "retired during installation");
+        retired.add(ref);
+        movements.retire(ref, result.cause);
+      } else if (addition) {
+        added.set(ref, {
+          ...addition,
+          member: { ...member, cell: member.cell.update(result.value) },
+        });
+      } else write(ref, member, result.value);
+    }
+    return undefined;
+  }
+
   const draft = {
     install,
+    receiver<Id extends symbol, T, U extends string>(
+      description: Description<Id, T>,
+      combine: Combine<NoInfer<T>, U>,
+      options: Uses = {},
+    ) {
+      return add(
+        new Receiving<W, Id, T, U>(instance, description.id),
+        captured(description),
+        options,
+        undefined,
+        combine as Combine<unknown, string>,
+      );
+    },
+    transfer<U extends string>(
+      input: Contribution<Quantity<U>>,
+      from: Recipient<W, NoInfer<U>>,
+      to: Recipient<W, NoInfer<U>>,
+    ) {
+      if (closed) throw Error("edit is closed");
+      const a = resolve(from),
+        b = resolve(to);
+      if (a && b) failure ??= movements.transfer(a, b, input.amount);
+    },
+    external<U extends string>(
+      input: Contribution<Quantity<U>>,
+      target: Recipient<W, NoInfer<U>>,
+      boundary: Boundary,
+    ) {
+      if (closed) throw Error("edit is closed");
+      const ref = resolve(target);
+      if (ref) movements.external(ref, input.amount, boundary);
+    },
     withdraw,
     replace<Id extends symbol, T>(
       target: Admission<W>,
@@ -464,8 +549,6 @@ function proposal<W extends symbol>(
       ? undefined
       : (added.get(ref)?.member ?? changes.get(ref) ?? members.get(ref));
 
-  const name = (ref: Admission) => added.get(ref)?.local ?? ref;
-
   function commit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     change: Change<R>,
     publish: (
@@ -479,6 +562,8 @@ function proposal<W extends symbol>(
       fields(change.request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
+    const refusedBatch = distribute();
+    if (refusedBatch) return refusedBatch;
     // Private solver history can change without changing any reading.
     const values = new Set<Admission>();
     for (const [ref, member] of changes) {
@@ -521,7 +606,7 @@ function proposal<W extends symbol>(
     return publish(bindings as Bindings<R>, next, plan);
   }
 
-  return { draft, compute, commit, added, retired, changes };
+  return { draft, compute, commit, added, retired, changes, movements };
 }
 
 export function createWorld<W extends symbol>(
@@ -537,8 +622,19 @@ export function createWorld<W extends symbol>(
   let state: "available" | "disposed" | "edit in progress" | Fault =
     "available";
 
-  function accepted<T>(result: T, releaseError?: AggregateError): Outcome<T> {
-    return { accepted: true, result, revision, tick: clock.tick, releaseError };
+  function accepted<T>(
+    result: T,
+    releaseError?: AggregateError,
+    accounting: readonly Accounting[] = [],
+  ): Outcome<T> {
+    return {
+      accepted: true,
+      result,
+      revision,
+      tick: clock.tick,
+      releaseError,
+      accounting,
+    };
   }
 
   // [LAW:single-enforcer] Queries and external readers resolve the same
@@ -597,7 +693,11 @@ export function createWorld<W extends symbol>(
       for (const [ref, member] of pending.changes) members.set(ref, member);
       for (const [ref, { member }] of pending.added) members.set(ref, member);
       revision++;
-      return accepted(result, release(old));
+      return accepted(
+        result,
+        release(old),
+        pending.movements.publish(revision, clock.tick),
+      );
     });
   }
 
@@ -610,6 +710,7 @@ export function createWorld<W extends symbol>(
         "available simulation interval",
         "invalid clock input",
       );
+    const accounting: Accounting[] = [];
     clock = span.start;
     while (clock.tick.value < span.end) {
       if (!execution.due.size) {
@@ -617,9 +718,10 @@ export function createWorld<W extends symbol>(
         break;
       }
       const result = transact((p) => p.compute(span.at(clock.tick.value + 1)));
-      if (!result.accepted) return result;
+      if (!result.accepted) return { ...result, accounting };
+      for (const fact of result.accounting) accounting.push(fact);
     }
-    return accepted(clock);
+    return accepted(clock, undefined, accounting);
   }
 
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
