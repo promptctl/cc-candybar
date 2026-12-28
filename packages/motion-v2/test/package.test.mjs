@@ -194,7 +194,7 @@ assert.ok(world.time.advance(1).accepted);
 assert.ok(world.dispose().accepted);
 `,
   });
-  run(cwd, solvers, "ES2022,ESNext.Disposable,WebWorker");
+  run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
 });
 
 function run(cwd, files, lib) {

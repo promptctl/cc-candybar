@@ -1,3 +1,4 @@
+import { presenter } from "./rapier-view.js";
 import { current } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import {
@@ -7,7 +8,7 @@ import {
   clearance,
   type Picture,
 } from "./rapier-stage.js";
-import { block, copyStrike, strike } from "./rapier-fixture.js";
+import { block, supported, copyStrike, strike } from "./rapier-fixture.js";
 import { result } from "./result.js";
 
 const R = await loadRapier();
@@ -119,8 +120,40 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   const installed = installation(R);
   const { world, poses } = installed;
   const panel = stage(installed, 0);
+  result(panel.advance(530));
   const paints: Picture[] = [];
-  const draw = (p: Picture) => paints.push(p);
+  const container =
+    typeof document === "undefined" ? undefined : document.createElement("div");
+  if (container) {
+    container.style.cssText =
+      "width:960px;height:480px;position:absolute;left:-1100px";
+    document.body.append(container);
+  }
+  const display = container && presenter(container, supported.bodies);
+  const painted: string[] = [];
+  function draw(p: Picture) {
+    paints.push(p);
+    display?.draw(p);
+    const canvas = container?.querySelector("canvas");
+    if (!canvas) return;
+    painted.push(canvas.toDataURL());
+    const { x, y, angle } = p.box;
+    // A mark at (0.60, 0.165) in the local metre frame, projected
+    // independently from the accepted rigid pose.
+    const px =
+      480 + 120 * (x + 0.6 * Math.cos(angle) - 0.165 * Math.sin(angle));
+    const py =
+      480 * 0.81 - 120 * (y + 0.6 * Math.sin(angle) + 0.165 * Math.cos(angle));
+    const pixel = canvas
+      .getContext("2d")!
+      .getImageData(px * devicePixelRatio, py * devicePixelRatio, 1, 1).data;
+    if (
+      pixel.join() !== "55,39,27,255" ||
+      canvas.dataset.tick !== String(p.tick) ||
+      canvas.dataset.revision !== String(p.revision)
+    )
+      throw Error("projected mark");
+  }
   const listener = panel.observe(draw);
   let rejected: number | undefined;
   let refuse = true;
@@ -143,7 +176,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
     }),
   );
   const before = panel.read();
-  const attempted = panel.advance(10);
+  const attempted = panel.advance(540);
   draw(panel.read());
   if (
     attempted.accepted ||
@@ -157,10 +190,15 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   refuse = false;
   result(
     world.edit((d) =>
-      d.submit(installed.solver, "lift", strike(0, 2), copyStrike),
+      d.submit(
+        installed.solver,
+        "lift",
+        strike(0, before.box.y, 16),
+        copyStrike,
+      ),
     ),
   );
-  result(panel.advance(10));
+  result(panel.advance(540));
   if (
     listener.failure ||
     Number(paints.length) !== 3 ||
@@ -168,5 +206,17 @@ if (run("visible") !== reference || run("interrupt") !== reference)
     paints.at(-1)!.box.y <= before.box.y
   )
     throw Error("stale retry");
+  if (display) {
+    if (
+      painted.length !== 3 ||
+      painted[0] !== painted[1] ||
+      painted[1] === painted[2]
+    )
+      throw Error("painted a refused frame");
+    result(panel.advance(600));
+    if (listener.failure) throw Error("rotated mark");
+    display.dispose();
+    container?.remove();
+  }
   panel.dispose();
 }
