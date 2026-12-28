@@ -95,12 +95,15 @@ interface Cell {
   readonly update: (input: unknown) => Cell;
 }
 
-interface Member {
+interface Definition {
   readonly providers: readonly Provider[];
   readonly cell: Cell;
   readonly computation?: Computation;
   readonly combine?: Combine<unknown, string>;
   readonly capacity?: 1;
+}
+
+interface Member extends Definition {
   readonly releases: Array<() => void>;
 }
 
@@ -798,9 +801,9 @@ function proposal<W extends symbol>(
   };
 }
 
-interface State {
+interface State<M extends Definition> {
   readonly clock: Clock;
-  readonly members: Map<Admission, Member>;
+  readonly members: Map<Admission, M>;
   readonly requirements: Requirements;
   readonly execution: Execution;
   readonly revision: number;
@@ -822,7 +825,7 @@ export function createWorld<W extends symbol>(
 function live<W extends symbol>(
   _scope: W,
   instance: symbol,
-  { clock, members, requirements, execution, revision }: State,
+  { clock, members, requirements, execution, revision }: State<Member>,
 ) {
   const delivery = observations(() => execution.agenda.hasInputAt(clock.tick));
   let state: "available" | "disposed" | "edit in progress" | Fault =
@@ -1047,15 +1050,15 @@ function live<W extends symbol>(
     });
   }
 
-  function checkpoint<S extends Selected<W>>(
+  function checkpoint<S extends Selected<W, S>>(
     guarantee: "exact",
     selected: S,
   ): Outcome<Checkpoint<S>> {
     return exclusive(() => {
       if (delivery.pending)
         return reject("world", guarantee, "pending controller response");
-      const snapshot = new Map<Admission, Member>();
-      for (const [ref, member] of members) {
+      const snapshot = new Map<Admission, Definition>();
+      for (const [ref, { releases, ...member }] of members) {
         const rule = member.computation;
         if (rule && "evolve" in rule && rule.continuation !== guarantee)
           return reject(
@@ -1072,20 +1075,19 @@ function live<W extends symbol>(
             guarantee,
             "provider lacks exact continuation: " + missing.name,
           );
-        snapshot.set(ref, { ...member, releases: [] });
+        snapshot.set(ref, member);
       }
       const handles: Array<[PropertyKey, Admission | Unread]> = [];
-      const saved = new Map<Cursor<unknown>, Unread>();
+      const saveReader = delivery.saveReaders();
       for (const [key, binding] of fields(selected)) {
         if (binding instanceof Admission) {
           if (!members.has(binding))
             return Admission.rejection(binding, instance);
           handles.push([key, binding]);
         } else {
-          const cursor = saved.get(binding) ?? delivery.save(binding);
+          const cursor = saveReader(binding);
           if (!cursor)
             return reject("world", guarantee, "unknown or withdrawn cursor");
-          saved.set(binding, cursor);
           handles.push([key, cursor]);
         }
       }
@@ -1222,7 +1224,7 @@ function live<W extends symbol>(
 // [LAW:effects-at-boundaries] The checkpoint closes over accepted data,
 // never the running world, host subscriptions or resource releases.
 function save<S>(
-  state: State,
+  state: State<Definition>,
   handles: Array<[PropertyKey, Admission | Unread]>,
 ): Checkpoint<S> {
   function restore<W extends symbol>(scope: W): Outcome<Branch<W, S>> {

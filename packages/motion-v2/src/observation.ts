@@ -249,6 +249,15 @@ export function observations(inputPending: () => boolean) {
     return reader;
   }
 
+  function saveReaders() {
+    const saved = new Map<Cursor<unknown>, Unread>();
+    return (reader: Cursor<unknown>) => {
+      const unread = saved.get(reader) ?? readers.get(reader)?.();
+      if (unread) saved.set(reader, unread);
+      return unread;
+    };
+  }
+
   function restoreReaders(ref: (old: Admission) => Admission) {
     const terminal = new Map<Retirement, Retirement>();
     const restored = new Map<Unread, Cursor<unknown>>();
@@ -346,9 +355,7 @@ export function observations(inputPending: () => boolean) {
   return {
     cursor,
     restoreReaders,
-    save(reader: Cursor<unknown>) {
-      return readers.get(reader)?.();
-    },
+    saveReaders,
     get pending() {
       return responses.length > 0;
     },

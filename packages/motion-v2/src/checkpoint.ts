@@ -8,8 +8,8 @@ import type {
 import type { Cursor } from "./observation.js";
 import type { createWorld } from "./world.js";
 
-export type Selected<W extends symbol> = Record<
-  PropertyKey,
+export type Selected<W extends symbol, S> = Record<
+  keyof S,
   Admission<W> | Cursor<unknown>
 >;
 

@@ -7,6 +7,7 @@ import {
   type Participant,
   type Provider,
   type Cursor,
+  type Combine,
   type Outcome,
   type Reference,
 } from "@promptctl/candymotion";
@@ -366,3 +367,39 @@ equal(ran[1], restored.bindings.join);
 equal(value(restored.world.read(restored.bindings.out)), 10);
 equal(value(graph.read(roots.out)), 6);
 equal(restored.world.wake, undefined);
+
+// A separately declared selection keeps the receiving capability and its
+// unit in the new scope. Only the new branch accounts for this transfer.
+const add: Combine<number, "kg"> = (prior, changes) => ({
+  kind: "keep",
+  value: changes.reduce((n, item) => n + item.amount.value, prior),
+});
+const stores = value(
+  graph.edit((d) => ({
+    from: d.receiver(cell(3), add),
+    to: d.receiver(cell(2), add),
+  })),
+);
+interface Stores {
+  from: typeof stores.from;
+  to: typeof stores.to;
+}
+const selectionOfStores: Stores = stores;
+const stock = value(
+  value(graph.checkpoint("exact", selectionOfStores)).restore(branch),
+);
+const { from, to } = stock.bindings;
+value(
+  stock.world.edit((d) => {
+    if (false) {
+      // @ts-expect-error The original unit survives restoration.
+      d.transfer({ amount: { unit: "N", value: 1 } }, from, to);
+    }
+    d.transfer({ amount: { unit: "kg", value: 1 } }, from, to);
+    return {};
+  }),
+);
+equal(value(stock.world.read(from)), 2);
+equal(value(stock.world.read(to)), 3);
+equal(value(graph.read(stores.from)), 3);
+equal(value(graph.read(stores.to)), 2);
