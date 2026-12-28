@@ -1,4 +1,5 @@
-import { checkDeadline } from "./schedule.js";
+import type { Lifetime } from "./access.js";
+import { type Timing, checkDeadline } from "./schedule.js";
 import type { Tick } from "./description.js";
 import { roleKey } from "./requirements.js";
 import { checkedAccess } from "./provision.js";
@@ -69,4 +70,40 @@ export function listens<D>(needs: ReadonlyArray<Need<D>>, input: D) {
     filtered = true;
   }
   return !filtered;
+}
+
+export interface Demand<D> {
+  needs: ReadonlyArray<Need<D>>;
+  cancelDeadline?: () => undefined;
+}
+
+export function cancelDeadline<D>(rule: Demand<D>) {
+  rule.cancelDeadline?.();
+  rule.cancelDeadline = undefined;
+}
+
+// Only the earliest deadline can be reached before this participant either
+// runs again and supplies a replacement set, or permanently leaves the world.
+export function replaceNeeds<W extends symbol, D>(
+  rule: Demand<D>,
+  needs: ReadonlyArray<Need<D>>,
+  owner: Lifetime<W>,
+  future: Timing<W>["pending"] | undefined,
+) {
+  cancelDeadline(rule);
+  rule.needs = needs;
+  let first: Extract<Need, { kind: "at" }> | undefined;
+  for (const need of needs) {
+    if (need.kind === "advance") return true;
+    if (need.kind === "at" && (!first || need.tick.value < first.tick.value))
+      first = need;
+  }
+  if (first)
+    rule.cancelDeadline = future?.add({
+      owner,
+      tick: first.tick.value,
+      cause: first.cause,
+      kind: "wake",
+    });
+  return false;
 }

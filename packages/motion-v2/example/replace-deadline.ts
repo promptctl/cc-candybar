@@ -39,6 +39,11 @@ function scene() {
                       ? []
                       : [
                           { kind: "change", input: "width", cause: "resize" },
+                          {
+                            kind: "at",
+                            tick: tick(101),
+                            cause: "later backup",
+                          },
                           { kind: "at", tick: shared, cause: "cooldown" },
                         ],
                 };
