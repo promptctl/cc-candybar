@@ -2,6 +2,7 @@ import * as T from "three";
 import { incandescence } from "./motion-ink.js";
 import { ground, rowHeight } from "./shatter-layout.js";
 import {
+  coolingTime,
   glow,
   type ShatterFrame,
   type VisibleSegment,
@@ -92,6 +93,9 @@ const solidFragment = `
 
 // An exposure is a short line segment parallel to the incoming velocity.
 // Rasterize its radiance once for the backdrop, the floor and all faces.
+const spread = 30,
+  maxTrail = 16;
+const reach = Math.hypot(spread + maxTrail, spread);
 const lightVertex =
   attributes +
   `
@@ -102,22 +106,22 @@ const lightVertex =
     float speed=length(velocity.xy);
     vec2 direction=velocity.xy/max(speed,.001);
     if(speed<.001)direction=vec2(1.,0.);
-    float trail=min(16.,speed*.01);
-    local=vec3(position.x*(60.+trail)-trail*.5,position.y*60.,trail);
+    float trail=min(${maxTrail}.,speed*.01);
+    local=vec3(position.x*(${2 * spread}.+trail)-trail*.5,position.y*${2 * spread}.,trail);
     vec2 offset=local.x*direction+local.y*vec2(-direction.y,direction.x);
     light=intensity.rgb*pow(intensity.a,.8);
     if(velocity.w>0.)light+=(texture2D(paint,uvOf(vec2(.5))).rgb+.14)*velocity.w;
-    gl_Position=projectPoint(pose.xy+offset*step(.0001,intensity.a+velocity.w),0.);
+    gl_Position=projectPoint(pose.xy+offset*min(1.,(intensity.a+velocity.w)*500.),0.);
   }
 `;
 const lightFragment = `
   varying vec3 local;
   varying vec3 light;
   void main(){
-    float back=clamp(-local.x,0.,local.z);
-    vec2 d=local.xy+vec2(back,0.);
+    float back=max(-local.x,0.);
+    vec2 d=local.xy+vec2(min(back,local.z),0.);
     float r=dot(d,d);
-    float weight=1.-.82*back/max(.01,local.z);
+    float weight=1.-.82*min(1.,back/max(.01,local.z));
     float bulb=4.6*exp(-3.2*r)+.25*exp(-.48*r);
     float spill=.78*max(0.,1./(18.+r)-1./918.);
     gl_FragColor=vec4(light*weight*(bulb+spill),1.);
@@ -258,16 +262,21 @@ export function stage(canvas: HTMLCanvasElement) {
           paint.image.data = pixels;
           paint.needsUpdate = true;
         }
+        const view = globals.view.value;
+        const left = view.x - reach,
+          right = view.x + view.z + reach;
+        const top = view.y - reach,
+          bottom = view.y + view.w + reach;
         let n = 0;
-        segments.forEach(({ pieces, strain }, index) => {
+        segments.forEach(({ pieces, strain, capturedAt }, index) => {
           const shape = surface.segments[index]!,
             box = shape.box;
           const { x, y } = atlas.slots[index]!;
           if (
             !strain &&
-            pieces.every(
-              (p) => p.phase === "attached" && (!p.since || time - p.since > 1),
-            )
+            (capturedAt !== undefined
+              ? time - capturedAt > coolingTime
+              : pieces.every((p) => p.phase === "attached" && !p.since))
           ) {
             tile.setXYZW(n, x, y, box.w, box.h);
             pose.setXYZW(
@@ -283,19 +292,20 @@ export function stage(canvas: HTMLCanvasElement) {
           }
           pieces.forEach((p, i) => {
             if (p.phase === "waiting" || p.phase === "removed") return;
+            // The rotated light quad bounds both the spark and its trail.
+            // Offscreen bodies still exchange momentum in the solver.
+            if (p.x < left || p.x > right || p.y < top || p.y > bottom) return;
             const part = shape.pieces[i]!,
               { w, h } = part.box;
             const attached = p.phase === "attached",
               gather = p.phase === "approaching";
             const compression = attached ? strain : 0;
             const age = time - p.since;
-            const remaining = glow(part.area / 32, age, attached);
-            const hot = attached
-              ? p.since
-                ? 0.24 * remaining
-                : compression ** 3 *
+            const hot =
+              attached && !p.since
+                ? compression ** 3 *
                   Math.exp((-7 * Math.abs(p.x - box.x - box.w / 2)) / box.w)
-              : (gather ? 0.5 : 1) * remaining;
+                : glow(part.area / 32, age, p.phase);
             const color = heated[Math.round(127 * hot ** 0.78)]!;
             tile.setXYZW(n, x + part.source.x, y + part.source.y, w, h);
             pose.setXYZW(

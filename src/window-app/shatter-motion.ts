@@ -73,7 +73,14 @@ function attachments(segment: Segment) {
     }),
   );
 }
-const cooling = (mass: number) => 1.32 + 0.76 / Math.max(0.42, Math.sqrt(mass));
+const minimumCooling = 1.32;
+const conduction = 1.5;
+const cold = 0.045;
+const cooling = (mass: number) =>
+  minimumCooling + 0.76 / Math.max(0.42, Math.sqrt(mass));
+export const landingHeat = 0.24;
+export const coolingTime =
+  Math.log(landingHeat / cold) / (minimumCooling + conduction);
 const sectionSeed = (seed: number, layer: number, i: number) =>
   seedByCodePoint(seedByCodePoint(seed, "layer/" + layer), "section/" + i);
 
@@ -98,7 +105,7 @@ function depart(segment: Segment, start: number, seed: number): Loading {
           share:
             Math.min(1, piece.mass / 0.34) * (0.12 + 0.74 * noise("energy")),
           spin: (noise("spin") - 0.5) / 6,
-          lifetime: 3.1 / cooling(piece.mass),
+          lifetime: -Math.log(cold) / cooling(piece.mass),
         },
       };
     }),
@@ -234,6 +241,14 @@ export function shatterMotion(source: Layout, next: Layout, seed: number) {
 export type ShatterFrame = ReturnType<
   ReturnType<typeof shatterMotion>["sample"]
 >;
-export function glow(mass: number, age: number, attached: boolean) {
-  return Math.exp(-age * (cooling(mass) + (attached ? 1.5 : 0)));
+export function glow(
+  mass: number,
+  age: number,
+  phase: "attached" | "approaching" | "free",
+) {
+  const attached = phase === "attached";
+  const initial = attached ? landingHeat : phase === "approaching" ? 0.5 : 1;
+  const heat =
+    initial * Math.exp(-age * (cooling(mass) + (attached ? conduction : 0)));
+  return heat < cold ? 0 : heat;
 }

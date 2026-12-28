@@ -61,6 +61,13 @@ export interface Effect {
   layout?: "startup" | "menu";
 }
 
+export function layoutShatter(
+  layout: "startup" | "menu",
+  seed: number,
+): Effect {
+  return { id: "shatter", layout, seed };
+}
+
 export function controls(
   bar: HTMLElement,
   gpu: Device,

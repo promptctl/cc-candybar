@@ -5,7 +5,7 @@ import {
   type SwitchAnimation,
 } from "../config/animation-settings.js";
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
-import { controls, device, type Effect } from "./controls.js";
+import { controls, device, layoutShatter, type Effect } from "./controls.js";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
 import type { PanelPresence } from "../bar-window/panel-protocol.js";
 import { animatePanel } from "./animation-scheduler.js";
@@ -321,14 +321,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             !view.preview &&
             (entering || toggled)
           ) {
-            previewing = {
-              id: "shatter",
-              layout: entering ? "startup" : "menu",
-              seed: entering
-                ? view.startupSeed!
-                : hashUtf16(source.session + "/menu/" + ++menuChanges),
-              rate: entering ? 1 : 2,
-            };
+            previewing = entering
+              ? layoutShatter("startup", view.startupSeed!)
+              : layoutShatter(
+                  "menu",
+                  hashUtf16(source.session + "/menu/" + ++menuChanges),
+                );
           }
         }
         if (!next && previewing) effect = previewing;

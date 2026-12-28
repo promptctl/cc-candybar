@@ -1,4 +1,4 @@
-import { controls, device } from "../../src/window-app/controls";
+import { controls, device, layoutShatter } from "../../src/window-app/controls";
 import { sizeBar } from "../../src/window-app/terminal";
 import { loadBarFonts } from "../../src/window-app/fonts";
 import { partKey } from "../../src/render/part";
@@ -124,12 +124,12 @@ async function measure() {
     ["close", closed, 2499908043],
   ] as const) {
     const start = wall();
-    panel.show(rows, rows, undefined, {
-      id: "shatter",
-      layout: action === "startup" ? "startup" : "menu",
-      rate: action === "startup" ? 1 : 2,
-      seed,
-    });
+    panel.show(
+      rows,
+      rows,
+      undefined,
+      layoutShatter(action === "startup" ? "startup" : "menu", seed),
+    );
     const layer = () =>
       bar.querySelector<HTMLCanvasElement>("canvas[data-shatter]");
     for (let i = 0; !layer() && i < 10; i++) tick();
