@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1338",
-      "ref": "refs/pull/1338/merge",
-      "sha": "b272058ed838eeaeee7636a0b20a0da495e184a9",
-      "timestamp": "2026-12-28T08:08:16.603Z",
-      "commits": [
-        {
-          "sha": "b272058ed838eeaeee7636a0b20a0da495e184a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T01:05:35-07:00",
-          "message": "Merge 2567a25fafcc8a3480437f6ca2c168374cb7ac8d into 94c0f054108f806cf3db2190dc2fc5cd9bd194ba\n"
-        },
-        {
-          "sha": "2567a25fafcc8a3480437f6ca2c168374cb7ac8d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T01:05:17-07:00",
-          "message": "fix(motion): retain inspectable schedules and order trace events by physical time\n"
-        },
-        {
-          "sha": "8b555a7c795cdb586a905e82e70be2d56e763743",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T01:01:18-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-inspection-m3h\n"
-        },
-        {
-          "sha": "41c0b1fcdfb4da3a72955939642df2416820fbdd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T01:01:02-07:00",
-          "message": "refactor(motion): carry distinct causes through dependent calculations\n"
-        },
-        {
-          "sha": "0217e3a6704c2e442dab9a7967fdf086922ffc72",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:59:00-07:00",
-          "message": "refactor(motion): attribute recorded changes at the write\n"
-        },
-        {
-          "sha": "56abf8aeb62178a77314e14c653281eee96296d2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:57:46-07:00",
-          "message": "feat(motion): explain actual demand and accepted consequences\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
-      "timestamp": "2026-12-28T08:04:53.759Z",
+      "sha": "215bc870516286a531fd08c535858ce71c3ebd47",
+      "timestamp": "2026-12-28T08:14:46.214Z",
       "commits": [
         {
-          "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T08:00:23Z",
-          "message": "chore(release): set `package.json` to 1.367.0\n\n## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)\n\n### Features\n\n* **motion:** let installed participants rest and wake on demand ([#1337](https://github.com/promptctl/cc-candybar/issues/1337)) ([8cd226a](https://github.com/promptctl/cc-candybar/commit/8cd226aaecb498cb36fd6eb236e20a6188624eb8))\n"
+          "sha": "215bc870516286a531fd08c535858ce71c3ebd47",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:12:11-07:00",
+          "message": "feat(motion): explain active work and accepted changes (#1338)\n\n* feat(motion): explain actual demand and accepted consequences\n\n* refactor(motion): attribute recorded changes at the write\n\n* refactor(motion): carry distinct causes through dependent calculations\n\n* fix(motion): retain inspectable schedules and order trace events by physical time"
         }
       ]
     },
