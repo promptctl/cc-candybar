@@ -924,3 +924,18 @@ For pending work, declare fresh update operations. Use `pair.appointment(owner)`
 See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.
 
 Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Selecting the same cursor twice preserves one delivery position. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.
+
+### Install a mechanical observation
+
+Use `boxes(draft, rapier, scene)` from the optional Rapier entry inside a
+timed edit. Provide a gravity vector in m/s², centre coordinates and half
+extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
+is in m/s. The returned pair names a read-only pose collection and its
+numerical owner. Readings are frozen values in scene order, with identity
+on each row. Angle and angular velocity use radians and radians per second.
+A failed installation leaves the previous world intact. Withdraw both names
+in one edit to release the solve and its storage. An individual reading
+already captured from the collection survives their retirement.
+
+See `example/rapier-install.ts` for two independent worlds built from the
+same description and for a refusal during a later allocation.

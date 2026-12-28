@@ -1,7 +1,7 @@
 import { whole } from "./output.js";
 import type { TimedEdit } from "./declaration.js";
-import type { Receiver } from "./description.js";
-import type { Step } from "./description.js";
+import type { Receiver, Step } from "./description.js";
+import type { Local, Reading, Lifetime } from "./access.js";
 import type * as R from "@promptctl/rapier2d-compat";
 
 type Native = Pick<typeof R, "World" | "RigidBodyDesc" | "ColliderDesc">;
@@ -94,10 +94,17 @@ function acquire(rapier: Native, scene: Scene) {
       }
       bodies.set(id, body);
     }
+    const snapshot = () =>
+      Object.freeze(Array.from(bodies, ([id, body]) => sample(id, body)));
     return {
       world,
-      snapshot: () =>
-        Object.freeze(Array.from(bodies, ([id, body]) => sample(id, body))),
+      snapshot,
+      initial: snapshot(),
+      active() {
+        for (const body of bodies.values())
+          if (body.isDynamic() && !body.isSleeping()) return true;
+        return false;
+      },
     };
   } catch (error) {
     world.free();
@@ -113,35 +120,29 @@ export function boxes<W extends symbol>(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Native,
   scene: Scene,
-) {
+): readonly [Local<Reading<W, Frame> & Lifetime<W>>, Local<Lifetime<W>>] {
   let engine: ReturnType<typeof acquire>;
   let proposed: Frame | undefined;
   const state = draft.admit<Frame>(() => {
     engine = acquire(rapier, scene);
-    const retire = (): undefined => {
-      engine.world.free();
+    let current = engine.initial;
+    return {
+      read: () => current,
+      prepare(next) {
+        if (next !== proposed)
+          throw Error("only the solver can write mechanical state");
+        return {
+          read: () => next,
+          publish() {
+            current = next;
+            proposed = undefined;
+          },
+        };
+      },
+      retire() {
+        engine.world.free();
+      },
     };
-    try {
-      let current = engine.snapshot();
-      return {
-        read: () => current,
-        prepare(next) {
-          if (next !== proposed)
-            throw Error("only the solver can write mechanical state");
-          return {
-            read: () => next,
-            publish() {
-              current = next;
-              proposed = undefined;
-            },
-          };
-        },
-        retire,
-      };
-    } catch (error) {
-      retire();
-      throw error;
-    }
   });
   const receiver: Receiver<never, never> = { receive: ([first]) => first };
   const owner = draft.receive([whole(state, Object.is)], receiver, {
@@ -156,7 +157,7 @@ export function boxes<W extends symbol>(
       return {
         next: prior + 1,
         output: [proposed] as const,
-        needs: proposed.some((p) => !p.sleeping)
+        needs: engine.active()
           ? [{ kind: "advance" as const, cause: "motion" }]
           : [],
       };

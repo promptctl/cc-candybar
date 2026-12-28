@@ -63,6 +63,7 @@ const snapshot = result(host.read(a));
 const duplicate = host.edit((d) => {
   const x = d.install({ id: Symbol(), initial: 1 });
   d.derive(
+    // @ts-expect-error A public observation supplies no write authority. Check JS too.
     whole(a, Object.is),
     () => snapshot,
     [0],
@@ -130,4 +131,22 @@ if (
   ).accepted
 )
   throw Error("gravity");
+
+// Reading the first pose is part of acquisition too.
+class Unreadable extends Counted {
+  override createRigidBody(desc: InstanceType<typeof R.RigidBodyDesc>) {
+    const body = super.createRigidBody(desc);
+    body.translation = () => {
+      throw Error("first reading");
+    };
+    return body;
+  }
+}
+const start = log.length;
+if (
+  check.edit((d) => boxes(d, { ...fork, World: Unreadable }, design))
+    .accepted ||
+  log.slice(start).join() !== "+" + serial + ",-" + serial
+)
+  throw Error("sample cleanup");
 result(check.dispose());
