@@ -150,15 +150,10 @@ export function traces<W extends symbol>(
     },
     publish,
     disposal() {
-      const live = members.identities();
-      const withdrawals = live.map(({ id }) => ({ target: id }));
-      const producers = live
-        .filter((m) => m.kind === "producer")
-        .map((m) => m.id);
+      const withdrawals = Array.from(members.ids(), (target) => ({ target }));
       const facts = issued();
       return {
         facts,
-        producers,
         deliver(revision: number) {
           publish({
             revision,

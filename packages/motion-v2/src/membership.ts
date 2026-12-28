@@ -288,7 +288,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         const facts = log.active ? issued() : undefined;
         const published = commit((at) => {
           const retiring = facts
-            ? Array.from(plan.retiring).filter(members.emits)
+            ? members.producers(plan.retiring)
             : plan.retiring;
           const result = plan.publish(at);
           if (round) request.advance(at, plan.evidence, facts);
@@ -392,7 +392,12 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     const result = enter(dispose, () =>
       commit((at) => {
         stopped = "disposed";
-        if (timing) events.dispose(at, timing.tick(), finish);
+        if (timing)
+          events.dispose(
+            at,
+            timing.tick(),
+            finish && { facts: finish.facts, producers: members.producers() },
+          );
         observers.dispose();
         graph.dispose();
         members.dispose();

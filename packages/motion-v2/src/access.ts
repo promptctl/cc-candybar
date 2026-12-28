@@ -101,6 +101,7 @@ type Member<W extends symbol> = Retire &
 export function registry<W extends symbol>() {
   const members = new Map<Identity<W>, Member<W>>();
   const lookup: ReadonlyMap<object, Member<W>> = members;
+  const emits = (target: object) => lookup.get(target)?.kind === "producer";
   let sequence = 0;
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
@@ -198,7 +199,11 @@ export function registry<W extends symbol>() {
         },
       };
     },
-    emits: (target: object) => lookup.get(target)?.kind === "producer",
+    emits,
+    producers(retiring: Iterable<Identity<W>> = members.keys()) {
+      return Array.from(retiring).filter(emits);
+    },
+    ids: () => members.keys(),
     reserveLink<Capability = unknown>() {
       const ref = new Access<W, Retire & Capability>();
       Object.freeze(ref);

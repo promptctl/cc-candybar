@@ -208,6 +208,9 @@ for (const mode of ["dispatch", "withdraw", "dispose"]) {
     ),
   );
   const ordinary = result(world.install({ id: Symbol(), initial: 3 }));
+  const [interval] = result(
+    world.edit((d) => [d.onInterval(() => ({ needs: [] }))] as const),
+  );
   const cursor = result(world.subscribe(pair));
   const log: Trace<symbol>[] = [];
   result(
@@ -229,7 +232,8 @@ for (const mode of ["dispatch", "withdraw", "dispose"]) {
   else result(world.dispose());
   const ends = log.flatMap((record) => record.retirements);
   if (
-    ends.length !== 2 ||
+    ends.length !== (mode === "dispose" ? 3 : 2) ||
+    (mode === "dispose" && !ends.some((e) => e.origin === interval)) ||
     !ends.some((e) => e.origin === single) ||
     !ends.some((e) => e.origin === pair && e === cursor.read().at(-1)) ||
     log.some((record) => record.transfers.length > 0) ||
