@@ -40,6 +40,7 @@ export type Rule<W extends symbol> =
       ) => PreparedEvolution & { readonly resolve?: Consequence<W> };
     };
 export interface Calculation<W extends symbol> {
+  cancelDeadline?: () => undefined;
   readonly rule: Rule<W>;
   readonly owner: Lifetime<W>;
   readonly inputs: ReadonlyArray<Dependency<W>>;

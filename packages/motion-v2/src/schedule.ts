@@ -9,6 +9,13 @@ interface Appointment<W extends symbol> {
   readonly owner: Lifetime<W>;
 }
 
+type Due<W extends symbol> =
+  | Request<W>
+  | (Appointment<W> & { readonly kind: "wake" });
+export function queued<W extends symbol>(request: Due<W>) {
+  return request.kind === "release" || request.kind === "input";
+}
+
 export type Request<W extends symbol> = Appointment<W> &
   (
     | {
@@ -57,7 +64,7 @@ export function checkDeadline(tick: number, now: number) {
 // last request for a far-away tick releases the action immediately.
 export function schedule<W extends symbol>() {
   interface Entry {
-    request: Request<W>;
+    request: Due<W>;
     order: number;
     index: number;
   }
@@ -66,9 +73,9 @@ export function schedule<W extends symbol>() {
   function before(a: Entry, b: Entry) {
     if (a.request.tick !== b.request.tick)
       return a.request.tick < b.request.tick;
-    const due = a.request.kind === "source",
-      other = b.request.kind === "source";
-    return due === other ? a.order < b.order : !due;
+    const first = queued(a.request),
+      second = queued(b.request);
+    return first === second ? a.order < b.order : first;
   }
   function move(entry: Entry, here: number) {
     entries[here] = entry;
@@ -98,7 +105,10 @@ export function schedule<W extends symbol>() {
     get next() {
       return entries[0]?.request;
     },
-    add(request: Request<W>, release: () => undefined) {
+    clear() {
+      entries.length = 0;
+    },
+    add(request: Due<W>, release?: () => undefined) {
       const entry = { request, index: entries.length, order: order++ };
       place(entry, entry.index);
       return (): undefined => {
@@ -106,7 +116,7 @@ export function schedule<W extends symbol>() {
         const last = entries.pop();
         if (last && last !== entry) place(last, entry.index);
         entry.index = -1;
-        release();
+        release?.();
       };
     },
   };

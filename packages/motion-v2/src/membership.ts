@@ -1,7 +1,7 @@
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
-import { schedule, type Timing, type Request } from "./schedule.js";
+import { queued, schedule, type Timing, type Request } from "./schedule.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
 import {
@@ -66,7 +66,7 @@ export interface Observations<W extends symbol, Stamp extends object> {
 function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   const members = registry<W>();
   const required = requirements<W>();
-  const graph = dependencies<W>();
+  const graph = dependencies<W>(timing?.pending);
   const events = streams();
   const observers = watches(members);
   function subscribe<const P extends Producers<W>>(
@@ -82,9 +82,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     () => revision,
     () => {
       const next = timing?.pending.next;
-      return (
-        !!next && next.kind !== "source" && next.tick === timing?.tick().value
-      );
+      return !!next && queued(next) && next.tick === timing?.tick().value;
     },
   );
   let stopped: "disposed" | Fault | undefined;
@@ -361,6 +359,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           const request = timed && timing?.pending.next;
           const tick = request && timing?.tick().value;
           if (request && tick === request.tick) {
+            if (request.kind === "wake") {
+              graph.wake(request.owner);
+              continue;
+            }
             const outcome = change<undefined>(request.owner, request);
             if (!outcome.accepted) return outcome;
             last = outcome.revision;

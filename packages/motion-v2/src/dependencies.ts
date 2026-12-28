@@ -1,3 +1,4 @@
+import type { Timing } from "./schedule.js";
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
@@ -27,7 +28,7 @@ function listening<W extends symbol>(
 ) {
   return !needs || listens(needs, input);
 }
-export function dependencies<W extends symbol>() {
+export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let plan = empty<W>();
   const noInput: readonly unknown[] = [];
   let latest: { to: Lifetime<W> } | undefined;
@@ -41,6 +42,13 @@ export function dependencies<W extends symbol>() {
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
+    wake(owner: Lifetime<W>) {
+      const step = plan.steps.get(owner);
+      if (!step) throw Error("lost waiting participant");
+      step.cancelDeadline?.();
+      step.cancelDeadline = undefined;
+      schedule(step);
+    },
     occupied(
       target: object,
       range: Span | undefined,
@@ -172,6 +180,7 @@ export function dependencies<W extends symbol>() {
           const outstanding = [...ready, ...timed];
           ready.clear();
           timed.clear();
+          for (const owner of retiring) baseline.get(owner)?.cancelDeadline?.();
           plan = ordered.plan;
           for (const step of outstanding)
             if (!retiring.has(step.owner)) schedule(step);
@@ -315,6 +324,22 @@ export function dependencies<W extends symbol>() {
           if ("receiving" in rule) rule.receiving?.consume();
           result.publish?.();
           rule.needs = needs;
+          step.cancelDeadline?.();
+          let first: Extract<Need, { kind: "at" }> | undefined;
+          for (const need of needs)
+            if (
+              need.kind === "at" &&
+              (!first || need.tick.value < first.tick.value)
+            )
+              first = need;
+          step.cancelDeadline =
+            first &&
+            future?.add({
+              owner: step.owner,
+              tick: first.tick.value,
+              cause: first.cause,
+              kind: "wake",
+            });
           if (needs.some((need) => need.kind === "advance")) schedule(step);
         });
         return result.output;
@@ -427,6 +452,7 @@ export function dependencies<W extends symbol>() {
       };
     },
     dispose() {
+      future?.clear();
       plan = empty<W>();
       ready.clear();
       timed.clear();

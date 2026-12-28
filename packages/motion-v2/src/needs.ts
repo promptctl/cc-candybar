@@ -1,3 +1,5 @@
+import { checkDeadline } from "./schedule.js";
+import type { Tick } from "./description.js";
 import { roleKey } from "./requirements.js";
 import { checkedAccess } from "./provision.js";
 export interface AdvanceNeed {
@@ -6,13 +8,18 @@ export interface AdvanceNeed {
 }
 export type Need<D = PropertyKey> =
   | AdvanceNeed
+  | { readonly kind: "at"; readonly tick: Tick; readonly cause: string }
   | {
       readonly kind: "change";
       readonly input: D;
       readonly cause: string;
     };
 
-export function captureNeeds(requests: readonly Need[], check: () => void) {
+export function captureNeeds(
+  requests: readonly Need[],
+  now: number,
+  check: () => void,
+) {
   const read = checkedAccess(check);
   const count = read(requests, "length");
   const needs: Need[] = [];
@@ -25,7 +32,14 @@ export function captureNeeds(requests: readonly Need[], check: () => void) {
     if (kind === "advance") needs.push({ kind, cause });
     else if (kind === "change")
       needs.push({ kind, cause, input: read(need, "input") });
-    else throw Error("invalid interval need");
+    else if (kind === "at") {
+      const tick = read(need, "tick");
+      const unit = read(tick, "unit"),
+        value = read(tick, "value");
+      if (unit !== "simulation tick") throw Error("expected a simulation tick");
+      checkDeadline(value, now);
+      needs.push({ kind, cause, tick: Object.freeze({ unit, value }) });
+    } else throw Error("invalid interval need");
   }
   return needs;
 }

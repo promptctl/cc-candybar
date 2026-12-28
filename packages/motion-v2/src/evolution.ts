@@ -88,11 +88,12 @@ export interface PreparedEvolution<O = readonly unknown[]> {
 // Retain the requested work and facts before the author reuses its buffers.
 function activity(
   result: Activity<Scalar, PropertyKey>,
-  step: Step,
+  interval: Interval,
   check: () => void,
 ) {
   const read = checkedAccess(check);
-  const needs = captureNeeds(read(result, "needs"), check);
+  const { step } = interval;
+  const needs = captureNeeds(read(result, "needs"), interval.end.value, check);
   const values = read(result, "occurrences");
   if (!values) return { needs };
   const length = read(values, "length");
@@ -132,7 +133,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
     ): PreparedEvolution {
       return {
         output: [],
-        ...activity(operation(interval), interval.step, check),
+        ...activity(operation(interval), interval, check),
       };
     },
   };
@@ -185,7 +186,7 @@ export function history<S, I, O, U = never>(
       const next = Reflect.apply(capture, rule, [proposed]);
       const output = read(result, "output");
       return {
-        ...activity(result, interval.step, check),
+        ...activity(result, interval, check),
         exchanges: read(result, "exchanges"),
         output,
         publish() {
