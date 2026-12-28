@@ -315,6 +315,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // window in. Prepare the startup material under that cover.
         const entering =
           menuOpen === undefined && view?.startupSeed !== undefined;
+        const shatterEnabled =
+          view?.transitions &&
+          view.switchAnimation === "shatter" &&
+          !reduced.matches;
+        if (shatterEnabled && menuOpen === undefined) panel.prepareShatter();
         if (
           view &&
           (phase().clock || (entering && !freezing)) &&
@@ -323,11 +328,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           const open = view.rows.some((row) => row.role === "menu");
           const toggled = menuOpen !== undefined && open !== menuOpen;
           menuOpen = open;
-          if (
-            !view.transitions ||
-            view.switchAnimation !== "shatter" ||
-            reduced.matches
-          ) {
+          if (!shatterEnabled) {
             if (previewing?.layout) previewing = undefined;
           } else if (
             !next &&

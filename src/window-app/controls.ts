@@ -211,6 +211,9 @@ export function controls(
   }
   let artwork: PanelArtwork = { rows: [] };
   let display: ReturnType<typeof shatterDisplay> | undefined;
+  function prepareShatter() {
+    return (display ??= shatterDisplay(bar));
+  }
   let transitionView:
     | ReturnType<ReturnType<typeof shatterDisplay>["play"]>
     | undefined;
@@ -278,6 +281,7 @@ export function controls(
     return shatter({ grainSize: rowHeight / pixelsPerMetre });
   }
   return {
+    prepareShatter,
     startPrepared: () => transitionView?.begin(),
     covers(effect: Effect, rows: readonly PanelRow[]) {
       return (
@@ -310,7 +314,7 @@ export function controls(
           (effect.layout === "startup" || artwork.rows.length) &&
           !reduced.matches
         ) {
-          transitionView = (display ??= shatterDisplay(bar)).play(
+          transitionView = prepareShatter().play(
             artwork,
             effect,
             now,

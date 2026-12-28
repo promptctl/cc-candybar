@@ -268,6 +268,16 @@ export function stage(canvas: HTMLCanvasElement) {
   }
   const outgoing = shaders(),
     incoming = shaders();
+  // Let WebKit link the programs while the ordinary panel is being
+  // presented. Both layers use the same programs with separate uniforms.
+  // The light pass targets a linear framebuffer, the others the display.
+  gpu.compile(
+    new T.Mesh(quad, [sky.material, incoming.faces, incoming.effects]),
+    camera,
+  );
+  gpu.setRenderTarget(target);
+  gpu.compile(mesh(quad, incoming.lights), camera);
+  gpu.setRenderTarget(null);
   function sheet(
     surface: Surface,
     layer: ReturnType<typeof shaders>,
