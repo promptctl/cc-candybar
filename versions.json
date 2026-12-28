@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "215bc870516286a531fd08c535858ce71c3ebd47",
-      "timestamp": "2026-12-28T08:14:46.214Z",
+      "sha": "8474f87cb08230e7e49a673be50435d6bd8ff576",
+      "timestamp": "2026-12-28T08:25:12.994Z",
       "commits": [
         {
-          "sha": "215bc870516286a531fd08c535858ce71c3ebd47",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T01:12:11-07:00",
-          "message": "feat(motion): explain active work and accepted changes (#1338)\n\n* feat(motion): explain actual demand and accepted consequences\n\n* refactor(motion): attribute recorded changes at the write\n\n* refactor(motion): carry distinct causes through dependent calculations\n\n* fix(motion): retain inspectable schedules and order trace events by physical time"
+          "sha": "8474f87cb08230e7e49a673be50435d6bd8ff576",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T08:22:00Z",
+          "message": "chore(release): set `package.json` to 1.368.0\n\n## [1.368.0](https://github.com/promptctl/cc-candybar/compare/v1.367.0...v1.368.0) (2026-12-28)\n\n### Features\n\n* **motion:** explain active work and accepted changes ([#1338](https://github.com/promptctl/cc-candybar/issues/1338)) ([215bc87](https://github.com/promptctl/cc-candybar/commit/215bc870516286a531fd08c535858ce71c3ebd47))\n"
         }
       ]
     },
