@@ -29,7 +29,7 @@ export interface Watch<W extends symbol, Stamp extends object> {
 }
 
 // Retaining a failure report must not retain the observer or the world.
-function subscription(unlink: (() => void) | undefined) {
+export function subscription(unlink: (() => void) | undefined) {
   let failure: Subscription["failure"];
   const handle: Subscription = {
     get failure() {
@@ -54,6 +54,34 @@ function subscription(unlink: (() => void) | undefined) {
   };
 }
 
+// A public observer selects live accepted readings and never acquires
+// the lifetime or withdrawal authority of a simulation participant.
+export function selectReadings<W extends symbol>(
+  inputs: ReadonlyArray<InputAt<W, unknown, "accepted">>,
+  members: ReturnType<typeof registry<W>>,
+  revision: number,
+) {
+  const selected = [];
+  const count = inputs.length;
+  for (let index = 0; index < count; index++) {
+    const input = inputs[index];
+    const use =
+      input &&
+      resolveInput(input, (source) =>
+        source instanceof Local ? undefined : source,
+      );
+    if (!use || use.when !== "accepted" || !members.value(use.reading))
+      return {
+        accepted: false,
+        cause: "inactive endpoint",
+        target: use?.reading ?? input ?? inputs,
+        role: index,
+        revision,
+      } as const;
+    selected.push({ ...use, index });
+  }
+  return { accepted: true, result: selected, revision } as const;
+}
 export function watches<W extends symbol>(
   members: ReturnType<typeof registry<W>>,
 ) {
@@ -109,8 +137,9 @@ export function watches<W extends symbol>(
         },
       };
       const at = revision();
-      const count = inputs.length;
-      if (!count)
+      const interests = selectReadings(inputs, members, at);
+      if (!interests.accepted) return interests;
+      if (!interests.result.length)
         return {
           accepted: false,
           cause: "missing role",
@@ -118,23 +147,7 @@ export function watches<W extends symbol>(
           target: inputs,
           revision: at,
         } as const;
-      for (let i = 0; i < count; i++) {
-        const input = inputs[i];
-        const use =
-          input &&
-          resolveInput(input, (source) =>
-            source instanceof Local ? undefined : source,
-          );
-        if (!use || use.when !== "accepted" || !members.value(use.reading))
-          return {
-            accepted: false,
-            cause: "inactive endpoint",
-            role: i,
-            target: use?.reading ?? input ?? inputs,
-            revision: at,
-          } as const;
-        uses.push({ ...use, owner });
-      }
+      for (const use of interests.result) uses.push({ ...use, owner });
       for (const use of uses) {
         let group = watchers.get(use.reading);
         if (!group) watchers.set(use.reading, (group = new Set()));

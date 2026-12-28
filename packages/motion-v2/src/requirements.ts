@@ -36,9 +36,9 @@ type Declaration =
 export type Declarations = readonly [Declaration, ...Declaration[]];
 // Check each requirement before combining its keys with any wider keys.
 // A provider must be usable by every rule that could be selected.
-type Endpoint<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
+type SuppliedRef<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
 type Supply<K extends PropertyKey, Ref, Draft> = (
-  provider: Readonly<Record<K, Endpoint<Ref, Draft> | undefined>>,
+  provider: Readonly<Record<K, SuppliedRef<Ref, Draft> | undefined>>,
 ) => void;
 type Supplies<W extends symbol, D, Draft> =
   D extends Reservation<infer K, infer T>
@@ -186,13 +186,21 @@ function incompatible<W extends symbol>(
   return undefined;
 }
 
+export interface Endpoint<W extends symbol> {
+  readonly role: PropertyKey;
+  readonly endpoint: Identity<W>;
+  readonly exclusive: boolean;
+}
+export function endpoint<W extends symbol>({
+  role,
+  reading,
+  exclusive,
+}: Use<W>): Endpoint<W> {
+  return { role, endpoint: reading, exclusive };
+}
 export interface Claim<W extends symbol> {
   readonly owner: Identity<W>;
-  readonly endpoints: ReadonlyArray<{
-    readonly role: PropertyKey;
-    readonly endpoint: Identity<W>;
-    readonly exclusive: boolean;
-  }>;
+  readonly endpoints: ReadonlyArray<Endpoint<W>>;
 }
 
 export function requirements<W extends symbol>() {
@@ -208,30 +216,30 @@ export function requirements<W extends symbol>() {
   // changing what the currently accepted world retains.
   function* surviving(
     target: object,
-    retiring: ReadonlySet<Lifetime<W>>,
+    retiring: ReadonlySet<Lifetime<W>> | undefined,
     purpose: "release" | "change",
   ) {
     const uses = incoming.get(target);
     if (!uses) return;
     const claim = uses.occupant?.use;
-    if (claim && !retiring.has(claim.owner)) yield claim;
+    if (claim && !retiring?.has(claim.owner)) yield claim;
     if (uses.validators)
       for (const use of uses.validators)
-        if (!retiring.has(use.owner)) yield use;
+        if (!retiring?.has(use.owner)) yield use;
     if (purpose === "release")
-      for (const use of uses.readers) if (!retiring.has(use.owner)) yield use;
+      for (const use of uses.readers) if (!retiring?.has(use.owner)) yield use;
   }
   return {
+    *uses() {
+      for (const target of incoming.keys())
+        yield* surviving(target, undefined, "release");
+    },
     claimAt(slot: Claimable<W>): Claim<W> | undefined {
       const accepted = incoming.get(slot)?.occupant;
       if (!accepted) return undefined;
       return {
         owner: accepted.use.owner,
-        endpoints: accepted.group.map(({ role, reading, exclusive }) => ({
-          role,
-          endpoint: reading,
-          exclusive,
-        })),
+        endpoints: accepted.group.map(endpoint),
       };
     },
     checkConnection(

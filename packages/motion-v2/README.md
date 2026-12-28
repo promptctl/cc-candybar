@@ -741,6 +741,45 @@ record. In a merged stream the other producers remain active. Calling
 `unsubscribe()` on the reader instead drops everything unread. See
 `example/retirement.ts`.
 
+## Inspect live connections
+
+`world.inspect()` returns an observation stamped with the accepted revision
+and, for timed worlds, the simulation tick. Compare member IDs with your
+bindings. `connections` lists ordinary roles and claims. `work` lists
+calculations, their selected inputs, destinations and contribution routes.
+Each ready operation has a `trigger` with the first reason it became due.
+Later changes share that execution. A refused attempt retains its trigger.
+`waits` lists explicit change filters. In a timed world `scheduled` lists
+pending work in dispatch order and `wake` gives the current host request.
+Pausing removes the host request while preserving the work. If one host
+delay cannot represent a request, `unavailable` identifies its simulation
+tick. The request remains pending and can be reached in smaller steps.
+`responses` counts pending controller edits. See `example/reasons.ts`.
+
+The view retains those identities and ranges without reading a value or
+running a rule. See `example/inspect.ts`.
+
+A passive recorder can call `world.trace([accepted(width)], log)`. Its
+subscription starts at the next accepted revision. Each record lists the
+initiating work, calculations evaluated, assignments with their ranges and
+owners, and withdrawals. `changed` contains the positions of the selected
+readings that actually changed. Use an empty input list for revision evidence
+alone. A controller response gets its own revision. Match its controller ID
+with the subscription’s `controller` field. Refusal adds no record.
+See `example/trace.ts` and `example/collection.ts`.
+
+Match the IDs in `trace.transfers` to the amounts in the advance report.
+For a computed contribution, `origin.owner` identifies the installed sender.
+For a submission, `origin.revision` and `origin.index` identify the accepted
+record and its entry in `submissions`. Two independent producers can share
+the same source label. See `example/attribution.ts`.
+
+In `example/opening.ts`, editing the selected face changes its width to
+4 while its published area is still 6. The next pure round publishes 8.
+The gate inspects that area in the next interval, then waits with the
+opening still uncovered. A current query reads the latest accepted values.
+Keep the earlier query result to refer back to its revision.
+
 ## Ask when to advance
 
 `world.time.wake` gives the next physical tick and the host delay to reach it.

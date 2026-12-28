@@ -20,7 +20,7 @@ export interface Control<W extends symbol, Stamp extends object> {
     inputs: AcceptedInputs<W, T>,
     measure: (...values: T) => R,
     notify: (sample: Sample<R> & Stamp, respond: Respond<W, R>) => void,
-  ): Outcome<Subscription>;
+  ): Outcome<Subscription & { readonly controller: object }>;
 }
 
 interface Cause {
@@ -71,13 +71,16 @@ export function responses<W extends symbol>(
 ) {
   let prior: Cause | undefined;
   let pending: Array<Pending<W>> = [];
+  let remaining = 0;
   function drain() {
     if (prior || !pending.length || earlierInput()) return;
     try {
       while (pending.length) {
         const batch = pending;
+        remaining = batch.length;
         pending = [];
         for (const { action, receipt, cause } of batch) {
+          remaining--;
           prior = cause;
           try {
             receipt.outcome = submit(cause.controller, action);
@@ -132,13 +135,18 @@ export function responses<W extends symbol>(
         );
         if (cycle) throw cycle;
       });
-      if (subscription.accepted) drain();
-      return subscription;
+      if (!subscription.accepted) return subscription;
+      const result = Object.assign(subscription.result, { controller });
+      drain();
+      return { ...subscription, result };
     };
   }
   return {
     drain,
     control,
+    get waiting() {
+      return remaining + pending.length;
+    },
     get active() {
       return prior !== undefined;
     },

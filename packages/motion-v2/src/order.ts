@@ -44,6 +44,10 @@ export interface Calculation<W extends symbol> {
   readonly outputs: ReadonlyArray<Destination<W>>;
 }
 
+export interface InstalledPlan<W extends symbol> {
+  readonly steps: ReadonlyMap<Lifetime<W>, Calculation<W>>;
+  readonly timed: ReadonlySet<Calculation<W>>;
+}
 export interface CycleEdge {
   readonly owner: object;
   readonly role: PropertyKey;

@@ -1,5 +1,10 @@
 export { accepted, current, type InputAt } from "./input.js";
 export { whole, portion, type Portion, type Output } from "./output.js";
+export type { Trace, TraceChanges, Cause } from "./trace.js";
+export type { AssignmentRecord } from "./writes.js";
+export type { Trigger } from "./work.js";
+export type { Scheduled } from "./schedule.js";
+export type { Inspection, Installed, TimedRequests } from "./inspection.js";
 export type { CycleEdge } from "./order.js";
 export { propose } from "./description.js";
 export type {
@@ -18,7 +23,13 @@ export type { Control, Response, Respond } from "./responses.js";
 export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
 export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
-export type { Supply, Flow, Route } from "./contribution.js";
+export type { TransferLink } from "./occurrence.js";
+export type {
+  ContributionOrigin,
+  Supply,
+  Flow,
+  Route,
+} from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
 export type { Receiving, Transformation } from "./access.js";
 export type { AdvanceNeed, Need } from "./needs.js";
@@ -41,7 +52,7 @@ export type {
   LostState,
 } from "./evolution.js";
 export type { Interval, Step } from "./description.js";
-export type { Elapsed, Advance } from "./clock.js";
+export type { Elapsed, Advance, Forecast } from "./clock.js";
 export type {
   Identity,
   Events,

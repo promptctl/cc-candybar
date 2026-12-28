@@ -1,3 +1,9 @@
+import {
+  describe as describeWork,
+  type Inspection,
+  type TimedRequests,
+} from "./inspection.js";
+import { traces, type TraceChanges, type Cause } from "./trace.js";
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
@@ -6,6 +12,8 @@ import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
 import {
   streams,
+  issued,
+  type Issued,
   type Evidence,
   type Cursor,
   type Payload,
@@ -48,9 +56,15 @@ import {
   type Capture,
 } from "./values.js";
 
-export interface Observations<W extends symbol, Stamp extends object> {
+export interface Observations<
+  W extends symbol,
+  Stamp extends object,
+  Extra extends object = object,
+> {
   readonly watch: Watch<W, Stamp>;
+  readonly trace: TraceChanges<W, Stamp>;
   readonly control: Control<W, Stamp>;
+  inspect(): Outcome<Inspection<W> & Extra> & Stamp;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   borrow<T, V extends Scalar, R>(
@@ -69,6 +83,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   const graph = dependencies<W>(timing?.pending);
   const events = streams();
   const observers = watches(members);
+  const log = traces(members);
   function subscribe<const P extends Producers<W>>(
     ...sources: P
   ): Outcome<Cursor<Payload<P[number]>>> {
@@ -78,7 +93,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   }
   let revision = 0;
   const replies = responses<W>(
-    (controller, action) => change<undefined>(controller, action),
+    (controller, action) => change<undefined>(controller, action, controller),
     () => revision,
     () => {
       const next = timing?.pending.next;
@@ -137,9 +152,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       return use(stored);
     });
   }
-  function observations<Stamp extends object>(
+  function observations<Stamp extends object, Extra extends object>(
     stamp: () => Stamp,
-  ): Observations<W, Stamp> {
+    requests: () => Extra,
+  ): Observations<W, Stamp, Extra> {
     // Idle time can advance without a revision. Capture both before
     // application code can accept another edit or interval.
     function observe<Input, T>(
@@ -154,6 +170,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       );
       return { ...result, ...when };
     }
+    const trace = log.register(stamp, () => revision);
     const register = observers.register(() => revision, stamp);
     const watch: Watch<W, Stamp> = (inputs, measure, notify) =>
       access(inputs, () =>
@@ -163,7 +180,25 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       );
     return {
       watch,
+      trace: (inputs, notify) =>
+        access(inputs, () =>
+          exclusive("delivering observations", () => trace(inputs, notify)),
+        ),
       control: replies.control(watch),
+      inspect: function inspect() {
+        return observe(inspect, members, (registry) =>
+          Object.assign(
+            describeWork(
+              registry.identities(),
+              required.uses(),
+              graph.installed,
+              graph.trigger,
+              replies.waiting,
+            ),
+            requests(),
+          ),
+        );
+      },
       claimAt(slot) {
         return observe(
           slot,
@@ -212,9 +247,14 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         })
       | ((edit: TimedEdit<W>) => R)
       | {
-          readonly advance: (revision: number, events?: Evidence) => void;
+          readonly advance: (
+            revision: number,
+            events?: Evidence,
+            facts?: Issued,
+          ) => void;
           readonly interval?: Interval;
         },
+    controller?: object,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -240,13 +280,18 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
-        const notify = exclusive("delivering observations", () =>
-          observers.prepare(plan.prepared, plan.retiring),
-        );
+        const notify = exclusive("delivering observations", () => {
+          if (log.active) log.prepare(plan.prepared, plan.retiring);
+          return observers.prepare(plan.prepared, plan.retiring);
+        });
         resources.accept();
+        const facts = log.active ? issued() : undefined;
         const published = commit((at) => {
-          const result = plan.publish();
-          if (round) request.advance(at, plan.evidence);
+          const retiring = facts
+            ? members.producers(plan.retiring)
+            : plan.retiring;
+          const result = plan.publish(at);
+          if (round) request.advance(at, plan.evidence, facts);
           if (timing && plan.retiring.size) {
             const tick = timing.tick();
             if (
@@ -260,12 +305,30 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
                 timing.step,
                 request.payload,
                 at,
+                facts,
               );
-            for (const target of plan.retiring)
-              events.retire(target, "withdrawn", at, tick);
+            for (const target of retiring)
+              events.retire(target, "withdrawn", at, tick, facts);
           }
           return result;
         });
+        if (facts)
+          exclusive("delivering observations", () => {
+            const cause: Cause<W> = round
+              ? request.interval
+                ? { kind: "interval", interval: request.interval }
+                : { kind: "calculation" }
+              : typeof request !== "function"
+                ? {
+                    kind: request.kind,
+                    owner: request.owner,
+                    cause: request.cause,
+                  }
+                : controller
+                  ? { kind: "response", controller }
+                  : { kind: "edit" };
+            log.publish({ ...plan.trace(), ...facts, revision, cause });
+          });
         if (notify) exclusive("delivering observations", notify);
         // An input may have been consumed or cancelled without changing any
         // observed value. Responses behind it can now take their turn.
@@ -325,17 +388,26 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
 
   function dispose(): Outcome<undefined> {
     if (stopped === "disposed") return ended(dispose);
+    const finish = log.active ? log.disposal() : undefined;
     const result = enter(dispose, () =>
       commit((at) => {
         stopped = "disposed";
-        if (timing) events.dispose(at, timing.tick());
+        if (timing)
+          events.dispose(
+            at,
+            timing.tick(),
+            finish && { facts: finish.facts, producers: members.producers() },
+          );
         observers.dispose();
         graph.dispose();
         members.dispose();
         return undefined;
       }),
     );
-    if (result.accepted) replies.drain();
+    if (result.accepted) {
+      finish?.deliver(revision);
+      replies.drain();
+    }
     return result;
   }
 
@@ -348,7 +420,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     timed?: {
       next: () => Interval;
       emit: ReturnType<typeof events.recording>["emit"];
-      record: (facts: Evidence, interval: Interval, revision: number) => void;
+      record: ReturnType<typeof events.recording>["record"];
     },
   ): Outcome<undefined> {
     if (replies.active)
@@ -376,7 +448,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           const tick = request && timing?.tick().value;
           if (request && timed && timing && tick === request.tick) {
             if (request.kind === "wake") {
-              graph.wake(request.owner);
+              graph.wake(request);
               continue;
             }
             const outcome = change<undefined>(
@@ -403,8 +475,9 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           }
           const interval = timed?.next();
           const result = change<undefined>(calculate, {
-            advance(at, events) {
-              if (interval && events) timed?.record(events, interval, at);
+            advance(at, events, facts) {
+              if (interval && events)
+                timed?.record(events, interval, at, facts);
               progress(1);
             },
             interval,
@@ -540,20 +613,34 @@ export function createWorld<W extends symbol>(scope: W) {
   return Object.assign(
     world,
     { edit },
-    observations(() => ({})),
+    observations(
+      () => ({}),
+      () => ({}),
+    ),
   );
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
+  const pending = schedule<W>();
   const { world, advance, due, edit, observations, subscribe } = open(scope, {
     step: fixed,
-    pending: schedule<W>(),
+    pending,
     tick: () => time.tick,
   });
-  const time: ReturnType<typeof clock> = clock(fixed, advance, due);
+  const { time, forecast }: ReturnType<typeof clock> = clock(
+    fixed,
+    advance,
+    due,
+  );
   return Object.assign(
     world,
     { time, edit, subscribe } as const,
-    observations(() => ({ tick: time.tick }) as const),
+    observations(
+      () => ({ tick: time.tick }) as const,
+      (): TimedRequests<W> => ({
+        scheduled: pending.inspect(),
+        ...forecast(),
+      }),
+    ),
   );
 }

@@ -1,4 +1,4 @@
-import type { Calculation } from "./order.js";
+import type { Due } from "./work.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
@@ -29,8 +29,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
 ) {
-  const due: Array<Calculation<W>> = [];
+  const due: Array<Due<W>> = [];
   const retiring = new Set<Lifetime<W>>();
+  let removedBy: Map<Lifetime<W>, Lifetime<W>> | undefined;
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
   let added: ReturnType<typeof additions<W>> | undefined;
@@ -45,13 +46,19 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     function withdraw(target: Lifetime<W>): undefined {
       guard();
-      scope?.withdrawals.add(target);
+      if (scope) {
+        scope.withdrawals.add(target);
+        (removedBy ??= new Map()).set(target, scope.owner);
+      }
       if (retiring.has(target)) repeated = target;
       retiring.add(target);
     }
 
     const draft: Edit<W> & EvolutionEdit<W> = {
-      ...changes.declare(guard, scope?.owner),
+      ...changes.declare(
+        guard,
+        scope && { kind: "consequence", owner: scope.owner },
+      ),
       emitAt(tick, cause, payload) {
         return adding().emitAt(tick, cause, payload);
       },
@@ -267,6 +274,20 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   return {
     cause: undefined,
     retiring,
+    trace() {
+      return {
+        submissions:
+          added?.contributions.map(({ source, to }) => ({ source, to })) ?? [],
+        assignments: Array.from(changes.records(retiring)),
+        withdrawals: Array.from(retiring, (target) => ({
+          target,
+          owner: removedBy?.get(target),
+        })),
+        evaluated: round?.evidence
+          ? Array.from(round.evidence.evaluated, (step) => step.owner)
+          : [],
+      };
+    },
     prepared,
     evidence: round?.evidence && {
       emissions: round.evidence.emissions,
@@ -302,13 +323,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const target =
           added?.calculations[0]?.owner ??
           added?.incoming[0]?.to ??
-          due.find((step) => !retiring.has(step.owner))?.owner;
+          due.find(({ step }) => !retiring.has(step.owner))?.step.owner;
         if (target)
           return { cause: "unrepresentable interval", target } as const;
       }
       return undefined;
     },
-    publish() {
+    publish(revision: number) {
       // A retiring donor's current result was available to its collector.
       // The accepted state has no intermediate version of that donor.
       const departing: ReadonlySet<object> = retiring;
@@ -319,7 +340,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       added?.publish(members, required);
       round?.publish();
       topology?.publish();
-      if (added) for (const item of added.contributions) graph.submit(item);
+      added?.contributions.forEach((item, index) =>
+        graph.submit({
+          offer: item,
+          origin: { kind: "submission", revision, index },
+        }),
+      );
       invalidate?.();
       for (const target of retiring) members.retire(target);
       return outputs as unknown as Bindings<R>;
