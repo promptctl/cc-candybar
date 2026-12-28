@@ -46,6 +46,7 @@ import { hold, type Description, type Capture } from "./values.js";
 import type {
   Additions,
   EvolutionEdit,
+  MaterialEdit,
   Layout,
   Roles,
   Sources,
@@ -317,11 +318,8 @@ export function additions<W extends symbol>(
       roles: K,
       provider: P,
       project: Projection<K, P, I>,
-      resolve: (
-        decision: D,
-        draft: import("./declaration.js").MaterialEdit<W>,
-        owner: Lifetime<W>,
-      ) => R,
+      resolve: (decision: D, draft: MaterialEdit<W>, owner: Lifetime<W>) => R,
+      ...policy: Capture<D>
     ) {
       const owner = pending.reserveLink<Produces<Bindings<R>>>();
       return attach(owner.ref, roles, provider, timed, (inputs) => {
@@ -341,10 +339,12 @@ export function additions<W extends symbol>(
               interval,
               batch,
             );
+            check();
+            const decision = policy[0] ? policy[0](output) : output;
             return {
               ...prepared,
               output: [],
-              resolve: (draft) => resolve(output, draft, owner.ref),
+              resolve: (draft) => resolve(decision, draft, owner.ref),
             };
           },
         };
@@ -413,6 +413,7 @@ export function additions<W extends symbol>(
     incoming,
     contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
+    closeNames: () => names.clear(),
     value: pending.value,
     checkMembership(
       required: ReturnType<typeof requirements<W>>,

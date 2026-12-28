@@ -90,12 +90,17 @@ export function dependencies<W extends symbol>() {
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
       for (const [reading, proposed] of prepared) {
         let changedOutput = false;
-        if (overrides)
+        if (overrides || retiring.size)
           for (const { step: writer, output } of plan.writers.get(reading) ??
             []) {
+            // Replacing a writer can also replace its value before the
+            // successor's first step. Its readers last saw the old value.
+            if (retiring.has(writer.owner)) {
+              changedOutput = true;
+              continue;
+            }
             if (
-              !retiring.has(writer.owner) &&
-              overrides(reading, output.coverage) &&
+              overrides?.(reading, output.coverage) &&
               differs(
                 output,
                 () => prior(output)(),
@@ -106,7 +111,10 @@ export function dependencies<W extends symbol>() {
               due.push(writer);
             }
           }
-        const preserve = changedOutput && !overridden.has(reading);
+        const existing = overridden.get(reading);
+        if (existing && changedOutput && !overrides)
+          previous.push([reading, existing]);
+        const preserve = changedOutput && !existing;
         let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
           if (retiring.has(step.owner)) continue;

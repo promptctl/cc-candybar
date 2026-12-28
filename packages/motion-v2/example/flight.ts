@@ -6,7 +6,7 @@ import {
 import { step } from "./drive.js";
 import { result } from "./result.js";
 
-const same = Object.is;
+const same = (a: Water, b: Water) => a.ml === b.ml && a.momentum === b.momentum;
 const scope = Symbol();
 const w = createTimedWorld(scope, step);
 type Water = { ml: number; momentum: number };
@@ -54,6 +54,7 @@ const [launch] = result(
             edit.withdraw(self);
             return [flight] as const;
           },
+          copy,
         ),
       ] as const,
   ),
@@ -119,6 +120,7 @@ const [arrival] = result(
             edit.withdraw(self);
             return undefined;
           },
+          copy,
         ),
       ] as const,
   ),

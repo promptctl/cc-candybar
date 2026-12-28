@@ -86,6 +86,7 @@ export interface EvolutionEdit<W extends symbol> {
       draft: MaterialEdit<W>,
       owner: Lifetime<W>,
     ) => R,
+    ...policy: Capture<NoInfer<D>>
   ): Local<Transformation<W, Bindings<R>>>;
   receive<
     const T extends readonly [unknown, ...unknown[]],

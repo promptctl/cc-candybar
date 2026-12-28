@@ -69,6 +69,7 @@ for (const path of ["exit", "collect", "cancel"]) {
                 return [x] as const;
               }
             },
+            (v) => v && { mass: copy(v.mass), combined: copy(v.combined) },
           ),
         ] as const,
     ),

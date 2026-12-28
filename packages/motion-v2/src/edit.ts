@@ -86,8 +86,15 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           ...policy,
         );
       },
-      transform(rule, roles, provider, project, resolve) {
-        return adding().transform(rule, roles, provider, project, resolve);
+      transform(rule, roles, provider, project, resolve, ...policy) {
+        return adding().transform(
+          rule,
+          roles,
+          provider,
+          project,
+          resolve,
+          ...policy,
+        );
       },
       onInterval(operation) {
         return adding().onInterval(operation);
@@ -147,6 +154,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           active = false;
         }
         const result = bindings(selected);
+        added?.closeNames();
         if (result.cause) return result;
         if (selected)
           effects.returned.push({ owner, bindings: result.outputs });

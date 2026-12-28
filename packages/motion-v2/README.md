@@ -348,6 +348,13 @@ For structured data supply a capture function that preserves the value when
 it enters or leaves the world. An immutable value may pass through unchanged.
 The example in `example/membership.ts` copies a mutable width record.
 
+An edit borrows its arguments while the proposal is being checked and
+prepared. Keep them stable until the edit or advancing call returns.
+Storage owners capture values only after the declaration passes membership
+checks. If a later callback reuses a scratch object, pass an owned copy to
+the draft. In particular, use the decision captured by `transform` directly
+in the draft instead of copying it into a shared temporary.
+
 Use `stage.withdraw(reference)` to retire an admission. Use
 `stage.replace(reference, description)` to remove it and install a new one
 in one revision. Only the returned reference addresses that replacement.
@@ -633,6 +640,26 @@ names the solver, actual bindings and any covered ranges. It never enters
 a receiver. Use the amount's own capture rule for data such as the contact
 point and vector in `example/contact.ts`. A failed interval publishes no
 record, and earlier accepted intervals remain in the call's report.
+
+## Resolve a physical consequence
+
+A transformation runs an evolution with a decision as its result.
+`draft.transform(rule, roles, provider, project, resolve, copy)` captures
+a structured decision before another solver can reuse the same buffer.
+Omit `copy` for a scalar. After all evolutions, `resolve(decision, edit, self)`
+can propose membership changes in that same interval. Each call has its own
+draft and local names. Return local names as a tuple and read the accepted
+bindings, interval and revision from `advance.bindings(owner)`.
+
+In `example/flight.ts` a vessel loses 8 mL to a new parcel. The resolution
+sets the remaining amount, installs the parcel and records the movement
+with `edit.move(from, to, source, amount, copy)`. Each change needs a debit
+or donor retirement and a destination written or installed by that same
+resolution. `edit.exit(from, source, amount, copy)` records an explicit exit
+with retirement. Cancellation alone produces no such record. A surviving
+writer still owns its outputs. In `example/collection.ts` one decision
+replaces the receiver with its updated inventory and retires the donor.
+The new receiver first advances in the next interval.
 
 ## Emit an occurrence
 

@@ -11,13 +11,14 @@ export function material<W extends symbol>(
 ) {
   type Value = Reading<W, unknown>;
   const transfers: MaterialTransfer[] = [];
+  let foreign: object | undefined;
   const returned: AcceptedBindings[] = [];
   const movements: Array<{
     solver: Lifetime<W>;
     withdrawals: ReadonlySet<object>;
     from: Value;
     to?: Value | Local<Value & Lifetime<W>>;
-    prepare: (to?: Lifetime<W> | Value) => MaterialTransfer;
+    prepare: () => MaterialTransfer;
   }> = [];
   return {
     transfers,
@@ -30,13 +31,17 @@ export function material<W extends symbol>(
       return {
         move(from, to, source, amount, ...policy) {
           checkOpen();
+          const target = to instanceof Local ? binding(to) : to;
+          if (!target) {
+            foreign ??= to;
+            return;
+          }
           movements.push({
             solver,
             withdrawals,
             from,
             to,
-            prepare(target) {
-              if (!target) throw Error("missing recipient");
+            prepare() {
               return {
                 solver,
                 kind: "material",
@@ -66,6 +71,7 @@ export function material<W extends symbol>(
       };
     },
     check(written: (ref: Value, owner: object) => boolean) {
+      if (foreign) return { cause: "foreign local", target: foreign } as const;
       const donors = new Set<Value>();
       for (const { from, to, solver, withdrawals } of movements) {
         if (donors.has(from))
@@ -79,8 +85,7 @@ export function material<W extends symbol>(
           } as const;
         if (
           to &&
-          (to === from ||
-            (to instanceof Local ? !binding(to) : !written(to, solver)))
+          (to === from || (!(to instanceof Local) && !written(to, solver)))
         )
           return {
             cause: "inactive endpoint",
@@ -91,12 +96,8 @@ export function material<W extends symbol>(
       return undefined;
     },
     prepare() {
-      for (const { from, to, prepare } of movements)
-        transfers.push(
-          resources.prepare(from, () =>
-            prepare(to instanceof Local ? binding(to) : to),
-          ),
-        );
+      for (const { from, prepare } of movements)
+        transfers.push(resources.prepare(from, prepare));
     },
   };
 }
