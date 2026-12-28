@@ -77,7 +77,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
 
 // Each installation owns its accepted history. Preparing a result does
 // not replace that history until the entire interval commits.
-export function history<S, I, O extends readonly unknown[], U>(
+export function history<S, I, O extends readonly unknown[], U = never>(
   owner: object,
   rule: Evolution<S, I, O>,
   checkWorld: () => void,

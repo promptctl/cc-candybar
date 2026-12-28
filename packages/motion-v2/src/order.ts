@@ -1,3 +1,4 @@
+import type { inbox } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
@@ -26,7 +27,7 @@ export type Rule<W extends symbol> =
       ) => readonly unknown[];
     }
   | {
-      readonly receiving?: true;
+      readonly receiving?: ReturnType<typeof inbox<W>>;
       needs: readonly AdvanceNeed[];
       readonly initialize?: (step: Interval["step"], check: () => void) => void;
       readonly evolve: (

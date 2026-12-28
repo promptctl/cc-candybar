@@ -28,6 +28,34 @@ export function submitted<W extends symbol, Q>(
   return { to, source, read };
 }
 
+// Pending submissions belong to the installed receiver, so withdrawing
+// that installation also ends its unconsumed inputs.
+export function inbox<W extends symbol>() {
+  const pending: Array<Contribution<W>> = [];
+  return {
+    submit(item: Contribution<W>) {
+      pending.push(item);
+    },
+    prepare(transfers: Applied[], check: () => void) {
+      const values: unknown[] = [];
+      for (const offer of pending) {
+        check();
+        values.push(offer.read());
+        check();
+        transfers.push({
+          to: offer.to,
+          source: offer.source,
+          amount: offer.read(),
+        });
+      }
+      return values;
+    },
+    consume() {
+      pending.length = 0;
+    },
+  };
+}
+
 // Admission paired each quantity with this receiver. Keep each attempt's
 // working copies separate from the pending input and accepted report.
 export function reduction<Q, R>(receiver: Receiver<Q, R>) {

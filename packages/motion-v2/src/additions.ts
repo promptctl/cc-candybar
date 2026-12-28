@@ -1,4 +1,9 @@
-import { reduction, submitted, type Contribution } from "./contribution.js";
+import {
+  inbox,
+  reduction,
+  submitted,
+  type Contribution,
+} from "./contribution.js";
 import type { Receiver } from "./description.js";
 import { Portion, type Output } from "./output.js";
 import { selection, type InputAt } from "./input.js";
@@ -296,15 +301,13 @@ export function additions<W extends symbol>(
         receiver,
         (_inputs, owner) => {
           const receive = reduction(receiver);
-          return {
-            ...history(
-              owner,
-              rule,
-              resources.checkActive,
-              (_sample, _check, batch) => receive(batch),
-            ),
-            receiving: true,
-          };
+          const installed = history(
+            owner,
+            rule,
+            resources.checkActive,
+            (_sample, _check, batch) => receive(batch),
+          );
+          return Object.assign(installed, { receiving: inbox<W>() });
         },
       );
     },

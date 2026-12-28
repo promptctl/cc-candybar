@@ -35,7 +35,7 @@ function differs<W extends symbol>(
 }
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
-  const submitted = new Map<Lifetime<W>, Array<Contribution<W>>>();
+  const noInput: readonly unknown[] = [];
   let latest: { to: Lifetime<W> } | undefined;
   const ready = new Set<Calculation<W>>();
   const timed = new Set<Calculation<W>>();
@@ -53,10 +53,9 @@ export function dependencies<W extends symbol>() {
     },
     submit(contribution: Contribution<W>) {
       const step = plan.steps.get(contribution.to);
-      if (!step) throw Error("lost receiver");
-      const batch = submitted.get(contribution.to) ?? [];
-      batch.push(contribution);
-      submitted.set(contribution.to, batch);
+      if (!step || !("receiving" in step.rule) || !step.rule.receiving)
+        throw Error("lost receiver");
+      step.rule.receiving.submit(contribution);
       latest = { to: contribution.to };
       schedule(step);
     },
@@ -144,7 +143,6 @@ export function dependencies<W extends symbol>() {
       return {
         current: () => baseline === plan.steps,
         publish() {
-          for (const owner of retiring) submitted.delete(owner);
           const outstanding = [...ready, ...timed];
           ready.clear();
           timed.clear();
@@ -227,21 +225,8 @@ export function dependencies<W extends symbol>() {
         const { rule } = step;
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
-        const batch: unknown[] = [];
-        if (rule.receiving) {
-          const offers = submitted.get(step.owner);
-          if (offers)
-            for (const offer of offers) {
-              checkActive();
-              batch.push(offer.read());
-              checkActive();
-              transfers.push({
-                to: step.owner,
-                source: offer.source,
-                amount: offer.read(),
-              });
-            }
-        }
+        const batch =
+          rule.receiving?.prepare(transfers, checkActive) ?? noInput;
         checkActive();
         const result = rule.evolve(sample, checkActive, interval, batch);
         if (result.occurrences?.length) {
@@ -254,7 +239,7 @@ export function dependencies<W extends symbol>() {
           });
         }
         commit.push(() => {
-          if (rule.receiving) submitted.delete(step.owner);
+          rule.receiving?.consume();
           result.publish?.();
           rule.needs = result.needs;
           if (rule.needs.length) schedule(step);
@@ -365,7 +350,6 @@ export function dependencies<W extends symbol>() {
       ready.clear();
       timed.clear();
       overridden.clear();
-      submitted.clear();
       latest = undefined;
     },
   };

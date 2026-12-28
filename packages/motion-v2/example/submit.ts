@@ -105,6 +105,51 @@ for (const expected of [2.2, 4.2]) {
   )
     throw Error("integrated impulse twice");
 }
+// A second accepted submission during reduction must survive a retry.
+let enqueue = true;
+const dst = result(w.install({ id: Symbol(), initial: 0 }));
+const switcher: Receiver<number, number> = {
+  receive(batch: readonly [number, ...number[]]) {
+    if (enqueue) {
+      enqueue = false;
+      result(w.edit((change) => change.submit(body, "nested", impulse, copy)));
+    }
+    return batch[0];
+  },
+};
+const [pilot] = result(
+  w.edit(
+    (d) =>
+      [
+        d.receive([dst], switcher, {
+          initial: 0,
+          evolve: (n: number, v: number | undefined) => ({
+            next: n + 1,
+            output: [v ?? 0] as const,
+            needs: [],
+          }),
+        }),
+      ] as const,
+  ),
+);
+result(w.edit((d) => d.submit(pilot, "trigger", 1)));
+const interrupted = w.time.advance(1);
+if (
+  interrupted.accepted ||
+  interrupted.cause !== "stale calculation" ||
+  interrupted.transfers.length ||
+  result(w.read(dst)) !== 0
+)
+  throw Error("lost reentrant submission");
+const retry = w.time.advance(1);
+result(retry);
+if (
+  retry.transfers.length !== 2 ||
+  result(w.read(dst)) !== 1 ||
+  result(w.read(input)) !== 6.2
+)
+  throw Error("failed submission retry");
+
 const other = createTimedWorld(scope, step);
 const foreign = other.edit((d) => d.submit(body, "foreign", impulse, copy));
 if (foreign.accepted || foreign.cause !== "inactive endpoint")
@@ -117,7 +162,7 @@ if (
   retired.accepted ||
   retired.cause !== "inactive endpoint" ||
   idle.transfers.length ||
-  result(w.read(input)) !== 4.2
+  result(w.read(input)) !== 6.2
 )
   throw Error("retired recipient");
 function invalid(forceOnly: Receiving<typeof scope, Quantity<"N">>) {
