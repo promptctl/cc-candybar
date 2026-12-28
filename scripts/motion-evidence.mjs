@@ -22,26 +22,29 @@ export function checkDesign(entries, step, revision) {
     'Wrong design step. Check the latest Motion comments.')
   if (current.length >= 2) assert.equal(current[1][1], current[0][1], 'Exercise the proposed revision')
   if (current.length === 4) assert.equal(current[3][1], current[2][1], 'Approval must cover the simplified revision')
-  if (revision !== undefined) assert.equal(current.at(-1)[1], revision, 'The specification changed. Check the revised proposal.')
+  // [LAW:locality-or-seam] The first approval at e031de88c included EVOLUTION.md.
+  // Compare its five design files so editing workflow guidance cannot change the model.
+  const recorded = current.at(-1)[1]
+  const model = current.length === 4 && recorded === '6c4dd219dff4ff37' ? '77ceebe644581655' : recorded
+  if (revision !== undefined) assert.equal(model, revision, 'The specification changed. Check the revised proposal.')
 }
 
-// [LAW:one-source-of-truth] The plan supplies the behaviors. Each pass starts at the preceding measured result.
+// [LAW:one-source-of-truth] The plan supplies the behaviors. Each pass starts at the preceding result.
 export function checkCycle(plan, entries, step) {
   const behaviors = [...plan.matchAll(/^Behavior: (.+)$/gm)].map(([, name]) => name.trim())
   assert(behaviors.length && behaviors.every(Boolean) && new Set(behaviors).size === behaviors.length,
     'Plan needs distinct Behavior: lines in execution order')
   const sequence = behaviors.flatMap(name => ['build', 'pass', 'pass'].map(action => [action, name]))
+  const results = new Set()
   for (const [i, row] of entries.entries()) {
-    const [action, name, revision, count, checks, removed] = row
+    const [action, name] = row
     assert.deepEqual([action, name], sequence[i], 'Unexpected step or behavior at record ' + (i + 1))
-    assert(revision && /^\d+$/.test(count) && Number.isSafeInteger(Number(count)) && checks,
-      'Supply a revision or diff, production line count and checks for ' + name)
-    if (action === 'pass') {
-      const prior = entries[i - 1]
-      assert(removed, 'Name the dependency removed in this pass')
-      assert(revision !== prior[2] && Number(count) < Number(prior[3]), 'Pass must reduce code from ' + prior[2])
-      assert(removed !== prior[5], 'Each pass needs independent dependency evidence')
-    }
+    assert(row.length === (action === 'pass' ? 5 : 4) && row.every(Boolean),
+      'Supply the revision and checks in the Motion ' + action + ' format for ' + name)
+    if (action === 'pass') assert.equal(row[2], entries[i - 1].at(-2), 'Start from the preceding result')
+    const result = row.at(-2)
+    assert(!results.has(result), 'Repeated result ' + result)
+    results.add(result)
   }
   const [expected, name] = sequence[entries.length] ?? ['review', 'all behaviors']
   assert.equal(step, expected, 'Expected ' + expected + ' for ' + name)

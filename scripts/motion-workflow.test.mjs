@@ -24,12 +24,12 @@ test('only Lit comment headers supply evidence, in delivery order', () => {
   assert.deepEqual(comments, [['design', 'r', 'cases'], ['exercise', 'r', 'results']])
 })
 
-test('each planned behavior requires two independent reductions before the next behavior or review', () => {
+test('each behavior needs two passes starting from the result actually received', () => {
   const plan = 'Behavior: wake\nBehavior: sleep'
   const steps = ['wake', 'sleep'].flatMap(name => [
-    ['build', name, name + '1', '113', 'tests'],
-    ['pass', name, name + '2', '101', 'tests', 'removed the duplicate clock'],
-    ['pass', name, name + '3', '100', 'tests', 'removed the running flag']
+    ['build', name, name + '1', 'two sources and an idle control'],
+    ['pass', name, name + '1', name + '2', 'change the source without changing the host'],
+    ['pass', name, name + '2', name + '3', 'vary playback without changing the source']
   ])
   for (const [i, [action, name]] of steps.entries()) {
     const prior = steps.slice(0, i)
@@ -40,10 +40,13 @@ test('each planned behavior requires two independent reductions before the next 
   assert.equal(checkCycle(plan, steps, 'review'), 'all behaviors')
   assert.throws(() => checkCycle(plan, steps.toSpliced(2, 1), 'review'))
   assert.throws(() => checkCycle('', [], 'review'))
-  for (const change of [{ 2: 'wake2' }, { 3: '101' }, { 3: '102' }, { 3: '' }, { 4: '' }, { 5: '' }, { 5: 'removed the duplicate clock' }]) {
-    const failed = steps.map((row, i) => i === 2 ? Object.assign([...row], change) : row)
-    assert.throws(() => checkCycle(plan, failed, 'review'))
-  }
+  for (const invalid of [
+    ['pass', 'wake', 'wake1', 'wake3', 'skipped the first result'],
+    ['pass', 'wake', 'wake2', 'wake2', 'same revision'],
+    ['pass', 'wake', 'wake2', 'wake1', 'recycled build'],
+    ['pass', 'wake', 'wake2', 'wake3', ''],
+    ['pass', 'wake', 'wake3', '100', 'checks', 'removed an import']
+  ]) assert.throws(() => checkCycle(plan, steps.toSpliced(2, 1, invalid), 'review'))
 })
 
 // [LAW:behavior-not-structure] Use the installed Lit resolver, including its other layers.

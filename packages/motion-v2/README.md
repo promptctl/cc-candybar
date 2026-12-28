@@ -9,7 +9,7 @@ import type { Operation } from "@promptctl/candymotion";
 const area: Operation<readonly [number, number], number> = ([w, h]) => w * h;
 if (area([3, 4]) !== 12) throw Error("area");
 // @ts-expect-error A rectangle also needs a height.
-area([3]);
+const incomplete: Parameters<typeof area>[0] = [3];
 ```
 
 Run `npm test` with development dependencies installed to build, pack and
@@ -19,6 +19,7 @@ exercise these examples in an isolated consumer.
 
 A symbol in the `id` field identifies a subject within a description. Authors choose their own data
 and evolution rules. Here the outline and mechanics use the same local space.
+Width can be measured on any outline, including a stencil with no mechanics.
 The hinge needs two anchors. Only the drive requires a motor.
 
 ```ts
@@ -37,8 +38,12 @@ const panel: Sheet = {
   motion: { initial: 0, evolution: { local: sheet, rule: "translation" } },
 };
 const colored = { ...panel, paint: "blue" };
-const width: Operation<Sheet, number> = s => s.outline.width;
-if (width(panel) !== 4 || width(colored) !== 4) throw Error("width");
+const width: Operation<{ width: number }, number> = outline => outline.width;
+const stencil = { width: 4 };
+if (width(panel.outline) !== 4 || width(colored.outline) !== 4 || width(stencil) !== 4)
+  throw Error("width");
+// @ts-expect-error The measurement still requires a width.
+const unknownWidth: Parameters<typeof width>[0] = {};
 
 // A measurement authored without CandyMotion accepts either description.
 const span = (part: Anchor) => part.anchor * 2;
@@ -51,9 +56,8 @@ type Hinge = Relationship<typeof pivot, {
 }>;
 const hinge: Hinge = { id: pivot, endpoints: { moving: colored, fixed: stand } };
 const powered = { ...hinge, motor: { speed: 2 } };
-const drive: Operation<Subject<symbol, { motor: { speed: number } }>, number> =
-  target => target.motor.speed;
-if (drive(powered) !== 2) throw Error("motor");
+const drive: Operation<{ motor: { speed: number } }, number> = target => target.motor.speed;
+if (drive(powered) !== 2 || drive({ motor: { speed: 3 } }) !== 3) throw Error("motor");
 
 // @ts-expect-error An unpowered hinge supplies no motor.
 const motor: Parameters<typeof drive>[0] = hinge;
@@ -96,11 +100,11 @@ const push: AppliedLoad<typeof grain> = {
   x: { unit: "N s", value: 0.4 }, y: { unit: "N s", value: 0 },
 };
 const brightness: Quantity<"brightness"> = { unit: "brightness", value: 0.8 };
-const describe: Operation<typeof push, number> = load => load.x.value;
-if (describe(push) !== 0.4 || force.at.x !== 1) throw Error("load");
+const impulse: Operation<Quantity<"N s">, number> = amount => amount.value;
+if (impulse(push.x) !== 0.4 || force.at.x !== 1) throw Error("load");
 
 // @ts-expect-error The projection consumes a plate-local point.
-project(pixel);
+const projectedTwice: Parameters<typeof project>[0] = pixel;
 // @ts-expect-error A screen result needs an explicit inverse mapping.
 const back: Local = pixel;
 // @ts-expect-error A displayed pixel is not a physical application point.
@@ -140,8 +144,20 @@ const painted = { ...push, paint: "red" };
 const sameInput: AppliedLoad<typeof painted> = hit;
 // @ts-expect-error A union of receivers still requires the matching load.
 const crossed: Input = { ...hit, target: press };
+// @ts-expect-error Only the second target takes a force.
+const swapped: Input = { target: { id: a, accepts: "N" }, at: local, x: { unit: "N", value: 1 }, y: { unit: "N", value: 0 } };
 // @ts-expect-error Even a generic receiver cannot mix force and impulse.
 const mixed: AppliedLoad<LoadReceiver> = { ...hit, y: { unit: "N", value: 0 } };
+
+// A provider may leave the decision open until it prepares the load.
+type Choice = { id: typeof a | typeof b, accepts: "N" | "N s" };
+const ready: AppliedLoad<Choice> = hit;
+// @ts-expect-error Both components must use the unit chosen by the receiver.
+const mixedAxes: AppliedLoad<Choice> = { ...hit, y: { unit: "N", value: 0 } };
+// @ts-expect-error The receiver chooses the unit for the entire load.
+const wrongUnit: AppliedLoad<Choice> = { ...hit, target: { id: a, accepts: "N" } };
+// @ts-expect-error The application point belongs to the chosen receiver.
+const wrongFrame: AppliedLoad<Choice> = { ...hit, target: { id: b, accepts: "N s" } };
 ```
 
 ## Bind a property to geometry
@@ -151,76 +167,93 @@ but use opposite ends of the artwork. The consumer supplies a face lookup
 explicitly when a per-face value should apply to each corner.
 
 ```ts
-import type { Attribute, Point, Quantity } from "@promptctl/candymotion";
+import type { Attribute, Point, Quantity, Selection } from "@promptctl/candymotion";
 
 const sheet = Symbol("sheet"), copy = Symbol("copy");
 type UV = Point<"artwork">;
+const corner = { representation: sheet, domain: "corner" } as const;
+const face = { representation: sheet, domain: "face" } as const;
+type Corner = typeof corner & { id: symbol };
+type Face = typeof face & { id: symbol };
 const origin = { representation: sheet, domain: "point", id: Symbol() } as const;
-const left = { representation: sheet, domain: "face", id: Symbol() } as const;
+const left: Face = { ...face, id: Symbol() };
 const right: typeof left = { ...left, id: Symbol() };
-const a = { representation: sheet, domain: "corner", id: Symbol(), point: origin, face: left } as const;
+const a = { ...corner, id: Symbol(), point: origin, face: left } as const;
 const b = { ...a, id: Symbol(), face: right };
 const first: UV = { frame: "artwork", x: 0, y: 0 };
 const last: UV = { ...first, x: 1 };
-const ink: Attribute<typeof a, UV> = {
-  representation: sheet, domain: "corner",
+const ink: Attribute<Corner, UV> = {
+  ...corner,
   read: c => c.id === a.id ? first : last,
 };
 if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
 
-const faceInk: Attribute<typeof left, UV> = {
-  representation: sheet, domain: "face",
+const faceInk: Attribute<Face, UV> = {
+  ...face,
   read: f => f.id === left.id ? last : first,
 };
-const converted: typeof ink = {
-  representation: sheet, domain: "corner",
+const converted: Attribute<typeof corner & { face: Face }, UV> = {
+  ...corner,
   read: c => faceInk.read(c.face),
 };
 if (converted.read(a).x !== 1 || converted.read(b).x !== 0) throw Error("face lookup");
 const third = { ...a, id: Symbol() };
 if (converted.read(third) !== last) throw Error("reused face");
 
-const piece = { representation: sheet, domain: "piece", id: Symbol() } as const;
+// Direct ink needs no topology. Face lookup needs no corner identity.
+if (ink.read({ ...corner, id: a.id }) !== first ||
+    converted.read({ ...corner, face: left }) !== last) throw Error("independent readers");
+
+const piece: Selection<typeof sheet, "piece"> = { representation: sheet, domain: "piece" };
 const mass: Attribute<typeof piece, Quantity<"kg">> = {
-  representation: sheet, domain: "piece", read: () => ({ unit: "kg", value: 2 }),
+  ...piece, read: () => ({ unit: "kg", value: 2 }),
 };
 if (mass.read(piece).value !== 2) throw Error("mass");
-const height: Attribute<typeof origin, number> = {
+const height: Attribute<Selection<typeof sheet, "point">, number> = {
   representation: sheet, domain: "point", read: () => 3,
 };
-const instance = { representation: sheet, domain: "instance", id: Symbol() } as const;
-const visible: Attribute<typeof instance, boolean> = {
-  representation: sheet, domain: "instance", read: () => true,
-};
+const instance = { representation: sheet, domain: "instance" } as const;
+const visible: Attribute<typeof instance, boolean> = { ...instance, read: () => true };
 if (height.read(origin) !== 3 || !visible.read(instance)) throw Error("domain");
 
 // @ts-expect-error A face cannot supply independent values at its corners.
 const implicit: typeof ink = faceInk;
 // @ts-expect-error The point alone does not specify either corner.
-ink.read(origin);
+const pointOnly: Parameters<typeof ink.read>[0] = origin;
 // @ts-expect-error A copied shape has its own representation.
-ink.read({ ...a, representation: copy });
+const foreign: Parameters<typeof ink.read>[0] = { ...a, representation: copy };
 // @ts-expect-error Per-instance data cannot supply a piece property.
-mass.read(instance);
+const wrongDomain: Parameters<typeof mass.read>[0] = instance;
+
+// The provider supports several domains. This binding selects just one.
+type Available = Selection<typeof sheet | typeof copy, "face" | "corner">;
+const shade: Attribute<Available, number> = { ...face, read: () => 1 };
+if (shade.read(left) !== 1) throw Error("shade");
+// @ts-expect-error This binding selected the face domain.
+const cornerShade: Parameters<typeof shade.read>[0] = a;
+// @ts-expect-error The copied sheet was available but was not selected.
+const otherShade: Parameters<typeof shade.read>[0] = { ...face, representation: copy };
 ```
 
-The same binding can address a batch. This provider borrows an existing
-array for a selection of points. One read returns the original storage.
+A selection can address a batch. The provider holds the storage. The reader
+can use another provider without changing its selection or copying the array.
 
 ```ts
 import type { Attribute, Selection } from "@promptctl/candymotion";
 
-const cloud = Symbol("cloud");
+const cloud = Symbol("cloud"), tileId = Symbol("tiles");
+const points: Selection<typeof cloud, "point"> = { representation: cloud, domain: "point" };
 const heights = new Float32Array([2, 5, 8]);
-const points = { representation: cloud, domain: "point", heights } as const satisfies Selection & { heights: Float32Array };
-const elevation: Attribute<typeof points, Float32Array> = {
-  representation: cloud, domain: "point", read: selection => selection.heights,
-};
-if (elevation.read(points) !== heights) throw Error("copied heights");
+type Elevation = Attribute<typeof points, Float32Array>;
+const elevation: Elevation = { ...points, read: () => heights };
+const buffer = new Float32Array([0, 2, 5, 8]);
+const window = buffer.subarray(1);
+const revised: Elevation = { ...points, read: () => window };
+const read = (source: Elevation) => source.read(points);
+if (read(elevation) !== heights || read(revised) !== window) throw Error("copy");
 // @ts-expect-error The same storage attached to another cloud is a different selection.
-elevation.read({ ...points, representation: Symbol("other") });
-const tileId = Symbol("tiles");
-const tiles = { representation: tileId, domain: "face", heights } as const;
+const elsewhere: Parameters<typeof elevation.read>[0] = { ...points, representation: Symbol("other") };
+const tiles = { representation: tileId, domain: "face" } as const;
 type Either = Attribute<typeof points | typeof tiles, Float32Array>;
 const allowed: Either = elevation;
 // @ts-expect-error One selection cannot borrow the other selection's domain.
