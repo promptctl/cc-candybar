@@ -9,12 +9,14 @@ import { ms, step } from "./drive.js";
 import { result } from "./result.js";
 
 type Pair = readonly [number, number];
-for (const phase of ["evolution", "derivation"])
+for (const phase of ["evolution", "derivation", "handoff"])
   for (const elapsed of [false, true])
     for (const grouped of [false, true]) {
       const w = createTimedWorld(Symbol(), step);
       const log: string[] = [];
       const rows: string[] = [];
+      const error = Error("second interval");
+      let refuse = true;
       function storage(name: string): Location<number> {
         let held = 0;
         return {
@@ -27,8 +29,14 @@ for (const phase of ["evolution", "derivation"])
               publish() {
                 held = n;
               },
-              discard() {
-                log.push("-" + name);
+              get discard() {
+                if (phase === "handoff" && name === "y" && n === 4 && refuse) {
+                  result(w.set(other, 77));
+                  throw error;
+                }
+                return (): undefined => {
+                  log.push("-" + name);
+                };
               },
             };
           },
@@ -41,8 +49,8 @@ for (const phase of ["evolution", "derivation"])
       const inc = scalar(1),
         out = scalar(0),
         other = scalar(0);
-      const error = Error("second interval");
-      let refuse = true;
+      const rollback =
+        phase === "handoff" ? "+x,+y,+x,+y,-x" : "+x,+y,+x,+y,-y,-x";
       const move: Evolution<number, number, Pair> = {
         initial: 0,
         evolve(prior, v) {
@@ -57,7 +65,7 @@ for (const phase of ["evolution", "derivation"])
         },
       };
       function check([a, b]: Pair) {
-        if (a === 2 && refuse) {
+        if (phase !== "handoff" && a === 2 && refuse) {
           result(w.set(other, 77));
           throw error;
         }
@@ -73,8 +81,15 @@ for (const phase of ["evolution", "derivation"])
       };
       const [consumer, producer] = result(
         w.edit((d) => {
-          const sources = [current(x), current(y)] as const;
-          const pair = (a: number, b: number): Pair => [a, b];
+          // Leave y unread to exercise deferred preparation after evaluation.
+          const sources = [
+            current(x),
+            phase === "handoff" ? accepted(inc) : current(y),
+          ] as const;
+          const pair = (a: number, b: number): Pair => [
+            a,
+            phase === "handoff" ? 2 * a : b,
+          ];
           const reader =
             phase === "evolution"
               ? d.evolve([out], sum, [0, 1], sources, pair)
@@ -98,7 +113,7 @@ for (const phase of ["evolution", "derivation"])
       if (
         failed.accepted ||
         failed.cause !== "provider refused" ||
-        failed.target !== consumer ||
+        failed.target !== (phase === "handoff" ? y : consumer) ||
         failed.error !== error ||
         failed.completed !== (grouped ? 1 : 0) ||
         failed.revision !== start + 2 ||
@@ -118,7 +133,7 @@ for (const phase of ["evolution", "derivation"])
         event.revision !== start + 1 ||
         event.payload !== "moved" ||
         pair() !== "1,2,3" ||
-        log.join() !== "+x,+y,+x,+y,-y,-x" ||
+        log.join() !== rollback ||
         w.time.backlog !== (elapsed ? 1 : 0) ||
         w.time.remainder.decimal !== (elapsed ? "5" : "0")
       )
@@ -138,7 +153,7 @@ for (const phase of ["evolution", "derivation"])
         retry.occurrences[0]?.id === event.id ||
         pair() !== "2,4,6" ||
         rows.join() !== "move 0,move 1,move 1" ||
-        log.join() !== "+x,+y,+x,+y,-y,-x,+x,+y"
+        log.join() !== rollback + ",+x,+y"
       )
         throw Error("replayed prefix");
     }

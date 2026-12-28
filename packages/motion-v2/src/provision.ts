@@ -44,10 +44,12 @@ export function provision(
       target: object,
       prepareWrite: () => T,
     ) {
-      const prepared = prepare(target, prepareWrite);
-      const discard = prepared?.discard;
-      if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
-      return prepared;
+      return prepare(target, () => {
+        const prepared = prepareWrite();
+        const discard = prepared?.discard;
+        if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
+        return prepared;
+      });
     },
     acquire<T>(provider: () => Location<T>): Location<T> & Storage<T> {
       const location = prepare(provider, () => exclusive(provider));
