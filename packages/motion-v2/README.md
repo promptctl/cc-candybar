@@ -370,3 +370,32 @@ a reason or throwing refuses the proposal and releases its provisional uses.
 A release can itself fail. Check `releaseError` on the outcome for those
 errors. An accepted replacement still carries its live reference and revision.
 A refusal still identifies the original cause.
+
+## Choose when to read an input
+
+Use `accepted` for a value at the beginning of a round. Use `current` to
+request a result produced in that round. Initialize destinations first, then
+declare the producers and consumers in either order. A call to `compute`
+publishes the affected results together.
+
+```ts
+import { accepted, createWorld, current, type Operation } from "@promptctl/candymotion";
+
+const world = createWorld(Symbol());
+const twice: Operation<{ x: number }, number> = ({ x }) => 2 * x;
+const plusOne: typeof twice = ({ x }) => x + 1;
+const graph = world.edit(d => {
+  const x = d.install({ id: Symbol(), initial: 2 });
+  const early = d.install({ id: Symbol(), initial: 0 });
+  const late = d.install({ id: Symbol(), initial: 0 });
+  d.derive(Symbol(), late, twice, { x: current(x) });
+  d.derive(Symbol(), early, twice, { x: accepted(x) });
+  d.derive(Symbol(), x, plusOne, { x: accepted(x) });
+  return { early, late };
+});
+if (!graph.accepted || !world.compute().accepted) throw Error("calculation");
+const early = world.read(graph.result.early);
+const late = world.read(graph.result.late);
+if (!early.accepted || early.result !== 4 || !late.accepted || late.result !== 6)
+  throw Error("input timing");
+```

@@ -4,6 +4,8 @@ import {
   Reference,
   Query,
   type Inputs,
+  type TimedInputs,
+  type Destination,
   type Bindings,
   type Connection,
   type Description,
@@ -14,6 +16,14 @@ import {
   type Uses,
 } from "./binding.js";
 import type { Operation } from "./description.js";
+import {
+  calculate,
+  empty,
+  replan,
+  type Calculation,
+  type Execution,
+  type Dependency,
+} from "./plan.js";
 import { prepare, release } from "./resources.js";
 import {
   arrangement,
@@ -92,12 +102,15 @@ function proposal<W extends symbol>(
   instance: symbol,
   members: ReadonlyMap<Admission, Member>,
   current: Requirements,
+  execution: Execution,
 ) {
   const added = new Map<Admission, Addition>();
   const locals = new Map<Local, Admission>();
   const retired = new Set<Admission>();
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
+  const calculations: Calculation[] = [];
+  let computed: Execution | undefined;
   let failure: Rejection | undefined;
   let closed = false;
 
@@ -178,6 +191,30 @@ function proposal<W extends symbol>(
     return Object.freeze(assemble(roles, bound)) as Bindings<R>;
   }
 
+  function write(target: Admission, member: Member, value: unknown) {
+    const { capture } = member.cell as Cell<unknown>;
+    changes.set(target, { ...member, cell: cell(value, capture) });
+  }
+
+  function compute() {
+    computed = calculate(
+      execution,
+      (input) => {
+        const member =
+          (input.timing === "current" && changes.get(input.target)) ||
+          members.get(input.target);
+        if (!member) throw Error("unresolved calculation input");
+        return member.cell.read();
+      },
+      (ref, value) => {
+        const member = members.get(ref);
+        if (!member) throw Error("unresolved calculation output");
+        write(ref, member, value);
+      },
+    );
+    return {};
+  }
+
   const draft = {
     install,
     withdraw,
@@ -191,13 +228,41 @@ function proposal<W extends symbol>(
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const member = touch(target);
-      if (member) {
-        const { capture } = member.cell as Cell<T>;
-        changes.set(target, {
-          ...member,
-          cell: cell(value, capture),
-        });
+      if (member) write(target, member, value);
+    },
+    derive<Id extends symbol, T, I extends object>(
+      id: Id,
+      output: Destination<W, T>,
+      operation: Operation<I, NoInfer<T>>,
+      sources: TimedInputs<W, NoInfer<I>>,
+    ) {
+      const ref = new Admission<W, Id, Id>(instance, id);
+      const local = add(
+        ref,
+        cell(id, (v) => v),
+        {},
+      );
+      const destination = resolve(output);
+      if (!destination) return local;
+      inputs.push({
+        connection: ref,
+        target: destination,
+        role: "destination",
+      });
+      const dependencies: Dependency[] = [];
+      for (const [key, input] of fields(sources)) {
+        const target = resolve(input.target);
+        if (!target) continue;
+        dependencies.push({ key, target, timing: input.timing });
+        inputs.push({ connection: ref, target, role: String(key) });
       }
+      calculations.push({
+        ref,
+        destination,
+        inputs: dependencies,
+        evaluate: (entries) => operation(assemble(sources, entries) as I),
+      });
+      return local;
     },
     bind<Id extends symbol, I extends object, O>(
       id: Id,
@@ -250,6 +315,7 @@ function proposal<W extends symbol>(
     publish: (
       result: Bindings<R>,
       requirements: Requirements,
+      plan: Execution,
     ) => Outcome<Bindings<R>>,
   ): Outcome<Bindings<R>> {
     closed = true;
@@ -278,18 +344,23 @@ function proposal<W extends symbol>(
       );
       if (problem) return problem;
     }
+    const plan =
+      computed ??
+      replan(execution, calculations, retired, changes.keys(), name);
+    if ("accepted" in plan) return plan;
     const refused = prepare(added.values());
     if (refused) return refused;
-    return publish(bindings as Bindings<R>, next);
+    return publish(bindings as Bindings<R>, next, plan);
   }
 
-  return { draft, commit, added, retired, changes };
+  return { draft, compute, commit, added, retired, changes };
 }
 
 export function createWorld<W extends symbol>(_scope: W) {
   const instance = Symbol();
   const members = new Map<Admission, Member>();
   let requirements: Requirements = new Map();
+  let execution = empty();
   let revision = 0;
   let state: "available" | "disposed" | "edit in progress" = "available";
 
@@ -306,16 +377,17 @@ export function createWorld<W extends symbol>(_scope: W) {
       : Admission.rejection(target, instance);
   }
 
-  type Draft = ReturnType<typeof proposal<W>>["draft"];
-  function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    author: Operation<Draft, R>,
+  type Pending = ReturnType<typeof proposal<W>>;
+  function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    author: Operation<Pending, R>,
   ): Outcome<Bindings<R>> {
     if (state !== "available") return reject("world", "available world", state);
     state = "edit in progress";
     try {
-      const pending = proposal<W>(instance, members, requirements);
-      const request = author(pending.draft);
-      return pending.commit(request, (result, next) => {
+      const pending = proposal<W>(instance, members, requirements, execution);
+      const request = author(pending);
+      return pending.commit(request, (result, next, plan) => {
+        execution = plan;
         requirements = next;
         const old: Member[] = [];
         for (const ref of pending.retired) {
@@ -333,6 +405,12 @@ export function createWorld<W extends symbol>(_scope: W) {
     }
   }
 
+  function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    author: Operation<Pending["draft"], R>,
+  ) {
+    return transact((pending) => author(pending.draft));
+  }
+
   return {
     get revision() {
       return revision;
@@ -341,6 +419,9 @@ export function createWorld<W extends symbol>(_scope: W) {
       return members.size;
     },
     edit,
+    compute() {
+      return transact((pending) => pending.compute());
+    },
     install<Id extends symbol, T>(
       description: Description<Id, T>,
       options?: Uses,
@@ -398,6 +479,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       const old = [...members.values()];
       members.clear();
       requirements = new Map();
+      execution = empty();
       revision++;
       return accepted(undefined, release(old));
     },

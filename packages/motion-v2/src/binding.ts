@@ -138,3 +138,24 @@ export type Outcome<T> =
       readonly releaseError?: AggregateError;
     }
   | Rejection;
+
+// [LAW:types-are-the-program] Only explicit current inputs order producers.
+// An accepted input always refers to initialized data.
+export function accepted<T extends Target<symbol>>(target: T) {
+  return { timing: "accepted", target } as const;
+}
+
+export function current<T extends Target<symbol>>(target: T) {
+  return { timing: "current", target } as const;
+}
+
+export type TimedInputs<W extends symbol, I> = {
+  readonly [K in keyof I]: {
+    readonly timing: "current" | "accepted";
+    readonly target: Target<W, I[K]>;
+  };
+};
+
+export type Destination<W extends symbol, T> =
+  | Reference<W, symbol, T>
+  | Local<Reference<W, symbol, T>>;
