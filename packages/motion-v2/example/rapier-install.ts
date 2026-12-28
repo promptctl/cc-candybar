@@ -17,9 +17,13 @@ class Counted extends R.World {
     super.free();
   }
 }
-const fork = { ...R, World: Counted };
+const fork = {
+  World: Counted,
+  RigidBodyDesc: R.RigidBodyDesc,
+  ColliderDesc: R.ColliderDesc,
+};
 const scope = Symbol();
-const design: Scene = {
+const design = {
   gravity: { x: 0, y: -10 },
   bodies: [
     {
@@ -39,44 +43,27 @@ const design: Scene = {
       motion: { kind: "fixed" },
     },
   ],
-};
+} as const satisfies Scene;
 const create = () => createTimedWorld(scope, step);
 const host = create();
+
 const bad = host.edit((d) => {
-  d.admit(() => boxes(fork, design, step));
-  d.admit(() => boxes(fork, design, step));
-  d.admit(() =>
-    boxes(
-      fork,
-      { ...design, bodies: [...design.bodies, ...design.bodies] },
-      step,
-    ),
-  );
+  boxes(d, fork, design);
+  boxes(d, fork, design);
+  boxes(d, fork, { ...design, bodies: [...design.bodies, ...design.bodies] });
 });
 if (bad.accepted || host.revision || log.join() !== "+1,+2,+3,-3,-2,-1")
   throw Error("reverse release");
 const tiny = createTimedWorld(scope, { ...step, value: 1e-70 });
-if (
-  tiny.admit(() => boxes(fork, design, tiny.time.step)).accepted ||
-  serial !== 3
-)
+if (tiny.edit((d) => boxes(d, fork, design)).accepted || serial !== 3)
   throw Error("unrepresentable timestep");
 result(tiny.dispose());
-const a = result(host.admit(() => boxes(fork, design, step)));
+const [a, solver] = result(host.edit((d) => boxes(d, fork, design)));
 const snapshot = result(host.read(a));
 const duplicate = host.edit((d) => {
-  const first = whole(a, Object.is),
-    second = whole(a, Object.is);
   const x = d.install({ id: Symbol(), initial: 1 });
   d.derive(
-    first,
-    () => snapshot,
-    [0],
-    [accepted(x)],
-    (n) => n,
-  );
-  d.derive(
-    second,
+    whole(a, Object.is),
     () => snapshot,
     [0],
     [accepted(x)],
@@ -85,12 +72,19 @@ const duplicate = host.edit((d) => {
 });
 if (duplicate.accepted || duplicate.cause !== "competing writers")
   throw Error("duplicate writer");
+if (host.withdraw(a).accepted) throw Error("released active solver state");
+result(
+  host.edit((d) => {
+    d.withdraw(a);
+    d.withdraw(solver);
+  }),
+);
 result(host.dispose());
 for (const reverse of [false, true]) {
   const left = create(),
     right = create();
-  const one = result(left.admit(() => boxes(fork, design, step)));
-  const two = result(right.admit(() => boxes(fork, design, step)));
+  const [one] = result(left.edit((d) => boxes(d, fork, design)));
+  const [two] = result(right.edit((d) => boxes(d, fork, design)));
   const [first, second, old, live] = reverse
     ? ([right, left, two, one] as const)
     : ([left, right, one, two] as const);
@@ -110,17 +104,18 @@ if (log.filter((e) => e.startsWith("-")).length !== Number(serial))
   throw Error("leaked world");
 
 const check = create();
-const moving = design.bodies[0]!;
+const moving = design.bodies[0];
 for (const invalid of [
   { ...moving, halfWidth: 1e-70 },
   { ...moving, halfWidth: 1e40 },
   { ...moving, x: NaN },
+  { ...moving, halfWidth: 1e-24, halfHeight: 1e-24 },
   { ...moving, motion: { kind: "dynamic" as const, density: 1e-70 } },
   { ...moving, motion: { kind: "dynamic" as const, density: 1, vx: 1e40 } },
 ]) {
   const before = log.length;
-  const refused = check.admit(() =>
-    boxes(fork, { ...design, bodies: [invalid] }, step),
+  const refused = check.edit((d) =>
+    boxes(d, fork, { ...design, bodies: [invalid] }),
   );
   if (
     refused.accepted ||
@@ -130,8 +125,8 @@ for (const invalid of [
     throw Error("native representation");
 }
 if (
-  check.admit(() =>
-    boxes(fork, { ...design, gravity: { x: 0, y: -Infinity } }, step),
+  check.edit((d) =>
+    boxes(d, fork, { ...design, gravity: { x: 0, y: -Infinity } }),
   ).accepted
 )
   throw Error("gravity");
