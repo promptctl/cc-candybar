@@ -264,7 +264,7 @@ export type MaterialEdit<W extends symbol> = TimedEdit<W> & {
     regions: R,
     supply: (region: R[number]) => T,
     complete: (values: ReadonlyMap<R[number], NoInfer<T>>) => boolean,
-    ...policy: Capture<T>
+    ...policy: Retention<T>
   ): ReadonlyMap<R[number], Local<Reference<W, T>>>;
   move<Q>(
     from: Reading<W, unknown>,

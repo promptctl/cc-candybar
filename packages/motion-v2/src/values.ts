@@ -29,17 +29,22 @@ export function scalar<T>(value: T) {
   if (!isScalar(value)) throw TypeError("structured data requires capture");
   return value;
 }
+export function captureFor<T>(
+  policy?: Operation<T, T> | Exact<T>,
+): Operation<T, T> {
+  return !policy
+    ? scalar
+    : typeof policy === "function"
+      ? policy
+      : policy.exact.bind(policy);
+}
 // [LAW:locality-or-seam] The value owner controls copying. Its operation
 // receives just the input, with no access to another admission's storage.
 export function hold<T>(
   initial: T,
   policy?: Operation<T, T> | Exact<T>,
 ): Storage<T> {
-  const capture: Operation<T, T> = !policy
-    ? scalar
-    : typeof policy === "function"
-      ? policy
-      : policy.exact.bind(policy);
+  const capture = captureFor(policy);
   function snapshot(input: T) {
     const owned = capture(input);
     return () => capture(owned);
