@@ -106,3 +106,78 @@ if (
   result(w.read(bin)) !== 6
 )
   throw Error("collection forgotten");
+
+// A donor can take its last input in the very interval that collects it.
+for (const change of ["still", "active", "routed"]) {
+  const donor = scalar(8),
+    recipient = scalar(3);
+  const [solver] = result(
+    w.edit(
+      (d) =>
+        [
+          d.receive([donor], load, {
+            initial: 8,
+            evolve(p, n) {
+              const next = p + (n ?? 0);
+              return {
+                next,
+                output: [next],
+                needs:
+                  change === "active"
+                    ? [{ kind: "advance", cause: "flight" }]
+                    : [],
+              };
+            },
+          }),
+        ] as const,
+    ),
+  );
+  result(w.time.advance(1));
+  let refuse = true;
+  result(
+    w.edit((d) => {
+      d.transform(
+        collect,
+        ["piece", "bin"],
+        { piece: current(donor), bin: accepted(recipient) },
+        (amount, prior) => ({ amount, total: prior + amount }),
+        ({ amount, total }, draft, self) => {
+          draft.withdraw(self);
+          draft.withdraw(solver);
+          draft.withdraw(donor);
+          if (refuse) draft.set(donor, 0);
+          draft.set(recipient, total);
+          draft.move(donor, recipient, "arrival", amount);
+          return undefined;
+        },
+        (v) => ({ ...v }),
+      );
+      if (change === "routed") d.submit(solver, "arrival input", 1);
+    }),
+  );
+  const before = w.revision;
+  const failed = w.time.advance(1);
+  if (
+    failed.accepted ||
+    failed.cause !== "conflicting writes" ||
+    failed.transfers.length ||
+    before !== w.revision ||
+    result(w.read(donor)) !== 8 ||
+    result(w.read(recipient)) !== 3
+  )
+    throw Error("double write");
+  refuse = false;
+  const final = w.time.advance(1);
+  const expected = change === "routed" ? 9 : 8;
+  if (
+    !final.accepted ||
+    final.transfers.map((t) => t.amount).join() !==
+      (change === "routed" ? "1,9" : "8") ||
+    result(w.read(recipient)) !== 3 + expected ||
+    w.read(donor).accepted
+  )
+    throw Error("lost last interval");
+  const after = w.revision;
+  result(w.time.advance(3));
+  if (w.revision !== after) throw Error("retired solver still advancing");
+}

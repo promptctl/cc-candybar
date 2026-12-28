@@ -3,6 +3,7 @@ import {
   sender,
   reduction,
   submitted,
+  type Port,
   type Route,
   type Contribution,
   type Supply,
@@ -185,6 +186,53 @@ export function additions<W extends symbol>(
     });
   }
 
+  function computed<Q, I, const D extends Roles, const P extends Sources<W, D>>(
+    route: { single: Port<W, Q> } | { pair: Route<W, Q> },
+    supply: Supply<Q>,
+    operation: Operation<I, Q>,
+    roles: D,
+    provider: P,
+    project: (...values: [...Inputs<D, P>, Interval]) => I,
+    ...policy: Capture<Q>
+  ) {
+    const owner = pending.reserveLink();
+    return attach(owner.ref, roles, provider, timed, (inputs) => {
+      const target =
+        "single" in route
+          ? resolve(route.single)
+          : resolve(resources.get(route.pair, "to"));
+      const from =
+        "pair" in route
+          ? resolve(resources.get(route.pair, "from"))
+          : undefined;
+      if (!target || ("pair" in route && !from)) {
+        failure ??= {
+          cause: "inactive endpoint",
+          target: "pair" in route ? route.pair : route.single,
+          role: "receiver",
+        };
+        return undefined;
+      }
+      const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
+      const run = (
+        sample: Parameters<typeof selectInputs>[0],
+        check: () => void,
+        interval: Interval,
+      ) => {
+        const value = project(...selectInputs(sample, check), interval);
+        check();
+        return operation(value);
+      };
+      calculations.push({
+        owner: owner.ref,
+        inputs,
+        outputs: [],
+        rule: sender({ to: target, from }, supply, run, policy, resources.get),
+      });
+      return { uses: inputs, enroll: owner.enroll };
+    });
+  }
+
   const commands: Additions<W> & EvolutionEdit<W> = {
     derive(target, operation, roles, provider, project) {
       return commands.solve(
@@ -258,53 +306,27 @@ export function additions<W extends symbol>(
         capture: () => submitted({ to: ref }, source, amount, policy),
       });
     },
-    contribute<Q, I, const D extends Roles, const P extends Sources<W, D>>(
-      to: Route<W, Q>,
-      supply: Supply<Q>,
-      operation: Operation<I, Q>,
-      roles: D,
-      provider: P,
-      project: (...values: [...Inputs<D, P>, Interval]) => I,
-      ...policy: Capture<Q>
-    ) {
-      const owner = pending.reserveLink();
-      return attach(owner.ref, roles, provider, timed, (inputs) => {
-        const pair = "from" in to ? to : undefined;
-        const target =
-          "from" in to ? resolve(resources.get(to, "to")) : resolve(to);
-        const from = pair ? resolve(resources.get(pair, "from")) : undefined;
-        if (!target || (pair && !from)) {
-          failure ??= {
-            cause: "inactive endpoint",
-            target: to,
-            role: "receiver",
-          };
-          return undefined;
-        }
-        const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
-        const run = (
-          sample: Parameters<typeof selectInputs>[0],
-          check: () => void,
-          interval: Interval,
-        ) => {
-          const value = project(...selectInputs(sample, check), interval);
-          check();
-          return operation(value);
-        };
-        calculations.push({
-          owner: owner.ref,
-          inputs,
-          outputs: [],
-          rule: sender(
-            { to: target, from },
-            supply,
-            run,
-            policy,
-            resources.get,
-          ),
-        });
-        return { uses: inputs, enroll: owner.enroll };
-      });
+    contribute(single, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { single },
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    transfer(pair, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { pair },
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
     },
     transform<
       S,

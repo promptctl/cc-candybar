@@ -1,4 +1,4 @@
-import type { Route, Supply } from "./contribution.js";
+import type { Port, Route, Supply } from "./contribution.js";
 import type { Receiver, Operation, Interval } from "./description.js";
 import type { Output } from "./output.js";
 import type { InputAt } from "./input.js";
@@ -108,6 +108,15 @@ export interface EvolutionEdit<W extends symbol> {
     ...policy: Capture<NoInfer<Q>>
   ): undefined;
   contribute<Q, I, const D extends Roles, const P extends Sources<W, D>>(
+    to: Port<W, Q>,
+    supply: Supply<NoInfer<Q>>,
+    operation: Operation<I, NoInfer<Q>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<(...values: [...Inputs<D, P>, Interval]) => I>,
+    ...policy: Capture<NoInfer<Q>>
+  ): Local<Lifetime<W>>;
+  transfer<Q, I, const D extends Roles, const P extends Sources<W, D>>(
     to: Route<W, Q>,
     supply: Supply<NoInfer<Q>>,
     operation: Operation<I, NoInfer<Q>>,
