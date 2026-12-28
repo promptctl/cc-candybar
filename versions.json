@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1342",
+      "ref": "refs/pull/1342/merge",
+      "sha": "f3c052afd888e4500c797929b0df17bc52ab60b3",
+      "timestamp": "2026-12-28T10:16:26.195Z",
+      "commits": [
+        {
+          "sha": "f3c052afd888e4500c797929b0df17bc52ab60b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:11:55-07:00",
+          "message": "Merge 2e4b686fc27096c703222a2745b4b9b56afdf103 into df6f900a92875af7a0dc4873ce4c15f3e69e8df0\n"
+        },
+        {
+          "sha": "2e4b686fc27096c703222a2745b4b9b56afdf103",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:10:56-07:00",
+          "message": "test(motion): exercise each packed example in its consumer environment\n"
+        },
+        {
+          "sha": "337723f340970f3d5ce015b0dc72554b44c775a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:09:18-07:00",
+          "message": "refactor(motion): let solver and standalone callers import the reading alone\n"
+        },
+        {
+          "sha": "e1e31b4872ecf9767b6ab5252ef2fd305004d599",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:08:06-07:00",
+          "message": "refactor(motion): select the reading once for each use of the scalar operation\n"
+        },
+        {
+          "sha": "10ab189973c950598c31eec97638b51a8a8cdff8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:07:17-07:00",
+          "message": "test(motion): measure paired sheets from an independent width reading\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "df6f900a92875af7a0dc4873ce4c15f3e69e8df0",
