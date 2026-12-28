@@ -29,7 +29,7 @@
   },
   "include": [
     "src/**/*", "site/**/*", "examples/plugins/**/*", "scripts/**/*", "proto-looks/**/*",
-    ".github/scripts/**/*", "tsdown.config.ts", "candybar-lite.mjs"
+    ".github/scripts/**/*", "tsdown.config.ts", "candybar-lite.mjs", "packages/motion-v2/test/**/*"
   ],
   "exclude": [
     "node_modules", "dist", "site/dist", "site/ui", "src/window-app",

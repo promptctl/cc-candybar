@@ -16,6 +16,7 @@
 
 import { dirname, relative, resolve } from "node:path";
 import ts from "typescript";
+import { readTypeConfig } from "./type-coverage.js";
 
 // The parse, from the repository's root.
 export const WIRE_PARSE_FILE = "src/renderer-interface/wire-parse.generated.ts";
@@ -860,16 +861,7 @@ export function wireParseText(
   roots: readonly WireRoot[] = ROOTS,
 ): string {
   const tsconfig = resolve(root, "tsconfig.json");
-  const config = ts.getParsedCommandLineOfConfigFile(
-    tsconfig,
-    {},
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic: (d) => {
-        throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n"));
-      },
-    },
-  );
+  const config = readTypeConfig(tsconfig);
   if (config === undefined)
     throw new Unrepresentable(`${tsconfig} gives no compiler options`);
   const program = ts.createProgram(

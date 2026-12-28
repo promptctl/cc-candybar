@@ -10,7 +10,7 @@
     "types": []
   },
   "include": [
-    "src/window-app/**/*", "site/ui/**/*",
+    "src/window-app/**/*", "site/ui/**/*", "packages/motion-v2/src/**/*",
     "test/browser/**/*", "packages/motion/src/**/*", "packages/motion/example/**/*",
     "scripts/bar-web/**/*.js", "scripts/bar-web/**/*.jsx",
     "scripts/bar-web/**/*.mjs", "scripts/bar-web/**/*.cjs",
