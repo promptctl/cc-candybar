@@ -1,3 +1,9 @@
+## [1.377.0](https://github.com/promptctl/cc-candybar/compare/v1.376.0...v1.377.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance simulation time independently of frame delivery ([#1349](https://github.com/promptctl/cc-candybar/issues/1349)) ([5daa454](https://github.com/promptctl/cc-candybar/commit/5daa454a8d5c26857fc699c2a14d9dac94f2f28a))
+
 ## [1.376.0](https://github.com/promptctl/cc-candybar/compare/v1.375.0...v1.376.0) (2026-12-28)
 
 ### Features
