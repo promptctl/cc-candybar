@@ -4,7 +4,7 @@ export interface Requirement {
   readonly connection: Admission;
   readonly target: Admission;
   readonly role: PropertyKey;
-  readonly accepts?: (read: () => unknown) => boolean;
+  readonly accepts?: (value: unknown) => boolean;
   readonly claim?: true;
 }
 
@@ -55,7 +55,7 @@ export function check(
       };
     }
     if (!endpoint) return conflict("missing endpoint");
-    if (use.accepts && changed(use) && !use.accepts(endpoint.read))
+    if (use.accepts && changed(use) && !use.accepts(endpoint.read()))
       return conflict("incompatible endpoint");
     if (!use.claim) continue;
     if (!endpoint.capacity) return conflict("no declared capacity");

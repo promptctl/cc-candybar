@@ -10,6 +10,7 @@ import {
   type Combine,
   type Outcome,
   type Reference,
+  type Reading,
 } from "@promptctl/candymotion";
 import { equal, value } from "./host.js";
 
@@ -79,6 +80,29 @@ const saved = value(
   }),
 );
 const unread = value(w.observer.occurrences(failures, [saved.motor]));
+const { endpoint } = value(
+  w.edit((d) => ({
+    endpoint: d.bind(
+      id,
+      ({ hold }: { hold: Reading<typeof saved.claim> }) => hold[role],
+      { hold: saved.claim },
+    ),
+  })),
+);
+const projected = value(
+  value(w.checkpoint("exact", { endpoint, slot: saved.slot })).restore(branch),
+);
+const target = value(projected.world.evaluate(projected.bindings.endpoint));
+equal(target, projected.bindings.slot);
+value(projected.world.set(target, 8));
+const hold = value(projected.world.read(projected.bindings.endpoint)).hold;
+equal(value(projected.world.read(value(projected.world.read(hold))[role])), 8);
+if (false) {
+  // @ts-expect-error A live query in the saved branch returns its own endpoint.
+  w.set(target, 3);
+}
+value(projected.world.dispose());
+value(w.withdraw(endpoint));
 const empty = value(w.observer.occurrences(failures, [saved.motor]));
 const removed = value(w.install(cell(9)));
 const final = value(w.observer.occurrences(failures, [removed]));

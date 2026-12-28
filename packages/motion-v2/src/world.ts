@@ -107,6 +107,12 @@ interface Member extends Definition {
   readonly releases: Array<() => void>;
 }
 
+// [LAW:effects-at-boundaries] Captures can outlive the edit and its host.
+// An identity capture must not close over a live proposal's acquisitions.
+function identity<T>(value: T) {
+  return value;
+}
+
 // [LAW:single-enforcer] The admission carries the type of the captured
 // value. The provider supplies the same independent read to every consumer.
 function cell<T>(input: T, capture: Operation<T, T>): Cell {
@@ -124,7 +130,7 @@ function cell<T>(input: T, capture: Operation<T, T>): Cell {
 
 function captured<Id extends symbol, T>(description: Description<Id, T>) {
   const capture: Operation<T, T> =
-    description.capture?.bind(description) ?? ((v) => v);
+    description.capture?.bind(description) ?? identity;
   return cell(description.initial, capture);
 }
 
@@ -227,7 +233,7 @@ function assemble<T>(
 // tuple and named roles when moving it to another world.
 function links(roles: object): Cell {
   return {
-    ...cell(roles, (value) => value),
+    ...cell(roles, identity),
     remap(ref) {
       const bindings = fields(roles as Record<PropertyKey, Admission>).map(
         ([key, target]): [PropertyKey, Admission] => [key, ref(target)],
@@ -478,12 +484,7 @@ function proposal<W extends symbol>(
     options: Uses = {},
   ) {
     const ref = new Admission<W, Id, Id>(instance, id);
-    const local = add(
-      ref,
-      cell(id, (v) => v),
-      options,
-      { computation },
-    );
+    const local = add(ref, cell(id, identity), options, { computation });
     const destinations: Admission[] = [];
     for (const [index, output] of outputs.entries()) {
       const target = endpoint(ref, "destination " + index, output);
@@ -538,11 +539,7 @@ function proposal<W extends symbol>(
     command: { kind: "set"; value: unknown } | { kind: "withdraw" },
   ) {
     const owner = new Admission<W, Id, Id>(instance, id);
-    const local = add(
-      owner,
-      cell(id, (x) => x),
-      {},
-    );
+    const local = add(owner, cell(id, identity), {});
     const ref = resolve(target);
     if (!ref) return local;
     const subject = lookup(ref);
@@ -703,7 +700,7 @@ function proposal<W extends symbol>(
           return {};
         }
         const accepts = rule.accepts.bind(rule) as Operation<unknown, boolean>;
-        return { claim: rule.claim, accepts: (read) => accepts(read()) };
+        return { claim: rule.claim, accepts };
       });
       const local = add(ref, links(bound), options);
       for (const role of required)
