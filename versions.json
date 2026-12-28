@@ -4,15 +4,22 @@
     {
       "version": "pr-1328",
       "ref": "refs/pull/1328/merge",
-      "sha": "ad7c5fc06c5d38794c9258c8d80e6cd04f7db6be",
-      "timestamp": "2026-12-28T04:59:02.550Z",
+      "sha": "f95cdede6426305a8bc65f9fd86500f0936974b0",
+      "timestamp": "2026-12-28T05:01:42.745Z",
       "commits": [
         {
-          "sha": "ad7c5fc06c5d38794c9258c8d80e6cd04f7db6be",
+          "sha": "f95cdede6426305a8bc65f9fd86500f0936974b0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:56:26-07:00",
-          "message": "Merge 38fdfe6d95b943516ead620f82f44e6b2bc88d26 into 03c66421d240d672cf9cb5061a819683bcf24b06\n"
+          "timestamp": "2026-12-28T04:59:09Z",
+          "message": "Merge e2b5d4fbc2d650e6ad1ef4e1f0fd788410b367dd into 03c66421d240d672cf9cb5061a819683bcf24b06\n"
+        },
+        {
+          "sha": "e2b5d4fbc2d650e6ad1ef4e1f0fd788410b367dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T21:58:55-07:00",
+          "message": "fix(motion): preserve the value provider when capturing world data\n"
         },
         {
           "sha": "38fdfe6d95b943516ead620f82f44e6b2bc88d26",
