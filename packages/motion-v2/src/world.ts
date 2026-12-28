@@ -1,6 +1,5 @@
 import {
   Checkpoint,
-  identities,
   type Branch,
   type Selected,
   type Bindings as Restored,
@@ -37,6 +36,7 @@ import {
   type Playback,
 } from "./clock.js";
 import {
+  identities,
   type Accounting,
   Admission,
   Receiving,
@@ -1235,6 +1235,7 @@ function save<S>(
     }
     const { clock, revision } = state;
     const execution = resume(state.execution, ref);
+    if ("accepted" in execution) return execution;
     const requirements = rebind(state.requirements, ref);
     const { world, delivery } = live(scope, instance, {
       clock,
@@ -1251,7 +1252,10 @@ function save<S>(
       ]),
     ) as Restored<S, W>;
     const issue = prepare(
-      Array.from(members, ([local, member]) => ({ local, member })),
+      Array.from(state.members.keys(), (local) => ({
+        local,
+        member: members.get(ref(local))!,
+      })),
     );
     if (issue) return issue;
     return {

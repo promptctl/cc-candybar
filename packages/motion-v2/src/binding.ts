@@ -296,3 +296,23 @@ type Inlet<W extends symbol, U extends string> = Admission<W> & {
 export type Recipient<W extends symbol, U extends string> =
   | Inlet<W, U>
   | Local<Inlet<W, U>>;
+
+// [LAW:one-source-of-truth] References name admissions, including distinct
+// installations of a shared definition and tombstones in unread records.
+export function identities(instance: symbol) {
+  const issued = new Map<Admission, Admission>();
+  return (ref: Admission): Admission => {
+    const prior = issued.get(ref);
+    if (prior) return prior;
+    const next =
+      ref instanceof Query
+        ? new Query(instance, ref.id, ref.operation)
+        : ref instanceof Receiving
+          ? new Receiving(instance, ref.id)
+          : ref instanceof Reference
+            ? new Reference(instance, ref.id)
+            : new Admission(instance, ref.id);
+    issued.set(ref, next);
+    return next;
+  };
+}

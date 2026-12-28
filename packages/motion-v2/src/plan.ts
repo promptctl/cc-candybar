@@ -309,12 +309,12 @@ export function* ordered(
 export function resume(
   prior: Execution,
   ref: (old: Admission) => Admission,
-): Execution {
+): Execution | Rejection {
+  // Compile only the static indices, in the saved topological order.
+  // Replanning here would also create spurious initial demands.
   const items = new Map<Calculation, Calculation>();
-  function item(old: Calculation) {
-    const found = items.get(old);
-    if (found) return found;
-    const next = {
+  for (const old of prior.graph.rank.keys())
+    items.set(old, {
       ...old,
       ref: ref(old.ref),
       destinations: old.destinations.map(ref),
@@ -322,36 +322,14 @@ export function resume(
         ...input,
         target: ref(input.target),
       })),
-    };
-    items.set(old, next);
-    return next;
-  }
-  const { graph } = prior;
-  function readers(index: Graph["current"]) {
-    return new Map(
-      Array.from(index, ([target, group]) => [
-        ref(target),
-        new Set(Array.from(group, item)),
-      ]),
-    );
-  }
+    });
+  const graph = compile([...items.values()], (target) => target);
+  if ("accepted" in graph) return graph;
   return {
-    graph: {
-      rank: new Map(
-        Array.from(graph.rank, ([owner, rank]) => [item(owner), rank]),
-      ),
-      writers: new Map(
-        Array.from(graph.writers, ([target, writer]) => [
-          ref(target),
-          item(writer),
-        ]),
-      ),
-      current: readers(graph.current),
-      previous: readers(graph.previous),
-    },
+    graph,
     due: new Map(
       Array.from(prior.due, ([owner, reasons]) => [
-        item(owner),
+        items.get(owner)!,
         reasons.map((reason) =>
           "target" in reason
             ? Object.freeze({ ...reason, target: ref(reason.target) })
@@ -362,7 +340,7 @@ export function resume(
     agenda: new Calendar(
       prior.agenda.requests.map((entry) =>
         entry.kind === "deadline"
-          ? { ...entry, owner: ref(entry.owner), item: item(entry.item) }
+          ? { ...entry, owner: ref(entry.owner), item: items.get(entry.item)! }
           : { ...entry, owner: ref(entry.owner), target: ref(entry.target) },
       ),
     ),

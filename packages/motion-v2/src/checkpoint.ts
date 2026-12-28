@@ -1,9 +1,9 @@
-import {
+import type {
   Admission,
   Query,
   Receiving,
   Reference,
-  type Outcome,
+  Outcome,
 } from "./binding.js";
 import type { Cursor } from "./observation.js";
 import type { createWorld } from "./world.js";
@@ -41,24 +41,4 @@ export class Checkpoint<S> {
   constructor(
     readonly restore: <W extends symbol>(scope: W) => Outcome<Branch<W, S>>,
   ) {}
-}
-
-// [LAW:one-source-of-truth] References name admissions, including distinct
-// installations of a shared definition and tombstones in unread records.
-export function identities(instance: symbol) {
-  const issued = new Map<Admission, Admission>();
-  return (ref: Admission): Admission => {
-    const prior = issued.get(ref);
-    if (prior) return prior;
-    const next =
-      ref instanceof Query
-        ? new Query(instance, ref.id, ref.operation)
-        : ref instanceof Receiving
-          ? new Receiving(instance, ref.id)
-          : ref instanceof Reference
-            ? new Reference(instance, ref.id)
-            : new Admission(instance, ref.id);
-    issued.set(ref, next);
-    return next;
-  };
 }

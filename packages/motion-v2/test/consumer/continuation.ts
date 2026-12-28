@@ -282,10 +282,18 @@ function resource(name: string): Provider {
   };
 }
 const managed = createWorld(Symbol());
-value(managed.install(cell(0), { providers: [resource("A"), resource("B")] }));
+const managedRef = value(
+  managed.install(cell(0), { providers: [resource("A"), resource("B")] }),
+);
 const resume = value(managed.checkpoint("exact", {}));
 fail = true;
-equal(resume.restore(Symbol()).accepted, false);
+const refused = resume.restore(Symbol());
+if (
+  refused.accepted ||
+  refused.target !== managedRef ||
+  refused.requirement !== "B"
+)
+  throw Error("unidentified failed preparation");
 equal(calls.join(), "+A,+B,+A,+B,-B,-A");
 fail = false;
 const recovered = value(resume.restore(Symbol()));
@@ -314,3 +322,47 @@ equal(due.world.clock.tick.value, 3);
 equal(due.world.clock.pendingNs.numerator, 5_000_000n);
 equal(due.world.read(due.bindings.held).accepted, false);
 equal(retry.read(waiting.held).accepted, true);
+
+// Save only the newly invalidated input. A fresh installation would
+// also run the other branch, and dropping the invalidation would run none.
+const graph = createWorld(Symbol());
+const roots = value(
+  graph.edit((d) => {
+    const x = d.install(cell(1)),
+      y = d.install(cell(2)),
+      a = d.install(cell(0)),
+      b = d.install(cell(0)),
+      out = d.install(cell(0));
+    const double = ({ n }: { n: number }) => 2 * n;
+    const join = d.derive(
+      id,
+      out,
+      ([x, y]: readonly [number, number]) => x + y,
+      [current(a), current(b)],
+    );
+    const first = d.derive(id, a, double, { n: accepted(x) });
+    d.derive(id, b, double, { n: accepted(y) });
+    return { x, y, a, b, out, first, join };
+  }),
+);
+value(graph.compute());
+value(graph.set(roots.x, 3));
+const restored = value(value(graph.checkpoint("exact", roots)).restore(branch));
+const why = restored.world.observer.inspect().ready;
+equal(why.length, 1);
+equal(why[0]?.participant, restored.bindings.first);
+const reason = why[0]?.reasons[0];
+if (reason?.kind !== "change" || reason.target !== restored.bindings.x)
+  throw Error("old input in scheduler");
+const ran: unknown[] = [];
+value(
+  restored.world.observer.trace((t) =>
+    ran.push(...t.evaluations.map((row) => row.participant)),
+  ),
+);
+value(restored.world.compute());
+equal(ran.length, 2);
+equal(ran[1], restored.bindings.join);
+equal(value(restored.world.read(restored.bindings.out)), 10);
+equal(value(graph.read(roots.out)), 6);
+equal(restored.world.wake, undefined);
