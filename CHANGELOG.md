@@ -1,3 +1,9 @@
+## [1.366.0](https://github.com/promptctl/cc-candybar/compare/v1.365.0...v1.366.0) (2026-12-28)
+
+### Features
+
+* **motion:** observe accepted values and ordered occurrences ([#1336](https://github.com/promptctl/cc-candybar/issues/1336)) ([c92e1e1](https://github.com/promptctl/cc-candybar/commit/c92e1e1514aa502bf8efcd417e06e9e090125767))
+
 ## [1.365.0](https://github.com/promptctl/cc-candybar/compare/v1.364.0...v1.365.0) (2026-12-28)
 
 ### Features
