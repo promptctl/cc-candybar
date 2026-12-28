@@ -9,7 +9,11 @@ function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(what);
 }
 
-function run(site: "sample" | "receiver", grouped: boolean) {
+function run(
+  site: "sample" | "receiver",
+  grouped: boolean,
+  replaceArea = false,
+) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
   const reason = new Error(site);
   let unavailable = true;
@@ -21,37 +25,50 @@ function run(site: "sample" | "receiver", grouped: boolean) {
   };
   const body = guidedBody(2);
   const priors: number[] = [];
-  const [port, speed, impulse, , requested, force, law, , sender] = result(
-    w.edit((d) => {
-      const mounted = mount(d, {
-        receiver: {
-          receive(loads) {
-            if (unavailable && site === "receiver" && loads[0].x.value === 10)
-              throw reason;
-            return body.receiver.receive(loads);
+  const [port, speed, impulse, surface, requested, force, law, , sender] =
+    result(
+      w.edit((d) => {
+        const mounted = mount(d, {
+          receiver: {
+            receive(loads) {
+              if (unavailable && site === "receiver" && loads[0].x.value === 10)
+                throw reason;
+              return body.receiver.receive(loads);
+            },
           },
-        },
-        motion: {
-          ...body.motion,
-          evolve(prior, input, interval) {
-            priors.push(prior);
-            const step = body.motion.evolve(prior, input, interval);
-            return step.kind === "lost state"
-              ? step
-              : { ...step, occurrences: [step.next] };
+          motion: {
+            ...body.motion,
+            evolve(prior, input, interval) {
+              priors.push(prior);
+              const step = body.motion.evolve(prior, input, interval);
+              return step.kind === "lost state"
+                ? step
+                : { ...step, occurrences: [step.next] };
+            },
           },
-        },
-      });
-      const light = aim(d, plate.read(front), beam, w.time.tick, mounted.port);
-      d.at(
-        { unit: "simulation tick", value: 1 },
-        "second exposure",
-        light[1],
-        () => 1,
-      );
-      return [mounted.port, mounted.speed, mounted.impulse, ...light] as const;
-    }),
-  );
+        });
+        const light = aim(
+          d,
+          plate.read(front),
+          beam,
+          w.time.tick,
+          mounted.port,
+        );
+        const [, sampleTick] = light;
+        d.at(
+          { unit: "simulation tick", value: 1 },
+          "second exposure",
+          sampleTick,
+          () => 1,
+        );
+        return [
+          mounted.port,
+          mounted.speed,
+          mounted.impulse,
+          ...light,
+        ] as const;
+      }),
+    );
   const log = result(w.subscribe(port));
   function acceptedStep(
     report: Advance,
@@ -158,14 +175,24 @@ function run(site: "sample" | "receiver", grouped: boolean) {
     "lost pending interval",
   );
 
+  // Retry reads the accepted geometry. A refusal cannot cache the old offer.
+  if (replaceArea) {
+    const selected = result(w.read(surface));
+    result(
+      w.set(surface, { ...selected, projectedArea: { unit: "m²", value: 3 } }),
+    );
+  }
+  const beforeRetry = w.revision;
   unavailable = false;
   const retry = elapse(0);
   result(retry);
-  const suffix = acceptedStep(retry, 2, 10, 1, 3.8);
+  const suffix = replaceArea
+    ? acceptedStep(retry, 2, 15, 1.5, 4.3)
+    : acceptedStep(retry, 2, 10, 1, 3.8);
   check(
     prefix.event !== suffix.event &&
       prefix.transfer !== suffix.transfer &&
-      retry.revision === failed.revision + 1 &&
+      retry.revision === beforeRetry + 1 &&
       priors.join() === "2,2.8" &&
       w.time.backlog === 0 &&
       w.time.remainder.decimal === "50" &&
@@ -179,4 +206,5 @@ function run(site: "sample" | "receiver", grouped: boolean) {
 for (const site of ["sample", "receiver"] as const) {
   run(site, true);
   run(site, false);
+  run(site, true, true);
 }
