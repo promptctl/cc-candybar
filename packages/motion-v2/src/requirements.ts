@@ -2,6 +2,7 @@ import { attempt } from "./provision.js";
 import {
   Slot,
   type Claimable,
+  type Identity,
   type Lifetime,
   type Local,
   type Read,
@@ -180,21 +181,45 @@ function incompatible<W extends symbol>(
   return undefined;
 }
 
+export interface Claim<W extends symbol> {
+  readonly owner: Identity<W>;
+  readonly endpoints: ReadonlyArray<{
+    readonly role: PropertyKey;
+    readonly endpoint: Identity<W>;
+    readonly exclusive: boolean;
+  }>;
+}
+
 export function requirements<W extends symbol>() {
   // One entry per actual use. A slot's sole consuming entry is addressable
   // directly even if many independent readers share its location.
-  const occupant = Symbol("occupant");
-  type Index = Map<Use<W> | typeof occupant, Use<W>>;
+  interface Index {
+    readonly readers: Set<Use<W>>;
+    occupant?: { use: Use<W>; group: readonly Use<W>[] };
+  }
   const incoming = new Map<object, Index>();
-  const key = (use: Use<W>) => (use.exclusive ? occupant : use);
   // [LAW:one-source-of-truth] Subtract the exact departing owners without
   // changing what the currently accepted world retains.
   function* surviving(target: object, retiring: ReadonlySet<Lifetime<W>>) {
     const uses = incoming.get(target);
-    if (uses)
-      for (const use of uses.values()) if (!retiring.has(use.owner)) yield use;
+    if (!uses) return;
+    const claim = uses.occupant?.use;
+    if (claim && !retiring.has(claim.owner)) yield claim;
+    for (const use of uses.readers) if (!retiring.has(use.owner)) yield use;
   }
   return {
+    claimAt(slot: Claimable<W>): Claim<W> | undefined {
+      const accepted = incoming.get(slot)?.occupant;
+      if (!accepted) return undefined;
+      return {
+        owner: accepted.use.owner,
+        endpoints: accepted.group.map(({ role, reading, exclusive }) => ({
+          role,
+          endpoint: reading,
+          exclusive,
+        })),
+      };
+    },
     checkConnection(
       uses: ReadonlyArray<Use<W>>,
       resolve: (target: Reading<W, unknown>) => Read<unknown> | undefined,
@@ -239,7 +264,7 @@ export function requirements<W extends symbol>() {
           if (!exclusive) continue;
           if (!(reading instanceof Slot))
             return { cause: "not a slot", target: reading, role } as const;
-          const previous = incoming.get(reading)?.get(occupant);
+          const previous = incoming.get(reading)?.occupant?.use;
           if (
             claimed.has(reading) ||
             (previous && !retiring.has(previous.owner))
@@ -263,18 +288,20 @@ export function requirements<W extends symbol>() {
     retain(uses: ReadonlyArray<Use<W>>) {
       for (const use of uses) {
         let entries = incoming.get(use.reading);
-        if (!entries) incoming.set(use.reading, (entries = new Map()));
-        entries.set(key(use), use);
+        if (!entries)
+          incoming.set(use.reading, (entries = { readers: new Set() }));
+        if (use.exclusive) entries.occupant = { use, group: uses };
+        else entries.readers.add(use);
       }
       return (): undefined => {
         for (const use of uses) {
           const current = incoming.get(use.reading);
           // The retiring claim may have been replaced in this same edit.
-          const at = key(use);
-          if (current?.get(at) === use) {
-            current.delete(at);
-            if (!current.size) incoming.delete(use.reading);
-          }
+          if (!current) continue;
+          if (current.occupant?.use === use) delete current.occupant;
+          else current.readers.delete(use);
+          if (!current.readers.size && !current.occupant)
+            incoming.delete(use.reading);
         }
       };
     },

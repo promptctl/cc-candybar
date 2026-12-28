@@ -44,6 +44,7 @@ export class Query<W extends symbol, T> extends Access<
   Retire & { evaluate: () => T }
 > {}
 
+export type Identity<W extends symbol> = Access<W, unknown>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 

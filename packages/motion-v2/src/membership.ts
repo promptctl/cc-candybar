@@ -4,6 +4,8 @@ import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
   registry,
+  Slot,
+  type Claimable,
   type Lifetime,
   type Location,
   type Reading,
@@ -13,6 +15,7 @@ import {
 } from "./access.js";
 import {
   requirements,
+  type Claim,
   type Declarations,
   type Endpoints,
   type Provider,
@@ -23,6 +26,7 @@ import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
 export interface Observations<W extends symbol, Stamp extends object> {
+  claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   evaluate<T>(query: Query<W, T>): Outcome<T> & Stamp;
 }
@@ -105,6 +109,13 @@ function open<W extends symbol>(_scope: W) {
       return Object.assign(result, when);
     }
     return {
+      claimAt(slot) {
+        return observe(
+          slot,
+          slot instanceof Slot ? members.value(slot) : undefined,
+          () => required.claimAt(slot),
+        );
+      },
       read<T>(target: Reading<W, T>) {
         return observe(target, members.value(target), (stored) =>
           stored.read(),
