@@ -1,36 +1,11 @@
-import {
-  createWorld,
-  type Operation,
-  type Point,
-  type Quantity,
-  type Reading,
-} from "@promptctl/candymotion";
+import { createWorld, type Point, type Reading } from "@promptctl/candymotion";
 import { result } from "./result.js";
 
-export type Surface = {
-  readonly at: Point<"world">;
-  readonly projectedArea: Quantity<"m²">;
-};
-type Intensity = Quantity<"W/m²">;
-type Inputs = { readonly surface: Surface; readonly intensity: Intensity };
-export type Load = {
-  readonly at: Point<"world">;
-  readonly x: Quantity<"N">;
-  readonly y: Quantity<"N">;
-};
-
-// A fully absorbed beam travelling in the positive x direction.
-export const radiationPressure: Operation<Inputs, Load> = ({
-  surface,
-  intensity,
-}) => ({
-  at: surface.at,
-  x: {
-    unit: "N",
-    value: (intensity.value / 299792458) * surface.projectedArea.value,
-  },
-  y: { unit: "N", value: 0 },
-});
+import {
+  radiationPressure,
+  type Intensity,
+  type Surface,
+} from "./radiation.js";
 const beam = (value: number): Intensity => ({ unit: "W/m²", value });
 const daylight = beam(299792458);
 const stage = Symbol("stage");
@@ -44,10 +19,8 @@ const project = (surface: Surface, intensity: Intensity) => ({
   intensity,
 });
 const inputs = ["surface", "intensity"] as const;
-for (const at of [
-  { frame: "world", x: 3, y: 7 },
-  { frame: "world", x: -2, y: 1 },
-] as const) {
+{
+  const at = { frame: "world", x: 3, y: 7 } as const;
   const face = (value: number): Surface => ({
     at,
     projectedArea: { unit: "m²", value },
@@ -122,3 +95,45 @@ function invalid(
   });
 }
 void invalid;
+
+// The population provides orientation and actual area in separate columns.
+const flakes = {
+  at: [
+    { frame: "world", x: 20, y: 5 },
+    { frame: "world", x: -2, y: 1 },
+  ],
+  area: [11, 6],
+  normalX: [1, 0.5],
+} as const;
+const population = result(
+  world.install({ id: Symbol(), initial: flakes }, (v) => v),
+);
+const selected = result(
+  world.bind(
+    radiationPressure,
+    ["population", "intensity"],
+    { population, intensity },
+    (batch, light) =>
+      project(
+        {
+          at: batch.at[1],
+          projectedArea: {
+            unit: "m²",
+            value: batch.area[1] * batch.normalX[1],
+          },
+        },
+        light,
+      ),
+  ),
+);
+const second = result(world.evaluate(selected));
+if (
+  second.at.x !== -2 ||
+  second.at.y !== 1 ||
+  second.x.value !== 3 ||
+  second.y.value !== 0
+)
+  throw Error("wrong flake or orientation");
+result(world.set(intensity, beam(0)));
+if (result(world.evaluate(selected)).x.value !== 0)
+  throw Error("illuminated through the screen");
