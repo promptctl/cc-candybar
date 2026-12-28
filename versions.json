@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1332",
-      "ref": "refs/pull/1332/merge",
-      "sha": "984774774819f5694b3d7164e367d3a18148aa6f",
-      "timestamp": "2026-12-28T06:17:28.705Z",
-      "commits": [
-        {
-          "sha": "984774774819f5694b3d7164e367d3a18148aa6f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:14:29Z",
-          "message": "Merge 34016ca1d57ca7ae0fe8b2d2de35c27bac2ab386 into 078e9b1041993ac188734173bb2d764b26e91af9\n"
-        },
-        {
-          "sha": "34016ca1d57ca7ae0fe8b2d2de35c27bac2ab386",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:14:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-dependency-order-731\n"
-        },
-        {
-          "sha": "1e7c1423c680aad8132b6d8f5510309df4349160",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:01:02-07:00",
-          "message": "fix(motion): preserve optional bindings and report the full current cycle\n"
-        },
-        {
-          "sha": "6de26de0077caa3171f555c89957dec1050a8ef1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:59:16-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-dependency-order-731\n"
-        },
-        {
-          "sha": "ebbee5c7e70a8fecd0259dc8c6ad0de0077a8fe2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:57:32-07:00",
-          "message": "refactor(motion): derive input changes from captured values\n"
-        },
-        {
-          "sha": "13b2c12bc5db071c1f52bb152f0b264bbc0f7bb2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:56:19-07:00",
-          "message": "fix(motion): preserve world scope in published input declarations\n"
-        },
-        {
-          "sha": "cd13ae8c1b1a8d093fe0ca813dfd92d50900d45c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:55:41-07:00",
-          "message": "refactor(motion): visit affected consumers without a recursive call stack\n"
-        },
-        {
-          "sha": "5421b93a2c151f710163548f51632c038d338953",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:52:20-07:00",
-          "message": "feat(motion): derive calculation order from current and accepted inputs\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
-      "timestamp": "2026-12-28T06:16:37.953Z",
+      "sha": "42fe3cccd9ecf617f51e96078aee8cfc7b5b3106",
+      "timestamp": "2026-12-28T06:22:43.199Z",
       "commits": [
         {
-          "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T06:13:31Z",
-          "message": "chore(release): set `package.json` to 1.361.0\n\n## [1.361.0](https://github.com/promptctl/cc-candybar/compare/v1.360.0...v1.361.0) (2026-12-28)\n\n### Features\n\n* **site:** tune Shatter with per-segment effects, easing and saved presets ([#1330](https://github.com/promptctl/cc-candybar/issues/1330)) ([061eed8](https://github.com/promptctl/cc-candybar/commit/061eed8c08ab12ecb63abcf9a8c8505c68e24db1))\n"
+          "sha": "42fe3cccd9ecf617f51e96078aee8cfc7b5b3106",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:20:32-07:00",
+          "message": "feat(motion): derive calculation order from timed inputs (#1332)\n\n* feat(motion): derive calculation order from current and accepted inputs\n\n* refactor(motion): visit affected consumers without a recursive call stack\n\n* fix(motion): preserve world scope in published input declarations\n\n* refactor(motion): derive input changes from captured values\n\n* fix(motion): preserve optional bindings and report the full current cycle"
         }
       ]
     },
