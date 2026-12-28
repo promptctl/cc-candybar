@@ -2,17 +2,7 @@ import { checkedAccess, NumericalFault } from "./provision.js";
 import type { Interval, Step, Operation } from "./description.js";
 import { hold, type Capture, type Scalar } from "./values.js";
 
-export interface AdvanceNeed {
-  readonly kind: "advance";
-  readonly cause: string;
-}
-export type Need<D = PropertyKey> =
-  | AdvanceNeed
-  | {
-      readonly kind: "change";
-      readonly input: D;
-      readonly cause: string;
-    };
+import { captureNeeds, type Need } from "./needs.js";
 export interface TimedOccurrence<E extends Scalar = Scalar> {
   readonly offset: Step;
   readonly payload: E;
@@ -82,28 +72,9 @@ export interface PreparedEvolution<O = readonly unknown[]> {
 }
 
 // Retain the requested work and facts before the author reuses its buffers.
-function activity(
-  result: Activity,
-  step: Step,
-  read: ReturnType<typeof checkedAccess>,
-) {
-  const requests = read(result, "needs");
-  const count = read(requests, "length");
-  const needs: Need[] = [];
-  for (let i = 0; i < count; i++) {
-    const need = read(requests, i);
-    if (!need) throw Error("missing interval need");
-    const kind = read(need, "kind"),
-      cause = read(need, "cause");
-    if (kind === "advance") needs.push({ kind, cause });
-    else if (kind === "change")
-      needs.push({
-        kind,
-        cause,
-        input: read(need as Extract<Need, { kind: "change" }>, "input"),
-      });
-    else throw Error("invalid interval need");
-  }
+function activity(result: Activity, step: Step, check: () => void) {
+  const read = checkedAccess(check);
+  const needs = captureNeeds(read(result, "needs"), check);
   const values = read(result, "occurrences");
   if (!values) return { needs };
   const length = read(values, "length");
@@ -143,7 +114,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
     ): PreparedEvolution {
       return {
         output: [],
-        ...activity(operation(interval), interval.step, checkedAccess(check)),
+        ...activity(operation(interval), interval.step, check),
       };
     },
   };
@@ -196,7 +167,7 @@ export function history<S, I, O, U = never>(
       const next = Reflect.apply(capture, rule, [proposed]);
       const output = read(result, "output");
       return {
-        ...activity(result, interval.step, read),
+        ...activity(result, interval.step, check),
         exchanges: read(result, "exchanges"),
         output,
         publish() {

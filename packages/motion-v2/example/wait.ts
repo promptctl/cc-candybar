@@ -167,10 +167,11 @@ check(3);
 if (samples.join("|") !== "1,2|4,3|4,3|5,6")
   throw Error("wrong selected inputs");
 
-// A changed accepted value during the same interval must satisfy the new wait.
+// Switch to a wait on a reading that changes during this very interval.
 const other = value(1),
   derived = value(0),
-  runs = value(0);
+  runs = value(0),
+  switchAt = result(world.install({ id: Symbol(), initial: false }));
 result(
   world.edit((d) => {
     d.derive(
@@ -184,20 +185,34 @@ result(
       [runs],
       {
         initial: 0,
-        evolve(n, v: number) {
+        evolve(n, [v, enabled]: readonly [number, boolean]) {
           return {
             next: n + 1,
             output: [v],
-            needs: [{ kind: "change", input: "0", cause: "accepted result" }],
+            needs: [
+              {
+                kind: "change",
+                input: enabled ? "0" : 1,
+                cause: "accepted result",
+              },
+            ],
           };
         },
       },
-      [0],
-      [accepted(derived)],
-      (v) => v,
+      [0, 1],
+      [accepted(derived), accepted(switchAt)],
+      (x, y) => [x, y],
     );
   }),
 );
+result(world.time.advance(1));
+if (world.time.wake) throw Error("unselected change");
+result(
+  world.edit((d) => {
+    d.set(switchAt, true);
+    d.set(other, 8);
+  }),
+);
 result(world.time.advance(2));
-if (result(world.read(runs)) !== 1 || world.time.wake)
+if (result(world.read(runs)) !== 8 || world.time.wake)
   throw Error("lost same-interval change");

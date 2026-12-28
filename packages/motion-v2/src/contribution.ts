@@ -1,5 +1,6 @@
 import type { Span } from "./coverage.js";
-import type { AdvanceNeed, Exchange } from "./evolution.js";
+import type { AdvanceNeed } from "./needs.js";
+import type { Exchange } from "./evolution.js";
 import { checkedAccess } from "./provision.js";
 import type { Identity, Lifetime, Local, Receiving } from "./access.js";
 import type { Interval, Receiver } from "./description.js";

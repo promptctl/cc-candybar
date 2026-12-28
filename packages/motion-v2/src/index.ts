@@ -21,6 +21,7 @@ export type { Tick } from "./description.js";
 export type { Supply, Flow, Route } from "./contribution.js";
 export type { MaterialEdit } from "./declaration.js";
 export type { Receiving, Transformation } from "./access.js";
+export type { AdvanceNeed, Need } from "./needs.js";
 export { exchange } from "./evolution.js";
 export type {
   Transfer,
@@ -37,8 +38,6 @@ export type {
   Exchange,
   Evolution,
   Evolved,
-  AdvanceNeed,
-  Need,
   LostState,
 } from "./evolution.js";
 export type { Interval, Step } from "./description.js";
