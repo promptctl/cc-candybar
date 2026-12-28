@@ -110,7 +110,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   const invalid = checkMembership();
   if (invalid) return invalid;
   added?.prepare();
-  const selection = changes.prepare();
+  const selection = changes.prepare(resources);
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {

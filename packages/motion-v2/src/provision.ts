@@ -14,14 +14,24 @@ export function provision(
   sample: <T>(action: () => T) => T,
 ) {
   const undo: Array<() => undefined> = [];
+  function prepare<T>(target: object, action: () => T) {
+    try {
+      return action();
+    } catch (error) {
+      throw new Refusal(target, error);
+    }
+  }
   return {
+    write<T extends { readonly discard?: () => undefined } | undefined>(
+      target: object,
+      prepareWrite: () => T,
+    ) {
+      const prepared = prepare(target, prepareWrite);
+      if (prepared?.discard) undo.push(() => prepared.discard?.());
+      return prepared;
+    },
     acquire<T>(provider: () => Location<T>): Location<T> {
-      let location: Location<T>;
-      try {
-        location = allocate(provider);
-      } catch (error) {
-        throw new Refusal(provider, error);
-      }
+      const location = prepare(provider, () => allocate(provider));
       const retire = () => location.retire();
       undo.push(retire);
       return {

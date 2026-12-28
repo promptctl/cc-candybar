@@ -18,6 +18,7 @@ export interface Retire {
 export interface Stored<T> extends Read<T> {
   readonly prepare: (next: T) => Read<T> & {
     readonly publish: () => undefined;
+    readonly discard?: () => undefined;
   };
 }
 

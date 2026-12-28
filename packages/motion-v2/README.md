@@ -431,3 +431,8 @@ throws, the provider releases its partial acquisition before throwing. The
 rejection identifies the provider and preserves its error. The world retires
 completed acquisitions in reverse order if the proposal fails. See
 `example/resources.ts` for two failure points and a successful retry.
+
+A prepared write that owns temporary resources can supply a synchronous
+`discard()`. Rejection discards the prepared change and keeps the location.
+Acceptance calls `publish()` once. Both operations must complete without
+failure.

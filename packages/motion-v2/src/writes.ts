@@ -1,3 +1,4 @@
+import type { provision } from "./provision.js";
 import type { Reading, Reference, Stored, registry } from "./access.js";
 
 export interface Writes<W extends symbol> {
@@ -38,10 +39,10 @@ export function writes<W extends symbol>(
       }
       return undefined;
     },
-    prepare() {
+    prepare(resources: ReturnType<typeof provision>) {
       const prepared = new Map<Reading<W, unknown>, Prepared>();
       for (const [target, prepare] of assignments) {
-        const value = prepare();
+        const value = resources.write(target, prepare);
         if (!value) return { cause: "inactive reference", target } as const;
         prepared.set(target, value);
       }

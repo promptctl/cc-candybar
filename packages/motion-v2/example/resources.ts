@@ -124,3 +124,73 @@ result(
   }),
 );
 if (live.size) throw Error("leaked support");
+
+// A temporary write buffer has a shorter lifetime than the location.
+let blocked = true;
+function buffered(name: string): Location<number> {
+  let value = 4;
+  return {
+    read: () => value,
+    prepare(next) {
+      if (blocked && name === "Y") throw refusal;
+      log.push("+" + name);
+      return {
+        read: () => next,
+        publish() {
+          value = next;
+          log.push("=" + name);
+        },
+        discard() {
+          log.push("-" + name);
+        },
+      };
+    },
+    retire() {
+      log.push("retire " + name);
+    },
+  };
+}
+const x = result(world.admit(() => buffered("X")));
+const y = result(world.admit(() => buffered("Y")));
+result(world.connect([spring[1]], { b: y }));
+function update(next: number) {
+  log.length = 0;
+  return world.edit((edit) => {
+    edit.admit(support("Z", 2));
+    edit.set(x, 6);
+    edit.set(y, next);
+  });
+}
+const before = world.revision;
+const declined = update(3);
+if (
+  declined.accepted ||
+  declined.cause !== "provider refused" ||
+  declined.target !== y ||
+  declined.error !== refusal ||
+  log.join() !== "+Z,+X,-X,-Z"
+)
+  throw Error("leaked a previous write buffer");
+blocked = false;
+const failed = update(0);
+if (
+  failed.accepted ||
+  log.join() !== "+Z,+X,+Y,-Y,-X,-Z" ||
+  result(world.read(x)) !== 4 ||
+  result(world.read(y)) !== 4 ||
+  world.revision !== before
+)
+  throw Error("released a live value instead of its provisional storage");
+log.length = 0;
+result(
+  world.edit((edit) => {
+    edit.set(x, 6);
+    edit.set(y, 3);
+  }),
+);
+if (
+  log.join() !== "+X,+Y,=X,=Y" ||
+  result(world.read(x)) !== 6 ||
+  result(world.read(y)) !== 3
+)
+  throw Error("failed to publish write buffers");
