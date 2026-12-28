@@ -69,3 +69,49 @@ for (const scale of [1, 2]) {
     void wrong;
   }
 }
+
+const point = (x: number, y: number): Point<typeof stock> => ({
+  frame: stock,
+  x,
+  y,
+});
+// The robust determinant is also needed when the local origin is zero.
+const n = 2 ** 27;
+verify(
+  new Region(stock, [[point(0, 0), point(n, n + 1), point(n - 1, n)]]),
+  0.5,
+  (2 * n - 1) / 3,
+  (2 * n + 1) / 3,
+);
+// Moving a different island to the front must not move the centroid.
+for (const t of [2 ** 27, 2 ** 53]) {
+  const islands = [-t, t, 0].map((x) => [
+    point(x, 0),
+    point(x + 4, 0),
+    point(x, 2),
+  ]);
+  verify(new Region(stock, islands), 12, 4 / 3, 2 / 3);
+  verify(new Region(stock, islands.reverse()), 12, 4 / 3, 2 / 3);
+}
+
+// A unit island must survive cancellation of two much larger areas.
+const square = (x: number, y: number, w: number) => [
+  point(x, y),
+  point(x + w, y),
+  point(x + w, y + w),
+  point(x, y + w),
+];
+const outer = square(0, 0, n),
+  inner = square(1, 1, n - 2),
+  island = square(2 * n, 0, 1);
+for (const contours of [
+  [outer, inner, island],
+  [outer, island, inner],
+  [island, inner, outer],
+])
+  verify(
+    new Region(stock, contours),
+    4 * n - 3,
+    n / 2 + (1.5 * n + 0.5) / (4 * n - 3),
+    n / 2 + (0.5 - 0.5 * n) / (4 * n - 3),
+  );

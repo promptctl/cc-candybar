@@ -1,14 +1,18 @@
+import { Sum } from "./sum.js";
 import { orient2d } from "robust-predicates";
 import type { Point } from "./description.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 type Place = Point<symbol>;
-function turn(a: Place, b: Place, p: Place) {
+function signedArea2(a: Place, b: Place, p: Place) {
   // orient2d uses a downward y axis. Here counterclockwise is positive.
   const cross = -orient2d(a.x, a.y, b.x, b.y, p.x, p.y);
   if (!Number.isFinite(cross))
     throw new RangeError("unrepresentable orientation");
-  return Math.sign(cross);
+  return cross;
+}
+function turn(a: Place, b: Place, p: Place) {
+  return Math.sign(signedArea2(a, b, p));
 }
 function between(a: Place, b: Place, p: Place) {
   return (
@@ -175,24 +179,27 @@ export function boundaryNormal<R extends symbol>(
 // Triangle moments relative to a nearby origin. Holes have the opposite
 // winding, so the same signed sum accounts for them and for concavities.
 export function measure<R extends symbol>(region: Region<R>) {
-  const reference = region.contours[0]![0]!;
-  let twice = 0,
-    mx = 0,
-    my = 0;
+  const twice = new Sum(),
+    mx = new Sum(),
+    my = new Sum();
   for (const contour of region.contours) {
     const o = contour[0]!;
     for (const [a, b] of edges(contour)) {
-      const weight = -orient2d(a.x, a.y, b.x, b.y, o.x, o.y);
-      twice += weight;
-      mx += weight * (a.x - o.x + (b.x - o.x) + 3 * (o.x - reference.x));
-      my += weight * (a.y - o.y + (b.y - o.y) + 3 * (o.y - reference.y));
+      const weight = signedArea2(a, b, o);
+      twice.add(weight);
+      // Translate each local moment separately. Folding the offset into
+      // the local coordinates loses small shapes on widely spaced islands.
+      mx.add(weight * (a.x - o.x + (b.x - o.x)));
+      my.add(weight * (a.y - o.y + (b.y - o.y)));
+      mx.add(weight * 3 * o.x);
+      my.add(weight * 3 * o.y);
     }
   }
-  const area = twice / 2;
+  const area = twice.value / 2;
   const centroid: Point<R> = {
     frame: region.representation,
-    x: reference.x + mx / twice / 3,
-    y: reference.y + my / twice / 3,
+    x: mx.value / twice.value / 3,
+    y: my.value / twice.value / 3,
   };
   if (
     !(area > 0) ||
