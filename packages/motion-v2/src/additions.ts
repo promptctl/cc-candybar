@@ -51,10 +51,9 @@ export function additions<W extends symbol>() {
     install<T>(description: Description<T>, ...policy: Capture<T>) {
       const name = new Local<Reference<W, T>>();
       const value = pending.reserve<T>();
+      const initial = description.initial;
       names.set(name, value.ref);
-      requests.set(value.ref, () =>
-        value.enroll(hold(description.initial, policy[0])),
-      );
+      requests.set(value.ref, () => value.enroll(hold(initial, policy[0])));
       return name;
     },
     connect(roles, provider) {

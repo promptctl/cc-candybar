@@ -162,3 +162,21 @@ if (stage.withdraw(a).accepted)
   throw Error("second withdrawal removed both uses");
 result(stage.withdraw(first));
 result(stage.withdraw(a));
+
+const rows = [11, 23];
+let cursor = 0;
+const reading = {
+  id: pin,
+  get initial() {
+    return rows[cursor];
+  },
+};
+const [head, tail] = result(
+  stage.edit((edit) => {
+    const x = edit.install(reading);
+    cursor++;
+    return [x, edit.install(reading)] as const;
+  }),
+);
+if (result(stage.read(head)) !== 11 || result(stage.read(tail)) !== 23)
+  throw Error("retargeted an initial reading");
