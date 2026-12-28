@@ -1,3 +1,9 @@
+## [1.359.0](https://github.com/promptctl/cc-candybar/compare/v1.358.0...v1.359.0) (2026-12-28)
+
+### Features
+
+* **motion:** accept connected edits and exclusive claims atomically ([#1329](https://github.com/promptctl/cc-candybar/issues/1329)) ([fbce7ce](https://github.com/promptctl/cc-candybar/commit/fbce7ce00b466a88c5f2217045e410f5d4403146))
+
 ## [1.358.0](https://github.com/promptctl/cc-candybar/compare/v1.357.0...v1.358.0) (2026-12-28)
 
 ### Features
