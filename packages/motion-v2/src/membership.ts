@@ -29,12 +29,14 @@ export type Reading<W extends symbol, T> = Access<W, Read<T>>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
+type Busy = "publication in progress" | "provider read in progress";
+
 export type Outcome<T> =
   | { readonly accepted: true; readonly result: T; readonly revision: number }
   | {
       readonly accepted: false;
       readonly target: object;
-      readonly cause: "inactive reference" | "publication in progress";
+      readonly cause: "inactive reference" | Busy;
       readonly revision: number;
     };
 
@@ -65,15 +67,24 @@ function hold<T>(
 export function createWorld<W extends symbol>(_scope: W) {
   const members = new Map<object, unknown>();
   let revision = 0;
-  let publishing = false;
+  let busy: Busy | undefined;
+
+  function exclusive<T>(cause: Busy, perform: () => T): T {
+    busy = cause;
+    try {
+      return perform();
+    } finally {
+      busy = undefined;
+    }
+  }
 
   function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
-    if (publishing)
+    if (busy)
       return {
         accepted: false,
         target,
         revision,
-        cause: "publication in progress",
+        cause: busy,
       };
     return use();
   }
@@ -116,14 +127,11 @@ export function createWorld<W extends symbol>(_scope: W) {
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
   function commit<T>(publish: () => T) {
-    publishing = true;
-    try {
+    return exclusive("publication in progress", () => {
       const result = publish();
       revision++;
       return accepted(result);
-    } finally {
-      publishing = false;
-    }
+    });
   }
 
   // [LAW:single-enforcer] The target must still be live after a provider
@@ -154,7 +162,14 @@ export function createWorld<W extends symbol>(_scope: W) {
       return access(allocate, () =>
         commit(() => {
           const location = allocate();
-          return enroll(location, () => location.retire());
+          return enroll<T>(
+            {
+              read: () =>
+                exclusive("provider read in progress", () => location.read()),
+              prepare: (next) => location.prepare(next),
+            },
+            () => location.retire(),
+          );
         }),
       );
     },

@@ -220,3 +220,30 @@ result(world.withdraw(active));
 blocked(adjacent);
 if (result(world.read(adjacent)) !== 3 || ordered.range(0, 1)[0] !== 3)
   throw Error("retirement changed survivor");
+
+const reading = population(3);
+let attempt: Outcome<unknown> | undefined;
+const firstRow = result(
+  world.admit<number>(() => {
+    const entry = reading.allocate(11);
+    return {
+      ...entry,
+      read() {
+        attempt = world.withdraw(firstRow);
+        return entry.read();
+      },
+    };
+  }),
+);
+const nextRow = result(world.admit(() => reading.allocate(3)));
+const readingAt = world.revision;
+if (
+  result(world.read(firstRow)) !== 11 ||
+  !attempt ||
+  attempt.accepted ||
+  attempt.target !== firstRow ||
+  world.revision !== readingAt
+)
+  throw Error("member changed during provider read");
+result(world.withdraw(firstRow));
+if (result(world.read(nextRow)) !== 3) throw Error("read stranded survivor");

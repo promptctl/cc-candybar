@@ -364,3 +364,6 @@ A provider can make another edit while preparing a change. The world checks
 the target again before publishing it. During publication, a nested read or
 edit is refused with `publication in progress`. This keeps a provider from
 changing which member owns the row under an active write.
+A provider reading live storage gets the same protection against moves
+until it returns. Capturing a previously selected value can still start an
+independent edit. That read reports the revision it selected.
