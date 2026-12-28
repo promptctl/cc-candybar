@@ -276,6 +276,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     retiring,
     trace() {
       return {
+        submissions:
+          added?.contributions.map(({ source, to }) => ({ source, to })) ?? [],
         assignments: Array.from(changes.records(retiring)),
         withdrawals: Array.from(retiring, (target) => ({
           target,
@@ -327,7 +329,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       }
       return undefined;
     },
-    publish() {
+    publish(revision: number) {
       // A retiring donor's current result was available to its collector.
       // The accepted state has no intermediate version of that donor.
       const departing: ReadonlySet<object> = retiring;
@@ -338,7 +340,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       added?.publish(members, required);
       round?.publish();
       topology?.publish();
-      if (added) for (const item of added.contributions) graph.submit(item);
+      added?.contributions.forEach((item, index) =>
+        graph.submit(item, revision, index),
+      );
       invalidate?.();
       for (const target of retiring) members.retire(target);
       return outputs as unknown as Bindings<R>;

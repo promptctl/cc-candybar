@@ -199,6 +199,13 @@ for (const change of ["still", "active", "routed"]) {
   tracing.unsubscribe();
   const report = seen[0];
   const credit = report?.assignments[0];
+  const receipt = report?.transfers.at(-1);
+  if (
+    receipt?.kind !== "material" ||
+    receipt.id !== final.transfers.at(-1)?.id ||
+    receipt.solver !== credit?.origin?.owner
+  )
+    throw Error("unlinked donation");
   if (
     seen.length !== 1 ||
     report?.revision !== final.revision ||

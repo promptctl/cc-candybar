@@ -59,7 +59,15 @@ export function sender<W extends symbol, Q, Sample>(
     },
   };
 }
+export type ContributionOrigin =
+  | {
+      readonly kind: "submission";
+      readonly revision: number;
+      readonly index: number;
+    }
+  | { readonly kind: "computed"; readonly owner: Identity<symbol> };
 interface Delivered {
+  readonly origin: ContributionOrigin;
   readonly kind: "contribution";
   readonly from?: Identity<symbol>;
   readonly to: Identity<symbol>;
@@ -135,6 +143,7 @@ export function submitted<W extends symbol, Q>(
 
 export function distribute<W extends symbol>(
   offer: Contribution<W>,
+  origin: ContributionOrigin,
   deliver: (owner: Lifetime<W>, value: unknown) => void,
   check: () => void,
 ): Applied {
@@ -147,16 +156,17 @@ export function distribute<W extends symbol>(
     deliver(to, { direction: "credit", amount: read() });
   } else deliver(to, read());
   check();
-  return { kind: "contribution", from, to, source, amount };
+  return { kind: "contribution", origin, from, to, source, amount };
 }
 
 // Pending submissions belong to the installed receiver, so withdrawing
 // that installation also ends its unconsumed inputs.
 export function inbox<W extends symbol>() {
-  const pending: Array<Contribution<W>> = [];
+  const pending: Array<{ offer: Contribution<W>; origin: ContributionOrigin }> =
+    [];
   return {
-    submit(item: Contribution<W>) {
-      pending.push(item);
+    submit(offer: Contribution<W>, revision: number, index: number) {
+      pending.push({ offer, origin: { kind: "submission", revision, index } });
     },
     prepare(
       transfers: Applied[],
@@ -165,10 +175,15 @@ export function inbox<W extends symbol>() {
     ) {
       if (!pending.length) return calculated ?? [];
       const values: unknown[] = [];
-      for (const offer of pending) {
+      for (const { offer, origin } of pending) {
         check();
         transfers.push(
-          distribute(offer, (_owner, value) => values.push(value), check),
+          distribute(
+            offer,
+            origin,
+            (_owner, value) => values.push(value),
+            check,
+          ),
         );
       }
       return calculated ? values.concat(calculated) : values;

@@ -5,6 +5,7 @@ import {
   createTimedWorld,
   type Evolution,
   type Location,
+  type Trace,
 } from "@promptctl/candymotion";
 import { ms, step } from "./drive.js";
 import { result } from "./result.js";
@@ -118,6 +119,8 @@ for (const phase of ["evolution", "derivation", "handoff", "publication"])
           ] as const;
         }),
       );
+      const traces: Trace<symbol>[] = [];
+      result(w.trace([], (v) => traces.push(v)));
       const start = w.revision;
       const first = grouped
         ? undefined
@@ -154,6 +157,16 @@ for (const phase of ["evolution", "derivation", "handoff", "publication"])
       )
         throw Error("missing accepted exchange");
       const event = facts[0];
+      const published = traces.filter((item) => item.cause.kind === "interval");
+      const link = published[0]?.transfers[0];
+      if (
+        published.length !== 1 ||
+        published[0]?.occurrences[0] !== event ||
+        link?.kind !== "solved" ||
+        link.solver !== producer ||
+        link.id !== movement.id
+      )
+        throw Error("missing accepted trace prefix");
       const pair = () =>
         [result(w.read(x)), result(w.read(y)), result(w.read(out))].join();
       if (

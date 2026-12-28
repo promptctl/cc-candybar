@@ -5,6 +5,12 @@ import {
   type registry,
 } from "./access.js";
 import { differs, type InputAt } from "./input.js";
+import {
+  issued,
+  type Occurrence,
+  type TransferLink,
+  type Retirement,
+} from "./occurrence.js";
 import type { Interval } from "./description.js";
 import type { Outcome } from "./outcome.js";
 import type { Request } from "./schedule.js";
@@ -21,6 +27,13 @@ export type Cause<W extends symbol> =
       readonly cause: string;
     };
 interface Change<W extends symbol> {
+  readonly submissions: ReadonlyArray<{
+    readonly source: string;
+    readonly to: Identity<W>;
+  }>;
+  readonly occurrences: readonly Occurrence[];
+  readonly transfers: readonly TransferLink[];
+  readonly retirements: readonly Retirement[];
   readonly assignments: ReadonlyArray<AssignmentRecord<W>>;
   readonly withdrawals: ReadonlyArray<{
     readonly target: Identity<W>;
@@ -104,6 +117,26 @@ export function traces<W extends symbol>(
       return { accepted: true, result: handle, revision: revision() };
     };
   }
+  function publish(signal: Signal<W>) {
+    for (const { origin, coverage } of signal.assignments) {
+      if (origin) Object.freeze(origin);
+      if (coverage) Object.freeze(coverage);
+    }
+    for (const batch of [
+      signal.assignments,
+      signal.submissions,
+      signal.occurrences,
+      signal.retirements,
+      signal.transfers,
+      signal.withdrawals,
+      signal.evaluated,
+    ]) {
+      for (const item of batch) Object.freeze(item);
+      Object.freeze(batch);
+    }
+    Object.freeze(signal.cause);
+    for (const reader of readers) reader.send(signal);
+  }
   return {
     register,
     get active() {
@@ -115,37 +148,29 @@ export function traces<W extends symbol>(
     ) {
       for (const reader of readers) reader.prepare(writes, retiring);
     },
-    publish(signal: Signal<W>) {
-      for (const { origin, coverage } of signal.assignments) {
-        if (origin) Object.freeze(origin);
-        if (coverage) Object.freeze(coverage);
-      }
-      for (const batch of [
-        signal.assignments,
-        signal.withdrawals,
-        signal.evaluated,
-      ]) {
-        for (const item of batch) Object.freeze(item);
-        Object.freeze(batch);
-      }
-      Object.freeze(signal.cause);
-      for (const reader of readers) reader.send(signal);
-    },
+    publish,
     disposal() {
-      const withdrawals = members
-        .identities()
-        .map(({ id }) => Object.freeze({ target: id }));
-      return (revision: number) => {
-        for (const reader of readers) {
-          reader.send({
+      const live = members.identities();
+      const withdrawals = live.map(({ id }) => ({ target: id }));
+      const producers = live
+        .filter((m) => m.kind === "producer")
+        .map((m) => m.id);
+      const facts = issued();
+      return {
+        facts,
+        producers,
+        deliver(revision: number) {
+          publish({
             revision,
             cause: { kind: "dispose" },
+            ...facts,
+            submissions: [],
             assignments: [],
             evaluated: [],
-            withdrawals: Object.freeze(withdrawals),
+            withdrawals,
           });
-          reader.stop();
-        }
+          for (const reader of readers) reader.stop();
+        },
       };
     },
   };

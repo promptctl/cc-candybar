@@ -768,6 +768,12 @@ alone. A controller response gets its own revision. Match its controller ID
 with the subscription’s `controller` field. Refusal adds no record.
 See `example/trace.ts` and `example/collection.ts`.
 
+Match the IDs in `trace.transfers` to the amounts in the advance report.
+For a computed contribution, `origin.owner` identifies the installed sender.
+For a submission, `origin.revision` and `origin.index` identify the accepted
+record and its entry in `submissions`. Two independent producers can share
+the same source label. See `example/attribution.ts`.
+
 ## Ask when to advance
 
 `world.time.wake` gives the next physical tick and the host delay to reach it.

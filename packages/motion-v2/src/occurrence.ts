@@ -12,6 +12,20 @@ export type Transfer = Movement & {
   readonly interval: Interval;
   readonly revision: number;
 };
+// A trace links to the transfer in the caller's report. The report keeps
+// the actual amount, which can have a domain-specific storage policy.
+export type TransferLink = { readonly id: symbol } & (
+  | Pick<Extract<Transfer, { kind: "contribution" }>, "kind" | "origin">
+  | Pick<Exclude<Transfer, { kind: "contribution" }>, "kind" | "solver">
+);
+export function issued() {
+  return {
+    occurrences: [] as Occurrence[],
+    retirements: [] as Retirement[],
+    transfers: [] as TransferLink[],
+  };
+}
+export type Issued = ReturnType<typeof issued>;
 export interface Evidence {
   readonly returned: readonly AcceptedBindings[];
   readonly emissions: Emission[];
@@ -81,9 +95,10 @@ export function streams() {
     cause: Retirement["cause"],
     revision: number,
     tick: Tick,
+    facts?: Issued,
   ) {
     const readers = subscribers?.get(origin);
-    if (!readers) return;
+    if (!readers && !facts) return;
     const final: Retirement = Object.freeze({
       kind: "retirement",
       cause,
@@ -92,7 +107,8 @@ export function streams() {
       tick,
       revision,
     });
-    for (const reader of readers) reader.waiting.push(final);
+    facts?.retirements.push(final);
+    if (readers) for (const reader of readers) reader.waiting.push(final);
     subscribers?.delete(origin);
   }
   return {
@@ -177,10 +193,15 @@ export function streams() {
         if (readers) for (const reader of readers) reader.waiting.push(event);
       });
     },
-    dispose(revision: number, tick: Tick) {
-      if (subscribers)
-        for (const origin of subscribers.keys())
-          retire(origin, "disposed", revision, tick);
+    dispose(
+      revision: number,
+      tick: Tick,
+      observer?: { facts: Issued; producers: ReadonlyArray<Identity<symbol>> },
+    ) {
+      const origins = observer?.producers ?? subscribers?.keys();
+      if (origins)
+        for (const origin of origins)
+          retire(origin, "disposed", revision, tick, observer?.facts);
       subscribers = undefined;
     },
   };
@@ -198,6 +219,7 @@ function recording(publish: (event: Occurrence) => void) {
     offset: Occurrence["offset"],
     payload: Scalar,
     revision: number,
+    facts?: Issued,
   ) {
     const fact = Object.freeze({
       kind: "occurrence" as const,
@@ -209,11 +231,17 @@ function recording(publish: (event: Occurrence) => void) {
       revision,
     });
     occurrences.push(fact);
+    facts?.occurrences.push(fact);
     publish(fact);
   }
   return {
     emit,
-    record(evidence: Evidence, interval: Interval, revision: number) {
+    record(
+      evidence: Evidence,
+      interval: Interval,
+      revision: number,
+      facts?: Issued,
+    ) {
       const tick = interval.end;
       for (const entry of evidence.returned)
         bindings.push({ ...entry, revision, interval });
@@ -222,10 +250,18 @@ function recording(publish: (event: Occurrence) => void) {
       const emissions = evidence.emissions.sort(
         (a, b) => byInstant(a, b) || a.position - b.position,
       );
-      for (const movement of evidence.transfers)
-        transfers.push({ ...movement, id: Symbol(), interval, revision });
+      for (const movement of evidence.transfers) {
+        const id = Symbol();
+        if (movement.kind === "contribution") Object.freeze(movement.origin);
+        transfers.push({ ...movement, id, interval, revision });
+        facts?.transfers.push(
+          movement.kind === "contribution"
+            ? { id, kind: movement.kind, origin: movement.origin }
+            : { id, kind: movement.kind, solver: movement.solver },
+        );
+      }
       for (const { origin, offset, payload } of emissions) {
-        emit(origin, tick, offset, payload, revision);
+        emit(origin, tick, offset, payload, revision, facts);
       }
     },
     report(outcome: Outcome<undefined>): Report {

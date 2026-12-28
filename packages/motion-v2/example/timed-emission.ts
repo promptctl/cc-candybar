@@ -1,4 +1,8 @@
-import { createTimedWorld, type Tick } from "@promptctl/candymotion";
+import {
+  createTimedWorld,
+  type Trace,
+  type Tick,
+} from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { ms, step } from "./drive.js";
 
@@ -20,6 +24,8 @@ for (const instant of [4, Number.MAX_SAFE_INTEGER]) {
   result(w.time.advance(instant - 1));
   if (fast.read().length || w.time.wake?.tick.value !== instant)
     throw Error("early delivery");
+  const trace: Trace<symbol>[] = [];
+  result(w.trace([], (v) => trace.push(v)));
   const report = w.time.advance(1);
   result(report);
   if (w.withdraw(a).accepted || w.subscribe(c).accepted || w.time.wake)
@@ -40,6 +46,11 @@ for (const instant of [4, Number.MAX_SAFE_INTEGER]) {
       records.length !== 5 ||
       records[0]?.origin !== b ||
       records[0]?.kind !== "retirement" ||
+      trace[1]?.occurrences[0] !== first ||
+      trace[2]?.occurrences[0] !== second ||
+      trace[0]?.retirements[0] !== records[0] ||
+      trace[1]?.retirements[0] !== records[2] ||
+      trace[2]?.retirements[0] !== records[4] ||
       records[1] !== first ||
       records[3] !== second ||
       records.some((entry) => entry.tick.value !== instant) ||
@@ -186,4 +197,46 @@ for (const playback of [1, 0.5]) {
     report.tick.value !== 0
   )
     throw Error("captured mutable payload");
+}
+
+for (const mode of ["dispatch", "withdraw", "dispose"]) {
+  const world = createTimedWorld(Symbol(), step);
+  const [single, pair] = result(
+    world.edit(
+      (d) =>
+        [d.emitAt(tick(4), "A", "a"), d.emitAt(tick(4), "B", "b")] as const,
+    ),
+  );
+  const ordinary = result(world.install({ id: Symbol(), initial: 3 }));
+  const cursor = result(world.subscribe(pair));
+  const log: Trace<symbol>[] = [];
+  result(
+    world.trace([], (record) => {
+      Reflect.set(record.occurrences, 0, "extra");
+      Reflect.set(record.transfers, 0, "extra");
+    }),
+  );
+  result(world.trace([], (record) => log.push(record)));
+  if (mode === "dispatch") result(world.time.advance(4));
+  else if (mode === "withdraw")
+    result(
+      world.edit((d) => {
+        d.withdraw(ordinary);
+        d.withdraw(single);
+        d.withdraw(pair);
+      }),
+    );
+  else result(world.dispose());
+  const ends = log.flatMap((record) => record.retirements);
+  if (
+    ends.length !== 2 ||
+    !ends.some((e) => e.origin === single) ||
+    !ends.some((e) => e.origin === pair && e === cursor.read().at(-1)) ||
+    log.some((record) => record.transfers.length > 0) ||
+    log
+      .flatMap((record) => record.occurrences)
+      .map((e) => e.payload)
+      .join() !== (mode === "dispatch" ? "a,b" : "")
+  )
+    throw Error("retirement depends on subscription");
 }

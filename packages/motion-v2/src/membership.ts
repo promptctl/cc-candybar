@@ -12,6 +12,8 @@ import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
 import {
   streams,
+  issued,
+  type Issued,
   type Evidence,
   type Cursor,
   type Payload,
@@ -245,7 +247,11 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         })
       | ((edit: TimedEdit<W>) => R)
       | {
-          readonly advance: (revision: number, events?: Evidence) => void;
+          readonly advance: (
+            revision: number,
+            events?: Evidence,
+            facts?: Issued,
+          ) => void;
           readonly interval?: Interval;
         },
     controller?: object,
@@ -279,9 +285,13 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           return observers.prepare(plan.prepared, plan.retiring);
         });
         resources.accept();
+        const facts = log.active ? issued() : undefined;
         const published = commit((at) => {
-          const result = plan.publish();
-          if (round) request.advance(at, plan.evidence);
+          const retiring = facts
+            ? Array.from(plan.retiring).filter(members.emits)
+            : plan.retiring;
+          const result = plan.publish(at);
+          if (round) request.advance(at, plan.evidence, facts);
           if (timing && plan.retiring.size) {
             const tick = timing.tick();
             if (
@@ -295,13 +305,14 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
                 timing.step,
                 request.payload,
                 at,
+                facts,
               );
-            for (const target of plan.retiring)
-              events.retire(target, "withdrawn", at, tick);
+            for (const target of retiring)
+              events.retire(target, "withdrawn", at, tick, facts);
           }
           return result;
         });
-        if (log.active)
+        if (facts)
           exclusive("delivering observations", () => {
             const cause: Cause<W> = round
               ? request.interval
@@ -316,7 +327,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
                 : controller
                   ? { kind: "response", controller }
                   : { kind: "edit" };
-            log.publish({ ...plan.trace(), revision, cause });
+            log.publish({ ...plan.trace(), ...facts, revision, cause });
           });
         if (notify) exclusive("delivering observations", notify);
         // An input may have been consumed or cancelled without changing any
@@ -381,7 +392,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     const result = enter(dispose, () =>
       commit((at) => {
         stopped = "disposed";
-        if (timing) events.dispose(at, timing.tick());
+        if (timing) events.dispose(at, timing.tick(), finish);
         observers.dispose();
         graph.dispose();
         members.dispose();
@@ -389,7 +400,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       }),
     );
     if (result.accepted) {
-      finish?.(revision);
+      finish?.deliver(revision);
       replies.drain();
     }
     return result;
@@ -404,7 +415,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     timed?: {
       next: () => Interval;
       emit: ReturnType<typeof events.recording>["emit"];
-      record: (facts: Evidence, interval: Interval, revision: number) => void;
+      record: ReturnType<typeof events.recording>["record"];
     },
   ): Outcome<undefined> {
     if (replies.active)
@@ -459,8 +470,9 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           }
           const interval = timed?.next();
           const result = change<undefined>(calculate, {
-            advance(at, events) {
-              if (interval && events) timed?.record(events, interval, at);
+            advance(at, events, facts) {
+              if (interval && events)
+                timed?.record(events, interval, at, facts);
               progress(1);
             },
             interval,

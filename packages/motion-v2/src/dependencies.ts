@@ -93,10 +93,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           ) ?? false
       );
     },
-    submit(contribution: Contribution<W>) {
+    submit(contribution: Contribution<W>, revision: number, index: number) {
       const resolved = recipient(plan.steps, contribution.to);
       if (!resolved) throw Error("lost receiver");
-      resolved.inbox.submit(contribution);
+      resolved.inbox.submit(contribution, revision, index);
       latest = { to: contribution.to };
       schedule(resolved.step, {
         kind: "contribution",
@@ -310,12 +310,20 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         calculated.set(receiver, batch);
         pending.add(receiver);
       }
-      function send({
-        offer,
-        needs,
-      }: Delivery<W>): PreparedEvolution & { resolve?: Consequence<W> } {
+      function send(
+        owner: Lifetime<W>,
+        { offer, needs }: Delivery<W>,
+      ): PreparedEvolution & { resolve?: Consequence<W> } {
         checkActive();
-        if (offer) transfers.push(distribute(offer, deliver, checkActive));
+        if (offer)
+          transfers.push(
+            distribute(
+              offer,
+              { kind: "computed", owner },
+              deliver,
+              checkActive,
+            ),
+          );
         return { output: [], needs };
       }
       function evaluate(step: Calculation<W>) {
@@ -324,7 +332,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (!interval) throw Error("missing simulation interval");
         const result =
           "send" in rule
-            ? send(rule.send(sample, checkActive, interval))
+            ? send(step.owner, rule.send(sample, checkActive, interval))
             : rule.evolve(
                 sample,
                 checkActive,
