@@ -27,9 +27,10 @@ export interface PreparedEvolution {
 
 // Each installation owns its accepted history. Preparing a result does
 // not replace that history until the entire interval commits.
-export function history<S, I, O extends readonly unknown[]>(
+export function history<S, I, O extends readonly unknown[], U>(
   rule: Evolution<S, I, O>,
   get: ReturnType<typeof checkedAccess>,
+  input: (sample: (use: U) => () => unknown, check: () => void) => I,
 ) {
   let prior: S = get(rule, "initial");
   const capture = get(rule, "capture") ?? ((v: S) => v);
@@ -46,15 +47,16 @@ export function history<S, I, O extends readonly unknown[]>(
       check();
       prior = Reflect.apply(capture, rule, [prior]);
     },
-    prepare(
-      input: I,
-      interval: Interval,
+    evolve(
+      sample: (use: U) => () => unknown,
       check: () => void,
+      interval: Interval,
     ): PreparedEvolution {
+      const value = input(sample, check);
       const read = checkedAccess(check);
       const before = Reflect.apply(capture, rule, [prior]);
       check();
-      const result = Reflect.apply(evolve, rule, [before, input, interval]);
+      const result = Reflect.apply(evolve, rule, [before, value, interval]);
       const proposed = read(result, "next");
       check();
       const next = Reflect.apply(capture, rule, [proposed]);

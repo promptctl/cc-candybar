@@ -25,7 +25,7 @@ import {
   type requirements,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
-import { application, type Projection } from "./operation.js";
+import { application, projection, type Projection } from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
 // A joint operation chooses one fixed output layout. The operation and
@@ -249,26 +249,9 @@ export function additions<W extends symbol>(
       }));
     },
     evolve(targets, rule, roles, provider, project) {
-      return calculation(targets, roles, provider, (inputs) => {
-        const state = history(rule, resources.get);
-        const sample = application(
-          inputs,
-          (input: Parameters<typeof rule.evolve>[1]) => input,
-          project,
-        );
-        return {
-          get needs() {
-            return state.needs;
-          },
-          initialize(check) {
-            if (!step) throw Error("expected a timed world");
-            state.initialize(step, check);
-          },
-          evolve(read, check, interval) {
-            return state.prepare(sample(read, check), interval, check);
-          },
-        };
-      });
+      return calculation(targets, roles, provider, (inputs) =>
+        history(rule, resources.get, projection(inputs, project)),
+      );
     },
     admit<T>(allocate: () => Location<T>) {
       const name = new Local<Reference<W, T>>();
@@ -324,13 +307,12 @@ export function additions<W extends symbol>(
       return required.capacityConflict(links, retiring);
     },
     prepare() {
-      for (const step of calculations)
-        if ("initialize" in step.rule) {
-          const { rule } = step;
-          resources.prepare(step.owner, () =>
-            rule.initialize(resources.checkActive),
-          );
-        }
+      for (const { rule, owner } of calculations)
+        if ("initialize" in rule)
+          resources.prepare(owner, () => {
+            if (!step) throw Error("expected a timed world");
+            rule.initialize(step, resources.checkActive);
+          });
       for (const create of requests.values()) create();
     },
     check(

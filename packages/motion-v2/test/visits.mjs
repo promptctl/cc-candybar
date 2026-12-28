@@ -274,6 +274,53 @@ function incremental(size, motion) {
 }
 
 /** @param {Motion} motion */
+function advance(size, motion) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const destination = () => ok(world.admit(location));
+  const input = motion.accepted(destination());
+  const target = destination();
+  /** @type {import("../src/index.js").Evolution<number,number,readonly [number]>} */
+  const integrator = {
+    initial: 0,
+    evolve(previous, value) {
+      if (measurement) measurement.calculations++;
+      const next = previous + value;
+      return {
+        next,
+        output: [next],
+        needs: next < 9 ? [{ kind: "advance", cause: "moving" }] : [],
+      };
+    },
+  };
+  const resting = Array.from({ length: size }, destination);
+  ok(
+    world.edit((d) => {
+      d.evolve([target], integrator, [0], [input], (n) => n);
+      for (const other of resting)
+        d.evolve(
+          [other],
+          { ...integrator, initial: 6 },
+          [0],
+          [input],
+          (n) => n,
+        );
+    }),
+  );
+  ok(world.time.advance(1));
+  const active = measure(() => ok(world.time.advance(2)));
+  assert.equal(active.calculations, 2);
+  assert.equal(ok(world.read(target)), 9);
+  const idle = measure(() => ok(world.time.advance(360000)));
+  assert.equal(idle.calculations, 0);
+  assert.equal(idle.visits, 0);
+  assert.equal(idle.captures, 0);
+  return { active, idle };
+}
+
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
   const extra = (size) =>
     active(size, true, motion).visits - active(size, false, motion).visits;
@@ -282,7 +329,7 @@ export function verifyVisits(motion) {
     extra(64),
     "one nested change must not rescan every prefix",
   );
-  for (const run of [exercise, reassign, incremental]) {
+  for (const run of [exercise, reassign, incremental, advance]) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
   }

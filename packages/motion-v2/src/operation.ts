@@ -21,12 +21,11 @@ export type Projection<D extends Declarations, P, I> = (
 
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
-export function application<U, Args extends unknown[], I, O>(
+export function projection<U, Args extends unknown[], I>(
   uses: readonly U[],
-  operation: Operation<I, O>,
   project: (...args: Args) => I,
 ) {
-  return (sample: (use: U) => () => unknown, check?: () => void): O => {
+  return (sample: (use: U) => () => unknown, check?: () => void): I => {
     // Keep references to accepted values before any capture can edit them.
     const selected = uses.map((use) => {
       check?.();
@@ -39,6 +38,16 @@ export function application<U, Args extends unknown[], I, O>(
     check?.();
     const input = project(...values);
     check?.();
-    return operation(input);
+    return input;
   };
+}
+
+export function application<U, Args extends unknown[], I, O>(
+  uses: readonly U[],
+  operation: Operation<I, O>,
+  project: (...args: Args) => I,
+) {
+  const input = projection(uses, project);
+  return (sample: (use: U) => () => unknown, check?: () => void) =>
+    operation(input(sample, check));
 }

@@ -62,6 +62,7 @@ for (const mode of ["group", "single", "frames", "change"]) {
     fine: number[] = [];
   const coarse = euler(2, calls);
   const providers = {
+    spare: accepted(unused),
     force: accepted(force),
     get unused() {
       throw Error("unrelated");
