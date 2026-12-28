@@ -8,6 +8,7 @@ import {
   type Contribution,
   type Supply,
 } from "./contribution.js";
+import { Unsupported, type Seed } from "./continuation.js";
 import type { Receiver } from "./description.js";
 import { Portion } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
@@ -41,6 +42,7 @@ import {
   type Lifetime,
   type Location,
   type Storage,
+  type Retained,
   type Reference,
 } from "./access.js";
 import {
@@ -77,6 +79,7 @@ export function additions<W extends symbol>(
   resources: ReturnType<typeof provision>,
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
+  seed?: Seed<W>,
 ) {
   const step = timing?.step;
   const deadlines: Array<Request<W>> = [];
@@ -84,7 +87,7 @@ export function additions<W extends symbol>(
   const pending = registry<W>();
   interface Connection {
     uses: ReadonlyArray<Use<W>>;
-    enroll: (release: () => undefined) => void;
+    enroll: (release: Retained<W>) => void;
   }
   let failure:
     | Extract<ReturnType<typeof select>, { cause: string }>
@@ -110,11 +113,16 @@ export function additions<W extends symbol>(
     policy: Capture<T>,
   ) {
     const name = new Local<R>();
-    const selected = resources.get(description, "initial");
+    const selected = seed ? undefined : resources.get(description, "initial");
     names.set(name, value.ref);
     requests.set(value.ref, () =>
       value.enroll(
-        resources.prepare(description, () => hold(selected, policy[0])),
+        resources.prepare(description, () =>
+          hold(
+            seed ? seed.value(value.ref, false) : (selected as T),
+            policy[0],
+          ),
+        ),
       ),
     );
     return name;
@@ -272,7 +280,10 @@ export function additions<W extends symbol>(
         uses: "reading" in request ? [request] : [],
         enroll: (release) =>
           owner.enroll(
-            timing.pending.add(request, release),
+            {
+              uses: release.uses,
+              retire: timing.pending.add(request, release.retire),
+            },
             request.kind === "event" ? "producer" : "link",
           ),
       });
@@ -490,7 +501,19 @@ export function additions<W extends symbol>(
       names.set(name, value.ref);
       requests.set(value.ref, () => {
         const location = resources.acquire(allocate);
-        value.enroll(location, location.retire);
+        const copy = location.continuation;
+        if (seed) {
+          if (!copy)
+            throw new Unsupported(
+              value.ref,
+              "external storage has no exact continuation",
+            );
+          const saved = seed.value<T>(value.ref, true);
+          resources.prepare(value.ref, () =>
+            location.prepare(copy.exact(saved)).publish(),
+          );
+        }
+        value.enroll(location, location.retire, copy ? "exact" : false);
       });
       return name;
     },
@@ -522,7 +545,10 @@ export function additions<W extends symbol>(
     incoming,
     contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
-    closeNames: () => names.clear(),
+    closeNames() {
+      seed?.bind(names);
+      names.clear();
+    },
     value: pending.value,
     checkMembership(
       required: ReturnType<typeof requirements<W>>,
@@ -557,6 +583,17 @@ export function additions<W extends symbol>(
       return required.capacityConflict(links, retiring);
     },
     prepare() {
+      if (seed) {
+        const extra = calculations[0] ?? deadlines[0];
+        if (extra)
+          throw new Unsupported(
+            extra.owner,
+            "unexpected calculation or appointment",
+          );
+        if (incoming.length)
+          throw new Unsupported(incoming, "unexpected submission");
+        for (const link of links) seed.connection(link.uses);
+      }
       for (const { rule, owner } of calculations)
         if (!("evaluate" in rule))
           resources.prepare(owner, () => {

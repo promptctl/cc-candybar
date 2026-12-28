@@ -1,3 +1,4 @@
+import type { Seed } from "./continuation.js";
 import type { Due } from "./work.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
@@ -28,13 +29,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   describe: ((draft: TimedEdit<W>) => R) | Request<W> | undefined,
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
+  seed?: Seed<W>,
 ) {
   const due: Array<Due<W>> = [];
   const retiring = new Set<Lifetime<W>>();
   let removedBy: Map<Lifetime<W>, Lifetime<W>> | undefined;
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
-  let added: ReturnType<typeof additions<W>> | undefined;
+  let added = seed
+    ? additions<W>(resources, timing, interval, seed)
+    : undefined;
   function declaration(
     guard: () => void,
     scope?: { owner: Lifetime<W>; withdrawals: Set<object> },

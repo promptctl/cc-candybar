@@ -856,3 +856,9 @@ milliseconds. A paused clock gives `undefined`. Outstanding catch-up gives
 zero. If a numeric estimate falls just short, the request moves up to the
 next representable delay. The host still supplies actual elapsed time at
 wake. Querying the clock schedules nothing. See `example/deadline.ts`.
+
+## Continue in a fresh world
+
+In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
+
+The version is an agreement by the author. The runtime checks membership and ordered bindings. Supply equivalent operations, fresh closures for the new branch and no hidden evolving state. The retained inputs to capture functions are borrowed. Leave them unchanged and return either independent data or immutable shared data. External storage opts in with `continuation: {exact: sample => ...}` when its detached reading completely describes it. The fresh provider uses that operation to take an independent copy before preparing its first row. Omit the capability if private state is missing. No callback, host resource or subscription is automatically reattached. Numerical agreement is unavailable.

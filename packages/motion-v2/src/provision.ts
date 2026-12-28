@@ -89,6 +89,7 @@ export function provision(
       const retire = () => location.retire();
       undo.push(retire);
       return {
+        continuation: sample(() => location.continuation),
         ...source(() => {
           const snapshot = sample(() => location.read());
           return () => snapshot;

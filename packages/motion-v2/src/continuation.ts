@@ -1,0 +1,180 @@
+import {
+  isSlot,
+  Query,
+  type Identity,
+  type Lifetime,
+  type Local,
+  type Reference,
+  type registry,
+} from "./access.js";
+import type { Use } from "./requirements.js";
+import { Refusal, attempt } from "./provision.js";
+
+export interface Continuation {
+  readonly guarantee: "exact" | "numerical agreement";
+  readonly version: string;
+}
+declare const original: unique symbol;
+export interface Checkpoint<W extends symbol> {
+  readonly [original]: W;
+}
+export interface Pair<Old extends symbol, W extends symbol> {
+  <R extends Lifetime<W>>(
+    saved: NoInfer<
+      R extends Reference<symbol, infer T> ? Reference<Old, T> : Lifetime<Old>
+    >,
+    fresh: Local<R>,
+  ): Local<R>;
+}
+type Key = Identity<symbol>;
+type Admission =
+  | { kind: "value" | "slot"; external: boolean; value: unknown }
+  | {
+      kind: "link" | "query" | "producer";
+      roles: ReadonlyArray<{
+        role: PropertyKey;
+        reading: Key;
+        exclusive: boolean;
+        checked: boolean;
+      }>;
+    };
+interface State {
+  revision: number;
+  version: string;
+  admissions: Map<Key, Admission>;
+}
+
+// Saved identities are keys only. The record holds neither provider functions
+// nor a route back to a world or a host.
+const checkpoints = new WeakMap<object, State>();
+export class Unsupported extends Refusal<string> {
+  outcome(revision: number, guarantee = "exact") {
+    return {
+      accepted: false,
+      cause: "continuation unavailable",
+      target: this.target,
+      reason: this.error,
+      guarantee,
+      revision,
+    } as const;
+  }
+}
+export function save<W extends symbol>(
+  revision: number,
+  version: string,
+  members: ReturnType<typeof registry<W>>,
+) {
+  const admissions = new Map<Key, Admission>();
+  for (const [id, member] of members.entries()) {
+    if (member.kind === "value") {
+      if (member.external === false)
+        throw new Unsupported(id, "external storage has no exact continuation");
+      const value = attempt(id, () => member.storage.read());
+      admissions.set(id, {
+        kind: isSlot(id) ? "slot" : "value",
+        value,
+        external: member.external === "exact",
+      });
+    } else {
+      const roles = member.uses.map(
+        ({ role, reading, exclusive, accepts }) => ({
+          role,
+          reading,
+          exclusive,
+          checked: !!accepts,
+        }),
+      );
+      admissions.set(id, { kind: member.kind, roles });
+    }
+  }
+  const ticket = Object.freeze({}) as Checkpoint<W>;
+  checkpoints.set(ticket, { revision, version, admissions });
+  return ticket;
+}
+export function saved(ticket: object, version: string) {
+  const state = checkpoints.get(ticket);
+  if (!state) throw new Unsupported(ticket, "expected a checkpoint");
+  if (state.version !== version)
+    throw new Unsupported(ticket, "incompatible assembly version");
+  return state;
+}
+export function assembly<Old extends symbol, W extends symbol>(state: State) {
+  const locals = new Map<object, Key>();
+  const fresh = new Map<Key, Lifetime<W>>();
+  const previous = new Map<Key, Key>();
+  let open = true;
+  const pair: Pair<Old, W> = (key, name) => {
+    if (!open || locals.has(name) || !state.admissions.has(key))
+      throw new Unsupported(key, "expected a distinct saved admission");
+    locals.set(name, key);
+    return name;
+  };
+  function before(ref: Key) {
+    const key = previous.get(ref);
+    if (!key) throw new Unsupported(ref, "unpaired declaration");
+    return key;
+  }
+  return {
+    pair,
+    identity: fresh.get.bind(fresh),
+    seed: {
+      revision: state.revision,
+      bind(names: ReadonlyMap<object, Lifetime<W>>) {
+        open = false;
+        for (const [name, ref] of names) {
+          const key = locals.get(name);
+          if (!key || fresh.has(key))
+            throw new Unsupported(
+              key ?? ref,
+              "unpaired or repeated declaration",
+            );
+          fresh.set(key, ref);
+          previous.set(ref, key);
+        }
+        for (const key of state.admissions.keys())
+          if (!fresh.has(key))
+            throw new Unsupported(key, "missing declaration");
+        if (locals.size !== names.size)
+          throw new Unsupported(locals, "foreign declaration");
+      },
+      value<T>(ref: Reference<W, T>, external: boolean): T {
+        const key = before(ref),
+          entry = state.admissions.get(key);
+        if (
+          !entry ||
+          !("value" in entry) ||
+          entry.external !== external ||
+          isSlot(ref) !== (entry.kind === "slot")
+        )
+          throw new Unsupported(key, "incompatible storage");
+        return entry.value as T;
+      },
+      connection(uses: ReadonlyArray<Use<W>>) {
+        const owner = uses[0]?.owner;
+        if (!owner) throw new Unsupported(uses, "expected declared roles");
+        const key = before(owner),
+          entry = state.admissions.get(key);
+        if (
+          !entry ||
+          !("roles" in entry) ||
+          entry.kind !== (owner instanceof Query ? "query" : "link") ||
+          entry.roles.length !== uses.length ||
+          uses.some(({ role, reading, exclusive, accepts }, i) => {
+            const old = entry.roles[i];
+            return (
+              !old ||
+              old.role !== role ||
+              !Object.is(fresh.get(old.reading), reading) ||
+              old.exclusive !== exclusive ||
+              old.checked !== !!accepts
+            );
+          })
+        )
+          throw new Unsupported(key, "incompatible ordered roles");
+      },
+    },
+  };
+}
+export type Seed<W extends symbol> = ReturnType<
+  typeof assembly<symbol, W>
+>["seed"];

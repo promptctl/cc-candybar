@@ -6,6 +6,17 @@ import {
 import { traces, type TraceChanges, type Cause } from "./trace.js";
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
+import {
+  save,
+  saved,
+  assembly,
+  Unsupported,
+  type Seed,
+  type Checkpoint,
+  type Pair,
+  type Continuation,
+} from "./continuation.js";
+import type { Additions } from "./declaration.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { queued, schedule, type Timing, type Request } from "./schedule.js";
 import { clock } from "./clock.js";
@@ -24,6 +35,7 @@ import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
   registry,
   isSlot,
+  type Identity,
   type Claimable,
   type Lifetime,
   type Location,
@@ -92,6 +104,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     );
   }
   let revision = 0;
+  let edits = 0;
   const replies = responses<W>(
     (controller, action) => change<undefined>(controller, action, controller),
     () => revision,
@@ -229,9 +242,11 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
-  function commit<T>(publish: (acceptedRevision: number) => T) {
+  function commit<T>(
+    publish: (acceptedRevision: number) => T,
+    at = revision + 1,
+  ) {
     return exclusive("publication in progress", () => {
-      const at = revision + 1;
       const result = publish(at);
       revision = at;
       return accepted(result);
@@ -255,6 +270,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           readonly interval?: Interval;
         },
     controller?: object,
+    seed?: Seed<W>,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -265,6 +281,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         (action) => exclusive("provider read in progress", action),
       );
       const round = typeof request !== "function" && "advance" in request;
+      edits++;
       try {
         const plan = proposal<W, R>(
           members,
@@ -274,6 +291,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           round ? undefined : request,
           timing,
           round ? request.interval : undefined,
+          seed,
         );
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
@@ -311,7 +329,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
               events.retire(target, "withdrawn", at, tick, facts);
           }
           return result;
-        });
+        }, seed?.revision);
         if (facts)
           exclusive("delivering observations", () => {
             const cause: Cause<W> = round
@@ -350,6 +368,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           });
           return stopped;
         }
+        if (error instanceof Unsupported) return error.outcome(revision);
         if (!(error instanceof Refusal)) throw error;
         return {
           accepted: false,
@@ -359,6 +378,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           revision,
         };
       } finally {
+        edits--;
         resources.rollback();
       }
     });
@@ -501,6 +521,43 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       () => {},
     );
   }
+  function checkpoint(request: Continuation): Outcome<Checkpoint<W>> {
+    return access<Checkpoint<W>>(checkpoint, () => {
+      if (edits || calculating)
+        return {
+          accepted: false,
+          cause: calculating ? "calculation in progress" : "edit in progress",
+          target: checkpoint,
+          revision,
+        };
+      return exclusive("continuation in progress", () => {
+        try {
+          const { guarantee, version } = request;
+          if (guarantee !== "exact")
+            return new Unsupported(checkpoint, "unsupported guarantee").outcome(
+              revision,
+              guarantee,
+            );
+          if (timing)
+            throw new Unsupported(checkpoint, "clock continuation unavailable");
+          const step = graph.installed.steps.keys().next().value;
+          if (step) throw new Unsupported(step, "pending calculation state");
+          return accepted(save(revision, version, members));
+        } catch (error) {
+          if (error instanceof Unsupported) return error.outcome(revision);
+          if (error instanceof Refusal)
+            return {
+              accepted: false,
+              cause: "provider refused",
+              target: error.target,
+              error: error.error,
+              revision,
+            };
+          throw error;
+        }
+      });
+    });
+  }
   const world = {
     calculate,
     get fault() {
@@ -580,6 +637,13 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
 
   return {
     world,
+    checkpoint,
+    resume<const R extends Selection<W>>(
+      seed: Seed<W>,
+      describe: (d: TimedEdit<W>) => R,
+    ) {
+      return change<R>(describe, describe, undefined, seed);
+    },
     edit,
     due(at: number) {
       if (stopped) return undefined;
@@ -607,17 +671,55 @@ export interface Submit<W extends symbol, Draft extends Edit<W>> {
     describe: (draft: Draft) => R,
   ): Outcome<Bindings<R>>;
 }
-export function createWorld<W extends symbol>(scope: W) {
-  const { world, observations, edit: submit } = open(scope);
+function plain<W extends symbol>(scope: W) {
+  const { world, observations, checkpoint, resume, edit: submit } = open(scope);
   const edit: Submit<W, Edit<W>> = submit;
-  return Object.assign(
-    world,
-    { edit },
-    observations(
-      () => ({}),
-      () => ({}),
+  return {
+    resume,
+    world: Object.assign(
+      world,
+      { edit, checkpoint },
+      observations(
+        () => ({}),
+        () => ({}),
+      ),
     ),
-  );
+  };
+}
+export function createWorld<W extends symbol>(scope: W) {
+  return plain(scope).world;
+}
+export function restore<
+  Old extends symbol,
+  W extends symbol,
+  const R extends Selection<W>,
+>(
+  ticket: Checkpoint<Old>,
+  scope: W,
+  version: string,
+  declare: (d: Additions<W>, pair: Pair<Old, W>) => R,
+): Outcome<{
+  world: ReturnType<typeof createWorld<W>>;
+  bindings: Bindings<R>;
+  identity: (key: Identity<Old>) => Identity<W> | undefined;
+}> {
+  try {
+    const { seed, pair, identity } = assembly<Old, W>(saved(ticket, version));
+    const { world, resume } = plain(scope);
+    const result = resume(seed, (d) => declare(d, pair));
+    return result.accepted
+      ? { ...result, result: { world, bindings: result.result, identity } }
+      : result;
+  } catch (error) {
+    if (error instanceof Unsupported) return error.outcome(0);
+    return {
+      accepted: false,
+      cause: "provider refused",
+      target: declare,
+      error,
+      revision: 0,
+    };
+  }
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });

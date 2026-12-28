@@ -1,0 +1,259 @@
+import {
+  claim,
+  createWorld,
+  restore,
+  type Location,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+const scope = Symbol("line"),
+  version = "line 1",
+  id = Symbol(),
+  width = Symbol("width"),
+  seat = Symbol("seat");
+const exact = { guarantee: "exact", version } as const;
+const source = createWorld(scope);
+const panel = result(
+  source.install({ id, initial: { width: 1 } }, (p) => ({ ...p })),
+);
+const label = result(source.install({ id, initial: "ink" }));
+const slot = result(source.slot({ id, initial: 7 }));
+const spare = result(source.slot({ id, initial: 7 }));
+const roles = [width, claim(seat)] as const;
+const link = result(
+  source.connect(roles, { [width]: panel, [seat]: slot, label }),
+);
+const twice = (n: number) => 2 * n;
+const query = result(
+  source.bind(twice, [width], { [width]: panel, label }, (p) => p.width),
+);
+result(source.set(panel, { width: 3 }));
+const revision = source.revision;
+const saved = result(source.checkpoint(exact));
+result(source.set(panel, { width: 9 }));
+result(source.dispose());
+
+function branch(change?: "missing" | "order" | "target") {
+  return restore(saved, scope, version, (d, pair) => {
+    const b = pair(spare, d.slot({ id, initial: 0 }));
+    const a = pair(slot, d.slot({ id, initial: 0 }));
+    const name = pair(label, d.install({ id, initial: "" }));
+    const x = pair(
+      panel,
+      d.install(
+        {
+          id,
+          get initial(): { width: number } {
+            throw Error("replayed initialization");
+          },
+        },
+        (v) => ({ ...v }),
+      ),
+    );
+    const provider = {
+      [width]: x,
+      [seat]: change === "target" ? b : a,
+      get label(): never {
+        throw Error("unused role");
+      },
+    };
+    if (change !== "missing")
+      pair(
+        link,
+        d.connect(
+          change === "order" ? ([claim(seat), width] as const) : roles,
+          provider,
+        ),
+      );
+    const q = pair(
+      query,
+      d.bind(twice, [width], provider, (p) => p.width),
+    );
+    return [x, name, a, b, q];
+  });
+}
+for (const change of ["missing", "order", "target"] as const) {
+  const refused = branch(change);
+  if (
+    refused.accepted ||
+    refused.cause !== "continuation unavailable" ||
+    refused.target !== link
+  )
+    throw Error("changed relationship");
+}
+if (
+  restore(saved, scope, "line 2", () => {
+    throw Error("unreachable");
+  }).accepted
+)
+  throw Error("version");
+const left = result(branch()),
+  right = result(branch());
+const {
+  world,
+  bindings: [x, name, a, b, q],
+} = left;
+if (
+  world.revision !== revision ||
+  left.identity(link) !== result(world.claimAt(a))?.owner ||
+  result(world.claimAt(b)) ||
+  left.identity(panel) !== x ||
+  result(world.evaluate(q)) !== 6 ||
+  result(world.read(name)) !== "ink"
+)
+  throw Error("association");
+result(world.withdraw(name));
+if (
+  world.withdraw(x).accepted ||
+  world.set(panel, { width: 14 }).accepted ||
+  right.world.set(x, { width: 14 }).accepted
+)
+  throw Error("wrong lifetime");
+result(world.set(x, { width: 4 }));
+if (
+  result(world.evaluate(q)) !== 8 ||
+  result(right.world.evaluate(right.bindings[4])) !== 6
+)
+  throw Error("branch interference");
+result(world.dispose());
+result(right.world.dispose());
+
+const log: string[] = [];
+function allocate(name: string, exact = true): Location<number> {
+  log.push("+" + name);
+  let row = 0;
+  return {
+    continuation: exact ? { exact: (n) => n } : undefined,
+    read: () => row,
+    prepare: (n) => ({
+      read: () => n,
+      publish() {
+        row = n;
+      },
+    }),
+    retire() {
+      log.push("-" + name);
+    },
+  };
+}
+const store = createWorld(scope);
+const one = result(store.admit(() => allocate("one"))),
+  two = result(store.admit(() => allocate("two"))),
+  three = result(store.admit(() => allocate("three")));
+result(store.set(one, 3));
+result(store.set(two, 5));
+const rows = result(store.checkpoint(exact));
+result(store.dispose());
+log.length = 0;
+const failure = restore(rows, scope, version, (d, pair) => {
+  pair(
+    two,
+    d.admit(() => allocate("B")),
+  );
+  pair(
+    one,
+    d.admit(() => allocate("A")),
+  );
+  pair(
+    three,
+    d.admit<number>(() => {
+      throw Error("full");
+    }),
+  );
+  return [] as const;
+});
+if (failure.accepted || log.join() !== "+B,+A,-A,-B")
+  throw Error("resource rollback");
+const loaded = result(
+  restore(rows, scope, version, (d, pair) => {
+    pair(
+      three,
+      d.admit(() => allocate("C")),
+    );
+    return [
+      pair(
+        two,
+        d.admit(() => allocate("B")),
+      ),
+      pair(
+        one,
+        d.admit(() => allocate("A")),
+      ),
+    ];
+  }),
+);
+if (
+  result(loaded.world.read(loaded.bindings[0])) !== 5 ||
+  result(loaded.world.read(loaded.bindings[1])) !== 3
+)
+  throw Error("relocation");
+const unsupported = result(
+  loaded.world.admit(() => allocate("no history", false)),
+);
+const problem = loaded.world.checkpoint(exact);
+if (
+  problem.accepted ||
+  problem.cause !== "continuation unavailable" ||
+  problem.target !== unsupported
+)
+  throw Error("unavailable history");
+result(loaded.world.dispose());
+// Native-style storage takes ownership of the first row and mutates in place.
+function rowsAt(width?: number): Location<{ width: number }> {
+  let own = width === undefined ? undefined : { width };
+  return {
+    continuation: { exact: (p) => ({ ...p }) },
+    read: () => ({ width: own!.width }),
+    prepare(next) {
+      return {
+        read: () => ({ ...next }),
+        publish() {
+          if (own) own.width = next.width;
+          else own = next;
+        },
+      };
+    },
+    retire() {
+      if (own) own.width = 0;
+    },
+  };
+}
+const depot = createWorld(scope);
+const from = result(depot.admit(() => rowsAt(3)));
+const archive = result(depot.checkpoint(exact));
+result(depot.dispose());
+function fork() {
+  return result(
+    restore(archive, scope, version, (d, pair) => [
+      pair(
+        from,
+        d.admit(() => rowsAt()),
+      ),
+    ]),
+  );
+}
+const first = fork(),
+  second = fork();
+result(first.world.set(first.bindings[0], { width: 7 }));
+if (result(second.world.read(second.bindings[0])).width !== 3)
+  throw Error("aliased branches");
+result(first.world.dispose());
+const third = fork();
+for (const branch of [second, third]) {
+  if (result(branch.world.read(branch.bindings[0])).width !== 3)
+    throw Error("retired checkpoint value");
+  result(branch.world.dispose());
+}
+
+function invalid() {
+  // @ts-expect-error A retained reading is not a checkpoint.
+  restore({ width: 3 }, scope, version, () => undefined);
+  restore(saved, scope, version, (d, pair) => {
+    // @ts-expect-error Restore the actual accepted data type.
+    pair(panel, d.install({ id, initial: "wrong" }));
+    return [] as const;
+  });
+  // @ts-expect-error A translated identity alone has no mutation authority.
+  world.withdraw(left.identity(link)!);
+}
+void invalid;
