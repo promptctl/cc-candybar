@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1336",
-      "ref": "refs/pull/1336/merge",
-      "sha": "6167dd5d25704c6a3d45e4a416a2736d1028a21c",
-      "timestamp": "2026-12-28T07:30:53.247Z",
-      "commits": [
-        {
-          "sha": "6167dd5d25704c6a3d45e4a416a2736d1028a21c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T07:28:38Z",
-          "message": "Merge f92a7f9e247bfe1bdf37da10b72edc562f840ecb into 09db2572ba326764568792fe92abbdff1b0beb90\n"
-        },
-        {
-          "sha": "f92a7f9e247bfe1bdf37da10b72edc562f840ecb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:28:23-07:00",
-          "message": "fix(motion): reject detached emissions before acceptance\n"
-        },
-        {
-          "sha": "a5cfbcf6fc4af921edbc68afd02b6559f227dd2f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:25:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-observations-a00\n"
-        },
-        {
-          "sha": "79fc791aa0b0e0b31d421b976fe9a7bdbce0a4b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:25:29-07:00",
-          "message": "refactor(motion): keep payload capture private and allocate delivery on demand\n"
-        },
-        {
-          "sha": "0932fde3f3b93657301a3fa20f42aea54e285c2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:24:29-07:00",
-          "message": "refactor(motion): let delivery own response order\n"
-        },
-        {
-          "sha": "7769abefb8e752a6730b2fd8850835e6810dd862",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:23:03-07:00",
-          "message": "feat(motion): observe accepted readings and ordered occurrences\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "09db2572ba326764568792fe92abbdff1b0beb90",
-      "timestamp": "2026-12-28T07:25:52.330Z",
+      "sha": "c92e1e1514aa502bf8efcd417e06e9e090125767",
+      "timestamp": "2026-12-28T07:36:07.878Z",
       "commits": [
         {
-          "sha": "09db2572ba326764568792fe92abbdff1b0beb90",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T07:23:03Z",
-          "message": "chore(release): set `package.json` to 1.365.0\n\n## [1.365.0](https://github.com/promptctl/cc-candybar/compare/v1.364.0...v1.365.0) (2026-12-28)\n\n### Features\n\n* **motion:** account for transfers and retirement at acceptance ([#1335](https://github.com/promptctl/cc-candybar/issues/1335)) ([2cbc342](https://github.com/promptctl/cc-candybar/commit/2cbc3425e464f5ded4b3f888967bb0289adc418d))\n"
+          "sha": "c92e1e1514aa502bf8efcd417e06e9e090125767",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T00:33:44-07:00",
+          "message": "feat(motion): observe accepted values and ordered occurrences (#1336)\n\n* feat(motion): observe accepted readings and ordered occurrences\n\n* refactor(motion): let delivery own response order\n\n* refactor(motion): keep payload capture private and allocate delivery on demand\n\n* fix(motion): reject detached emissions before acceptance"
         }
       ]
     },
