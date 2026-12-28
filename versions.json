@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1330",
+      "ref": "refs/pull/1330/merge",
+      "sha": "ea41f28831ad1032a91146c5b81874b111894370",
+      "timestamp": "2026-12-28T08:05:27.287Z",
+      "commits": [
+        {
+          "sha": "ea41f28831ad1032a91146c5b81874b111894370",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:58:22Z",
+          "message": "Merge c302b8b99301b9ee0d7a37edad678379972bfd48 into 264313b2fd58cac4e545da285c1e8eb5d1ca2e36\n"
+        },
+        {
+          "sha": "c302b8b99301b9ee0d7a37edad678379972bfd48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:58:19-07:00",
+          "message": "Merge branch 'main' into codex/shatter-controls"
+        },
+        {
+          "sha": "a30109d597d1a3ee6f49e4df74e7b2964d0052a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:50:07-07:00",
+          "message": "Merge branch 'main' into codex/shatter-controls"
+        },
+        {
+          "sha": "2e242efbe35be65ff1653ca6938de2bb79b6b213",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:43:15-07:00",
+          "message": "test(site): isolate Shatter playback and tuning in separate Chrome visits\n\nLinux software WebGL crossed the test deadline after context restoration. Exercise the loop and effects in one visit and start the tuning checks in a fresh document with an explicit row order.\n"
+        },
+        {
+          "sha": "717460c6c6f2bc81cf791e95f7c8c663e890a749",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:38:06-07:00",
+          "message": "Merge branch 'main' into codex/shatter-controls"
+        },
+        {
+          "sha": "d0124598f2cb38a33adb2f3896e427d01c9e1660",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:32:39-07:00",
+          "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
