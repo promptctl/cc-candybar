@@ -74,12 +74,32 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
+  // An extension may resolve its own copy while sharing the host's live references.
+  const extension = join(cwd, "extension");
+  cpSync(pkg, join(extension, "node_modules/@promptctl/candymotion"), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(extension, "api.ts"),
+    'export {whole, portion, accepted} from "@promptctl/candymotion";',
+  );
   // A downstream library must be able to publish its world’s inferred type.
   writeFileSync(
     join(cwd, "consumer.ts"),
     `import { createWorld, createTimedWorld } from "@promptctl/candymotion";
 export const world = createWorld(Symbol("stage"));
 export const timed = createTimedWorld(Symbol("timed"), {unit:"simulation ms",value:10});
+import {whole,portion,accepted} from "./extension/api.js";
+import {result} from "./example/result.js";
+const x=result(world.install({id:Symbol(),initial:3}));
+const box=()=>result(world.install({id:Symbol(),initial:{n:0}}, v=>({...v})));
+const a=box(), b=box();
+result(world.edit(d=>{
+  d.derive(whole(a,(left,right)=>left.n===right.n),(n:number)=>({n:n*2}),[0],[accepted(x)],v=>v);
+  d.derive(portion(b,{start:0,end:1,read:(v:{n:number})=>v.n,replace:(_,n:number)=>({n})}),(n:number)=>n+1,[0],[accepted(x)],v=>v);
+}));
+result(world.calculate());
+if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cross-package output");
 `,
   );
   files.push("consumer.ts");
