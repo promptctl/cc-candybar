@@ -4,6 +4,49 @@ import WebKit
 final class BarPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    // The terminal still owns exactly the same rows during flight. Extend
+    // only the drawing surface, keeping the attachment on its measured grid.
+    private var above: CGFloat = 0
+    private var below: CGFloat = 0
+    private var tracking: Timer?
+    var inputEnabled = true { didSet { routeInput() } }
+
+    var barFrame: NSRect {
+        NSRect(x: frame.minX, y: frame.minY + below, width: frame.width,
+               height: frame.height - above - below)
+    }
+
+    func placeBar(_ bar: NSRect) {
+        let expanded = NSRect(x: bar.minX, y: bar.minY - below, width: bar.width,
+                              height: bar.height + above + below)
+        if frame != expanded { setFrame(expanded, display: true, animate: false) }
+        routeInput()
+    }
+
+    // Flight outside the statusline is click-through. A panel ignoring
+    // events cannot use its own mouseEntered to start accepting them again.
+    private func routeInput() {
+        let ignore = !inputEnabled || (tracking != nil && !barFrame.contains(NSEvent.mouseLocation))
+        if ignoresMouseEvents != ignore { ignoresMouseEvents = ignore }
+    }
+
+    func extendStage(above top: CGFloat, below bottom: CGFloat) {
+        if above == top && below == bottom { return }
+        let original = barFrame
+        above = top
+        below = bottom
+        tracking?.invalidate()
+        tracking = nil
+        if top + bottom > 0 {
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.routeInput() }
+            RunLoop.main.add(timer, forMode: .common)
+            tracking = timer
+        }
+        placeBar(original)
+    }
+
+    deinit { tracking?.invalidate() }
 }
 
 // [LAW:parse-dont-validate] A visible placement belongs to one viewer.

@@ -48,24 +48,24 @@ export interface Feed {
   readonly pose: Pose;
 }
 
-export type Mount<B> = {
+export interface Mount<B> {
   readonly bond: Attachment;
   readonly input: B;
-};
+}
 
-export type Loading = {
+export interface Loading {
   readonly kind: "load";
   readonly stroke: Stroke;
   readonly strength: Failure;
-  readonly mounts: readonly Mount<Scatter>[];
-};
+  readonly mounts: ReadonlyArray<Mount<Scatter>>;
+}
 
-export type Supply = {
+export interface Supply {
   readonly kind: "supply";
   readonly start: number;
   readonly socket: Socket;
-  readonly mounts: readonly Mount<Feed>[];
-};
+  readonly mounts: ReadonlyArray<Mount<Feed>>;
+}
 export type Assembly = Loading | Supply;
 
 export function failureTime({

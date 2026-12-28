@@ -5,42 +5,42 @@ import {
   panelPart,
   pictureOf,
   type PanelRow,
-  type Rect,
+  type Picture,
 } from "../render/picture.js";
-import { changingSections } from "../render/sections.js";
-import { letters } from "../render/shatter/lettering.js";
-import type { Support } from "../render/shatter/matter.js";
+import { seedByCodePoint, seedIndex } from "../utils/seed.js";
+import type { Lettering } from "./shatter-motion.js";
+import { fitMaterial, rowHeight } from "./shatter-layout.js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import { measureBar } from "./geometry.js";
-import { inscription } from "./shatter-motion.js";
+type Grid = readonly number[];
 
 export interface PanelArtwork {
   rows: readonly PanelRow[];
   terminalWidth?: number;
 }
 
-export function drawing(doc: Document) {
-  const context = doc.createElement("canvas").getContext("2d");
-  if (!context) throw Error("Cannot paint Shatter without a 2D canvas");
-  return context;
-}
-
+// The WebKit labels and the terminal cells are two ways of fitting the
+// same material. Measure only here. The scene runs in prototype units.
 export function fittedArt(
   bar: HTMLElement,
   { rows, terminalWidth }: PanelArtwork,
   barRows: readonly number[] | undefined,
   seed: number,
+  grid: Grid,
 ) {
   const bounds = bar.getBoundingClientRect();
-  const style = bar.ownerDocument.defaultView!.getComputedStyle(bar);
-  const height = bounds.height;
+  const doc = bar.ownerDocument;
+  const style = doc.defaultView!.getComputedStyle(bar);
   const line = parseFloat(style.lineHeight);
   const active = rows.map(({ role }, i) =>
     role ? role === "bar" : (barRows?.includes(i) ?? true),
   );
   const picture = pictureOf(
-    rows.map(({ runs }) => ({
-      runs: runs.map((run) => ({ ...run, [partKey]: panelPart(run) })),
+    rows.map(({ runs }, i) => ({
+      runs: runs.map((run) => ({
+        ...run,
+        [partKey]: panelPart(run) ?? { kind: "body" as const, key: "\0" + i },
+      })),
     })),
     { foreground: style.color, background: style.backgroundColor },
   );
@@ -54,109 +54,213 @@ export function fittedArt(
           h: line,
         }));
   if ("why" in measured) throw Error(describeFailure(measured));
-  const { incoming } = changingSections(
-    { units: "pixels", lines: [] },
-    {
-      units: "pixels",
-      lines: measured.lines.filter((_, i) => active[i]),
-    },
-    "all",
-  );
-  // The terminal and the window share a bottom edge even with different
-  // line counts. Round boundaries together so adjacent cuts tile the image.
-  const segments = incoming.flatMap((section) => {
-    const boxes = section.boxes.flatMap((b) => {
-      const x = Math.round(b.x),
-        y = Math.round(b.y - height);
-      const w = Math.round(Math.min(bounds.width, b.x + b.w)) - x;
-      const h = Math.round(b.y + b.h - height) - y;
-      return w > 0 && h > 0 ? [{ x, y, w, h }] : [];
-    });
-    return boxes.length ? [{ boxes, label: letters(section, seed) }] : [];
-  });
-  return {
-    segments,
-    active,
-    line,
-    width: bounds.width,
+  const scale = line / rowHeight;
+  const { width, height } = bounds;
+  const visible = measured.lines.filter((_, i) => active[i]);
+  const project = (anchor?: Origin) =>
+    panelSurface(
+      doc,
+      { units: "pixels", lines: visible },
+      grid,
+      seed,
+      scale,
+      width,
+      style.backgroundColor,
+      anchor,
+    );
+  const { surface, origin } = project();
+  const bottom = active.lastIndexOf(true) + 1;
+  const viewport = {
+    width,
     height,
-    font: style.fontSize + " " + style.fontFamily,
-    background: style.backgroundColor,
+    scale,
+    left: -origin.x,
+    top: origin.bottom - bottom * rowHeight,
   };
+  return { surface, viewport, active, line, origin, project };
 }
 
-type Art = ReturnType<typeof fittedArt>;
+interface Origin {
+  x: number;
+  bottom: number;
+}
 
-// The outgoing texture freezes once. Each incoming texture starts with
-// the accepted bar, including any reading that changed during flight.
-export function texture(art: Art, image: HTMLCanvasElement) {
-  const ink = drawing(image.ownerDocument);
-  const { canvas } = ink;
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const sx = canvas.width / art.width,
-    sy = canvas.height / art.height;
-  ink.drawImage(image, 0, 0);
-  ink.scale(sx, sy);
-  ink.textAlign = "center";
-  ink.textBaseline = "middle";
-  ink.font = art.font;
+export function panelSurface(
+  doc: Document,
+  picture: Picture<"pixels">,
+  grid: Grid,
+  seed: number,
+  scale: number,
+  width: number,
+  background: string,
+  anchor?: Origin,
+) {
+  // Use one rounded boundary for both sides of a fractional cell.
+  const column = (x: number) => Math.round(Math.min(width, x) / scale);
+  const right = Math.max(
+    0,
+    ...picture.lines.map((line) => {
+      const last = line.at(-1)?.box;
+      return last ? column(last.x + last.w) : 0;
+    }),
+  );
+  const center = anchor?.x ?? Math.floor(right / 2);
+  // Anchor long, wrapped statuslines above the physical floor.
+  const bottom =
+    anchor?.bottom ?? (1 + Math.min(4, picture.lines.length) / 2) * rowHeight;
+  const lines = picture.lines.map((line, row) =>
+    line.map((g) => {
+      const left = column(g.box.x);
+      const w = column(g.box.x + g.box.w) - left;
+      return {
+        ...g,
+        row,
+        box: {
+          x: left - center,
+          y: bottom + (row - picture.lines.length) * rowHeight,
+          w,
+          h: rowHeight,
+        },
+      };
+    }),
+  );
+  const { segments, labels } = fitMaterial(
+    { units: "pixels", lines },
+    grid,
+    seed,
+  );
+  const origin = { x: center, bottom };
+  if (!segments.length) return { surface: undefined, origin };
+  const extent =
+    2 * Math.max(...segments.map(({ box }) => Math.max(-box.x, box.x + box.w)));
+  const surface = {
+    segments,
+    extent,
+    atlas: () => atlas(doc, segments, labels, seed, background),
+  };
+  return { surface, origin };
+}
+export type Surface = NonNullable<ReturnType<typeof panelSurface>["surface"]>;
 
-  function scramble(poses: readonly Support[][], time: number) {
-    ink.drawImage(image, 0, 0, art.width, art.height);
-    for (const [i, { label }] of art.segments.entries()) {
-      const frame = inscription(poses[i]!, time);
-      if (!frame) continue;
-      const text = label.at(frame);
-      label.glyphs.forEach(({ box, foreground, paper, text: original }, j) => {
-        const value = text[j]!;
-        if (value === original || !box.w) return;
-        ink.fillStyle = paper ?? art.background;
-        ink.fillRect(box.x, box.y, box.w, box.h);
-        ink.fillStyle = foreground;
-        ink.fillText(value, box.x + box.w / 2, box.y + box.h / 2 + 1, box.w);
-      });
-    }
-  }
+const alphabet =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+<=>?@";
 
-  function paint(ctx: CanvasRenderingContext2D, poses: readonly Support[][]) {
-    function tile({ x, y, w, h }: Rect, left: number, top: number) {
-      ctx.drawImage(
-        canvas,
-        x * sx,
-        (y + art.height) * sy,
-        w * sx,
-        h * sy,
-        left,
-        top,
-        w,
-        h,
-      );
-    }
-    for (const [index, group] of poses.entries()) {
-      for (const [i, s] of group.entries()) {
-        const box = art.segments[index]!.boxes[i]!;
-        if ((!s.arrival && !s.rupture) || s.arrival?.seatedAt !== undefined) {
-          tile(box, box.x, box.y + s.y);
-          continue;
+function font(doc: Document) {
+  return (
+    "18px " +
+    doc
+      .defaultView!.getComputedStyle(doc.documentElement)
+      .getPropertyValue("--mono")
+      .trim()
+  );
+}
+
+// Rasterize a fitted glyph in the actual panel font. A straight triangular
+// approximation leaves seams where the font has a rounded tip.
+export function contour(doc: Document): Grid {
+  const canvas = doc.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.font = font(doc);
+  const width = Math.round(ctx.measureText("0").width);
+  canvas.width = width * 2;
+  canvas.height = rowHeight * 2;
+  ctx.font = font(doc);
+  const mark = "\ue0b0",
+    m = ctx.measureText(mark);
+  ctx.scale(
+    canvas.width / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+    canvas.height / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent),
+  );
+  ctx.fillText(mark, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  return Array.from({ length: rowHeight }, (_, y) => {
+    let x = canvas.width;
+    while (x > 0 && rgba[(2 * y * canvas.width + x) * 4 - 1]! < 128) x--;
+    return x / canvas.width;
+  });
+}
+
+type Material = ReturnType<typeof fitMaterial>;
+function atlas(
+  doc: Document,
+  segments: Material["segments"],
+  labels: Material["labels"],
+  seed: number,
+  background: string,
+) {
+  const width = Math.max(...segments.map((s) => s.box.w)),
+    height = segments.length * rowHeight;
+  const canvas = doc.createElement("canvas");
+  canvas.width = 2 * width;
+  canvas.height = 2 * height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(2, 2);
+  ctx.font = font(doc);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const rows = labels.map(({ glyphs }, i) => {
+    const { box, rows } = segments[i]!;
+    const base = glyphs[0]!.paper ?? background;
+    const y = i * rowHeight;
+    const mask = new Path2D();
+    rows.forEach(({ left, right }, n) =>
+      mask.rect(left - box.x, y + n, right - left, 1),
+    );
+    let count = 0;
+    const cells = glyphs.map((g) => ({
+      x: g.box.x - box.x,
+      w: g.box.w,
+      fg: g.foreground,
+      bg: g.paper ?? background,
+      ink: g.ink,
+      text: g.text,
+      order: g.ink ? ++count : 0,
+      keys: Array.from({ length: g.to - g.from }, (_, n) =>
+        seedByCodePoint(seed, g.row + ":" + (g.from + n)),
+      ),
+    }));
+    let cached = "";
+    return (clock?: Lettering) => {
+      const resolved = clock ? Math.floor(count * clock.resolved) : count;
+      const stamp = clock ? clock.draw + "/" + resolved : "live";
+      if (cached === stamp) return false;
+      cached = stamp;
+      ctx.clearRect(0, y, width, rowHeight);
+      ctx.save();
+      ctx.clip(mask);
+      ctx.fillStyle = base;
+      ctx.fillRect(0, y, box.w, rowHeight);
+      for (const cell of cells) {
+        if (cell.bg !== base) {
+          ctx.fillStyle = cell.bg;
+          ctx.fillRect(cell.x, y, cell.w, rowHeight);
         }
-        for (const p of s.chips) {
-          if (p.state === "waiting" || p.state === "gone") continue;
-          const { w, h } = p.piece;
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.angle);
-          if (p.state === "debris") ctx.globalAlpha = Math.min(1, p.heat * 2);
-          tile(p.piece, -w / 2, -h / 2);
-          if (p.heat) {
-            ctx.globalAlpha *= p.heat;
-            ctx.fillStyle = p.state === "debris" ? "#ff9b3c" : "#ffe4a6";
-            ctx.fillRect(-w / 2, -h / 2, w, h);
-          }
-          ctx.restore();
-        }
+        if (!cell.ink) continue;
+        const text =
+          clock && cell.order > resolved
+            ? cell.keys
+                .map(
+                  (k) => alphabet[seedIndex(k + clock.draw, alphabet.length)],
+                )
+                .join("")
+            : cell.text;
+        ctx.fillStyle = cell.fg;
+        ctx.fillText(text, cell.x + cell.w / 2, y + rowHeight / 2 + 1, cell.w);
       }
-    }
-  }
-  return { paint, scramble };
+      ctx.restore();
+      return true;
+    };
+  });
+  return {
+    canvas,
+    width,
+    height,
+    update(state: ReadonlyArray<{ lettering?: Lettering }>) {
+      let dirty = false;
+      rows.forEach((paint, i) => {
+        if (paint(state[i]!.lettering)) dirty = true;
+      });
+      return dirty;
+    },
+  };
 }

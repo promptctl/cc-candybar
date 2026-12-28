@@ -1,87 +1,135 @@
 import { animatePanel } from "./animation-scheduler.js";
-import {
-  drawing,
-  fittedArt,
-  texture,
-  type PanelArtwork,
-} from "./shatter-art.js";
+import { rowHeight, stageHeight } from "./shatter-layout.js";
+import { fittedArt, type PanelArtwork } from "./shatter-art.js";
 import { shatterMotion } from "./shatter-motion.js";
+import { contour, type Surface } from "./shatter-art.js";
+import { stage, type Viewport } from "./shatter-view.js";
 
-type Art = ReturnType<typeof fittedArt>;
-
-function sameFit(a: Art, b: Art) {
+type Fit = ReturnType<typeof fittedArt>;
+function sameFit(a: Surface, b: Surface) {
   return (
     a.segments.length === b.segments.length &&
-    a.segments.every(({ boxes }, i) => {
-      const next = b.segments[i]!.boxes;
+    a.segments.every(({ box, group, rows }, i) => {
+      const next = b.segments[i]!;
       return (
-        boxes.length === next.length &&
-        boxes.every(({ x, y, w, h }, j) => {
-          const box = next[j]!;
-          return x === box.x && y === box.y && w === box.w && h === box.h;
-        })
+        group === next.group &&
+        box.x === next.box.x &&
+        box.y === next.box.y &&
+        box.w === next.box.w &&
+        rows.every(
+          (span, j) =>
+            span.left === next.rows[j]!.left &&
+            span.right === next.rows[j]!.right,
+        )
       );
     })
   );
 }
 
-// [LAW:no-ambient-temporal-coupling] Capture before replacing the controls.
-// The clock starts only when the destination has actually been painted.
-export function playShatter(
-  bar: HTMLElement,
-  previous: PanelArtwork,
-  effect: { seed: number; barRows?: readonly number[] },
-  now: () => number,
-  complete: () => void,
-  failed: (error: Error) => void,
-) {
+// One WebGL context for the panel lifetime. Each pass releases its own
+// atlases and instance buffers when it finishes or is interrupted.
+export function shatterDisplay(bar: HTMLElement) {
   const doc = bar.ownerDocument;
-  const surface = bar.querySelector<HTMLCanvasElement>(
-    ":scope > canvas[data-motion-view]",
-  );
-  if (!surface) throw Error("The bar has no presentation surface");
-  const image = surface;
-  const fit = (view: PanelArtwork) =>
-    fittedArt(bar, view, effect.barRows, effect.seed);
-  const before = fit(previous);
-  const frozen = texture(before, image);
-  const ctx = drawing(doc);
-  const overlay = ctx.canvas;
+  const bridge = doc.defaultView!.webkit?.messageHandlers?.stageMargins;
+  const grid = contour(doc);
+  const display = stage(doc.createElement("canvas"));
+  const overlay = doc.createElement("canvas");
+  const ctx = overlay.getContext("2d")!;
   overlay.dataset.shatter = "";
   overlay.setAttribute("aria-hidden", "true");
-  overlay.style.cssText =
-    "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+  overlay.style.cssText = "left:0;top:0;width:100%;pointer-events:none";
+  overlay.style.position = bridge ? "fixed" : "absolute";
+  let above = 0,
+    below = 0;
+  function extend(top: number, bottom: number) {
+    if (!bridge || (above === top && below === bottom)) return;
+    above = top;
+    below = bottom;
+    const style = doc.documentElement.style;
+    style.paddingTop = above ? `${above}px` : "";
+    style.paddingBottom = below ? `${below}px` : "";
+    bridge.postMessage({ above, below });
+  }
+  function resize(extent: number, viewport: Viewport) {
+    const { height, top, scale } = viewport;
+    if (bridge) {
+      const center = (rowHeight - top) * scale;
+      const half = (stageHeight * scale) / 2;
+      extend(
+        Math.max(0, Math.round(half - center)),
+        Math.max(0, Math.round(half + center - height)),
+      );
+    }
+    const full = height + above + below;
+    overlay.style.height = `${full}px`;
+    display.resize(extent, {
+      ...viewport,
+      height: full,
+      top: top - above / scale,
+      margins: { above, below },
+    });
+  }
 
-  const begin = (initial: Art) => {
-    let art = initial;
-    let motion = shatterMotion(before.segments, art.segments, effect.seed);
-    let live = texture(art, image);
-    const start = now();
-    bar.append(overlay);
+  function play(
+    previous: PanelArtwork,
+    effect: { seed: number; barRows?: readonly number[] },
+    now: () => number,
+    complete: () => void,
+    failed: (error: Error) => void,
+  ) {
+    const fit = (view: PanelArtwork) =>
+      fittedArt(bar, view, effect.barRows, effect.seed, grid);
+    const captured = fit(previous);
+    if (!captured.surface) return;
+    let before = captured.surface;
+
+    let art: Fit;
+    let motion: ReturnType<typeof shatterMotion> | undefined;
+    let start: number;
+    let cancel: (() => void) | undefined;
+
+    function dispose() {
+      cancel?.();
+      overlay.remove();
+      extend(0, 0);
+      motion?.dispose();
+      display.clear();
+    }
+
     function draw() {
+      if (!motion || !art.surface) return false;
       const frame = motion.sample((now() - start) / 1000);
-      if (frame.done) return false;
-      if (overlay.width !== image.width) overlay.width = image.width;
-      if (overlay.height !== image.height) overlay.height = image.height;
-      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      if (frame.idle) return false;
+      display.paint(frame, before, art.surface);
+      // Only transfer the WebGL result. A preview menu can occupy rows
+      // above or between the animated rows and stays fully interactive.
+      const { width, height } = display.canvas;
+      if (overlay.width !== width) overlay.width = width;
+      if (overlay.height !== height) overlay.height = height;
+      ctx.clearRect(0, 0, width, height);
       ctx.save();
-      ctx.scale(overlay.width / art.width, overlay.height / art.height);
-      // A menu is still live, even when fragments fly through its rows.
       ctx.beginPath();
+      const ratio = height / (art.viewport.height + above + below);
+      if (bridge) {
+        overlay.style.top = `${bar.getBoundingClientRect().top - above}px`;
+        ctx.rect(0, 0, width, above * ratio);
+        ctx.rect(0, height - below * ratio, width, below * ratio);
+      }
       for (const [row, active] of art.active.entries()) {
-        if (active) ctx.rect(0, row * art.line, art.width, art.line);
+        if (active)
+          ctx.rect(
+            0,
+            (above + row * art.line) * ratio,
+            width,
+            art.line * ratio,
+          );
       }
       ctx.clip();
-      ctx.fillStyle = art.background;
-      ctx.fillRect(0, 0, art.width, art.height);
-      ctx.translate(0, art.height);
-      live.scramble(frame.incoming, frame.time);
-      live.paint(ctx, frame.incoming);
-      frozen.paint(ctx, frame.outgoing);
+      ctx.drawImage(display.canvas, 0, 0);
       ctx.restore();
       return true;
     }
-    const cancel = animatePanel(doc.defaultView!, now, start, () => {
+    function animate() {
       try {
         if (draw()) return 0;
       } catch (error) {
@@ -92,38 +140,36 @@ export function playShatter(
       dispose();
       complete();
       return undefined;
-    });
-    function dispose() {
-      cancel();
-      overlay.remove();
-      motion.dispose();
     }
-    draw();
+
     return {
       dispose,
-      covers: (row: number) => art.active[row],
-      refresh(next: Art) {
-        // Refit an actual layout change at the current animation time.
-        // Paint-only revisions keep their existing momentum.
-        if (!sameFit(art, next)) {
-          motion.dispose();
-          motion = shatterMotion(before.segments, next.segments, effect.seed);
+      covers: (row: number) => art?.active[row],
+      present(view: PanelArtwork) {
+        const next = fit(view);
+        if (next.surface) {
+          if (!art?.surface || !sameFit(art.surface, next.surface)) {
+            // Both hosts share a left edge and a baseline, even when the
+            // new statusline has a different width or number of rows.
+            before = captured.project(next.origin).surface!;
+            motion?.dispose();
+            motion = shatterMotion(
+              before.segments,
+              next.surface.segments,
+              effect.seed,
+            );
+          }
+          resize(Math.max(before.extent, next.surface.extent), next.viewport);
         }
         art = next;
-        live = texture(art, image);
+        if (!cancel) {
+          start = now();
+          bar.append(overlay);
+          cancel = animatePanel(doc.defaultView!, now, start, animate);
+        }
+        draw();
       },
     };
-  };
-  let running: ReturnType<typeof begin> | undefined;
-  return {
-    covers: (row: number) => running?.covers(row),
-    present(view: PanelArtwork) {
-      const art = fit(view);
-      if (running) running.refresh(art);
-      else running = begin(art);
-    },
-    dispose() {
-      running?.dispose();
-    },
-  };
+  }
+  return { play, dispose: display.dispose };
 }

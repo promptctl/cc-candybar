@@ -11,6 +11,9 @@ declare global {
   interface Window {
     readonly webkit: {
       readonly messageHandlers: {
+        readonly stageMargins?: {
+          postMessage(margins: { above: number; below: number }): void;
+        };
         readonly toRenderer: { postMessage(text: string): Promise<string> };
         readonly renderer: {
           postMessage(

@@ -1,6 +1,10 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "paths": {
+      "@promptctl/candymotion": ["../packages/motion-v2/src/index.ts"],
+      "@promptctl/candymotion/rapier": ["../packages/motion-v2/src/rapier.ts"]
+    },
     "types": ["node", "jest"]
   },
   "include": ["**/*", "../audits/**/*", "../src/**/*.d.ts", "../site/**/*.d.ts"],

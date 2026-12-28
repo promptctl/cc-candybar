@@ -1,171 +1,242 @@
 import {
-  accepted,
+  clearance,
   createWorld,
-  type Outcome,
-  type Participant,
+  materialSystem,
+  type Attachment,
+  type Fixture,
+  type Loading,
+  type Supply,
+  type MaterialFrame,
+  type Region,
 } from "@promptctl/candymotion";
-import { seedByCodePoint } from "../utils/seed.js";
-import type { Rect } from "../render/picture.js";
+import { rapierFlight } from "@promptctl/candymotion/rapier";
+import { draws, seedByCodePoint, seedIndex } from "../utils/seed.js";
 import {
-  advance,
-  clearTick,
-  cut,
-  mount,
-  normalGravity,
-  overlaps,
-  remove,
-  step,
-  tickAt,
-  type Support,
-} from "../render/shatter/matter.js";
-import { scrambleFrame } from "../render/shatter/lettering.js";
+  ground,
+  intersect,
+  type Segment,
+  type Layout,
+} from "./shatter-layout.js";
 
-type Layout = ReadonlyArray<{ readonly boxes: readonly Rect[] }>;
+const frequency = 120;
+const center = ({ x, y, w, h }: Region) => ({ x: x + w / 2, y: y + h / 2 });
 
-function mounts(layout: Layout, seed: number, present: boolean) {
-  return layout.map(({ boxes }, segment) =>
-    boxes.map((box, i) => {
-      const key = seedByCodePoint(
-        seed,
-        (present ? "exit/" : "entry/") + segment + "/" + i,
-      );
-      const rows = Array.from({ length: box.h }, (_, y) => ({
-        x: box.x,
-        y: box.y + y,
-        w: box.w,
-        h: 1,
-      }));
-      const pieces = Math.min(24, Math.ceil((box.w * box.h) / 65));
-      return mount(cut(box, rows, key, pieces), key, present, 1.55, {
-        travel: 0.52,
-        energy: 0.65,
-      });
-    }),
+// A beat belongs to a fitted placement. Wrapping it onto another line
+// contributes more matter to the same beat.
+function beats(layout: Layout, seed: number, phase: "exit" | "enter") {
+  const anchors = new Map<string, { x: number; y: number }>();
+  for (const { group, box } of layout)
+    if (!anchors.has(group)) anchors.set(group, center(box));
+  const lines = Array.from(new Set([...anchors.values()].map((p) => p.y))).sort(
+    (a, b) => a - b,
   );
-}
-
-// Bound the sweep on long statuslines without speeding up the motion of
-// any individual fragment.
-function sweep(count: number) {
-  return Math.min(0.085, 0.72 / Math.max(1, count - 1));
-}
-
-interface Scene {
-  outgoing: Support[][];
-  incoming: Support[][];
-}
-
-function prepare(before: Layout, after: Layout, seed: number): Scene {
-  const outgoing = mounts(before, seed, true);
-  const incoming = mounts(after, seed, false);
-  const blast = { speed: 1.5, energy: 1, travel: 0.74 };
-  const openings = outgoing.flatMap((segment, i) => {
-    const delay = i * sweep(outgoing.length);
-    remove(segment, 0, blast, () => ({ ...blast, delay }));
-    return segment.map(({ site }) => ({
-      site,
-      at: clearTick(site, tickAt(delay), blast.speed),
-    }));
-  });
-  // [LAW:one-source-of-truth] All lines of a wrapped label share its
-  // release. A flying chip no longer owns its original footprint.
-  for (const [i, segment] of incoming.entries()) {
-    let start = tickAt(0.14 + i * sweep(incoming.length));
-    for (const { site, at } of openings) {
-      if (at > start && segment.some((s) => overlaps(site, s.site))) start = at;
+  const direction = seedIndex(seedByCodePoint(seed, phase + "/auto/0"), 6);
+  const order = [...anchors].sort(([, a], [, b]) => {
+    const dx = a.x - b.x,
+      dy = a.y - b.y;
+    switch (direction) {
+      case 0:
+        return dy || dx;
+      case 1:
+        return dy || (lines.indexOf(a.y) % 2 ? -dx : dx);
+      case 2:
+        return dx || dy;
+      case 3:
+        return -dx || dy;
+      case 4:
+        return Math.abs(a.x) - Math.abs(b.x) || dy;
+      default:
+        return Math.abs(b.x) - Math.abs(a.x) || dy;
     }
-    for (const s of segment) s.arrival = { start: start * step };
-  }
-  return { outgoing, incoming };
-}
-
-export function inscription(segment: readonly Support[], time: number) {
-  const arrival = segment[0]?.arrival;
-  if (!arrival || time < arrival.start) return;
-  let seatedAt = 0;
-  for (const s of segment) {
-    const at = s.arrival?.seatedAt;
-    if (at === undefined) return scrambleFrame(time - arrival.start, undefined);
-    seatedAt = Math.max(seatedAt, at);
-  }
-  return scrambleFrame(time - arrival.start, time - seatedAt);
-}
-
-// [LAW:effects-at-boundaries] Each accepted reading owns its changing
-// poses and latches. The cuts and spring coefficients stay immutable.
-function capture({ outgoing, incoming }: Scene): Scene {
-  const copy = (s: Support): Support => ({
-    ...s,
-    chips: s.chips.map((p) => ({ ...p })),
-    arrival: s.arrival && { ...s.arrival },
   });
-  return {
-    outgoing: outgoing.map((group) => group.map(copy)),
-    incoming: incoming.map((group) => group.map(copy)),
-  };
+  return new Map(order.map(([group], i) => [group, (i * 18) / frequency]));
 }
 
-function read<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw Error(outcome.cause);
-  return outcome.result;
-}
-
-export function shatterMotion(before: Layout, after: Layout, seed: number) {
-  const world = createWorld(Symbol("Shatter"), {
-    stepNs: BigInt(Math.round(step * 1e9)),
-  });
-  const active = [
-    { kind: "advance", cause: "moving fragments or unresolved lettering" },
-  ] as const;
-  const model: Participant<symbol, null, { scene: Scene }, readonly [Scene]> = {
-    id: Symbol("fragments"),
-    initial: null,
-    initialNeeds: active,
-    evolution(_, { scene }, interval) {
-      const time = interval.to.value * step;
-      const { outgoing, incoming } = scene;
-      advance([...outgoing, ...incoming], time, normalGravity);
-      const ready = incoming.every(
-        (segment) =>
-          segment.every((s) => s.arrival?.seatedAt !== undefined) &&
-          !inscription(segment, time),
-      );
-      const cleared = outgoing.every((group) =>
-        group.every((s) =>
-          s.chips.every((p) => p.state === "gone" || p.y - p.piece.h > 0),
-        ),
-      );
-      return {
-        kind: "advance",
-        next: null,
-        output: [scene],
-        needs: ready && cleared ? [] : active,
-      };
-    },
+function attachments(segment: Segment) {
+  const support: Fixture = {
+    id: Symbol(segment.group),
+    center: center(segment.box),
+    mass: segment.pieces.reduce((m, p) => m + p.area, 0) / 128,
+    suspension: { frequency: 24, dampingRatio: 25 / 48 },
   };
-  const { scene } = read(
-    world.edit((d) => {
-      const scene = d.install({
-        id: Symbol("bar"),
-        initial: prepare(before, after, seed),
-        capture,
-      });
-      d.evolve(model, { scene: accepted(scene) }, [scene]);
-      return { scene };
+  return segment.pieces.map(
+    ({ id, box, area }): Attachment => ({
+      id: Symbol("bond"),
+      rest: center(box),
+      endpoints: {
+        support,
+        piece: {
+          id: Symbol(id.description),
+          mass: area / 32,
+          radius: Math.hypot(box.w, box.h) / 2,
+        },
+      },
     }),
   );
-  let elapsed = 0n;
+}
+const cooling = (mass: number) => 1.32 + 0.76 / Math.max(0.42, Math.sqrt(mass));
+const sectionSeed = (seed: number, layer: number, i: number) =>
+  seedByCodePoint(seedByCodePoint(seed, "layer/" + layer), "section/" + i);
+
+function depart(segment: Segment, start: number, seed: number): Loading {
+  const displacement = 3.5 + draws(seed)("strength") * 2.4;
   return {
-    sample(seconds: number) {
-      const now = BigInt(Math.round(seconds * 1e9));
-      const clock = read(world.elapse(now - elapsed));
-      elapsed = now;
+    kind: "load",
+    stroke: { start, duration: 0.1, travel: displacement },
+    strength: { displacement, waveSpeed: 1200, frequency: 115, rebound: 0.45 },
+    mounts: attachments(segment).map((bond, i) => {
+      const noise = draws(seedByCodePoint(seed, "cut/" + i));
+      const { support, piece } = bond.endpoints;
+      const dx = bond.rest.x - support.center.x,
+        dy = bond.rest.y - support.center.y;
       return {
-        ...read(world.read(scene)),
-        time: clock.tick.value * step,
-        done: !world.wake,
+        bond,
+        input: {
+          bearing:
+            dx || dy
+              ? Math.atan2(dy, dx) + 3.55 * (noise("spray") - 0.5)
+              : noise("spray") * Math.PI * 2,
+          share:
+            Math.min(1, piece.mass / 0.34) * (0.12 + 0.74 * noise("energy")),
+          spin: (noise("spin") - 0.5) / 6,
+          lifetime: 3.1 / cooling(piece.mass),
+        },
       };
-    },
-    dispose: () => world.dispose(),
+    }),
   };
+}
+
+function feed(segment: Segment, start: number, seed: number): Supply {
+  const schedule = draws(seed);
+  return {
+    kind: "supply",
+    start,
+    socket: {
+      translation: { frequency: 15, dampingRatio: 0.605 },
+      rotation: { frequency: 31, dampingRatio: 0.9 },
+      alignment: 0.19,
+      tolerance: 1.6,
+    },
+    mounts: attachments(segment).map((bond, i) => {
+      const noise = draws(seedByCodePoint(seed, "cloud/" + i));
+      const phase = noise("bearing") * Math.PI * 2,
+        reach = 50 + 170 * noise("reach");
+      const x = Math.cos(phase),
+        y = Math.sin(phase);
+      const { support, piece } = bond.endpoints;
+      return {
+        bond,
+        input: {
+          delay: 0.44 * schedule("feed/" + i) ** 2,
+          pose: {
+            x: support.center.x + reach * x,
+            y: Math.min(
+              ground - piece.radius,
+              support.center.y + reach * y * 0.78,
+            ),
+            velocity: { x: -135 * y, y: 135 * x - 55 },
+            angle: phase,
+            spin: 46 * (noise("spin") - 0.5),
+          },
+        },
+      };
+    }),
+  };
+}
+
+export interface Lettering {
+  draw: number;
+  resolved: number;
+}
+function lettering(elapsed: number, landed: number): Lettering | undefined {
+  if (landed >= 0.9) return;
+  const p = Math.max(0, landed) / 0.9;
+  const ease = 1 - (1 - p) ** 3;
+  return {
+    draw: Math.floor(60 * (elapsed + 0.81 * (ease / 3 - p))),
+    resolved: 0.25 * p + 0.75 * ease,
+  };
+}
+type Reading = MaterialFrame["fixtures"][number];
+export interface VisibleSegment extends Reading {
+  strain: number;
+  lettering?: Lettering;
+}
+
+export function shatterMotion(source: Layout, next: Layout, seed: number) {
+  const exit = beats(source, seed, "exit");
+  const loads = source.map((s, i) =>
+    depart(s, exit.get(s.group)!, sectionSeed(seed, 0, i)),
+  );
+  const clear = loads.map((load) => clearance(load, frequency));
+  const openings = beats(next, seed, "enter");
+  // Preserve the interval after a delayed beat. All spans need clearance
+  // before the first span of a wrapped control can begin gathering.
+  let delay = 0;
+  for (const [group, beat] of openings) {
+    for (const dest of next)
+      if (dest.group === group)
+        source.forEach((src, i) => {
+          if (intersect(src, dest)) delay = Math.max(delay, clear[i]! - beat);
+        });
+    openings.set(group, delay + beat);
+  }
+  const supplies = next.map((s, i) =>
+    feed(s, openings.get(s.group)!, sectionSeed(seed, 1, i)),
+  );
+  const population = materialSystem(
+    createWorld(Symbol("transition")),
+    [...loads, ...supplies],
+    { frequency, medium: { radius: 13, rate: 1.6 } },
+    () =>
+      rapierFlight({
+        gravity: 1600,
+        floor: ground,
+        metresPerUnit: 0.01,
+        drag: 0.34,
+        friction: 0.26,
+        restitution: 0.34,
+      }),
+  );
+  function sample(time: number) {
+    const frame = population.sample(time);
+    const outgoing: VisibleSegment[] = frame.fixtures
+      .slice(0, source.length)
+      .map((f, i) => ({
+        ...f,
+        strain: Math.min(
+          1,
+          Math.max(0, f.displacement / loads[i]!.strength.displacement),
+        ),
+      }));
+    const built = frame.fixtures.slice(source.length);
+    const last = new Map<string, number>();
+    built.forEach(({ capturedAt }, i) => {
+      const key = next[i]!.group;
+      last.set(key, Math.max(capturedAt ?? Infinity, last.get(key) ?? 0));
+    });
+    const incoming: VisibleSegment[] = built.map((f, i) => {
+      const { group } = next[i]!,
+        elapsed = time - openings.get(group)!;
+      return {
+        ...f,
+        strain: 0,
+        lettering:
+          elapsed < 0 ? undefined : lettering(elapsed, time - last.get(group)!),
+      };
+    });
+    return {
+      time,
+      outgoing,
+      incoming,
+      idle: frame.idle && incoming.every((s) => !s.lettering),
+    };
+  }
+  return { sample, dispose: population.dispose };
+}
+export type ShatterFrame = ReturnType<
+  ReturnType<typeof shatterMotion>["sample"]
+>;
+export function glow(mass: number, age: number, attached: boolean) {
+  return Math.exp(-age * (cooling(mass) + (attached ? 1.5 : 0)));
 }

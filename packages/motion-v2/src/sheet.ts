@@ -16,7 +16,10 @@ export interface CutFace<R extends symbol> {
   readonly anchor: Point<R>;
 }
 
-export type Slice = { readonly axis: "x" | "y"; readonly offset: number };
+export interface Slice {
+  readonly axis: "x" | "y";
+  readonly offset: number;
+}
 
 // Coverage is a horizontal interval in sheet coordinates, one per unit
 // row. Read each row once so a provider can reuse the same cursor.
@@ -38,7 +41,7 @@ export function partitionSheet<S extends symbol, R extends symbol>(
   });
   const top = bounds.y;
   const original = { ...source };
-  const faces: CutFace<R>[] = [];
+  const faces: Array<CutFace<R>> = [];
   const patches = new Map<symbol, FacePatch<S, R>>();
   for (const box of divide(bounds, cut)) {
     const { x, y, w, h } = box;

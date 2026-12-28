@@ -40,7 +40,7 @@ protocol DisplayWindow: AnyObject {
 // [LAW:single-enforcer] A native window a bar is drawn in. Only it moves,
 // stacks and fills its panel.
 final class PanelWindow: BarSurface, DisplayWindow {
-    private let panel: NSPanel
+    private let panel: BarPanel
     private lazy var stacking = PanelStacking(panel)
 #if DIRECT_PANEL_TEST
     // A window that was never ordered in has no window number, so the test
@@ -54,7 +54,7 @@ final class PanelWindow: BarSurface, DisplayWindow {
         panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 24), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.ignoresMouseEvents = true
+        panel.inputEnabled = false
         prepare()
     }
 
@@ -78,7 +78,7 @@ final class PanelWindow: BarSurface, DisplayWindow {
     // A standalone window is its one placement's whenever that placement asks.
     func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, cell: CGSize,
                fit: PanelFit) {
-        if panel.frame != frame { panel.setFrame(frame, display: true, animate: false) }
+        panel.placeBar(frame)
         stacking.attach(to: terminal, cell: cell, fit: fit, report: { [weak claimant] in claimant?.state($0) },
                         realign: { [weak claimant] in claimant?.realign() })
     }
@@ -91,20 +91,22 @@ final class PanelWindow: BarSurface, DisplayWindow {
 
     func fill(_ configuration: WKWebViewConfiguration) -> WKWebView {
         let child = WKWebView(frame: NSRect(origin: .zero, size: panel.frame.size), configuration: configuration)
+        child.setValue(false, forKey: "drawsBackground")
         panel.contentView = child
         return child
     }
 
-    func acceptInput() { panel.ignoresMouseEvents = false }
+    func acceptInput() { panel.inputEnabled = true }
 
     func empty() {
-        panel.ignoresMouseEvents = true
+        panel.inputEnabled = false
+        panel.extendStage(above: 0, below: 0)
         panel.contentView = nil
     }
 
 #if DIRECT_PANEL_TEST
     // A frame set without ordering the window in.
-    func directPanelTestMove(_ frame: NSRect) { panel.setFrame(frame, display: false, animate: false) }
+    func directPanelTestMove(_ frame: NSRect) { panel.placeBar(frame) }
 
     // The window as a person would meet it: where, its document's size, and
     // whether it takes a click. A frame has the shape the show request takes.
