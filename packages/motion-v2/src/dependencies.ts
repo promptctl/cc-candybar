@@ -207,14 +207,26 @@ export function dependencies<W extends symbol>() {
                 if (!capture) throw Error("missing producer");
                 // A comparison may retain its sample. An external location
                 // can issue a fresh view only while that value is live. Each
-                // reader gets its own view, usable once. Retry without a
-                // trustworthy comparison must recompute that reader.
+                // reader gets its own view of structured data. Without a
+                // fresh view a retry must recompute that reader.
                 const earlier = overridden.get(reading);
-                const before = earlier
+                const previous = earlier
                   ? earlier.get(input)
                   : () => prior(input)();
-                earlier?.delete(input);
-                if (!before || differs(input, before, capture, checkActive))
+                if (!previous) {
+                  pending.add(consumer);
+                  continue;
+                }
+                const before = () => {
+                  const value = previous();
+                  if (
+                    typeof value === "function" ||
+                    (value !== null && typeof value === "object")
+                  )
+                    earlier?.delete(input);
+                  return value;
+                };
+                if (differs(input, before, capture, checkActive))
                   pending.add(consumer);
               }
           });

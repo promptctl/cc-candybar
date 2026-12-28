@@ -423,3 +423,31 @@ for (const external of [true, false]) {
   if (result(w.read(output)) !== 9 || w.needsCalculation)
     throw Error("reused caller comparison");
 }
+
+const independent = number(0);
+const other = number(0);
+let block = false;
+result(
+  stage.edit((d) => {
+    d.derive(
+      other,
+      (n: number) => {
+        if (block) throw Error("unrelated");
+        return n;
+      },
+      [0],
+      [accepted(independent)],
+      (v) => v,
+    );
+  }),
+);
+result(stage.calculate());
+const priorCalls = downstream;
+result(stage.set(product, 99));
+result(stage.set(independent, 1));
+block = true;
+if (stage.calculate().accepted) throw Error("unrelated calculation must fail");
+block = false;
+result(stage.calculate());
+if (downstream !== priorCalls || result(stage.read(final)) !== 9)
+  throw Error("lost scalar comparison on retry");
