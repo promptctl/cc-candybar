@@ -4,15 +4,22 @@
     {
       "version": "pr-1333",
       "ref": "refs/pull/1333/merge",
-      "sha": "12778efac0bd8692e638a59195cb578f62977291",
-      "timestamp": "2026-12-28T06:32:16.215Z",
+      "sha": "b0b66c8cdd88ab85b7684d8d38d8f81eed813793",
+      "timestamp": "2026-12-28T06:34:50.329Z",
       "commits": [
         {
-          "sha": "12778efac0bd8692e638a59195cb578f62977291",
+          "sha": "b0b66c8cdd88ab85b7684d8d38d8f81eed813793",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:28:50-07:00",
-          "message": "Merge eb1d6fe82e543621eb80b921a1aa5539e9c325e2 into 525d20a6c950b68f83e69bb3947098ab5198f076\n"
+          "timestamp": "2026-12-28T06:31:35Z",
+          "message": "Merge 06e17e224a3c7d4fc915c0bf8bc22eb8e668c481 into 525d20a6c950b68f83e69bb3947098ab5198f076\n"
+        },
+        {
+          "sha": "06e17e224a3c7d4fc915c0bf8bc22eb8e668c481",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:31:20-07:00",
+          "message": "fix(motion): reject a rounded host delay beyond the tick grid\n"
         },
         {
           "sha": "eb1d6fe82e543621eb80b921a1aa5539e9c325e2",
