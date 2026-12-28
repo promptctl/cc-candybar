@@ -25,6 +25,7 @@ export function clock(step: Step, run: Run) {
     owed = 0;
   let part = duration(0);
   let rate = 1;
+  let paused = false;
   const instant = (): Tick => ({ unit: "simulation tick", value: at });
   function spend(begin: () => number): Advance {
     const start = at;
@@ -41,13 +42,14 @@ export function clock(step: Step, run: Run) {
       !Number.isSafeInteger(at + count)
     )
       throw RangeError("expected a representable tick count");
-    return spend(() => count);
+    return spend(() => (paused ? 0 : count));
   }
   function elapse(elapsed: Elapsed, limit = Number.MAX_SAFE_INTEGER): Advance {
     if (!Number.isSafeInteger(limit) || limit < 0)
       throw RangeError("invalid interval budget");
     const delta = scaled(duration(elapsed.value), duration(rate));
     return spend(() => {
+      if (paused) return 0;
       const next = accumulate(part, delta, interval);
       if (!Number.isSafeInteger(at + owed + next.steps))
         throw RangeError("unrepresentable tick");
@@ -67,6 +69,19 @@ export function clock(step: Step, run: Run) {
     return outcome;
   }
   return {
+    pause() {
+      const outcome = spend(() => 0);
+      if (outcome.accepted) paused = true;
+      return outcome;
+    },
+    resume(next = rate) {
+      const outcome = setRate(next);
+      if (outcome.accepted) paused = false;
+      return outcome;
+    },
+    get paused() {
+      return paused;
+    },
     setRate,
     get rate() {
       return rate;
