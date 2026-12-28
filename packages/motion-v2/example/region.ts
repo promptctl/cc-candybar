@@ -1,4 +1,9 @@
-import { Region, locate, type Point } from "@promptctl/candymotion";
+import {
+  Region,
+  locate,
+  captureSurfacePoint,
+  type Point,
+} from "@promptctl/candymotion";
 const sheet = Symbol("plate");
 const at = (x: number, y: number): Point<typeof sheet> => ({
   frame: sheet,
@@ -102,3 +107,34 @@ for (const reverse of [false, true]) {
   )
     throw Error("winding changed near-edge coverage");
 }
+
+const recycled: Point<symbol> = {
+  frame: other,
+  get x(): number {
+    throw Error("foreign storage read");
+  },
+  y: 0,
+};
+reject(() => locate(new Region(broad, [outside]), recycled));
+reject(() => new Region(broad, [[recycled, ...outside]]));
+
+reject(() =>
+  captureSurfacePoint<symbol>(
+    {
+      face: { representation: sheet, domain: "face", id: other },
+      local: recycled,
+    },
+    broad,
+  ),
+);
+reject(() =>
+  captureSurfacePoint<symbol>(
+    {
+      face: { representation: other, domain: "face", id: other },
+      get local(): Point<symbol> {
+        throw Error("wrong face touched its row");
+      },
+    },
+    broad,
+  ),
+);

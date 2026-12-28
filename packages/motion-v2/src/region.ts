@@ -1,18 +1,8 @@
 import { orient2d } from "robust-predicates";
 import type { Point } from "./description.js";
-import type { Selection } from "./geometry.js";
+import { capturePoint, type Selection } from "./geometry.js";
 
 type Place = Point<symbol>;
-function point<R extends symbol>(
-  expected: R,
-  { frame, x, y }: Point<R>,
-): Point<R> {
-  if (frame !== expected) throw new RangeError("foreign planar frame");
-  if (!Number.isFinite(x) || !Number.isFinite(y))
-    throw new RangeError("non-finite coordinate");
-  return Object.freeze({ frame, x, y });
-}
-
 function turn(a: Place, b: Place, p: Place) {
   // orient2d uses a downward y axis. Here counterclockwise is positive.
   const cross = -orient2d(a.x, a.y, b.x, b.y, p.x, p.y);
@@ -93,7 +83,9 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
     source: Iterable<Iterable<Point<NoInfer<R>>>>,
   ) {
     const loops = Array.from(source, (loop) =>
-      Object.freeze(Array.from(loop, (p) => point(representation, p))),
+      Object.freeze(
+        Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
+      ),
     );
     check(loops);
     this.#contours = Object.freeze(loops);
@@ -108,7 +100,7 @@ export function locate<R extends symbol>(
   region: Region<R>,
   at: Point<NoInfer<R>>,
 ) {
-  const p = point(region.representation, at);
+  const p = capturePoint(region.representation, at);
   let depth = 0;
   for (const loop of region.contours) {
     const covered = contains(loop, p);

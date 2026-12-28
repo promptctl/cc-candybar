@@ -64,19 +64,34 @@ interface Patches<T> extends Iterable<readonly [symbol, T]> {
   get(face: symbol): T | undefined;
 }
 
+// Check the selected frame before consulting possibly unrelated storage.
+// Keep exactly one reading of each coordinate when the provider reuses a row.
+export function capturePoint<R extends symbol>(
+  frame: R,
+  source: Point<NoInfer<R>>,
+): Point<R> {
+  if (source.frame !== frame)
+    throw new RangeError("point belongs to another representation");
+  const { x, y } = source;
+  if (!Number.isFinite(x) || !Number.isFinite(y))
+    throw new RangeError("non-finite coordinate");
+  return { frame, x, y };
+}
+
 // [LAW:parse-dont-validate] A dynamically chosen representation can be typed
 // as symbol. Even a repeated face key must address the selected geometry.
 export function captureSurfacePoint<R extends symbol>(
-  { face, local }: SurfacePoint<R>,
+  at: SurfacePoint<R>,
   expected?: NoInfer<R>,
 ): SurfacePoint<R> {
+  const { face } = at;
   const frame = face.representation;
-  if ((expected !== undefined && frame !== expected) || local.frame !== frame)
+  if (expected !== undefined && frame !== expected)
     throw new RangeError("surface point belongs to another representation");
   // A packed cursor can move to another row on the very next lookup.
   return {
     face: { representation: frame, domain: "face" as const, id: face.id },
-    local: { frame, x: local.x, y: local.y },
+    local: capturePoint(frame, at.local),
   };
 }
 
