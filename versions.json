@@ -4,15 +4,22 @@
     {
       "version": "pr-1345",
       "ref": "refs/pull/1345/merge",
-      "sha": "eb7a644eff55d6aa4e4278f116f58e8768201f42",
-      "timestamp": "2026-12-28T10:56:55.413Z",
+      "sha": "9b2e650a19430616fcdf581ac21079551e0fcef9",
+      "timestamp": "2026-12-28T10:59:42.361Z",
       "commits": [
         {
-          "sha": "eb7a644eff55d6aa4e4278f116f58e8768201f42",
+          "sha": "9b2e650a19430616fcdf581ac21079551e0fcef9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:54:09-07:00",
-          "message": "Merge 774172b975a227e9bfafd13738fb636451a8abfe into c5f2987479742f43b90a3d5e22dd437766ea55af\n"
+          "timestamp": "2026-12-28T10:57:07Z",
+          "message": "Merge f15a7e601b28746043c3b10e271f95f8cafba470 into c5f2987479742f43b90a3d5e22dd437766ea55af\n"
+        },
+        {
+          "sha": "f15a7e601b28746043c3b10e271f95f8cafba470",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:56:50-07:00",
+          "message": "fix(motion): preserve each typed requirement and its declaring receiver\n"
         },
         {
           "sha": "774172b975a227e9bfafd13738fb636451a8abfe",
