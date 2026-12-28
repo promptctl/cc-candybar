@@ -2,95 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1340",
-      "ref": "refs/pull/1340/merge",
-      "sha": "cb4c037e96a1427b7b90c34cee1b708cc3e3c4a4",
-      "timestamp": "2026-12-28T09:39:52.093Z",
-      "commits": [
-        {
-          "sha": "cb4c037e96a1427b7b90c34cee1b708cc3e3c4a4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T09:37:48Z",
-          "message": "Merge bfb75f759313a6e244eefa5bb1aae44c966ccf3e into c7f31edae74946e33c26eda43f7a8447b97428db\n"
-        },
-        {
-          "sha": "bfb75f759313a6e244eefa5bb1aae44c966ccf3e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:37:36-07:00",
-          "message": "fix(candymotion): exclude retired output and follow the remaining loader and type references\n"
-        },
-        {
-          "sha": "311f80d1bb0c8f6c92bbfb26cd78f1b7c9c2dee8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:32:11-07:00",
-          "message": "fix(candymotion): preserve endpoint, local frame and selection identity across alternatives\n"
-        },
-        {
-          "sha": "af02d22f1cdf396c9b665979a1008a26a875efb3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:29:30-07:00",
-          "message": "refactor(candymotion): run the examples consumers receive in the archive\n"
-        },
-        {
-          "sha": "5d09c87e9ec188d3507927019da1663269047ae7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:27:21-07:00",
-          "message": "refactor(candymotion): type-check the solver application apart from its reusable reading\n"
-        },
-        {
-          "sha": "85158b203c9424df285fa4310958f8e56684ddcc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:26:25-07:00",
-          "message": "fix(candymotion): check compiler and runtime dependencies in their importing context\n"
-        },
-        {
-          "sha": "0a60c3ef978f44ce47a715c989cb9478f70f23a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:24:04-07:00",
-          "message": "fix(motion): use one record of review decisions through delivery\n"
-        },
-        {
-          "sha": "ae10423e9a9b7f54ca0303934a54f470d699c195",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:23:01-07:00",
-          "message": "test(candymotion): run the packed consumer alone and with our Rapier fork\n"
-        },
-        {
-          "sha": "0ca054cb4673248659d7f1f4a4461bd108b9e81f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:19:36-07:00",
-          "message": "fix(motion): require independent approval of each plan and candidate\n"
-        },
-        {
-          "sha": "39778652183adc5ad112fa21401937b9e795e1e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:01:40-07:00",
-          "message": "revert(motion): retain the first three v2 foundation tickets\n\nKeep the independent package, typed descriptions and single-purpose operations through #1326. Remove the subsequent v2 implementation from #1327–1329 and #1331–1339 without disturbing Shatter, the approved contracts or published release history.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8474f87cb08230e7e49a673be50435d6bd8ff576",
-      "timestamp": "2026-12-28T08:25:12.994Z",
+      "sha": "f3b99533fd2815e4fe87cbe0a8ab089b9815f778",
+      "timestamp": "2026-12-28T09:50:07.209Z",
       "commits": [
         {
-          "sha": "8474f87cb08230e7e49a673be50435d6bd8ff576",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T08:22:00Z",
-          "message": "chore(release): set `package.json` to 1.368.0\n\n## [1.368.0](https://github.com/promptctl/cc-candybar/compare/v1.367.0...v1.368.0) (2026-12-28)\n\n### Features\n\n* **motion:** explain active work and accepted changes ([#1338](https://github.com/promptctl/cc-candybar/issues/1338)) ([215bc87](https://github.com/promptctl/cc-candybar/commit/215bc870516286a531fd08c535858ce71c3ebd47))\n"
+          "sha": "f3b99533fd2815e4fe87cbe0a8ab089b9815f778",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:44:34-07:00",
+          "message": "feat(motion): resume a saved world with fresh bindings (#1339)\n\n* feat(motion): continue accepted state in independent headless worlds\n\n* refactor(motion): restore topology through the same binding rules\n\n* refactor(motion): separate saved definitions from live resources\n\n* fix(motion): release host captures and type restored query projections"
         }
       ]
     },
