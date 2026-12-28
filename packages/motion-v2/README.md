@@ -560,6 +560,22 @@ A changed accepted input requests the following round. An idle call to
 a calculation with both timings and `example/joint.ts` for publishing a
 single solution to multiple destinations with `draft.solve`.
 
+## Advance a solver
+
+In a timed edit use `draft.evolve(outputs, rule, roles, sources, project)`.
+Each installation has its own history. A rule supplies `initial`, a capture
+function for structured history, and `evolve(previous, input, interval)`.
+It may check the step with `supports` before installation. The interval
+gives the start and end ticks and the shared duration. A solver can choose
+its own subdivisions inside that interval. See `example/integration.ts`.
+
+Return the next history, one fixed tuple of outputs and the work still
+needed. A need such as `{ kind: "advance", cause: "moving" }` requests
+another interval. Direct `calculate()` runs pure work only. A current
+reader downstream of a solver waits for simulation time. In
+`example/coupled.ts` refusing either output keeps both values, history
+and time together at the last successful interval.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

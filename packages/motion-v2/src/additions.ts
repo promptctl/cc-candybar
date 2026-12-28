@@ -37,7 +37,11 @@ type Alternative<T, Whole = T> = T extends unknown
   : never;
 type Layout<W extends symbol, T extends readonly unknown[]> = {
   readonly [K in keyof T]: Output<W, T[K]>;
-} & (true extends Alternative<T> ? never : unknown);
+} & (number extends T["length"]
+  ? never
+  : true extends Alternative<T> | Alternative<T["length"]>
+    ? never
+    : unknown);
 export interface EvolutionEdit<W extends symbol> {
   evolve<
     const T extends readonly [unknown, ...unknown[]],

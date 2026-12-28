@@ -167,7 +167,25 @@ function incompatible(reverse: boolean) {
     InputAt<typeof scope, number>,
     InputAt<typeof scope, number>,
   ];
+  type Open = readonly [number, ...number[]];
+  const short = ([a]: Pair) => [a] as const;
   w.edit((d) => {
+    d.solve<Open, Pair, [0, 1], Args>(
+      // @ts-expect-error A variable number of outputs cannot cover a fixed pair.
+      [first, column(1)],
+      short,
+      [0, 1],
+      data,
+      pair,
+    );
+    d.evolve<Open, number, Pair, [0, 1], Args>(
+      // @ts-expect-error The second value has nowhere to go.
+      [first],
+      rule,
+      [0, 1],
+      data,
+      pair,
+    );
     d.evolve(
       [first, label],
       // @ts-expect-error A numeric second amount cannot be stored as a label.
