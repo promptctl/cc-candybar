@@ -194,3 +194,46 @@ if (
   result(world.read(y)) !== 3
 )
   throw Error("failed to publish write buffers");
+
+let releases = 0,
+  selected = 0;
+const reusable = result(
+  world.admit<number>(() => ({
+    ...buffered("T"),
+    prepare(next) {
+      return {
+        read: () => next,
+        publish() {
+          throw Error("unexpected publication");
+        },
+        get discard() {
+          if (++selected > 1) return undefined;
+          return function (this: { read: () => number }): undefined {
+            if (this.read() !== 0) throw Error("lost pending buffer");
+            releases++;
+          };
+        },
+      };
+    },
+  })),
+);
+result(world.connect([spring[0]], { a: reusable }));
+if (world.set(reusable, 0).accepted || selected !== 1 || releases !== 1)
+  throw Error("lost the selected release");
+const panel = { id, initial: { width: 3 } };
+const stamp = world.revision;
+const failure = world.edit((edit) => {
+  edit.admit(support("P", 1));
+  edit.install(panel, () => {
+    throw refusal;
+  });
+});
+if (
+  failure.accepted ||
+  failure.cause !== "provider refused" ||
+  failure.target !== panel ||
+  failure.error !== refusal ||
+  world.revision !== stamp ||
+  live.has("P")
+)
+  throw Error("failed capture kept a provisional resource");

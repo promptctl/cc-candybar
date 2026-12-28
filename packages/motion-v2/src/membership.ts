@@ -120,13 +120,12 @@ export function createWorld<W extends symbol>(_scope: W) {
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
       );
-      let publishing = false;
       try {
         const plan = proposal<W, R>(members, required, resources, describe);
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
-        publishing = true;
+        resources.accept();
         return commit(plan.publish);
       } catch (error) {
         if (!(error instanceof Refusal)) throw error;
@@ -138,8 +137,7 @@ export function createWorld<W extends symbol>(_scope: W) {
           revision,
         };
       } finally {
-        if (!publishing)
-          exclusive("publication in progress", resources.rollback);
+        resources.rollback();
       }
     });
   }

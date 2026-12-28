@@ -68,7 +68,11 @@ export function additions<W extends symbol>(
       const value = pending.reserve<T>();
       const initial = description.initial;
       names.set(name, value.ref);
-      requests.set(value.ref, () => value.enroll(hold(initial, policy[0])));
+      requests.set(value.ref, () =>
+        value.enroll(
+          resources.prepare(description, () => hold(initial, policy[0])),
+        ),
+      );
       return name;
     },
     connect(roles, provider) {

@@ -10,7 +10,7 @@ export class Refusal {
 // [LAW:single-enforcer] On return from allocation, responsibility passes
 // from the provider to the proposal. Acceptance passes it to membership.
 export function provision(
-  allocate: <T>(action: () => T) => T,
+  exclusive: <T>(action: () => T) => T,
   sample: <T>(action: () => T) => T,
 ) {
   const undo: Array<() => undefined> = [];
@@ -22,16 +22,18 @@ export function provision(
     }
   }
   return {
+    prepare,
     write<T extends { readonly discard?: () => undefined } | undefined>(
       target: object,
       prepareWrite: () => T,
     ) {
       const prepared = prepare(target, prepareWrite);
-      if (prepared?.discard) undo.push(() => prepared.discard?.());
+      const discard = prepared?.discard;
+      if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
       return prepared;
     },
     acquire<T>(provider: () => Location<T>): Location<T> {
-      const location = prepare(provider, () => allocate(provider));
+      const location = prepare(provider, () => exclusive(provider));
       const retire = () => location.retire();
       undo.push(retire);
       return {
@@ -40,8 +42,14 @@ export function provision(
         retire,
       };
     },
+    accept() {
+      undo.length = 0;
+    },
     rollback() {
-      for (const release of undo.reverse()) release();
+      if (undo.length)
+        exclusive(() => {
+          for (const release of undo.reverse()) release();
+        });
     },
   };
 }
