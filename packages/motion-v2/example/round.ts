@@ -151,3 +151,87 @@ if (
   log.join() !== "+a,+b"
 )
   throw Error("unprepared reads or lost retry");
+
+for (const during of ["prepare", "capture"])
+  for (const change of [
+    "other",
+    "source",
+    "destination",
+    "producer",
+    "recursive",
+  ]) {
+    const world = createWorld(Symbol());
+    const pending: Array<() => void> = [];
+    const source = result(
+      world.install({ id: Symbol(), initial: { x: 3 } }, (point) => {
+        if (during === "capture") pending.shift()?.();
+        return { ...point };
+      }),
+    );
+    const other = result(world.install({ id: Symbol(), initial: 5 }));
+    let stored = 0;
+    const dst = result(
+      world.admit<number>(() => ({
+        read: () => stored,
+        prepare(next) {
+          if (during === "prepare") pending.shift()?.();
+          return {
+            read: () => next,
+            publish() {
+              stored = next;
+            },
+          };
+        },
+        retire() {},
+      })),
+    );
+    const [producer] = result(
+      world.edit(
+        (d) =>
+          [
+            d.derive(
+              dst,
+              twice,
+              ["value"],
+              { value: accepted(source) },
+              (point) => point.x,
+            ),
+          ] as const,
+      ),
+    );
+    pending.push(() => {
+      switch (change) {
+        case "other":
+          result(world.set(other, 99));
+          break;
+        case "source":
+          result(world.set(source, { x: 4 }));
+          break;
+        case "destination":
+          result(world.set(dst, 33));
+          break;
+        case "producer":
+          result(world.withdraw(producer));
+          break;
+        case "recursive": {
+          const nested = world.calculate();
+          if (nested.accepted || nested.cause !== "calculation in progress")
+            throw Error("recursive round");
+        }
+      }
+    });
+    const done = world.calculate();
+    const independent = change === "other" || change === "recursive";
+    if (
+      pending.length ||
+      done.accepted !== independent ||
+      (!done.accepted && done.cause !== "stale calculation") ||
+      result(world.read(other)) !== (change === "other" ? 99 : 5) ||
+      stored !== (independent ? 6 : change === "destination" ? 33 : 0)
+    )
+      throw Error("lost independent edit " + during + " " + change);
+    if (change === "source") {
+      result(world.calculate());
+      if (result(world.read(dst)) !== 8) throw Error("stale retry");
+    }
+  }

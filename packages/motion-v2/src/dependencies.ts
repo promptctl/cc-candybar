@@ -133,18 +133,37 @@ export function dependencies<W extends symbol>() {
     evaluate(
       writes: Writes<W>,
       prior: Sample<W>,
+      unchanged: (ref: Reading<W, unknown>) => boolean,
       current: (target: Reading<W, unknown>) => () => unknown,
       prepare: <T>(target: object, action: () => T) => T,
     ) {
-      const sample = (input: Dependency<W>) =>
-        input.when === "accepted" ? prior(input) : current(input.reading);
-      for (const step of installed.values()) {
+      const baseline = installed;
+      const touched = new Set<Reading<W, unknown>>();
+      const sample = (input: Dependency<W>) => {
+        touched.add(input.reading);
+        if (!unchanged(input.reading))
+          throw Error("input changed during calculation");
+        return input.when === "accepted"
+          ? prior(input)
+          : current(input.reading);
+      };
+      for (const step of baseline.values()) {
         prepare(step.owner, () => {
           const values = step.evaluate(sample);
-          for (const [index, output] of step.outputs.entries())
+          for (const [index, output] of step.outputs.entries()) {
+            touched.add(output.reading);
             output.assign(writes, values[index]);
+          }
         });
       }
+      return () => {
+        if (baseline !== installed)
+          return { cause: "stale calculation", target: unchanged } as const;
+        for (const target of touched)
+          if (!unchanged(target))
+            return { cause: "stale calculation", target } as const;
+        return undefined;
+      };
     },
     dispose() {
       installed.clear();

@@ -57,6 +57,7 @@ export type Outcome<T> =
         | "inactive reference"
         | "foreign local"
         | "conflicting writes"
+        | "stale calculation"
         | Busy;
       readonly revision: number;
     }
@@ -171,11 +172,13 @@ export function createWorld<W extends symbol>(_scope: W) {
         (action) => exclusive("provider read in progress", action),
       );
       try {
-        const assemble = () =>
-          proposal<W, R>(members, required, graph, resources, describe);
-        const plan = describe
-          ? assemble()
-          : exclusive("calculation in progress", assemble);
+        const plan = proposal<W, R>(
+          members,
+          required,
+          graph,
+          resources,
+          describe,
+        );
         if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
@@ -183,7 +186,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         resources.accept();
         return commit(plan.publish);
       } catch (error) {
-        if (error === interrupted) return ended(target);
+        if (disposed || error === interrupted) return ended(target);
         if (!(error instanceof Refusal)) throw error;
         return {
           accepted: false,
@@ -225,8 +228,21 @@ export function createWorld<W extends symbol>(_scope: W) {
     );
   }
 
+  let calculating = false;
   function calculate(): Outcome<undefined> {
-    return change<undefined>(calculate, undefined);
+    if (calculating)
+      return {
+        accepted: false,
+        cause: "calculation in progress",
+        target: calculate,
+        revision,
+      };
+    calculating = true;
+    try {
+      return change<undefined>(calculate, undefined);
+    } finally {
+      calculating = false;
+    }
   }
   return {
     calculate,

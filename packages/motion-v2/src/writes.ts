@@ -47,7 +47,8 @@ export function writes<W extends symbol>(
       prepare() {
         const location = members.value(target);
         if (!location) return undefined;
-        valid = members.unchanged(target);
+        const unchanged = members.snapshot();
+        valid = () => unchanged(target);
         let next = location.read();
         for (const part of parts) {
           if (!valid()) return undefined;

@@ -96,12 +96,14 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     },
   };
   let returned: R | undefined;
+  let checkRound: ReturnType<typeof graph.evaluate> | undefined;
   try {
     if (describe) returned = describe(draft);
     else
-      graph.evaluate(
+      checkRound = graph.evaluate(
         changes.commands,
         members.sample,
+        members.snapshot(),
         changes.current,
         resources.prepare,
       );
@@ -130,6 +132,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       if (!members.get(target))
         return { cause: "inactive reference", target } as const;
     const invalid =
+      checkRound?.() ??
       changes.check(retiring) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(

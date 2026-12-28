@@ -77,6 +77,7 @@ type Member<W extends symbol> = Retire &
 // A lifetime by itself never grants access to storage.
 export function registry<W extends symbol>() {
   const members = new Map<object, Member<W>>();
+  let sequence = 0;
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
   function value<T>(ref: Reading<W, T>): Source<T> | undefined;
@@ -105,17 +106,18 @@ export function registry<W extends symbol>() {
     value,
     // A partial edit must still be based on the same live publication.
     // This stamp says nothing about whether a physical reading has changed.
-    unchanged(ref: Reading<W, unknown>) {
-      const entry = members.get(ref);
-      if (entry?.kind !== "value") return () => false;
-      const at = entry.version;
-      return () => members.get(ref) === entry && entry.version === at;
+    snapshot() {
+      const at = sequence;
+      return (ref: Reading<W, unknown>) => {
+        const entry = members.get(ref);
+        return entry?.kind === "value" && entry.version <= at;
+      };
     },
     publish(ref: Reading<W, unknown>, change: { publish: () => undefined }) {
       const entry = members.get(ref);
       if (entry?.kind !== "value") throw Error("lost write destination");
       change.publish();
-      entry.version++;
+      entry.version = ++sequence;
     },
     sample(use: { readonly reading: Reading<W, unknown> }) {
       const reading = value(use.reading);
