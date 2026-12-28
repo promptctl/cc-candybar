@@ -501,3 +501,16 @@ operation. In `example/contributions.ts` a plate keeps each load with its
 point of application. The air model sums compatible impulse reactions.
 The same receiver can take a supplied load or the result of the pressure
 calculation. Sampling this proposal leaves momentum unchanged.
+
+## Change a selection
+
+Use `edit.patch(quantity, selection, value)` to change a range in a shared
+quantity. The provider identifies logical elements from `start` (inclusive)
+to `end` (exclusive). Their storage slots can move. A patch supplies
+`replace(whole, value)` to return a new whole that changes only its range.
+Keep the selection stable during use. Treat borrowed data as immutable.
+
+Overlapping writes to the same quantity fail together. Disjoint patches
+prepare one complete value. If a different edit publishes a change to that
+quantity during preparation the older patch fails, leaving the other edit
+intact. See `example/windows.ts` for compaction and independent columns.

@@ -16,11 +16,10 @@ type Prepared = ReturnType<Stored<unknown>["prepare"]>;
 interface Change extends Span {
   apply(previous: unknown): unknown;
 }
-interface Assignment {
-  readonly parts?: Change[];
-  version?: number;
-  prepare(): Prepared | undefined;
-}
+type Assignment = { prepare: () => Prepared | undefined } & (
+  | { readonly parts?: never }
+  | { readonly parts: Change[]; readonly valid: () => boolean }
+);
 
 // [LAW:one-source-of-truth] Each declared write keeps the pairing of the
 // destination with its input. Only a prepared reading can enter validation.
@@ -31,6 +30,25 @@ export function writes<W extends symbol>(
 ) {
   const assignments = new Map<Reading<W, unknown>, Assignment>();
   let duplicate: Reading<W, unknown> | undefined;
+
+  function partial<T>(target: Reference<W, T>, parts: Change[]): Assignment {
+    let valid = () => true;
+    return {
+      parts,
+      valid: () => valid(),
+      prepare() {
+        const location = members.value(target);
+        if (!location) return undefined;
+        valid = members.unchanged(target);
+        let next = location.read();
+        for (const part of parts) {
+          if (!valid()) return undefined;
+          next = part.apply(next) as T;
+        }
+        return valid() ? location.prepare(next) : undefined;
+      },
+    };
+  }
 
   const commands: Writes<W> = {
     set(target, next) {
@@ -65,24 +83,7 @@ export function writes<W extends symbol>(
         apply: (previous) =>
           Reflect.apply(replace, selection, [previous as T, next]),
       });
-      if (!current)
-        assignments.set(target, {
-          parts,
-          prepare() {
-            const location = members.value(target);
-            if (!location) return undefined;
-            const version = members.version(target);
-            this.version = version;
-            let combined = location.read();
-            for (const part of parts) {
-              if (version !== members.version(target)) return undefined;
-              combined = part.apply(combined) as T;
-            }
-            return version === members.version(target)
-              ? location.prepare(combined)
-              : undefined;
-          },
-        });
+      if (!current) assignments.set(target, partial(target, parts));
     },
   };
   return {
@@ -95,10 +96,7 @@ export function writes<W extends symbol>(
           return { cause: "conflicting writes", target } as const;
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
-        if (
-          assignment.version !== undefined &&
-          assignment.version !== members.version(target)
-        )
+        if (assignment.parts && !assignment.valid())
           return { cause: "conflicting writes", target } as const;
       }
       return undefined;
@@ -106,7 +104,7 @@ export function writes<W extends symbol>(
     prepare() {
       const prepared = new Map<Reading<W, unknown>, Prepared>();
       for (const [target, assignment] of assignments) {
-        const value = resources.write(target, () => assignment.prepare());
+        const value = resources.write(target, assignment.prepare);
         if (!value) {
           resources.checkActive();
           return members.value(target)

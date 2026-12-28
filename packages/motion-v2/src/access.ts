@@ -103,9 +103,13 @@ export function registry<W extends symbol>() {
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
-    version(ref: Reading<W, unknown>) {
+    // A partial edit must still be based on the same live publication.
+    // This stamp says nothing about whether a physical reading has changed.
+    unchanged(ref: Reading<W, unknown>) {
       const entry = members.get(ref);
-      return entry?.kind === "value" ? entry.version : undefined;
+      if (entry?.kind !== "value") return () => false;
+      const at = entry.version;
+      return () => members.get(ref) === entry && entry.version === at;
     },
     publish(ref: Reading<W, unknown>, change: { publish: () => undefined }) {
       const entry = members.get(ref);
