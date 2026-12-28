@@ -62,9 +62,9 @@ export function segment(
     result = Symbol("broken faces");
   function grain(r: Region): Slice | undefined {
     const key = [r.x, r.y, r.w, r.h].join("/");
-    const limit = 17 + 120 * random("grain/" + key) ** 3;
     const span = Math.max(r.w, r.h);
-    if (span <= 13 && r.w * r.h <= limit) return;
+    if (span <= 13 && r.w * r.h <= 17 + 120 * random("grain/" + key) ** 3)
+      return;
     return {
       axis: r.w > r.h ? "x" : "y",
       offset: Math.round(span * (0.34 + 0.32 * random("cut/" + key))),
@@ -139,11 +139,10 @@ export function fitMaterial(
       const left = edge(row, group, "right", profile, box.x),
         right = edge(row, group, "left", profile, box.x + box.w);
       const spans = profile.map((_, i) => ({ left: left(i), right: right(i) }));
-      const current = prior?.[segments.length];
-      const piece =
-        current && sameShape(current, group, box, spans)
-          ? current
-          : segment(group, box, spans, seed);
+      // A menu can prepend a row while leaving the bar geometry intact.
+      // Share cuts only. Each side has its own labels and physical bodies.
+      const current = prior?.find((s) => sameShape(s, group, box, spans));
+      const piece = current ?? segment(group, box, spans, seed);
       if (!piece.pieces.length) continue;
       segments.push(piece);
       labels.push({ key, glyphs: row, boxes: [box] });

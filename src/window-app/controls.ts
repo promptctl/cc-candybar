@@ -192,7 +192,9 @@ export function controls(
   }
   let artwork: PanelArtwork = { rows: [] };
   let display: ReturnType<typeof shatterDisplay> | undefined;
-  let transitionView: ReturnType<ReturnType<typeof shatterDisplay>["play"]>;
+  let transitionView:
+    | ReturnType<ReturnType<typeof shatterDisplay>["play"]>
+    | undefined;
   function cancelShatter() {
     transitionView?.dispose();
     transitionView = undefined;
@@ -204,7 +206,8 @@ export function controls(
     if (state.state === "failed" || state.state === "stale")
       failed(state.error);
     if (state.state === "current") {
-      if (waiting) transitionView?.present(artwork);
+      if (waiting && transitionView && !transitionView.present(artwork))
+        cancelShatter();
       waiting = false;
       accepted();
     }

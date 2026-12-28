@@ -36,6 +36,30 @@ test("a live label keeps the cut material until its fit or seed changes", () => 
   );
 });
 
+test("prepending a menu shares the meter's cuts but keeps each side's lettering", () => {
+  const grid = Array.from({ length: 30 }, () => 1);
+  const row = (key: string, text: string) => ({
+    runs: [{ text, [partKey]: { kind: "body" as const, key } }],
+  });
+  const project = (rows: ReturnType<typeof row>[]) =>
+    inPixels(pictureOf(rows), ({ row, from, to }) => ({
+      x: from * 10,
+      y: (row + 1 - rows.length) * 30,
+      w: (to - from) * 10,
+      h: 30,
+    }));
+  const open = fitMaterial(
+    project([row("menu", "Go"), row("meter", "13%")]),
+    grid,
+    813,
+  );
+  const closed = fitMaterial(project([row("meter", "12%")]), grid, 813, open);
+  expect(closed.segments).toHaveLength(1);
+  expect(closed.segments[0]).toBe(open.segments[1]);
+  expect(closed.labels[0]!.glyphs.map((g) => g.text).join("")).toBe("12%");
+  expect(open.labels[1]!.glyphs.map((g) => g.text).join("")).toBe("13%");
+});
+
 test("a wrapped control breaks together and its inscription waits for the last attachment", () => {
   const outgoing = [
     label(0, 0, "wrap"),

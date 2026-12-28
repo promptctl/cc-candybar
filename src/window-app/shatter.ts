@@ -1,14 +1,14 @@
 import { animatePanel } from "./animation-scheduler.js";
 import {
   contour,
-  fittedArt,
+  measureArt,
   type PanelArtwork,
   type Surface,
 } from "./shatter-art.js";
 import { shatterMotion } from "./shatter-motion.js";
 import { stage } from "./shatter-view.js";
 
-type Fit = ReturnType<typeof fittedArt>;
+type Fit = ReturnType<ReturnType<typeof measureArt>>;
 
 // One WebGL context for the panel lifetime. Each pass releases its own
 // atlases and instance buffers when it finishes or is interrupted.
@@ -33,19 +33,11 @@ export function shatterDisplay(bar: HTMLElement) {
     complete: () => void,
     failed: (error: Error) => void,
   ) {
-    const fit = (view: PanelArtwork, prior?: Surface) =>
-      fittedArt(
-        bar,
-        view,
-        effect.barRows,
-        effect.seed,
-        grid,
-        prior,
-        !!effect.layout,
-      );
-    const captured = effect.layout === "startup" ? undefined : fit(previous);
-    if (captured && !captured.surface) return;
-    let before = captured?.surface;
+    const measure = (view: PanelArtwork) =>
+      measureArt(bar, view, effect.barRows, effect.seed, grid, !!effect.layout);
+    const captured =
+      effect.layout === "startup" ? undefined : measure(previous);
+    let before: Surface | undefined;
 
     let art: Fit;
     let motion: ReturnType<typeof shatterMotion> | undefined;
@@ -100,28 +92,25 @@ export function shatterDisplay(bar: HTMLElement) {
             top: viewport.top + (viewport.height - height) / viewport.scale,
           };
           display.resize(art.viewport);
-          return;
+          return true;
         }
-        const next = fit(view, art?.surface);
-        if (next.surface) {
-          if (art?.surface?.segments !== next.surface.segments) {
-            // Both hosts share a left edge and a baseline, even when the
-            // new statusline has a different width or number of rows.
-            if (captured)
-              before =
-                captured.origin.x === next.origin.x &&
-                captured.origin.bottom === next.origin.bottom
-                  ? captured.surface
-                  : captured.project(next.origin).surface;
-            motion?.dispose();
-            motion = shatterMotion(
-              before?.segments ?? [],
-              next.surface.segments,
-              effect.seed,
-            );
+        const next = measure(view)(art?.surface);
+        if (!next.surface) return false;
+        if (art?.surface?.segments !== next.surface.segments) {
+          // Both sides share a baseline. Cut the old labels only once,
+          // after the new row count and width have fixed the origin.
+          if (captured) {
+            before = captured(next.surface, next.origin).surface;
+            if (!before) return false;
           }
-          display.resize(next.viewport);
+          motion?.dispose();
+          motion = shatterMotion(
+            before?.segments ?? [],
+            next.surface.segments,
+            effect.seed,
+          );
         }
+        display.resize(next.viewport);
         art = next;
         if (!cancel) {
           bar.append(overlay);
@@ -131,6 +120,7 @@ export function shatterDisplay(bar: HTMLElement) {
           start = now();
           cancel = animatePanel(doc.defaultView!, now, start, animate);
         }
+        return true;
       },
     };
   }

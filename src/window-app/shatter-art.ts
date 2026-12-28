@@ -21,13 +21,12 @@ export interface PanelArtwork {
 
 // The WebKit labels and the terminal cells are two ways of fitting the
 // same material. Measure only here. The scene runs in prototype units.
-export function fittedArt(
+export function measureArt(
   bar: HTMLElement,
   { rows, terminalWidth }: PanelArtwork,
   barRows: readonly number[] | undefined,
   seed: number,
   grid: Grid,
-  previous?: Surface,
   includeMenu = false,
 ) {
   const bounds = bar.getBoundingClientRect();
@@ -61,32 +60,34 @@ export function fittedArt(
   const scale = line / rowHeight;
   const { width, height } = bounds;
   const visible = measured.lines.filter((_, i) => active[i]);
-  const project = (anchor?: Origin) =>
-    panelSurface(
+  // Computed style is live. Finish reading it before the controls change.
+  const paint = {
+    background: style.backgroundColor,
+    font: `${parseFloat(style.fontSize) / scale}px ${style.fontFamily}`,
+  };
+  const bottom = active.lastIndexOf(true) + 1;
+  return (previous?: Surface, anchor?: Origin) => {
+    const { surface, origin } = panelSurface(
       doc,
       { units: "pixels", lines: visible },
       grid,
       seed,
       scale,
       width,
-      {
-        background: style.backgroundColor,
-        font: `${parseFloat(style.fontSize) / scale}px ${style.fontFamily}`,
-      },
+      paint,
       anchor,
       previous,
     );
-  const { surface, origin } = project();
-  const bottom = active.lastIndexOf(true) + 1;
-  const viewport = {
-    background: style.backgroundColor,
-    width,
-    height,
-    scale,
-    left: -origin.x,
-    top: origin.bottom - bottom * rowHeight,
+    const viewport = {
+      background: paint.background,
+      width,
+      height,
+      scale,
+      left: -origin.x,
+      top: origin.bottom - bottom * rowHeight,
+    };
+    return { surface, viewport, active, line, origin };
   };
-  return { surface, viewport, active, line, origin, project };
 }
 
 interface Origin {
