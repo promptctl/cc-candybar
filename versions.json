@@ -4,15 +4,22 @@
     {
       "version": "pr-1351",
       "ref": "refs/pull/1351/merge",
-      "sha": "72ebc4a7487551cbb4ad6a24c7d72c4f3b1ba53f",
-      "timestamp": "2026-12-28T14:59:31.558Z",
+      "sha": "993605d9e9e066a6bfcc748ca2e3569351d37f77",
+      "timestamp": "2026-12-28T15:02:39.907Z",
       "commits": [
         {
-          "sha": "72ebc4a7487551cbb4ad6a24c7d72c4f3b1ba53f",
+          "sha": "993605d9e9e066a6bfcc748ca2e3569351d37f77",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T14:55:46Z",
-          "message": "Merge eb232e0f524d31c0e3c5a36e640305530cfde3f7 into da36dec29e1a149b5cf37a7c07718870b561b3c5\n"
+          "timestamp": "2026-12-28T15:00:37Z",
+          "message": "Merge 84b707377e4ed0fb9dc0b2811c2bc16665303555 into da36dec29e1a149b5cf37a7c07718870b561b3c5\n"
+        },
+        {
+          "sha": "84b707377e4ed0fb9dc0b2811c2bc16665303555",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:00:24-07:00",
+          "message": "fix(motion): express the two-port route as an interface\n"
         },
         {
           "sha": "eb232e0f524d31c0e3c5a36e640305530cfde3f7",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T05:10:34-07:00",
           "message": "refactor(motion): publish the validated order and reuse it across stable preparations\n"
-        },
-        {
-          "sha": "3a71a3314172271d02017e0d751fde519affded5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:09:40-07:00",
-          "message": "fix(motion): bind a partial write to its own typed destination\n"
         }
       ]
     },
