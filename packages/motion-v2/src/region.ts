@@ -1,6 +1,6 @@
 import { orient2d } from "robust-predicates";
 import type { Point } from "./description.js";
-import { capturePoint, type Selection } from "./geometry.js";
+import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 type Place = Point<symbol>;
 function turn(a: Place, b: Place, p: Place) {
@@ -75,6 +75,23 @@ function contains(loop: readonly Place[], p: Place) {
   return inside;
 }
 
+// The lowest, leftmost extreme has a convex turn on a simple loop.
+// Alternate winding with depth so material is always on the left.
+function orient(loop: Place[], loops: Place[][]) {
+  let pivot = 0;
+  for (const [i, p] of loop.entries()) {
+    const best = loop[pivot]!;
+    if (p.y < best.y || (p.y === best.y && p.x < best.x)) pivot = i;
+  }
+  const extreme = loop[pivot]!;
+  const ccw =
+    turn(loop.at(pivot - 1)!, extreme, loop[(pivot + 1) % loop.length]!) > 0;
+  let outer = true;
+  for (const other of loops)
+    if (loop !== other && contains(other, extreme)) outer = !outer;
+  if (outer !== ccw) loop.reverse();
+}
+
 export class Region<R extends symbol> implements Selection<R, "shape"> {
   readonly domain = "shape";
   readonly #contours: ReadonlyArray<ReadonlyArray<Point<R>>>;
@@ -83,11 +100,13 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
     source: Iterable<Iterable<Point<NoInfer<R>>>>,
   ) {
     const loops = Array.from(source, (loop) =>
-      Object.freeze(
-        Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
-      ),
+      Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
     );
     check(loops);
+    for (const loop of loops) {
+      orient(loop, loops);
+      Object.freeze(loop);
+    }
     this.#contours = Object.freeze(loops);
     Object.freeze(this);
   }
@@ -108,4 +127,30 @@ export function locate<R extends symbol>(
     if (covered) depth++;
   }
   return depth % 2 ? "material" : depth ? "void" : "exterior";
+}
+
+export interface Normal<R extends symbol> {
+  readonly frame: R;
+  readonly x: number;
+  readonly y: number;
+}
+export function boundaryNormal<R extends symbol>(
+  region: Region<R>,
+  at: Point<NoInfer<R>>,
+): Matches<Normal<R>> {
+  const frame = region.representation;
+  const p = capturePoint(frame, at);
+  let first: Normal<R> | undefined;
+  for (const loop of region.contours)
+    for (const [a, b] of edges(loop)) {
+      if (!between(a, b, p) || turn(a, b, p)) continue;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const length = Math.hypot(dx, dy);
+      const normal = { frame, x: dy / length, y: -dx / length };
+      if (first && (first.x !== normal.x || first.y !== normal.y))
+        return { kind: "shared", choices: [first, normal] };
+      first = normal;
+    }
+  return first ? { kind: "unique", value: first } : { kind: "missing" };
 }

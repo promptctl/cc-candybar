@@ -999,3 +999,9 @@ Each crossing toggles coverage regardless of winding or contour order.
 `locate(region, point)` returns `material`, `void` for an enclosed opening,
 `boundary` on any edge or `exterior` outside the outlines. The region owns
 its captured vertices. The provider can immediately reuse its packed rows.
+
+For a direction, call `boundaryNormal(region, point)` as in
+`example/boundary.ts`. The result is missing off the boundary, unique on
+a straight wall and shared at a corner. Choose among incident normals
+by direction. They are unit vectors pointing out of the material in the
+region's own frame. Captured contours run with material on the left.
