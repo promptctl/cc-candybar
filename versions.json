@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "62acf269aa356e7d1334ee9263c746c6eaecdf68",
-      "timestamp": "2026-12-28T05:05:30.347Z",
-      "commits": [
-        {
-          "sha": "62acf269aa356e7d1334ee9263c746c6eaecdf68",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T05:00:52Z",
-          "message": "chore(release): set `package.json` to 1.357.0\n\n## [1.357.0](https://github.com/promptctl/cc-candybar/compare/v1.356.0...v1.357.0) (2026-12-28)\n\n### Features\n\n* **motion:** trace lettering and anchors through one material partition ([#1327](https://github.com/promptctl/cc-candybar/issues/1327)) ([03c6642](https://github.com/promptctl/cc-candybar/commit/03c66421d240d672cf9cb5061a819683bcf24b06))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1328",
       "ref": "refs/pull/1328/merge",
-      "sha": "f95cdede6426305a8bc65f9fd86500f0936974b0",
-      "timestamp": "2026-12-28T05:01:42.745Z",
+      "sha": "a7353959d817dc5b94488c8156501a825af80e7f",
+      "timestamp": "2026-12-28T05:07:11.784Z",
       "commits": [
         {
-          "sha": "f95cdede6426305a8bc65f9fd86500f0936974b0",
+          "sha": "a7353959d817dc5b94488c8156501a825af80e7f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T04:59:09Z",
-          "message": "Merge e2b5d4fbc2d650e6ad1ef4e1f0fd788410b367dd into 03c66421d240d672cf9cb5061a819683bcf24b06\n"
+          "timestamp": "2026-12-27T22:04:57-07:00",
+          "message": "Merge 651e521ccc04f4793a5c4657a36c60cfc3f75107 into 62acf269aa356e7d1334ee9263c746c6eaecdf68\n"
+        },
+        {
+          "sha": "651e521ccc04f4793a5c4657a36c60cfc3f75107",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:04:47-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-identity-cmb\n"
         },
         {
           "sha": "e2b5d4fbc2d650e6ad1ef4e1f0fd788410b367dd",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T21:51:50-07:00",
           "message": "feat(motion): address live subjects by world and admission lifetime\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "62acf269aa356e7d1334ee9263c746c6eaecdf68",
+      "timestamp": "2026-12-28T05:05:30.347Z",
+      "commits": [
+        {
+          "sha": "62acf269aa356e7d1334ee9263c746c6eaecdf68",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T05:00:52Z",
+          "message": "chore(release): set `package.json` to 1.357.0\n\n## [1.357.0](https://github.com/promptctl/cc-candybar/compare/v1.356.0...v1.357.0) (2026-12-28)\n\n### Features\n\n* **motion:** trace lettering and anchors through one material partition ([#1327](https://github.com/promptctl/cc-candybar/issues/1327)) ([03c6642](https://github.com/promptctl/cc-candybar/commit/03c66421d240d672cf9cb5061a819683bcf24b06))\n"
         }
       ]
     },
