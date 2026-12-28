@@ -6,17 +6,22 @@ import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
 
 describeChrome("Shatter on Pages", () => {
-  test("the loop shatters, scrambles arriving chips and restores the live action", async () => {
+  // Software WebGL in CI draws hundreds of frames during edits. Give
+  // each interaction sequence its own page, state and time budget.
+  test.each([
+    { scenario: "effects", description: "the loop hands off both ways and renders each exit and entrance" },
+    { scenario: "tuning", description: "edits, presets and context recovery preserve the live meter" },
+  ] as const)("$scenario — $description", async ({ scenario }) => {
     const site = path.join(testDir("ccb-shatter-"), "site");
     buildSite([site]);
     buildSync({ entryPoints: ["test/browser/shatter.ts"], outfile: path.join(site, "visitor.js"), bundle: true });
     const result = await runChrome(site, {
       html: () => readFileSync(path.join(site, "shatter.html"), "utf8") + '<script src="visitor.js"></script>',
-      query: "?at=0&seed=813",
+      query: "?at=0&seed=813#" + scenario,
       size: { width: 1280, height: 960 },
       webgl: true,
     });
-    expect(result).toBe("reassembled");
+    expect(result).toBe(scenario);
   }, 60_000);
 
   test("edits survive an immediate reload independently of named presets and demo links", async () => {

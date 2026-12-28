@@ -992,11 +992,17 @@ async function visit() {
   if (input("play").disabled) throw Error(document.querySelector("#error")!.textContent!);
   const gl = canvas.getContext("webgl2")!;
   checkOrderDefaults();
-  checkLoop(meter, gl);
-  await checkTabs();
-  checkEffects(gl, meter);
-  checkExitChoices(gl);
-  checkEntryChoices(gl);
+  if (location.hash === "#effects") {
+    checkLoop(meter, gl);
+    await checkTabs();
+    checkEffects(gl, meter);
+    checkExitChoices(gl);
+    checkEntryChoices(gl);
+    return "effects";
+  }
+  // Start with a known handoff for the partially assembled meter,
+  // independently of the pass and order used by the loop checks.
+  orderedPass();
   move("time", 5);
   if (meter.disabled) throw Error("The assembled meter never became readable");
   const view = canvas.getBoundingClientRect(), box = meter.getBoundingClientRect();
@@ -1140,7 +1146,7 @@ async function visit() {
   if (meter.disabled) throw Error("The restored meter was not actionable");
   if (!pixels(4).every((value, i) => value === after[i]))
     throw Error("Rendering did not recover");
-  return "reassembled";
+  return "tuning";
 }
 
 land(visit());
