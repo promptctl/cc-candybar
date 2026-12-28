@@ -1,6 +1,6 @@
 # CandyMotion v2
 
-**Approved direction for CandyMotion.** Build a data-driven simulation framework for live applications in TypeScript. The [core design](CORE.DESIGN.md) governs new work. Apply `laws:code` from the first specification through each migration.
+**Approved direction for CandyMotion.** Build a data-driven simulation framework for live applications in TypeScript. The [core design](CORE.DESIGN.md) governs new work. Apply `laws:code` throughout.
 
 An author should be able to combine a moving support, a glowing fragment and a liquid without implementing a special interaction for that scene. Prefer Houdini's approach wherever it meets the needs of live UI. Describe objects, geometry, properties, relationships, fields and operations as typed data. Solvers advance a persistent world. Authors compose behavior through public capabilities. Changing the drawing, cancelling a transition or adding a view must leave physical lifetime and the world's decision to sleep independent of those features.
 
@@ -29,22 +29,26 @@ Run `node scripts/check-motion.mjs approved` from the repository root to verify 
 | Existing implementation | `packages/motion` | `@promptctl/motion` |
 | CandyMotion v2 target | `packages/motion-v2` | `@promptctl/candymotion` |
 
-**No imports in either direction, including during migration.** Keep each package independent through its source, types, tests, examples, build and published output. A type-only import, a re-export, a path alias, a dynamic import or a helper that loads the other implementation still crosses the boundary. Neither package may depend on the other transitively. Both may depend directly on independent libraries such as Rapier.
+**No imports in either direction.** Keep each package independent through its source, types, tests, examples, build and published output. A type-only import, a re-export, a path alias, a dynamic import or a helper that loads the other implementation still crosses the boundary. Neither package may depend on the other transitively. Both may depend directly on independent libraries such as Rapier.
 
-The existing package keeps its name. A consumer moves to v2 by using the new package directly. A compatibility wrapper around the existing implementation would preserve its hidden dependencies and prevent an independent build.
+Authors use `@promptctl/candymotion` directly. The existing package keeps its name and its own tests.
 
 Run `npm run check:motion` from the repository root to check the specification, workflows and package boundary and exercise the [public example](../../packages/motion-v2/README.md) in a clean installation. The repository typecheck also checks both dependency directions.
 
 ## Order of work
 
-The three epics in the existing Lit store depend on each other in this order. Use `lit ls --type epic --labels motion-v2 --columns id,state,blocked,title` to see their status. Apply `motion-v2` and exactly one workflow label to each ticket. Use `motion-spec` for the specification and `motion-build` for foundation and migration. Run the [lit-workflow skill](../../.agents/skills/lit-workflow/SKILL.md) at each phase.
+Apply `motion-v2` and exactly one workflow label to each ticket. Use `motion-spec` for specification work and `motion-build` for implementation. Run the [lit-workflow skill](../../.agents/skills/lit-workflow/SKILL.md) at each phase.
 
 1. **Specify the foundation** (`candybar-motion-contracts-21t5`). Define the fundamental representations and participation contracts from the approved design and the behaviors the library has to support. Trace geometry, derived facts, retained state, relationships, views and external actions through the same contracts. Review what each participant supplies and what the world provides with Brandon before implementation.
-2. **Build the foundation in isolation** (`candybar-motion-foundation-lejn`). Prove typed selections and mappings on values alone, then exercise the fundamental systems and their components together. Demonstrate that independently authored participants compose in a running world, can come to rest and wake, and can continue from saved state without a renderer or transition. Establish automated checks for forbidden imports in both directions and independent builds and tests before migrating functionality.
-3. **Migrate capabilities** (`candybar-motion-migration-zr34`). Take one observable behavior at a time. Express it through the v2 foundation, verify it independently and in combination, then move its consumers. A missing physical operation belongs in the appropriate domain. Verify the five live studies independently and together, then build the combined application from a clean external installation. Keep the next combination expressible through data.
+2. **Build the foundation in isolation** (`candybar-motion-foundation-lejn`, complete through [#1357](https://github.com/promptctl/cc-candybar/pull/1357)). Independently authored participants can compose in a running world, rest, wake and continue from saved state without a renderer or transition. Keep the checks for forbidden imports and independent builds and tests.
+3. **Build fundamental capabilities** (`candybar-motion-capabilities-0tz4`, proposed). The first tranche lets an author cut a planar part, locate a material point, apply an offset load, observe a solved impact, let the part sleep and wake it with a second strike. The geometry also works without a solver. Brandon reviews the plan before implementation.
+
+Read the ordered proposal with `lit children candybar-motion-capabilities-0tz4` and each ticket's plan with `lit show <id> --field plan`. The early mechanical test forces refusal after a native step. Matching pose and velocity alone can hide damaged solver history. Require the same subsequent sleep and wake decisions before expanding the integration.
 
 ## How to use earlier work
 
-Derive the entire specification and foundation from the approved v2 direction, author needs and reviewed contracts. The previous CandyMotion backlog is superseded. During migration only, name a question about specific observable behavior before consulting the previous implementation. Derive all structures, APIs and dependencies from v2, including any changes to the foundation. A prerequisite is met when the capability works in v2.
+Start with an author's physical or geometric problem, the approved contracts and the [v2 foundation](../../packages/motion-v2/README.md). Use our Rapier fork for rigid mechanics. Write new functionality from scratch. Exclude the previous CandyMotion architecture, APIs and physical models from consideration. Do not copy earlier application or effect code. Judge a capability by the outcome its authors can predict and verify.
+
+This order replaces the migration milestone in the original design. The old epic and its tickets are archived. The live studies in [conformance](CONFORMANCE.md) remain independent tests of how capabilities compose.
 
 The [Rapier binding policy](../motion/rapier-bindings.md) applies to both codebases. The [architecture checks](CORE.DESIGN.md#9-how-i-would-verify-that-this-architecture-is-actually-good) describe the behavior to demonstrate.
