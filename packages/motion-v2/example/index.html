@@ -277,51 +277,60 @@
       loadRapier,
       supported,
     } from "./app/rapier-stage.js";
-    import { presenter } from "./app/rapier-view.js";
+    import { presenter, repaint } from "./app/rapier-view.js";
     const find = (id) => document.getElementById(id);
     const fork = await loadRapier();
     let run,
       view,
       redraw,
+      paint,
       log,
       timer,
       attached = true;
     const now = () => performance.now();
     function mount() {
       view = presenter(find("stage"), supported.bodies);
-      redraw = run.observe((shot) => {
-        view.draw(shot);
-        const { box, revision, tick } = shot;
-        const speed = Number(box.vy.toFixed(2));
-        const label = box.sleeping
-          ? "At rest"
-          : speed > 0
-            ? "Rising"
-            : speed < 0
-              ? "Falling"
-              : "Settling";
-        find("status").textContent = label;
-        find("status").dataset.state = label;
-        find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
-        find("height").value = box.y.toFixed(3) + " m";
-        find("angle").value =
-          Number(((180 * box.angle) / Math.PI).toFixed(1)).toFixed(1) + "°";
-        find("v").value = speed.toFixed(2) + " m/s";
+      paint = repaint(
+        (shot) => {
+          view.draw(shot);
+          const { box, revision, tick } = shot;
+          const speed = Number(box.vy.toFixed(2));
+          const label = box.sleeping
+            ? "At rest"
+            : speed > 0
+              ? "Rising"
+              : speed < 0
+                ? "Falling"
+                : "Settling";
+          find("status").textContent = label;
+          find("status").dataset.state = label;
+          find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
+          find("height").value = box.y.toFixed(3) + " m";
+          find("angle").value =
+            Number(((180 * box.angle) / Math.PI).toFixed(1)).toFixed(1) + "°";
+          find("v").value = speed.toFixed(2) + " m/s";
 
-        find("impact").value =
-          log.response === undefined ? "—" : "Tick " + log.response;
-      });
+          find("impact").value =
+            log.response === undefined ? "—" : "Tick " + log.response;
+        },
+        (draw) => {
+          const frame = requestAnimationFrame(draw);
+          return () => cancelAnimationFrame(frame);
+        },
+      );
+      redraw = run.observe(paint.show);
     }
     function detach() {
       redraw?.unsubscribe();
+      paint?.dispose();
       view?.dispose();
-      view = redraw = undefined;
+      view = redraw = paint = undefined;
       find("status").textContent = "";
       find("stamp").textContent = "";
       for (const output of document.querySelectorAll("output"))
         output.value = "—";
     }
-    new ResizeObserver(() => view?.draw(run.read())).observe(find("stage"));
+    new ResizeObserver(() => paint?.resize()).observe(find("stage"));
     find("toggle").onclick = () => {
       attached = !attached;
       find("toggle").textContent = attached ? "Detach view" : "Attach view";

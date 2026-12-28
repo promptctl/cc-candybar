@@ -21,7 +21,7 @@
   "scripts": {
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "prepack": "npm run build",
-    "demo": "npm run build && esbuild example/rapier-stage.ts example/rapier-view.ts example/rapier-screen.ts --bundle --splitting --format=esm --outdir=example/app --servedir=example --serve=127.0.0.1:4173",
+    "demo": "esbuild --alias:@promptctl/candymotion/rapier=./src/rapier.ts --alias:@promptctl/candymotion=./src/index.ts example/rapier-stage.ts example/rapier-view.ts example/rapier-screen.ts --bundle --splitting --format=esm --outdir=example/app --servedir=example --serve=127.0.0.1:4173",
     "test": "node --test test/package.test.mjs"
   },
   "devDependencies": {

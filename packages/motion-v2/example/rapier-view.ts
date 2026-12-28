@@ -116,3 +116,32 @@ export function presenter(
   }
   return { draw, dispose: () => canvas.remove() };
 }
+
+// A slow display can skip intermediate pictures. The independent recorder
+// still sees every accepted sample, including while no display is mounted.
+export function repaint<T extends object>(
+  draw: (picture: T) => void,
+  schedule: (paint: () => void) => () => void,
+) {
+  let latest: T | undefined;
+  let cancel: (() => void) | undefined;
+  function request() {
+    if (!latest || cancel) return;
+    cancel = schedule(() => {
+      cancel = undefined;
+      if (latest) draw(latest);
+    });
+  }
+  return {
+    show(picture: T) {
+      latest = picture;
+      request();
+    },
+    resize: request,
+    dispose() {
+      cancel?.();
+      latest = undefined;
+      cancel = undefined;
+    },
+  };
+}

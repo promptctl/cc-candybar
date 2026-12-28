@@ -1,4 +1,4 @@
-import { presenter } from "./rapier-view.js";
+import { presenter, repaint } from "./rapier-view.js";
 import { current } from "@promptctl/candymotion";
 import { loadRapier } from "@promptctl/candymotion/rapier";
 import {
@@ -218,5 +218,46 @@ if (run("visible") !== reference || run("interrupt") !== reference)
     display.dispose();
     container?.remove();
   }
+  panel.dispose();
+}
+
+{
+  const panel = stage(installation(R), 0);
+  const data = flight();
+  panel.observe(data.record);
+  const pending = new Set<() => void>();
+  const pictures: Picture[] = [];
+  const display = repaint<Picture>(
+    (picture) => pictures.push(picture),
+    (paint) => {
+      pending.add(paint);
+      return () => {
+        pending.delete(paint);
+      };
+    },
+  );
+  const binding = panel.observe(display.show);
+  result(panel.advance(1140));
+  display.resize();
+  if (
+    pictures.length ||
+    pending.size !== 1 ||
+    panel.time.wake ||
+    data.response !== 56
+  )
+    throw Error("late host");
+  for (const paint of pending) {
+    pending.delete(paint);
+    paint();
+  }
+  if (pictures.at(-1)?.tick !== 114 || Number(pictures.length) !== 1)
+    throw Error("missing sleep picture");
+  panel.strike(1990);
+  result(panel.advance(2000));
+  if (!pending.size) throw Error("missing repaint request");
+  binding.unsubscribe();
+  display.dispose();
+  if (pending.size || !panel.read().box.spin)
+    throw Error("detach changed motion");
   panel.dispose();
 }
