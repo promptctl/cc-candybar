@@ -21,6 +21,7 @@ export type { Receiving } from "./access.js";
 export type { Occurrence } from "./occurrence.js";
 export type {
   Activity,
+  Exchange,
   Evolution,
   Evolved,
   AdvanceNeed,

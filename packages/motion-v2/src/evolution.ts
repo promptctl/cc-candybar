@@ -1,5 +1,5 @@
 import { checkedAccess, NumericalFault } from "./provision.js";
-import type { Interval, Step, Operation } from "./description.js";
+import type { Interval, Step, Operation, Quantity } from "./description.js";
 import type { Scalar } from "./values.js";
 
 export interface AdvanceNeed {
@@ -18,8 +18,16 @@ export interface LostState {
   readonly output?: never;
   readonly needs?: never;
   readonly occurrences?: never;
+  readonly exchanges?: never;
+}
+export interface Exchange {
+  readonly from: number;
+  readonly to: number;
+  readonly source: string;
+  readonly amount: Quantity<string>;
 }
 export interface Evolved<S, O> extends Activity {
+  readonly exchanges?: readonly Exchange[];
   readonly kind?: never;
   readonly next: S;
   readonly output: O;
@@ -37,6 +45,7 @@ export type Evolution<S, I, O> = {
   : { readonly capture: Operation<S, S> });
 
 export interface PreparedEvolution extends Activity {
+  readonly exchanges?: readonly Exchange[];
   readonly output: readonly unknown[];
   readonly publish?: () => void;
 }
@@ -123,6 +132,7 @@ export function history<S, I, O extends readonly unknown[], U = never>(
       const output = read(result, "output");
       return {
         ...activity(result, read),
+        exchanges: read(result, "exchanges"),
         output,
         publish() {
           prior = next;

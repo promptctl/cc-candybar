@@ -1,4 +1,5 @@
-import type { AdvanceNeed } from "./evolution.js";
+import type { Span } from "./coverage.js";
+import type { AdvanceNeed, Exchange } from "./evolution.js";
 import type { checkedAccess } from "./provision.js";
 import type { Identity, Lifetime, Local, Receiving } from "./access.js";
 import type { Interval, Receiver } from "./description.js";
@@ -54,16 +55,70 @@ export function sender<W extends symbol, Q, Sample>(
     },
   };
 }
-export interface Applied {
+interface Delivered {
+  readonly kind: "contribution";
   readonly from?: Identity<symbol>;
   readonly to: Identity<symbol>;
   readonly source: string;
   readonly amount: unknown;
 }
-export interface Transfer extends Applied {
+interface Solved {
+  readonly kind: "solved";
+  readonly solver: Identity<symbol>;
+  readonly from: Identity<symbol>;
+  readonly to: Identity<symbol>;
+  readonly fromSpan?: Span;
+  readonly toSpan?: Span;
+  readonly source: string;
+  readonly amount: Exchange["amount"];
+}
+export type Applied = Delivered | Solved;
+export type Transfer = Applied & {
   readonly id: symbol;
   readonly interval: Interval;
   readonly revision: number;
+};
+
+// Solver observations name positions in the accepted output layout. They
+// never acquire a receiving capability or enter a contribution batch.
+export function solved(
+  solver: Identity<symbol>,
+  outputs: ReadonlyArray<{ reading: Identity<symbol>; coverage?: Span }>,
+  exchanges: readonly Exchange[],
+  get: ReturnType<typeof checkedAccess>,
+  transfers: Applied[],
+) {
+  function span(range?: Span) {
+    return range && { start: range.start, end: range.end };
+  }
+  const count = get(exchanges, "length");
+  for (let i = 0; i < count; i++) {
+    const exchange = get(exchanges, i);
+    if (!exchange) throw Error("missing exchange");
+    const a = get(exchange, "from"),
+      b = get(exchange, "to");
+    const from = outputs[a],
+      to = outputs[b];
+    if (
+      !Number.isSafeInteger(a) ||
+      !Number.isSafeInteger(b) ||
+      a === b ||
+      !from ||
+      !to
+    )
+      throw RangeError("exchange outside solver coverage");
+    const amount = get(exchange, "amount");
+    transfers.push({
+      kind: "solved",
+      solver,
+      from: from.reading,
+      to: to.reading,
+      fromSpan: span(from.coverage),
+      toSpan: span(to.coverage),
+      source: get(exchange, "source"),
+      amount: { unit: get(amount, "unit"), value: get(amount, "value") },
+    });
+  }
 }
 
 export function submitted<W extends symbol, Q>(
@@ -90,7 +145,7 @@ export function distribute<W extends symbol>(
     deliver(to, { direction: "credit", amount: read() });
   } else deliver(to, read());
   check();
-  return { from, to, source, amount };
+  return { kind: "contribution", from, to, source, amount };
 }
 
 // Pending submissions belong to the installed receiver, so withdrawing

@@ -10,7 +10,11 @@ import { step } from "./drive.js";
 import { result } from "./result.js";
 
 type Pair = readonly [number, number];
-function exchange(attempts: number[]): Evolution<number, Pair, Pair> {
+const impulse = { unit: "N s", value: 2 };
+function exchange(
+  attempts: number[],
+  target = () => 1,
+): Evolution<number, Pair, Pair> {
   return {
     initial: 0,
     evolve(prior, [a, b], interval) {
@@ -19,6 +23,9 @@ function exchange(attempts: number[]): Evolution<number, Pair, Pair> {
       return {
         next: prior + 1,
         output: [a - 2, b + 2],
+        exchanges: [
+          { source: "impact", from: 0, to: target(), amount: impulse },
+        ],
         needs: [{ kind: "advance", cause: "exchanging" }],
       };
     },
@@ -96,7 +103,19 @@ for (const reverse of [false, true])
       )
         throw Error("partial exchange");
     }
-    result(w.time.advance(1));
+    const first = w.time.advance(1);
+    result(first);
+    const movement = first.transfers[0];
+    impulse.value = 4;
+    if (
+      first.transfers.length !== 1 ||
+      movement?.kind !== "solved" ||
+      movement.from !== a ||
+      movement.to !== b ||
+      movement.amount.value !== 2
+    )
+      throw Error("unreported impulse");
+    impulse.value = 2;
     expect(1, "0", "10,1", "8,3");
     const limit = result(
       w.connect(
@@ -110,6 +129,7 @@ for (const reverse of [false, true])
       refused.accepted ||
       refused.cause !== "incompatible endpoint" ||
       refused.completed ||
+      refused.transfers.length ||
       w.revision !== revision
     )
       throw Error("refused interval");
@@ -138,7 +158,8 @@ function column(start: number) {
   });
 }
 const calls: number[] = [];
-const rule = exchange(calls);
+let destination = 0;
+const rule = exchange(calls, () => destination);
 const data = [
   accepted(amounts, (a) => a[0] ?? NaN),
   accepted(amounts, (a) => a[1] ?? NaN),
@@ -152,8 +173,37 @@ const overlap = apply(0);
 if (overlap.accepted || overlap.cause !== "competing writers" || calls.length)
   throw Error("overlapping columns");
 result(apply(1));
-result(w.time.advance(2));
-if (calls.join() !== "0,1" || result(w.read(amounts)).join() !== "6,5,33")
+for (destination of [0, -1, 2, 0.5]) {
+  const denied = w.time.advance(1);
+  if (
+    denied.accepted ||
+    denied.completed ||
+    denied.transfers.length ||
+    result(w.read(amounts)).join() !== "10,1,33"
+  )
+    throw Error("false coverage");
+}
+destination = 1;
+const packed = w.time.advance(2);
+result(packed);
+if (
+  packed.transfers.length !== 2 ||
+  packed.transfers.some(
+    (e) =>
+      e.kind !== "solved" ||
+      e.from !== amounts ||
+      e.to !== amounts ||
+      e.fromSpan?.start !== 0 ||
+      e.fromSpan.end !== 1 ||
+      e.toSpan?.start !== 1 ||
+      e.toSpan.end !== 2,
+  )
+)
+  throw Error("missing covered selections");
+if (
+  calls.join() !== "0,0,0,0,0,1" ||
+  result(w.read(amounts)).join() !== "6,5,33"
+)
   throw Error("disjoint exchange");
 
 function incompatible(reverse: boolean) {

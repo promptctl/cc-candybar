@@ -1,10 +1,10 @@
-import { distribute } from "./contribution.js";
+import { distribute, solved } from "./contribution.js";
 import type { PreparedEvolution } from "./evolution.js";
 import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
-import { attempt, NumericalFault } from "./provision.js";
+import { attempt, checkedAccess, NumericalFault } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
@@ -263,6 +263,14 @@ export function dependencies<W extends symbol>() {
                   calculated?.get(step),
                 ) ?? noInput,
               );
+        if (result.exchanges)
+          solved(
+            step.owner,
+            step.outputs,
+            result.exchanges,
+            checkedAccess(checkActive),
+            transfers,
+          );
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");

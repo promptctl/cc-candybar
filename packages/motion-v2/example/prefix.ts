@@ -71,6 +71,14 @@ for (const phase of ["evolution", "derivation", "handoff", "publication"])
           return {
             next: n,
             output: [n, 2 * n],
+            exchanges: [
+              {
+                from: 0,
+                to: 1,
+                source: "contact",
+                amount: { unit: "N s", value: n },
+              },
+            ],
             occurrences: ["moved"],
             needs: [{ kind: "advance", cause: "moving" }],
           };
@@ -134,6 +142,19 @@ for (const phase of ["evolution", "derivation", "handoff", "publication"])
       )
         throw Error("lost accepted prefix");
       const facts = [...(first?.occurrences ?? []), ...failed.occurrences];
+      const exchanges = [...(first?.transfers ?? []), ...failed.transfers];
+      const movement = exchanges[0];
+      if (
+        exchanges.length !== 1 ||
+        movement?.kind !== "solved" ||
+        movement.solver !== producer ||
+        movement.from !== x ||
+        movement.to !== y ||
+        movement.amount.value !== 1 ||
+        movement.interval.end.value !== 1 ||
+        movement.revision !== start + 1
+      )
+        throw Error("missing accepted exchange");
       const event = facts[0];
       const pair = () =>
         [result(w.read(x)), result(w.read(y)), result(w.read(out))].join();
@@ -156,6 +177,10 @@ for (const phase of ["evolution", "derivation", "handoff", "publication"])
       const retry = elapsed ? w.time.elapse(ms(0)) : w.time.advance(1);
       result(retry);
       if (
+        retry.transfers.length !== 1 ||
+        retry.transfers[0]?.kind !== "solved" ||
+        retry.transfers[0].amount.value !== 2 ||
+        retry.transfers[0].id === movement.id ||
         retry.completed !== 1 ||
         retry.tick.value !== 2 ||
         retry.revision !== start + 3 ||
