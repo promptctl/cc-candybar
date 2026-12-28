@@ -109,7 +109,10 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  function enroll<T>(stored: Stored<T>, retire?: () => undefined) {
+  function enroll<T>(
+    stored: Stored<T>,
+    retire?: () => undefined,
+  ): Reference<W, T> {
     const ref = new Access<W, Location<T>>();
     Object.freeze(ref);
     const entry: Location<T> = {
