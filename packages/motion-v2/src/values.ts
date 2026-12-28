@@ -18,12 +18,33 @@ export function isScalar(value: unknown): value is Scalar {
 export type Description<T> = Subject<symbol, { initial: T }>;
 export type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 
+export interface Exact<T> {
+  readonly exact: Operation<T, T>;
+}
+export type Retention<T> = [T] extends [Scalar]
+  ? []
+  : [capture: Operation<T, T> | Exact<T>];
+
+export function scalar<T>(value: T) {
+  if (!isScalar(value)) throw TypeError("structured data requires capture");
+  return value;
+}
+export function captureFor<T>(
+  policy?: Operation<T, T> | Exact<T>,
+): Operation<T, T> {
+  return !policy
+    ? scalar
+    : typeof policy === "function"
+      ? policy
+      : policy.exact.bind(policy);
+}
 // [LAW:locality-or-seam] The value owner controls copying. Its operation
 // receives just the input, with no access to another admission's storage.
 export function hold<T>(
   initial: T,
-  capture: Operation<T, T> = (value) => value,
+  policy?: Operation<T, T> | Exact<T>,
 ): Storage<T> {
+  const capture = captureFor(policy);
   function snapshot(input: T) {
     const owned = capture(input);
     return () => capture(owned);
@@ -31,6 +52,10 @@ export function hold<T>(
   let current = snapshot(initial);
   return {
     ...source(() => current),
+    copy:
+      typeof policy === "function"
+        ? undefined
+        : (sample) => capture(sample as T),
     prepare(next: T) {
       const read = snapshot(next);
       return {

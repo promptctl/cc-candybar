@@ -1,3 +1,4 @@
+import type { Resumed, Earlier as Prior } from "./frontier.js";
 import type { Appointment, Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
@@ -64,14 +65,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   }
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
-  type Earlier = WeakMap<Dependency<W>, () => unknown>;
+  type Earlier = Prior<W>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
+  function trigger(step: Calculation<W>) {
+    return ready.get(step) ?? timed.get(step);
+  }
   return {
+    execution: () => ({ steps: plan.steps, trigger, overridden }),
+    trigger,
     get installed(): InstalledPlan<W> {
       return plan;
-    },
-    trigger(step: Calculation<W>) {
-      return ready.get(step) ?? timed.get(step);
     },
     wake({ owner, tick, cause }: Appointment<W>) {
       const step = plan.steps.get(owner);
@@ -214,7 +217,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       return {
         cause: undefined,
         current: () => baseline === plan.steps,
-        publish() {
+        publish(prior?: Resumed<W>) {
           const outstanding = [...ready, ...timed];
           ready.clear();
           timed.clear();
@@ -225,7 +228,12 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           plan = ordered.plan;
           for (const [step, reason] of outstanding)
             if (!retiring.has(step.owner)) schedule(step, reason);
-          for (const step of added) schedule(step, { kind: "installed" });
+          if (prior) {
+            for (const [step, reason] of prior.pending) schedule(step, reason);
+            for (const [ref, values] of prior.overridden)
+              overridden.set(ref, values);
+          } else
+            for (const step of added) schedule(step, { kind: "installed" });
           for (const reading of overridden.keys())
             if (!plan.writers.has(reading)) overridden.delete(reading);
         },

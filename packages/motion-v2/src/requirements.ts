@@ -1,6 +1,7 @@
 import { attempt } from "./provision.js";
 import {
   isSlot,
+  type Association,
   type Claimable,
   type Identity,
   type Lifetime,
@@ -98,12 +99,8 @@ export type Supplied<P, D> = P extends unknown
     : unknown
   : never;
 
-export interface Use<W extends symbol> {
+export interface Use<W extends symbol> extends Association<W> {
   readonly owner: Lifetime<W>;
-  readonly exclusive: boolean;
-  readonly role: PropertyKey;
-  readonly reading: Reading<W, unknown>;
-  readonly accepts?: Operation<unknown, boolean>;
 }
 
 // [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the
@@ -316,21 +313,24 @@ export function requirements<W extends symbol>() {
         else if (use.accepts) (entries.validators ??= new Set()).add(use);
         else entries.readers.add(use);
       }
-      return (): undefined => {
-        for (const use of uses) {
-          const current = incoming.get(use.reading);
-          // The retiring claim may have been replaced in this same edit.
-          if (!current) continue;
-          if (current.occupant?.use === use) delete current.occupant;
-          else if (use.accepts) current.validators?.delete(use);
-          else current.readers.delete(use);
-          if (
-            !current.readers.size &&
-            !current.occupant &&
-            !current.validators?.size
-          )
-            incoming.delete(use.reading);
-        }
+      return {
+        uses,
+        retire(): undefined {
+          for (const use of uses) {
+            const current = incoming.get(use.reading);
+            // The retiring claim may have been replaced in this same edit.
+            if (!current) continue;
+            if (current.occupant?.use === use) delete current.occupant;
+            else if (use.accepts) current.validators?.delete(use);
+            else current.readers.delete(use);
+            if (
+              !current.readers.size &&
+              !current.occupant &&
+              !current.validators?.size
+            )
+              incoming.delete(use.reading);
+          }
+        },
       };
     },
   };

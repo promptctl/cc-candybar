@@ -1,5 +1,11 @@
 export { accepted, current, type InputAt } from "./input.js";
-export { whole, portion, type Portion, type Output } from "./output.js";
+export {
+  whole,
+  portion,
+  type Portion,
+  type OutputBinding,
+  type Output,
+} from "./output.js";
 export type { Trace, TraceChanges, Cause } from "./trace.js";
 export type { AssignmentRecord } from "./writes.js";
 export type { Trigger } from "./work.js";
@@ -19,6 +25,8 @@ export type {
 export * from "./geometry.js";
 export type * from "./loads.js";
 export * from "./membership.js";
+export type { Additions } from "./declaration.js";
+export type { Checkpoint, Pair, Continuation } from "./continuation.js";
 export type { Control, Response, Respond } from "./responses.js";
 export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
 export type { Outcome, Fault } from "./outcome.js";
@@ -26,6 +34,7 @@ export type { Tick } from "./description.js";
 export type { TransferLink } from "./occurrence.js";
 export type {
   ContributionOrigin,
+  Recipients,
   Supply,
   Flow,
   Route,
@@ -40,6 +49,7 @@ export type {
   Retirement,
   Delivery,
   Cursor,
+  Readers,
   Payload,
   Producers,
 } from "./occurrence.js";
@@ -66,7 +76,14 @@ export type { Segment, Span, Patch } from "./coverage.js";
 export type { Projection } from "./operation.js";
 export type { Local, Query } from "./access.js";
 export type { TimedEdit, Edit, Bindings } from "./edit.js";
-export type { Description, Capture, Batch, Scalar } from "./values.js";
+export type {
+  Description,
+  Capture,
+  Retention,
+  Exact,
+  Batch,
+  Scalar,
+} from "./values.js";
 export { claim, type Claim, type Reservation } from "./requirements.js";
 export type { Slot, Claimable } from "./access.js";
 export type { Provider } from "./requirements.js";

@@ -1,10 +1,10 @@
 import type { Span } from "./coverage.js";
 import type { AdvanceNeed } from "./needs.js";
 import type { Exchange } from "./evolution.js";
-import { checkedAccess } from "./provision.js";
+import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
 import type { Identity, Lifetime, Local, Receiving } from "./access.js";
 import type { Interval, Receiver } from "./description.js";
-import { hold, type Capture } from "./values.js";
+import { hold, isScalar, type Capture } from "./values.js";
 
 export interface Flow<Q> {
   readonly direction: "debit" | "credit";
@@ -17,10 +17,12 @@ export interface Route<W extends symbol, Q> {
   readonly from: Port<W, Flow<Q>>;
   readonly to: Port<W, Flow<Q>>;
 }
-export interface Path<W extends symbol> {
-  readonly to: Lifetime<W>;
-  readonly from?: Lifetime<W>;
+interface Ends<End> {
+  readonly to: End;
+  readonly from?: End;
 }
+export type Path<W extends symbol> = Ends<Lifetime<W>>;
+export type Recipients<W extends symbol> = Ends<Identity<W>>;
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait";
@@ -70,11 +72,9 @@ export interface Submission<W extends symbol> {
 export type ContributionOrigin =
   | Submission<symbol>["origin"]
   | { readonly kind: "computed"; readonly owner: Identity<symbol> };
-interface Delivered {
+interface Delivered extends Recipients<symbol> {
   readonly origin: ContributionOrigin;
   readonly kind: "contribution";
-  readonly from?: Identity<symbol>;
-  readonly to: Identity<symbol>;
   readonly source: string;
   readonly amount: unknown;
 }
@@ -165,9 +165,43 @@ export function distribute<W extends symbol>(
 
 // Pending submissions belong to the installed receiver, so withdrawing
 // that installation also ends its unconsumed inputs.
-export function inbox<W extends symbol>() {
+export interface Outstanding {
+  readonly source: string;
+  readonly origin: Submission<symbol>["origin"];
+  readonly amount: unknown;
+}
+export function inbox<W extends symbol, Q = unknown>(
+  owner: Lifetime<W>,
+  receiver: Receiver<Q, unknown>,
+) {
   const pending: Array<Submission<W>> = [];
+  function copy(amount: unknown) {
+    if (isScalar(amount)) return amount;
+    const policy = receiver.continuation;
+    if (!policy)
+      throw new Unsupported(
+        owner,
+        "pending structured amount requires exact capture",
+      );
+    return policy.exact(amount as Q);
+  }
   return {
+    snapshot(): Outstanding[] {
+      return pending.map(({ offer, origin }) => ({
+        source: offer.source,
+        origin: { ...origin },
+        amount: savedData(owner, () => copy(offer.read())),
+      }));
+    },
+    resume(items: readonly Outstanding[]) {
+      for (const { source, origin, amount } of items) {
+        const { read } = attempt(owner, () => hold(amount, copy));
+        pending.push({
+          origin: { ...origin },
+          offer: { to: owner, source, read },
+        });
+      }
+    },
     submit(payment: Submission<W>) {
       pending.push(payment);
     },

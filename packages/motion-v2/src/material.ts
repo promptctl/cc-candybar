@@ -6,7 +6,7 @@ import {
   type Reference,
 } from "./access.js";
 import type { MaterialEdit, TimedEdit } from "./declaration.js";
-import type { Capture } from "./values.js";
+import { captureFor, type Retention } from "./values.js";
 import type { provision } from "./provision.js";
 
 export type MaterialTransfer = {
@@ -95,13 +95,13 @@ export function material<W extends symbol>(
           regions: R,
           supply: (region: R[number]) => T,
           complete: (values: ReadonlyMap<R[number], T>) => boolean,
-          ...policy: Capture<T>
+          ...policy: Retention<T>
         ) {
           checkOpen();
           type K = R[number];
           const shares = new Map<K, T>();
           const review = new Map<K, T>();
-          const copy = policy[0] ?? ((v: T) => v);
+          const copy = captureFor<T>(policy[0]);
           const selected = new Set<K>();
           const count = resources.get(regions, "length");
           if (count < 2) throw Error("missing regions");

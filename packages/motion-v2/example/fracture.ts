@@ -2,6 +2,7 @@ import {
   accepted,
   claim,
   createTimedWorld,
+  restore,
   captureSurfacePoint,
   type Evolution,
 } from "@promptctl/candymotion";
@@ -14,6 +15,14 @@ type Ring = { kg: number; inertia: number; omega: number };
 type Half = { kg: number; x: number; py: number; spin: number };
 type Impact = { anchor: Source; ring: Ring; impulse: number; at: number };
 const copy = (part: Half) => ({ ...part });
+const motion: Evolution<number, number, readonly [number]> = {
+  continuation: "exact",
+  initial: 0,
+  evolve(y, v, interval) {
+    const next = y + (v * interval.step.value) / 1000;
+    return { next, output: [next], needs: [] };
+  },
+};
 const start = { kg: 12, inertia: 40, omega: 6 };
 const seam = source(2, 0.5),
   pin = source(3.5, 2);
@@ -129,7 +138,7 @@ for (const reverse of [false, true])
                           decision.at * decision.impulse
                     );
                   },
-                  copy,
+                  { exact: copy },
                 );
                 const mapped = support(
                   location,
@@ -146,28 +155,21 @@ for (const reverse of [false, true])
                 edit.withdraw(self);
                 const fresh = edit.install(
                   { id: Symbol(), initial: mapped.anchor },
-                  (p) => captureSurfacePoint(p),
+                  { exact: (p) => captureSurfacePoint(p) },
                 );
                 const replacement = edit.connect(
                   ["body", "point", claim("mount")],
                   { body: selected, point: fresh, mount: seat },
                 );
                 const height = edit.install({ id: Symbol(), initial: 0 });
-                const motion: Evolution<number, number, readonly [number]> = {
-                  initial: 0,
-                  evolve(y, v, interval) {
-                    const next = y + (v * interval.step.value) / 1000;
-                    return { next, output: [next], needs: [] };
-                  },
-                };
-                edit.evolve(
+                const fall = edit.evolve(
                   [height],
                   motion,
                   [0],
                   [accepted(b, (v) => v.py / v.kg)],
                   (v) => v,
                 );
-                return [a, b, fresh, replacement, height] as const;
+                return [a, b, fresh, replacement, height, fall] as const;
               },
               (v) =>
                 v && {
@@ -233,7 +235,7 @@ for (const reverse of [false, true])
       done.occurrences.length !== 1
     )
       throw Error("incoherent fracture");
-    const [a, b, point, replaced, height] = change.result;
+    const [a, b, point, replaced, height, fall] = change.result;
     const next = result(w.claimAt(seat)),
       mapped = result(w.read(point));
     if (
@@ -281,4 +283,78 @@ for (const reverse of [false, true])
       history.join() !== [0, ...cases.map(() => 0.5), 0.5].join()
     )
       throw Error("lost rest or history");
+    const saved = result(
+      w.checkpoint({ guarantee: "exact", version: "halves" }),
+    );
+    result(w.dispose());
+    const {
+      world,
+      bindings: [l, r, mount, claimant, spot, y],
+    } = result(
+      restore(saved, scope, "halves", (d, pair) => {
+        const half: Half = { kg: 0, x: 0, py: 0, spin: 0 };
+        const r = pair(
+          b,
+          d.install({ id: right.id, initial: half }, { exact: copy }),
+        );
+        const l = pair(
+          a,
+          d.install({ id: left.id, initial: half }, { exact: copy }),
+        );
+        pair(choice, d.install({ id: Symbol(), initial: "" }));
+        const spot = pair(
+          point,
+          d.install(
+            {
+              id: Symbol(),
+              get initial(): typeof mapped {
+                throw Error("unexpected assembly read");
+              },
+            },
+            { exact: (p) => captureSurfacePoint(p) },
+          ),
+        );
+        const mount = pair(seat, d.slot({ id: Symbol(), initial: 0 }));
+        const claimant = pair(
+          replaced,
+          d.connect(["body", "point", claim("mount")], {
+            body: pair.endpoint(replaced, "body") === a ? l : r,
+            point: spot,
+            mount,
+          }),
+        );
+        const y = pair(height, d.install({ id: Symbol(), initial: 0 }));
+        pair(
+          fall,
+          d.evolve(
+            [y],
+            motion,
+            [0],
+            [accepted(r, (v) => v.py / v.kg)],
+            (n) => n,
+          ),
+        );
+        return [l, r, mount, claimant, spot, y] as const;
+      }),
+    );
+    const held = result(world.claimAt(mount));
+    if (
+      held?.owner !== claimant ||
+      !held.endpoints.some(
+        (e) => e.role === "body" && e.endpoint === (moved ? l : r),
+      ) ||
+      result(world.read(spot)).face.id !== mapped.face.id ||
+      result(world.read(y)) !== 0.09 ||
+      world.time.wake ||
+      world.read(ring).accepted
+    )
+      throw Error("unbound restored half");
+    result(world.set(r, { ...B, py: 6 }));
+    result(world.time.advance(1));
+    if (
+      result(world.read(y)) !== 0.09 + 0.01 ||
+      result(world.read(l)).py !== -30
+    )
+      throw Error("lost child history");
+    result(world.dispose());
   }

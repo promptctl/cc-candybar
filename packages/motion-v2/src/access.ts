@@ -25,12 +25,19 @@ export interface Stored<T> extends Read<T> {
 
 // A provider resolves the member at use time, including after relocation.
 // Preparation leaves live data alone. Publish and retire complete synchronously.
-export type Location<T> = Stored<T> & Retire;
+export type Location<T> = Stored<T> &
+  Retire & {
+    // The accepted reading contains all state needed by a fresh allocation.
+    readonly continuation?: { readonly exact: (saved: T) => T };
+  };
 
 export interface Source<T> extends Read<T> {
   readonly select: () => () => T;
 }
-export type Storage<T> = Stored<T> & Source<T>;
+export interface Retainable<T> extends Source<T> {
+  readonly copy?: (sample: unknown) => T;
+}
+export type Storage<T> = Stored<T> & Retainable<T>;
 export function source<T>(select: () => () => T): Source<T> {
   return { select, read: () => select()() };
 }
@@ -47,6 +54,11 @@ export class Query<W extends symbol, T> extends Access<
 
 export type Identity<W extends symbol> = Access<W, unknown>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
+export function inactive<W extends symbol>(): Lifetime<W> {
+  const id = new Access<W, Retire>();
+  Object.freeze(id);
+  return id;
+}
 export interface Emits<E> {
   readonly occurrence: E;
 }
@@ -85,17 +97,33 @@ export class Local<Ref> {
   declare readonly [binding]: Ref;
 }
 
+export interface Association<W extends symbol> {
+  readonly role: PropertyKey;
+  readonly reading: Reading<W, unknown>;
+  readonly exclusive: boolean;
+  readonly accepts?: (value: unknown) => boolean;
+}
+export interface Retained<W extends symbol> extends Retire {
+  readonly uses: ReadonlyArray<Association<W>>;
+}
 type Member<W extends symbol> = Retire &
   (
     | {
         readonly kind: "value";
         version: number;
-        readonly storage: Source<unknown>;
+        readonly storage: Retainable<unknown>;
       }
-    | { readonly kind: "link" | "producer" }
-    | { readonly kind: "query"; readonly evaluate: Evaluation<W, unknown> }
+    | (Retained<W> &
+        (
+          | { readonly kind: "link" | "producer" }
+          | {
+              readonly kind: "query";
+              readonly evaluate: Evaluation<W, unknown>;
+            }
+        ))
   );
 
+function noResource(): undefined {}
 // [LAW:single-enforcer] An entry and its authority are issued together.
 // A lifetime by itself never grants access to storage.
 export function registry<W extends symbol>() {
@@ -105,7 +133,7 @@ export function registry<W extends symbol>() {
   let sequence = 0;
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
-  function value<T>(ref: Reading<W, T>): Source<T> | undefined;
+  function value<T>(ref: Reading<W, T>): Retainable<T> | undefined;
   function value(ref: object) {
     const entry = lookup.get(ref);
     return entry?.kind === "value" ? entry.storage : undefined;
@@ -117,15 +145,21 @@ export function registry<W extends symbol>() {
       ref,
       enroll(
         storage: Storage<T>,
-        retire: () => undefined = () => undefined,
+        retire: () => undefined = noResource,
       ): Reference<W, T> {
-        members.set(ref, { kind: "value", storage, retire, version: 0 });
+        members.set(ref, {
+          kind: "value",
+          storage,
+          retire,
+          version: 0,
+        });
         return ref;
       },
     };
   }
 
   return {
+    entries: () => members.entries(),
     identities() {
       return Array.from(members, ([id, { kind }]) => ({
         id,
@@ -164,6 +198,7 @@ export function registry<W extends symbol>() {
       add(ref: Identity<W>, member: Member<W>): void;
     }) {
       for (const [ref, member] of members) destination.add(ref, member);
+      members.clear();
     },
     add(ref: Identity<W>, member: Member<W>) {
       members.set(ref, member);
@@ -194,8 +229,8 @@ export function registry<W extends symbol>() {
       Object.freeze(ref);
       return {
         ref,
-        enroll(retire: () => undefined, evaluate: Evaluation<W, T>) {
-          members.set(ref, { kind: "query", retire, evaluate });
+        enroll(connection: Retained<W>, evaluate: Evaluation<W, T>) {
+          members.set(ref, { kind: "query", ...connection, evaluate });
         },
       };
     },
@@ -209,8 +244,8 @@ export function registry<W extends symbol>() {
       Object.freeze(ref);
       return {
         ref,
-        enroll(retire: () => undefined, kind: "link" | "producer" = "link") {
-          members.set(ref, { kind, retire });
+        enroll(connection: Retained<W>, kind: "link" | "producer" = "link") {
+          members.set(ref, { kind, ...connection });
         },
       };
     },

@@ -29,7 +29,12 @@ export type Rule<W extends symbol> =
     }
   | (Demand<Dependency<W>> & {
       readonly receiving?: ReturnType<typeof inbox<W>>;
-      readonly initialize?: (step: Interval["step"], check: () => void) => void;
+      readonly snapshot?: () => unknown;
+      readonly initialize?: (
+        step: Interval["step"],
+        check: () => void,
+        saved?: { value: unknown },
+      ) => void;
       readonly evolve: (
         sample: Sample<W>,
         check: () => void,

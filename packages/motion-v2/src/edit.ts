@@ -1,3 +1,5 @@
+import { prepareFrontier, type Resumed } from "./frontier.js";
+import type { Seed } from "./continuation.js";
 import type { Due } from "./work.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
@@ -28,13 +30,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   describe: ((draft: TimedEdit<W>) => R) | Request<W> | undefined,
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
+  seed?: Seed<W>,
 ) {
   const due: Array<Due<W>> = [];
   const retiring = new Set<Lifetime<W>>();
   let removedBy: Map<Lifetime<W>, Lifetime<W>> | undefined;
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
-  let added: ReturnType<typeof additions<W>> | undefined;
+  let added = seed
+    ? additions<W>(resources, timing, interval, seed)
+    : undefined;
   function declaration(
     guard: () => void,
     scope?: { owner: Lifetime<W>; withdrawals: Set<object> },
@@ -221,7 +226,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         effects.returned.push({ owner, bindings: issue.outputs });
     }
   }
-  let topology: { current: () => boolean; publish: () => void } | undefined;
+  let topology:
+    | { current: () => boolean; publish: (prior?: Resumed<W>) => void }
+    | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
@@ -256,6 +263,16 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   if (invalid) return invalid;
   effects?.prepare();
   added?.prepare();
+  const restore =
+    seed &&
+    added &&
+    prepareFrontier(seed, added.calculations, (ref, value) =>
+      resources.prepare(ref, () => {
+        const copy = added?.value(ref)?.copy;
+        if (!copy) throw Error("missing capture policy");
+        return copy(value);
+      }),
+    );
   const selection = changes.prepare(() => {
     if (
       describe &&
@@ -268,7 +285,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
-    return prepared.get(ref) ?? added?.value(ref) ?? members.value(ref);
+    return prepared.get(ref) ?? added?.current(ref) ?? members.value(ref);
   }
   let invalidate: (() => void) | undefined;
   return {
@@ -339,7 +356,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       }
       added?.publish(members, required);
       round?.publish();
-      topology?.publish();
+      topology?.publish(restore);
       added?.contributions.forEach((item, index) =>
         graph.submit({
           offer: item,
