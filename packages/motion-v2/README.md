@@ -1005,3 +1005,8 @@ For a direction, call `boundaryNormal(region, point)` as in
 a straight wall and shared at a corner. Choose among incident normals
 by direction. They are unit vectors pointing out of the material in the
 region's own frame. Captured contours run with material on the left.
+
+`measure(region)` returns the area in square coordinate units and the
+centroid as a point in the selected representation. The centroid can lie
+outside the material, as in the hollow plate in `example/measure.ts`.
+Measurements use no world, density, renderer or solver.

@@ -23,7 +23,13 @@ export type {
   Subject,
 } from "./description.js";
 export * from "./geometry.js";
-export { Region, locate, boundaryNormal, type Normal } from "./region.js";
+export {
+  Region,
+  measure,
+  locate,
+  boundaryNormal,
+  type Normal,
+} from "./region.js";
 export type * from "./loads.js";
 export * from "./membership.js";
 export type { Additions } from "./declaration.js";

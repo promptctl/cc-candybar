@@ -171,3 +171,35 @@ export function boundaryNormal<R extends symbol>(
     ? { kind: "unique", value: outward(frame, ...first) }
     : { kind: "missing" };
 }
+
+// Triangle moments relative to a nearby origin. Holes have the opposite
+// winding, so the same signed sum accounts for them and for concavities.
+export function measure<R extends symbol>(region: Region<R>) {
+  const reference = region.contours[0]![0]!;
+  let twice = 0,
+    mx = 0,
+    my = 0;
+  for (const contour of region.contours) {
+    const o = contour[0]!;
+    for (const [a, b] of edges(contour)) {
+      const weight = -orient2d(a.x, a.y, b.x, b.y, o.x, o.y);
+      twice += weight;
+      mx += weight * (a.x - o.x + (b.x - o.x) + 3 * (o.x - reference.x));
+      my += weight * (a.y - o.y + (b.y - o.y) + 3 * (o.y - reference.y));
+    }
+  }
+  const area = twice / 2;
+  const centroid: Point<R> = {
+    frame: region.representation,
+    x: reference.x + mx / twice / 3,
+    y: reference.y + my / twice / 3,
+  };
+  if (
+    !(area > 0) ||
+    !Number.isFinite(area) ||
+    !Number.isFinite(centroid.x) ||
+    !Number.isFinite(centroid.y)
+  )
+    throw new RangeError("unrepresentable region measurement");
+  return { area, centroid };
+}
