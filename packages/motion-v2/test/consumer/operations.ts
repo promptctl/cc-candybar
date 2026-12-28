@@ -259,3 +259,23 @@ function controls(d: Parameters<Parameters<typeof world.edit>[0]>[0]) {
   // @ts-expect-error Only a face attribute supplies these fractions.
   d.bind(Symbol(), covered, { selection, areas, coverage: corners });
 }
+
+const another = createWorld(scope);
+const foreign = value(another.install(source(light(1))));
+for (const stale of [foreign, intensity]) {
+  if (stale === intensity) {
+    value(
+      world.edit((d) => {
+        d.withdraw(load);
+        d.withdraw(intensity);
+        return {};
+      }),
+    );
+  }
+  const before = world.revision;
+  const attempt = world.edit((d) => ({
+    invalid: d.bind(Symbol(), pressure, { surface, intensity: stale }),
+  }));
+  if (attempt.accepted || attempt.target !== stale || world.revision !== before)
+    throw Error("invalid input admitted");
+}

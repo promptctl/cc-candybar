@@ -287,6 +287,15 @@ export function createWorld<W extends symbol>(_scope: W) {
     return { accepted: true, result, revision, releaseError };
   }
 
+  // [LAW:single-enforcer] Queries and external readers resolve the same
+  // typed admission through the current accepted membership.
+  function read<T>(target: Admission<W, symbol, T>): Outcome<T> {
+    const member = members.get(target);
+    return member
+      ? accepted(member.cell.read() as T)
+      : Admission.rejection(target, instance);
+  }
+
   type Draft = ReturnType<typeof proposal<W>>["draft"];
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Draft, R>,
@@ -331,23 +340,17 @@ export function createWorld<W extends symbol>(_scope: W) {
         ? { ...change, result: change.result.ref }
         : change;
     },
-    read<Id extends symbol, T>(target: Admission<W, Id, T>): Outcome<T> {
-      const member = members.get(target);
-      return member
-        ? accepted((member.cell as Cell<T>).read())
-        : Admission.rejection(target, instance);
-    },
+    read,
     evaluate<Id extends symbol, I extends object, O>(
       query: Query<W, Id, I, O>,
     ): Outcome<O> {
-      const member = members.get(query);
-      if (!member) return Admission.rejection(query, instance);
-      const roles = member.cell.read() as Bindings<Inputs<W, I>>;
+      const roles = read(query);
+      if (!roles.accepted) return roles;
       const values: Array<[PropertyKey, unknown]> = [];
-      for (const [key, ref] of fields(roles)) {
-        const input = members.get(ref);
-        if (!input) return Admission.rejection(ref, instance);
-        values.push([key, input.cell.read()]);
+      for (const [key, ref] of fields(roles.result)) {
+        const input = read(ref);
+        if (!input.accepted) return input;
+        values.push([key, input.result]);
       }
       const { operation } = query;
       return accepted(operation(Object.fromEntries(values) as I));
