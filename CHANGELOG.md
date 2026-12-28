@@ -1,3 +1,9 @@
+## [1.362.0](https://github.com/promptctl/cc-candybar/compare/v1.361.0...v1.362.0) (2026-12-28)
+
+### Features
+
+* **motion:** derive calculation order from timed inputs ([#1332](https://github.com/promptctl/cc-candybar/issues/1332)) ([42fe3cc](https://github.com/promptctl/cc-candybar/commit/42fe3cccd9ecf617f51e96078aee8cfc7b5b3106))
+
 ## [1.361.0](https://github.com/promptctl/cc-candybar/compare/v1.360.0...v1.361.0) (2026-12-28)
 
 ### Features
