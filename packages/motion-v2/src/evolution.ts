@@ -1,8 +1,12 @@
 import { checkedAccess, NumericalFault } from "./provision.js";
 import type { Interval, Step, Operation } from "./description.js";
-import { hold, type Capture, type Scalar } from "./values.js";
+import { hold, isScalar, type Capture, type Scalar } from "./values.js";
 
 import { captureNeeds, type Need } from "./needs.js";
+export function eventPayload(value: unknown): Scalar {
+  if (!isScalar(value)) throw TypeError("expected a scalar occurrence");
+  return value;
+}
 export interface TimedOccurrence<E extends Scalar = Scalar> {
   readonly offset: Step;
   readonly payload: E;
@@ -100,10 +104,7 @@ function activity(
   const occurrences: TimedOccurrence[] = [];
   for (let i = 0; i < length; i++) {
     const event = read(values, i);
-    if (
-      (event !== null && typeof event === "object") ||
-      typeof event === "function"
-    ) {
+    if (!isScalar(event)) {
       const offset = read(event, "offset"),
         unit = read(offset, "unit"),
         value = read(offset, "value");
@@ -116,7 +117,7 @@ function activity(
         throw RangeError("occurrence outside interval");
       occurrences.push({
         offset: Object.freeze({ unit, value }),
-        payload: read(event, "payload"),
+        payload: eventPayload(read(event, "payload")),
       });
     } else occurrences.push({ offset: step, payload: event });
   }

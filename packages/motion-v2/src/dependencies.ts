@@ -1,4 +1,5 @@
 import type { Timing } from "./schedule.js";
+import { isScalar } from "./values.js";
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
@@ -401,11 +402,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 }
                 const before = () => {
                   const value = previous();
-                  if (
-                    typeof value === "function" ||
-                    (value !== null && typeof value === "object")
-                  )
-                    earlier?.delete(input);
+                  if (!isScalar(value)) earlier?.delete(input);
                   return value;
                 };
                 if (differs(input, before, capture, checkActive))

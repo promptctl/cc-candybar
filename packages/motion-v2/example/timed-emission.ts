@@ -159,3 +159,31 @@ for (const playback of [1, 0.5]) {
   )
     throw Error("future alarm survived disposal");
 }
+
+{
+  const w = createTimedWorld(Symbol(), step);
+  const scratch = { n: 0 };
+  const invalid = w.edit((d) => {
+    // @ts-expect-error No reader owns a mutable payload.
+    d.emitAt(tick(2), "invalid", scratch);
+  });
+  if (invalid.accepted || invalid.cause !== "provider refused" || w.time.wake)
+    throw Error("captured mutable alarm");
+  result(
+    w.edit((d) => {
+      // @ts-expect-error An interval cannot lend a mutable payload either.
+      d.onInterval(() => ({
+        needs: [],
+        occurrences: [{ offset: step, payload: scratch }],
+      }));
+    }),
+  );
+  const report = w.time.advance(1);
+  if (
+    report.accepted ||
+    report.cause !== "provider refused" ||
+    report.occurrences.length ||
+    report.tick.value !== 0
+  )
+    throw Error("captured mutable payload");
+}

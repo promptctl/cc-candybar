@@ -9,6 +9,12 @@ export type Scalar =
   | symbol
   | null
   | undefined;
+export function isScalar(value: unknown): value is Scalar {
+  return (
+    value === null || (typeof value !== "function" && typeof value !== "object")
+  );
+}
+
 export type Description<T> = Subject<symbol, { initial: T }>;
 export type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 

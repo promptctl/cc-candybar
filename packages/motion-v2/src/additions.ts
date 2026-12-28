@@ -22,6 +22,7 @@ import {
 import type { Interval, Tick } from "./description.js";
 import {
   history,
+  eventPayload,
   periodic,
   type Activity,
   type Evolution,
@@ -299,7 +300,7 @@ export function additions<W extends symbol>(
       return scheduleRequest<Emits<E>>(tick, cause, (when) => ({
         ...when,
         kind: "event",
-        payload,
+        payload: resources.prepare(when.owner, () => eventPayload(payload)),
       }));
     },
     queueRelease(tick, cause, target) {
