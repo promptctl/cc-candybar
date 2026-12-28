@@ -4,15 +4,22 @@
     {
       "version": "pr-1350",
       "ref": "refs/pull/1350/merge",
-      "sha": "b37ac7c9c2b2e664d5efbe2107ca48d5cf4c10d5",
-      "timestamp": "2026-12-28T13:47:29.935Z",
+      "sha": "99d67bdd28d123f30535513c4ea67ed8b1c0ed74",
+      "timestamp": "2026-12-28T13:53:41.828Z",
       "commits": [
         {
-          "sha": "b37ac7c9c2b2e664d5efbe2107ca48d5cf4c10d5",
+          "sha": "99d67bdd28d123f30535513c4ea67ed8b1c0ed74",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:45:34-07:00",
-          "message": "Merge 8d30db1cc10aa52ab7d51d60524858fca396d6ea into defe5402f52ccbb383a173827504e8846a2e13ee\n"
+          "timestamp": "2026-12-28T13:51:11Z",
+          "message": "Merge 4ebb874e4528dbfb3dd865b52a6d8034f817540c into defe5402f52ccbb383a173827504e8846a2e13ee\n"
+        },
+        {
+          "sha": "4ebb874e4528dbfb3dd865b52a6d8034f817540c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:50:16-07:00",
+          "message": "fix(motion): close provider access before diagnostics and retired reads\n"
         },
         {
           "sha": "8d30db1cc10aa52ab7d51d60524858fca396d6ea",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T04:40:58-07:00",
           "message": "refactor(motion): separate face selection from the coverage calculation\n"
-        },
-        {
-          "sha": "104a5e730e6c6617f94a95ebcb306322249dcdd2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T04:40:06-07:00",
-          "message": "feat(motion): measure covered face area from independent bulk providers\n"
         }
       ]
     },
