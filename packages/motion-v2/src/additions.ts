@@ -1,3 +1,5 @@
+import type { InputAt } from "./input.js";
+import type { Calculation } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -24,6 +26,20 @@ import { application, type Projection } from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
 export interface Additions<W extends symbol> {
+  derive<
+    T,
+    I,
+    const D extends readonly [PropertyKey, ...PropertyKey[]],
+    const P extends Readonly<
+      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
+    >,
+  >(
+    target: Reference<W, T> | Local<Reference<W, T>>,
+    operation: Operation<I, NoInfer<T>>,
+    roles: D,
+    provider: P,
+    project: NoInfer<Projection<D, P, I>>,
+  ): Local<Lifetime<W>>;
   admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
   slot<T>(
     description: Description<T>,
@@ -65,15 +81,18 @@ export function additions<W extends symbol>(
     enroll: (release: () => undefined) => void;
   }
   let failure:
-    | Extract<ReturnType<typeof select<W, Declarations>>, { cause: string }>
+    | Extract<ReturnType<typeof select>, { cause: string }>
     | undefined;
   const links: Connection[] = [];
+  const calculations: Array<Calculation<W>> = [];
   const requests = new Map<Reading<W, unknown>, () => void>();
 
-  function resolve(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
-    return input instanceof Local
-      ? (names.get(input) as Reference<W, unknown> | undefined)
-      : input;
+  function resolve<R extends Reading<W, unknown>>(input: R | Local<R>) {
+    return input instanceof Local ? (names.get(input) as R | undefined) : input;
+  }
+  function reading(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
+    const ref = resolve(input);
+    return ref && { reading: ref };
   }
 
   function initial<T, R extends Reference<W, T>>(
@@ -102,7 +121,7 @@ export function additions<W extends symbol>(
   ) {
     const name = new Local<R>();
     names.set(name, ref);
-    const selection = select(ref, roles, provider, resources.get, resolve);
+    const selection = select(ref, roles, provider, resources.get, reading);
     if (selection.cause) failure ??= selection;
     else {
       const { uses } = selection;
@@ -112,6 +131,60 @@ export function additions<W extends symbol>(
   }
 
   const commands: Additions<W> = {
+    derive(target, operation, roles, provider, project) {
+      const name = new Local<Lifetime<W>>();
+      const owner = pending.reserveLink();
+      names.set(name, owner.ref);
+      const destination = resolve(target);
+      if (!destination) {
+        failure ??= { cause: "inactive endpoint", role: "output", target };
+        return name;
+      }
+      const selected = select(
+        owner.ref,
+        roles,
+        provider,
+        resources.get,
+        (input: InputAt<W, unknown>) => {
+          const source = resolve(resources.get(input, "source"));
+          if (!source) return undefined;
+          return {
+            reading: source,
+            when: resources.get(input, "when"),
+          };
+        },
+      );
+      if (selected.cause) failure ??= selected;
+      else {
+        const inputs = selected.uses;
+        const calculate = application(inputs, operation, project);
+        calculations.push({
+          owner: owner.ref,
+          inputs,
+          outputs: [
+            {
+              reading: destination,
+              assign: (writes, result) =>
+                writes.set(destination, result as ReturnType<typeof operation>),
+            },
+          ],
+          evaluate: (sample) => [calculate(sample)],
+        });
+        links.push({
+          uses: [
+            ...inputs,
+            {
+              role: "output",
+              owner: owner.ref,
+              exclusive: false,
+              reading: destination,
+            },
+          ],
+          enroll: owner.enroll,
+        });
+      }
+      return name;
+    },
     admit<T>(allocate: () => Location<T>) {
       const name = new Local<Reference<W, T>>();
       const value = pending.reserve<T>();
@@ -141,6 +214,7 @@ export function additions<W extends symbol>(
   };
   return {
     commands,
+    calculations,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
     value: pending.value,
     checkMembership(

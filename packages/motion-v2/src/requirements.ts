@@ -6,6 +6,7 @@ import {
   type Read,
   type Reading,
 } from "./access.js";
+import type { InputAt } from "./input.js";
 import type { Operation } from "./description.js";
 
 export interface Requirement<K extends PropertyKey, T> {
@@ -54,7 +55,7 @@ type Key<D> = D extends { readonly role: infer K } ? K : D;
 type Value<R> =
   R extends Local<infer Ref>
     ? Value<Ref>
-    : R extends Reading<symbol, infer T>
+    : R extends Reading<symbol, infer T> | InputAt<symbol, infer T>
       ? T
       : never;
 // A dynamic key without an index signature makes no promise about the
@@ -107,8 +108,8 @@ export interface Use<W extends symbol> {
 
 // [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the
 // author’s rule and its key before calling any of the provider's getters.
-type Selected<W extends symbol> =
-  | { readonly uses: ReadonlyArray<Use<W>>; readonly cause?: never }
+type Selected<W extends symbol, Extra> =
+  | { readonly uses: ReadonlyArray<Use<W> & Extra>; readonly cause?: never }
   | {
       readonly cause:
         | "inactive endpoint"
@@ -119,15 +120,17 @@ type Selected<W extends symbol> =
       readonly target: object;
     };
 
-export function select<W extends symbol, D extends Declarations>(
+export function select<
+  W extends symbol,
+  Endpoint extends object,
+  Extra extends { reading: Reading<W, unknown> },
+>(
   owner: Lifetime<W>,
-  roles: D,
-  provider: Endpoints<W, D, true>,
+  roles: Declarations,
+  provider: object,
   get: <S, K extends keyof S>(source: S, key: K) => S[K],
-  resolve: (
-    input: Endpoint<Reading<W, unknown>, true>,
-  ) => Reading<W, unknown> | undefined,
-): Selected<W> {
+  resolve: (input: Endpoint) => Extra | undefined,
+): Selected<W, Extra> {
   const declared = [];
   const seen = new Set<PropertyKey>();
   const count = get(roles, "length");
@@ -151,25 +154,20 @@ export function select<W extends symbol, D extends Declarations>(
       accepts: rule && ((value: never) => Reflect.apply(rule, item, [value])),
     });
   }
-  const uses: Array<Use<W>> = [];
+  const uses: Array<Use<W> & Extra> = [];
   for (const { role, accepts, exclusive } of declared) {
-    const input = get(
-      provider as Partial<
-        Record<PropertyKey, Endpoint<Reading<W, unknown>, true>>
-      >,
-      role,
-    );
+    const input = get(provider as Partial<Record<PropertyKey, Endpoint>>, role);
     if (input === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
-    const reading = resolve(input);
-    if (!reading)
+    const selected = resolve(input);
+    if (!selected)
       return { cause: "inactive endpoint", target: input, role } as const;
     // Endpoints pairs each operation with a reading of its own input type.
     uses.push({
       owner,
       exclusive,
       role,
-      reading,
+      ...selected,
       accepts: accepts as Operation<unknown, boolean> | undefined,
     });
   }

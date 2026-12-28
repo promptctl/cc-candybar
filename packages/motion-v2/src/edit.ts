@@ -1,3 +1,4 @@
+import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import type {
   Local,
@@ -44,6 +45,7 @@ export type Bindings<R> = R extends readonly unknown[]
 export function proposal<W extends symbol, const R extends Selection<W>>(
   members: ReturnType<typeof registry<W>>,
   required: ReturnType<typeof requirements<W>>,
+  graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
   describe: (draft: Edit<W>) => R,
 ) {
@@ -83,6 +85,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     install(description, ...policy) {
       return adding().install(description, ...policy);
     },
+    derive(target, operation, roles, provider, project) {
+      return adding().derive(target, operation, roles, provider, project);
+    },
     bind(operation, roles, provider, project) {
       return adding().bind(operation, roles, provider, project);
     },
@@ -109,6 +114,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       outputs.push(binding);
     }
   }
+  let publishGraph: (() => void) | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
@@ -116,15 +122,19 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     for (const target of retiring)
       if (!members.get(target))
         return { cause: "inactive reference", target } as const;
-    return (
+    const invalid =
       changes.check(retiring) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
-      )
-    );
+      );
+    if (invalid) return invalid;
+    const proposed = graph.change(added?.calculations ?? [], retiring);
+    if (proposed && "cause" in proposed) return proposed;
+    publishGraph = proposed?.publish;
+    return undefined;
   }
   const invalid = checkMembership();
   if (invalid) return invalid;
@@ -149,6 +159,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     publish() {
       for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
+      publishGraph?.();
       for (const target of retiring) members.retire(target);
       return (returned && outputs) as unknown as Bindings<R>;
     },

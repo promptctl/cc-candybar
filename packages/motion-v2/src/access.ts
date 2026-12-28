@@ -35,9 +35,9 @@ export function source<T>(select: () => () => T): Source<T> {
 }
 
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
-export type Sample<W extends symbol> = (
-  ref: Reading<W, unknown>,
-) => () => unknown;
+export type Sample<W extends symbol> = (use: {
+  readonly reading: Reading<W, unknown>;
+}) => () => unknown;
 export type Evaluation<W extends symbol, T> = (sample: Sample<W>) => T;
 export class Query<W extends symbol, T> extends Access<
   W,
@@ -117,8 +117,8 @@ export function registry<W extends symbol>() {
       change.publish();
       entry.version++;
     },
-    sample(ref: Reading<W, unknown>) {
-      const reading = value(ref);
+    sample(use: { readonly reading: Reading<W, unknown> }) {
+      const reading = value(use.reading);
       if (!reading) throw Error("lost required reading");
       return reading.select();
     },

@@ -1,3 +1,5 @@
+export { accepted, current, type InputAt } from "./input.js";
+export type { CycleEdge } from "./dependencies.js";
 export { propose } from "./description.js";
 export type {
   Operation,
