@@ -2,11 +2,33 @@
 
 **Proposal for Brandon’s review · [CandyMotion v2](README.md) · Lit `candybar-motion-capabilities-0tz4`**
 
-An author cuts a flat part and keeps a mark on it. Another author strikes the mark after moving the part. They should agree on which material survived, even when storage moves. Only the second author needs a physical solver. When the part comes to rest it can remain installed indefinitely, ready for the next impact.
+An author cuts a flat part and keeps a mark on it. Another author strikes the mark after moving the part. They should agree on which material survived, even when storage moves. Only the second author needs a physical solver. You can watch the part collide, settle and wake. It remains installed even when the last view closes.
+
+## What Brandon can run and see
+
+**As soon as the first native step is reliable, deliver a runnable view of the supported box.** Give the developer a single documented way to open the example. A marked box falls under gravity, hits a visible floor and settles. Its off-centre mark makes rotation visible. Leave the box on screen at rest. A fresh physical strike makes that same box lift and rotate. Provide a host control to strike again. Use the existing recovery fixture and our Rapier fork inside CandyMotion. The early strike can be the fixture’s own accepted input. The later demonstration uses the public point-load capability.
+
+The working view is required evidence. Attaching it to a simulation is optional. A small browser example can draw these shapes directly. Keep the same presenter when the rectangular outline becomes a cut piece, including its open notch and surviving mark.
+
+| Owner | Supplies | Can be removed independently |
+| --- | --- | --- |
+| Simulation host | Elapsed time and accepted edits, including a strike. Honors the world’s next physical wake. | Run with no display or repaint callback. Keep explicit input available after the last view closes. |
+| Mechanical integration | Accepted pose, physical activity and supported impact facts. Owns the Rapier objects. | Omit the integration for pure geometry. Drawing code has no native handle. |
+| Presenter | Projects an accepted shape, pose and mark from one revision and tick into a view. Owns drawing resources and pending repaints. | Unsubscribe while falling. The host still advances the same body. Reattach from the current accepted reading. |
+| Visual effect | A short highlight with its own presentation time and last repaint. | Cancel the highlight during motion or let it finish while physics sleeps. Neither action edits the world. |
+
+**How to challenge the separation**
+
+1. Watch the fall and first contact in a real window. Force a late refusal after a native step that would visibly change the pose. Observe the display before retry. Only accepted poses may appear, even for a single frame. Check the drawn mark against a projected accepted point. Change an accepted input before retry so the rejected pose differs from both the last accepted one and the retry. A static picture or an event log alone cannot pass.
+2. Compare identical physical inputs at identical simulation ticks headlessly, with one view, with two views at different scales and with irregular or missing repaint opportunities. Detach the last view in flight, advance through impact, then reattach. Record the accepted contact while no view exists, before requesting reattachment. On the early box use the accepted motion at the support. On the cut piece use the solved contact evidence. The first new drawing must show the current pose. No replayed impact or duplicate strike. Compare pose, velocities, physical event counts and order, membership, sleep and wake ticks and native advances. Count repaints separately. A passive view can skip drawing intermediate frames.
+3. At rest, request a 200 ms presentation-only highlight in one view. Show brightness 1, 0.5 and 0 at 0, 100 and 200 ms of presentation time. Let the last repaint clear it. Expect zero native steps, physical wake requests or membership changes. In a second run cancel it midway and check that this view stops requesting frames for it. A different view and the body remain live. Press **Strike** and verify a new accepted impulse, movement and a second rest. Repeat with no view using the same input.
+4. Keep evidence from the actual run. Include a launch command, a short recording of fall, impact, rest and wake, the matching accepted ticks and the result of the no-view comparison. The first recording uses the native box. The final one uses the cut part and the same presenter.
+
+The [presenter and host roles](PARTICIPATION.md#12-presenter) already describe this separation. No display callback steps the solver. A drawing can request another frame without requesting another physical interval.
 
 ## What needs a decision
 
-The [approved world model](MODEL.md) already defines identity, timing, publication and work. This proposal applies it to the first real geometry operations and our Rapier integration. The [participation contracts](PARTICIPATION.md) continue to govern. The scope proposed here is straight-sided planar material, straight cuts on supplied data, rigid mechanics, contact evidence and rest. A cut before installation and the remapping of a logical attachment do not require a physical failure law or a native joint.
+The [approved world model](MODEL.md) already defines identity, timing, publication and work. This proposal applies it to the first real geometry operations and our Rapier integration. The [participation contracts](PARTICIPATION.md) continue to govern. The scope proposed here is straight-sided planar material, straight cuts on supplied data, rigid mechanics, contact evidence, rest and a small live view of the accepted results. A cut before installation and the remapping of a logical attachment do not require a physical failure law or a native joint.
 
 | Question | Proposed answer | Case that would give a different answer |
 | --- | --- | --- |
@@ -15,6 +37,16 @@ The [approved world model](MODEL.md) already defines identity, timing, publicati
 | What survives rejection? | The prior numerical state, unspent inputs and pending work, including the history that decides future rest. Preserve any independently accepted edit. | A body can have the right pose and velocity and still sleep dozens of ticks late. |
 | Who owns a pending input? | Keep each accepted input attributable to its intended lifetime. An edit that cannot preserve a survivor’s pending input must fail intact. Explicitly withdrawing the input’s own receiver still cancels its pending work under the existing contract. | Replacing A changes the group that advances B. B’s impulse vanishes if that change silently retires B’s receiver too. |
 | What makes an impulse observable? | Report an exchange only for the interval whose solve supplied it, once. A retained reading keeps its original instant. | A supported pair sleeps while a third body moves. Re-reading the last nonzero manifold must leave the current transfer count at zero for that pair. |
+
+## Removing the view and removing the floor
+
+After a quiet interval, close a view. The box stays asleep on its support. In a separate trial, with every view already closed, withdraw or lower the physical support. The affected solve must run the next interval. Reject that same edit and no wake is due. A distant box on its own floor stays asleep in all cases.
+
+**Direct fork check.** Use 10 ms steps, gravity (0,−10) m/s², unit density and two boxes with half-extents (1,0.5) m starting at y = 2 m. Place the centres at x = 0 and 20 m. Each floor has half-extents (6,0.25) m at y = −0.25 m. Both boxes slept at tick 114. After removing the first support, or lowering it to y = −4 m, the box still reported asleep and the active iterator counted zero. One step gave vertical velocity −0.1 m/s. After twelve steps its height fell from 0.49988 to 0.42638 m. The second box stayed asleep. The unchanged control held its height. Even an upward impulse woke the body before the active iterator reflected it.
+
+After a late refusal, leave all views detached and strike only the distant box in the same integration. Compare twelve intervals with a control in which nobody tried to change the floor. The first box must remain supported and asleep at the same height. A leaked floor removal or displacement would pass the immediate checks and make it fall on the next native step.
+
+An accepted edit can require physical work before native activity reveals it. The integration must express this need through the existing scheduler. Waiting for the next draw strands a headless body. Keeping a poll running at rest defeats the sleep contract.
 
 ## One physical prediction across the tickets
 
@@ -120,6 +152,27 @@ draft.submit(port, "wrong unit", {...hit, x: force}, copy)
 
 The concrete symbols catch mismatched declarations. A symbol on a load describes a body. The installed receiver supplies a lifetime. If one receiver serves several bodies, the selected member also needs a live identity. Replace A with a body using the same description symbol and native slot. A’s queued impulse must never reach its replacement, and a surviving B must keep its own input. An author may deliberately submit a new load to the new binding.
 
+The presenter can subscribe through the existing public observation contract. For a fixed outline and mark, one selected pose carries all changing coordinates. A changing outline would need to be selected with that pose at the same accepted instant.
+
+```ts
+import type { InputAt, Sample, Tick, Watch } from "@promptctl/candymotion"
+type Pose = Readonly<{ centre: Point<"world">, angle: Quantity<"rad"> }>
+type Stamp = Readonly<{ tick: Tick }>
+declare const watchPose: Watch<typeof scope, Stamp>
+declare const committed: InputAt<typeof scope, Pose, "accepted">
+declare const provisional: InputAt<typeof scope, Pose, "current">
+declare const draw: (frame: Sample<Pose> & Stamp) => void
+const view = watchPose([committed], pose => pose, draw)
+if (view.accepted) view.result.unsubscribe()
+// @ts-expect-error Current interval inputs may still be rejected.
+watchPose([provisional], pose => pose, draw)
+declare const untimed: Sample<Pose>
+// @ts-expect-error A revision alone cannot date a picture after an idle skip.
+draw(untimed)
+```
+
+The stamp identifies the simulation instant of the sample. The host may provide many, one or no display opportunities before the next accepted change.
+
 ## Acceptance, refusal and the next interval
 
 A mutable Rapier world can advance before another participant refuses. The foundation delays publication of a new history value. That alone cannot undo mutations behind a handle. This is the first native integration decision. Prove the obligations below before relying on the solver for complex shapes.
@@ -139,17 +192,17 @@ Recovery from an attempted interval and continuation in a different host are sep
 | Lit suffix | First use | Independent challenge | What stays unchanged |
 | --- | --- | --- | --- |
 | `.37o` | Region and boundary queries on the ring | Bind the same measure to a triangle, move the data in packed storage, change only paint | Frame, selected coverage and idle work |
-| `.xbz` | A native step and its refusal | A supported body near sleep, a peer world and a failing later participant | Accepted prefix, hidden history and peer state |
+| `.xbz` | See a Rapier box fall, settle and wake | Hide the view during a late refusal. Repeat with a forced repaint before retry. | Accepted prefix, hidden history, peer state and the last accepted picture |
 | `.7u8` | Recover source artwork after a cut | Follow an edited anchor on an unpainted sheet using the same computed mapping | A refused ambiguous remap leaves the original connection intact |
 | `.kj6` | Hollow rigid shape | Rotate a concave part and compare an independently measured probe and centre | Voids, mass properties and unrelated identity |
 | `.fqs` | A submitted impulse at a mark | A computed second impulse creates a pure couple. Replace a different group member before delivery. | Correct force duration, target, points and transfer count |
 | `.jy6` | A solved collision | A sensor overlap, static support and a separate moving pair | No fabricated impulse, duplicated exchange or mutation by observation |
-| `.dqs` | Resume by a direct strike | A moving peer hits the sleeping body. Vary playback, pause and observer count. | A disconnected body remains asleep and installed |
-| `.4sf` | A clean package consumer runs the whole trace | An independent outline and load source substitute through declared capabilities | No runtime, solver or host branch for the example |
+| `.dqs` | See the cut part wake on a direct strike | A moving peer hits the sleeping body. Cancel a highlight or close both views. | The other sleepers remain installed and quiet |
+| `.4sf` | A clean package consumer runs the trace visibly and headlessly | An independent outline and load source substitute through declared capabilities | No runtime, solver or host branch for the example |
 
 ## Check against the wider design
 
-These are paper predictions for [the section 9 scenarios](CONFORMANCE.md#the-architecture-checks). Numbers follow that table. They limit what the first tranche can assume. They add no application deliverables.
+These are paper predictions for [the section 9 scenarios](CONFORMANCE.md#the-architecture-checks). Numbers follow that table. They limit what the first tranche can assume. The box and cut-piece views exercise presentation directly. The larger application studies remain design checks.
 
 | Cases | Constraint on this tranche | Discriminating change |
 | --- | --- | --- |
@@ -164,7 +217,7 @@ For **Welding** a mark can survive while the live label changes. **Machinery** c
 
 ## Review and delivery
 
-The proposal and all eight Lit plans form one review candidate. They cover 26 observable behaviors. Measure the region directly before installing a reader. Prove recovery with a native box before making a solver depend on generated shapes. The cut depends only on the planar region. It follows the recovery trial in the queue so we learn early whether the solver can meet the acceptance contract.
+The proposal and all eight Lit plans form one review candidate. They cover 29 observable behaviors. Measure the region directly before installing a reader. Prove recovery with a native box before making a solver depend on generated shapes. The cut depends only on the planar region. It follows the recovery trial in the queue so we learn early whether the solver can meet the acceptance contract.
 
 The combined demonstration tests composition. It must require no additional runtime behavior. A missing capability belongs with the ticket that owns it.
 
