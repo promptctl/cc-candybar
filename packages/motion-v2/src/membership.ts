@@ -182,7 +182,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       return access(allocate, () =>
         commit(() => {
           const location = allocate();
-          return members.enroll<T>(
+          return members.reserve<T>().enroll(
             {
               read: () =>
                 exclusive("provider read in progress", () => location.read()),
@@ -225,7 +225,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     ) {
       return releasable(target, () => {
         const prepared = hold(replacement.initial, policy[0]);
-        return retire(target, () => members.enroll(prepared));
+        return retire(target, () => members.reserve<U>().enroll(prepared));
       });
     },
   };

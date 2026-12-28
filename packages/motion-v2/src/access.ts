@@ -30,8 +30,10 @@ export type Lifetime<W extends symbol> = Access<W, Retire>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
 // A local name cannot designate a live member, even after acceptance.
+declare const binding: unique symbol;
 export class Local<Ref> {
-  declare private readonly binding: Ref;
+  declare private readonly local: void;
+  declare readonly [binding]: Ref;
 }
 
 type Member = Retire &
@@ -52,7 +54,23 @@ export function registry<W extends symbol>() {
     return entry?.kind === "value" ? entry.storage : undefined;
   }
 
+  function reserve<T>() {
+    const ref: Reference<W, T> = new Access<W, Location<T>>();
+    Object.freeze(ref);
+    return {
+      ref,
+      enroll(
+        storage: Stored<T>,
+        retire: () => undefined = () => undefined,
+      ): Reference<W, T> {
+        members.set(ref, { kind: "value", storage, retire });
+        return ref;
+      },
+    };
+  }
+
   return {
+    reserve,
     value,
     publishInto(destination: { add(ref: object, member: Member): void }) {
       for (const [ref, member] of members) destination.add(ref, member);
@@ -62,15 +80,6 @@ export function registry<W extends symbol>() {
     },
     get: (ref: Lifetime<W>) => members.get(ref),
     delete: (ref: Lifetime<W>) => members.delete(ref),
-    enroll<T>(
-      storage: Stored<T>,
-      retire: () => undefined = () => undefined,
-    ): Reference<W, T> {
-      const ref = new Access<W, Location<T>>();
-      Object.freeze(ref);
-      members.set(ref, { kind: "value", storage, retire });
-      return ref;
-    },
     link(retire: () => undefined): Lifetime<W> {
       const ref = new Access<W, Retire>();
       Object.freeze(ref);

@@ -179,3 +179,30 @@ if (
   result(world.read(survivor)) !== 3
 )
   throw Error("stale write to a moved row");
+
+function incompatibleLocal() {
+  world.edit((edit) => {
+    const count = edit.install(point);
+    // @ts-expect-error A numeric local cannot name a text value.
+    const label: Local<Reference<typeof stage, string>> = count;
+    const title = {
+      role: "title",
+      accepts: (s: string) => s.startsWith("4"),
+    } as const;
+    // @ts-expect-error The endpoint is numeric, independent of its lifetime.
+    edit.connect([title], { title: count });
+    return [label] as const;
+  });
+}
+const missing = world.edit((edit) => {
+  const panel = edit.install({ id: pin, initial: { width: 1 } }, () => {
+    throw Error("prepared data before resolving a missing endpoint");
+  });
+  return [edit.connect(spring, { left: panel, [pin]: undefined })] as const;
+});
+if (
+  missing.accepted ||
+  missing.cause !== "missing endpoint" ||
+  missing.role !== pin
+)
+  throw Error("wrong endpoint");

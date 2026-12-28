@@ -59,7 +59,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     name: Local<Lifetime<W>>;
   }> = [];
   const changes = writes(members, checkOpen);
-  const requests = new Map<Local<Lifetime<W>>, () => void>();
+  const requests = new Map<Reading<W, unknown>, () => void>();
 
   function resolve(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
     return input instanceof Local
@@ -72,8 +72,10 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     install<T>(description: Description<T>, ...policy: Capture<T>) {
       checkOpen();
       const name = new Local<Reference<W, T>>();
-      requests.set(name, () =>
-        names.set(name, pending.enroll(hold(description.initial, policy[0]))),
+      const value = pending.reserve<T>();
+      names.set(name, value.ref);
+      requests.set(value.ref, () =>
+        value.enroll(hold(description.initial, policy[0])),
       );
       return name;
     },
@@ -97,17 +99,23 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     const count = returned.length;
     for (let i = 0; i < count; i++) {
       const name = returned[i];
-      if (!name || (!requests.has(name) && !connections.has(name)))
+      if (!name || (!names.has(name) && !connections.has(name)))
         return { cause: "foreign local", target: name ?? returned } as const;
       outputs.push(name);
     }
   }
-  for (const create of requests.values()) create();
   for (const [name, resolveConnection] of connections) {
     const chosen = resolveConnection();
     if (chosen.cause) return chosen;
     links.push({ name, uses: chosen.uses });
   }
+  for (const { uses } of links) {
+    for (const { reading, role } of uses) {
+      if (!requests.has(reading) && !members.value(reading))
+        return { cause: "inactive endpoint", target: reading, role } as const;
+    }
+  }
+  for (const create of requests.values()) create();
   const selection = changes.prepare();
   if (selection.cause) return selection;
   const { prepared } = selection;
