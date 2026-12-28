@@ -70,9 +70,19 @@ export type Target<W extends symbol, T = unknown> =
 // [LAW:types-are-the-program] Fields can supply a function, but enumerating
 // its properties cannot reconstruct a call signature.
 type Callable = (...args: never[]) => unknown;
-export type Inputs<W extends symbol, I> = I extends Callable
+// [LAW:types-are-the-program] A role from a different input alternative
+// cannot bypass its binding type as an extra property of this one.
+type Keys<I> = I extends unknown ? keyof I : never;
+type OtherRoles<I, K extends PropertyKey> = {
+  readonly [P in Exclude<K, keyof I>]?: never;
+};
+export type Inputs<
+  W extends symbol,
+  I,
+  K extends PropertyKey = Keys<I>,
+> = I extends Callable
   ? never
-  : {
+  : OtherRoles<I, K> & {
       readonly [K in keyof I]: Target<W, I[K]>;
     };
 
@@ -166,15 +176,23 @@ export interface Timed<W extends symbol, T> {
   readonly timing: "current" | "accepted";
   readonly target: Target<W, T>;
 }
-export type TimedInputs<W extends symbol, I> = I extends Callable
+export type TimedInputs<
+  W extends symbol,
+  I,
+  K extends PropertyKey = Keys<I>,
+> = I extends Callable
   ? never
-  : {
+  : OtherRoles<I, K> & {
       readonly [K in keyof I]: Timed<W, I[K]>;
     };
 
+// A producer requires only the write capability of its destination.
+type Writer<W extends symbol, T> = Admission<W> & {
+  readonly [writable]: Operation<T, unknown>;
+};
 export type Destination<W extends symbol, T> =
-  | Reference<W, symbol, T>
-  | Local<Reference<W, symbol, T>>;
+  | Writer<W, T>
+  | Local<Writer<W, T>>;
 
 export type Participant<
   Id extends symbol,

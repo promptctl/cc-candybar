@@ -42,7 +42,7 @@ import {
   type Execution,
   type Dependency,
 } from "./plan.js";
-import { prepare, release } from "./resources.js";
+import { causeOf, prepare, release } from "./resources.js";
 import {
   arrangement,
   check,
@@ -114,7 +114,7 @@ function perform(
   } catch (error) {
     return {
       kind: "fault",
-      cause: error instanceof Error ? error.message : String(error),
+      cause: causeOf(error),
     };
   }
 }
@@ -388,7 +388,7 @@ function proposal<W extends symbol>(
       id: Id,
       output: Destination<W, T>,
       operation: Operation<I, NoInfer<T>>,
-      sources: TimedInputs<W, NoInfer<I>>,
+      sources: NoInfer<TimedInputs<W, I>>,
     ) {
       return calculation(id, [output], sources, {
         derive: operation as Operation<unknown, unknown>,
@@ -401,7 +401,7 @@ function proposal<W extends symbol>(
       O extends readonly [unknown, ...unknown[]],
     >(
       participant: Participant<Id, S, I, O>,
-      sources: TimedInputs<W, NoInfer<I>>,
+      sources: NoInfer<TimedInputs<W, I>>,
       outputs: Destinations<W, NoInfer<O>>,
       options: Uses = {},
     ) {
@@ -423,7 +423,7 @@ function proposal<W extends symbol>(
     bind<Id extends symbol, I extends object, O>(
       id: Id,
       operation: Operation<I, O>,
-      sources: Inputs<W, NoInfer<I>>,
+      sources: NoInfer<Inputs<W, I>>,
     ) {
       const ref = new Query<W, Id, I, O>(instance, id, operation);
       const bound = endpoints(ref, sources);

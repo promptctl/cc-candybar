@@ -212,7 +212,7 @@ value(fixed.compute(5));
 if (value(fixed.read(fast.a)) !== 8 || value(fixed.read(fast.b)) !== 12)
   throw Error("constant output stalled history");
 
-for (const mode of ["refuse", "fault", "throw"] as const) {
+for (const mode of ["refuse", "fault", "throw", "record"] as const) {
   const world = createWorld(Symbol());
   let calls = 0,
     releases = 0;
@@ -222,6 +222,8 @@ for (const mode of ["refuse", "fault", "throw"] as const) {
       calls++;
       if (at.to.value === 2 && speed === 2) {
         if (mode === "throw") throw Error("native stop");
+        if (mode === "record")
+          throw Object.assign(Object.create(null), { message: "native stop" });
         return { kind: mode, cause: "native stop" };
       }
       return { kind: "advance", next: n + speed, output: [n + speed] };
@@ -364,3 +366,73 @@ if (
   hidden.withdraw(run.active).accepted
 )
   throw Error("private history invalidated a public binding");
+
+let released = 0;
+const broken = hidden.install(cell(0), {
+  providers: [
+    {
+      name: "incompatible",
+      prepare(retain) {
+        retain(() => {
+          released++;
+        });
+        throw Object.create(null);
+      },
+    },
+  ],
+});
+if (
+  broken.accepted ||
+  broken.requirement !== "incompatible" ||
+  !broken.cause ||
+  released !== 1
+)
+  throw Error("undeliverable failure stranded an acquisition");
+
+type Command = { speed: number } | { offset: string };
+const show: Operation<Command, string> = (i) =>
+  "offset" in i ? i.offset : String(i.speed);
+const commands: Participant<symbol, number, Command, readonly [string]> = {
+  id: Symbol(),
+  initial: 0,
+  evolution(n, i) {
+    return { kind: "advance", next: n + 1, output: [show(i)] };
+  },
+};
+const one: Participant<symbol, number, {}, readonly [1]> = {
+  id: Symbol(),
+  initial: 0,
+  evolution(n) {
+    return { kind: "advance", next: n + 1, output: [1] };
+  },
+};
+const test = createWorld(Symbol());
+const shown = value(
+  test.edit((d) => {
+    const n = d.install(cell(7)),
+      text = d.install({ id: Symbol(), initial: "ok" });
+    const out = d.install({ id: Symbol(), initial: "" }),
+      broad = d.install(cell(0));
+    d.evolve(commands, { speed: accepted(n) }, [out]);
+    d.evolve(one, {}, [broad]);
+    return { out, broad, query: d.bind(Symbol(), show, { offset: text }) };
+  }),
+);
+value(test.compute());
+if (
+  value(test.read(shown.out)) !== "7" ||
+  value(test.evaluate(shown.query)) !== "ok" ||
+  value(test.read(shown.broad)) !== 1
+)
+  throw Error("alternative input or broader output");
+function mixed(d: Parameters<Parameters<typeof test.edit>[0]>[0]) {
+  const n = d.install(cell(7)),
+    text = d.install({ id: Symbol(), initial: "" });
+  const both = { speed: accepted(n), offset: accepted(n) };
+  // @ts-expect-error A numeric offset cannot ride along as an extra speed input.
+  d.evolve(commands, both, [text]);
+  // @ts-expect-error The same input alternatives apply to derived results.
+  d.derive(Symbol(), text, show, both);
+  // @ts-expect-error Direct queries must reject the same ambiguous binding.
+  d.bind(Symbol(), show, { speed: n, offset: n });
+}
