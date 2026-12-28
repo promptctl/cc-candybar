@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "fdc5673d7a9eed43ef33843e428b61e558ffe0c6",
-      "timestamp": "2026-12-28T11:59:55.097Z",
-      "commits": [
-        {
-          "sha": "fdc5673d7a9eed43ef33843e428b61e558ffe0c6",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T11:57:20Z",
-          "message": "chore(release): set `package.json` to 1.374.0\n\n## [1.374.0](https://github.com/promptctl/cc-candybar/compare/v1.373.0...v1.374.0) (2026-12-28)\n\n### Features\n\n* **motion:** publish connected edits and exclusive slot swaps atomically ([#1346](https://github.com/promptctl/cc-candybar/issues/1346)) ([7b26175](https://github.com/promptctl/cc-candybar/commit/7b26175afcd33abc6a8e25c71f9be9af1cb62123))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1347",
       "ref": "refs/pull/1347/merge",
-      "sha": "de5fee4873d69554283a1868a8ffc9585b29faeb",
-      "timestamp": "2026-12-28T11:57:05.164Z",
+      "sha": "b03f43144ad8b190709508fd6d8282699907f267",
+      "timestamp": "2026-12-28T12:02:42.548Z",
       "commits": [
         {
-          "sha": "de5fee4873d69554283a1868a8ffc9585b29faeb",
+          "sha": "b03f43144ad8b190709508fd6d8282699907f267",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T11:53:04Z",
-          "message": "Merge c4334e66e86a07d9ae4e830a60264ab8e9051abb into 7b26175afcd33abc6a8e25c71f9be9af1cb62123\n"
+          "timestamp": "2026-12-28T11:59:40Z",
+          "message": "Merge dfb7e1d825f2113e8423db5602bae100172f51db into fdc5673d7a9eed43ef33843e428b61e558ffe0c6\n"
+        },
+        {
+          "sha": "dfb7e1d825f2113e8423db5602bae100172f51db",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:58:19-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/bound-operations\n"
+        },
+        {
+          "sha": "ae84ed8124b7cc7479989b58445ef22781c3553e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:58:18-07:00",
+          "message": "fix(motion): prove dynamic input types before rule admission and projection\n"
         },
         {
           "sha": "c4334e66e86a07d9ae4e830a60264ab8e9051abb",
@@ -707,20 +706,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:09:18-07:00",
           "message": "refactor(motion): let solver and standalone callers import the reading alone\n"
-        },
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "fdc5673d7a9eed43ef33843e428b61e558ffe0c6",
+      "timestamp": "2026-12-28T11:59:55.097Z",
+      "commits": [
         {
-          "sha": "e1e31b4872ecf9767b6ab5252ef2fd305004d599",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:08:06-07:00",
-          "message": "refactor(motion): select the reading once for each use of the scalar operation\n"
-        },
-        {
-          "sha": "10ab189973c950598c31eec97638b51a8a8cdff8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:07:17-07:00",
-          "message": "test(motion): measure paired sheets from an independent width reading\n"
+          "sha": "fdc5673d7a9eed43ef33843e428b61e558ffe0c6",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T11:57:20Z",
+          "message": "chore(release): set `package.json` to 1.374.0\n\n## [1.374.0](https://github.com/promptctl/cc-candybar/compare/v1.373.0...v1.374.0) (2026-12-28)\n\n### Features\n\n* **motion:** publish connected edits and exclusive slot swaps atomically ([#1346](https://github.com/promptctl/cc-candybar/issues/1346)) ([7b26175](https://github.com/promptctl/cc-candybar/commit/7b26175afcd33abc6a8e25c71f9be9af1cb62123))\n"
         }
       ]
     },
