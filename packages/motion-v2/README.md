@@ -46,9 +46,10 @@ const panel: Sheet = {
   motion: { initial: 0, evolution: { local: sheet, rule: "translation" } },
 };
 const colored = { ...panel, paint: "blue" };
-const width: Operation<{ readonly width: number }, number> = outline => outline.width;
+type Outline = { readonly width: number };
+const width: Operation<Outline, number> = outline => outline.width;
 const twice: Operation<number, number> = size => size * 2;
-const pairWidth = (outline: Parameters<typeof width>[0]) => twice(width(outline));
+const pairWidth = (outline: Outline) => twice(width(outline));
 const stencil = { width: 3 };
 const blue = { ...stencil, paint: "blue" };
 const red = { ...blue, paint: "red" };
