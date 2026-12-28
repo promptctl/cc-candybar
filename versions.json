@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1335",
-      "ref": "refs/pull/1335/merge",
-      "sha": "45c9d4604e58d6c6d30994587053df3ca9b7e929",
-      "timestamp": "2026-12-28T07:13:22.179Z",
-      "commits": [
-        {
-          "sha": "45c9d4604e58d6c6d30994587053df3ca9b7e929",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T07:10:58Z",
-          "message": "Merge a6172f31213ceb834aaabd9a9260bf3815113292 into b5ca2f218885b791fc09c020fc89aae5c9d206a3\n"
-        },
-        {
-          "sha": "a6172f31213ceb834aaabd9a9260bf3815113292",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:10:43-07:00",
-          "message": "test(motion): verify the accepted point and frame on remapped supports\n"
-        },
-        {
-          "sha": "a763f9afe980ca306ff76c5e9ecb9332fd29ff17",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:08:00-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-transfers-khf\n"
-        },
-        {
-          "sha": "2f66f4eb7cf33886894caf7ab33cfdcef286c51b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:07:30-07:00",
-          "message": "refactor(motion): bind solver evidence to covered output positions\n"
-        },
-        {
-          "sha": "e434b50fbbd5536f61be770e45ca9d8cc93e941c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:05:56-07:00",
-          "message": "refactor(motion): derive receiver batches from submitted changes\n"
-        },
-        {
-          "sha": "31546dd3bbf65f14e10a0706c21906d2991131f0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:04:42-07:00",
-          "message": "feat(motion): account for transfers, external changes and integrated exchanges\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b5ca2f218885b791fc09c020fc89aae5c9d206a3",
-      "timestamp": "2026-12-28T07:11:09.396Z",
+      "sha": "2cbc3425e464f5ded4b3f888967bb0289adc418d",
+      "timestamp": "2026-12-28T07:18:02.733Z",
       "commits": [
         {
-          "sha": "b5ca2f218885b791fc09c020fc89aae5c9d206a3",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T07:07:33Z",
-          "message": "chore(release): set `package.json` to 1.364.0\n\n## [1.364.0](https://github.com/promptctl/cc-candybar/compare/v1.363.0...v1.364.0) (2026-12-28)\n\n### Features\n\n* **motion:** advance stateful and coupled participants once per interval ([#1334](https://github.com/promptctl/cc-candybar/issues/1334)) ([093ffa2](https://github.com/promptctl/cc-candybar/commit/093ffa27fe407e59aa714561177642e066c81902))\n"
+          "sha": "2cbc3425e464f5ded4b3f888967bb0289adc418d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T00:16:10-07:00",
+          "message": "feat(motion): account for transfers and retirement at acceptance (#1335)\n\n* feat(motion): account for transfers, external changes and integrated exchanges\n\n* refactor(motion): derive receiver batches from submitted changes\n\n* refactor(motion): bind solver evidence to covered output positions\n\n* test(motion): verify the accepted point and frame on remapped supports"
         }
       ]
     },
