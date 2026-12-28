@@ -4,15 +4,22 @@
     {
       "version": "pr-1334",
       "ref": "refs/pull/1334/merge",
-      "sha": "ea6a7b1d41a5c594e8a7dd9344424d545fdb97b5",
-      "timestamp": "2026-12-28T06:52:51.527Z",
+      "sha": "a90e53e6aafb4cdbf1d2b18c198bc31372c4da23",
+      "timestamp": "2026-12-28T06:55:04.532Z",
       "commits": [
         {
-          "sha": "ea6a7b1d41a5c594e8a7dd9344424d545fdb97b5",
+          "sha": "a90e53e6aafb4cdbf1d2b18c198bc31372c4da23",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:49:59Z",
-          "message": "Merge 725aa32b3bc1dc8cd923c65af225eeea4cdeabc2 into 8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a\n"
+          "timestamp": "2026-12-27T23:52:23-07:00",
+          "message": "Merge d8ea4af79bb6bcae9d0424ab58ab6f7fc27be664 into 8d50b749c38b9a49b40f5fa230b9bfe6e9c0df8a\n"
+        },
+        {
+          "sha": "d8ea4af79bb6bcae9d0424ab58ab6f7fc27be664",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:52:10-07:00",
+          "message": "fix(motion): preserve valid tuple and dictionary input alternatives\n"
         },
         {
           "sha": "725aa32b3bc1dc8cd923c65af225eeea4cdeabc2",
