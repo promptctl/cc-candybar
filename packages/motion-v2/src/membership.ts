@@ -704,12 +704,14 @@ export function restore<
   identity: (key: Identity<Old>) => Identity<W> | undefined;
 }> {
   try {
-    const { seed, pair, identity } = assembly<Old, W>(saved(ticket, version));
+    const { seed, pair, identity, participant } = assembly<Old, W>(
+      saved(ticket, version),
+    );
     const { world, resume } = plain(scope);
     const result = resume(seed, (d) => declare(d, pair));
     return result.accepted
       ? { ...result, result: { world, bindings: result.result, identity } }
-      : result;
+      : { ...result, target: participant(result.target) };
   } catch (error) {
     if (error instanceof Unsupported) return error.outcome(0);
     return {

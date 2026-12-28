@@ -105,7 +105,7 @@ export function saved(ticket: object, version: string) {
 export function assembly<Old extends symbol, W extends symbol>(state: State) {
   const locals = new Map<object, Key>();
   const fresh = new Map<Key, Lifetime<W>>();
-  const previous = new Map<Key, Key>();
+  const previous = new Map<object, Key>();
   let open = true;
   const pair: Pair<Old, W> = (key, name) => {
     if (!open || locals.has(name) || !state.admissions.has(key))
@@ -121,6 +121,7 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
   return {
     pair,
     identity: fresh.get.bind(fresh),
+    participant: (target: object) => previous.get(target) ?? target,
     seed: {
       revision: state.revision,
       bind(names: ReadonlyMap<object, Lifetime<W>>) {

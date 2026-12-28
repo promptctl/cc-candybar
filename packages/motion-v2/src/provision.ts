@@ -84,8 +84,11 @@ export function provision(
         };
       });
     },
-    acquire<T>(provider: () => Location<T>): Location<T> & Storage<T> {
-      const location = prepare(provider, () => exclusive(provider));
+    acquire<T>(
+      provider: () => Location<T>,
+      target: object = provider,
+    ): Location<T> & Storage<T> {
+      const location = prepare(target, () => exclusive(provider));
       const retire = () => location.retire();
       undo.push(retire);
       const reading = source(() => {

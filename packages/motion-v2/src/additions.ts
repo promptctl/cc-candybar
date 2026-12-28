@@ -117,7 +117,7 @@ export function additions<W extends symbol>(
     names.set(name, value.ref);
     requests.set(value.ref, () =>
       value.enroll(
-        resources.prepare(description, () =>
+        resources.prepare(seed ? value.ref : description, () =>
           hold(seed ? seed.value(value.ref) : (selected as T), policy[0]),
         ),
       ),
@@ -497,7 +497,7 @@ export function additions<W extends symbol>(
       const value = pending.reserve<T>();
       names.set(name, value.ref);
       requests.set(value.ref, () => {
-        const location = resources.acquire(allocate);
+        const location = resources.acquire(allocate, seed && value.ref);
         if (seed) {
           const copy = resources.prepare(
             value.ref,

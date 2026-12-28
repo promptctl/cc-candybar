@@ -167,8 +167,32 @@ const failure = restore(rows, scope, version, (d, pair) => {
   );
   return [] as const;
 });
-if (failure.accepted || log.join() !== "+B,+A,-A,-B")
+if (
+  failure.accepted ||
+  failure.target !== three ||
+  log.join() !== "+B,+A,-A,-B"
+)
   throw Error("resource rollback");
+for (const missing of [one, two]) {
+  const refused = restore(rows, scope, version, (d, pair) => {
+    pair(
+      three,
+      d.admit(() => allocate("C")),
+    );
+    for (const key of [two, one])
+      pair(
+        key,
+        d.admit(() => allocate("row", key !== missing)),
+      );
+    return [] as const;
+  });
+  if (
+    refused.accepted ||
+    refused.cause !== "continuation unavailable" ||
+    refused.target !== missing
+  )
+    throw Error("unknown provider");
+}
 const loaded = result(
   restore(rows, scope, version, (d, pair) => {
     pair(
