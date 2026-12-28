@@ -1,5 +1,4 @@
 import { animatePanel } from "./animation-scheduler.js";
-import { rowHeight, stageHeight } from "./shatter-layout.js";
 import {
   contour,
   fittedArt,
@@ -7,7 +6,7 @@ import {
   type Surface,
 } from "./shatter-art.js";
 import { shatterMotion } from "./shatter-motion.js";
-import { stage, type Viewport } from "./shatter-view.js";
+import { stage } from "./shatter-view.js";
 
 type Fit = ReturnType<typeof fittedArt>;
 
@@ -15,45 +14,14 @@ type Fit = ReturnType<typeof fittedArt>;
 // atlases and instance buffers when it finishes or is interrupted.
 export function shatterDisplay(bar: HTMLElement) {
   const doc = bar.ownerDocument;
-  const bridge = doc.defaultView!.webkit?.messageHandlers?.stageMargins;
   const grid = contour(doc);
   const display = stage(doc.createElement("canvas"));
   const overlay = doc.createElement("canvas");
   const ctx = overlay.getContext("2d")!;
   overlay.dataset.shatter = "";
   overlay.setAttribute("aria-hidden", "true");
-  overlay.style.cssText = "left:0;top:0;width:100%;pointer-events:none";
-  overlay.style.position = bridge ? "fixed" : "absolute";
-  let above = 0,
-    below = 0;
-  function extend(top: number, bottom: number) {
-    if (!bridge || (above === top && below === bottom)) return;
-    above = top;
-    below = bottom;
-    const style = doc.documentElement.style;
-    style.paddingTop = above ? `${above}px` : "";
-    style.paddingBottom = below ? `${below}px` : "";
-    bridge.postMessage({ above, below });
-  }
-  function resize(extent: number, viewport: Viewport) {
-    const { height, top, scale } = viewport;
-    if (bridge) {
-      const center = (rowHeight - top) * scale;
-      const half = (stageHeight * scale) / 2;
-      extend(
-        Math.max(0, Math.round(half - center)),
-        Math.max(0, Math.round(half + center - height)),
-      );
-    }
-    const full = height + above + below;
-    overlay.style.height = `${full}px`;
-    display.resize(extent, {
-      ...viewport,
-      height: full,
-      top: top - above / scale,
-      margins: { above, below },
-    });
-  }
+  overlay.style.cssText =
+    "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
 
   function play(
     previous: PanelArtwork,
@@ -76,7 +44,6 @@ export function shatterDisplay(bar: HTMLElement) {
     function dispose() {
       cancel?.();
       overlay.remove();
-      extend(0, 0);
       motion?.dispose();
       display.clear();
     }
@@ -94,20 +61,10 @@ export function shatterDisplay(bar: HTMLElement) {
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.beginPath();
-      const ratio = height / (art.viewport.height + above + below);
-      if (bridge) {
-        overlay.style.top = `${bar.getBoundingClientRect().top - above}px`;
-        ctx.rect(0, 0, width, above * ratio);
-        ctx.rect(0, height - below * ratio, width, below * ratio);
-      }
+      const ratio = height / art.viewport.height;
       for (const [row, active] of art.active.entries()) {
         if (active)
-          ctx.rect(
-            0,
-            (above + row * art.line) * ratio,
-            width,
-            art.line * ratio,
-          );
+          ctx.rect(0, row * art.line * ratio, width, art.line * ratio);
       }
       ctx.clip();
       ctx.drawImage(display.canvas, 0, 0);
@@ -148,7 +105,10 @@ export function shatterDisplay(bar: HTMLElement) {
               effect.seed,
             );
           }
-          resize(Math.max(before.extent, next.surface.extent), next.viewport);
+          display.resize(
+            Math.max(before.extent, next.surface.extent),
+            next.viewport,
+          );
         }
         art = next;
         if (!cancel) {

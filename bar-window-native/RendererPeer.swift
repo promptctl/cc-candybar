@@ -147,7 +147,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         web.navigationDelegate = self
         let controller = web.configuration.userContentController
         controller.add(self, name: "renderer")
-        controller.add(self, name: "stageMargins")
         controller.addScriptMessageHandler(self, contentWorld: .page, name: "toRenderer")
         web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
     }
@@ -403,14 +402,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame else { return }
-        if message.name == "stageMargins" {
-            guard let child = message.webView, child === attached?.web,
-                  let panel = child.window as? BarPanel,
-                  let margins = message.body as? [String: NSNumber],
-                  let above = margins["above"], let below = margins["below"] else { return }
-            panel.extendStage(above: CGFloat(truncating: above), below: CGFloat(truncating: below))
-            return
-        }
         do {
             let event = try WindowWire(object: message.body)
             if message.webView === web, message.frameInfo.request.url?.standardizedFileURL == page {

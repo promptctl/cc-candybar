@@ -9,7 +9,6 @@ import { placementsOf, type Section } from "../render/sections.js";
 
 export const rowHeight = 30;
 export const ground = 158;
-export const stageHeight = 330;
 
 export interface Span {
   left: number;

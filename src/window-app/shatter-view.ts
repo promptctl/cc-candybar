@@ -134,7 +134,6 @@ const backgroundFragment = `
   varying vec2 screen;
   uniform sampler2D lightMap;
   uniform vec4 view;
-  uniform vec2 band;
   uniform float floorY;
   uniform float extent;
   void main(){
@@ -150,13 +149,6 @@ const backgroundFragment = `
     }
     gl_FragColor=vec4(sky+radiance,1.);
     #include <colorspace_fragment>
-    if(p.y<band.x||p.y>=band.y){
-      vec3 base=linearToOutputTexel(vec4(sky,1.)).rgb;
-      vec3 glow=max(gl_FragColor.rgb-base,vec3(0.));
-      vec3 a=glow/(1.-base);
-      float alpha=max(a.r,max(a.g,a.b));
-      gl_FragColor=vec4(glow+base*alpha,alpha);
-    }
   }
 `;
 function mesh(geometry: T.BufferGeometry, material: T.ShaderMaterial) {
@@ -179,7 +171,6 @@ export function stage(canvas: HTMLCanvasElement) {
   const globals = {
     view: { value: new T.Vector4() },
     resolution: { value: new T.Vector2() },
-    band: { value: new T.Vector2() },
     lightMap: { value: target.texture },
     extent: { value: 1 },
     floorY: { value: ground },
@@ -338,22 +329,8 @@ export function stage(canvas: HTMLCanvasElement) {
       target.dispose();
       gpu.dispose();
     },
-    resize(
-      extent: number,
-      {
-        width,
-        height,
-        scale,
-        top,
-        left,
-        margins,
-      }: Viewport & { margins: { above: number; below: number } },
-    ) {
+    resize(extent: number, { width, height, scale, top, left }: Viewport) {
       globals.view.value.set(left, top, width / scale, height / scale);
-      globals.band.value.set(
-        top + margins.above / scale,
-        top + (height - margins.below) / scale,
-      );
       globals.extent.value = extent;
       const ratio = Math.min(
         2,

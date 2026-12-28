@@ -50,7 +50,6 @@ async function compare() {
       scale,
       left: -width / scale / 2,
       top: 30 - height / scale / 2,
-      margins: { above: 0, below: 0 },
     });
     const sample = frames(
       playback({

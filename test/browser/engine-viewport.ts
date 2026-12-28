@@ -492,21 +492,24 @@ async function measure(): Promise<string> {
   }
   const shatter = () =>
     bar.querySelector<HTMLCanvasElement>(":scope > canvas[data-shatter]");
-  let above = 0,
-    below = 0;
-  const stageMargins = {
-    postMessage(margins: { above: number; below: number }) {
-      ({ above, below } = margins);
-      frame.style.height = `${TALL + above + below}px`;
-    },
-  };
-  Object.defineProperty(child, "webkit", {
-    value: { messageHandlers: { stageMargins } },
-  });
+  function checkShatterBounds(canvas: HTMLCanvasElement) {
+    const expected = bar.getBoundingClientRect();
+    const actual = canvas.getBoundingClientRect();
+    if (
+      child.innerHeight !== TALL ||
+      doc.body.getBoundingClientRect().height !== TALL ||
+      actual.x !== expected.x ||
+      actual.y !== expected.y ||
+      actual.width !== expected.width ||
+      actual.height !== expected.height
+    )
+      throw Error(
+        "Shatter must stay inside the fitted bar without moving the viewport",
+      );
+  }
   async function switchFrames(seed: number, from: "blue" | "red") {
     const to = from === "blue" ? "green" : "blue";
     const frames: Array<ReturnType<typeof paintArea>> = [];
-    let sparks = false;
     const finished = () =>
       told.flatMap((e) =>
         e.kind === "handoffEnded" && e.seed === seed ? [e.reason] : [],
@@ -516,38 +519,12 @@ async function measure(): Promise<string> {
       if (finished().length) return true;
       const canvas = shatter();
       if (canvas) {
+        checkShatterBounds(canvas);
         frames.push(paintArea(canvas));
-        if (
-          !above ||
-          !below ||
-          doc.body.getBoundingClientRect().height !== TALL
-        )
-          throw Error(
-            `Shatter viewport after +${above}, +${below} was ${doc.body.getBoundingClientRect().height}px`,
-          );
-        const pixels = canvas
-          .getContext("2d")!
-          .getImageData(0, 0, canvas.width, above * 2).data;
-        if (!pixels.some((v, i) => i % 4 === 3 && !v))
-          throw Error(
-            `Flight hid the terminal above the bar ${pixels.slice(0, 4)} at ${above}, ${below}`,
-          );
-        for (let i = 0; i < pixels.length; i += 4) {
-          if (
-            pixels[i + 3]! > 128 &&
-            pixels[i]! > 180 &&
-            pixels[i]! > pixels[i + 2]!
-          ) {
-            sparks = true;
-            break;
-          }
-        }
       }
       return false;
     });
-    if (!sparks)
-      throw Error("Shatter lost the airborne sparks above the statusline");
-    if (shatter() || above || below || finished().join() !== "complete")
+    if (shatter() || finished().join() !== "complete")
       throw Error("Shatter did not finish cleanly");
     const start = need(frames[0], "departing Shatter image")[from];
     const end = paintArea(surface())[to];
@@ -689,6 +666,7 @@ async function measure(): Promise<string> {
   );
   if (warnings.length) throw Error(warnings.join(" "));
   const layer = need(shatter(), "Shatter preview");
+  checkShatterBounds(layer);
   const beforeBreak = paintArea(layer).blue;
   await until("preview breaking apart", () => {
     if (!layer.isConnected)
@@ -697,7 +675,7 @@ async function measure(): Promise<string> {
   });
   const menuPixels = layer
     .getContext("2d")!
-    .getImageData(0, above * 2, layer.width, CELL * 4);
+    .getImageData(0, 0, layer.width, CELL * 4);
   if (menuPixels.data.some((v, i) => i % 4 === 3 && v))
     throw Error("Shatter covered the preview menu");
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
@@ -708,14 +686,13 @@ async function measure(): Promise<string> {
       (event) => event.kind === "panelActivate" && event.target === "menu",
     ),
   );
-  if (shatter() || above || below)
-    throw Error("Press did not interrupt Shatter");
+  if (shatter()) throw Error("Press did not interrupt Shatter");
   preview = { ...preview, seed: 11 };
   changed(SESSION);
   await until("preview before detach", () => !!shatter());
   child.cancelAnimationFrame(turn);
   panel.dispose();
-  if (shatter() || above || below || bar.querySelector("[data-motion-view]"))
+  if (shatter() || bar.querySelector("[data-motion-view]"))
     throw Error("Motion view leaked");
   return JSON.stringify({
     initial,
