@@ -1,3 +1,5 @@
+import type { CycleEdge } from "./order.js";
+import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
   registry,
@@ -20,11 +22,26 @@ import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
 type Busy =
+  | "calculation in progress"
   | "checking requirements"
   | "publication in progress"
   | "provider read in progress";
 
 export type Outcome<T> =
+  | {
+      readonly accepted: false;
+      readonly cause: "competing writers";
+      readonly revision: number;
+      readonly target: object;
+      readonly owners: readonly [object, object];
+    }
+  | {
+      readonly accepted: false;
+      readonly cause: "current dependency cycle";
+      readonly revision: number;
+      readonly target: object;
+      readonly cycle: readonly CycleEdge[];
+    }
   | {
       readonly accepted: false;
       readonly cause: "provider refused";
@@ -41,6 +58,7 @@ export type Outcome<T> =
         | "inactive reference"
         | "foreign local"
         | "conflicting writes"
+        | "stale calculation"
         | Busy;
       readonly revision: number;
     }
@@ -49,6 +67,7 @@ export type Outcome<T> =
       readonly target: object;
       readonly role: PropertyKey;
       readonly cause:
+        | "missing producer"
         | "slot occupied"
         | "not a slot"
         | "missing role"
@@ -65,6 +84,7 @@ export type Outcome<T> =
 export function createWorld<W extends symbol>(_scope: W) {
   const members = registry<W>();
   const required = requirements<W>();
+  const graph = dependencies<W>();
   let revision = 0;
   let disposed = false;
   const interrupted = Symbol("disposed during preparation");
@@ -142,7 +162,7 @@ export function createWorld<W extends symbol>(_scope: W) {
 
   function change<const R extends Selection<W>>(
     target: object,
-    describe: (edit: Edit<W>) => R,
+    describe: ((edit: Edit<W>) => R) | undefined,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -153,7 +173,13 @@ export function createWorld<W extends symbol>(_scope: W) {
         (action) => exclusive("provider read in progress", action),
       );
       try {
-        const plan = proposal<W, R>(members, required, resources, describe);
+        const plan = proposal<W, R>(
+          members,
+          required,
+          graph,
+          resources,
+          describe,
+        );
         if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
@@ -161,7 +187,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         resources.accept();
         return commit(plan.publish);
       } catch (error) {
-        if (error === interrupted) return ended(target);
+        if (disposed || error === interrupted) return ended(target);
         if (!(error instanceof Refusal)) throw error;
         return {
           accepted: false,
@@ -196,13 +222,35 @@ export function createWorld<W extends symbol>(_scope: W) {
     return access(dispose, () =>
       commit(() => {
         disposed = true;
+        graph.dispose();
         members.dispose();
         return undefined;
       }),
     );
   }
 
+  let calculating = false;
+  function calculate(): Outcome<undefined> {
+    if (calculating)
+      return {
+        accepted: false,
+        cause: "calculation in progress",
+        target: calculate,
+        revision,
+      };
+    if (!graph.pending) return access(calculate, () => accepted(undefined));
+    calculating = true;
+    try {
+      return change<undefined>(calculate, undefined);
+    } finally {
+      calculating = false;
+    }
+  }
   return {
+    calculate,
+    get needsCalculation() {
+      return graph.pending;
+    },
     dispose,
     get revision() {
       return revision;

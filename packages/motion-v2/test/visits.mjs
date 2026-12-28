@@ -67,39 +67,46 @@ function measure(fn) {
     measurement = undefined;
   }
 }
+/**
+ * @template T
+ * @param {import("../src/index.js").Outcome<T>} outcome
+ */
 function ok(outcome) {
   if (!outcome.accepted) throw Error(outcome.cause);
   return outcome.result;
 }
+/** @returns {import("../src/index.js").Location<number>} */
+function location() {
+  if (measurement) measurement.acquired++;
+  let held = 3;
+  return {
+    read() {
+      if (measurement) measurement.captures++;
+      return held;
+    },
+    prepare(value) {
+      return {
+        read() {
+          if (measurement) measurement.captures++;
+          return value;
+        },
+        publish() {
+          held = value;
+        },
+      };
+    },
+    retire() {},
+  };
+}
+/** @param {number} n */
+function twice(n) {
+  if (measurement) measurement.calculations++;
+  return n * 2;
+}
 /** @param {Motion} motion */
 function exercise(size, motion) {
   const world = motion.createWorld(Symbol());
-  function point() {
-    return ok(
-      world.admit(() => {
-        if (measurement) measurement.acquired++;
-        let held = 3;
-        return {
-          read() {
-            if (measurement) measurement.captures++;
-            return held;
-          },
-          prepare(value) {
-            return {
-              read() {
-                if (measurement) measurement.captures++;
-                return value;
-              },
-              publish() {
-                held = value;
-              },
-            };
-          },
-          retire() {},
-        };
-      }),
-    );
-  }
+  const point = () => ok(world.admit(location));
   /** @type {import("../src/index.js").Requirement<"pin", number>} */
   const rule = {
     role: "pin",
@@ -111,15 +118,10 @@ function exercise(size, motion) {
   const link = (pin) => ok(world.connect([rule], { pin }));
   const unrelated = new Map();
   for (let i = 0; i < size; i++) {
-    const p = point();
-    unrelated.set(p, link(p));
-  }
-  const twice = (n) => {
-    if (measurement) measurement.calculations++;
-    return n * 2;
-  };
-  for (const width of unrelated.keys())
+    const width = point();
+    unrelated.set(width, link(width));
     ok(world.bind(twice, ["width"], { width }, (v) => v));
+  }
   const width = point(),
     label = point();
   const query = ok(world.bind(twice, ["width"], { width, label }, (n) => n));
@@ -151,6 +153,7 @@ function exercise(size, motion) {
   const control = measure(() => new Map(unrelated));
   assert.equal(control.visits, size);
   assert.equal(control.copied, size);
+  assert.equal(control.collections, 1);
   assert.equal(measure(point).acquired, 1);
   assert.equal(set.rules, 0);
   assert.equal(plus.rules, 1);
@@ -175,8 +178,102 @@ function reassign(readers, motion) {
 }
 
 /** @param {Motion} motion */
+function active(size, nested, motion) {
+  const world = motion.createWorld(Symbol());
+  const value = () => ok(world.install({ id: Symbol(), initial: 3 }));
+  const other = value();
+  const source = value();
+  ok(
+    world.edit((d) => {
+      for (let i = 0; i < size; i++) {
+        const target = d.install({ id: Symbol(), initial: 0 });
+        d.derive(
+          target,
+          /** @param {number} n */ (n) => {
+            if (i === 0 && nested) ok(world.set(other, 99));
+            if (measurement) measurement.calculations++;
+            return n + 1;
+          },
+          ["source"],
+          { source: motion.accepted(source) },
+          (n) => n,
+        );
+      }
+    }),
+  );
+  const costs = measure(() => ok(world.calculate()));
+  assert.equal(costs.calculations, size);
+  assert.equal(ok(world.read(other)), nested ? 99 : 3);
+  return costs;
+}
+
+/** @param {Motion} motion */
+function incremental(size, motion) {
+  const world = motion.createWorld(Symbol());
+  const source = ok(world.admit(location));
+  const input = motion.accepted(source);
+  const first = ok(world.install({ id: Symbol(), initial: 0 }));
+  const second = ok(world.install({ id: Symbol(), initial: 0 }));
+  const copied = world.edit((d) => {
+    d.derive(first, twice, [0], [structuredClone(input)], (n) => n);
+  });
+  assert.ok(!copied.accepted && copied.cause === "inactive endpoint");
+  assert.equal(copied.role, 0);
+  ok(
+    world.edit((d) => {
+      d.derive(first, twice, [0], [input], (n) => n);
+      for (let i = 0; i < size; i++) {
+        const target = d.install({ id: Symbol(), initial: 0 });
+        const other = d.admit(location);
+        d.derive(target, twice, [0], [motion.accepted(other)], (n) => n);
+      }
+    }),
+  );
+  function round(expected) {
+    assert.equal(world.needsCalculation, expected !== 0);
+    const cost = measure(() => ok(world.calculate()));
+    assert.equal(cost.calculations, expected);
+    assert.equal(cost.captures, expected);
+    assert.equal(world.needsCalculation, false);
+    return cost;
+  }
+  const edit = (n) => measure(() => ok(world.set(source, n)));
+  const ready = edit(4);
+  round(size + 1);
+  assert.equal(ok(world.read(first)), 8);
+  const idle = round(0);
+  const settled = edit(5);
+  const one = round(1);
+  assert.equal(ok(world.read(first)), 10);
+
+  // Rebuilding the order is a distinct cost from using the installed graph.
+  const topology = measure(() =>
+    ok(
+      world.edit((d) => {
+        d.derive(second, twice, [0], [input], (n) => n);
+      }),
+    ),
+  );
+  assert.equal(topology.calculations, 0);
+  const added = round(1);
+  assert.equal(ok(world.read(second)), 10);
+  const shared = edit(6);
+  const both = round(2);
+  assert.equal(ok(world.read(first)), 12);
+  assert.equal(ok(world.read(second)), 12);
+  return { ready, idle, settled, one, added, shared, both };
+}
+
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
-  for (const run of [exercise, reassign]) {
+  const extra = (size) =>
+    active(size, true, motion).visits - active(size, false, motion).visits;
+  assert.equal(
+    extra(32),
+    extra(64),
+    "one nested change must not rescan every prefix",
+  );
+  for (const run of [exercise, reassign, incremental]) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
   }

@@ -1,0 +1,252 @@
+import type { Span } from "./coverage.js";
+import { attempt } from "./provision.js";
+import { work } from "./work.js";
+import type { Lifetime, Reading, Sample, Read } from "./access.js";
+import type { Writes } from "./writes.js";
+import { empty, order, type Calculation, type Dependency } from "./order.js";
+
+// Both timings compare selected domain values. Capture through the storage
+// owner, separately from any copy handed to application code.
+function differs<W extends symbol>(
+  input: Dependency<W>,
+  before: () => unknown,
+  after: () => unknown,
+  check?: () => void,
+) {
+  const sample = (read: () => unknown) => {
+    const value = attempt(input.reading, read);
+    check?.();
+    const selected = attempt(input.owner, () => input.select(value));
+    check?.();
+    return selected;
+  };
+  const a = sample(before),
+    b = sample(after);
+  return !attempt(input.owner, () => input.same(a, b));
+}
+export function dependencies<W extends symbol>() {
+  let plan = empty<W>();
+  const ready = new Set<Calculation<W>>();
+  // Only an external override separates the most recent calculated result
+  // from accepted storage. Preserve that earlier reading until recalculation.
+  type Earlier = WeakMap<Dependency<W>, () => unknown>;
+  const overridden = new Map<Reading<W, unknown>, Earlier>();
+  return {
+    get pending() {
+      return ready.size !== 0;
+    },
+    invalidate(
+      prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
+      prior: Sample<W>,
+      retiring: ReadonlySet<Lifetime<W>>,
+      overrides:
+        | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
+        | undefined,
+    ) {
+      const due: Array<Calculation<W>> = [];
+      const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
+      for (const [reading, proposed] of prepared) {
+        if (overrides)
+          for (const { step: writer, output } of plan.writers.get(reading) ??
+            []) {
+            if (
+              !retiring.has(writer.owner) &&
+              overrides(reading, output.coverage)
+            )
+              due.push(writer);
+          }
+        const preserve = !!overrides && !overridden.has(reading);
+        let earlier: Earlier | undefined;
+        for (const { input, step } of plan.consumers.get(reading) ?? []) {
+          if (retiring.has(step.owner)) continue;
+          if (input.when === "accepted") {
+            if (
+              differs(
+                input,
+                () => prior(input)(),
+                () => proposed.read(),
+              )
+            )
+              due.push(step);
+          } else if (preserve) {
+            earlier ??= new WeakMap();
+            earlier.set(
+              input,
+              attempt(reading, () => prior(input)),
+            );
+          }
+        }
+        if (earlier) previous.push([reading, earlier]);
+      }
+      return () => {
+        if (!overrides && overridden.size)
+          for (const reading of prepared.keys()) overridden.delete(reading);
+        for (const [reading, capture] of previous)
+          overridden.set(reading, capture);
+        for (const step of due) ready.add(step);
+      };
+    },
+    change(
+      added: ReadonlyArray<Calculation<W>>,
+      retiring: ReadonlySet<Lifetime<W>>,
+    ) {
+      let next: typeof plan.steps | undefined;
+      for (const owner of retiring)
+        if (plan.steps.has(owner)) {
+          next ??= new Map(plan.steps);
+          next.delete(owner);
+        }
+      if (!next && !added.length) return undefined;
+      const proposed = next ?? new Map(plan.steps);
+      for (const step of added) proposed.set(step.owner, step);
+      const ordered = order(proposed);
+      if (ordered.cause) return ordered;
+      const baseline = plan.steps;
+      return {
+        current: () => baseline === plan.steps,
+        publish() {
+          for (const owner of retiring) {
+            const step = plan.steps.get(owner);
+            if (step) ready.delete(step);
+          }
+          for (const step of added) ready.add(step);
+          plan = ordered.plan;
+          for (const reading of overridden.keys())
+            if (!plan.writers.has(reading)) overridden.delete(reading);
+        },
+      };
+    },
+    evaluate(
+      writes: Writes<W>,
+      prior: Sample<W>,
+      snapshot: {
+        readonly publication: number;
+        unchanged: (ref: Reading<W, unknown>) => boolean;
+      },
+      current: (target: Reading<W, unknown>) => (() => unknown) | undefined,
+      resources: {
+        prepare: <T>(target: object, action: () => T) => T;
+        checkActive: () => void;
+      },
+    ) {
+      const baseline = plan.steps;
+      let checked = snapshot.publication;
+      const touched = new Set<Reading<W, unknown>>();
+      function stale(target: object) {
+        return { cause: "stale calculation", target } as const;
+      }
+      function check() {
+        if (baseline !== plan.steps) {
+          for (const owner of baseline.keys())
+            if (!plan.steps.has(owner)) return stale(owner);
+          for (const owner of plan.steps.keys())
+            if (!baseline.has(owner)) return stale(owner);
+        }
+        if (checked !== snapshot.publication) {
+          for (const target of touched)
+            if (!snapshot.unchanged(target)) return stale(target);
+          checked = snapshot.publication;
+        }
+        return undefined;
+      }
+      // A prepared read, capture or projection can submit a separate edit.
+      // Never pass a mixture of revisions to the next application callback.
+      function checkActive() {
+        resources.checkActive();
+        const invalid = check();
+        if (invalid) throw invalid;
+      }
+      const pending = work(ready, plan.rank);
+
+      const sample = (input: Dependency<W>) => {
+        const capture = resources.prepare(input.reading, () =>
+          input.when === "accepted"
+            ? prior(input)
+            : (current(input.reading) ?? prior(input)),
+        );
+        return () => {
+          const value = resources.prepare(input.reading, capture);
+          checkActive();
+          return input.select(value);
+        };
+      };
+      function failed(invalid: ReturnType<typeof stale>) {
+        return { check: () => invalid, publish: () => {} };
+      }
+      for (let step = pending.next(); step; step = pending.next()) {
+        const invalid = check();
+        if (invalid) return failed(invalid);
+        for (const uses of [step.inputs, step.outputs])
+          for (const { reading } of uses) {
+            if (!snapshot.unchanged(reading)) return failed(stale(reading));
+            touched.add(reading);
+          }
+        try {
+          const active = step;
+          resources.prepare(step.owner, () => {
+            const step = active;
+            const values = step.evaluate(sample, checkActive);
+            checkActive();
+            if (values.length !== step.outputs.length)
+              throw Error("wrong result count");
+            for (const [index, output] of step.outputs.entries()) {
+              checkActive();
+              const value = values[index];
+              checkActive();
+              output.assign(writes, value);
+            }
+            for (const { reading } of step.outputs)
+              for (const { input, step: consumer } of plan.consumers.get(
+                reading,
+              ) ?? []) {
+                if (input.when !== "current" || pending.scheduled.has(consumer))
+                  continue;
+                checkActive();
+                const capture = current(reading);
+                checkActive();
+                if (!capture) throw Error("missing producer");
+                // A comparison may retain its sample. An external location
+                // can issue a fresh view only while that value is live. Each
+                // reader gets its own view of structured data. Without a
+                // fresh view a retry must recompute that reader.
+                const earlier = overridden.get(reading);
+                const previous = earlier
+                  ? earlier.get(input)
+                  : () => prior(input)();
+                if (!previous) {
+                  pending.add(consumer);
+                  continue;
+                }
+                const before = () => {
+                  const value = previous();
+                  if (
+                    typeof value === "function" ||
+                    (value !== null && typeof value === "object")
+                  )
+                    earlier?.delete(input);
+                  return value;
+                };
+                if (differs(input, before, capture, checkActive))
+                  pending.add(consumer);
+              }
+          });
+        } catch (error) {
+          const conflict = check();
+          if (conflict) return failed(conflict);
+          throw error;
+        }
+      }
+      return {
+        check,
+        publish() {
+          for (const step of pending.scheduled) ready.delete(step);
+        },
+      };
+    },
+    dispose() {
+      plan = empty<W>();
+      ready.clear();
+      overridden.clear();
+    },
+  };
+}

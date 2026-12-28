@@ -1,3 +1,4 @@
+import { attempt } from "./provision.js";
 import {
   Slot,
   type Claimable,
@@ -51,12 +52,6 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
     : never;
 
 type Key<D> = D extends { readonly role: infer K } ? K : D;
-type Value<R> =
-  R extends Local<infer Ref>
-    ? Value<Ref>
-    : R extends Reading<symbol, infer T>
-      ? T
-      : never;
 // A dynamic key without an index signature makes no promise about the
 // selected type. A tuple position and its decimal spelling are one key.
 type Alias<K> = K extends number
@@ -91,9 +86,9 @@ export type Provider<D extends Declarations, P> = P &
   ([Missing<NoInfer<P>, Required<D[number]>>] extends [never]
     ? unknown
     : never);
-export type Input<P, D> = P extends unknown
+export type Supplied<P, D> = P extends unknown
   ? [Missing<P, Key<D>>] extends [never]
-    ? Value<P[SelectedKey<P, Key<D>> & keyof P]>
+    ? P[SelectedKey<P, Key<D>> & keyof P]
     : unknown
   : never;
 
@@ -107,8 +102,8 @@ export interface Use<W extends symbol> {
 
 // [LAW:one-source-of-truth] Only resolved uses survive admission. Preserve the
 // author’s rule and its key before calling any of the provider's getters.
-type Selected<W extends symbol> =
-  | { readonly uses: ReadonlyArray<Use<W>>; readonly cause?: never }
+type Selected<W extends symbol, Extra> =
+  | { readonly uses: ReadonlyArray<Use<W> & Extra>; readonly cause?: never }
   | {
       readonly cause:
         | "inactive endpoint"
@@ -119,15 +114,17 @@ type Selected<W extends symbol> =
       readonly target: object;
     };
 
-export function select<W extends symbol, D extends Declarations>(
+export function select<
+  W extends symbol,
+  Endpoint extends object,
+  Extra extends { reading: Reading<W, unknown> },
+>(
   owner: Lifetime<W>,
-  roles: D,
-  provider: Endpoints<W, D, true>,
+  roles: Declarations,
+  provider: object,
   get: <S, K extends keyof S>(source: S, key: K) => S[K],
-  resolve: (
-    input: Endpoint<Reading<W, unknown>, true>,
-  ) => Reading<W, unknown> | undefined,
-): Selected<W> {
+  resolve: (input: Endpoint) => Extra | undefined,
+): Selected<W, Extra> {
   const declared = [];
   const seen = new Set<PropertyKey>();
   const count = get(roles, "length");
@@ -151,25 +148,20 @@ export function select<W extends symbol, D extends Declarations>(
       accepts: rule && ((value: never) => Reflect.apply(rule, item, [value])),
     });
   }
-  const uses: Array<Use<W>> = [];
+  const uses: Array<Use<W> & Extra> = [];
   for (const { role, accepts, exclusive } of declared) {
-    const input = get(
-      provider as Partial<
-        Record<PropertyKey, Endpoint<Reading<W, unknown>, true>>
-      >,
-      role,
-    );
+    const input = get(provider as Partial<Record<PropertyKey, Endpoint>>, role);
     if (input === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
-    const reading = resolve(input);
-    if (!reading)
+    const selected = resolve(input);
+    if (!selected)
       return { cause: "inactive endpoint", target: input, role } as const;
     // Endpoints pairs each operation with a reading of its own input type.
     uses.push({
       owner,
       exclusive,
       role,
-      reading,
+      ...selected,
       accepts: accepts as Operation<unknown, boolean> | undefined,
     });
   }
@@ -177,10 +169,13 @@ export function select<W extends symbol, D extends Declarations>(
 }
 
 function incompatible<W extends symbol>(
-  { role, reading, accepts }: Use<W>,
+  { role, reading, accepts, owner }: Use<W>,
   source: Read<unknown>,
 ) {
-  if (accepts && !accepts(source.read()))
+  if (
+    accepts &&
+    !attempt(owner, () => accepts(attempt(reading, () => source.read())))
+  )
     return { cause: "incompatible endpoint", role, target: reading } as const;
   return undefined;
 }

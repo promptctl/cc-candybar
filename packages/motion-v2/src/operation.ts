@@ -1,9 +1,19 @@
-import type { Evaluation } from "./access.js";
 import type { Operation } from "./description.js";
-import type { Declarations, Use, Input } from "./requirements.js";
+import type { Declarations, Supplied } from "./requirements.js";
+import type { Local, Reading } from "./access.js";
+import type { InputAt } from "./input.js";
+
+type Value<R> =
+  R extends Local<infer Ref>
+    ? Value<Ref>
+    : R extends Reading<symbol, infer T> | InputAt<symbol, infer T>
+      ? T
+      : R extends undefined
+        ? never
+        : unknown;
 
 type Inputs<D extends Declarations, P> = {
-  -readonly [J in keyof D]: Input<P, D[J]>;
+  -readonly [J in keyof D]: Value<Supplied<P, D[J]>>;
 };
 export type Projection<D extends Declarations, P, I> = (
   ...values: Inputs<D, P>
@@ -11,15 +21,24 @@ export type Projection<D extends Declarations, P, I> = (
 
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
-export function application<W extends symbol, Args extends unknown[], I, O>(
-  uses: ReadonlyArray<Use<W>>,
+export function application<U, Args extends unknown[], I, O>(
+  uses: readonly U[],
   operation: Operation<I, O>,
   project: (...args: Args) => I,
-): Evaluation<W, O> {
-  return (sample) => {
+) {
+  return (sample: (use: U) => () => unknown, check?: () => void): O => {
     // Keep references to accepted values before any capture can edit them.
-    const selected = uses.map((use) => sample(use.reading));
-    const values = selected.map((capture) => capture()) as Args;
-    return operation(project(...values));
+    const selected = uses.map((use) => {
+      check?.();
+      return sample(use);
+    });
+    const values = selected.map((capture) => {
+      check?.();
+      return capture();
+    }) as Args;
+    check?.();
+    const input = project(...values);
+    check?.();
+    return operation(input);
   };
 }

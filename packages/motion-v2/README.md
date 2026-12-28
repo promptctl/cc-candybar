@@ -501,3 +501,48 @@ operation. In `example/contributions.ts` a plate keeps each load with its
 point of application. The air model sums compatible impulse reactions.
 The same receiver can take a supplied load or the result of the pressure
 calculation. Sampling this proposal leaves momentum unchanged.
+
+## Change a selection
+
+Use `edit.patch(quantity, selection, value)` to change a range in a shared
+quantity. The provider identifies logical elements from `start` (inclusive)
+to `end` (exclusive). Their storage slots can move. A patch supplies
+`replace(whole, value)` to return a new whole that changes only its range.
+Keep the selection stable during use. Treat borrowed data as immutable.
+
+Overlapping writes to the same quantity fail together. Disjoint patches
+prepare one complete value. If a different edit publishes a change to that
+quantity during preparation the older patch fails, leaving the other edit
+intact. See `example/windows.ts` for compaction and independent columns.
+
+## Calculate one result from another
+
+In `world.edit`, use `draft.derive(output, operation, roles, sources, project)`.
+Choose `accepted(x)` for the value before the round and `current(x)` for the
+result prepared by its producer. A current input requires a producer for the
+requested quantity. Several disjoint `portion(quantity, patch)` outputs can
+share storage without becoming a single producer for the whole quantity.
+
+Call `world.calculate()` to publish a round. In `example/round.ts`, adding
+one to 2 and doubling the current result gives 6. Doubling the accepted input
+gives 4 in that same round. Reversing installation order preserves both
+answers. A failed operation or rejected destination leaves the round
+unpublished. Independent edits survive. An edit that invalidates the graph
+or selected data makes the round stale. Retry against the new inputs.
+
+## Choose which changes matter
+
+Use `accepted(panel, p => p.width)` to depend on width. Changing paint on
+that panel leaves the physical calculation idle. Scalars use `Object.is`.
+For a structured reading, supply the selection and its domain comparison,
+for example `current(size, s => s, (a, b) => a.width === b.width && a.height === b.height)`.
+Only ignore a difference that leaves the operation's result unchanged.
+The provider independently controls whether it copies or lends immutable
+data. A retained copy belongs to its reader.
+
+`world.needsCalculation` reports pending calculations. New calculations
+run once. A changed current result reaches its readers in the same round.
+A changed accepted input requests the following round. An idle call to
+`calculate()` leaves the revision unchanged. See `example/change.ts` for
+a calculation with both timings and `example/joint.ts` for publishing a
+single solution to multiple destinations with `draft.solve`.

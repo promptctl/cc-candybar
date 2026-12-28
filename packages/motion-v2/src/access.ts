@@ -35,9 +35,9 @@ export function source<T>(select: () => () => T): Source<T> {
 }
 
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
-export type Sample<W extends symbol> = (
-  ref: Reading<W, unknown>,
-) => () => unknown;
+export type Sample<W extends symbol> = (use: {
+  readonly reading: Reading<W, unknown>;
+}) => () => unknown;
 export type Evaluation<W extends symbol, T> = (sample: Sample<W>) => T;
 export class Query<W extends symbol, T> extends Access<
   W,
@@ -66,6 +66,7 @@ type Member<W extends symbol> = Retire &
   (
     | {
         readonly kind: "value";
+        version: number;
         readonly storage: Source<unknown>;
       }
     | { readonly kind: "link" }
@@ -76,6 +77,7 @@ type Member<W extends symbol> = Retire &
 // A lifetime by itself never grants access to storage.
 export function registry<W extends symbol>() {
   const members = new Map<object, Member<W>>();
+  let sequence = 0;
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
   function value<T>(ref: Reading<W, T>): Source<T> | undefined;
@@ -92,7 +94,7 @@ export function registry<W extends symbol>() {
         storage: Storage<T>,
         retire: () => undefined = () => undefined,
       ): Reference<W, T> {
-        members.set(ref, { kind: "value", storage, retire });
+        members.set(ref, { kind: "value", storage, retire, version: 0 });
         return ref;
       },
     };
@@ -102,8 +104,28 @@ export function registry<W extends symbol>() {
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
-    sample(ref: Reading<W, unknown>) {
-      const reading = value(ref);
+    // A partial edit must still be based on the same live publication.
+    // This stamp says nothing about whether a physical reading has changed.
+    snapshot() {
+      const at = sequence;
+      return {
+        get publication() {
+          return sequence;
+        },
+        unchanged(ref: Reading<W, unknown>) {
+          const entry = members.get(ref);
+          return entry?.kind === "value" && entry.version <= at;
+        },
+      };
+    },
+    publish(ref: Reading<W, unknown>, change: { publish: () => undefined }) {
+      const entry = members.get(ref);
+      if (entry?.kind !== "value") throw Error("lost write destination");
+      change.publish();
+      entry.version = ++sequence;
+    },
+    sample(use: { readonly reading: Reading<W, unknown> }) {
+      const reading = value(use.reading);
       if (!reading) throw Error("lost required reading");
       return reading.select();
     },

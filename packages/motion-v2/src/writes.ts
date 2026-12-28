@@ -1,50 +1,135 @@
+import { overlaps, patchOf, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
 import type { Reading, Reference, Stored, registry } from "./access.js";
 
 export interface Writes<W extends symbol> {
   set<T>(target: Reference<W, T>, next: NoInfer<T>): undefined;
+  patch<T, V>(
+    target: Reference<W, T>,
+    selection: Patch<NoInfer<T>, V>,
+    next: NoInfer<V>,
+  ): undefined;
 }
 
 type Prepared = ReturnType<Stored<unknown>["prepare"]>;
+
+interface Change extends Span {
+  apply(previous: unknown): unknown;
+}
+type Assignment = { prepare: () => Prepared | undefined } & (
+  | { readonly parts?: never }
+  | { readonly parts: Change[]; readonly valid: () => boolean }
+);
 
 // [LAW:one-source-of-truth] Each declared write keeps the pairing of the
 // destination with its input. Only a prepared reading can enter validation.
 export function writes<W extends symbol>(
   members: ReturnType<typeof registry<W>>,
   checkOpen: () => void,
+  resources: ReturnType<typeof provision>,
 ) {
-  const assignments = new Map<
-    Reading<W, unknown>,
-    () => Prepared | undefined
-  >();
+  const assignments = new Map<Reading<W, unknown>, Assignment>();
+  const prepared = new Map<Reading<W, unknown>, Prepared>();
+  function stage(target: Reading<W, unknown>, assignment: Assignment) {
+    const ready = prepared.get(target);
+    if (ready) return ready;
+    const value = resources.write(target, assignment.prepare);
+    if (value) prepared.set(target, value);
+    return value;
+  }
   let duplicate: Reading<W, unknown> | undefined;
+
+  function partial<T>(target: Reference<W, T>, parts: Change[]): Assignment {
+    let valid = () => true;
+    return {
+      parts,
+      valid: () => valid(),
+      prepare() {
+        const location = members.value(target);
+        if (!location) return undefined;
+        const { unchanged } = members.snapshot();
+        valid = () => unchanged(target);
+        let next = location.read();
+        for (const part of parts) {
+          if (!valid()) return undefined;
+          next = part.apply(next) as T;
+        }
+        return valid() ? location.prepare(next) : undefined;
+      },
+    };
+  }
 
   const commands: Writes<W> = {
     set(target, next) {
       checkOpen();
       if (assignments.has(target)) duplicate = target;
-      else assignments.set(target, () => members.value(target)?.prepare(next));
+      else
+        assignments.set(target, {
+          prepare: () => members.value(target)?.prepare(next),
+        });
+    },
+    patch<T, V>(target: Reference<W, T>, selection: Patch<T, V>, next: V) {
+      checkOpen();
+      const coverage = patchOf(selection, resources.checkActive);
+      const current = assignments.get(target);
+      if (
+        current &&
+        (!current.parts ||
+          current.parts.some((part) => overlaps(part, coverage)))
+      ) {
+        duplicate = target;
+        return;
+      }
+      // All pieces in the group address exactly this reference, with one
+      // backing type. A provider sees the entire change once.
+      const parts = current?.parts ?? [];
+      parts.push({
+        start: coverage.start,
+        end: coverage.end,
+        apply: (previous) => coverage.replace(previous as T, next),
+      });
+      if (!current) assignments.set(target, partial(target, parts));
     },
   };
   return {
     commands,
+    covers(target: Reading<W, unknown>, range: Span | undefined) {
+      const parts = assignments.get(target)?.parts;
+      return !parts || parts.some((part) => overlaps(part, range));
+    },
     check(retiring: ReadonlySet<object>) {
       if (duplicate)
         return { cause: "conflicting writes", target: duplicate } as const;
-      for (const target of assignments.keys()) {
+      for (const [target, assignment] of assignments) {
         if (retiring.has(target))
           return { cause: "conflicting writes", target } as const;
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
+        if (assignment.parts && !assignment.valid())
+          return { cause: "conflicting writes", target } as const;
       }
       return undefined;
     },
-    prepare(resources: ReturnType<typeof provision>) {
-      const prepared = new Map<Reading<W, unknown>, Prepared>();
-      for (const [target, prepare] of assignments) {
-        const value = resources.write(target, prepare);
-        if (!value) return { cause: "inactive reference", target } as const;
-        prepared.set(target, value);
+    current(target: Reading<W, unknown>) {
+      const assignment = assignments.get(target);
+      if (!assignment) return undefined;
+      const value = stage(target, assignment);
+      if (!value) throw Error("missing current result");
+      return () => value.read();
+    },
+    prepare<Failure extends { cause: string }>(
+      check?: () => Failure | undefined,
+    ) {
+      for (const [target, assignment] of assignments) {
+        const value = stage(target, assignment);
+        const stale = check?.();
+        if (stale) return stale;
+        if (!value) {
+          resources.checkActive();
+          return members.value(target)
+            ? ({ cause: "conflicting writes", target } as const)
+            : ({ cause: "inactive reference", target } as const);
+        }
       }
       return { prepared } as const;
     },

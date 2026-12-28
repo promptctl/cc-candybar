@@ -1,3 +1,4 @@
+import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import type {
   Local,
@@ -44,8 +45,9 @@ export type Bindings<R> = R extends readonly unknown[]
 export function proposal<W extends symbol, const R extends Selection<W>>(
   members: ReturnType<typeof registry<W>>,
   required: ReturnType<typeof requirements<W>>,
+  graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
-  describe: (draft: Edit<W>) => R,
+  describe: ((draft: Edit<W>) => R) | undefined,
 ) {
   let open = true;
   function checkOpen() {
@@ -54,7 +56,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;
-  const changes = writes(members, checkOpen);
+  const changes = writes(members, checkOpen, resources);
   let added: ReturnType<typeof additions<W>> | undefined;
   function adding() {
     checkOpen();
@@ -67,32 +69,50 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     retiring.add(target);
   }
 
-  const draft: Edit<W> = {
-    ...changes.commands,
-    withdraw,
-    replace(target, description, ...policy) {
-      withdraw(target);
-      return draft.install(description, ...policy);
-    },
-    admit(allocate) {
-      return adding().admit(allocate);
-    },
-    slot(description, ...policy) {
-      return adding().slot(description, ...policy);
-    },
-    install(description, ...policy) {
-      return adding().install(description, ...policy);
-    },
-    bind(operation, roles, provider, project) {
-      return adding().bind(operation, roles, provider, project);
-    },
-    connect(roles, provider) {
-      return adding().connect(roles, provider);
-    },
-  };
-  let returned: R;
+  function declaration() {
+    const draft: Edit<W> = {
+      ...changes.commands,
+      withdraw,
+      replace(target, description, ...policy) {
+        withdraw(target);
+        return draft.install(description, ...policy);
+      },
+      admit(allocate) {
+        return adding().admit(allocate);
+      },
+      slot(description, ...policy) {
+        return adding().slot(description, ...policy);
+      },
+      install(description, ...policy) {
+        return adding().install(description, ...policy);
+      },
+      solve(targets, operation, roles, provider, project) {
+        return adding().solve(targets, operation, roles, provider, project);
+      },
+      derive(target, operation, roles, provider, project) {
+        return adding().derive(target, operation, roles, provider, project);
+      },
+      bind(operation, roles, provider, project) {
+        return adding().bind(operation, roles, provider, project);
+      },
+      connect(roles, provider) {
+        return adding().connect(roles, provider);
+      },
+    };
+    return draft;
+  }
+  let returned: R | undefined;
+  let round: ReturnType<typeof graph.evaluate> | undefined;
   try {
-    returned = describe(draft);
+    if (describe) returned = describe(declaration());
+    else
+      round = graph.evaluate(
+        changes.commands,
+        members.sample,
+        members.snapshot(),
+        changes.current,
+        resources,
+      );
   } finally {
     open = false;
   }
@@ -109,6 +129,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       outputs.push(binding);
     }
   }
+  let topology: { current: () => boolean; publish: () => void } | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
     if (repeated)
@@ -116,25 +137,33 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     for (const target of retiring)
       if (!members.get(target))
         return { cause: "inactive reference", target } as const;
-    return (
+    const invalid =
+      round?.check() ??
       changes.check(retiring) ??
       required.releaseConflict(retiring) ??
       added?.checkMembership(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
-      )
-    );
+      );
+    if (invalid) return invalid;
+    // Only a nested topology change can invalidate the selected order.
+    if (topology?.current()) return undefined;
+    const proposed = graph.change(added?.calculations ?? [], retiring);
+    if (proposed && "cause" in proposed) return proposed;
+    topology = proposed;
+    return undefined;
   }
   const invalid = checkMembership();
   if (invalid) return invalid;
   added?.prepare();
-  const selection = changes.prepare(resources);
+  const selection = changes.prepare(round?.check);
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
     return prepared.get(ref) ?? added?.value(ref) ?? members.value(ref);
   }
+  let invalidate: (() => void) | undefined;
   return {
     check() {
       // Every preparation may have changed membership or installed new rules.
@@ -144,11 +173,22 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const conflict = required.checkChange(ref, value, retiring);
         if (conflict) return conflict;
       }
-      return added?.check(required, reading);
+      const invalid = added?.check(required, reading);
+      if (invalid) return invalid;
+      invalidate = graph.invalidate(
+        prepared,
+        members.sample,
+        retiring,
+        round ? undefined : changes.covers,
+      );
+      return undefined;
     },
     publish() {
-      for (const value of prepared.values()) value.publish();
+      for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
+      topology?.publish();
+      round?.publish();
+      invalidate?.();
       for (const target of retiring) members.retire(target);
       return (returned && outputs) as unknown as Bindings<R>;
     },
