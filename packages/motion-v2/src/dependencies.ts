@@ -133,37 +133,50 @@ export function dependencies<W extends symbol>() {
     evaluate(
       writes: Writes<W>,
       prior: Sample<W>,
-      unchanged: (ref: Reading<W, unknown>) => boolean,
+      snapshot: {
+        readonly changed: boolean;
+        unchanged: (ref: Reading<W, unknown>) => boolean;
+      },
       current: (target: Reading<W, unknown>) => () => unknown,
       prepare: <T>(target: object, action: () => T) => T,
     ) {
       const baseline = installed;
       const touched = new Set<Reading<W, unknown>>();
-      const sample = (input: Dependency<W>) => {
-        touched.add(input.reading);
-        if (!unchanged(input.reading))
-          throw Error("input changed during calculation");
-        return input.when === "accepted"
-          ? prior(input)
-          : current(input.reading);
-      };
-      for (const step of baseline.values()) {
-        prepare(step.owner, () => {
-          const values = step.evaluate(sample);
-          for (const [index, output] of step.outputs.entries()) {
-            touched.add(output.reading);
-            output.assign(writes, values[index]);
-          }
-        });
+      function stale(target: object) {
+        return { cause: "stale calculation", target } as const;
       }
-      return () => {
-        if (baseline !== installed)
-          return { cause: "stale calculation", target: unchanged } as const;
-        for (const target of touched)
-          if (!unchanged(target))
-            return { cause: "stale calculation", target } as const;
+      function check() {
+        if (baseline !== installed) {
+          for (const owner of baseline.keys())
+            if (!installed.has(owner)) return stale(owner);
+          for (const owner of installed.keys())
+            if (!baseline.has(owner)) return stale(owner);
+        }
+        if (snapshot.changed)
+          for (const target of touched)
+            if (!snapshot.unchanged(target)) return stale(target);
         return undefined;
-      };
+      }
+      const sample = (input: Dependency<W>) =>
+        input.when === "accepted" ? prior(input) : current(input.reading);
+      for (const step of baseline.values()) {
+        for (const { reading } of step.inputs) touched.add(reading);
+        for (const { reading } of step.outputs) touched.add(reading);
+        const invalid = check();
+        if (invalid) return () => invalid;
+        try {
+          prepare(step.owner, () => {
+            const values = step.evaluate(sample);
+            for (const [index, output] of step.outputs.entries())
+              output.assign(writes, values[index]);
+          });
+        } catch (error) {
+          const conflict = check();
+          if (conflict) return () => conflict;
+          throw error;
+        }
+      }
+      return check;
     },
     dispose() {
       installed.clear();

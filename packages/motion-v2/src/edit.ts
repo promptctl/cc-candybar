@@ -69,36 +69,39 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     retiring.add(target);
   }
 
-  const draft: Edit<W> = {
-    ...changes.commands,
-    withdraw,
-    replace(target, description, ...policy) {
-      withdraw(target);
-      return draft.install(description, ...policy);
-    },
-    admit(allocate) {
-      return adding().admit(allocate);
-    },
-    slot(description, ...policy) {
-      return adding().slot(description, ...policy);
-    },
-    install(description, ...policy) {
-      return adding().install(description, ...policy);
-    },
-    derive(target, operation, roles, provider, project) {
-      return adding().derive(target, operation, roles, provider, project);
-    },
-    bind(operation, roles, provider, project) {
-      return adding().bind(operation, roles, provider, project);
-    },
-    connect(roles, provider) {
-      return adding().connect(roles, provider);
-    },
-  };
+  function declaration() {
+    const draft: Edit<W> = {
+      ...changes.commands,
+      withdraw,
+      replace(target, description, ...policy) {
+        withdraw(target);
+        return draft.install(description, ...policy);
+      },
+      admit(allocate) {
+        return adding().admit(allocate);
+      },
+      slot(description, ...policy) {
+        return adding().slot(description, ...policy);
+      },
+      install(description, ...policy) {
+        return adding().install(description, ...policy);
+      },
+      derive(target, operation, roles, provider, project) {
+        return adding().derive(target, operation, roles, provider, project);
+      },
+      bind(operation, roles, provider, project) {
+        return adding().bind(operation, roles, provider, project);
+      },
+      connect(roles, provider) {
+        return adding().connect(roles, provider);
+      },
+    };
+    return draft;
+  }
   let returned: R | undefined;
   let checkRound: ReturnType<typeof graph.evaluate> | undefined;
   try {
-    if (describe) returned = describe(draft);
+    if (describe) returned = describe(declaration());
     else
       checkRound = graph.evaluate(
         changes.commands,

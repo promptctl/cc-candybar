@@ -108,9 +108,14 @@ export function registry<W extends symbol>() {
     // This stamp says nothing about whether a physical reading has changed.
     snapshot() {
       const at = sequence;
-      return (ref: Reading<W, unknown>) => {
-        const entry = members.get(ref);
-        return entry?.kind === "value" && entry.version <= at;
+      return {
+        get changed() {
+          return at !== sequence;
+        },
+        unchanged(ref: Reading<W, unknown>) {
+          const entry = members.get(ref);
+          return entry?.kind === "value" && entry.version <= at;
+        },
       };
     },
     publish(ref: Reading<W, unknown>, change: { publish: () => undefined }) {

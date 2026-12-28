@@ -235,3 +235,41 @@ for (const during of ["prepare", "capture"])
       if (result(world.read(dst)) !== 8) throw Error("stale retry");
     }
   }
+
+for (const action of ["retire", "reassign"]) {
+  const stage = createWorld(Symbol());
+  const number = () => result(stage.install({ id: Symbol(), initial: 2 }));
+  const a = number(),
+    b = number(),
+    c = number();
+  let evaluations = 0;
+  const later = () => {
+    evaluations++;
+    throw Error("withdrawn work");
+  };
+  const [second] = result(
+    stage.edit((d) => {
+      d.derive(
+        a,
+        (x: number): number => {
+          if (action === "retire") result(stage.withdraw(second));
+          else result(stage.set(b, 11));
+          return x + 1;
+        },
+        [0],
+        [accepted(a)],
+        (v) => v,
+      );
+      return [d.derive(c, later, [0], [accepted(b)], (v) => v)] as const;
+    }),
+  );
+  const round = stage.calculate();
+  if (
+    round.accepted ||
+    round.cause !== "stale calculation" ||
+    round.target !== (action === "retire" ? second : b) ||
+    evaluations ||
+    result(stage.read(a)) !== 2
+  )
+    throw Error("continued invalidated work");
+}
