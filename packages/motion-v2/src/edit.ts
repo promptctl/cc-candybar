@@ -23,11 +23,20 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
 export type Selection<W extends symbol> =
   | ReadonlyArray<Local<Lifetime<W>>>
   | undefined;
-export type Bindings<R> = R extends undefined
-  ? undefined
-  : {
-      readonly [K in keyof R]: R[K] extends Local<infer Ref> ? Ref : never;
-    };
+type Bound<T> = T extends Local<infer Ref> ? Ref : never;
+// Only numeric positions are published. An author can attach arbitrary
+// metadata to the input tuple without making it part of the output.
+type Positions<
+  R extends readonly unknown[],
+  A extends readonly unknown[] = readonly [],
+> = number extends R["length"]
+  ? readonly Bound<R[number]>[]
+  : A["length"] extends R["length"]
+    ? A
+    : Positions<R, readonly [...A, Bound<R[A["length"]]>]>;
+export type Bindings<R> = R extends readonly unknown[]
+  ? Positions<R>
+  : undefined;
 
 // [LAW:locality-or-seam] Names and their proposed authorities live together
 // until acceptance. Only explicitly returned positions cross that boundary.

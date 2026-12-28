@@ -125,9 +125,9 @@ if (
 )
   throw Error("binding positions swapped");
 
-const rows = [11, 3];
-let second = 1;
-function location(slot: () => number, retire: () => undefined) {
+const rows: [number, number] = [11, 3];
+let second: 0 | 1 = 1;
+function location(slot: () => 0 | 1, retire: () => undefined) {
   return {
     read: () => rows[slot()],
     prepare: (value: number) => ({
@@ -224,4 +224,30 @@ for (const reason of ["inactive reference", "conflicting writes"] as const) {
     result(world.read(other)) !== 4
   )
     throw Error("unresolved write in mixed proposal");
+}
+
+const positions = result(
+  world.edit((d) => {
+    const v = d.install(point);
+    return Object.assign([v] as const, { name: v });
+  }),
+);
+if (result(world.read(positions[0])) !== 4) throw Error("missing output");
+// @ts-expect-error Only the selected positions designate live bindings.
+if (positions.name !== undefined) throw Error("published tuple metadata");
+const retained = result(world.connect(["held"], { held: positions[0] }));
+const unexpected = {
+  id: Symbol(),
+  get initial(): number {
+    throw Error("selected a refused replacement");
+  },
+};
+for (const reason of ["required endpoint", "inactive reference"] as const) {
+  const attempt = world.replace(positions[0], unexpected);
+  if (attempt.accepted || attempt.cause !== reason)
+    throw Error("replacement did not check lifetime");
+  if (reason === "required endpoint") {
+    result(world.withdraw(retained));
+    result(world.withdraw(positions[0]));
+  }
 }
