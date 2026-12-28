@@ -1,16 +1,5 @@
-import type {
-  Attribute,
-  Face,
-  Point,
-  Quantity,
-  Selection,
-} from "@promptctl/candymotion";
-
-// The beam travels along +x. Each provider projects onto the plane normal to it.
-export interface Surface {
-  readonly at: Point<"world">;
-  readonly projectedArea: Quantity<"m²">;
-}
+import type { Attribute, Face, Selection } from "@promptctl/candymotion";
+import type { Surface } from "./solar-types.js";
 
 const mesh = Symbol("suspended plate");
 export const front: Face<typeof mesh> = {

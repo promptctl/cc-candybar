@@ -1,5 +1,5 @@
 import type { Point, Quantity, Tick } from "@promptctl/candymotion";
-import type { Surface } from "./solar-surfaces.js";
+import type { Surface } from "./solar-types.js";
 
 export interface Beam {
   readonly sample: (at: Point<"world">, time: Tick) => Quantity<"W/m²">;

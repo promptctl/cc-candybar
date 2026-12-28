@@ -5,8 +5,8 @@ import {
   population,
   select,
   type Flake,
-  type Surface,
 } from "./solar-surfaces.js";
+import type { Surface } from "./solar-types.js";
 import { illuminate, sunlight } from "./sunshine.js";
 
 function check(ok: boolean, what: string) {

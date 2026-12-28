@@ -6,7 +6,7 @@ import type { InputAt } from "./input.js";
 type Value<R> =
   R extends Local<infer Ref>
     ? Value<Ref>
-    : R extends Reading<symbol, infer T> | InputAt<symbol, infer T>
+    : R extends Reading<infer _W, infer T> | InputAt<infer _W, infer T>
       ? T
       : R extends undefined
         ? never
