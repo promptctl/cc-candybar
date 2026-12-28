@@ -4,15 +4,22 @@
     {
       "version": "pr-1357",
       "ref": "refs/pull/1357/merge",
-      "sha": "9c991921c8da761ab97d64469a59eafb7409bf73",
-      "timestamp": "2026-12-28T17:56:31.452Z",
+      "sha": "2bec49cc9952cc0ec2f57a420917d59718ecfae9",
+      "timestamp": "2026-12-28T18:01:38.956Z",
       "commits": [
         {
-          "sha": "9c991921c8da761ab97d64469a59eafb7409bf73",
+          "sha": "2bec49cc9952cc0ec2f57a420917d59718ecfae9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T10:54:01-07:00",
-          "message": "Merge 097dd1ce0af247a3b92d31812d36d31fa364be66 into 12db2b0da6467a4437de80987927d17c8b8d729d\n"
+          "timestamp": "2026-12-28T17:59:15Z",
+          "message": "Merge b292f35b83dbfe7c188495a1c7d5f81d24ec1a9b into 12db2b0da6467a4437de80987927d17c8b8d729d\n"
+        },
+        {
+          "sha": "b292f35b83dbfe7c188495a1c7d5f81d24ec1a9b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:58:51-07:00",
+          "message": "fix(motion): preserve the body receiver when checking sustained drag\n"
         },
         {
           "sha": "097dd1ce0af247a3b92d31812d36d31fa364be66",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T08:21:46-07:00",
           "message": "test(motion): drive a resting population from one host timer\n"
-        },
-        {
-          "sha": "9645f10a2eb65983b958df340c43fd019177061b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T08:21:44-07:00",
-          "message": "fix(motion): preserve physical timing on callable event providers\n"
         }
       ]
     },
