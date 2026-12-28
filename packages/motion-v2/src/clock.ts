@@ -10,7 +10,7 @@ export type Advance = Outcome<undefined> & {
 };
 
 type Run = (
-  limit: number,
+  begin: () => number,
   commit: (count: number) => void,
 ) => Outcome<undefined>;
 
@@ -25,6 +25,14 @@ export function clock(step: Step, run: Run) {
     owed = 0;
   let part = duration(0);
   const instant = (): Tick => ({ unit: "simulation tick", value: at });
+  function spend(begin: () => number): Advance {
+    const start = at;
+    const outcome = run(begin, (n) => {
+      at += n;
+      owed = Math.max(0, owed - n);
+    });
+    return { ...outcome, completed: at - start, tick: instant() };
+  }
   function advance(count: number): Advance {
     if (
       !Number.isSafeInteger(count) ||
@@ -32,30 +40,20 @@ export function clock(step: Step, run: Run) {
       !Number.isSafeInteger(at + count)
     )
       throw RangeError("expected a representable tick count");
-    const start = at,
-      end = at + count;
-    let outcome: Outcome<undefined>;
-    do {
-      outcome = run(end - at, (n) => {
-        at += n;
-        owed = Math.max(0, owed - n);
-      });
-    } while (outcome.accepted && at < end);
-    return { ...outcome, completed: at - start, tick: instant() };
+    return spend(() => count);
   }
   function elapse(elapsed: Elapsed, limit = Number.MAX_SAFE_INTEGER): Advance {
     if (!Number.isSafeInteger(limit) || limit < 0)
       throw RangeError("invalid interval budget");
     const delta = duration(elapsed.value);
-    const next = accumulate(part, delta, interval);
-    if (!Number.isSafeInteger(at + owed + next.steps))
-      throw RangeError("unrepresentable tick");
-    const result = run(0, () => {
+    return spend(() => {
+      const next = accumulate(part, delta, interval);
+      if (!Number.isSafeInteger(at + owed + next.steps))
+        throw RangeError("unrepresentable tick");
       owed += next.steps;
       part = next.remainder;
+      return Math.min(limit, owed);
     });
-    if (!result.accepted) return { ...result, completed: 0, tick: instant() };
-    return advance(Math.min(limit, owed));
   }
   return {
     elapse,

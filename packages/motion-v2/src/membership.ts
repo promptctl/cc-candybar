@@ -177,8 +177,10 @@ function open<W extends symbol>(_scope: W) {
   }
 
   let calculating = false;
+  // Only start consuming an elapsed budget after entering the world.
+  // A nested or disposed request must leave all pending time untouched.
   function run(
-    limit: number,
+    begin: () => number,
     progress: (count: number) => void,
   ): Outcome<undefined> {
     if (calculating)
@@ -188,20 +190,29 @@ function open<W extends symbol>(_scope: W) {
         target: calculate,
         revision,
       };
-    if (!limit || !graph.pending)
-      return access(calculate, () => {
-        progress(limit);
+    return access(calculate, () => {
+      calculating = true;
+      try {
+        let remaining = begin();
+        while (remaining && graph.pending) {
+          const result = change<undefined>(calculate, {
+            advance: () => progress(1),
+          });
+          if (!result.accepted) return result;
+          remaining--;
+        }
+        if (remaining) progress(remaining);
         return accepted(undefined);
-      });
-    calculating = true;
-    try {
-      return change<undefined>(calculate, { advance: () => progress(1) });
-    } finally {
-      calculating = false;
-    }
+      } finally {
+        calculating = false;
+      }
+    });
   }
   function calculate() {
-    return run(1, () => {});
+    return run(
+      () => 1,
+      () => {},
+    );
   }
   const world = {
     calculate,

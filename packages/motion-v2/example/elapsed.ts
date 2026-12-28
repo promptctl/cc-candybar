@@ -82,6 +82,34 @@ if (
   String(edge.remainder.decimal) !== "0"
 )
   throw Error("missing final fraction");
+const guarded = drive();
+const clock = guarded.world.time;
+guarded.actions.push(() => {
+  const nested = clock.elapse(ms(222));
+  if (
+    nested.accepted ||
+    nested.cause !== "calculation in progress" ||
+    nested.completed
+  )
+    throw Error("recursive host");
+});
+result(clock.elapse(ms(25), 1));
+if (clock.backlog !== 1 || clock.remainder.decimal !== "5")
+  throw Error("nested time");
+result(clock.advance(1));
+if (
+  clock.elapse(ms(0)).completed ||
+  Number(clock.backlog) ||
+  clock.tick.value !== 2
+)
+  throw Error("debt consumed twice");
+result(guarded.world.dispose());
+if (
+  clock.elapse(ms(42)).accepted ||
+  Number(clock.backlog) ||
+  clock.remainder.decimal !== "5"
+)
+  throw Error("disposed time");
 function invalid() {
   // @ts-expect-error Simulation time cannot stand in for elapsed host time.
   time.elapse(time.step);
