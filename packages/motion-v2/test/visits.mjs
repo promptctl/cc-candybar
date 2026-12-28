@@ -526,7 +526,7 @@ function observations(size, motion) {
 }
 
 /** @param {Motion} motion */
-function deadlines(size, motion) {
+function deadlines(size, motion, shared = false) {
   const world = motion.createTimedWorld(Symbol(), {
     unit: "simulation ms",
     value: 10,
@@ -565,7 +565,7 @@ function deadlines(size, motion) {
       for (let i = 0; i < size; i++) {
         const other = d.admit(location);
         reader(d, motion.accepted(other));
-        d.at(tick(1000000 + i), "later", other, increment);
+        d.at(tick(1000000 + i), "later", shared ? width : other, increment);
       }
     }),
   );
@@ -634,6 +634,7 @@ export function verifyVisits(motion) {
     advance,
     transfers,
     deadlines,
+    (size, motion) => deadlines(size, motion, true),
   ]) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
