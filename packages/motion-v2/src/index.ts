@@ -47,3 +47,27 @@ export type AppliedLoad<T extends LoadReceiver> = T extends LoadReceiver
       readonly at: Point<PhysicalFrame<T["id"]>>;
     }
   : never;
+
+// [LAW:types-are-the-program] The same position can occur on both sides of a
+// seam. A geometry element is addressed in a representation and a domain.
+export type ElementDomain =
+  | "shape"
+  | "piece"
+  | "point"
+  | "face"
+  | "corner"
+  | "instance";
+
+export interface Element<R extends symbol, D extends ElementDomain> {
+  readonly representation: R;
+  readonly domain: D;
+  readonly id: symbol;
+}
+
+// [LAW:composability] The author supplies access to the values. Reading them
+// does not require an installation or a particular packed storage layout.
+export interface Attribute<R extends symbol, D extends ElementDomain, Value> {
+  readonly representation: R;
+  readonly domain: D;
+  readonly read: Operation<Element<R, D>, Value>;
+}

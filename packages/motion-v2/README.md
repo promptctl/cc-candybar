@@ -143,3 +143,62 @@ const crossed: Input = { ...hit, target: press };
 // @ts-expect-error Even a generic receiver cannot mix force and impulse.
 const mixed: AppliedLoad<LoadReceiver> = { ...hit, y: { unit: "N", value: 0 } };
 ```
+
+## Bind a property to geometry
+
+A corner describes one use of a point by a face. Here two faces share a point
+but use opposite ends of the artwork. The consumer supplies a face lookup
+explicitly when a per-face value should apply to each corner.
+
+```ts
+import type { Attribute, Element, Point, Quantity } from "@promptctl/candymotion";
+
+const sheet = Symbol("sheet"), copy = Symbol("copy");
+type OnSheet = typeof sheet;
+type UV = Point<"artwork">;
+const origin: Element<OnSheet, "point"> = { representation: sheet, domain: "point", id: Symbol() };
+const left: Element<OnSheet, "face"> = { representation: sheet, domain: "face", id: Symbol() };
+const right: typeof left = { ...left, id: Symbol() };
+const a = { representation: sheet, domain: "corner", id: Symbol(), point: origin, face: left } as const;
+const b = { ...a, id: Symbol(), face: right };
+const first: UV = { frame: "artwork", x: 0, y: 0 };
+const last: UV = { ...first, x: 1 };
+const ink: Attribute<OnSheet, "corner", UV> = {
+  representation: sheet, domain: "corner",
+  read: c => c.id === a.id ? first : last,
+};
+if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
+
+const faceInk: Attribute<OnSheet, "face", UV> = {
+  representation: sheet, domain: "face",
+  read: f => f.id === left.id ? last : first,
+};
+const converted: typeof ink = {
+  representation: sheet, domain: "corner",
+  read: c => faceInk.read(c.id === a.id ? a.face : b.face),
+};
+if (converted.read(a).x !== 1 || converted.read(b).x !== 0) throw Error("face lookup");
+
+const mass: Attribute<OnSheet, "piece", Quantity<"kg">> = {
+  representation: sheet, domain: "piece", read: () => ({ unit: "kg", value: 2 }),
+};
+const piece: Element<OnSheet, "piece"> = { representation: sheet, domain: "piece", id: Symbol() };
+if (mass.read(piece).value !== 2) throw Error("mass");
+const height: Attribute<OnSheet, "point", number> = {
+  representation: sheet, domain: "point", read: () => 3,
+};
+const visible: Attribute<OnSheet, "instance", boolean> = {
+  representation: sheet, domain: "instance", read: () => true,
+};
+const instance: Element<OnSheet, "instance"> = { representation: sheet, domain: "instance", id: Symbol() };
+if (height.read(origin) !== 3 || !visible.read(instance)) throw Error("domain");
+
+// @ts-expect-error A face cannot supply independent values at its corners.
+const implicit: typeof ink = faceInk;
+// @ts-expect-error The point alone does not specify either corner.
+ink.read(origin);
+// @ts-expect-error A copied shape has its own representation.
+ink.read({ ...a, representation: copy });
+// @ts-expect-error Per-instance data cannot supply a piece property.
+mass.read(instance);
+```
