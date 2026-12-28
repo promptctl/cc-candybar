@@ -59,12 +59,16 @@ export function sender<W extends symbol, Q, Sample>(
     },
   };
 }
+export interface Submission<W extends symbol> {
+  readonly offer: Contribution<W>;
+  readonly origin: {
+    readonly kind: "submission";
+    readonly revision: number;
+    readonly index: number;
+  };
+}
 export type ContributionOrigin =
-  | {
-      readonly kind: "submission";
-      readonly revision: number;
-      readonly index: number;
-    }
+  | Submission<symbol>["origin"]
   | { readonly kind: "computed"; readonly owner: Identity<symbol> };
 interface Delivered {
   readonly origin: ContributionOrigin;
@@ -162,11 +166,10 @@ export function distribute<W extends symbol>(
 // Pending submissions belong to the installed receiver, so withdrawing
 // that installation also ends its unconsumed inputs.
 export function inbox<W extends symbol>() {
-  const pending: Array<{ offer: Contribution<W>; origin: ContributionOrigin }> =
-    [];
+  const pending: Array<Submission<W>> = [];
   return {
-    submit(offer: Contribution<W>, revision: number, index: number) {
-      pending.push({ offer, origin: { kind: "submission", revision, index } });
+    submit(payment: Submission<W>) {
+      pending.push(payment);
     },
     prepare(
       transfers: Applied[],

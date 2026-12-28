@@ -121,3 +121,55 @@ for (const reverse of [false, true])
     }
     if (remaining.size) throw Error("lost source");
   }
+
+{
+  const w = createTimedWorld(scope, step);
+  const scalar = () => result(w.install({ id: Symbol(), initial: 0 }));
+  const stored = scalar(),
+    unrelated = scalar();
+  const load: Receiver<{ n: number }, number> = {
+    receive: (values) => values.reduce((sum, v) => sum + v.n, 0),
+  };
+  const [port] = result(
+    w.edit(
+      (d) =>
+        [
+          d.receive([stored], load, {
+            initial: 0,
+            evolve(p, n) {
+              const next = p + (n ?? 0);
+              return { next, output: [next], needs: [] };
+            },
+          }),
+        ] as const,
+    ),
+  );
+  const prior = w.revision;
+  const once = [() => result(w.set(unrelated, 77))];
+  const scratch = { n: 2 };
+  const payment = w.edit((d) => {
+    for (let i = 0; i < 2; i++)
+      d.submit(port, "sun", scratch, (v) => {
+        once.shift()?.();
+        return { ...v };
+      });
+  });
+  result(payment);
+  scratch.n = 99;
+  const report = w.time.advance(1);
+  if (
+    payment.revision !== prior + 2 ||
+    !report.accepted ||
+    report.transfers.length !== 2 ||
+    report.transfers.some(
+      (t, index) =>
+        t.kind !== "contribution" ||
+        t.origin.kind !== "submission" ||
+        t.origin.revision !== payment.revision ||
+        t.origin.index !== index ||
+        (t.amount as { n: number }).n !== 2,
+    ) ||
+    result(w.read(stored)) !== 4
+  )
+    throw Error("uncommitted submission identity");
+}

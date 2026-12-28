@@ -341,7 +341,10 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       round?.publish();
       topology?.publish();
       added?.contributions.forEach((item, index) =>
-        graph.submit(item, revision, index),
+        graph.submit({
+          offer: item,
+          origin: { kind: "submission", revision, index },
+        }),
       );
       invalidate?.();
       for (const target of retiring) members.retire(target);

@@ -11,7 +11,12 @@ import {
   type Need,
 } from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
-import type { Applied, Contribution, Delivery } from "./contribution.js";
+import type {
+  Applied,
+  Contribution,
+  Delivery,
+  Submission,
+} from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import { overlaps, type Span } from "./coverage.js";
@@ -93,10 +98,11 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           ) ?? false
       );
     },
-    submit(contribution: Contribution<W>, revision: number, index: number) {
+    submit(payment: Submission<W>) {
+      const contribution = payment.offer;
       const resolved = recipient(plan.steps, contribution.to);
       if (!resolved) throw Error("lost receiver");
-      resolved.inbox.submit(contribution, revision, index);
+      resolved.inbox.submit(payment);
       latest = { to: contribution.to };
       schedule(resolved.step, {
         kind: "contribution",
