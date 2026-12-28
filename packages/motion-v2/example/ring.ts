@@ -334,3 +334,41 @@ if (
   localReads !== 4
 )
   throw Error("reading the same location twice");
+
+// A provider may move one borrowed view between different material faces.
+let current = front;
+const cursor: Face<typeof sheet> = {
+  representation: sheet,
+  domain: "face",
+  get id() {
+    return current.id;
+  },
+};
+const row: Patch = {
+  origin: { face: cursor, local: source(0, 0).local },
+  covers: () => true,
+};
+const stacked = translatedPartition(sheet, pieces, {
+  get(id) {
+    current = id === left.id ? front : back;
+    return row;
+  },
+  *[Symbol.iterator]() {
+    current = front;
+    yield [left.id, row] as const;
+    current = back;
+    yield [right.id, row] as const;
+  },
+});
+const located = stacked.sourceAt(fragment(left, 0.5, 0.5));
+if (!located || located === "new surface") throw Error("front sample");
+const owner = stacked.survivors(located);
+if (
+  owner.kind !== "unique" ||
+  owner.value.face.id !== left.id ||
+  located.face.id !== front.id
+)
+  throw Error("borrowed face moved");
+current = front;
+if (stacked.survivors({ face: cursor, local: pin.local }).kind !== "unique")
+  throw Error("borrowed input moved during traversal");

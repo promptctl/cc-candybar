@@ -69,7 +69,11 @@ interface Patches<T> extends Iterable<readonly [symbol, T]> {
 function inFrame<R extends symbol>(frame: R, { face, local }: SurfacePoint<R>) {
   if (face.representation !== frame || local.frame !== frame)
     throw new RangeError("surface point belongs to another representation");
-  return { face, local };
+  // A packed cursor can move to another row on the very next lookup.
+  return {
+    face: { representation: frame, domain: "face" as const, id: face.id },
+    local: { frame, x: local.x, y: local.y },
+  };
 }
 
 // [LAW:one-source-of-truth] Both queries use the same face coverage and translation.
