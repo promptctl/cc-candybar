@@ -1,3 +1,9 @@
+## [1.356.0](https://github.com/promptctl/cc-candybar/compare/v1.355.0...v1.356.0) (2026-12-28)
+
+### Features
+
+* **motion:** type CandyMotion subjects, mechanical loads and geometry selections ([#1325](https://github.com/promptctl/cc-candybar/issues/1325)) ([1df1013](https://github.com/promptctl/cc-candybar/commit/1df10132e146f01728e0497cb6f84be8cd3652d4))
+
 ## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)
 
 ### Features
