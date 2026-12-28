@@ -12,8 +12,13 @@ if (area([3, 4]) !== 12) throw Error("area");
 const incomplete: Parameters<typeof area>[0] = [3];
 ```
 
-Run `npm test` with development dependencies installed to build, pack and
-exercise these examples in an isolated consumer.
+Run `npm test` in `packages/motion-v2` with development dependencies installed.
+It packs the library and compiles these examples against a clean installation.
+The headless application in `example/position.ts` reads a point's x coordinate.
+Then `example/rapier.ts` starts the independently installed
+`@promptctl/rapier2d-compat` fork and uses the same operation on two bodies.
+After a quarter second the moving body reaches x = 0.75 and the fixed body
+stays at zero.
 
 ## Describe a sheet and its hinge
 

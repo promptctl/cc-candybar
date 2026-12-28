@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,34 +62,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
-  writeFileSync(
-    join(cwd, "position.ts"),
-    `
-    import "@promptctl/candymotion";
-    import type { Operation } from "@promptctl/candymotion";
-    export const horizontal: Operation<{x:number}, number> = position => position.x;
-    if (horizontal({x:3}) !== 3) throw Error("position");
-  `,
-  );
-  // [LAW:one-way-deps] A headless consumer has no browser ambient types.
-  execFileSync(
-    "tsc",
-    [
-      "--strict",
-      "--module",
-      "NodeNext",
-      "--target",
-      "ES2022",
-      "--lib",
-      "ES2022",
-      "position.ts",
-      ...files,
-    ],
-    { cwd, stdio: "inherit" },
-  );
-  for (const file of files)
-    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], { cwd });
-  execFileSync(process.execPath, ["position.js"], { cwd });
+  cpSync("example", cwd, { recursive: true });
+  run(cwd, ["position.ts", ...files], "ES2022");
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
@@ -100,28 +80,25 @@ test("a clean consumer can load the package and use its public types", (t) => {
       "@promptctl/rapier2d-compat"
     ],
   );
-  execFileSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `
-    import { horizontal } from "./position.js";
-    import * as rapier from "@promptctl/rapier2d-compat";
-    await rapier.init();
-    const world = new rapier.World({ x: 0, y: 0 });
-    try {
-      world.timestep = 0.25;
-      const moving = world.createRigidBody(rapier.RigidBodyDesc.dynamic().setLinvel(3, 0));
-      const fixed = world.createRigidBody(rapier.RigidBodyDesc.fixed());
-      world.step();
-      if (horizontal(moving.translation()) !== 0.75 || horizontal(fixed.translation()) !== 0)
-        throw Error("position after step");
-    } finally {
-      world.free();
-    }
-  `,
-    ],
-    { cwd, stdio: "inherit" },
-  );
+  run(cwd, ["rapier.ts"], "ES2022,ESNext.Disposable,WebWorker");
 });
+
+function run(cwd, files, lib) {
+  const options = { cwd, stdio: /** @type {const} */ ("inherit") };
+  execFileSync(
+    "tsc",
+    [
+      "--strict",
+      "--module",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      "--lib",
+      lib,
+      ...files,
+    ],
+    options,
+  );
+  for (const file of files)
+    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], options);
+}
