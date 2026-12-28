@@ -1,7 +1,8 @@
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
-import type { PreparedEvolution } from "./evolution.js";
+import { roleKey } from "./requirements.js";
+import type { Need, PreparedEvolution } from "./evolution.js";
 import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
@@ -17,6 +18,36 @@ import {
   type Calculation,
   type Dependency,
 } from "./order.js";
+
+type Needs<W extends symbol> = ReadonlyArray<Need<Dependency<W>>>;
+function listening<W extends symbol>(
+  step: Calculation<W>,
+  input: Dependency<W>,
+  needs = "needs" in step.rule ? step.rule.needs : undefined,
+) {
+  if (!needs) return true;
+  let filtered = false;
+  for (const need of needs) {
+    if (need.kind !== "change") continue;
+    if (need.input === input) return true;
+    filtered = true;
+  }
+  return !filtered;
+}
+
+function resolveNeeds<W extends symbol>(
+  step: Calculation<W>,
+  needs: readonly Need[],
+): Needs<W> {
+  return needs.map((need) => {
+    if (need.kind !== "change") return need;
+    const input = step.inputs.find(
+      (use) => roleKey(use.role) === roleKey(need.input),
+    );
+    if (!input) throw Error("wait requires a declared input");
+    return { ...need, input };
+  });
+}
 
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
@@ -68,6 +99,7 @@ export function dependencies<W extends symbol>() {
       overrides:
         | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
         | undefined,
+      proposedNeeds?: ReadonlyMap<Calculation<W>, Needs<W>>,
     ) {
       const due: Array<Calculation<W>> = [];
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
@@ -100,7 +132,11 @@ export function dependencies<W extends symbol>() {
         const preserve = changedOutput && !existing;
         let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
-          if (retiring.has(step.owner)) continue;
+          if (
+            retiring.has(step.owner) ||
+            !listening(step, input, proposedNeeds?.get(step))
+          )
+            continue;
           if (input.when === "accepted") {
             if (
               differs(
@@ -236,6 +272,7 @@ export function dependencies<W extends symbol>() {
         owner: Lifetime<W>;
         resolve: Consequence<W>;
       }> = [];
+      let proposedNeeds: Map<Calculation<W>, Needs<W>> | undefined;
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>) {
         if (!interval && plan.timed.has(step))
@@ -292,11 +329,19 @@ export function dependencies<W extends symbol>() {
           for (const fact of result.occurrences)
             emissions.push({ origin: step.owner, position, ...fact });
         }
+        const needs = resolveNeeds(step, result.needs);
+        if (
+          needs.some((need) => need.kind === "change") ||
+          rule.needs.some((need) => need.kind === "change")
+        ) {
+          proposedNeeds ??= new Map();
+          proposedNeeds.set(step, needs);
+        }
         commit.push(() => {
           if ("receiving" in rule) rule.receiving?.consume();
           result.publish?.();
-          rule.needs = result.needs;
-          if (rule.needs.length) schedule(step);
+          rule.needs = needs;
+          if (needs.some((need) => need.kind === "advance")) schedule(step);
         });
         return result.output;
       }
@@ -346,7 +391,11 @@ export function dependencies<W extends symbol>() {
               for (const { input, step: consumer } of plan.consumers.get(
                 reading,
               ) ?? []) {
-                if (input.when !== "current" || pending.scheduled.has(consumer))
+                if (
+                  input.when !== "current" ||
+                  pending.scheduled.has(consumer) ||
+                  !listening(consumer, input)
+                )
                   continue;
                 checkActive();
                 const capture = current(reading);
@@ -386,6 +435,7 @@ export function dependencies<W extends symbol>() {
       }
       return {
         evidence: {
+          proposedNeeds,
           consequences,
           emissions,
           transfers,

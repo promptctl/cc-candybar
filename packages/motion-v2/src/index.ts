@@ -38,6 +38,7 @@ export type {
   Evolution,
   Evolved,
   AdvanceNeed,
+  Need,
   LostState,
 } from "./evolution.js";
 export type { Interval, Step } from "./description.js";

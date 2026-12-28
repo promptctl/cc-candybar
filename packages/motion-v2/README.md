@@ -750,6 +750,13 @@ condition can remain in a sleeping world indefinitely. Pause retains work.
 `world.needsCalculation` only describes what a direct pure round can do.
 See `example/rest.ts`.
 
+Return `{ kind: "change", input: "width", cause: "clamp width" }` in
+`needs` to wait for the declared width reading. Only the selected roles
+wake the solver on input changes. Every declared input remains available
+when it runs. Without a change filter, changes to any declared input can
+wake it. An accepted result replaces the previous requests. See
+`example/wait.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

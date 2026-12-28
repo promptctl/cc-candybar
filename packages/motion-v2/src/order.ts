@@ -1,6 +1,6 @@
 import type { inbox, Delivery, Path } from "./contribution.js";
 import type { Interval } from "./description.js";
-import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
+import type { PreparedEvolution, Need } from "./evolution.js";
 import type { Lifetime } from "./access.js";
 import type { InputAt } from "./input.js";
 import { overlaps } from "./coverage.js";
@@ -19,7 +19,7 @@ export type Rule<W extends symbol> =
         check: () => void,
         interval: Interval,
       ) => Delivery<W>;
-      needs: readonly AdvanceNeed[];
+      needs: ReadonlyArray<Need<Dependency<W>>>;
     }
   | {
       readonly evaluate: (
@@ -29,7 +29,7 @@ export type Rule<W extends symbol> =
     }
   | {
       readonly receiving?: ReturnType<typeof inbox<W>>;
-      needs: readonly AdvanceNeed[];
+      needs: ReadonlyArray<Need<Dependency<W>>>;
       readonly initialize?: (step: Interval["step"], check: () => void) => void;
       readonly evolve: (
         sample: Sample<W>,

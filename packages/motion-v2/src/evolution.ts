@@ -6,13 +6,20 @@ export interface AdvanceNeed {
   readonly kind: "advance";
   readonly cause: string;
 }
+export type Need<D = PropertyKey> =
+  | AdvanceNeed
+  | {
+      readonly kind: "change";
+      readonly input: D;
+      readonly cause: string;
+    };
 export interface TimedOccurrence<E extends Scalar = Scalar> {
   readonly offset: Step;
   readonly payload: E;
 }
 export interface Activity<E extends Scalar = Scalar> {
   readonly occurrences?: ReadonlyArray<E | TimedOccurrence<E>>;
-  readonly needs: readonly AdvanceNeed[];
+  readonly needs: readonly Need[];
 }
 // Only the solver knows whether it can recover its previous state.
 export interface LostState {
@@ -67,7 +74,7 @@ export type Evolution<S, I, O, E extends Scalar = Scalar> = {
   : { readonly capture: Operation<S, S> });
 
 export interface PreparedEvolution<O = readonly unknown[]> {
-  readonly needs: readonly AdvanceNeed[];
+  readonly needs: readonly Need[];
   readonly occurrences?: readonly TimedOccurrence[];
   readonly exchanges?: readonly Exchange[];
   readonly output: O;
@@ -82,11 +89,20 @@ function activity(
 ) {
   const requests = read(result, "needs");
   const count = read(requests, "length");
-  const needs: AdvanceNeed[] = [];
+  const needs: Need[] = [];
   for (let i = 0; i < count; i++) {
     const need = read(requests, i);
     if (!need) throw Error("missing interval need");
-    needs.push({ kind: read(need, "kind"), cause: read(need, "cause") });
+    const kind = read(need, "kind"),
+      cause = read(need, "cause");
+    if (kind === "advance") needs.push({ kind, cause });
+    else if (kind === "change")
+      needs.push({
+        kind,
+        cause,
+        input: read(need as Extract<Need, { kind: "change" }>, "input"),
+      });
+    else throw Error("invalid interval need");
   }
   const values = read(result, "occurrences");
   if (!values) return { needs };

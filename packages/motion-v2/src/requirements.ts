@@ -10,6 +10,9 @@ import {
 } from "./access.js";
 import type { Operation } from "./description.js";
 
+export function roleKey(role: PropertyKey) {
+  return typeof role === "number" ? String(role) : role;
+}
 export interface Requirement<K extends PropertyKey, T> {
   readonly role: K;
   readonly consumes?: never;
@@ -137,7 +140,7 @@ export function select<
       return { cause: "missing role", target: roles, role: index } as const;
     const hasRule = typeof item === "object" || typeof item === "function";
     const role = hasRule ? get(item, "role") : item;
-    const property = typeof role === "number" ? String(role) : role;
+    const property = roleKey(role);
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
