@@ -1,3 +1,9 @@
+## [1.376.0](https://github.com/promptctl/cc-candybar/compare/v1.375.0...v1.376.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate affected calculations in dependency order ([#1348](https://github.com/promptctl/cc-candybar/issues/1348)) ([e62e922](https://github.com/promptctl/cc-candybar/commit/e62e9221cb1cbe1d878e0d4efdb9e8d7c4c41672))
+
 ## [1.375.0](https://github.com/promptctl/cc-candybar/compare/v1.374.0...v1.375.0) (2026-12-28)
 
 ### Features
