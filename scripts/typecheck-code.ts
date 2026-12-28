@@ -10,11 +10,6 @@ checkMotionImports(root, projects);
 for (const failure of failures) console.error(failure);
 if (failures.length > 0) process.exitCode = 1;
 else {
-  const format: ts.FormatDiagnosticsHost = {
-    getCanonicalFileName: (file) => file,
-    getCurrentDirectory: () => root,
-    getNewLine: () => "\n",
-  };
   for (const { parsed } of projects) {
     // A runtime's ambient declarations can live in any of its source modules.
     // Check both languages over the same program roots, keeping unannotated
@@ -43,7 +38,9 @@ else {
         );
       }
       if (diagnostics.length) {
-        process.stderr.write(ts.formatDiagnostics(diagnostics, format));
+        process.stderr.write(
+          ts.formatDiagnostics(diagnostics, ts.createCompilerHost(options)),
+        );
         process.exitCode = 1;
       }
     }

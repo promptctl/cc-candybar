@@ -135,6 +135,9 @@ const hit: AppliedLoad<typeof push> = {
   x: { unit: "N s", value: 1 }, y: { unit: "N s", value: 0 },
 };
 const accepted: Input = hit;
+// Paint on the provider creates no new requirement for a sender.
+const painted = { ...push, paint: "red" };
+const sameInput: AppliedLoad<typeof painted> = hit;
 // @ts-expect-error A union of receivers still requires the matching load.
 const crossed: Input = { ...hit, target: press };
 // @ts-expect-error Even a generic receiver cannot mix force and impulse.

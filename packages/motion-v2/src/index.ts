@@ -42,7 +42,8 @@ export type LoadReceiver = Subject<
 // cannot exchange their local frames or units.
 export type AppliedLoad<T extends LoadReceiver> = T extends LoadReceiver
   ? Components<Quantity<T["accepts"]>> & {
-      readonly target: T;
+      // [LAW:locality-or-seam] Paint or other capabilities on T do not constrain the sender.
+      readonly target: Pick<T, keyof LoadReceiver>;
       readonly at: Point<PhysicalFrame<T["id"]>>;
     }
   : never;
