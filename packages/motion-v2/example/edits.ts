@@ -162,3 +162,36 @@ if (
   result(world.read(b)) !== 3
 )
   throw Error("changed the original write set");
+
+for (const unavailable of [foreign, retired]) {
+  delayed.push(() => {
+    throw Error("prepared an impossible group");
+  });
+  const attempt = world.edit((edit) => {
+    edit.set(panel, { width: 14 });
+    edit.set(unavailable, 4);
+  });
+  if (
+    attempt.accepted ||
+    attempt.target !== unavailable ||
+    attempt.cause !== "inactive reference" ||
+    delayed.length !== 1
+  )
+    throw Error("late membership check");
+  delayed.shift();
+}
+
+const transient = result(world.install(description));
+const from = world.revision;
+delayed.push(() => result(world.withdraw(transient)));
+const invalidated = world.edit((edit) => {
+  edit.set(transient, 7);
+  edit.set(panel, { width: 15 });
+});
+if (
+  invalidated.accepted ||
+  invalidated.target !== transient ||
+  world.revision !== from + 1 ||
+  result(world.read(panel)).width !== 10
+)
+  throw Error("lost a retirement during preparation");

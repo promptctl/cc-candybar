@@ -32,6 +32,15 @@ export function writes<W extends symbol>(
   }
   if (duplicate)
     return { cause: "conflicting writes", target: duplicate } as const;
+  // No provider should start work on a group that already has a stale member.
+  function inactive() {
+    for (const target of assignments.keys())
+      if (!members.value(target))
+        return { cause: "inactive reference", target } as const;
+    return undefined;
+  }
+  const unavailable = inactive();
+  if (unavailable) return unavailable;
   const prepared = new Map<Reading<W, unknown>, Prepared>();
   for (const [target, prepare] of assignments) {
     const value = prepare();
@@ -39,8 +48,5 @@ export function writes<W extends symbol>(
     prepared.set(target, value);
   }
   // A later preparation can retire any earlier target.
-  for (const target of prepared.keys())
-    if (!members.value(target))
-      return { cause: "inactive reference", target } as const;
-  return { prepared } as const;
+  return inactive() ?? ({ prepared } as const);
 }
