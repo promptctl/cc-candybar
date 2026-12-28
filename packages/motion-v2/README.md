@@ -19,6 +19,7 @@ exercise these examples in an isolated consumer.
 
 A symbol in the `id` field identifies a subject within a description. Authors choose their own data
 and evolution rules. Here the outline and mechanics use the same local space.
+Width can be measured on any outline, including a stencil with no mechanics.
 The hinge needs two anchors. Only the drive requires a motor.
 
 ```ts
@@ -37,8 +38,12 @@ const panel: Sheet = {
   motion: { initial: 0, evolution: { local: sheet, rule: "translation" } },
 };
 const colored = { ...panel, paint: "blue" };
-const width: Operation<Sheet, number> = s => s.outline.width;
-if (width(panel) !== 4 || width(colored) !== 4) throw Error("width");
+const width: Operation<{ width: number }, number> = outline => outline.width;
+const stencil = { width: 4 };
+if (width(panel.outline) !== 4 || width(colored.outline) !== 4 || width(stencil) !== 4)
+  throw Error("width");
+// @ts-expect-error The measurement still requires a width.
+const unknownWidth: Parameters<typeof width>[0] = {};
 
 // A measurement authored without CandyMotion accepts either description.
 const span = (part: Anchor) => part.anchor * 2;
