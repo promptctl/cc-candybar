@@ -1,3 +1,10 @@
+## [1.380.0](https://github.com/promptctl/cc-candybar/compare/v1.379.0...v1.380.0) (2026-12-28)
+
+### Features
+
+* **motion:** derive sleep and wake from declared work ([#1353](https://github.com/promptctl/cc-candybar/issues/1353)) ([811a365](https://github.com/promptctl/cc-candybar/commit/811a365afa1531295cfbb920dc3da5ed1c48a885))
+* **motion:** emit a one-shot occurrence at its scheduled tick ([#1354](https://github.com/promptctl/cc-candybar/issues/1354)) ([04eeec7](https://github.com/promptctl/cc-candybar/commit/04eeec78dee14a73da85e6d66540e4944dfc1b35))
+
 ## [1.379.0](https://github.com/promptctl/cc-candybar/compare/v1.378.0...v1.379.0) (2026-12-28)
 
 ### Features
