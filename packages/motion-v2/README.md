@@ -347,3 +347,9 @@ const removed = world.edit(draft => {
 });
 if (!removed.accepted || world.size !== 1) throw Error("scoped withdrawal");
 ```
+
+A resource provider registers each acquired use during preparation. Returning
+a reason or throwing refuses the proposal and releases its provisional uses.
+A release can itself fail. Check `releaseError` on the outcome for those
+errors. An accepted replacement still carries its live reference and revision.
+A refusal still identifies the original cause.

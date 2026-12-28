@@ -87,13 +87,20 @@ export interface Uses {
 }
 
 export interface Rejection {
+  readonly releaseError?: AggregateError;
   readonly accepted: false;
   readonly target: Target<symbol> | "world";
   readonly requirement: string;
   readonly cause: string;
+  readonly connection?: Target<symbol>;
   readonly conflicts?: readonly [Target<symbol>, Target<symbol>];
 }
 
 export type Outcome<T> =
-  | { readonly accepted: true; readonly result: T; readonly revision: number }
+  | {
+      readonly accepted: true;
+      readonly result: T;
+      readonly revision: number;
+      readonly releaseError?: AggregateError;
+    }
   | Rejection;

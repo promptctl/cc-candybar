@@ -173,11 +173,18 @@ function proposal<W extends symbol>(
         endpoints.push([key, target]);
       }
       const bound = Object.freeze(Object.fromEntries(endpoints));
-      return add(
+      const local = add(
         ref,
         cell(bound, (value) => value),
         options,
       );
+      // [LAW:parse-dont-validate] A structural type can carry additional
+      // required roles when a declaration is reused with fewer endpoints.
+      for (const role of Reflect.ownKeys(link.requirements)) {
+        if (!Object.hasOwn(link.endpoints, role))
+          failure = reject(local, String(role), "missing endpoint");
+      }
+      return local;
     },
   };
 
@@ -236,8 +243,8 @@ export function createWorld<W extends symbol>(_scope: W) {
   let revision = 0;
   let state: "available" | "disposed" | "edit in progress" = "available";
 
-  function accepted<T>(result: T): Outcome<T> {
-    return { accepted: true, result, revision };
+  function accepted<T>(result: T, releaseError?: AggregateError): Outcome<T> {
+    return { accepted: true, result, revision, releaseError };
   }
 
   type Draft = ReturnType<typeof proposal<W>>["draft"];
@@ -260,8 +267,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         for (const [ref, member] of pending.changes) members.set(ref, member);
         for (const [ref, { member }] of pending.added) members.set(ref, member);
         revision++;
-        release(old);
-        return accepted(result);
+        return accepted(result, release(old));
       });
     } finally {
       state = "available";
@@ -281,7 +287,9 @@ export function createWorld<W extends symbol>(_scope: W) {
       options?: Uses,
     ) {
       const change = edit((d) => ({ ref: d.install(description, options) }));
-      return change.accepted ? accepted(change.result.ref) : change;
+      return change.accepted
+        ? { ...change, result: change.result.ref }
+        : change;
     },
     read<Id extends symbol, T>(target: Admission<W, Id, T>): Outcome<T> {
       const member = members.get(target);
@@ -294,7 +302,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         d.set(target, value);
         return {};
       });
-      return change.accepted ? accepted(target) : change;
+      return change.accepted ? { ...change, result: target } : change;
     },
     replace<Id extends symbol, T>(
       target: Admission<W>,
@@ -304,14 +312,16 @@ export function createWorld<W extends symbol>(_scope: W) {
       const change = edit((d) => ({
         ref: d.replace(target, description, options),
       }));
-      return change.accepted ? accepted(change.result.ref) : change;
+      return change.accepted
+        ? { ...change, result: change.result.ref }
+        : change;
     },
     withdraw(target: Admission<W>) {
       const change = edit((d) => {
         d.withdraw(target);
         return {};
       });
-      return change.accepted ? accepted(undefined) : change;
+      return change.accepted ? { ...change, result: undefined } : change;
     },
     dispose() {
       if (state !== "available")
@@ -321,8 +331,7 @@ export function createWorld<W extends symbol>(_scope: W) {
       members.clear();
       requirements = new Map();
       revision++;
-      release(old);
-      return accepted(undefined);
+      return accepted(undefined, release(old));
     },
   };
 }

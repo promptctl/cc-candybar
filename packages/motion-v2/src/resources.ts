@@ -24,8 +24,8 @@ export function prepare(requests: Iterable<Request>): Rejection | undefined {
         cause = error instanceof Error ? error.message : String(error);
       }
       if (cause !== undefined) {
-        release(acquired);
         return {
+          releaseError: release(acquired),
           accepted: false,
           target: local,
           requirement: provider.name,
@@ -49,6 +49,7 @@ export function release(acquired: Acquired[]) {
       }
     }
   }
-  if (failures.length)
-    throw new AggregateError(failures, "provider release failed");
+  return failures.length
+    ? new AggregateError(failures, "provider release failed")
+    : undefined;
 }

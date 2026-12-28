@@ -49,6 +49,7 @@ export function check(
       return {
         accepted: false,
         target: name(use.target),
+        connection: name(use.connection),
         requirement: use.role,
         cause,
       };

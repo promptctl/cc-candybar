@@ -91,6 +91,19 @@ function replace(x: number) {
     return { left, right, spring };
   });
 }
+// A reusable requirements declaration can include a role absent from a
+// narrower endpoint record, even in strictly typed TypeScript.
+const missing = refused(
+  world.edit((d) => ({
+    spring: d.connect({
+      id: springId,
+      endpoints: { left: old.left },
+      requirements,
+    }),
+  })),
+  "missing endpoint",
+);
+if (missing.requirement !== "right") throw Error("lost required role");
 refused(world.withdraw(old.left), "missing endpoint");
 refused(world.set(old.left, -1), "incompatible endpoint");
 refused(
@@ -301,30 +314,71 @@ refused(world.read(connections[joint]), "retired reference");
 
 const cleanup = createWorld(scope);
 const releases: number[] = [];
-value(
-  cleanup.install(point(3), {
-    providers: [
-      {
-        name: "two handles",
-        prepare(retain) {
-          retain(() => releases.push(1));
-          retain(() => {
-            releases.push(2);
-            throw Error("close failed");
-          });
-        },
-      },
-    ],
+const faulty: Provider = {
+  name: "two handles",
+  prepare(retain) {
+    retain(() => releases.push(1));
+    retain(() => {
+      releases.push(2);
+      throw Error("close failed");
+    });
+  },
+};
+const prior = value(cleanup.install(point(3), { providers: [faulty] }));
+const replacement = cleanup.replace(prior, point(4), { providers: [faulty] });
+if (
+  !replacement.accepted ||
+  replacement.revision !== 2 ||
+  replacement.releaseError?.errors[0].message !== "close failed" ||
+  value(cleanup.read(replacement.result)) !== 4 ||
+  releases.join() !== "2,1"
+)
+  throw Error("teardown hid accepted replacement");
+
+const rejected = refused(
+  cleanup.install(point(5), {
+    providers: [faulty, provider("limited", () => "capacity")],
+  }),
+  "capacity",
+);
+if (
+  rejected.requirement !== "limited" ||
+  rejected.releaseError?.errors[0].message !== "close failed" ||
+  cleanup.revision !== 2 ||
+  releases.join() !== "2,1,2,1"
+)
+  throw Error("teardown hid refusal");
+const disposed = cleanup.dispose();
+if (
+  !disposed.accepted ||
+  disposed.releaseError?.errors[0].message !== "close failed" ||
+  releases.join() !== "2,1,2,1,2,1"
+)
+  throw Error("lost cleanup failure");
+
+const bounds = createWorld(scope);
+const shared = value(bounds.install(point(4)));
+const limits = value(
+  bounds.edit((d) => {
+    const limit = (accepts: (x: number) => boolean) =>
+      d.connect({
+        id: springId,
+        endpoints: { left: shared },
+        requirements: { left: { accepts } },
+      });
+    return { high: limit((x) => x <= 5), low: limit((x) => x >= 3) };
   }),
 );
-try {
-  cleanup.dispose();
-  throw Error("lost cleanup failure");
-} catch (error) {
+for (const [x, expected] of [
+  [9, limits.high],
+  [1, limits.low],
+] as const) {
+  const issue = refused(bounds.set(shared, x), "incompatible endpoint");
   if (
-    !(error instanceof AggregateError) ||
-    error.errors[0].message !== "close failed" ||
-    releases.join() !== "2,1"
+    issue.target !== shared ||
+    issue.connection !== expected ||
+    issue.requirement !== "left" ||
+    value(bounds.read(shared)) !== 4
   )
-    throw error;
+    throw Error("ambiguous requirement");
 }
