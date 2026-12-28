@@ -22,11 +22,13 @@ function producer(offsets: bigint[]): Producer {
   return {
     id: Symbol(),
     initial: 0,
+    initialNeeds: [{ kind: "advance", cause: "initial step" }],
     evolution(n) {
       return n === 1
         ? { kind: "refuse", cause: "late refusal" }
         : {
             kind: "advance",
+            needs: [{ kind: "advance", cause: "ongoing motion" }],
             next: n + 1,
             output: [n + 1],
             events: offsets.map((offsetNs) => ({

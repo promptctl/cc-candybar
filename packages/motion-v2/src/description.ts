@@ -56,7 +56,16 @@ export interface Receiver<Q> {
   readonly receive: Operation<Q, Contribution<Q>>;
 }
 
+export type Need<K extends PropertyKey = PropertyKey> = {
+  readonly cause: string;
+} & (
+  | { readonly kind: "advance" }
+  | { readonly kind: "at"; readonly tick: Tick }
+  | { readonly kind: "change"; readonly input: K }
+);
+
 export interface Interval {
+  readonly kind: "interval" | "deadline";
   readonly from: Tick;
   readonly to: Tick;
   readonly stepNs: bigint;
@@ -64,10 +73,11 @@ export interface Interval {
 
 // [LAW:types-are-the-program] A private advance supplies all its results at
 // once. Only a provider that can retry from the accepted state may refuse.
-export type EvolutionResult<S, O> =
+export type EvolutionResult<S, O, K extends PropertyKey = PropertyKey> =
   | {
       readonly kind: "advance";
       readonly next: S;
+      readonly needs: ReadonlyArray<Need<K>>;
       readonly output: O;
       readonly exchanges?: ReadonlyArray<Exchange<O>>;
       readonly events?: ReadonlyArray<{
@@ -82,7 +92,7 @@ export type Evolution<S, I, O> = (
   prior: S,
   inputs: I,
   interval: Interval,
-) => EvolutionResult<S, O>;
+) => EvolutionResult<S, O, keyof I>;
 
 // [LAW:one-way-deps] Only the receiver interprets a signed batch in the
 // context of its stored representation.

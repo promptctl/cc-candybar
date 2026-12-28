@@ -3,6 +3,7 @@ import type {
   Interval,
   Quantity,
   Evolution,
+  Need,
   State,
   Operation,
   Relationship,
@@ -253,7 +254,10 @@ export type Participant<
   S,
   I extends object,
   O extends readonly [unknown, ...unknown[]],
-> = Description<Id, S> & State<S, Evolution<S, I, O>>;
+> = Description<Id, S> &
+  State<S, Evolution<S, I, O>> & {
+    readonly initialNeeds: ReadonlyArray<Need<keyof I>>;
+  };
 
 // [LAW:types-are-the-program] Each output slot must accept every value
 // returned there, even when a rule can return alternative tuples.

@@ -131,13 +131,14 @@ export function observations() {
       listening = false;
     }
   }
-  function dispatch(send: () => void) {
+  function dispatch<T>(send: () => T): T {
     if (pendingResponses) return send();
     const queue: Array<() => void> = [];
     pendingResponses = queue;
     try {
-      send();
+      const result = send();
       for (const apply of queue) apply();
+      return result;
     } finally {
       pendingResponses = undefined;
     }
@@ -274,5 +275,5 @@ export function observations() {
         });
     }
   }
-  return { cursor, watch, publish, respond, reported };
+  return { cursor, watch, publish, respond, reported, dispatch };
 }

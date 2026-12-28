@@ -5,6 +5,7 @@ export type {
   Exchange,
   Field,
   Interval,
+  Need,
   Evolution,
   EvolutionResult,
   Receiver,
