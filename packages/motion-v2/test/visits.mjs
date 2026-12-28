@@ -175,7 +175,43 @@ function reassign(readers, motion) {
 }
 
 /** @param {Motion} motion */
+function active(size, nested, motion) {
+  const world = motion.createWorld(Symbol());
+  const value = () => ok(world.install({ id: Symbol(), initial: 3 }));
+  const other = value();
+  const source = value();
+  ok(
+    world.edit((d) => {
+      for (let i = 0; i < size; i++) {
+        const target = d.install({ id: Symbol(), initial: 0 });
+        d.derive(
+          target,
+          /** @param {number} n */ (n) => {
+            if (i === 0 && nested) ok(world.set(other, 99));
+            if (measurement) measurement.calculations++;
+            return n + 1;
+          },
+          ["source"],
+          { source: motion.accepted(source) },
+          (n) => n,
+        );
+      }
+    }),
+  );
+  const costs = measure(() => ok(world.calculate()));
+  assert.equal(costs.calculations, size);
+  assert.equal(ok(world.read(other)), nested ? 99 : 3);
+  return costs;
+}
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
+  const extra = (size) =>
+    active(size, true, motion).visits - active(size, false, motion).visits;
+  assert.equal(
+    extra(32),
+    extra(64),
+    "one nested change must not rescan every prefix",
+  );
   for (const run of [exercise, reassign]) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);

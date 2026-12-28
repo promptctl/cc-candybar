@@ -134,13 +134,14 @@ export function dependencies<W extends symbol>() {
       writes: Writes<W>,
       prior: Sample<W>,
       snapshot: {
-        readonly changed: boolean;
+        readonly publication: number;
         unchanged: (ref: Reading<W, unknown>) => boolean;
       },
       current: (target: Reading<W, unknown>) => () => unknown,
       prepare: <T>(target: object, action: () => T) => T,
     ) {
       const baseline = installed;
+      let checked = snapshot.publication;
       const touched = new Set<Reading<W, unknown>>();
       function stale(target: object) {
         return { cause: "stale calculation", target } as const;
@@ -152,18 +153,23 @@ export function dependencies<W extends symbol>() {
           for (const owner of installed.keys())
             if (!baseline.has(owner)) return stale(owner);
         }
-        if (snapshot.changed)
+        if (checked !== snapshot.publication) {
           for (const target of touched)
             if (!snapshot.unchanged(target)) return stale(target);
+          checked = snapshot.publication;
+        }
         return undefined;
       }
       const sample = (input: Dependency<W>) =>
         input.when === "accepted" ? prior(input) : current(input.reading);
       for (const step of baseline.values()) {
-        for (const { reading } of step.inputs) touched.add(reading);
-        for (const { reading } of step.outputs) touched.add(reading);
         const invalid = check();
         if (invalid) return () => invalid;
+        for (const uses of [step.inputs, step.outputs])
+          for (const { reading } of uses) {
+            if (!snapshot.unchanged(reading)) return () => stale(reading);
+            touched.add(reading);
+          }
         try {
           prepare(step.owner, () => {
             const values = step.evaluate(sample);

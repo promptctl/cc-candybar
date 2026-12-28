@@ -109,8 +109,8 @@ export function registry<W extends symbol>() {
     snapshot() {
       const at = sequence;
       return {
-        get changed() {
-          return at !== sequence;
+        get publication() {
+          return sequence;
         },
         unchanged(ref: Reading<W, unknown>) {
           const entry = members.get(ref);
