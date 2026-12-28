@@ -91,7 +91,13 @@ export const world = createWorld(Symbol("stage"));
 
   // The probe instruments JS collections in its own process.
   cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
-  execFileSync(process.execPath, ["visits.mjs"], { cwd });
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd,
+    input: `import * as motion from "@promptctl/candymotion";
+import { verifyVisits } from "./visits.mjs";
+verifyVisits(motion);
+`,
+  });
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
