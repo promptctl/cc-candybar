@@ -2,41 +2,52 @@ import { claim, createWorld } from "@promptctl/candymotion";
 import assert from "node:assert/strict";
 
 let measurement;
-function instrument(Base) {
-  class Collection extends Base {
-    constructor(items) {
-      super(items);
-      if (measurement) {
-        measurement.collections++;
-        if (items) measurement.copied += this.size;
-      }
-    }
-    forEach(fn, receiver) {
-      return super.forEach((...args) => {
-        if (measurement) measurement.visits++;
-        fn.apply(receiver, args);
-      });
-    }
+function allocated(collection, items) {
+  if (measurement) {
+    measurement.collections++;
+    if (items) measurement.copied += collection.size;
   }
+}
+
+// Keep the native constructors and their statics intact outside this process.
+globalThis.Map = class extends Map {
+  constructor(items) {
+    super(items);
+    allocated(this, items);
+  }
+};
+globalThis.Set = class extends Set {
+  constructor(items) {
+    super(items);
+    allocated(this, items);
+  }
+};
+function instrument(prototype) {
+  const base = Object.getPrototypeOf(prototype);
+  prototype.forEach = function (fn, receiver) {
+    return base.forEach.call(this, (...args) => {
+      if (measurement) measurement.visits++;
+      fn.apply(receiver, args);
+    });
+  };
   for (const key of ["get", "set", "add", "has", "delete"]) {
-    if (Base.prototype[key])
-      Collection.prototype[key] = function (...args) {
+    if (base[key])
+      prototype[key] = function (...args) {
         if (measurement) measurement.operations++;
-        return Base.prototype[key].apply(this, args);
+        return base[key].apply(this, args);
       };
   }
   for (const key of ["keys", "values", "entries", Symbol.iterator]) {
-    Collection.prototype[key] = function* (...args) {
-      for (const value of Base.prototype[key].apply(this, args)) {
+    prototype[key] = function* (...args) {
+      for (const value of base[key].apply(this, args)) {
         if (measurement) measurement.visits++;
         yield value;
       }
     };
   }
-  return Collection;
 }
-globalThis.Map = instrument(Map);
-globalThis.Set = instrument(Set);
+instrument(Map.prototype);
+instrument(Set.prototype);
 function measure(fn) {
   measurement = {
     visits: 0,
