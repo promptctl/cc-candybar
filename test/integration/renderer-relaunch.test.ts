@@ -222,6 +222,15 @@ function relaunch(terminal: Terminal) {
               continue;
             }
             if (name === "set-option") {
+              if (words[3] === "pane-died") {
+                expect(words).toEqual(
+                  words[0] === "-pu"
+                    ? ["-pu", "-t", hint.pane, "pane-died"]
+                    : ["-po", "-t", hint.pane, "pane-died", ""],
+                );
+                options.push(words[0] === "-pu" ? "restore hook" : "hold hook");
+                continue;
+              }
               expect(words.slice(1, 4)).toEqual([
                 "-t",
                 hint.pane,
@@ -232,7 +241,7 @@ function relaunch(terminal: Terminal) {
             }
             if (name === "respawn-pane") {
               expect(words).toEqual(["-t", hint.pane, expect.any(String)]);
-              expect(options).toEqual(["on"]);
+              expect(options).toEqual(["hold hook", "on"]);
               expect(claudeRuns()).toBe(false);
               await run(words[2]!);
               continue;
@@ -395,7 +404,7 @@ test("a direct Claude pane restarts the attached client in place and restores in
     { keys: ["C-c"], claudeRan: true },
     { keys: ["C-c"], claudeRan: true },
   ]);
-  expect(options).toEqual(["on", "inherit"]);
+  expect(options).toEqual(["hold hook", "on", "restore hook", "inherit"]);
   expect(JSON.parse(messages[0]!).resume).toEqual([
     "--model",
     "opus",

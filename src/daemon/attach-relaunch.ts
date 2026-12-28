@@ -227,9 +227,12 @@ async function pressInPane(
     );
   // With Claude as the pane's command, there is no shell to type into
   // after it exits. Keep this pane until tmux can start the helper in it.
+  // An inherited pane-died hook may close or respawn the pane first.
+  // Shadow it for this exit only. -o preserves any pane-local hook.
   if (pane.pid === pid) {
     const saved = await tmux([
       ["show-options", "-pqv", "-t", hint.pane, "remain-on-exit"],
+      ["set-option", "-po", "-t", hint.pane, "pane-died", ""],
       ["set-option", "-p", "-t", hint.pane, "remain-on-exit", "on"],
     ]);
     if (!saved.ok) return saved;
@@ -244,6 +247,7 @@ async function pressInPane(
         : exited;
     } finally {
       restored = await tmux([
+        ["set-option", "-pu", "-t", hint.pane, "pane-died"],
         option
           ? ["set-option", "-p", "-t", hint.pane, "remain-on-exit", option]
           : ["set-option", "-pu", "-t", hint.pane, "remain-on-exit"],
