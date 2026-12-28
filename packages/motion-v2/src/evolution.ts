@@ -109,15 +109,8 @@ export function history<S, I, O extends readonly unknown[], U>(
       // A concurrent edit can invalidate the proposal but cannot recover
       // a lost integration. Consult the live world before its diagnostic.
       checkWorld();
-      if (result.kind === "lost state") {
-        let cause: unknown;
-        try {
-          cause = get(result, "error");
-        } catch (error) {
-          cause = error;
-        }
-        throw new NumericalFault(owner, cause);
-      }
+      if (result.kind === "lost state")
+        throw new NumericalFault(owner, () => result.error);
       const proposed = read(result, "next");
       check();
       const next = Reflect.apply(capture, rule, [proposed]);

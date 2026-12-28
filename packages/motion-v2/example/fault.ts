@@ -43,6 +43,12 @@ function setup(fail: boolean, diagnosticFails = false) {
         return {
           kind: "lost state",
           get error() {
+            if (
+              w.read(out).accepted ||
+              w.set(out, 42).accepted ||
+              w.dispose().accepted
+            )
+              throw Error("live diagnostic");
             if (diagnosticFails) throw damage;
             return damage;
           },
