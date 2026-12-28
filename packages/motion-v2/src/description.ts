@@ -59,3 +59,5 @@ export type Bind<T, K extends keyof T> =
   T extends Record<K, infer Choice extends PropertyKey>
     ? { [V in Choice]: T & Readonly<Record<K, V>> }[Choice]
     : never;
+
+export type Tick = Quantity<"simulation tick">;

@@ -1,7 +1,6 @@
-import type { Quantity } from "./description.js";
+import type { Quantity, Tick } from "./description.js";
 import type { Outcome } from "./outcome.js";
 
-export type Tick = Quantity<"simulation tick">;
 export type Step = Quantity<"simulation ms">;
 export type Advance = Outcome<undefined> & {
   readonly completed: number;

@@ -1,6 +1,6 @@
-import type { Operation, Point, Quantity } from "@promptctl/candymotion";
+import type { Operation, Point, Quantity, Tick } from "@promptctl/candymotion";
 
-export type Tick = Quantity<"simulation tick">;
+export type { Tick };
 export type Speed = Quantity<"m/s">;
 export type Sample = (at: Point<"world">, time: Tick) => Speed;
 export type Air = { readonly sample: Sample };

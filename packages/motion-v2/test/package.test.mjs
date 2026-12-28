@@ -77,8 +77,9 @@ test("a clean consumer can load the package and use its public types", (t) => {
   // A downstream library must be able to publish its world’s inferred type.
   writeFileSync(
     join(cwd, "consumer.ts"),
-    `import { createWorld } from "@promptctl/candymotion";
+    `import { createWorld, createTimedWorld } from "@promptctl/candymotion";
 export const world = createWorld(Symbol("stage"));
+export const timed = createTimedWorld(Symbol("timed"), {unit:"simulation ms",value:10});
 `,
   );
   files.push("consumer.ts");

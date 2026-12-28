@@ -93,3 +93,42 @@ result(idle.dispose());
 const disposed = idle.time.advance(5);
 if (disposed.accepted || disposed.completed || disposed.tick.value !== 360000)
   throw Error("advanced after disposal");
+
+import { drag } from "./drag.js";
+import type { Tick } from "@promptctl/candymotion";
+const samples = createTimedWorld(Symbol(), step);
+const requested = result(
+  samples.install<Tick>(
+    { id: Symbol(), initial: { unit: "simulation tick", value: 0 } },
+    (v) => ({ ...v }),
+  ),
+);
+const query = result(
+  samples.bind(drag, ["time"], { time: requested }, (time) => ({
+    motion: {
+      position: { x: 0, y: 0, frame: "world" },
+      velocity: { unit: "m/s", value: 1 },
+    },
+    wind: { sample: (_point, at) => ({ unit: "m/s", value: at.value * 2 }) },
+    duration: { unit: "simulation s", value: 1 },
+    time,
+  })),
+);
+for (const value of [4, 2, 4]) {
+  result(samples.set(requested, { unit: "simulation tick", value }));
+  const before = samples.revision;
+  const force = result(samples.evaluate(query));
+  if (
+    force.value !== value * 2 - 1 ||
+    force.unit !== "N s" ||
+    samples.revision !== before ||
+    samples.time.tick.value !== 0 ||
+    samples.needsCalculation
+  )
+    throw Error("sampling advanced the world");
+}
+function wrongUnits() {
+  // @ts-expect-error A sample instant is not a fixed duration.
+  createTimedWorld(Symbol(), samples.time.tick);
+}
+void wrongUnits;
