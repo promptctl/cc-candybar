@@ -2,7 +2,7 @@
 
 **Proposal for Brandon’s review · [CandyMotion v2](README.md) · Lit `candybar-motion-capabilities-0tz4`**
 
-An author cuts a flat part and keeps a mark on it. Another author presses at the mark after moving the part. They should agree on which material survived, even when storage moves. Only the second author needs a physical solver. When the part comes to rest it can remain installed indefinitely, ready for the next impact.
+An author cuts a flat part and keeps a mark on it. Another author strikes the mark after moving the part. They should agree on which material survived, even when storage moves. Only the second author needs a physical solver. When the part comes to rest it can remain installed indefinitely, ready for the next impact.
 
 ## What needs a decision
 
@@ -26,6 +26,8 @@ Start with the [lettering fixture](CONFORMANCE.md#lettering-and-material) in loc
 4. **Observe and wait.** In a separate gravity trial, drop the part onto a fixed support. Observe contact, let native activity cease, retain a sample and leave a false condition waiting. Inspect, skip 360000 ticks and strike again. The body stays live. Idle time costs no physical steps. A different playback rate changes the host duration to the strike, while the physical tick and resulting motion agree.
 
 Independently repeat the point-load comparison with an uncut 2 × 1 rectangle, mass 2 kg and central inertia 5/6 kg·m². At a vertical offset of 0.5 m the same impulse gives +0.5 m/s and −0.6 rad/s. No correspondence, appearance or lettering data is required for a caller that already has the physical point.
+
+**Direct fork check.** Supply three rectangular regions of the right half by hand. They cover [3,4] × [0,4], [2,3] × [0,1] and [2,3] × [3,4]. In the three trials above the native body measured 6 kg and 11.83333397 kg·m². The angular speeds immediately after the impulse were 0, −0.028169014 and 0 rad/s. The separate rectangle gave −0.599999964 rad/s. The checks used an absolute error below 0.00001 per component in the stated units. The planned consumer still has to generate the geometry and demonstrate the real acceptance and refusal paths.
 
 ## What each author must supply
 
@@ -53,19 +55,30 @@ declare const source: unique symbol, pieces: unique symbol
 declare const mapping: Partition<typeof source, typeof pieces>
 declare const mark: SurfacePoint<typeof source>
 declare const sample: SurfacePoint<typeof pieces>
-declare const ink: Attribute<{representation: typeof source, domain: "corner"}, Point<"artwork">>
-declare const flat: Attribute<{representation: typeof source, domain: "face"}, Point<"artwork">>
-declare function colorAt(attribute: typeof ink, p: typeof mark): void
+type Corner = Readonly<{
+  representation: typeof source
+  domain: "corner"
+  face: typeof mark.face
+  index: number
+}>
+declare const ink: Attribute<Corner, Point<"artwork">>
+declare const flat: Attribute<typeof mark.face, Point<"artwork">>
+declare const first: Corner, adjacent: Corner
+ink.read(first)
+ink.read(adjacent)
+// @ts-expect-error A surface location needs a corner selection or interpolation.
+ink.read(mark)
+declare function interpolate(attribute: typeof ink, p: typeof mark): Point<"artwork">
 declare function pin(p: typeof sample): void
 
 declare const reverse: Pick<typeof mapping, "sourceAt">
 const origin = reverse.sourceAt(sample)
 // @ts-expect-error A new edge or an uncovered point has no inherited ink.
-colorAt(ink, origin)
+interpolate(ink, origin)
 if (origin !== undefined && origin !== "new surface") {
-  colorAt(ink, origin)
+  interpolate(ink, origin)
   // @ts-expect-error Faces cannot supply distinct values per corner.
-  colorAt(flat, origin)
+  interpolate(flat, origin)
 }
 // @ts-expect-error The result face and its local frame must agree.
 reverse.sourceAt({face: sample.face, local: mark.local})
@@ -77,7 +90,9 @@ if (matches.kind === "unique") pin(matches.value)
 pin(matches.value)
 ```
 
-The geometry consumer can stop there. The mechanical consumer needs an explicit conversion from a chosen face location to the body’s physical frame. A caller with an existing world-space location bypasses that conversion.
+The corner index is local to a face in the selected representation. Two corners at one position can sample (0,0) and (1,0) in artwork coordinates. A provider may move their storage independently. Interpolation is explicit and belongs to the sampling operation.
+
+The mechanical consumer needs an explicit conversion from a chosen face location to the body’s physical frame. A caller with an existing world-space location bypasses that conversion. A matching frame is necessary. At run time the conversion must also establish that the addressed face belongs to that live body.
 
 ```ts
 declare const scope: unique symbol, body: unique symbol, other: unique symbol
@@ -103,7 +118,7 @@ draft.submit(port, "wrong body", {...hit, at: elsewhere}, copy)
 draft.submit(port, "wrong unit", {...hit, x: force}, copy)
 ```
 
-The concrete symbols let TypeScript catch mismatched declarations. The running world must also check dynamic representation, world, membership and lifetime. A type alone cannot establish that a surviving endpoint is still live.
+The concrete symbols catch mismatched declarations. A symbol on a load describes a body. The installed receiver supplies a lifetime. If one receiver serves several bodies, the selected member also needs a live identity. Replace A with a body using the same description symbol and native slot. A’s queued impulse must never reach its replacement, and a surviving B must keep its own input. An author may deliberately submit a new load to the new binding.
 
 ## Acceptance, refusal and the next interval
 
@@ -117,7 +132,7 @@ A mutable Rapier world can advance before another participant refuses. The found
 | Submit to B, then replace A with C in the same coupled solve before delivery. | B receives exactly one correctly attributed input or the membership edit fails before altering the group. Try the replacement again after delivery. | B’s pose alone cannot prove its inbox survived. An obsolete A command never reaches C. |
 | Keep a third body moving after a supported pair sleeps. | A cached contact reading may stay nonzero. Only a new solve for the pair supplies a new exchange. | A retained reading keeps its original interval. Equal genuine impacts still yield distinct identities. Removing a reader cannot change either physical history. |
 
-Recovery from an attempted interval and continuation in a different host are separate promises. Measure native calls, copies, allocations and releases on the successful path as well as refusal. An unconditional whole-world copy per step conflicts with [the cost contract](MODEL.md#boundaries-to-measure). The first tranche requires a specific refusal for an unsupported exact save. It does not commit to an exact native export. If the participant boundary cannot represent recovery, use the [specification decision process](EVOLUTION.md#when-the-specification-and-reality-disagree) with the smallest failing example.
+Recovery from an attempted interval and continuation in a different host are separate promises. Measure native calls, copies, allocations and releases on the successful path as well as refusal. An unconditional whole-world copy per step conflicts with [the cost contract](MODEL.md#boundaries-to-measure). If the integration cannot save exact state, it must identify the participant that prevents the save. If the participant boundary cannot represent recovery, use the [specification decision process](EVOLUTION.md#when-the-specification-and-reality-disagree) with the smallest failing example.
 
 ## Which ticket proves what
 
@@ -149,6 +164,10 @@ For **Welding** a mark can survive while the live label changes. **Machinery** c
 
 ## Review and delivery
 
-The proposal and all eight Lit plans form one review candidate. The specification files behind revision `77ceebe644581655` remain unchanged. Earlier CandyMotion implementations, APIs and physical models are excluded. Use the existing v2 contracts, our [Rapier fork](../motion/rapier-bindings.md) and new work written from scratch. The early probes used `@promptctl/rapier2d-compat@0.21.0-promptctl.10`.
+The proposal and all eight Lit plans form one review candidate. They cover 26 observable behaviors. Measure the region directly before installing a reader. Prove recovery with a native box before making a solver depend on generated shapes. The cut depends only on the planar region. It follows the recovery trial in the queue so we learn early whether the solver can meet the acceptance contract.
 
-Brandon reviews the combined proposal before implementation. At each ticket, check the plan against the actual preceding delivery. An independent reviewer must challenge its current digest before code. Each observable behavior gets a working revision and two fresh [whole-application passes](EVOLUTION.md#the-full-pass) before the next. The reviewer examines both comparisons and the proposed commit directly. The last proof belongs to an independent author using the installed public package and the physical problem alone.
+The combined demonstration tests composition. It must require no additional runtime behavior. A missing capability belongs with the ticket that owns it.
+
+The specification files behind revision `77ceebe644581655` remain unchanged. Earlier CandyMotion implementations, APIs and physical models are excluded. Use the existing v2 contracts, our [Rapier fork](../motion/rapier-bindings.md) and new work written from scratch. The early probes used `@promptctl/rapier2d-compat@0.21.0-promptctl.10`.
+
+Brandon reviews the combined proposal before implementation. At each ticket, check the plan against the actual preceding delivery. An independent reviewer must challenge its current digest before code. Each observable behavior gets a working revision and two fresh [whole-application passes](EVOLUTION.md#the-full-pass) before the next. The reviewer examines both comparisons and the proposed commit directly. Check the installed consumer with `npm --prefix packages/motion-v2 test`, run `npm run check:motion` and the root typecheck and lint. The last proof belongs to an independent author given the installed public package, approved contracts and physical problem.

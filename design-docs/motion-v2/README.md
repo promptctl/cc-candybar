@@ -43,7 +43,7 @@ Apply `motion-v2` and exactly one workflow label to each ticket. Use `motion-spe
 2. **Build the foundation in isolation** (`candybar-motion-foundation-lejn`, complete through [#1357](https://github.com/promptctl/cc-candybar/pull/1357)). Independently authored participants can compose in a running world, rest, wake and continue from saved state without a renderer or transition. Keep the checks for forbidden imports and independent builds and tests.
 3. **Build fundamental capabilities** (`candybar-motion-capabilities-0tz4`, proposed). The first tranche lets an author cut a planar part, locate a material point, apply an offset load, observe a solved impact, let the part sleep and wake it with a second strike. The geometry also works without a solver. Brandon reviews the plan before implementation.
 
-Read the ordered proposal with `lit children candybar-motion-capabilities-0tz4` and each ticket's plan with `lit show <id> --field plan`. The early mechanical test forces refusal after a native step. Matching pose and velocity alone can hide damaged solver history. Require the same subsequent sleep and wake decisions before expanding the integration.
+Read [A cut part in motion](CAPABILITIES.md) for the proposed contracts and physical predictions. See the order with `lit children candybar-motion-capabilities-0tz4` and each ticket's plan with `lit show <id> --field plan`. The early mechanical test forces refusal after a native step. Matching pose and velocity alone can hide damaged solver history. Require the same subsequent sleep and wake decisions before expanding the integration.
 
 ## How to use earlier work
 
