@@ -88,7 +88,7 @@ if (selections !== 1) throw Error("selected again");
 
 const peer = createWorld(stage);
 const foreign = result(peer.install({ id: Symbol(), initial: 3 }));
-const rule = { role: span, accepts: (n: number) => n > 5 };
+const rule = { role: span, accepts: (n: number) => n > 5 } as const;
 const revision = world.revision;
 for (const [outcome, cause] of [
   [
@@ -124,6 +124,13 @@ for (const q of [
   if (result(world.evaluate(query)) !== 8) throw Error("numeric alias");
   result(world.withdraw(query));
 }
+function dynamic(key: string) {
+  const readings: Record<string, Reading<typeof stage, number>> = { width };
+  return result(world.bind(twice, [key], readings, (n) => n));
+}
+const byName = dynamic("width");
+if (result(world.evaluate(byName)) !== 8) throw Error("dynamic key");
+result(world.withdraw(byName));
 const old = result(world.bind(twice, [0], [width], (n) => n));
 const [next, bound] = result(
   world.edit((d) => {
@@ -167,8 +174,19 @@ for (const [ms, expected] of [
 result(world.dispose());
 if (world.evaluate(opacity).accepted) throw Error("ended query");
 
-function invalid(ticks: Reading<typeof stage, Quantity<"ticks">>) {
+function invalid(
+  ticks: Reading<typeof stage, Quantity<"ticks">>,
+  name: string,
+  key: symbol,
+  position: number,
+) {
   const text = (s: string) => s.toUpperCase();
+  // @ts-expect-error A runtime name does not promise a string reading.
+  world.bind(text, [name], { width }, (v) => v);
+  // @ts-expect-error An arbitrary symbol cannot establish a text value.
+  world.bind(text, [key], { [span]: width }, (v) => v);
+  // @ts-expect-error An arbitrary index cannot establish a text value.
+  world.bind(text, [position], { 0: width }, (v) => v);
   // @ts-expect-error A decimal key still selects a numeric reading.
   world.bind(text, [0], { "0": width }, (n) => n);
   // @ts-expect-error Same numeric reading through the other spelling.

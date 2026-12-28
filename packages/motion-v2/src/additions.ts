@@ -131,23 +131,10 @@ export function additions<W extends symbol>(
       const owner = pending.reserveLink();
       return attach(owner.ref, roles, provider, owner.enroll);
     },
-    bind<
-      I,
-      O,
-      const D extends Declarations,
-      const P extends Endpoints<W, NoInfer<D>, true>,
-    >(
-      operation: Operation<I, O>,
-      roles: D,
-      provider: P,
-      project: Projection<D, P, I>,
-    ) {
-      const query = pending.reserveQuery<O>();
+    bind(operation, roles, provider, project) {
+      const query = pending.reserveQuery<ReturnType<typeof operation>>();
       return attach(query.ref, roles, provider, (retire, uses) =>
-        query.enroll(
-          retire,
-          application<W, D, P, I, O>(uses, operation, project),
-        ),
+        query.enroll(retire, application(uses, operation, project)),
       );
     },
   };

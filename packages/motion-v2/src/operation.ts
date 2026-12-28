@@ -9,18 +9,24 @@ type Value<R> =
     : R extends Reading<symbol, infer T>
       ? T
       : never;
-// Numeric tuple positions and their decimal property names select the same input.
-type At<P, K> = P extends unknown
+// A dynamic key without an index signature makes no promise about the
+// selected type. A tuple position and its decimal spelling are one key.
+type Alias<K> = K extends number
+  ? `${K}`
+  : K extends `${infer N extends number}`
+    ? N
+    : never;
+type Input<P, K> = P extends unknown
   ? K extends keyof P
-    ? P[K]
-    : K extends number
-      ? P[`${K}` & keyof P]
-      : K extends `${infer N extends number}`
-        ? P[N & keyof P]
-        : never
+    ? Value<P[K]>
+    : [Alias<K>] extends [never]
+      ? unknown
+      : Alias<K> extends keyof P
+        ? Value<P[Alias<K>]>
+        : unknown
   : never;
 type Inputs<D extends Declarations, P> = {
-  -readonly [J in keyof D]: Value<At<P, Key<D[J]>>>;
+  -readonly [J in keyof D]: Input<P, Key<D[J]>>;
 };
 export type Projection<D extends Declarations, P, I> = (
   ...values: Inputs<D, P>
@@ -28,13 +34,13 @@ export type Projection<D extends Declarations, P, I> = (
 
 // [LAW:one-source-of-truth] Admission preserves declaration order and pairs
 // each use with its reading. No provider object is needed during evaluation.
-export function application<W extends symbol, D extends Declarations, P, I, O>(
+export function application<W extends symbol, Args extends unknown[], I, O>(
   uses: readonly Use<W>[],
   operation: Operation<I, O>,
-  project: Projection<D, P, I>,
+  project: (...args: Args) => I,
 ): Evaluation<W, O> {
   return (sample) => {
-    const values = uses.map((use) => sample(use.reading)) as Inputs<D, P>;
+    const values = uses.map((use) => sample(use.reading)) as Args;
     return operation(project(...values));
   };
 }
