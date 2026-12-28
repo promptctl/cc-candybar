@@ -5,14 +5,22 @@ import {
   type Storage,
 } from "./access.js";
 
-export class Refusal {
+export class Refusal<Cause = unknown> {
   constructor(
     readonly target: object,
-    readonly error: unknown,
+    readonly error: Cause,
   ) {}
 }
 
-export class NumericalFault extends Refusal {}
+export class NumericalFault extends Refusal<() => unknown> {
+  diagnose() {
+    try {
+      return this.error();
+    } catch (error) {
+      return error;
+    }
+  }
+}
 
 export function attempt<T>(target: object, action: () => T) {
   try {
@@ -63,7 +71,13 @@ export function provision(
         // discard every staged destination. Commit only invokes the action.
         const publish = prepared.publish;
         return {
-          read: () => prepared.read(),
+          read() {
+            checkActive();
+            const read = prepared.read;
+            checkActive();
+            if (!live()) throw Error("retired destination");
+            return Reflect.apply(read, prepared, []);
+          },
           publish: () => Reflect.apply(publish, prepared, []),
         };
       });

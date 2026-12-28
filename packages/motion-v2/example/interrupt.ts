@@ -1,5 +1,6 @@
 import {
   accepted,
+  current,
   createTimedWorld,
   type Evolution,
 } from "@promptctl/candymotion";
@@ -59,6 +60,79 @@ import { step } from "./drive.js";
     log.join() !== "retire,discard"
   )
     throw Error("used retired provider");
+}
+
+for (const stop of ["dispose", "retire", "live"]) {
+  const stage = createTimedWorld(Symbol(), step);
+  const scalar = () => result(stage.install({ id: Symbol(), initial: 3 }));
+  const source = scalar(),
+    answer = scalar();
+  const log: string[] = [];
+  const jobs: Array<() => void> = [];
+  const provider = result(
+    stage.admit<number>(() => ({
+      read: () => 0,
+      prepare(n) {
+        const write = {
+          get read(): () => number {
+            jobs.shift()?.();
+            return function (this: object) {
+              if (this !== write) throw Error("lost receiver");
+              log.push("read");
+              return n;
+            };
+          },
+          publish(): undefined {
+            log.push("published");
+          },
+          discard(): undefined {
+            log.push("discard");
+          },
+        };
+        return write;
+      },
+      retire() {
+        log.push("retire");
+      },
+    })),
+  );
+  const [producer, listener] = result(
+    stage.edit(
+      (d) =>
+        [
+          d.derive(provider, Number, [0], [accepted(source)], (n) => n),
+          d.derive(
+            answer,
+            (n: number) => 2 * n,
+            [0],
+            [current(provider)],
+            (n) => n,
+          ),
+        ] as const,
+    ),
+  );
+  if (stop === "dispose") jobs.push(() => result(stage.dispose()));
+  if (stop === "retire")
+    jobs.push(() =>
+      result(
+        stage.edit((d) => {
+          d.withdraw(producer);
+          d.withdraw(listener);
+          d.withdraw(provider);
+        }),
+      ),
+    );
+  const round = stage.time.advance(1);
+  if (stop === "live") {
+    result(round);
+    if (result(stage.read(answer)) !== 6 || log.join() !== "read,published")
+      throw Error("missed read");
+  } else if (
+    round.accepted ||
+    round.completed ||
+    log.join() !== "retire,discard"
+  )
+    throw Error("read after retirement");
 }
 
 for (const stop of [

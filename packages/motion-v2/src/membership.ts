@@ -198,7 +198,9 @@ function open<W extends symbol>(_scope: W, step?: Step) {
             accepted: false,
             cause: "numerical fault",
             target: error.target,
-            error: error.error,
+            error: exclusive("provider read in progress", () =>
+              error.diagnose(),
+            ),
             revision,
             tick: request.interval.start,
           });
