@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
-      "timestamp": "2026-12-28T06:16:37.953Z",
-      "commits": [
-        {
-          "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T06:13:31Z",
-          "message": "chore(release): set `package.json` to 1.361.0\n\n## [1.361.0](https://github.com/promptctl/cc-candybar/compare/v1.360.0...v1.361.0) (2026-12-28)\n\n### Features\n\n* **site:** tune Shatter with per-segment effects, easing and saved presets ([#1330](https://github.com/promptctl/cc-candybar/issues/1330)) ([061eed8](https://github.com/promptctl/cc-candybar/commit/061eed8c08ab12ecb63abcf9a8c8505c68e24db1))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1332",
       "ref": "refs/pull/1332/merge",
-      "sha": "02358d22e16b421a744c754ff1991330d1c8e45d",
-      "timestamp": "2026-12-28T06:04:12.108Z",
+      "sha": "984774774819f5694b3d7164e367d3a18148aa6f",
+      "timestamp": "2026-12-28T06:17:28.705Z",
       "commits": [
         {
-          "sha": "02358d22e16b421a744c754ff1991330d1c8e45d",
+          "sha": "984774774819f5694b3d7164e367d3a18148aa6f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:01:16Z",
-          "message": "Merge 1e7c1423c680aad8132b6d8f5510309df4349160 into 264313b2fd58cac4e545da285c1e8eb5d1ca2e36\n"
+          "timestamp": "2026-12-28T06:14:29Z",
+          "message": "Merge 34016ca1d57ca7ae0fe8b2d2de35c27bac2ab386 into 078e9b1041993ac188734173bb2d764b26e91af9\n"
+        },
+        {
+          "sha": "34016ca1d57ca7ae0fe8b2d2de35c27bac2ab386",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:14:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-dependency-order-731\n"
         },
         {
           "sha": "1e7c1423c680aad8132b6d8f5510309df4349160",
@@ -70,6 +62,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T22:52:20-07:00",
           "message": "feat(motion): derive calculation order from current and accepted inputs\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
+      "timestamp": "2026-12-28T06:16:37.953Z",
+      "commits": [
+        {
+          "sha": "078e9b1041993ac188734173bb2d764b26e91af9",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T06:13:31Z",
+          "message": "chore(release): set `package.json` to 1.361.0\n\n## [1.361.0](https://github.com/promptctl/cc-candybar/compare/v1.360.0...v1.361.0) (2026-12-28)\n\n### Features\n\n* **site:** tune Shatter with per-segment effects, easing and saved presets ([#1330](https://github.com/promptctl/cc-candybar/issues/1330)) ([061eed8](https://github.com/promptctl/cc-candybar/commit/061eed8c08ab12ecb63abcf9a8c8505c68e24db1))\n"
         }
       ]
     },
