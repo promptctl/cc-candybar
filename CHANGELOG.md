@@ -1,3 +1,10 @@
+## [1.378.0](https://github.com/promptctl/cc-candybar/compare/v1.377.0...v1.378.0) (2026-12-28)
+
+### Features
+
+* **motion:** account for accepted transfers and computed material changes ([#1351](https://github.com/promptctl/cc-candybar/issues/1351)) ([3bd3c5c](https://github.com/promptctl/cc-candybar/commit/3bd3c5cc77b02cb7d11a2ebc829cf38d3447cbb5))
+* **motion:** advance stateful participants on shared simulation intervals ([#1350](https://github.com/promptctl/cc-candybar/issues/1350)) ([da36dec](https://github.com/promptctl/cc-candybar/commit/da36dec29e1a149b5cf37a7c07718870b561b3c5))
+
 ## [1.377.0](https://github.com/promptctl/cc-candybar/compare/v1.376.0...v1.377.0) (2026-12-28)
 
 ### Features
