@@ -15,3 +15,16 @@ Use `--paced` on macOS 14 or later to give WebKit a real run loop between frames
 Compare the same action and power mode between builds. Setup includes preparing the rows, the first draw, and waiting for that draw to finish. The first action also creates the WebGL scene. Each subsequent frame has a 16.67 ms budget. CPU times include synchronous waits inside WebKit. By default, GPU work can overlap and the runner waits for completion at the end of each transition. With `--sync`, a one-pixel WebGL read after each draw forces completion. That conservative measurement includes readback overhead and removes CPU/GPU overlap. The raw frame times correspond to the selected mode.
 
 These measurements describe work per frame. The desktop compositor, native terminal resize and independent renderer updates are outside this measurement. Use a visible capture to check presented FPS.
+
+## Measure the installed bar from another process
+
+On macOS 14 or later, bring the Claude Code session with the WebKit bar into view. Build the observer once, then run it from another shell that has Screen Recording access. Keep the bar visible and open and close its menu during the capture.
+
+```sh
+swiftc -O -parse-as-library scripts/bench/shatter/observe.swift -o /tmp/candybar-observe
+/tmp/candybar-observe 16 > window.log
+```
+
+The observer selects the single visible Candybar window. ScreenCaptureKit requests samples up to 240 Hz, without the pointer. Each line gives seconds from the first sample, host presentation time in seconds, the number of pixels whose RGB changed, and the number of nontransparent pixels. The first sample establishes the baseline. Only these measurements are saved.
+
+The final line covers the whole capture, including idle time. To time one transition, use its first and last sample timestamps and divide the number of intervening intervals by the elapsed seconds. Check the changed pixel counts alongside that rate. WindowServer can deliver the same image twice, particularly as Scramble settles. An occluded window can update much less frequently. These counts describe window capture, not physical display scanout.
