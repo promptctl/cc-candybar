@@ -25,6 +25,7 @@ export type {
 export * from "./geometry.js";
 export {
   Region,
+  sameRegion,
   measure,
   area,
   locate,

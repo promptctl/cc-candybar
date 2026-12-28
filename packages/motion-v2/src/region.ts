@@ -1,18 +1,14 @@
-import { Sum } from "./sum.js";
 import { orient2d } from "robust-predicates";
 import type { Point } from "./description.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 type Place = Point<symbol>;
-function signedArea2(a: Place, b: Place, p: Place) {
+function turn(a: Place, b: Place, p: Place) {
   // orient2d uses a downward y axis. Here counterclockwise is positive.
   const cross = -orient2d(a.x, a.y, b.x, b.y, p.x, p.y);
   if (!Number.isFinite(cross))
     throw new RangeError("unrepresentable orientation");
-  return cross;
-}
-function turn(a: Place, b: Place, p: Place) {
-  return Math.sign(signedArea2(a, b, p));
+  return Math.sign(cross);
 }
 function between(a: Place, b: Place, p: Place) {
   return (
@@ -95,19 +91,27 @@ function coverage(
   return depth % 2 ? "material" : depth ? "void" : "exterior";
 }
 
+function compare(a: Place, b: Place) {
+  return a.y - b.y || a.x - b.x;
+}
+
 // The lowest, leftmost extreme has a convex turn on a simple loop.
 // Alternate winding with depth so material is always on the left.
-function orient(loop: Place[], loops: Place[][]) {
+function orient<P extends Place>(loop: P[], loops: P[][]) {
   let pivot = 0;
   for (const [i, p] of loop.entries()) {
     const best = loop[pivot]!;
-    if (p.y < best.y || (p.y === best.y && p.x < best.x)) pivot = i;
+    if (compare(p, best) < 0) pivot = i;
   }
   const extreme = loop[pivot]!;
   const ccw =
     turn(loop.at(pivot - 1)!, extreme, loop[(pivot + 1) % loop.length]!) > 0;
   const outer = coverage(loops, extreme, loop) !== "material";
-  if (outer !== ccw) loop.reverse();
+  if (outer !== ccw) {
+    loop.reverse();
+    pivot = loop.length - 1 - pivot;
+  }
+  return loop.slice(pivot).concat(loop.slice(0, pivot));
 }
 
 export class Region<R extends symbol> implements Selection<R, "shape"> {
@@ -121,11 +125,10 @@ export class Region<R extends symbol> implements Selection<R, "shape"> {
       Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
     );
     check(loops);
-    for (const loop of loops) {
-      orient(loop, loops);
-      Object.freeze(loop);
-    }
-    this.#contours = Object.freeze(loops);
+    const ordered = loops.map((loop) => Object.freeze(orient(loop, loops)));
+    this.#contours = Object.freeze(
+      ordered.sort((a, b) => compare(a[0]!, b[0]!)),
+    );
     Object.freeze(this);
   }
   get contours() {
@@ -176,48 +179,92 @@ export function boundaryNormal<R extends symbol>(
     : { kind: "missing" };
 }
 
-// Holes have the opposite winding, so the same signed sum accounts
-// for them and for concavities. Each contour has its own local origin.
+// A common power of two lifts binary coordinates onto an integer grid
+// without quantizing them. Doublings are shared across the whole region.
+function scaleFor(region: Region<symbol>) {
+  let scale = 1;
+  for (const contour of region.contours)
+    for (const { x, y } of contour) {
+      while (!Number.isInteger(x * scale) || !Number.isInteger(y * scale)) {
+        scale *= 2;
+        if (!Number.isFinite(scale))
+          throw new RangeError("unrepresentable coordinate scale");
+      }
+    }
+  return scale;
+}
+
+// Keep products exact too. A compensated float sum alone loses material
+// when nested contours have nearly equal areas.
 function integrateArea(
   region: Region<symbol>,
-  moment?: (weight: number, o: Place, a: Place, b: Place) => void,
+  moment?: (weight: bigint, x: bigint, y: bigint) => void,
 ) {
-  const twice = new Sum();
+  const scale = scaleFor(region);
+  let twice = 0n;
   for (const contour of region.contours) {
-    const o = contour[0]!;
-    for (const [a, b] of edges(contour)) {
-      const weight = signedArea2(a, b, o);
-      twice.add(weight);
-      moment?.(weight, o, a, b);
+    const last = contour.at(-1)!;
+    let x = BigInt(last.x * scale),
+      y = BigInt(last.y * scale);
+    for (const p of contour) {
+      const nextX = BigInt(p.x * scale),
+        nextY = BigInt(p.y * scale);
+      const weight = x * nextY - y * nextX;
+      twice += weight;
+      moment?.(weight, x + nextX, y + nextY);
+      x = nextX;
+      y = nextY;
     }
   }
-  const result = twice.value / 2;
-  if (!(result > 0) || !Number.isFinite(result))
+  const area = Number(twice) / scale / scale / 2;
+  if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
-  return result;
+  return { area, twice, scale };
 }
 
 export function area(region: Region<symbol>) {
-  return integrateArea(region);
+  return integrateArea(region).area;
 }
 
 export function measure<R extends symbol>(region: Region<R>) {
-  const mx = new Sum(),
-    my = new Sum();
-  const area = integrateArea(region, (weight, o, a, b) => {
-    // Translate each local moment separately. Folding the offset into
-    // the local coordinates loses small shapes on widely spaced islands.
-    mx.add(weight * (a.x - o.x + (b.x - o.x)));
-    my.add(weight * (a.y - o.y + (b.y - o.y)));
-    mx.add(weight * 3 * o.x);
-    my.add(weight * 3 * o.y);
+  let mx = 0n,
+    my = 0n;
+  const { area, twice, scale } = integrateArea(region, (weight, x, y) => {
+    mx += weight * x;
+    my += weight * y;
   });
+  const denominator = 3n * twice;
+  function coordinate(value: bigint) {
+    // Divide the integral part first so a large, finite centroid does
+    // not require the whole cubic moment to fit in a number.
+    return (
+      (Number(value / denominator) +
+        Number(value % denominator) / Number(denominator)) /
+      scale
+    );
+  }
   const centroid: Point<R> = {
     frame: region.representation,
-    x: mx.value / (2 * area) / 3,
-    y: my.value / (2 * area) / 3,
+    x: coordinate(mx),
+    y: coordinate(my),
   };
   if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
-    throw new RangeError("unrepresentable first moment");
+    throw new RangeError("unrepresentable centroid");
   return { area, centroid };
+}
+
+// Rotation of a contour's starting row, winding and loop order are
+// storage choices. A different selected vertex or frame is a new input.
+export function sameRegion(a: Region<symbol>, b: Region<symbol>) {
+  return (
+    a.representation === b.representation &&
+    a.contours.length === b.contours.length &&
+    a.contours.every((loop, i) => {
+      const other = b.contours[i]!;
+      return (
+        loop.length === other.length &&
+        loop.every((p, j) => compare(p, other[j]!) === 0)
+      );
+    })
+  );
 }

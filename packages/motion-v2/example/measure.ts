@@ -126,4 +126,22 @@ for (const contours of [
 // A square coordinate unit can fit even when a cubic moment cannot.
 const span = 2 ** 360;
 const large = new Region(stock, [square(0, 0, span)]);
-if (areaOnly(large) !== span ** 2) throw Error("area required a centroid");
+verify(large, span ** 2, span / 2, span / 2);
+
+// Both loops are exact binary coordinates. Their areas round before
+// subtraction in a floating-point shoelace sum, regardless of summation.
+const s = 2 ** -52,
+  w = 1.5,
+  h = 1.5 + 2 * s;
+function inset(d: number) {
+  return [point(d, d), point(w - d, d), point(w - d, h - d), point(d, h - d)];
+}
+for (let i = 0; i < 4; i++) {
+  const face = inset(0);
+  const part = new Region(stock, [
+    face.slice(i).concat(face.slice(0, i)),
+    inset(s),
+  ]);
+  if (areaOnly(part) !== 6 * s) throw Error("thin frame lost material");
+  verify(part, 6 * s, w / 2, h / 2);
+}
