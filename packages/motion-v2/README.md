@@ -12,8 +12,8 @@ if (area([3, 4]) !== 12) throw Error("area");
 const incomplete: Parameters<typeof area>[0] = [3];
 ```
 
-Run `npm test` with development dependencies installed to build, pack and
-exercise these examples in an isolated consumer.
+In the source checkout, run `npm test` from `packages/motion-v2` with development
+dependencies installed to build, pack and exercise these examples in isolation.
 
 ## Describe a sheet and its hinge
 
@@ -180,14 +180,33 @@ const left: Face = { ...face, id: Symbol() };
 const right: typeof left = { ...left, id: Symbol() };
 const a = { ...corner, id: Symbol(), point: origin, face: left } as const;
 const b = { ...a, id: Symbol(), face: right };
-const first: UV = { frame: "artwork", x: 0, y: 0 };
-const last: UV = { ...first, x: 1 };
-const ink: Attribute<Corner, UV> = {
-  ...corner,
-  read: c => c.id === a.id ? first : last,
-};
-if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
+// Only the storage provider knows the order and stride of its corners.
+function coordinates(ids: readonly symbol[], packed: Float32Array): Attribute<Corner, Float32Array> {
+  return { ...corner, read({ id }) {
+    const slot = ids.indexOf(id);
+    if (slot < 0) throw RangeError("unknown corner");
+    return packed.subarray(2 * slot, 2 * slot + 2);
+  }};
+}
+const storage = new Float32Array([0, 0, 1, 0]);
+const packed = coordinates([a.id, b.id], storage);
+const reversed = coordinates([b.id, a.id], new Float32Array([1, 0, 0, 0]));
+if (packed.read(a).buffer !== storage.buffer || packed.read(b).buffer !== storage.buffer)
+  throw Error("borrowed seam");
 
+function artwork(source: typeof packed): Attribute<Corner, UV> {
+  return { ...corner, read(c) {
+    const [x, y] = source.read(c);
+    return { frame: "artwork", x, y };
+  }};
+}
+for (const source of [packed, reversed]) {
+  const ink = artwork(source);
+  if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
+}
+
+const ink = artwork(packed);
+const first = ink.read(a), last = ink.read(b);
 const faceInk: Attribute<Face, UV> = {
   ...face,
   read: f => f.id === left.id ? last : first,
@@ -201,7 +220,7 @@ const third = { ...a, id: Symbol() };
 if (converted.read(third) !== last) throw Error("reused face");
 
 // Direct ink needs no topology. Face lookup needs no corner identity.
-if (ink.read({ ...corner, id: a.id }) !== first ||
+if (ink.read({ ...corner, id: a.id }).x !== first.x ||
     converted.read({ ...corner, face: left }) !== last) throw Error("independent readers");
 
 const piece: Selection<typeof sheet, "piece"> = { representation: sheet, domain: "piece" };
@@ -259,3 +278,13 @@ const allowed: Either = elevation;
 // @ts-expect-error One selection cannot borrow the other selection's domain.
 const crossed: Either = { representation: cloud, domain: "face", read: () => heights };
 ```
+
+## Follow material through a split
+
+A `SurfacePoint` identifies a face and a position in the same representation.
+Use `Partition.sourceAt` to sample captured ink at an inherited location.
+A new surface takes its own appearance. Use `Partition.survivors` to resolve
+a support. A shared point needs a choice, even when the coordinates agree.
+
+The [headless example](https://github.com/promptctl/cc-candybar/blob/main/packages/motion-v2/test/consumer/partition.ts)
+applies both operations to one supplied ring split in both storage orders.
