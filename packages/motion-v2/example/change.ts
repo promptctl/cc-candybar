@@ -169,8 +169,8 @@ for (const copy of [false, true]) {
   if (result(w.read(match)) !== 0) throw Error("distinct identity");
   function invalid() {
     w.edit((d) => {
-      // @ts-expect-error A structured result needs its own comparison.
       d.derive(
+        // @ts-expect-error A structured result needs its own comparison.
         prior,
         (value: Panel) => value,
         [0],
