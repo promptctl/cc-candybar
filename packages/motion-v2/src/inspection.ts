@@ -1,4 +1,5 @@
 import type { Identity } from "./access.js";
+import type { Recipients } from "./contribution.js";
 import type { Span } from "./coverage.js";
 import { endpoint, type Endpoint, type Use } from "./requirements.js";
 import type { Trigger } from "./work.js";
@@ -38,11 +39,7 @@ export type Installed<W extends symbol> = {
   }>;
 } & (
   | { readonly kind: "calculation" | "evolution" | "receiver" }
-  | {
-      readonly kind: "contribution";
-      readonly to: Identity<W>;
-      readonly from?: Identity<W>;
-    }
+  | ({ readonly kind: "contribution" } & Recipients<W>)
 );
 
 // Project resolved roles and destinations. The values, predicates, patch

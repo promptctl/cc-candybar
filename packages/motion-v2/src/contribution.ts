@@ -17,10 +17,12 @@ export interface Route<W extends symbol, Q> {
   readonly from: Port<W, Flow<Q>>;
   readonly to: Port<W, Flow<Q>>;
 }
-export interface Path<W extends symbol> {
-  readonly to: Lifetime<W>;
-  readonly from?: Lifetime<W>;
+interface Ends<End> {
+  readonly to: End;
+  readonly from?: End;
 }
+export type Path<W extends symbol> = Ends<Lifetime<W>>;
+export type Recipients<W extends symbol> = Ends<Identity<W>>;
 export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait";
@@ -70,11 +72,9 @@ export interface Submission<W extends symbol> {
 export type ContributionOrigin =
   | Submission<symbol>["origin"]
   | { readonly kind: "computed"; readonly owner: Identity<symbol> };
-interface Delivered {
+interface Delivered extends Recipients<symbol> {
   readonly origin: ContributionOrigin;
   readonly kind: "contribution";
-  readonly from?: Identity<symbol>;
-  readonly to: Identity<symbol>;
   readonly source: string;
   readonly amount: unknown;
 }

@@ -865,6 +865,8 @@ The version is an agreement by the author. The runtime checks membership and ord
 
 The same request on a timed world carries the exact clock, including owed steps and the unrounded remainder. A stateful participant declares `continuation: "exact"` when the captured prior includes all evolving data, including random state, and the version identifies the numerical configuration. Its fresh definition must provide the same guarantee. Its initial value is never replayed. Give a receiver of structured submissions its own `continuation: {exact: copyAmount}` policy for pending amounts. In `example/outstanding.ts` two equal submissions retain their original revision and distinct positions on retry. The accepted report of a solved exchange never enters that queue.
 
+For computed contributions, `pair.route(owner)` gives the saved receiving identity and any sending identity. In `example/routes.ts` the same assembly recovers either choice of target. Reading a route grants no authority to change it.
+
 For pending work, declare fresh update operations. Use `pair.appointment(owner)` to recover its time, cause and target or payload. `pair.retired(key)` represents a release target that has already gone. The queue retains original precedence even when declared in reverse. A failed input can leave a host controller response pending. Exact capture refuses that response by controller identity. `example/appointments.ts` covers these cases.
 
 See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.

@@ -21,6 +21,7 @@ import {
   type Request,
   type Timing,
 } from "./schedule.js";
+import type { Recipients } from "./contribution.js";
 import type { Scalar } from "./values.js";
 import type { SavedReader } from "./occurrence.js";
 import type { ClockState } from "./clock.js";
@@ -42,6 +43,7 @@ export interface Checkpoint<
   readonly [original]: [W, Timed, E];
 }
 export interface Pair<Old extends symbol, W extends symbol> {
+  route(owner: Identity<Old>): Recipients<Old>;
   appointment(owner: Identity<Old>): Scheduled<Old>;
   retired(target: Identity<Old>): Lifetime<W>;
   endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old>;
@@ -158,6 +160,12 @@ function withPair<Old extends symbol, W extends symbol, T>(
     return match.reading as Identity<Old>;
   }
 
+  function route(owner: Identity<Old>): Recipients<Old> {
+    const step = state?.frontier.steps.get(owner);
+    if (step?.kind !== "contribution")
+      throw new Unsupported(owner, "expected a computed contribution");
+    return { ...step.route } as Recipients<Old>;
+  }
   function appointment(owner: Identity<Old>): Scheduled<Old> {
     const pending = state?.schedule.get(owner);
     if (!pending) throw new Unsupported(owner, "no scheduled work");
@@ -172,7 +180,9 @@ function withPair<Old extends symbol, W extends symbol, T>(
     return ref;
   }
   try {
-    return declare(Object.assign(bind, { endpoint, appointment, retired }));
+    return declare(
+      Object.assign(bind, { endpoint, route, appointment, retired }),
+    );
   } finally {
     state = undefined;
   }

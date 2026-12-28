@@ -28,6 +28,7 @@ export type { Tick } from "./description.js";
 export type { TransferLink } from "./occurrence.js";
 export type {
   ContributionOrigin,
+  Recipients,
   Supply,
   Flow,
   Route,

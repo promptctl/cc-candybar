@@ -2,7 +2,7 @@ import type { Identity, Lifetime, Reading, registry } from "./access.js";
 import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
 import type { Trigger } from "./work.js";
-import type { Outstanding } from "./contribution.js";
+import type { Outstanding, Recipients } from "./contribution.js";
 import type { Span } from "./coverage.js";
 
 import { savedData, Unsupported } from "./provision.js";
@@ -22,7 +22,7 @@ type Participant =
   | { kind: "calculation" }
   | {
       kind: "contribution";
-      route: { to: Key; from?: Key };
+      route: Recipients<symbol>;
       needs: readonly Need[];
     }
   | {
