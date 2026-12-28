@@ -323,3 +323,61 @@ if (
   closing.time.tick.value !== 1
 )
   throw Error("idle span after disposal");
+
+for (const elapsed of [true, false]) {
+  const world = createTimedWorld(scope, step);
+  const create = () => result(world.install({ id: Symbol(), initial: 0 }));
+  const trigger = create(),
+    coefficient = create(),
+    extra = create(),
+    out = create();
+  const readings: number[] = [];
+  result(
+    world.edit((d) => {
+      d.evolve(
+        [out],
+        {
+          initial: 0,
+          evolve(p, n: number) {
+            readings.push(n);
+            return { next: p + n, output: [p + n], needs: [] };
+          },
+        },
+        [0],
+        [accepted(coefficient)],
+        (v) => v,
+      );
+    }),
+  );
+  const receipts: Response[] = [];
+  result(
+    world.control([accepted(trigger)], Number, (s, respond) => {
+      if (!s.result) return;
+      receipts.push(
+        respond(() => {
+          result(world.set(extra, 1));
+          const nested = elapsed
+            ? world.time.elapse({ unit: "host ms", value: 15 })
+            : world.time.advance(1);
+          if (nested.accepted || nested.cause !== "responses in progress")
+            throw Error("advanced with pending input");
+        }),
+      );
+      receipts.push(respond((d) => d.set(coefficient, 7)));
+    }),
+  );
+  result(world.set(trigger, 1));
+  if (
+    receipts.length !== 2 ||
+    receipts.some((r) => !r.outcome?.accepted) ||
+    world.time.tick.value !== 0 ||
+    world.time.backlog ||
+    world.time.remainder.value ||
+    result(world.read(extra)) !== 1 ||
+    readings.length
+  )
+    throw Error("spent a nested clock budget");
+  result(world.time.advance(1));
+  if (readings.join() !== "7" || result(world.read(out)) !== 7)
+    throw Error("late controller input");
+}

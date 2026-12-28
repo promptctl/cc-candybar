@@ -333,6 +333,13 @@ function open<W extends symbol>(
       record: (facts: Evidence, interval: Interval, revision: number) => void;
     },
   ): Outcome<undefined> {
+    if (replies.active)
+      return {
+        accepted: false,
+        cause: "responses in progress",
+        target: calculate,
+        revision,
+      };
     if (calculating)
       return {
         accepted: false,

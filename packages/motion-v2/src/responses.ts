@@ -135,5 +135,11 @@ export function responses<W extends symbol>(
       return subscription;
     };
   }
-  return { drain, control };
+  return {
+    drain,
+    control,
+    get active() {
+      return prior !== undefined;
+    },
+  };
 }
