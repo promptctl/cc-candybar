@@ -373,7 +373,7 @@ export function stage(canvas: HTMLCanvasElement) {
               attached && !p.since
                 ? compression ** 3 *
                   Math.exp((-7 * Math.abs(p.x - box.x - box.w / 2)) / box.w)
-                : glow(part.area / 32, age, p.phase);
+                : glow(part.area / 32, age, p);
             const color = heated[Math.round(127 * hot ** 0.78)]!;
             tile.setXYZW(n, x + part.source.x, y + part.source.y, w, h);
             pose.setXYZW(

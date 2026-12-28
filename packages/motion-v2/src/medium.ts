@@ -23,7 +23,7 @@ export class MomentumGrid {
 
   exchange<T extends Position & { velocity: Position; mass: number }>(
     points: readonly T[],
-    apply: (target: T, ax: number, ay: number) => void,
+    pair: (a: T, b: T, ax: number, ay: number, bx: number, by: number) => void,
   ) {
     const { side, first, last, next, radius, rate } = this;
     const mask = side - 1,
@@ -48,8 +48,14 @@ export class MomentumGrid {
             const scale = (rate * (1 - r2 / reach) ** 2) / (mass + other.mass);
             const dx = scale * (velocity.x - other.velocity.x),
               dy = scale * (velocity.y - other.velocity.y);
-            apply(point, -dx * other.mass, -dy * other.mass);
-            apply(other, dx * mass, dy * mass);
+            pair(
+              point,
+              other,
+              -dx * other.mass,
+              -dy * other.mass,
+              dx * mass,
+              dy * mass,
+            );
           }
         }
       }
@@ -76,6 +82,9 @@ export function exchangeMomentum<
 ) {
   new MomentumGrid(points.length, radius, rate).exchange(
     points,
-    (point, x, y) => apply(point, { x, y }),
+    (a, b, ax, ay, bx, by) => {
+      apply(a, { x: ax, y: ay });
+      apply(b, { x: bx, y: by });
+    },
   );
 }

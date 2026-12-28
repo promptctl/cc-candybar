@@ -28,11 +28,18 @@ export interface Transport {
   readonly medium?: { readonly radius: number; readonly rate: number };
 }
 export type Phase = "waiting" | "attached" | "free" | "approaching" | "removed";
-export interface Observation extends Pose {
-  readonly phase: Phase;
+export interface Landing {
+  readonly flightSeconds: number;
+  /** Squared speed relative to the support immediately before capture. */
+  readonly speedSquared: number;
+}
+export type Observation = Pose & {
   /** Time the current phase began. */
   readonly since: number;
-}
+} & (
+    | { readonly phase: "attached"; readonly landing?: Landing }
+    | { readonly phase: Exclude<Phase, "attached"> }
+  );
 export interface MaterialFrame {
   readonly time: number;
   readonly idle: boolean;
@@ -45,11 +52,16 @@ export interface MaterialFrame {
 }
 
 type Connection =
-  | {
+  | ({
       kind: "attached";
       since: number;
-      release?: { tick: number; scatter: Scatter; energy: number };
-    }
+    } & (
+      | {
+          release: { tick: number; scatter: Scatter; energy: number };
+          landing?: never;
+        }
+      | { release?: never; landing: Landing }
+    ))
   | { kind: "waiting"; at: number; pose: Pose; socket: Socket }
   | { kind: "free"; body: FreeBody; since: number; until: number }
   | { kind: "approaching"; body: FreeBody; since: number; socket: Socket }
@@ -64,6 +76,8 @@ interface Rack {
   readonly mass: number;
   readonly suspension: Spring;
   readonly links: Link[];
+  /** First possible transfer between this support and the flight solver. */
+  readonly begins: number;
   readonly load?: {
     stroke: Stroke;
     displacement: number;
@@ -126,6 +140,7 @@ function prepare(assemblies: readonly Assembly[], hz: number): Rack[] {
       const { displacement, rebound } = assembly.strength;
       return {
         ...base,
+        begins: releases.reduce((t, r) => Math.min(t, r.tick), Infinity) / hz,
         load: {
           stroke: { start, duration, travel },
           displacement,
@@ -146,6 +161,10 @@ function prepare(assemblies: readonly Assembly[], hz: number): Rack[] {
     };
     return {
       ...base,
+      begins: assembly.mounts.reduce(
+        (t, m) => Math.min(t, assembly.start + m.input.delay),
+        Infinity,
+      ),
       links: assembly.mounts.map(({ bond, input }) =>
         attach(bond, {
           kind: "waiting",
@@ -256,9 +275,17 @@ function receive(rack: Rack, previousY: number, time: number) {
       !captures(mode.socket, start, relative(link, rack.y), link.pose.angle)
     )
       continue;
-    impulse += piece.mass * (link.pose.velocity.y - rack.vy);
+    const vy = link.pose.velocity.y - rack.vy;
+    impulse += piece.mass * vy;
     mode.body.remove();
-    link.mode = { kind: "attached", since: time };
+    link.mode = {
+      kind: "attached",
+      since: time,
+      landing: Object.freeze({
+        flightSeconds: time - mode.since,
+        speedSquared: link.pose.velocity.x ** 2 + vy ** 2,
+      }),
+    };
   }
   if (impulse) rack.vy += impulse / attachedMass(rack);
   if (
@@ -293,6 +320,7 @@ function observePiece(
       velocity: { x: 0, y: support.vy },
       phase,
       since: mode.since,
+      landing: mode.landing,
     };
   }
   if ((phase === "waiting" || phase === "removed") && previous?.phase === phase)
@@ -383,12 +411,17 @@ function solve(
   let idle = settled(racks, 0);
   function advance() {
     if (!tick) for (const rack of racks) transfer(rack, flight, 0, hz);
-    const previous = racks.map((r) => r.y);
     tick++;
     const now = tick / hz;
+    // A suspended support still moves before release and after capture,
+    // but only supports with material in transit need per-piece work.
+    const moving = racks.filter(
+      (r) => r.begins <= now && r.capturedAt === undefined,
+    );
+    const previous = moving.map((r) => r.y);
     for (const rack of racks) moveSupport(rack, now, hz);
     const air = [];
-    for (const rack of racks)
+    for (const rack of moving) {
       for (const link of rack.links) {
         const { mode, pose, piece } = link;
         if (mode.kind === "free" || mode.kind === "approaching") {
@@ -405,10 +438,13 @@ function solve(
             });
         }
       }
+    }
     if (medium) {
-      medium.exchange(air, (body, x, y) => {
-        body.ax += x;
-        body.ay += y;
+      medium.exchange(air, (a, b, ax, ay, bx, by) => {
+        a.ax += ax;
+        a.ay += ay;
+        b.ax += bx;
+        b.ay += by;
       });
       for (const body of air)
         body.body.accelerate({ x: body.ax, y: body.ay }, 0, dt);
@@ -416,7 +452,7 @@ function solve(
     flight.step(dt);
     // The interval belongs to the bodies active at its start. A newly
     // liberated piece inherits the evolved support and flies next tick.
-    racks.forEach((rack, i) => {
+    moving.forEach((rack, i) => {
       receive(rack, previous[i]!, now);
       transfer(rack, flight, tick, hz);
     });
@@ -568,16 +604,14 @@ function between(
               ? p
               : next.pieces[j]!;
           return {
+            ...p,
             x: mix(p.x, q.x),
             y: mix(p.y, q.y),
-            spin: p.spin,
             angle: p.angle + f * signedTurn(q.angle - p.angle),
             velocity: {
               x: mix(p.velocity.x, q.velocity.x),
               y: mix(p.velocity.y, q.velocity.y),
             },
-            phase: p.phase,
-            since: p.since,
           };
         }),
       };

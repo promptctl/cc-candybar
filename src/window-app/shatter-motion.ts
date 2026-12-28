@@ -7,6 +7,7 @@ import {
   type Loading,
   type Supply,
   type MaterialFrame,
+  type Observation,
   type Region,
 } from "@promptctl/candymotion";
 import { draws, seedByCodePoint, seedIndex } from "../utils/seed.js";
@@ -78,9 +79,9 @@ const conduction = 1.5;
 const cold = 0.045;
 const cooling = (mass: number) =>
   minimumCooling + 0.76 / Math.max(0.42, Math.sqrt(mass));
-export const landingHeat = 0.24;
+const maximumLandingHeat = 0.7;
 export const coolingTime =
-  Math.log(landingHeat / cold) / (minimumCooling + conduction);
+  Math.log(maximumLandingHeat / cold) / (minimumCooling + conduction);
 const sectionSeed = (seed: number, layer: number, i: number) =>
   seedByCodePoint(seedByCodePoint(seed, "layer/" + layer), "section/" + i);
 
@@ -242,14 +243,21 @@ export function shatterMotion(source: Layout, next: Layout, seed: number) {
 export type ShatterFrame = ReturnType<
   ReturnType<typeof shatterMotion>["sample"]
 >;
-export function glow(
-  mass: number,
-  age: number,
-  phase: "attached" | "approaching" | "free",
-) {
-  const attached = phase === "attached";
-  const initial = attached ? landingHeat : phase === "approaching" ? 0.5 : 1;
-  const heat =
-    initial * Math.exp(-age * (cooling(mass) + (attached ? conduction : 0)));
+export function glow(mass: number, age: number, piece: Observation) {
+  let rate = cooling(mass);
+  let initial = piece.phase === "free" ? 1 : 0.5;
+  if (piece.phase === "attached") {
+    if (!piece.landing) return 0;
+    // Retain the heat of the flight, then add the energy dissipated at
+    // capture. Contact opens a second path into the support.
+    const { flightSeconds, speedSquared } = piece.landing;
+    const retained = initial * Math.exp(-flightSeconds * rate);
+    initial = Math.min(
+      maximumLandingHeat,
+      (retained < cold ? 0 : retained) + speedSquared / 200_000,
+    );
+    rate += conduction;
+  }
+  const heat = initial * Math.exp(-age * rate);
   return heat < cold ? 0 : heat;
 }

@@ -1,7 +1,7 @@
 import { partKey } from "../../src/render/part";
 import { inPixels, pictureOf } from "../../src/render/picture";
 import { fitMaterial, segment } from "../../src/window-app/shatter-layout";
-import { shatterMotion } from "../../src/window-app/shatter-motion";
+import { glow, shatterMotion } from "../../src/window-app/shatter-motion";
 
 function label(x = 0, y = 30, group = String(x) + "/" + y) {
   return segment(
@@ -139,6 +139,15 @@ test("a pressed label launches and tumbles, lettering cycles throughout capture 
     expect(later.lettering!.resolved).toBe(0);
     const caught = motion.sample(1.05).incoming[0]!;
     expect(caught.capturedAt).toBeDefined();
+    const temperatures = caught.pieces.map((piece) => {
+      if (piece.phase !== "attached" || !piece.landing)
+        throw Error("Missing the incoming velocity at capture");
+      expect(piece.landing.flightSeconds).toBeGreaterThan(0);
+      return glow(1, 0, piece);
+    });
+    expect(Math.max(...temperatures)).toBeGreaterThan(
+      Math.min(...temperatures),
+    );
     expect(caught.lettering!.resolved).toBeGreaterThan(0);
     expect(caught.lettering!.resolved).toBeLessThan(1);
     const end = motion.sample(2.6);
@@ -147,6 +156,23 @@ test("a pressed label launches and tumbles, lettering cycles throughout capture 
   } finally {
     motion.dispose();
   }
+});
+
+test("landing converts relative motion to light and the support conducts it away", () => {
+  const piece = {
+    phase: "attached" as const,
+    x: 0,
+    y: 0,
+    spin: 0,
+    angle: 0,
+    velocity: { x: 0, y: 0 },
+    since: 1,
+    landing: { flightSeconds: 0.5, speedSquared: 100 ** 2 },
+  };
+  const initial = 0.5 * Math.exp(-0.5 * (1.32 + 0.76)) + 0.05;
+  expect(glow(1, 0, piece)).toBeCloseTo(initial);
+  expect(glow(1, 0.1, piece)).toBeCloseTo(initial * Math.exp(-0.358));
+  expect(glow(1, 1, piece)).toBe(0);
 });
 
 test("a dense bar has deterministic poses at fractional ticks and a distinct throw per seed", () => {
