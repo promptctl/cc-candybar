@@ -1,3 +1,9 @@
+## [1.368.0](https://github.com/promptctl/cc-candybar/compare/v1.367.0...v1.368.0) (2026-12-28)
+
+### Features
+
+* **motion:** explain active work and accepted changes ([#1338](https://github.com/promptctl/cc-candybar/issues/1338)) ([215bc87](https://github.com/promptctl/cc-candybar/commit/215bc870516286a531fd08c535858ce71c3ebd47))
+
 ## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)
 
 ### Features
