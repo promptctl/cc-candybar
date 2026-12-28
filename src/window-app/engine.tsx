@@ -344,6 +344,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               ],
             },
           ];
+        // A covered revision still replaces the live view, but has no
+        // visible controls to fit. accepted() draws the latest one on reveal.
+        if (effect?.layout && panel.covers(effect, rows)) return;
         if (presented && acceptedOnce)
           completion = Promise.withResolvers<void>();
         presented = false;

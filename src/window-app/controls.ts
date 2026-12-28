@@ -243,6 +243,17 @@ export function controls(
     return shatter({ grainSize: rowHeight / pixelsPerMetre });
   }
   return {
+    covers(effect: Effect, rows: readonly PanelRow[]) {
+      return (
+        currentEffect === effect &&
+        rows.length === artwork.rows.length &&
+        rows.length > 0 &&
+        rows.every(
+          (row, i) =>
+            row.role === artwork.rows[i]?.role && transitionView?.covers(i),
+        )
+      );
+    },
     show(
       rows: readonly PanelRow[],
       original = rows,

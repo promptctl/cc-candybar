@@ -668,6 +668,8 @@ async function measure(): Promise<string> {
     await until("menu assembly", () => {
       const layer = shatter();
       if (!layer) return true;
+      if (open && bar.textContent?.includes("100%"))
+        throw Error("Refitted hidden controls while the menu was assembling");
       const colors = paintArea(layer);
       broke ||= colors.amber > 0;
       red = Math.max(red, colors.red);
@@ -675,6 +677,10 @@ async function measure(): Promise<string> {
     });
     if (!broke) throw Error("Missing menu breakup");
     if (open) {
+      await until(
+        "the latest meter on reveal",
+        () => paintArea(surface()).red > 0,
+      );
       const latest = paintArea(surface()).red;
       if (!latest || red > latest / 2)
         throw Error("A status refresh replaced the flying pieces or was lost");
