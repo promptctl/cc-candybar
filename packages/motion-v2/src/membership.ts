@@ -82,15 +82,34 @@ function open<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  // Capture can publish an independent edit. Stamp all observations before
-  // handing any selected input to the application.
-  function observe<Input, T>(
-    target: object,
-    source: Input | undefined,
-    read: (value: Input) => T,
-  ) {
-    const at = revision;
-    return resolve(target, source, (value) => accepted(read(value), at));
+  function observations<Stamp extends object>(stamp: () => Stamp) {
+    // Idle time can advance without a revision. Capture both before
+    // application code can accept another edit or interval.
+    function observe<Input, T>(
+      target: object,
+      source: Input | undefined,
+      read: (value: Input) => T,
+    ): Outcome<T> & Stamp {
+      const at = revision,
+        when = stamp();
+      const result = resolve(target, source, (value) =>
+        accepted(read(value), at),
+      );
+      return Object.assign(result, when);
+    }
+    return {
+      read<T>(target: Reading<W, T>) {
+        return observe(target, members.value(target), (stored) =>
+          stored.read(),
+        );
+      },
+
+      evaluate<T>(query: Query<W, T>) {
+        return observe(query, members.query(query), (evaluate) =>
+          evaluate(members.sample),
+        );
+      },
+    };
   }
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
@@ -236,10 +255,6 @@ function open<W extends symbol>(_scope: W) {
       return one(allocate, (draft) => draft.admit(allocate));
     },
 
-    read<T>(target: Reading<W, T>) {
-      return observe(target, members.value(target), (stored) => stored.read());
-    },
-
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
       return change(target, (edit) => edit.set(target, next));
     },
@@ -259,12 +274,6 @@ function open<W extends symbol>(_scope: W) {
     ): Outcome<Query<W, O>> {
       return one(provider, (draft) =>
         draft.bind(operation, roles, provider, project),
-      );
-    },
-
-    evaluate<T>(query: Query<W, T>) {
-      return observe(query, members.query(query), (evaluate) =>
-        evaluate(members.sample),
       );
     },
 
@@ -300,13 +309,22 @@ function open<W extends symbol>(_scope: W) {
     },
   };
 
-  return { world, run };
+  return { world, run, observations };
 }
 
 export function createWorld<W extends symbol>(scope: W) {
-  return open(scope).world;
+  const { world, observations } = open(scope);
+  return Object.assign(
+    world,
+    observations(() => ({})),
+  );
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
-  const { world, run } = open(scope);
-  return Object.assign(world, { time: clock(step, run) });
+  const { world, run, observations } = open(scope);
+  const time = clock(step, run);
+  return Object.assign(
+    world,
+    { time },
+    observations(() => ({ tick: time.tick }) as const),
+  );
 }
