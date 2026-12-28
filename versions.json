@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1327",
-      "ref": "refs/pull/1327/merge",
-      "sha": "7ba7e3b59f632173f435f6433504cd8712828f42",
-      "timestamp": "2026-12-28T04:50:28.441Z",
-      "commits": [
-        {
-          "sha": "7ba7e3b59f632173f435f6433504cd8712828f42",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T04:48:12Z",
-          "message": "Merge 1aa903aa78337e1b3d5e37fa7d08653c225e7b9c into 24e3b3d2684a6d219533039df2f80004a034c220\n"
-        },
-        {
-          "sha": "1aa903aa78337e1b3d5e37fa7d08653c225e7b9c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:48:00-07:00",
-          "message": "test(motion): check captured outlines and both choices at a shared seam\n"
-        },
-        {
-          "sha": "749d3daefbdbe5138736d6b8cc21288a3358312d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:44:40-07:00",
-          "message": "refactor(motion): keep storage order with the corner provider and capture values per split\n"
-        },
-        {
-          "sha": "4722d4cc43e55be362f3b188e09ef3d81a3142ba",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:43:29-07:00",
-          "message": "refactor(motion): give each partition consumer only its own query\n"
-        },
-        {
-          "sha": "9edd47ddf4913cdc9676222dd9627e904bd088ce",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:42:44-07:00",
-          "message": "feat(motion): trace ink and support points through a supplied partition\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "24e3b3d2684a6d219533039df2f80004a034c220",
-      "timestamp": "2026-12-28T04:40:55.947Z",
+      "sha": "03c66421d240d672cf9cb5061a819683bcf24b06",
+      "timestamp": "2026-12-28T04:55:42.789Z",
       "commits": [
         {
-          "sha": "24e3b3d2684a6d219533039df2f80004a034c220",
+          "sha": "03c66421d240d672cf9cb5061a819683bcf24b06",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:38:50-07:00",
-          "message": "refactor(motion): keep independent operations free of unrelated subject data (#1326)\n\n* refactor(motion): judge full consistency passes by single-purpose design and exercised changes\n\n* test(motion): exercise the same measurement on a physical panel and a bare stencil\n\n* refactor(motion): narrow author operations and separate import resolution from boundary policy\n\n* test(motion): isolate each import control with a complete checkout\n\n* refactor(motion): bind each offered choice once and resolve shared files in every owning project"
+          "timestamp": "2026-12-27T21:53:15-07:00",
+          "message": "feat(motion): trace lettering and anchors through one material partition (#1327)\n\n* feat(motion): trace ink and support points through a supplied partition\n\n* refactor(motion): give each partition consumer only its own query\n\n* refactor(motion): keep storage order with the corner provider and capture values per split\n\n* test(motion): check captured outlines and both choices at a shared seam"
         }
       ]
     },
