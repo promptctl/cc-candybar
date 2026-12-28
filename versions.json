@@ -4,15 +4,22 @@
     {
       "version": "pr-1356",
       "ref": "refs/pull/1356/merge",
-      "sha": "b75a55f99e5ccbc6359aa2d2765fc6a5c1ec39a4",
-      "timestamp": "2026-12-28T17:10:02.862Z",
+      "sha": "2e62f8a0d50b3f7f36b5a031fb6c8ee8597ad950",
+      "timestamp": "2026-12-28T17:13:39.340Z",
       "commits": [
         {
-          "sha": "b75a55f99e5ccbc6359aa2d2765fc6a5c1ec39a4",
+          "sha": "2e62f8a0d50b3f7f36b5a031fb6c8ee8597ad950",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T10:07:45-07:00",
-          "message": "Merge 1a8f7aa455715447fe71189feea801f3d1696963 into 58401b63fe7d317514bff4ae8137a6a7f41ea568\n"
+          "timestamp": "2026-12-28T17:11:03Z",
+          "message": "Merge cd88fb0e5a51dff4b42cdc7acb5106f66175e49c into 58401b63fe7d317514bff4ae8137a6a7f41ea568\n"
+        },
+        {
+          "sha": "cd88fb0e5a51dff4b42cdc7acb5106f66175e49c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T10:10:26-07:00",
+          "message": "fix(motion): restore named inputs and ordered joint destinations independently\n"
         },
         {
           "sha": "1a8f7aa455715447fe71189feea801f3d1696963",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T07:54:37-07:00",
           "message": "Merge branch 'motion/accepted-transfers' into motion/independent-observations\n"
-        },
-        {
-          "sha": "621cfd131fd6e4d266dab575fe4c0876df7a3045",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T07:54:17-07:00",
-          "message": "fix(motion): declare transfer direction and collect an active donor's final output\n"
         }
       ]
     },
