@@ -13,6 +13,7 @@ import {
   type Declarations,
   type Endpoints,
 } from "./requirements.js";
+import { writes, type Writes } from "./writes.js";
 import type { Operation, Subject } from "./description.js";
 
 type Busy =
@@ -25,7 +26,7 @@ export type Outcome<T> =
   | {
       readonly accepted: false;
       readonly target: object;
-      readonly cause: "inactive reference" | Busy;
+      readonly cause: "inactive reference" | "conflicting writes" | Busy;
       readonly revision: number;
     }
   | {
@@ -153,6 +154,28 @@ export function createWorld<W extends symbol>(_scope: W) {
     });
   }
 
+  function change(
+    target: object,
+    describe: (edit: Writes<W>) => undefined,
+  ): Outcome<undefined> {
+    return access(target, () => {
+      const proposal = writes(members);
+      describe(proposal.commands);
+      const selection = proposal.prepare();
+      if (selection.cause) return { accepted: false, ...selection, revision };
+      return exclusive("checking requirements", () => {
+        for (const [ref, value] of selection.prepared) {
+          const conflict = required.checkChange(ref, value);
+          if (conflict) return { accepted: false, ...conflict, revision };
+        }
+        return commit(() => {
+          for (const value of selection.prepared.values()) value.publish();
+          return undefined;
+        });
+      });
+    });
+  }
+
   return {
     get revision() {
       return revision;
@@ -189,17 +212,11 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
-      return resolve(target, members.value(target), (stored) => {
-        const prepared = stored.prepare(next);
-        // Preparation can edit membership or add a new constraint on this value.
-        return resolve(target, members.value(target), () => {
-          const conflict = exclusive("checking requirements", () =>
-            required.checkChange(target, prepared),
-          );
-          if (conflict) return { accepted: false, ...conflict, revision };
-          return commit(() => prepared.publish());
-        });
-      });
+      return change(target, (edit) => edit.set(target, next));
+    },
+
+    edit(describe: (edit: Writes<W>) => undefined) {
+      return change(describe, describe);
     },
 
     connect<

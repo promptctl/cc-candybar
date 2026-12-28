@@ -1,0 +1,127 @@
+import {
+  createWorld,
+  type Location,
+  type Outcome,
+} from "@promptctl/candymotion";
+
+function result<T>(outcome: Outcome<T>): T {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+
+const scope = Symbol("stage");
+const world = createWorld(scope),
+  peer = createWorld(scope);
+const description = { id: Symbol("stiffness"), initial: 4 };
+const a = result(world.install(description));
+const b = result(world.install(description));
+const foreign = result(peer.install(description));
+const retired = result(world.install(description));
+result(world.withdraw(retired));
+const limit = { role: "right", accepts: (value: number) => value < 6 } as const;
+result(world.connect([limit], { right: b }));
+const before = world.revision;
+for (const [target, next, cause] of [
+  [b, 6, "incompatible endpoint"],
+  [a, 9, "conflicting writes"],
+  [retired, 7, "inactive reference"],
+  [foreign, 8, "inactive reference"],
+] as const) {
+  const attempt = world.edit((edit) => {
+    edit.set(a, 9);
+    edit.set(target, next);
+  });
+  if (
+    attempt.accepted ||
+    attempt.cause !== cause ||
+    attempt.target !== target ||
+    attempt.revision !== before ||
+    world.revision !== before ||
+    result(world.read(a)) !== 4 ||
+    result(world.read(b)) !== 4
+  )
+    throw Error("a rejected edit changed an endpoint");
+}
+result(
+  world.edit((edit) => {
+    edit.set(a, 9);
+    edit.set(b, 5);
+  }),
+);
+if (
+  world.revision !== before + 1 ||
+  result(world.read(a)) !== 9 ||
+  result(world.read(b)) !== 5
+)
+  throw Error("split revision");
+result(world.set(a, 3));
+result(world.set(b, 3));
+if (world.revision !== before + 3) throw Error("merged distinct changes");
+
+const rows = new Float64Array([1, 4]);
+const pending: Array<() => void> = [];
+function row(index: number): Location<number> {
+  return {
+    read: () => rows[index],
+    prepare(value) {
+      if (index === 1) pending.shift()?.();
+      return {
+        read: () => value,
+        publish() {
+          rows[index] = value;
+        },
+      };
+    },
+    retire() {},
+  };
+}
+const left = result(world.admit(() => row(0)));
+const right = result(world.admit(() => row(1)));
+const pair = (x: number, y: number) =>
+  world.edit((edit) => {
+    edit.set(left, x);
+    edit.set(right, y);
+  });
+const start = world.revision;
+pending.push(() => {
+  if (
+    world.revision !== start ||
+    result(world.read(left)) !== 1 ||
+    result(world.read(right)) !== 4
+  )
+    throw Error("published during preparation");
+});
+result(pair(4, 5));
+const prior = world.revision;
+pending.push(() => result(world.connect([limit], { right: left })));
+const late = pair(9, 11);
+if (
+  late.accepted ||
+  late.cause !== "incompatible endpoint" ||
+  late.target !== left ||
+  world.revision !== prior + 1 ||
+  rows.join() !== "4,5"
+)
+  throw Error("missed a new constraint");
+
+pending.push(() => result(world.withdraw(right)));
+const stale = world.edit((edit) => {
+  edit.set(right, 12);
+  edit.set(left, 5);
+});
+if (
+  stale.accepted ||
+  stale.target !== right ||
+  world.revision !== prior + 2 ||
+  rows.join() !== "4,5"
+)
+  throw Error("overwrote a reentrant edit");
+
+function invalid() {
+  // @ts-expect-error The declaration must finish synchronously.
+  world.edit(async (edit) => {
+    edit.set(left, 4);
+  });
+  // @ts-expect-error Writes retain the endpoint's input type.
+  world.edit((edit) => edit.set(left, "4"));
+}

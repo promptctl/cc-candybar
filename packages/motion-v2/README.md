@@ -387,3 +387,10 @@ value and a synchronous `publish()` that installs the same value. As with a live
 reading, a rule may keep its sample without gaining access to the stored data.
 In `example/limits.ts` a change to the caller's copy leaves the
 prepared length and the decision unchanged.
+
+## Change several values together
+
+Use `world.edit(edit => { edit.set(left, 4); edit.set(right, 5); })` to change
+both endpoints at one revision. A duplicate assignment or refused value
+leaves the whole group unchanged. In `example/edits.ts` the second provider
+prepares its change while the previous pair is still readable.
