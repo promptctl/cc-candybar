@@ -4,15 +4,22 @@
     {
       "version": "pr-1325",
       "ref": "refs/pull/1325/merge",
-      "sha": "c76550af476b226c69bd52ace07d963e13b5017e",
-      "timestamp": "2026-12-28T03:35:38.996Z",
+      "sha": "60b067977825051702fda815225cb4a158e6baa9",
+      "timestamp": "2026-12-28T03:41:02.450Z",
       "commits": [
         {
-          "sha": "c76550af476b226c69bd52ace07d963e13b5017e",
+          "sha": "60b067977825051702fda815225cb4a158e6baa9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:31:41Z",
-          "message": "Merge ff2458ef97e2a2bcaadbab6432417664ed02c220 into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
+          "timestamp": "2026-12-28T03:39:00Z",
+          "message": "Merge 49b9b45c7abe2b238901b50f82d57976349a0715 into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
+        },
+        {
+          "sha": "49b9b45c7abe2b238901b50f82d57976349a0715",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:38:49-07:00",
+          "message": "test(daemon): give the saturation warning a known window despite render retries\n\nReproduced candybar-later-fixes-nwu9.naa with one extra on-time request. Fill the window with explicit on-time and late requests so every count is exact regardless of warm-up.\n"
         },
         {
           "sha": "ff2458ef97e2a2bcaadbab6432417664ed02c220",
