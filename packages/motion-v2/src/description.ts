@@ -1,6 +1,12 @@
 // [LAW:composability] Operations take their dependencies as values, even outside a world.
 export type Operation<Input, Output> = (input: Input) => Output;
 
+// [LAW:composability] The receiving domain determines how compatible inputs
+// combine. Evaluating this operation only proposes a result.
+export interface Receiver<Input, Result> {
+  readonly receive: Operation<readonly [Input, ...Input[]], Result>;
+}
+
 // [LAW:types-are-the-program] A symbol names a subject in the author's description.
 // A live world supplies its own lifetime when it accepts that description.
 export type Subject<Id extends symbol, Data extends object> = Readonly<Data> & {

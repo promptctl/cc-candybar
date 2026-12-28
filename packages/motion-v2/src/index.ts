@@ -2,6 +2,7 @@ export type {
   Operation,
   Point,
   Quantity,
+  Receiver,
   Relationship,
   State,
   Subject,
