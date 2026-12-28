@@ -18,4 +18,17 @@ describeChrome("Shatter on Pages", () => {
     });
     expect(result).toBe("reassembled");
   }, 60_000);
+
+  test("edits survive an immediate reload independently of named presets and demo links", async () => {
+    const site = path.join(testDir("ccb-shatter-"), "site");
+    buildSite([site]);
+    buildSync({ entryPoints: ["test/browser/shatter-reload.ts"], outfile: path.join(site, "visitor.js"), bundle: true });
+    const result = await runChrome(site, {
+      html: () => '<!doctype html><body><script src="visitor.js"></script>',
+      query: "",
+      size: { width: 1280, height: 960 },
+      webgl: true,
+    });
+    expect(result).toBe("restored");
+  }, 30_000);
 });

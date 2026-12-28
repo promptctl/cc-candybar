@@ -1,10 +1,42 @@
 import { playback, status } from "../../site/ui/shatter/playback";
+import { evaluate, parseCurve } from "../../site/ui/shatter/easing";
 import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
 import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
 import { assemble, cut, inkFrame, readable, scramble, shatter, stage, waitForEffects, waitForLastBreak } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));
 const service = (healthy: boolean, compact = false) => artwork(healthy, 1317, compact, 11, tip);
+const linearCurve = { kind: "cubic", x1: 0, y1: 0, x2: 1, y2: 1 } as const;
+const overshoot = { ...linearCurve, y1: 2, y2: 2 };
+
+test("cubic easing inverts the time axis even when the handles cross", () => {
+  const crossed = { ...linearCurve, x1: 1, x2: 0 };
+  // At t = 1/4 the parametric point is (7/16, 5/32). At t = 1/2
+  // the tangent is vertical, still with one unambiguous answer.
+  expect(evaluate(crossed, 7 / 16)).toBeCloseTo(5 / 32);
+  expect(evaluate(crossed, .5)).toBe(.5);
+  expect(evaluate(overshoot, .5)).toBeGreaterThan(1);
+});
+
+test("spring easing shows the first peak, handles critical and heavy damping and finishes exactly", () => {
+  const spring = { kind: "spring", mass: 1, stiffness: 100, damping: 10 } as const;
+  const peak = Math.PI / Math.sqrt(3);
+  expect(evaluate(spring, peak / Math.log(100))).toBeCloseTo(1 + Math.exp(-peak));
+  for (const curve of [{ ...spring, damping: 20 }, { ...spring, mass: .1, stiffness: 1, damping: 100 }]) {
+    expect(evaluate(curve, 0)).toBe(0);
+    expect(evaluate(curve, .5)).toBeGreaterThan(0);
+    expect(evaluate(curve, .5)).toBeLessThan(1);
+    expect(evaluate(curve, 1)).toBe(1);
+  }
+});
+
+test("preset curves allow value overshoot but reject invalid time and spring parameters", () => {
+  expect(parseCurve(overshoot)).toEqual(overshoot);
+  const spring = { kind: "spring", mass: .1, stiffness: 1000, damping: 1.5 };
+  expect(parseCurve(spring)).toEqual(spring);
+  for (const invalid of [null, {}, { ...overshoot, x1: 1.1 }, { ...linearCurve, y2: NaN },
+    { ...spring, mass: 0 }, { ...spring, damping: "3" }]) expect(() => parseCurve(invalid)).toThrow();
+});
 
 test("a nearly complete revolution aligns over the short arc in both directions", () => {
   for (const full of [-4, -1, 0, 1, 3]) {
@@ -24,6 +56,50 @@ test.each([true, false])("adjoining arrows share one edge without claiming each 
     expect(site.rows.map((r) => r.x + r.w)).toEqual(next.rows.map((r) => r.x));
   }
   expect(art.sites[art.meter]!.rows[0]!.x).toBeLessThan(art.button.x);
+});
+
+test.each([false, true])("exact cuts preserve each segment's material and the incoming fit, compact %s", (compact) => {
+  const edge = tip.map((x) => Math.min(x + .5, 11));
+  const source = artwork(false, 1317, compact, 11, edge), next = artwork(true, 1317, compact, 11, edge);
+  for (const pieces of [1, 17, 320]) {
+    const player = playback({ source, next, seed: 813, gravity: 1600, effects: { shatter: { pieces } } });
+    const outgoing = player.world.layers[0]!.supports;
+    for (const [i, support] of outgoing.entries()) {
+      expect(support.chips).toHaveLength(pieces);
+      expect(support.chips.every((p) => p.piece.mass > 0)).toBe(true);
+      expect(attached(support).payload * 32).toBe(source.sites[i]!.rows.reduce((sum, row) => sum + row.w, 0));
+    }
+    expect(player.world.current!.supports.map((s) => s.chips.length)).toEqual(next.sites.map((s) => s.pieces.length));
+  }
+});
+
+test("travel scales the throw while burst energy also changes the spin", () => {
+  const box = { x: 0, y: 0, w: 120, h: 24 };
+  const site = cut(box, Array.from({ length: box.h }, (_, y) => ({ ...box, y, h: 1 })), 7, 6);
+  function launches(travel: number, energy: number) {
+    const world = stage({ sites: [site] });
+    const support = world.current!.supports[0]!;
+    world.play(shatter({ travel, energy }));
+    // Inspect each piece on its first free step, before gravity, cooling
+    // and bounces can dominate how far the burst carried it.
+    const first = new Map<number, { time: number; x: number; spin: number }>();
+    while (holds(support) && world.time < 1) {
+      world.advanceTo(world.time + step);
+      for (const [i, chip] of support.chips.entries()) {
+        if (chip.state === "debris" && !first.has(i))
+          first.set(i, { time: world.time, x: chip.x - chip.piece.cx, spin: chip.spin });
+      }
+    }
+    expect(first.size).toBe(site.pieces.length);
+    return first;
+  }
+  const full = launches(1, 1), short = launches(.25, 1), gentle = launches(1, .25);
+  for (const [i, launch] of full) {
+    expect(short.get(i)!.x).toBeCloseTo(.25 * launch.x);
+    expect(short.get(i)!.spin).toBe(launch.spin);
+    expect(gentle.get(i)!.time).toBe(launch.time);
+    expect(gentle.get(i)!.spin).toBeCloseTo(.5 * launch.spin);
+  }
 });
 
 test("the adjacent segment takes the shock as one piece before it breaks from its own center", () => {
@@ -112,12 +188,13 @@ test("changing one scramble control leaves the other clocks alone", () => {
   const slower = sample(.5, scramble(1, { rate: 15 }));
   expect(slower.draw).toBeLessThan(normal.draw);
   expect(slower.resolved).toBe(normal.resolved);
-  const steady = sample(.5, scramble(1, { speedEase: 0 }));
-  expect(steady.draw).toBeGreaterThan(normal.draw);
-  expect(steady.resolved).toBe(normal.resolved);
-  const linear = sample(.5, scramble(1, { letterEase: 0 }));
-  expect(linear.draw).toBe(normal.draw);
-  expect(linear.resolved).toBeCloseTo(.5);
+  const held = sample(.5, scramble(1, { hold: .75 }));
+  expect(held.draw).toBe(Math.floor(60 * (landing + .5 - support.arrival!.start)));
+  expect(held.draw).toBeGreaterThan(normal.draw);
+  expect(held.resolved).toBe(0);
+  expect(sample(1.25, scramble(1, { hold: .75 })).resolved).toBeCloseTo(normal.resolved);
+  const longer = sample(.5, scramble(2));
+  expect(longer.resolved).toBeCloseTo(sample(.25).resolved);
   expect(normal.resolved).toBeGreaterThan(.75);
 
   const early = sample(.25).draw - sample(0).draw;
@@ -125,18 +202,20 @@ test("changing one scramble control leaves the other clocks alone", () => {
   expect(early).toBeGreaterThan(3 * late);
   expect(late).toBeGreaterThan(0);
   const label = letters(item.sections[item.meter]!, 813);
+  expect(inkFrame(layer, support, landing + 1 + step)).toBeUndefined();
   expect(label.at(normal).join("").trim()).toMatch(/^1,317 tok/);
-  expect(label.at(linear).join("")).not.toEqual(label.at(normal).join(""));
+  expect(label.at(longer)).not.toEqual(label.at(normal));
 });
 
 test("the scramble keeps wide glyphs across both cells and leaves spaces clear", () => {
   const label = letters(labels(true, 1317, false, 11)[0]!, 813);
   const frame = { draw: 21, resolved: 0 };
+  expect(label.at({ ...frame, resolved: -.2 })).toEqual(label.at(frame));
   expect(label.at(frame).join("")).toMatch(/^ \S{2} \S{6} $/);
   expect(label.at().join("")).toBe(" 🍫 Juiced ");
 });
 
-test("a label changes during a standalone entrance on partly seated material", () => {
+test("the scramble overlay changes a label on partly seated material", () => {
   const item = service(true);
   const run = stage<typeof item>(null);
   run.play(assemble(item, { ink: scramble() }));
@@ -233,52 +312,59 @@ test.each([.5, 2])("full-speed scramble lasts until the last chip lands at %s× 
 
 test("a rewind uses the latest scramble settings throughout the loop", () => {
   const item = service(true, true);
-  const demo = playback({ source: item, next: item, seed: 41, gravity: 1600, handoff: "last" });
+  const demo = playback({ source: item, next: item, seed: 41, gravity: 1600, entry: { afterPercent: 100, order: "rows" } });
   function frame() {
     const world = demo.seek(2);
     const layer = world.current!;
     return inkFrame(layer, layer.supports[0]!, world.time);
   }
   expect(frame()).toBeUndefined();
-  demo.tuneInk(scramble(2, { rate: 10, letterEase: 0 }));
+  demo.tuneInk(scramble(2, { rate: 10 }));
   const tuned = frame();
   expect(tuned).toBeDefined();
   expect(demo.code()).toContain("rate: 10");
   demo.seek(0);
   expect(frame()).toEqual(tuned);
+  demo.tuneInk(scramble(2, { hold: 1 }));
+  const held = frame();
+  expect(held?.resolved).toBe(0);
+  expect(demo.code()).toContain("hold: 1");
+  demo.seek(0);
+  expect(frame()).toEqual(held);
   demo.tuneInk(undefined);
   demo.seek(0);
   expect(frame()).toBeUndefined();
-  expect(demo.code()).not.toContain("scramble");
+  expect(demo.code()).not.toContain("scramble:");
   expect(status(demo.seek(5))).toBe("Ready");
 });
 
 test.each([false, true])("the fitted switch breaks and rebuilds locally in both directions, returning %s", (returning) => {
   const source = service(returning), next = service(!returning);
-  const player = playback({ source, next, seed: 813, gravity: 1600, handoff: "first", ink: scramble() });
+  const player = playback({ source, next, seed: 813, gravity: 1600,
+    effects: { scramble: { overlay: true, seconds: 3 } }, exit: { order: "rows" }, entry: { order: "rows" } });
   const old = player.world.layers[0]!, incoming = player.world.current!;
-  // At the reference strike, the two differently fitted bars start in
-  // different places. A left-to-right sweep would break the renderer first.
-  const opening = returning ? "context" : "tokens";
-  const index = (item: typeof source) => item.sections.findIndex((s) => s.key === opening);
   player.seek(.27);
-  expect(old.supports[index(source)]!.rupture).toBeDefined();
-  expect(old.supports[0]!.rupture).toBeUndefined();
-  const world = player.seek(.5);
+  expect(old.supports[0]!.rupture).toBeDefined();
+  expect(old.supports.at(-1)!.rupture).toBeUndefined();
+  const first = incoming.supports[0]!, last = incoming.supports.at(-1)!;
+  const world = player.world;
+  while (!first.arrival && world.time < 2) player.seek(world.time + step);
+  player.seek(world.time + .05);
   expect(status(world)).toBe("Handoff");
-  expect(holds(old.supports[0]!)).toBe(true);
-  expect(incoming.supports[index(next)]!.chips.some((p) => p.state === "arriving")).toBe(true);
-  expect(incoming.supports[0]!.arrival).toBeUndefined();
+  expect(holds(old.supports.at(-1)!)).toBe(true);
+  expect(first.chips.some((p) => p.state === "arriving")).toBe(true);
+  expect(last.arrival).toBeUndefined();
   for (const s of incoming.supports.filter((s) => s.arrival))
     expect(old.supports.some((other) => holds(other) && overlaps(other.site, s.site))).toBe(false);
 
-  player.seek(1.4);
-  const early = inkFrame(incoming, incoming.supports[index(next)]!, world.time)!;
-  const late = inkFrame(incoming, incoming.supports[0]!, world.time)!;
+  while (!last.arrival && world.time < 4) player.seek(world.time + step);
+  player.seek(world.time + .1);
+  const early = inkFrame(incoming, first, world.time)!;
+  const late = inkFrame(incoming, last, world.time)!;
   expect(early.resolved).toBeGreaterThan(0);
   expect(late.resolved).toBe(0);
   expect(late.draw).toBeGreaterThan(0);
-  player.seek(4);
+  player.seek(8);
   expect(world.idle).toBe(true);
   expect(world.layers).toEqual([incoming]);
 });
@@ -345,59 +431,65 @@ test("the last break cues the first arrival across independently adjustable swee
   expect(slow).toBeGreaterThan(2 * fast);
 });
 
-test.each([false, true])("the two staggers scale only their own start gaps, returning %s", (returning) => {
+test.each([false, true])("stagger preserves the spacing of both waves in Auto order, returning %s", (returning) => {
   const source = service(returning), next = service(!returning);
-  function starts(shatterStagger: number, assembleStagger: number, speed = 1) {
-    const player = playback({ source, next, seed: 813, gravity: 1600, handoff: "first",
-      shatterStagger, assembleStagger, shatterSpeed: speed, assembleSpeed: speed });
+  function starts(exitStagger: number, entryStagger: number) {
+    const player = playback({ source, next, seed: 813, gravity: 1600, exit: { stagger: exitStagger, startRate: .5 },
+      entry: { afterPercent: 100, delayMs: 250, stagger: entryStagger, startRate: 1.5 } });
     return {
-      exit: player.world.layers[0]!.supports.map((s) => s.press!.at),
-      enter: player.world.current!.supports.map((s) => s.opening!),
+      exit: player.world.layers[0]!.supports.map((s) => s.press!.at).sort((a, b) => a - b),
+      enter: player.seek(8).current!.supports.map((s) => s.arrival!.start).sort((a, b) => a - b),
     };
   }
-  const normal = starts(1, 1);
-  expect(starts(1, 1, .5)).toEqual(normal);
-  const first = Math.min(...normal.enter);
-  expect(Math.max(...normal.enter)).toBeGreaterThan(first);
-  expect(starts(0, 0)).toEqual({ exit: normal.exit.map(() => 0), enter: normal.enter.map(() => first) });
-  const spread = starts(2, .5);
-  expect(spread.exit).toEqual(normal.exit.map((time) => time * 2));
-  spread.enter.forEach((time, index) => expect(time - first).toBeCloseTo((normal.enter[index]! - first) / 2));
+  expect(starts(2, 3)).toEqual(starts(0, 0));
 });
 
-test("a zero assembly stagger still waits for each occupied footprint", () => {
-  const player = playback({ source: service(false), next: service(true), seed: 813, gravity: 1600,
-    handoff: "first", shatterStagger: 4, assembleStagger: 0 });
-  const world = player.seek(.8);
-  const old = world.layers[0]!, incoming = world.current!;
-  expect(status(world)).toBe("Handoff");
-  for (const s of incoming.supports) {
-    const blocked = old.supports.some((other) => holds(other) && overlaps(s.site, other.site));
-    expect(!!s.arrival).toBe(!blocked);
+test("at 0% a later occupied footprint only delays its own turn and the segments after it", () => {
+  const source = service(false);
+  const player = playback({ source, next: source, seed: 813, gravity: 1600,
+    exit: { order: "rows", startRate: .5 }, entry: { order: "rows", startRate: 2, afterPercent: 0, delayMs: 250 } });
+  const old = player.world.layers[0]!.supports;
+  const incoming = player.seek(.35).current!.supports;
+  // The first footprint cleared before the delay ended. The next one
+  // is still occupied past its nominal pickup at 325 ms.
+  expect(incoming[0]!.arrival!.start).toBe(.25);
+  expect(holds(old[1]!)).toBe(true);
+  expect(incoming[1]!.arrival).toBeUndefined();
+  player.seek(5);
+  for (const [i, s] of incoming.entries()) {
+    expect(s.arrival!.start).toBeGreaterThanOrEqual(old[i]!.rupture!.time);
+    if (i) expect(s.arrival!.start).toBeGreaterThan(incoming[i - 1]!.arrival!.start);
   }
 });
 
-test("assembly speed changes the gathering time without moving the assembly starts or exits", () => {
-  function arrival(assembleSpeed: number) {
+test("assembly can overlap or finish between the same two starts without changing the break", () => {
+  function arrival(startRate: number, segmentSpeed: number) {
     const source = { ...service(false, true), reading: 1550 };
     const next = { ...service(true, true), reading: 1902 };
-    const player = playback({ source, next, seed: 813,
-      gravity: 1600, handoff: "last", shatterSpeed: .75, assembleSpeed, energy: 1.15, ink: scramble(1.5) });
+    const player = playback({ source, next, seed: 813, gravity: 1600,
+      exit: { startRate: .75 }, entry: { afterPercent: 100, startRate, segmentSpeed },
+      effects: { shatter: { energy: 1.15 }, scramble: { overlay: true, seconds: 1.5 } } });
     const leaving = player.world.layers[0]!;
-    player.seek(7);
+    player.seek(10);
     expect(player.idle).toBe(true);
     const layer = player.world.current!;
     expect(layer.ink?.seconds).toBe(1.5);
-    expect(player.code()).toContain('handoff: "last", shatterSpeed: 0.75, energy: 1.15');
+    expect(player.code()).toContain("segmentSpeed: " + segmentSpeed);
     const breakAt = leaving.supports.map((s) => s.rupture!.time);
-    const starts = layer.supports.map((s) => s.arrival!.start);
-    const landed = Math.max(...layer.supports.map((s) => s.arrival!.seatedAt!));
-    return { breakAt, starts, landed };
+    const pickups = layer.supports.map((s) => s.arrival!).sort((a, b) => a.start - b.start);
+    const starts = pickups.map((s) => s.start);
+    return { breakAt, starts, overlap: pickups[0]!.seatedAt! > pickups[1]!.start };
   }
-  const slow = arrival(.5), fast = arrival(1.5);
+  const slow = arrival(.5, .5), fast = arrival(.5, 4);
   expect(slow.breakAt).toEqual(fast.breakAt);
   expect(slow.starts).toEqual(fast.starts);
-  expect(slow.landed).toBeGreaterThan(fast.landed);
+  expect(slow.overlap).toBe(true);
+  expect(fast.overlap).toBe(false);
+  const closer = arrival(1.5, 4);
+  expect(closer.breakAt).toEqual(fast.breakAt);
+  expect(closer.overlap).toBe(true);
+  expect(fast.starts[1]! - fast.starts[0]!).toBeCloseTo(.3);
+  expect(closer.starts[1]! - closer.starts[0]!).toBeCloseTo(.1);
 });
 
 // [LAW:composability] A second caller has one plain badge, then two.
