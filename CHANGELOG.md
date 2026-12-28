@@ -1,3 +1,9 @@
+## [1.382.0](https://github.com/promptctl/cc-candybar/compare/v1.381.0...v1.382.0) (2026-12-28)
+
+### Features
+
+* **motion:** continue a saved world with independent providers ([#1356](https://github.com/promptctl/cc-candybar/issues/1356)) ([4371017](https://github.com/promptctl/cc-candybar/commit/4371017d37959637370dc243befda53c7fa22cd1))
+
 ## [1.381.0](https://github.com/promptctl/cc-candybar/compare/v1.380.0...v1.381.0) (2026-12-28)
 
 ### Features
