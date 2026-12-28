@@ -4,15 +4,22 @@
     {
       "version": "pr-1347",
       "ref": "refs/pull/1347/merge",
-      "sha": "7887ad01ec9e947d8cc970f29dd6a8a243f33515",
-      "timestamp": "2026-12-28T11:54:02.622Z",
+      "sha": "de5fee4873d69554283a1868a8ffc9585b29faeb",
+      "timestamp": "2026-12-28T11:57:05.164Z",
       "commits": [
         {
-          "sha": "7887ad01ec9e947d8cc970f29dd6a8a243f33515",
+          "sha": "de5fee4873d69554283a1868a8ffc9585b29faeb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T04:52:02-07:00",
-          "message": "Merge 6581c0f50a6820de1455290124597f5f096bc69d into 7b26175afcd33abc6a8e25c71f9be9af1cb62123\n"
+          "timestamp": "2026-12-28T11:53:04Z",
+          "message": "Merge c4334e66e86a07d9ae4e830a60264ab8e9051abb into 7b26175afcd33abc6a8e25c71f9be9af1cb62123\n"
+        },
+        {
+          "sha": "c4334e66e86a07d9ae4e830a60264ab8e9051abb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:52:48-07:00",
+          "message": "style(motion): use repository conventions for readonly use lists\n"
         },
         {
           "sha": "6581c0f50a6820de1455290124597f5f096bc69d",
