@@ -353,3 +353,31 @@ a reason or throwing refuses the proposal and releases its provisional uses.
 A release can itself fail. Check `releaseError` on the outcome for those
 errors. An accepted replacement still carries its live reference and revision.
 A refusal still identifies the original cause.
+
+## Bind a calculation
+
+An operation takes ordinary values. A query holds its connections and reads
+the current accepted inputs on each evaluation. An edit that removes an input
+must also withdraw or replace the query using it.
+
+```ts
+import { createWorld, type Operation } from "@promptctl/candymotion";
+
+const area: Operation<{ width: number, height: number }, number> =
+  ({width, height}) => width * height;
+const world = createWorld(Symbol());
+const group = world.edit(d => {
+  const width = d.install({id: Symbol(), initial: 3});
+  const height = d.install({id: Symbol(), initial: 4});
+  const surface = d.bind(Symbol(), area, {width, height});
+  return {width, surface};
+});
+if (!group.accepted) throw Error(group.cause);
+const {width, surface} = group.result;
+const before = world.evaluate(surface);
+if (!before.accepted || before.result !== area({width: 3, height: 4})) throw Error("area");
+const edited = world.set(width, 6);
+const after = world.evaluate(surface);
+if (!edited.accepted || !after.accepted || after.revision !== edited.revision ||
+    after.result !== 24) throw Error("live input");
+```

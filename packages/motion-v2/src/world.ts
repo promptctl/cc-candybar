@@ -2,6 +2,8 @@ import {
   Admission,
   Local,
   Reference,
+  Query,
+  type Inputs,
   type Bindings,
   type Connection,
   type Description,
@@ -141,6 +143,31 @@ function proposal<W extends symbol>(
     if (touch(target)) retired.add(target);
   }
 
+  // [LAW:single-enforcer] Relationships and queries both require these
+  // exact admissions for their lifetime, regardless of which value is read.
+  function endpoints<R extends Record<PropertyKey, Target<W>>>(
+    connection: Admission<W>,
+    roles: R,
+    rule?: (
+      key: string | symbol,
+      input: Target<W>,
+    ) => Pick<Requirement, "accepts" | "claim">,
+  ) {
+    const bound: Array<[PropertyKey, Admission]> = [];
+    for (const [key, input] of fields(roles)) {
+      const target = resolve(input);
+      if (!target) continue;
+      inputs.push({
+        connection,
+        target,
+        role: String(key),
+        ...rule?.(key, input),
+      });
+      bound.push([key, target]);
+    }
+    return Object.freeze(Object.fromEntries(bound)) as Bindings<R>;
+  }
+
   const draft = {
     install,
     withdraw,
@@ -162,33 +189,34 @@ function proposal<W extends symbol>(
         });
       }
     },
+    bind<Id extends symbol, I extends object, O>(
+      id: Id,
+      operation: Operation<I, O>,
+      sources: Inputs<W, NoInfer<I>>,
+    ) {
+      const ref = new Query<W, Id, I, O>(instance, id, operation);
+      const bound = endpoints(ref, sources);
+      return add(
+        ref,
+        cell(bound, (value) => value),
+        {},
+      );
+    },
     connect<Id extends symbol, Roles extends Record<PropertyKey, Target<W>>>(
       link: Connection<Id, Roles>,
       options: Uses = {},
     ) {
       const ref = new Admission<W, Id, Bindings<Roles>>(instance, link.id);
-      const endpoints: Array<[PropertyKey, Admission]> = [];
       const required = keys(link.requirements);
-      for (const [key, input] of fields(link.endpoints)) {
-        const role = String(key);
-        const target = resolve(input);
-        if (!target) continue;
+      const bound = endpoints(ref, link.endpoints, (key, input) => {
         const rule = link.requirements[key];
         if (!required.delete(key) || !rule) {
-          failure = reject(input, role, "missing requirement");
-          continue;
+          failure = reject(input, String(key), "missing requirement");
+          return {};
         }
         const accepts = rule.accepts.bind(rule) as Operation<unknown, boolean>;
-        inputs.push({
-          target,
-          role,
-          connection: ref,
-          claim: rule.claim,
-          accepts: (read) => accepts(read()),
-        });
-        endpoints.push([key, target]);
-      }
-      const bound = Object.freeze(Object.fromEntries(endpoints));
+        return { claim: rule.claim, accepts: (read) => accepts(read()) };
+      });
       const local = add(
         ref,
         cell(bound, (value) => value),
@@ -308,6 +336,21 @@ export function createWorld<W extends symbol>(_scope: W) {
       return member
         ? accepted((member.cell as Cell<T>).read())
         : Admission.rejection(target, instance);
+    },
+    evaluate<Id extends symbol, I extends object, O>(
+      query: Query<W, Id, I, O>,
+    ): Outcome<O> {
+      const member = members.get(query);
+      if (!member) return Admission.rejection(query, instance);
+      const roles = member.cell.read() as Bindings<Inputs<W, I>>;
+      const values: Array<[PropertyKey, unknown]> = [];
+      for (const [key, ref] of fields(roles)) {
+        const input = members.get(ref);
+        if (!input) return Admission.rejection(ref, instance);
+        values.push([key, input.cell.read()]);
+      }
+      const { operation } = query;
+      return accepted(operation(Object.fromEntries(values) as I));
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {

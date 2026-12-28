@@ -56,7 +56,31 @@ export class Local<R extends Admission = Admission> {
   constructor(readonly id: R["id"]) {}
 }
 
-export type Target<W extends symbol> = Admission<W> | Local<Admission<W>>;
+export type Target<W extends symbol, T = unknown> =
+  | Admission<W, symbol, T>
+  | Local<Admission<W, symbol, T>>;
+
+export type Inputs<W extends symbol, I> = {
+  readonly [K in keyof I]: Target<W, I[K]>;
+};
+
+// [LAW:types-are-the-program] A query binds inputs. Its result is a value
+// at evaluation time, not a writable member or a retained sample.
+export class Query<
+  W extends symbol,
+  Id extends symbol,
+  I extends object,
+  O,
+> extends Admission<W, Id, Bindings<Inputs<W, I>>> {
+  constructor(
+    world: symbol,
+    id: Id,
+    readonly operation: Operation<I, O>,
+  ) {
+    super(world, id);
+  }
+}
+
 export type Resolved<T> = T extends Local<infer R> ? R : T;
 export type Bindings<Roles> = {
   readonly [K in keyof Roles]: Resolved<Roles[K]>;
