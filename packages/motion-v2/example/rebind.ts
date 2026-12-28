@@ -137,7 +137,11 @@ function allocate(name: string, exact = true): Location<number> {
     read: () => row,
     prepare: (n) => ({
       read: () => n,
+      discard() {
+        log.push("discard " + name);
+      },
       publish() {
+        log.push("publish " + name);
         row = n;
       },
     }),
@@ -175,7 +179,7 @@ const failure = restore(rows, scope, version, (d, pair) => {
 if (
   failure.accepted ||
   failure.target !== three ||
-  log.join() !== "+B,+A,-A,-B"
+  log.join() !== "+B,+A,discard A,-A,discard B,-B"
 )
   throw Error("resource rollback");
 for (const missing of [one, two]) {

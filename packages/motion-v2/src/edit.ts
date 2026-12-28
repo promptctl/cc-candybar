@@ -285,7 +285,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
-    return prepared.get(ref) ?? added?.value(ref) ?? members.value(ref);
+    return prepared.get(ref) ?? added?.current(ref) ?? members.value(ref);
   }
   let invalidate: (() => void) | undefined;
   return {

@@ -42,6 +42,7 @@ import {
   type Lifetime,
   type Location,
   type Storage,
+  type Prepared,
   type Retained,
   type Reference,
 } from "./access.js";
@@ -176,6 +177,7 @@ export function additions<W extends symbol>(
   const incoming: Array<{ to: Lifetime<W>; capture: () => Contribution<W> }> =
     [];
   const contributions: Array<Contribution<W>> = [];
+  let restored: Map<object, Prepared<unknown>> | undefined;
   const requests = new Map<Reading<W, unknown>, () => void>();
 
   function resolve<R extends Identity<W>>(input: R | Local<R>) {
@@ -577,9 +579,14 @@ export function additions<W extends symbol>(
               "external storage has no exact continuation",
             );
           const saved = seed.value<T>(value.ref);
-          resources.prepare(value.ref, () =>
-            location.prepare(copy.exact(saved)).publish(),
+          const staged = resources.write(
+            value.ref,
+            () => location.prepare(copy.exact(saved)),
+            () => true,
           );
+          if (!staged)
+            throw new Unsupported(value.ref, "missing restored value");
+          (restored ??= new Map()).set(value.ref, staged);
         }
         value.enroll(location, location.retire);
       });
@@ -618,6 +625,8 @@ export function additions<W extends symbol>(
       names.clear();
     },
     value: pending.value,
+    current: (ref: Reading<W, unknown>) =>
+      restored?.get(ref) ?? pending.value(ref),
     checkMembership(
       required: ReturnType<typeof requirements<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
@@ -688,6 +697,7 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
     ) {
       for (const { enroll, uses } of links) enroll(required.retain(uses));
+      if (restored) for (const staged of restored.values()) staged.publish();
       pending.publishInto(members);
     },
   };
