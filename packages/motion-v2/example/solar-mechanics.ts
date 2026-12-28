@@ -39,12 +39,10 @@ export function drag({
   return horizontal(at, air.value - speed.value); // linear coefficient 1 kg/s
 }
 
-export function mechanics(initial: number) {
-  const batches: Array<readonly Load[]> = [];
+export function guidedBody(initial: number) {
   const receiver: Receiver<Load, number> = {
     continuation: { exact: copyLoad },
     receive(loads) {
-      batches.push(loads);
       return loads.reduce((sum, load) => sum + load.x.value, 0);
     },
   };
@@ -61,14 +59,28 @@ export function mechanics(initial: number) {
       return { next, output: [next, impulse], needs: [] };
     },
   };
-  return { receiver, motion, batches };
+  return { receiver, motion };
+}
+
+// Only the measurement fixture keeps past batches. The body needs no log.
+export function mechanics(initial: number) {
+  const { receiver, motion } = guidedBody(initial);
+  const batches: Array<readonly Load[]> = [];
+  const measured: Receiver<Load, number> = {
+    ...receiver,
+    receive(loads) {
+      batches.push(loads);
+      return receiver.receive(loads);
+    },
+  };
+  return { receiver: measured, motion, batches };
 }
 
 export function inWind<W extends symbol>(
-  edit: Assembly<W, true>,
+  edit: Pick<Assembly<W, true>, "install" | "receive" | "contribute">,
   at: Point<"world">,
   field: Wind,
-  body: ReturnType<typeof mechanics>,
+  body: ReturnType<typeof guidedBody>,
 ) {
   const speed = edit.install({
     id: Symbol("m/s"),

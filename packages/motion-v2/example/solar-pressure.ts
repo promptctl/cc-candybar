@@ -37,7 +37,7 @@ function sameLoad(a: Load, b: Load) {
 
 // A single exposure at the supplied simulation instant.
 export function exposure<W extends symbol>(
-  d: Assembly<W, true>,
+  d: Pick<Assembly<W, true>, "install" | "derive">,
   selected: Surface,
   beam: Beam,
   at: Tick,
