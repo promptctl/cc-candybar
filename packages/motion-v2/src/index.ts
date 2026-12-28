@@ -20,3 +20,31 @@ export type Relationship<
   Id extends symbol,
   Roles extends Record<keyof Roles, Subject<symbol, object>>,
 > = Subject<Id, { endpoints: Readonly<Roles> }>;
+
+// [LAW:types-are-the-program] A measurement carries its meaning into a binding.
+export interface Quantity<Unit extends string> {
+  readonly unit: Unit;
+  readonly value: number;
+}
+
+export interface Point<Frame> {
+  readonly frame: Frame;
+  readonly x: number;
+  readonly y: number;
+}
+
+// [LAW:one-way-deps] Only mechanics constrains which spaces and units can
+// describe a load. A point in an artwork or screen frame is still a point.
+export type PhysicalFrame<Id extends symbol> = "world" | { readonly local: Id };
+type LoadUnit = "N" | "N s";
+export type LoadReceiver<Id extends symbol, Unit extends LoadUnit> = Subject<
+  Id,
+  { accepts: Unit }
+>;
+
+export interface AppliedLoad<Target extends LoadReceiver<symbol, LoadUnit>> {
+  readonly target: Target;
+  readonly at: Point<PhysicalFrame<Target["id"]>>;
+  readonly x: Quantity<Target["accepts"]>;
+  readonly y: Quantity<Target["accepts"]>;
+}

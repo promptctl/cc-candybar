@@ -66,3 +66,55 @@ const wrongSheet: Sheet = { ...panel, outline: { local: base, width: 4 } };
 // @ts-expect-error Initial state needs an evolution rule.
 const incomplete: Sheet["motion"] = { initial: 0 };
 ```
+
+## Describe a mechanical load
+
+A receiver declares whether it takes a force (`N`) or an impulse (`N s`).
+Place the load in world coordinates or in the target's own local frame.
+A mapping has independent input and output frames. It can be authored without
+knowing which integration will eventually consume the description.
+
+```ts
+import type { AppliedLoad, LoadReceiver, Operation, Point, Quantity } from "@promptctl/candymotion";
+
+const plateId = Symbol("plate"), grainId = Symbol("grain");
+const plate: LoadReceiver<typeof plateId, "N"> = { id: plateId, accepts: "N" };
+const grain: LoadReceiver<typeof grainId, "N s"> = { id: grainId, accepts: "N s" };
+type Local = Point<{ local: typeof plateId }>;
+const project: Operation<Local, Point<"screen">> =
+  p => ({ frame: "screen", x: 10 * p.x, y: 10 * p.y });
+const port: Local = { frame: { local: plateId }, x: 1, y: 2 };
+const pixel = project(port);
+if (pixel.x !== 10 || pixel.y !== 20) throw Error("projection");
+
+const force: AppliedLoad<typeof plate> = {
+  target: plate, at: port,
+  x: { unit: "N", value: 5 }, y: { unit: "N", value: 0 },
+};
+const push: AppliedLoad<typeof grain> = {
+  target: grain, at: { frame: "world", x: 3, y: 4 },
+  x: { unit: "N s", value: 0.4 }, y: { unit: "N s", value: 0 },
+};
+const brightness: Quantity<"brightness"> = { unit: "brightness", value: 0.8 };
+const describe: Operation<typeof push, number> = load => load.x.value;
+if (describe(push) !== 0.4 || force.at.x !== 1) throw Error("load");
+
+// @ts-expect-error The projection consumes a plate-local point.
+project(pixel);
+// @ts-expect-error A screen result needs an explicit inverse mapping.
+const back: Local = pixel;
+// @ts-expect-error A displayed pixel is not a physical application point.
+const displayed: typeof force = { ...force, at: pixel };
+// @ts-expect-error A local application point belongs to the specific receiver.
+const other: typeof push = { ...push, at: port };
+// @ts-expect-error A load must say where it acts.
+const missing: typeof push = { target: grain, x: push.x, y: push.y };
+// @ts-expect-error An impulse cannot be integrated a second time as force.
+const mixed: typeof force = { ...force, x: push.x };
+// @ts-expect-error Brightness cannot supply mechanical impulse.
+const spark: typeof push = { ...push, x: brightness };
+// @ts-expect-error A visual value is not a physical edit.
+const edit: AppliedLoad<typeof grain> = brightness;
+// @ts-expect-error Naming a subject alone does not make it a load receiver.
+type Unsupported = AppliedLoad<{ id: typeof grainId }>;
+```
