@@ -58,11 +58,8 @@ export function dependencies<W extends symbol>() {
       const step = steps.get(owner);
       return !!step && plan.declared.has(step);
     },
-    get pending() {
-      return ready.size !== 0;
-    },
-    get requiresInterval() {
-      return timed.size !== 0;
+    pending(mode: "direct" | "interval") {
+      return ready.size !== 0 || (mode === "interval" && timed.size !== 0);
     },
     invalidate(
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,

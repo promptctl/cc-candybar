@@ -51,6 +51,9 @@ function due(tick?: number, delay = 10) {
     throw Error("wrong physical request");
 }
 due(1);
+result(w.calculate());
+if (starts.length) throw Error("direct round advanced time");
+due(1);
 result(w.time.pause());
 due();
 result(w.time.resume(0.5));

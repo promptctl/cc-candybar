@@ -345,10 +345,7 @@ function open<W extends symbol>(
       try {
         let remaining = begin();
         let last = revision;
-        while (
-          remaining &&
-          (graph.pending || (timed && graph.requiresInterval))
-        ) {
+        while (remaining && graph.pending(timed ? "interval" : "direct")) {
           const interval = timed?.next();
           const result = change<undefined>(calculate, {
             advance(at, events) {
@@ -383,7 +380,7 @@ function open<W extends symbol>(
       return stopped === "disposed" ? undefined : stopped;
     },
     get needsCalculation() {
-      return !stopped && graph.pending;
+      return !stopped && graph.pending("direct");
     },
     dispose,
     get revision() {
@@ -458,9 +455,7 @@ function open<W extends symbol>(
     world,
     edit,
     due(at: number) {
-      return !stopped && (graph.pending || graph.requiresInterval)
-        ? at + 1
-        : undefined;
+      return !stopped && graph.pending("interval") ? at + 1 : undefined;
     },
     advance(
       begin: () => number,
