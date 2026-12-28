@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "da6dc70d893a6fe085151b5ee4a996077bfe7150",
-      "timestamp": "2026-12-28T23:38:55.224Z",
+      "sha": "3f2c72f4d30ae91028798432de4ec1b9c1131e8a",
+      "timestamp": "2026-12-28T23:46:23.993Z",
       "commits": [
         {
-          "sha": "da6dc70d893a6fe085151b5ee4a996077bfe7150",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:36:29-07:00",
-          "message": "feat(motion): run a supported box on our Rapier fork with recoverable steps (#1359)\n\n* docs(motion): replace the migration milestone with a proposed capability tranche\n\n* docs(motion): trace a material point through a proposed native interval\n\n* docs(motion): make the first tranche testable by independent authors\n\n* docs(motion): require visible Rapier motion and independent physical wake\n\n* docs(motion): start with our Rapier fork and test the first affected interval\n\n* feat(motion): share the optional Rapier initialization attempt\n\n* refactor(motion): return the initialized fork to its consumer\n\n* test(motion): measure initialization against the instantiated bytes\n\n* feat(motion): own an admitted set of native boxes and retained poses\n\n* fix(motion): bind mechanical ownership to the actual timed world\n\n* refactor(motion): expose pose readings without write authority\n\n* feat(motion): recover refused Rapier intervals from accepted native inputs\n\n* refactor(motion): resolve strike data before crossing into native work\n\n* fix(motion): release installation inputs when live resources take over\n\n* feat(motion): stop a damaged Rapier participant at its accepted prefix\n\n* fix(motion): classify traps across the entire native attempt\n\n* fix(motion): catch unrepresentable solver results before Rapier resets them\n\n* feat(motion): show accepted Rapier poses in a live supported box example\n\n* refactor(motion): give the canvas only transforms and dimensions\n\n* refactor(motion): coalesce presentation work without losing physical observations\n\n* fix(motion): preserve momentum across simultaneous strikes and guard live inputs\n\n* fix(motion): return the successful input preparation result explicitly"
+          "sha": "3f2c72f4d30ae91028798432de4ec1b9c1131e8a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T23:43:18Z",
+          "message": "chore(release): set `package.json` to 1.383.0\n\n## [1.383.0](https://github.com/promptctl/cc-candybar/compare/v1.382.0...v1.383.0) (2026-12-28)\n\n### Features\n\n* **motion:** run a supported box on our Rapier fork with recoverable steps ([#1359](https://github.com/promptctl/cc-candybar/issues/1359)) ([da6dc70](https://github.com/promptctl/cc-candybar/commit/da6dc70d893a6fe085151b5ee4a996077bfe7150))\n"
         }
       ]
     },
