@@ -1,91 +1,289 @@
-import type { Operation, Subject } from "./description.js";
-
-// [LAW:one-way-deps] Scalars already travel by value. Only a provider
-// with reference data has to define how to retain an independent value.
-type Scalar = number | string | boolean | bigint | symbol | null | undefined;
-type Capture<T> = [T] extends [Scalar]
-  ? { capture?: Operation<T, T> }
-  : { capture: Operation<T, T> };
-
-export type Description<Id extends symbol, Value> = Subject<
-  Id,
-  { initial: Value }
-> &
-  Readonly<Capture<Value>>;
-
-declare const scope: unique symbol;
-declare const writable: unique symbol;
-
-// [LAW:types-are-the-program] A name can be installed twice. Object identity
-// names one admission. Scope also distinguishes statically known worlds.
-class Admission<W extends symbol, Id extends symbol> {
-  declare readonly [scope]: W;
-  constructor(
-    private readonly world: symbol,
-    readonly id: Id,
-  ) {}
-
-  static rejection(target: Admission<symbol, symbol>, instance: symbol) {
-    return {
-      accepted: false,
-      target,
-      requirement: "live subject",
-      cause: target.world === instance ? "retired reference" : "foreign world",
-    } as const;
-  }
-}
-
-// [LAW:types-are-the-program] A writable reference is invariant in its value.
-// Widening a number to number | string would admit a string into a numeric cell.
-class Reference<W extends symbol, Id extends symbol, Value> extends Admission<
-  W,
-  Id
-> {
-  declare readonly [writable]: Operation<Value, Value>;
-}
-export type { Reference };
-
-export type Outcome<T> =
-  | { readonly accepted: true; readonly result: T; readonly revision: number }
-  | ReturnType<typeof Admission.rejection>;
+import {
+  Admission,
+  Local,
+  Reference,
+  type Bindings,
+  type Connection,
+  type Description,
+  type Outcome,
+  type Provider,
+  type Rejection,
+  type Target,
+  type Uses,
+} from "./binding.js";
+import type { Operation } from "./description.js";
+import { prepare, release } from "./resources.js";
+import {
+  arrangement,
+  check,
+  type Requirement,
+  type Requirements,
+} from "./requirements.js";
 
 interface Cell<T> {
-  value: T;
+  readonly read: () => T;
   readonly capture: Operation<T, T>;
 }
 
-export function createWorld<W extends symbol>(_scope: W) {
-  const instance = Symbol();
-  const members = new Map<Admission<W, symbol>, unknown>();
-  let revision = 0;
+interface Member {
+  readonly cell: Pick<Cell<unknown>, "read">;
+  readonly capacity?: 1;
+  readonly releases: Array<() => void>;
+}
 
-  function accepted<T>(result: T): Outcome<T> {
-    return { accepted: true, result, revision };
+// [LAW:single-enforcer] The admission carries the type of the captured
+// value. The provider supplies the same independent read to every consumer.
+function cell<T>(input: T, capture: Operation<T, T>): Cell<T> {
+  const value = capture(input);
+  return { read: () => capture(value), capture };
+}
+
+function reject(
+  target: Rejection["target"],
+  requirement: string,
+  cause: string,
+): Rejection {
+  return { accepted: false, target, requirement, cause };
+}
+
+interface Addition {
+  readonly local: Local;
+  readonly providers: readonly Provider[];
+  readonly member: Member;
+}
+
+// [LAW:single-enforcer] An author can declare roles with class getters.
+// Compare the same visible keys in both directions, reading overrides once.
+function keys(record: object) {
+  const names = new Set(Reflect.ownKeys(record));
+  for (
+    let base = Reflect.getPrototypeOf(record);
+    base && base !== Object.prototype;
+    base = Reflect.getPrototypeOf(base)
+  ) {
+    for (const key of Reflect.ownKeys(base))
+      if (key !== "constructor") names.add(key);
+  }
+  return names;
+}
+
+function fields<T extends object>(
+  record: T,
+): Array<readonly [string | symbol, T[keyof T]]> {
+  return Array.from(
+    keys(record),
+    (name) => [name, record[name as keyof T]] as const,
+  );
+}
+
+function proposal<W extends symbol>(
+  instance: symbol,
+  members: ReadonlyMap<Admission, Member>,
+  current: Requirements,
+) {
+  const added = new Map<Admission, Addition>();
+  const locals = new Map<Local, Admission>();
+  const retired = new Set<Admission>();
+  const changes = new Map<Admission, Member>();
+  const inputs: Requirement[] = [];
+  let failure: Rejection | undefined;
+  let closed = false;
+
+  function resolve(target: Target<W>): Admission | undefined {
+    if (target instanceof Admission) return target;
+    const ref = locals.get(target);
+    if (!ref) failure = reject(target, "local binding", "different edit");
+    return ref;
   }
 
-  // [LAW:single-enforcer] Membership is checked before any read or change.
-  // Only admit() pairs a cell with its fresh, invariant reference.
-  function resolve<Id extends symbol, T, R>(
-    target: Reference<W, Id, T>,
-    use: Operation<Cell<T>, Outcome<R>>,
-  ): Outcome<R> {
-    const cell = members.get(target) as Cell<T> | undefined;
-    return cell ? use(cell) : Admission.rejection(target, instance);
+  function touch(ref: Admission<W>) {
+    if (closed) throw Error("edit is closed");
+    const member = members.get(ref);
+    if (!member) failure = Admission.rejection(ref, instance);
+    else if (changes.has(ref) || retired.has(ref))
+      failure = reject(ref, "one change per subject", "conflicting edits");
+    else return member;
+    return undefined;
   }
 
-  function admit<Id extends symbol, T>(description: Description<Id, T>) {
+  function add<R extends Admission<W>, T>(
+    ref: R,
+    cell: Cell<T>,
+    options: Uses,
+  ) {
+    if (closed) throw Error("edit is closed");
+    const key = new Local<R>(ref.id);
+    locals.set(key, ref);
+    added.set(ref, {
+      local: key,
+      providers: options.providers ?? [],
+      member: { cell, capacity: options.capacity, releases: [] },
+    });
+    return key;
+  }
+
+  function install<Id extends symbol, T>(
+    description: Description<Id, T>,
+    options: Uses = {},
+  ) {
     const { id, initial } = description;
     // [LAW:composability] A provider method keeps its receiver for later reads.
     const capture: Operation<T, T> =
       description.capture?.bind(description) ?? ((value) => value);
-    const ref = new Reference<W, Id, T>(instance, id);
-    members.set(ref, { value: capture(initial), capture } satisfies Cell<T>);
-    return ref;
+    return add(
+      new Reference<W, Id, T>(instance, id),
+      cell(initial, capture),
+      options,
+    );
   }
 
-  function publish<T>(result: T) {
-    revision++;
-    return accepted(result);
+  function withdraw(target: Admission<W>) {
+    if (touch(target)) retired.add(target);
+  }
+
+  const draft = {
+    install,
+    withdraw,
+    replace<Id extends symbol, T>(
+      target: Admission<W>,
+      description: Description<Id, T>,
+      options?: Uses,
+    ) {
+      withdraw(target);
+      return install(description, options);
+    },
+    set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
+      const member = touch(target);
+      if (member) {
+        const { capture } = member.cell as Cell<T>;
+        changes.set(target, {
+          ...member,
+          cell: cell(value, capture),
+        });
+      }
+    },
+    connect<Id extends symbol, Roles extends Record<PropertyKey, Target<W>>>(
+      link: Connection<Id, Roles>,
+      options: Uses = {},
+    ) {
+      const ref = new Admission<W, Id, Bindings<Roles>>(instance, link.id);
+      const endpoints: Array<[PropertyKey, Admission]> = [];
+      const required = keys(link.requirements);
+      for (const [key, input] of fields(link.endpoints)) {
+        const role = String(key);
+        const target = resolve(input);
+        if (!target) continue;
+        const rule = link.requirements[key];
+        if (!required.delete(key) || !rule) {
+          failure = reject(input, role, "missing requirement");
+          continue;
+        }
+        const accepts = rule.accepts.bind(rule) as Operation<unknown, boolean>;
+        inputs.push({
+          target,
+          role,
+          connection: ref,
+          claim: rule.claim,
+          accepts: (read) => accepts(read()),
+        });
+        endpoints.push([key, target]);
+      }
+      const bound = Object.freeze(Object.fromEntries(endpoints));
+      const local = add(
+        ref,
+        cell(bound, (value) => value),
+        options,
+      );
+      for (const role of required)
+        failure = reject(local, String(role), "missing endpoint");
+      return local;
+    },
+  };
+
+  const lookup = (ref: Admission) =>
+    retired.has(ref)
+      ? undefined
+      : (added.get(ref)?.member ?? changes.get(ref) ?? members.get(ref));
+
+  const name = (ref: Admission) => added.get(ref)?.local ?? ref;
+
+  function commit<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    request: R,
+    publish: (
+      result: Bindings<R>,
+      requirements: Requirements,
+    ) => Outcome<Bindings<R>>,
+  ): Outcome<Bindings<R>> {
+    closed = true;
+    const bindings = Object.fromEntries(
+      fields(request).map(([key, local]) => [key, resolve(local)]),
+    );
+    if (failure) return failure;
+    const next = arrangement(current, inputs, retired);
+    const affected = new Set([
+      ...changes.keys(),
+      ...retired,
+      ...inputs.map((use) => use.target),
+    ]);
+    for (const target of affected) {
+      const group = next.get(target);
+      if (!group) continue;
+      const member = lookup(target);
+      const problem = check(
+        group,
+        member && {
+          capacity: member.capacity,
+          read: member.cell.read,
+        },
+        name,
+        (use) => changes.has(target) || added.has(use.connection),
+      );
+      if (problem) return problem;
+    }
+    const refused = prepare(added.values());
+    if (refused) return refused;
+    return publish(bindings as Bindings<R>, next);
+  }
+
+  return { draft, commit, added, retired, changes };
+}
+
+export function createWorld<W extends symbol>(_scope: W) {
+  const instance = Symbol();
+  const members = new Map<Admission, Member>();
+  let requirements: Requirements = new Map();
+  let revision = 0;
+  let state: "available" | "disposed" | "edit in progress" = "available";
+
+  function accepted<T>(result: T, releaseError?: AggregateError): Outcome<T> {
+    return { accepted: true, result, revision, releaseError };
+  }
+
+  type Draft = ReturnType<typeof proposal<W>>["draft"];
+  function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
+    author: Operation<Draft, R>,
+  ): Outcome<Bindings<R>> {
+    if (state !== "available") return reject("world", "available world", state);
+    state = "edit in progress";
+    try {
+      const pending = proposal<W>(instance, members, requirements);
+      const request = author(pending.draft);
+      return pending.commit(request, (result, next) => {
+        requirements = next;
+        const old: Member[] = [];
+        for (const ref of pending.retired) {
+          const member = members.get(ref);
+          if (member) old.push(member);
+          members.delete(ref);
+        }
+        for (const [ref, member] of pending.changes) members.set(ref, member);
+        for (const [ref, { member }] of pending.added) members.set(ref, member);
+        revision++;
+        return accepted(result, release(old));
+      });
+    } finally {
+      state = "available";
+    }
   }
 
   return {
@@ -95,39 +293,57 @@ export function createWorld<W extends symbol>(_scope: W) {
     get size() {
       return members.size;
     },
-
-    install<Id extends symbol, T>(description: Description<Id, T>) {
-      return publish(admit(description));
-    },
-
-    read<Id extends symbol, T>(target: Reference<W, Id, T>): Outcome<T> {
-      return resolve(target, ({ capture, value }) => accepted(capture(value)));
-    },
-
-    set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
-      return resolve(target, (cell) => {
-        const { capture } = cell;
-        cell.value = capture(value);
-        return publish(target);
-      });
-    },
-
-    replace<Id extends symbol, T, Next extends symbol, U>(
-      target: Reference<W, Id, T>,
-      description: Description<Next, U>,
+    edit,
+    install<Id extends symbol, T>(
+      description: Description<Id, T>,
+      options?: Uses,
     ) {
-      return resolve(target, () => {
-        const next = admit(description);
-        members.delete(target);
-        return publish(next);
-      });
+      const change = edit((d) => ({ ref: d.install(description, options) }));
+      return change.accepted
+        ? { ...change, result: change.result.ref }
+        : change;
     },
-
-    withdraw<Id extends symbol, T>(target: Reference<W, Id, T>) {
-      return resolve(target, () => {
-        members.delete(target);
-        return publish(undefined);
+    read<Id extends symbol, T>(target: Admission<W, Id, T>): Outcome<T> {
+      const member = members.get(target);
+      return member
+        ? accepted((member.cell as Cell<T>).read())
+        : Admission.rejection(target, instance);
+    },
+    set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
+      const change = edit((d) => {
+        d.set(target, value);
+        return {};
       });
+      return change.accepted ? { ...change, result: target } : change;
+    },
+    replace<Id extends symbol, T>(
+      target: Admission<W>,
+      description: Description<Id, T>,
+      options?: Uses,
+    ) {
+      const change = edit((d) => ({
+        ref: d.replace(target, description, options),
+      }));
+      return change.accepted
+        ? { ...change, result: change.result.ref }
+        : change;
+    },
+    withdraw(target: Admission<W>) {
+      const change = edit((d) => {
+        d.withdraw(target);
+        return {};
+      });
+      return change.accepted ? { ...change, result: undefined } : change;
+    },
+    dispose() {
+      if (state !== "available")
+        return reject("world", "available world", state);
+      state = "disposed";
+      const old = [...members.values()];
+      members.clear();
+      requirements = new Map();
+      revision++;
+      return accepted(undefined, release(old));
     },
   };
 }

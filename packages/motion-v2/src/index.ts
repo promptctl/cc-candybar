@@ -9,4 +9,4 @@ export type {
 export type * from "./geometry.js";
 export type * from "./loads.js";
 export { createWorld } from "./world.js";
-export type { Description, Outcome, Reference } from "./world.js";
+export type * from "./binding.js";
