@@ -4,15 +4,22 @@
     {
       "version": "pr-1347",
       "ref": "refs/pull/1347/merge",
-      "sha": "b03f43144ad8b190709508fd6d8282699907f267",
-      "timestamp": "2026-12-28T12:02:42.548Z",
+      "sha": "54991600f2570f80fab9b2ae969ebacb61ff4a34",
+      "timestamp": "2026-12-28T12:06:11.985Z",
       "commits": [
         {
-          "sha": "b03f43144ad8b190709508fd6d8282699907f267",
+          "sha": "54991600f2570f80fab9b2ae969ebacb61ff4a34",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T11:59:40Z",
-          "message": "Merge dfb7e1d825f2113e8423db5602bae100172f51db into fdc5673d7a9eed43ef33843e428b61e558ffe0c6\n"
+          "timestamp": "2026-12-28T12:04:11Z",
+          "message": "Merge 028852487ad9a1cf334f03e8de2b9d35268e740e into fdc5673d7a9eed43ef33843e428b61e558ffe0c6\n"
+        },
+        {
+          "sha": "028852487ad9a1cf334f03e8de2b9d35268e740e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:03:56-07:00",
+          "message": "test(motion): declare the measured pin compatibility role\n"
         },
         {
           "sha": "dfb7e1d825f2113e8423db5602bae100172f51db",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:10:56-07:00",
           "message": "test(motion): exercise each packed example in its consumer environment\n"
-        },
-        {
-          "sha": "337723f340970f3d5ce015b0dc72554b44c775a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:09:18-07:00",
-          "message": "refactor(motion): let solver and standalone callers import the reading alone\n"
         }
       ]
     },
