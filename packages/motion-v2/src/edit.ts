@@ -251,6 +251,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       added?.calculations ?? [],
       retiring,
       added?.incoming,
+      !!seed,
     );
     if (proposed?.cause) return proposed;
     topology = proposed;
@@ -260,6 +261,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   if (invalid) return invalid;
   effects?.prepare();
   added?.prepare();
+  const restore =
+    seed &&
+    added &&
+    graph.restore(seed, added.calculations, (ref, value) =>
+      resources.prepare(ref, () => added?.value(ref)?.copy?.(value)),
+    );
   const selection = changes.prepare(() => {
     if (
       describe &&
@@ -344,6 +351,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       added?.publish(members, required);
       round?.publish();
       topology?.publish();
+      restore?.();
       added?.contributions.forEach((item, index) =>
         graph.submit({
           offer: item,

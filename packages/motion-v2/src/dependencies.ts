@@ -1,3 +1,5 @@
+import type { Seed } from "./continuation.js";
+import { prepareFrontier } from "./frontier.js";
 import type { Appointment, Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
@@ -67,6 +69,19 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
+    execution: () => ({ steps: plan.steps, ready, timed, overridden }),
+    restore(
+      seed: Seed<W>,
+      steps: ReadonlyArray<Calculation<W>>,
+      copy: Parameters<typeof prepareFrontier<W>>[2],
+    ) {
+      const prior = prepareFrontier(seed, steps, copy);
+      return () => {
+        for (const [step, reason] of prior.pending) schedule(step, reason);
+        for (const [ref, values] of prior.overridden)
+          overridden.set(ref, values);
+      };
+    },
     get installed(): InstalledPlan<W> {
       return plan;
     },
@@ -188,6 +203,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       added: ReadonlyArray<Calculation<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       incoming?: ReadonlyArray<Pick<Contribution<W>, "to">>,
+      restoring = false,
     ) {
       let next: typeof plan.steps | undefined;
       for (const owner of retiring)
@@ -225,7 +241,8 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           plan = ordered.plan;
           for (const [step, reason] of outstanding)
             if (!retiring.has(step.owner)) schedule(step, reason);
-          for (const step of added) schedule(step, { kind: "installed" });
+          if (!restoring)
+            for (const step of added) schedule(step, { kind: "installed" });
           for (const reading of overridden.keys())
             if (!plan.writers.has(reading)) overridden.delete(reading);
         },

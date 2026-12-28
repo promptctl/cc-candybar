@@ -34,7 +34,7 @@ export function hold<T>(
   let current = snapshot(initial);
   return {
     ...source(() => current),
-    snapshot: () => current(),
+    copy: (sample) => capture(sample as T),
     prepare(next: T) {
       const read = snapshot(next);
       return {

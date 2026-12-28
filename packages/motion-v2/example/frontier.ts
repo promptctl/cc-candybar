@@ -1,0 +1,187 @@
+import {
+  createWorld,
+  restore,
+  accepted,
+  current,
+  whole,
+  portion,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+
+const scope = Symbol("mill"),
+  version = "mill-1",
+  exact = { version, guarantee: "exact" } as const;
+const id = Symbol(),
+  timesTwo = (n: number) => 2 * n;
+const copy = (row: number[]) => row.slice();
+const cell = (start: number) => ({
+  start,
+  end: start + 1,
+  read: (row: number[]) => row[start]!,
+  replace(row: number[], value: number) {
+    const changed = copy(row);
+    changed[start] = value;
+    return changed;
+  },
+});
+for (const mode of ["sleep", "advance", "return", "retry"] as const) {
+  const source = createWorld(scope);
+  const x = result(source.install({ id, initial: 3 }));
+  const middle = result(source.install({ id, initial: [0, 22] }, copy));
+  const end = result(source.install({ id, initial: 0 }));
+  const next = (n: number) => n + 1;
+  const row = (n: number) => [timesTwo(n), 22];
+  const same = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
+  let fail = false;
+  const select = (row: number[]) => {
+    if (fail) throw Error("offline");
+    return row[0]!;
+  };
+  const [producer, reader] = result(
+    source.edit(
+      (d) =>
+        [
+          d.derive(
+            whole(middle, same),
+            row,
+            ["width"],
+            { width: accepted(x) },
+            (n) => n,
+          ),
+          d.derive(end, next, [0], [current(middle, select)], (n) => n),
+        ] as const,
+    ),
+  );
+  result(source.calculate());
+  if (result(source.read(end)) !== 7 || source.needsCalculation)
+    throw Error("initial chain");
+  if (mode !== "sleep") {
+    if (mode === "advance") result(source.set(x, 4));
+    result(source.set(middle, [8, 22]));
+  }
+  if (mode === "retry") {
+    fail = true;
+    if (source.calculate().accepted) throw Error("comparison should fail");
+    fail = false;
+  }
+  const saved = result(source.checkpoint(exact));
+  let calls = 0;
+  function branch(change?: "when" | "coverage") {
+    return restore(saved, scope, version, (d, pair) => {
+      const c = pair(end, d.install({ id, initial: 0 }));
+      const b = pair(middle, d.install({ id, initial: [0, 0] }, copy));
+      const a = pair(x, d.install({ id, initial: 0 }));
+      const job = pair(
+        reader,
+        d.derive(
+          c,
+          (n: number) => {
+            calls++;
+            return next(n);
+          },
+          [0],
+          [change === "when" ? accepted(b, select) : current(b, select)],
+          (n) => n,
+        ),
+      );
+      const writer = pair(
+        producer,
+        change === "coverage"
+          ? d.derive(
+              portion(b, cell(1)),
+              timesTwo,
+              ["width"],
+              { width: accepted(a) },
+              (n) => n,
+            )
+          : d.derive(
+              whole(b, same),
+              row,
+              ["width"],
+              { width: accepted(a) },
+              (n) => n,
+            ),
+      );
+      return [a, b, c, writer, job];
+    });
+  }
+  for (const change of ["when", "coverage"] as const) {
+    const refused = branch(change);
+    if (
+      refused.accepted ||
+      refused.target !== (change === "when" ? reader : producer)
+    )
+      throw Error("changed graph");
+  }
+  const {
+    world,
+    bindings: [a, b, c, writer, job],
+  } = result(branch());
+  const [first, second] = result(world.inspect()).work;
+  const trigger = first?.trigger;
+  if (
+    first?.owner !== writer ||
+    second?.owner !== job ||
+    second.trigger ||
+    calls
+  )
+    throw Error("reinstalled work");
+  if (
+    mode === "advance"
+      ? trigger?.kind !== "input" || trigger.endpoint !== a
+      : mode === "sleep"
+        ? trigger
+        : trigger?.kind !== "override" || trigger.target !== b
+  )
+    throw Error("lost pending cause");
+  result(source.calculate());
+  const uninterrupted = result(source.read(end));
+  result(source.dispose());
+  result(world.calculate());
+  const expected = mode === "advance" ? 9 : 7;
+  if (
+    uninterrupted !== expected ||
+    world.needsCalculation ||
+    result(world.read(c)) !== expected ||
+    result(world.read(b)).join() !== [expected - 1, 22].join() ||
+    calls !== (mode === "advance" || mode === "retry" ? 1 : 0)
+  )
+    throw Error("wrong continuation " + mode);
+  result(world.dispose());
+}
+
+const callbacks = createWorld(scope);
+const signal = result(callbacks.install({ id, initial: 0 }));
+type Mixed = number | (() => number);
+const run = () => callbacks.revision;
+const stored = result(callbacks.install<Mixed>({ id, initial: 0 }, (v) => v));
+const sample = result(callbacks.install({ id, initial: 0 }));
+result(
+  callbacks.edit((d) => {
+    d.derive(
+      whole(stored, Object.is),
+      (n: number): Mixed => n || run,
+      [0],
+      [accepted(signal)],
+      (n) => n,
+    );
+    d.derive(
+      sample,
+      (n: number) => n,
+      [0],
+      [current(stored, (v) => (typeof v === "number" ? v : 0))],
+      (n) => n,
+    );
+  }),
+);
+result(callbacks.calculate());
+result(callbacks.set(signal, 1));
+result(callbacks.set(stored, 1));
+const failed = callbacks.checkpoint(exact);
+if (
+  failed.accepted ||
+  failed.target !== stored ||
+  failed.cause !== "continuation unavailable"
+)
+  throw Error("retained callback in prior sample");
+result(callbacks.dispose());

@@ -546,7 +546,7 @@ export function additions<W extends symbol>(
     contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
     closeNames() {
-      seed?.bind(names);
+      seed?.bind(names, calculations);
       names.clear();
     },
     value: pending.value,
@@ -584,7 +584,7 @@ export function additions<W extends symbol>(
     },
     prepare() {
       if (seed) {
-        const extra = calculations[0] ?? deadlines[0];
+        const extra = deadlines[0];
         if (extra)
           throw new Unsupported(
             extra.owner,

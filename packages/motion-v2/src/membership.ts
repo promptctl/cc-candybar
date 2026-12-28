@@ -540,9 +540,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
             );
           if (timing)
             throw new Unsupported(checkpoint, "clock continuation unavailable");
-          const step = graph.installed.steps.keys().next().value;
-          if (step) throw new Unsupported(step, "pending calculation state");
-          return accepted(save(revision, version, members));
+          return accepted(save(revision, version, members, graph.execution()));
         } catch (error) {
           if (error instanceof Unsupported) return error.outcome(revision);
           if (error instanceof Refusal)

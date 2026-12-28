@@ -12,6 +12,24 @@ export class Refusal<Cause = unknown> {
   ) {}
 }
 
+export class Unsupported extends Refusal<string> {
+  outcome(revision: number, guarantee = "exact") {
+    return {
+      accepted: false,
+      cause: "continuation unavailable",
+      target: this.target,
+      reason: this.error,
+      guarantee,
+      revision,
+    } as const;
+  }
+}
+export function savedData<T>(owner: object, read: () => T) {
+  const value = attempt(owner, read);
+  if (typeof value === "function")
+    throw new Unsupported(owner, "live callback requires a fresh definition");
+  return value;
+}
 export class NumericalFault extends Refusal<() => unknown> {
   diagnose() {
     try {
@@ -100,8 +118,11 @@ export function provision(
         get continuation() {
           return sample(() => location.continuation);
         },
-        get snapshot() {
-          return this.continuation ? reading.read : undefined;
+        get copy() {
+          const policy = this.continuation;
+          return policy
+            ? (sample: unknown) => policy.exact(sample as T)
+            : undefined;
         },
         prepare(next) {
           // Selecting a method still touches live storage. Only the chosen

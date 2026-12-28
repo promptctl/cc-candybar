@@ -35,7 +35,7 @@ export interface Source<T> extends Read<T> {
   readonly select: () => () => T;
 }
 export interface Retainable<T> extends Source<T> {
-  readonly snapshot?: () => T;
+  readonly copy?: (sample: unknown) => T;
 }
 export type Storage<T> = Stored<T> & Retainable<T>;
 export function source<T>(select: () => () => T): Source<T> {
@@ -127,7 +127,7 @@ export function registry<W extends symbol>() {
   let sequence = 0;
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
-  function value<T>(ref: Reading<W, T>): Source<T> | undefined;
+  function value<T>(ref: Reading<W, T>): Retainable<T> | undefined;
   function value(ref: object) {
     const entry = lookup.get(ref);
     return entry?.kind === "value" ? entry.storage : undefined;

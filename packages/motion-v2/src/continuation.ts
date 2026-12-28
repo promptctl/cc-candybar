@@ -7,8 +7,11 @@ import {
   type Reference,
   type registry,
 } from "./access.js";
+import { captureFrontier, orderSteps, type Frontier } from "./frontier.js";
+import type { Calculation } from "./order.js";
 import type { Use } from "./requirements.js";
-import { Refusal, attempt } from "./provision.js";
+import { Unsupported, savedData } from "./provision.js";
+export { Unsupported } from "./provision.js";
 
 export interface Continuation {
   readonly guarantee: "exact" | "numerical agreement";
@@ -42,39 +45,26 @@ interface State {
   revision: number;
   version: string;
   admissions: Map<Key, Admission>;
+  frontier: Frontier;
 }
 
 // Saved identities are keys only. The record holds neither provider functions
 // nor a route back to a world or a host.
 const checkpoints = new WeakMap<object, State>();
-export class Unsupported extends Refusal<string> {
-  outcome(revision: number, guarantee = "exact") {
-    return {
-      accepted: false,
-      cause: "continuation unavailable",
-      target: this.target,
-      reason: this.error,
-      guarantee,
-      revision,
-    } as const;
-  }
-}
 export function save<W extends symbol>(
   revision: number,
   version: string,
   members: ReturnType<typeof registry<W>>,
+  execution: Parameters<typeof captureFrontier<W>>[0],
 ) {
   const admissions = new Map<Key, Admission>();
   for (const [id, member] of members.entries()) {
     if (member.kind === "value") {
-      const value = attempt(id, () => {
-        const snapshot = member.storage.snapshot;
-        if (!snapshot)
+      const value = savedData(id, () => {
+        if (!member.storage.copy)
           throw new Unsupported(id, "storage has no exact continuation");
-        return snapshot();
+        return member.storage.read();
       });
-      if (typeof value === "function")
-        throw new Unsupported(id, "live callback requires a fresh definition");
       admissions.set(id, {
         kind: isSlot(id) ? "slot" : "value",
         value,
@@ -92,7 +82,12 @@ export function save<W extends symbol>(
     }
   }
   const ticket = Object.freeze({}) as Checkpoint<W>;
-  checkpoints.set(ticket, { revision, version, admissions });
+  checkpoints.set(ticket, {
+    revision,
+    version,
+    admissions,
+    frontier: captureFrontier(execution, members),
+  });
   return ticket;
 }
 export function saved(ticket: object, version: string) {
@@ -124,7 +119,17 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
     participant: (target: object) => previous.get(target) ?? target,
     seed: {
       revision: state.revision,
-      bind(names: ReadonlyMap<object, Lifetime<W>>) {
+      frontier: state.frontier,
+      before,
+      binding(key: Key) {
+        const ref = fresh.get(key);
+        if (!ref) throw new Unsupported(key, "missing participant");
+        return ref;
+      },
+      bind(
+        names: ReadonlyMap<object, Lifetime<W>>,
+        calculations: Array<Calculation<W>>,
+      ) {
         open = false;
         for (const [name, ref] of names) {
           const key = locals.get(name);
@@ -141,6 +146,7 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
             throw new Unsupported(key, "missing declaration");
         if (locals.size !== names.size)
           throw new Unsupported(locals, "foreign declaration");
+        orderSteps(state.frontier, calculations, before);
       },
       value<T>(ref: Reference<W, T>): T {
         const key = before(ref),
