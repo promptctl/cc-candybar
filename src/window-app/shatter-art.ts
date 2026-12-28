@@ -9,7 +9,7 @@ import {
 } from "../render/picture.js";
 import { seedByCodePoint, seedIndex } from "../utils/seed.js";
 import type { Lettering } from "./shatter-motion.js";
-import { fitMaterial, rowHeight } from "./shatter-layout.js";
+import { fitMaterial, rowHeight, type Layout } from "./shatter-layout.js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import { measureBar } from "./geometry.js";
 type Grid = readonly number[];
@@ -27,6 +27,7 @@ export function fittedArt(
   barRows: readonly number[] | undefined,
   seed: number,
   grid: Grid,
+  previous?: Surface,
 ) {
   const bounds = bar.getBoundingClientRect();
   const doc = bar.ownerDocument;
@@ -67,6 +68,7 @@ export function fittedArt(
       width,
       style.backgroundColor,
       anchor,
+      previous,
     );
   const { surface, origin } = project();
   const bottom = active.lastIndexOf(true) + 1;
@@ -94,6 +96,7 @@ export function panelSurface(
   width: number,
   background: string,
   anchor?: Origin,
+  previous?: { seed: number; segments: Layout },
 ) {
   // Use one rounded boundary for both sides of a fractional cell.
   const column = (x: number) => Math.round(Math.min(width, x) / scale);
@@ -128,12 +131,14 @@ export function panelSurface(
     { units: "pixels", lines },
     grid,
     seed,
+    previous,
   );
   const origin = { x: center, bottom };
   if (!segments.length) return { surface: undefined, origin };
   const extent =
     2 * Math.max(...segments.map(({ box }) => Math.max(-box.x, box.x + box.w)));
   const surface = {
+    seed,
     segments,
     extent,
     atlas: () => atlas(doc, segments, labels, seed, background),

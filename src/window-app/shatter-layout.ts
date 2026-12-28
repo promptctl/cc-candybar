@@ -30,6 +30,28 @@ export interface Segment {
 }
 export type Layout = readonly Segment[];
 
+// Live ink can change at any point in flight. Only the cut geometry
+// determines whether we can keep the existing pieces and their identities.
+function sameShape(
+  prior: Segment,
+  group: string,
+  box: Region,
+  rows: readonly Span[],
+) {
+  return (
+    prior.group === group &&
+    prior.box.x === box.x &&
+    prior.box.y === box.y &&
+    prior.box.w === box.w &&
+    prior.box.h === box.h &&
+    prior.rows.length === rows.length &&
+    rows.every(
+      ({ left, right }, i) =>
+        left === prior.rows[i]!.left && right === prior.rows[i]!.right,
+    )
+  );
+}
+
 export function segment(
   group: string,
   box: Region,
@@ -100,7 +122,9 @@ export function fitMaterial(
   picture: Picture<"pixels">,
   profile: readonly number[],
   seed: number,
+  previous?: { seed: number; segments: Layout },
 ) {
+  const prior = previous?.seed === seed ? previous.segments : undefined;
   const segments: Segment[] = [],
     labels: Section[] = [];
   for (const { key, glyphs, boxes } of placementsOf(picture).values()) {
@@ -117,13 +141,21 @@ export function fitMaterial(
       const left = edge(row, group, "right", profile, box.x),
         right = edge(row, group, "left", profile, box.x + box.w);
       const spans = profile.map((_, i) => ({ left: left(i), right: right(i) }));
-      const piece = segment(group, box, spans, seed);
+      const current = prior?.[segments.length];
+      const piece =
+        current && sameShape(current, group, box, spans)
+          ? current
+          : segment(group, box, spans, seed);
       if (!piece.pieces.length) continue;
       segments.push(piece);
       labels.push({ key, glyphs: body, boxes: [box] });
     }
   }
-  return { segments, labels };
+  const unchanged =
+    prior &&
+    prior.length === segments.length &&
+    segments.every((s, i) => s === prior[i]);
+  return { seed, segments: unchanged ? prior : segments, labels };
 }
 
 export function intersect(a: Segment, b: Segment) {

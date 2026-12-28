@@ -1,30 +1,15 @@
 import { animatePanel } from "./animation-scheduler.js";
 import { rowHeight, stageHeight } from "./shatter-layout.js";
-import { fittedArt, type PanelArtwork } from "./shatter-art.js";
+import {
+  contour,
+  fittedArt,
+  type PanelArtwork,
+  type Surface,
+} from "./shatter-art.js";
 import { shatterMotion } from "./shatter-motion.js";
-import { contour, type Surface } from "./shatter-art.js";
 import { stage, type Viewport } from "./shatter-view.js";
 
 type Fit = ReturnType<typeof fittedArt>;
-function sameFit(a: Surface, b: Surface) {
-  return (
-    a.segments.length === b.segments.length &&
-    a.segments.every(({ box, group, rows }, i) => {
-      const next = b.segments[i]!;
-      return (
-        group === next.group &&
-        box.x === next.box.x &&
-        box.y === next.box.y &&
-        box.w === next.box.w &&
-        rows.every(
-          (span, j) =>
-            span.left === next.rows[j]!.left &&
-            span.right === next.rows[j]!.right,
-        )
-      );
-    })
-  );
-}
 
 // One WebGL context for the panel lifetime. Each pass releases its own
 // atlases and instance buffers when it finishes or is interrupted.
@@ -77,8 +62,8 @@ export function shatterDisplay(bar: HTMLElement) {
     complete: () => void,
     failed: (error: Error) => void,
   ) {
-    const fit = (view: PanelArtwork) =>
-      fittedArt(bar, view, effect.barRows, effect.seed, grid);
+    const fit = (view: PanelArtwork, prior?: Surface) =>
+      fittedArt(bar, view, effect.barRows, effect.seed, grid, prior);
     const captured = fit(previous);
     if (!captured.surface) return;
     let before = captured.surface;
@@ -146,12 +131,16 @@ export function shatterDisplay(bar: HTMLElement) {
       dispose,
       covers: (row: number) => art?.active[row],
       present(view: PanelArtwork) {
-        const next = fit(view);
+        const next = fit(view, art?.surface);
         if (next.surface) {
-          if (!art?.surface || !sameFit(art.surface, next.surface)) {
+          if (art?.surface?.segments !== next.surface.segments) {
             // Both hosts share a left edge and a baseline, even when the
             // new statusline has a different width or number of rows.
-            before = captured.project(next.origin).surface!;
+            before =
+              captured.origin.x === next.origin.x &&
+              captured.origin.bottom === next.origin.bottom
+                ? captured.surface!
+                : captured.project(next.origin).surface!;
             motion?.dispose();
             motion = shatterMotion(
               before.segments,

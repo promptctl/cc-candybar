@@ -194,7 +194,7 @@ export function stage(canvas: HTMLCanvasElement) {
     }),
   );
   function sheet(surface: Surface) {
-    const atlas = surface.atlas();
+    let atlas = surface.atlas();
     const paint = new T.CanvasTexture(atlas.canvas);
     paint.colorSpace = T.SRGBColorSpace;
     paint.generateMipmaps = false;
@@ -242,10 +242,15 @@ export function stage(canvas: HTMLCanvasElement) {
       }),
     );
     return {
-      surface,
+      layout: surface.segments,
       lights,
       faces,
-      write(segments: VisibleSegment[], time: number) {
+      write(art: Surface, segments: VisibleSegment[], time: number) {
+        if (art !== surface) {
+          surface = art;
+          atlas = art.atlas();
+          paint.image = atlas.canvas;
+        }
         if (atlas.update(segments)) paint.needsUpdate = true;
         let n = 0;
         segments.forEach(({ pieces, strain }, index) => {
@@ -354,21 +359,23 @@ export function stage(canvas: HTMLCanvasElement) {
         2,
         canvas.ownerDocument.defaultView!.devicePixelRatio,
       );
-      gpu.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
+      const w = Math.round(width * ratio),
+        h = Math.round(height * ratio);
+      if (canvas.width !== w || canvas.height !== h) gpu.setSize(w, h, false);
       gpu.getDrawingBufferSize(globals.resolution.value);
       target.setSize(Math.round(width), Math.round(height));
     },
     paint(frame: ShatterFrame, before: Surface, after: Surface) {
-      if (old?.surface !== before) {
+      if (old?.layout !== before.segments) {
         old?.dispose();
         old = sheet(before);
       }
-      if (live?.surface !== after) {
+      if (live?.layout !== after.segments) {
         live?.dispose();
         live = sheet(after);
       }
-      old.write(frame.outgoing, frame.time);
-      live.write(frame.incoming, frame.time);
+      old.write(before, frame.outgoing, frame.time);
+      live.write(after, frame.incoming, frame.time);
       gpu.setRenderTarget(target);
       gpu.clear();
       gpu.render(old.lights, camera);

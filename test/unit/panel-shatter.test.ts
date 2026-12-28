@@ -1,5 +1,7 @@
 import { initializeRapier } from "@promptctl/candymotion/rapier";
-import { segment } from "../../src/window-app/shatter-layout";
+import { partKey } from "../../src/render/part";
+import { inPixels, pictureOf } from "../../src/render/picture";
+import { fitMaterial, segment } from "../../src/window-app/shatter-layout";
 import { shatterMotion } from "../../src/window-app/shatter-motion";
 
 beforeAll(() => {
@@ -18,6 +20,30 @@ function label(x = 0, y = 30, group = String(x) + "/" + y) {
     813,
   );
 }
+
+test("a live label keeps the cut material until its fit or seed changes", () => {
+  const width = Array.from({ length: 30 }, () => 1);
+  const status = (text: string) =>
+    inPixels(
+      pictureOf([
+        {
+          runs: [{ text, [partKey]: { kind: "body" as const, key: "meter" } }],
+        },
+      ]),
+      ({ from, to }) => ({ x: from * 10, y: 0, w: (to - from) * 10, h: 30 }),
+    );
+  const first = fitMaterial(status("12%"), width, 813);
+  const refresh = fitMaterial(status("13%"), width, 813, first);
+  expect(first.segments).toHaveLength(1);
+  expect(refresh.segments).toBe(first.segments);
+  expect(refresh.labels[0]!.glyphs.map((g) => g.text).join("")).toBe("13%");
+  expect(fitMaterial(status("100%"), width, 813, refresh).segments).not.toBe(
+    first.segments,
+  );
+  expect(fitMaterial(status("13%"), width, 2, refresh).segments).not.toBe(
+    first.segments,
+  );
+});
 
 test("a wrapped control breaks together and its inscription waits for the last attachment", () => {
   const outgoing = [
