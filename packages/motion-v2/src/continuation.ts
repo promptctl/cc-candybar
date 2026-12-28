@@ -107,19 +107,19 @@ export function saved(ticket: object, version: string) {
     throw new Unsupported(ticket, "incompatible assembly version");
   return state;
 }
-export function assembly<Old extends symbol, W extends symbol>(state: State) {
-  const locals = new Map<object, Key>();
-  const fresh = new Map<Key, Lifetime<W>>();
-  const previous = new Map<object, Key>();
-  let open = true;
+function withPair<Old extends symbol, W extends symbol, T>(
+  admissions: State["admissions"] | undefined,
+  locals: Map<object, Key>,
+  declare: (pair: Pair<Old, W>) => T,
+) {
   function bind<R extends Lifetime<W>>(key: Lifetime<Old>, name: Local<R>) {
-    if (!open || locals.has(name) || !state.admissions.has(key))
+    if (locals.has(name) || !admissions?.has(key))
       throw new Unsupported(key, "expected a distinct saved admission");
     locals.set(name, key);
     return name;
   }
   function endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old> {
-    const entry = open && state.admissions.get(owner);
+    const entry = admissions?.get(owner);
     const matches =
       entry && "roles" in entry
         ? entry.roles.filter((saved) => roleKey(saved.role) === roleKey(role))
@@ -129,13 +129,26 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
       throw new Unsupported(owner, "expected a unique saved role");
     return match.reading as Identity<Old>;
   }
+
+  try {
+    return declare(Object.assign(bind, { endpoint }));
+  } finally {
+    admissions = undefined;
+  }
+}
+export function assembly<Old extends symbol, W extends symbol>(state: State) {
+  const locals = new Map<object, Key>();
+  const fresh = new Map<Key, Lifetime<W>>();
+  const previous = new Map<object, Key>();
   function before(ref: Key) {
     const key = previous.get(ref);
     if (!key) throw new Unsupported(ref, "unpaired declaration");
     return key;
   }
   return {
-    pair: Object.assign(bind, { endpoint }),
+    pair<R>(declare: (pair: Pair<Old, W>) => R) {
+      return withPair<Old, W, R>(state.admissions, locals, declare);
+    },
     identity: fresh.get.bind(fresh),
     participant: (target: object) => previous.get(target) ?? target,
     seed: {
@@ -151,7 +164,6 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
         names: ReadonlyMap<object, Lifetime<W>>,
         calculations: Array<Calculation<W>>,
       ) {
-        open = false;
         for (const [name, ref] of names) {
           const key = locals.get(name);
           if (!key || fresh.has(key))

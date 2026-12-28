@@ -727,7 +727,9 @@ export function restore<
     const { world, resume } = state.clock
       ? timed(scope, state.clock.step, state.clock)
       : plain(scope);
-    const result = resume(seed, (d) => declare(d as Assembly<W, Timed>, pair));
+    const result = resume(seed, (d) =>
+      pair((p) => declare(d as Assembly<W, Timed>, p)),
+    );
     return result.accepted
       ? {
           ...result,

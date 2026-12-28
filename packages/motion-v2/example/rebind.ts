@@ -317,6 +317,19 @@ const noHost = host.checkpoint(exact);
 if (noHost.accepted || noHost.target !== field || called.length)
   throw Error("copied live sampler");
 result(host.dispose());
+let lookup: () => unknown = () => undefined;
+const thrown = restore(saved, scope, version, (_d, pair) => {
+  lookup = () => pair.endpoint(link, width);
+  throw Error("bad declaration");
+});
+let expired = false;
+try {
+  lookup();
+} catch {
+  expired = true;
+}
+if (thrown.accepted || !expired)
+  throw Error("retained an abandoned declaration");
 function invalid() {
   // @ts-expect-error A retained reading is not a checkpoint.
   restore({ width: 3 }, scope, version, () => undefined);
