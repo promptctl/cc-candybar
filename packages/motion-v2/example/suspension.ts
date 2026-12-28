@@ -71,7 +71,7 @@ function push(
 
 type Motor = Subject<Hinge["id"], { actuation: "motor" }>;
 function drive(target: Motor, speed: Speed) {
-  return { target: target.id, speed };
+  return { target: target.id, speed } as const;
 }
 
 const angle: State<Quantity<"rad">, { solver: "rigid" }> = {
@@ -169,6 +169,8 @@ const different: Relationship<typeof other, Mount> = {
   id: other,
   endpoints: left.endpoints,
 };
+// @ts-expect-error A command stays addressed to its selected hinge.
+const retargeted: typeof command = { ...command, target: other };
 const measured = { ...left, speed };
 // @ts-expect-error A speed reading doesn't actuate the passive hinge.
 const passive: Motor = measured;

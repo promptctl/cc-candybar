@@ -15,7 +15,7 @@ type LoadUnit = "N" | "N s";
 export type LoadReceiver<
   Id extends symbol = symbol,
   Unit extends LoadUnit = LoadUnit,
-> = Subject<Id, { accepts: Unit }>;
+> = { [U in Unit]: Subject<Id, { accepts: U }> }[Unit];
 
 // [LAW:locality-or-seam] A load needs the chosen endpoint, its frame and
 // its unit. Paint and other capabilities impose no work on the sender.

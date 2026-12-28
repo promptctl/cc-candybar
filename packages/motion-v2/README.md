@@ -121,6 +121,14 @@ const brightness: Quantity<"brightness"> = { unit: "brightness", value: 0.8 };
 const impulse: Operation<Quantity<"N s">, number> = amount => amount.value;
 if (impulse(push.x) !== 0.4 || force.at.x !== 1) throw Error("load");
 
+// Checking the port selects the entire receiver for the corresponding load.
+function atOrigin(target: LoadReceiver): AppliedLoad<LoadReceiver> {
+  const at: Point<"world"> = { frame: "world", x: 0, y: 0 };
+  if (target.accepts === "N") return { target, at, x: force.x, y: force.y };
+  return { target, at, x: push.x, y: push.y };
+}
+if (atOrigin(plate).x !== force.x || atOrigin(grain).x !== push.x) throw Error("receiver");
+
 // @ts-expect-error The projection consumes a plate-local point.
 const projectedTwice: Parameters<typeof project>[0] = pixel;
 // @ts-expect-error A screen result needs an explicit inverse mapping.
