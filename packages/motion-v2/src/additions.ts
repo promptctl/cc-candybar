@@ -679,15 +679,18 @@ export function additions<W extends symbol>(
               );
           });
       for (const create of requests.values()) create();
-      for (const { to, capture, validate } of incoming)
-        contributions.push(
-          resources.prepare(to, () => {
-            const contribution = capture();
-            resources.checkActive();
-            validate?.(contribution.read, resources.checkActive);
-            return contribution;
-          }),
+      for (const { to, prepare } of incoming) {
+        const item = resources.prepare(to, () =>
+          prepare?.(resources.checkActive),
         );
+        if (!item)
+          return {
+            cause: "inactive endpoint",
+            target: to,
+            role: "receiver",
+          } as const;
+        contributions.push(item);
+      }
     },
     check(
       required: ReturnType<typeof requirements<W>>,

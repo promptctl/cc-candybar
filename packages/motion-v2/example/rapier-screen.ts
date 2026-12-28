@@ -261,3 +261,26 @@ if (run("visible") !== reference || run("interrupt") !== reference)
     throw Error("detach changed motion");
   panel.dispose();
 }
+
+// A fractional host callback before sleep cannot move the later strike
+// into the last quiet interval.
+for (const callbacks of [[1140], [10, 20.4, 1140]]) {
+  const panel = stage(installation(R), 0);
+  const log = flight();
+  panel.observe(log.record);
+  for (const t of callbacks) result(panel.advance(t));
+  const held = panel.read();
+  panel.strike(1990);
+  if (
+    panel.time.tick.value !== 199 ||
+    panel.time.remainder.decimal !== "0" ||
+    panel.time.wake?.delay.value !== 10
+  )
+    throw Error("host subtraction moved strike");
+  result(panel.advance(1991));
+  if (panel.read().box !== held.box) throw Error("early step");
+  result(panel.advance(3460));
+  if (log.response !== 281 || !panel.read().box.sleeping)
+    throw Error("shifted response");
+  panel.dispose();
+}

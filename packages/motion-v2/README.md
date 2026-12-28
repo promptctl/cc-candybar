@@ -945,7 +945,12 @@ The receiver checks that the intended body can receive it before accepting
 the edit. A receiver can reject a permanently invalid input in
 `validateSubmission`. Its ordinary `receive` still combines all inputs at
 the interval, including computed contributions. Only a successful interval
-spends the accepted inputs.
+spends the accepted inputs. For simultaneous strikes on one body the
+receiver sums linear impulse and moment about the body's current centre of
+mass before changing velocity. Each component uses a deterministic,
+compensated sum. Opposing impulses can cancel without rounding away the
+body’s prior motion, and a pure couple can still turn it. Each receipt
+retains the original point and source.
 
 The integration takes one private Rapier snapshot at the start of each
 block of 128 physical steps. If an attempt fails, the next solve rebuilds

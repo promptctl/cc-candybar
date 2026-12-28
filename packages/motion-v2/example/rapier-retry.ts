@@ -363,3 +363,117 @@ if (rewind(true) !== 114 || rewind(false) !== 163)
   )
     throw Error("stale native call");
 }
+
+// The small residual lies on the fork's sleeping threshold. Accumulating
+// the same blows in declaration order can change the eventual wake.
+for (const impulses of [
+  [100, -100, 0.2],
+  [0.2, 100, -100],
+  [-100, 0.2, 100],
+]) {
+  const w = createTimedWorld(Symbol(), step);
+  const [state, owner] = result(
+    w.edit((d) => boxes(d, R, { ...supported, gravity: { x: 0, y: 0 } })),
+  );
+  result(
+    w.edit((d) => {
+      const input = d.install({ id: Symbol(), initial: 1 });
+      for (const j of impulses)
+        d.contribute(
+          owner,
+          { source: String(j), decide: () => "once" },
+          (n: number) => strike(-0.5, 2, n * j),
+          [0],
+          [accepted(input)],
+          (n) => n,
+          copyStrike,
+        );
+    }),
+  );
+  const first = w.time.advance(1);
+  result(first);
+  const hit = result(w.read(state)).get(block)!;
+  if (
+    first.transfers.length !== 3 ||
+    hit.spin !== 0 ||
+    hit.vy !== Math.fround(0.1)
+  )
+    throw Error("declaration order affected residual impulse");
+  result(w.time.advance(100));
+  if (
+    result(w.read(state)).get(block)?.sleeping ||
+    w.time.wake?.tick.value !== 102
+  )
+    throw Error("declaration order affected sleep");
+  result(w.dispose());
+}
+
+// Keep the body's prior momentum out of the reduction. At 0.1 m/s even
+// rounding from an exactly neutral pair can make the body go to sleep.
+function volley(vx: number, blows: readonly (readonly [number, number])[]) {
+  const w = createTimedWorld(Symbol(), step);
+  const [state, owner] = result(
+    w.edit((d) =>
+      boxes(d, R, {
+        gravity: free.gravity,
+        bodies: [
+          {
+            ...supported.bodies[0],
+            motion: { kind: "dynamic", density: 1, vx },
+          },
+        ],
+      }),
+    ),
+  );
+  result(
+    w.edit((d) => {
+      for (const [j, height] of blows)
+        d.submit(
+          owner,
+          "push",
+          { ...strike(-0.5, 2 + height, 0), x: { unit: "N s", value: j } },
+          copyStrike,
+        );
+    }),
+  );
+  const hit = w.time.advance(1);
+  result(hit);
+  if (hit.transfers.length !== blows.length)
+    throw Error("lost individual strike");
+  const first = result(w.read(state)).get(block)!;
+  result(w.time.advance(100));
+  const last = result(w.read(state)).get(block)!;
+  const wake = w.time.wake?.tick.value;
+  result(w.dispose());
+  return { first, last, wake };
+}
+const coast = volley(0.1, []);
+// Rapier rounds the inverse inertia. Use the spin from its point
+// impulse as the reference for an equivalent net moment.
+const twist = volley(0.5, [[1, 0.5]]).first.spin;
+if (twist >= 0) throw Error("expected clockwise rotation");
+for (const sign of [1, -1]) {
+  const neutral = volley(0.1, [
+    [100 * sign, 0],
+    [-100 * sign, 0],
+  ]);
+  if (
+    neutral.first.vx !== coast.first.vx ||
+    neutral.last.x !== coast.last.x ||
+    neutral.wake !== 102
+  )
+    throw Error("neutral impulses changed motion");
+  const residual = volley(0.5, [
+    [1e8 * sign, 0.5],
+    [1, 0.5],
+    [-1e8 * sign, 0.5],
+  ]);
+  if (residual.first.vx !== 1 || residual.first.spin !== twist)
+    throw Error("lost residual or prior momentum");
+  const couple = volley(0, [
+    [1, 0.5],
+    [-1, -0.5],
+  ]);
+  if (couple.first.vx !== 0 || couple.first.spin !== 2 * twist)
+    throw Error("lost pure couple");
+}

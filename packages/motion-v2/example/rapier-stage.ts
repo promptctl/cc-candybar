@@ -84,7 +84,10 @@ export function stage(
   { world, poses, solver }: ReturnType<typeof installation>,
   start: number,
 ) {
-  let through = start;
+  // Quantize host instants once, before subtraction. Differences of
+  // fractional JS milliseconds can put an input on the preceding tick.
+  const micros = (now: number) => Math.round(now * 1000);
+  let through = micros(start);
   const time = world.time;
   function read() {
     const sample = world.read(poses);
@@ -92,9 +95,10 @@ export function stage(
     return picture(sample);
   }
   function advance(now: number) {
-    const elapsed = ms(now - through);
+    const at = micros(now);
+    const elapsed = ms((at - through) / 1000);
     const outcome = time.elapse(elapsed);
-    through = now;
+    through = at;
     return outcome;
   }
   return {

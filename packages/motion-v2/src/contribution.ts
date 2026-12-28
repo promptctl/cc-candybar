@@ -34,7 +34,7 @@ export interface Contribution<W extends symbol> extends Path<W> {
 export interface Incoming<W extends symbol> {
   readonly to: Lifetime<W>;
   readonly capture: () => Contribution<W>;
-  validate?: (read: () => unknown, check: () => void) => void;
+  prepare?: (check: () => void) => Contribution<W> | undefined;
 }
 export interface Delivery<W extends symbol> {
   readonly offer?: Contribution<W>;
@@ -191,14 +191,18 @@ export function inbox<W extends symbol, Q = unknown>(
     return policy.exact(amount as Q);
   }
   return {
-    validate(read: () => unknown, check: () => void) {
+    accept(capture: () => Contribution<W>, live: () => boolean) {
+      if (!live()) return;
+      const item = capture();
+      if (!live()) return;
       const validate = receiver.validateSubmission;
       if (validate) {
-        check();
-        const value = read() as Q;
-        check();
+        if (!live()) return;
+        const value = item.read() as Q;
+        if (!live()) return;
         Reflect.apply(validate, receiver, [value]);
       }
+      return live() ? item : undefined;
     },
     snapshot(): Outstanding[] {
       return pending.map(({ offer, origin }) => ({

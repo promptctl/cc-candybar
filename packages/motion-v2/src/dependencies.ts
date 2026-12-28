@@ -202,6 +202,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         next ??= new Map(plan.steps);
         next.set(step.owner, step);
       }
+      const baseline = plan.steps;
       if (incoming)
         for (const request of incoming) {
           const resolved = recipient(next ?? plan.steps, request.to);
@@ -211,12 +212,21 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               target: request.to,
               role: "receiver",
             } as const;
-          request.validate = resolved.inbox.validate;
+          request.prepare = (check) =>
+            resolved.inbox.accept(request.capture, () => {
+              check();
+              // A nested topology edit can retire the selected receiver.
+              // A receiver declared in this edit is still provisional.
+              return (
+                baseline === plan.steps ||
+                plan.steps.get(request.to) === resolved.step ||
+                added.includes(resolved.step)
+              );
+            });
         }
       if (!next) return undefined;
       const ordered = order(next);
       if (ordered.cause) return ordered;
-      const baseline = plan.steps;
       return {
         cause: undefined,
         current: () => baseline === plan.steps,

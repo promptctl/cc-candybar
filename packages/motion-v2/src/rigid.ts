@@ -74,15 +74,49 @@ function frame(moving: Map<symbol, Pose>, still: Map<symbol, Pose>) {
 }
 
 interface Push {
-  readonly handle: number;
   readonly impulse: { x: number; y: number };
   readonly at: { x: number; y: number };
 }
+type Blows = ReadonlyMap<number, readonly Push[]>;
+const empty: Blows = new Map();
 
-function integrate(world: R.World, pushes: readonly Push[]) {
-  for (const { handle, impulse, at } of pushes) {
+// Reduce each component in a reproducible order before touching velocity.
+// Retain small residuals even when two large terms cancel.
+function total(terms: number[]) {
+  let sum = 0,
+    correction = 0;
+  for (const term of terms.sort((a, b) => Math.abs(b) - Math.abs(a) || a - b)) {
+    const next = sum + term;
+    correction +=
+      Math.abs(sum) >= Math.abs(term) ? sum - next + term : term - next + sum;
+    sum = next;
+  }
+  return sum + correction;
+}
+
+function integrate(world: R.World, pushes: Blows) {
+  for (const [handle, batch] of pushes) {
     const body = world.getRigidBody(handle);
-    body.applyImpulseAtPoint(impulse, at, true);
+    if (batch.length === 1) {
+      const { impulse, at } = batch[0]!;
+      body.applyImpulseAtPoint(impulse, at, true);
+    } else {
+      const center = body.worldCom();
+      const moment = total(
+        batch.map(
+          ({ at, impulse }) =>
+            (at.x - center.x) * impulse.y - (at.y - center.y) * impulse.x,
+        ),
+      );
+      body.applyImpulse(
+        {
+          x: total(batch.map((p) => p.impulse.x)),
+          y: total(batch.map((p) => p.impulse.y)),
+        },
+        true,
+      );
+      body.applyTorqueImpulse(moment, true);
+    }
     // The next native step can reset an infinite velocity to zero.
     velocity(body);
   }
@@ -166,7 +200,7 @@ type Engine = ReturnType<typeof acquire>;
 function command(
   { bodies, dynamic }: Pick<Engine, "bodies" | "dynamic">,
   { target, at, x, y }: Strike,
-): Push {
+): Push & { handle: number } {
   const handle = bodies.get(target.id);
   if (
     handle === undefined ||
@@ -189,10 +223,10 @@ function command(
 function observe(
   { current, dynamic, bodies }: Pick<Engine, "current" | "dynamic" | "bodies">,
   world: R.World,
-  pushes: readonly Push[],
+  pushes: Blows,
 ) {
   const changed = new Set(current.moving.keys());
-  for (const { handle } of pushes) changed.add(dynamic.get(handle)!);
+  for (const handle of pushes.keys()) changed.add(dynamic.get(handle)!);
   world.forEachActiveRigidBody((body) =>
     changed.add(dynamic.get(body.handle)!),
   );
@@ -236,36 +270,44 @@ function participant() {
       },
     };
   }
-  const receiver: Receiver<Strike, readonly Push[]> = {
+  const receiver: Receiver<Strike, Blows> = {
     validateSubmission(kick) {
       command(engine, kick);
     },
-    receive: (batch) => batch.map((kick) => command(engine, kick)),
+    receive(batch) {
+      const grouped = new Map<number, Push[]>();
+      for (const kick of batch) {
+        const push = command(engine, kick);
+        const group = grouped.get(push.handle);
+        if (group) group.push(push);
+        else grouped.set(push.handle, [push]);
+      }
+      return grouped;
+    },
   };
-  const rule: Evolution<number, readonly Push[] | undefined, readonly [Frame]> =
-    {
-      initial: 0,
-      supports(step) {
-        return seconds(step) > 0;
-      },
-      evolve(prior, pushes = [], interval) {
-        const outcome = engine.simulation.step(
-          prior,
-          seconds(interval.step),
-          pushes,
-          (world) => observe(engine, world, pushes),
-        );
-        if (outcome.kind === "lost state") return outcome;
-        proposed = outcome.reading;
-        return {
-          next: prior + 1,
-          output: [proposed.value] as const,
-          needs: proposed.moving.size
-            ? [{ kind: "advance" as const, cause: "motion" }]
-            : [],
-        };
-      },
-    };
+  const rule: Evolution<number, Blows | undefined, readonly [Frame]> = {
+    initial: 0,
+    supports(step) {
+      return seconds(step) > 0;
+    },
+    evolve(prior, pushes = empty, interval) {
+      const outcome = engine.simulation.step(
+        prior,
+        seconds(interval.step),
+        pushes,
+        (world) => observe(engine, world, pushes),
+      );
+      if (outcome.kind === "lost state") return outcome;
+      proposed = outcome.reading;
+      return {
+        next: prior + 1,
+        output: [proposed.value] as const,
+        needs: proposed.moving.size
+          ? [{ kind: "advance" as const, cause: "motion" }]
+          : [],
+      };
+    },
+  };
   return { install, receiver, rule };
 }
 

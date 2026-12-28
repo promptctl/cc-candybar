@@ -348,6 +348,7 @@
       const at = now();
       run = stage(installation(fork), at);
       run.speed(at, Number(find("rate").value));
+      find("error").textContent = "";
       log = flight();
       run.observe(log.record);
       find("strike").disabled = true;

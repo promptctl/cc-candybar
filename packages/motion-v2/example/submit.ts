@@ -193,3 +193,65 @@ function invalid(forceOnly: Receiving<typeof scope, Quantity<"N">>) {
   });
 }
 void invalid;
+
+// Both copies are author code. Retirement between them, or during the
+// second one, invalidates a selected receiver before its admission rule.
+for (const retireAt of [1, 2, 0]) {
+  const world = createTimedWorld(Symbol(), step);
+  let copies = 0,
+    validations = 0;
+  const reading = result(world.install({ id: Symbol(), initial: 0 }));
+  const unrelated = result(world.install({ id: Symbol(), initial: 0 }));
+  const [port] = result(
+    world.edit(
+      (d) =>
+        [
+          d.receive(
+            [reading],
+            {
+              receive: receiver.receive,
+              validateSubmission() {
+                validations++;
+                if (retireAt) throw Error("retired receiver");
+              },
+            },
+            integrate,
+          ),
+        ] as const,
+    ),
+  );
+  const outcome = world.edit((d) =>
+    d.submit(port, "load", impulse, (q) => {
+      if (++copies === retireAt)
+        result(
+          world.edit((e) => {
+            e.withdraw(port);
+            e.withdraw(reading);
+          }),
+        );
+      if (!retireAt && copies === 2)
+        result(
+          world.edit((e) => {
+            e.install({ id: Symbol(), initial: 1 });
+            e.set(unrelated, 4);
+          }),
+        );
+      return copy(q);
+    }),
+  );
+  if (retireAt) {
+    if (
+      outcome.accepted ||
+      outcome.cause !== "inactive endpoint" ||
+      outcome.target !== port ||
+      validations ||
+      copies !== retireAt
+    )
+      throw Error("validation after retirement");
+  } else {
+    result(outcome);
+    if (validations !== 1 || result(world.read(unrelated)) !== 4)
+      throw Error("unrelated change rejected");
+  }
+  result(world.dispose());
+}
