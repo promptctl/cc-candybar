@@ -77,6 +77,147 @@ for (const [owner, peer] of [
   });
 
   const reexport = `export * from "${peer.name}"`;
+  const source = `${dir}/src/index.ts`;
+  const run = (changes: Files) =>
+    check({ ...installed, [source]: "export {}", ...changes }, peer.folder);
+  const rejects = (changes: Files) =>
+    assert.throws(() => run(changes), forbidden);
+
+  test(owner.name + " follows both declarations and executable files", () => {
+    const main = {
+      "node_modules/shared/package.json": {
+        name: "shared",
+        types: "./index.d.ts",
+        main: "./index.js",
+      },
+      "node_modules/shared/index.js": reexport,
+    };
+    run({ ...main, [source]: 'import type { X } from "shared"' });
+    const erased = { ...main, [source]: 'import { type X } from "shared"' };
+    run(erased);
+    rejects({
+      ...erased,
+      [`${dir}/tsconfig.json`]: {
+        compilerOptions: { verbatimModuleSyntax: true },
+      },
+    });
+    run({ ...main, [source]: 'export { type X } from "shared"' });
+    rejects({ ...main, [source]: 'import "shared"' });
+    rejects({
+      [source]: 'import "../../../lib/pair.js"',
+      "lib/pair.d.ts": "export type T = number",
+      "lib/pair.js": reexport,
+    });
+    for (const order of ["ab", "ba"]) {
+      run({
+        [source]: 'import type { X } from "../../../lib/only.js"',
+        "lib/only.ts": 'export * from "shared"',
+        ...main,
+      });
+      rejects({
+        ...main,
+        [source]: [...order]
+          .map((key) =>
+            key === "a"
+              ? 'import type { X } from "../../../lib/only.js"'
+              : 'import "../../../lib/only.js"',
+          )
+          .join(";"),
+        "lib/only.ts": 'export * from "shared"',
+      });
+    }
+  });
+
+  test(
+    owner.name + " follows only the selected runtime and types branches",
+    () => {
+      const library = "node_modules/shared/";
+      const shared = {
+        [`${dir}/tsconfig.json`]: { compilerOptions: { module: "NodeNext" } },
+        [library + "package.json"]: {
+          name: "shared",
+          exports: {
+            ".": {
+              import: { types: "./api.d.mts", default: "./api.mjs" },
+              require: { types: "./api.d.cts", default: "./api.cjs" },
+            },
+          },
+        },
+        [library + "api.d.mts"]: "export type T = number",
+        [library + "api.d.cts"]: "export type T = number",
+        [library + "api.mjs"]: "export {}",
+        [library + "api.cjs"]: "module.exports = {}",
+      };
+      const esm = { [`${dir}/src/use.mts`]: 'import "shared"' };
+      const cjs = { [`${dir}/src/use.cts`]: 'import lib = require("shared")' };
+      for (const [extension, selected, unused] of [
+        ["mjs", esm, cjs],
+        ["d.mts", esm, cjs],
+        ["cjs", cjs, esm],
+        ["d.cts", cjs, esm],
+      ] as const) {
+        const branch = {
+          ...shared,
+          [library + "api." + extension]:
+            extension === "cjs" ? `require("${peer.name}")` : reexport,
+        };
+        run({ ...branch, ...unused });
+        rejects({ ...branch, ...selected });
+      }
+    },
+  );
+
+  test(owner.name + " keeps the test's aliases through shared helpers", () => {
+    const helper = {
+      [source]: 'import "../../../lib/transitive.js"',
+      "lib/transitive.ts": 'export type { T } from "testAlias"',
+    };
+    run(helper);
+    rejects({
+      ...helper,
+      [`test/unit/${owner.folder}-indirect.ts`]:
+        'import "../../lib/transitive.js"',
+    });
+  });
+  test(owner.name + " follows compiler inputs outside the source tree", () => {
+    const config = `${dir}/tsconfig.json`;
+    const relative = `../${peer.folder}`;
+    rejects({ [config]: { files: [relative + "/src/index.ts"] } });
+    rejects({ [config]: { extends: relative + "/tsconfig.json" } });
+    rejects({ [config]: { references: [{ path: relative }] } });
+    rejects({ [config]: { compilerOptions: { types: [peer.name] } } });
+    rejects({
+      [config]: { extends: "../../base.json" },
+      "base.json": { extends: "./" + other + "/tsconfig.json" },
+    });
+  });
+  test(
+    owner.name + " distinguishes loader bindings from local functions",
+    () => {
+      const script = `${dir}/example/loader.mjs`;
+      const loader =
+        'import {createRequire as make} from "node:module"; const load = make(import.meta.url);';
+      run({
+        [script]: `${loader} function f(load){load("${peer.name}")} const require = x => x > 0; require(3)`,
+      });
+      rejects({ [script]: `${loader} load("${peer.name}")` });
+      rejects({ [script]: `${loader} load.resolve("${peer.name}")` });
+      const common = `${dir}/example/loader.cjs`;
+      const code = `const { createRequire: make } = require("node:module"); const load = make(__filename);`;
+      run({ [common]: `${code} function f(load){load("${peer.name}")}` });
+      rejects({ [common]: `${code} load("${peer.name}")` });
+      rejects({
+        [script]: `/** @typedef {import("${peer.name}").Value} Value */\nexport const x = 1`,
+      });
+      rejects({
+        [script]: `/** @import { Value } from "${peer.name}" */\nexport const x = 1`,
+      });
+      assert.throws(
+        () => run({ [script]: loader + "load(variable)" }),
+        /isolation/,
+      );
+    },
+  );
   const cases: Files = {
     "node_modules/shared/index.d.ts": reexport,
     "node_modules/shared/package.json": {

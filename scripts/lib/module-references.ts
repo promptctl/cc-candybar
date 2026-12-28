@@ -1,51 +1,19 @@
 import { readFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { createRequire, isBuiltin } from "node:module";
+import { dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { resolve as resolveImport } from "import-meta-resolve";
 import ts from "typescript";
-import { readTypeConfig, type TypeProject } from "./type-coverage.js";
-import { isCodeFile } from "../import-zones.mjs";
-
-// [LAW:single-enforcer] A single syntax walk covers erased and runtime edges.
-// A computed loader target cannot prove the package independent.
-function references(file: string) {
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(file, "utf8"),
-    ts.ScriptTarget.Latest,
-  );
-  const names = source.typeReferenceDirectives.map((ref) => ref.fileName);
-  for (const ref of source.referencedFiles)
-    names.push(resolve(dirname(file), ref.fileName));
-  function collect(node: ts.Node) {
-    let target: ts.Node | undefined;
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
-      target = node.moduleSpecifier;
-    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
-      target = node.argument.literal;
-    else if (ts.isExternalModuleReference(node)) target = node.expression;
-    else if (
-      ts.isCallExpression(node) &&
-      ["import", "require", "require.resolve", "module.require"].includes(
-        node.expression.getText(source),
-      )
-    ) {
-      target = node.arguments[0];
-      if (!target || !ts.isStringLiteralLike(target))
-        throw Error(
-          `Computed import prevents isolation checks for ${file}: ${node.getText(source)}`,
-        );
-    }
-    if (target && ts.isStringLiteralLike(target)) names.push(target.text);
-    ts.forEachChild(node, collect);
-  }
-  collect(source);
-  return names;
-}
 
 // [LAW:one-way-deps] Package identity and resolved path are independent
 // evidence. Either can still be known when a dependency isn't installed.
-type Reference = readonly [name: string, path?: string];
+export type Reference = readonly [
+  name: string,
+  path?: string,
+  execute?: boolean,
+];
 
-function* packageReferences(
+export function* packageReferences(
   file: string,
   includeDev: boolean,
 ): Iterable<Reference> {
@@ -71,44 +39,223 @@ function* packageReferences(
   }
 }
 
-function* imports(
-  file: string,
-  configs: ts.CompilerOptions[],
-): Iterable<Reference> {
-  for (const name of references(file)) {
-    yield [name];
-    for (const config of configs) {
-      const target = ts.resolveModuleName(
-        name,
-        file,
-        config,
-        ts.sys,
-      ).resolvedModule;
-      if (target)
-        yield [target.packageId?.name ?? name, target.resolvedFileName];
-      else if (name.startsWith(".")) yield [name, resolve(dirname(file), name)];
+// [LAW:locality-or-seam] A local function called require does not load a
+// package. Bind just this file to distinguish local names and Node loaders.
+function loaderBindings(source: ts.SourceFile) {
+  const nodeModule = (node?: ts.Expression) =>
+    node &&
+    ts.isStringLiteral(node) &&
+    ["node:module", "module"].includes(node.text);
+  const options = { allowJs: true, noResolve: true, noLib: true, types: [] };
+  const host = ts.createCompilerHost(options);
+  host.getSourceFile = (file) =>
+    file === source.fileName ? source : undefined;
+  const checker = ts
+    .createProgram([source.fileName], options, host)
+    .getTypeChecker();
+
+  function binding(
+    node: ts.Expression,
+    seen = new Set<ts.Node>(),
+  ): string | undefined {
+    if (seen.has(node)) return;
+    seen.add(node);
+    if (ts.isIdentifier(node)) {
+      const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
+      if (!decl)
+        return node.text === "require" || node.text === "module"
+          ? node.text
+          : undefined;
+      if (ts.isVariableDeclaration(decl) && decl.initializer)
+        return binding(decl.initializer, seen);
+      if (ts.isBindingElement(decl) && ts.isObjectBindingPattern(decl.parent)) {
+        const owner = decl.parent.parent;
+        if (
+          ts.isVariableDeclaration(owner) &&
+          owner.initializer &&
+          binding(owner.initializer, seen) === "module"
+        )
+          return (decl.propertyName ?? decl.name).getText(source);
+      }
+      if (
+        ts.isImportSpecifier(decl) ||
+        ts.isNamespaceImport(decl) ||
+        ts.isImportClause(decl)
+      ) {
+        const statement = ts.findAncestor(decl, ts.isImportDeclaration);
+        if (!nodeModule(statement?.moduleSpecifier)) return;
+        if (ts.isImportSpecifier(decl))
+          return (decl.propertyName ?? decl.name).text;
+        return "module";
+      }
     }
+    if (ts.isPropertyAccessExpression(node)) {
+      const owner = binding(node.expression, seen);
+      if (owner === "module") return node.name.text;
+      if (owner === "require" && node.name.text === "resolve") return "require";
+    }
+    if (ts.isCallExpression(node)) {
+      const call = binding(node.expression, seen);
+      if (call === "createRequire") return "require";
+      if (call === "require" && nodeModule(node.arguments[0])) return "module";
+    }
+    return undefined;
   }
+  return (node: ts.Expression) => binding(node) === "require";
 }
 
-// [LAW:one-source-of-truth] A file may belong to several projects. Each
-// package sees all applicable aliases, regardless of project order.
-export function projectReferences(projects: readonly TypeProject[]) {
-  const contexts = projects.map(({ parsed }) => ({
-    files: new Set(parsed.fileNames),
-    options: parsed.options,
-  }));
-  return function referencesFrom(dir: string) {
-    const project = readTypeConfig(join(dir, "tsconfig.json"));
-    if (!project) throw Error("Cannot read project in " + dir);
-    return (file: string) => {
-      if (basename(file) === "package.json")
-        return packageReferences(file, dirname(file) === dir);
-      if (!isCodeFile(file)) return [];
-      const configs = [project.options];
-      for (const { files, options } of contexts)
-        if (files.has(file)) configs.push(options);
-      return imports(file, configs);
-    };
-  };
+function runtimeTarget(file: string, name: string, mode: ts.ResolutionMode) {
+  try {
+    if (mode === ts.ModuleKind.CommonJS)
+      return createRequire(file).resolve(name);
+    const url = resolveImport(name, pathToFileURL(file).href);
+    if (url.startsWith("file:")) return fileURLToPath(url);
+  } catch (error) {
+    // An absent optional package or an erased source path may still resolve
+    // as a type. The specifier and relative path remain boundary evidence.
+    if (
+      !(
+        error instanceof Error &&
+        "code" in error &&
+        [
+          "MODULE_NOT_FOUND",
+          "ERR_MODULE_NOT_FOUND",
+          "ERR_PACKAGE_PATH_NOT_EXPORTED",
+          "ERR_PACKAGE_IMPORT_NOT_DEFINED",
+          "ERR_UNSUPPORTED_DIR_IMPORT",
+        ].includes(String(error.code))
+      )
+    )
+      throw error;
+  }
+  return undefined;
+}
+
+export function typeReference(
+  file: string,
+  name: string,
+  options: ts.CompilerOptions,
+): Reference {
+  const target = ts.resolveTypeReferenceDirective(
+    name,
+    file,
+    options,
+    ts.sys,
+  ).resolvedTypeReferenceDirective;
+  return [target?.packageId?.name ?? name, target?.resolvedFileName];
+}
+
+// [LAW:one-way-deps] A declaration can hide a different runtime entry.
+// An erased use must not make that executable entry reachable.
+export function imports(
+  file: string,
+  options: ts.CompilerOptions,
+  execute: boolean,
+) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      impliedNodeFormat: ts.getImpliedNodeFormatForFile(
+        file,
+        undefined,
+        ts.sys,
+        options,
+      ),
+    },
+    true,
+  );
+  const result: Reference[] = [];
+  for (const ref of source.typeReferenceDirectives)
+    result.push([ref.fileName], typeReference(file, ref.fileName, options));
+  for (const ref of source.referencedFiles)
+    result.push([ref.fileName, resolve(dirname(file), ref.fileName)]);
+
+  function follow(
+    target: ts.Expression | undefined,
+    runtime: boolean,
+    mode?: ts.ResolutionMode,
+  ) {
+    if (!target || !ts.isStringLiteralLike(target)) {
+      // Installed libraries can select a native binary at runtime. Check
+      // their declared dependencies and each statically named import.
+      if (file.includes(sep + "node_modules" + sep)) return;
+      throw Error(
+        `Computed import prevents isolation checks for ${file}: ${target?.getText(source)}`,
+      );
+    }
+    const name = target.text;
+    if (isBuiltin(name)) return;
+    result.push([name]);
+    mode ??= ts.getModeForUsageLocation(source, target, options);
+    const resolved = ts.resolveModuleName(
+      name,
+      file,
+      options,
+      ts.sys,
+      undefined,
+      undefined,
+      mode,
+    ).resolvedModule;
+    const live = runtime && execute && !source.isDeclarationFile;
+    if (resolved)
+      result.push([
+        resolved.packageId?.name ?? name,
+        resolved.resolvedFileName,
+        live && !/\.d\.[cm]?ts$/.test(resolved.resolvedFileName),
+      ]);
+    if (live) {
+      const path = runtimeTarget(file, name, mode);
+      if (path) result.push([name, path, true]);
+    }
+    if (!resolved && name.startsWith("."))
+      result.push([name, resolve(dirname(file), name), live]);
+  }
+
+  // [LAW:one-source-of-truth] With verbatim emit, inline type specifiers
+  // leave an empty import or export that still loads the module.
+  function executes(node: ts.ImportDeclaration | ts.ExportDeclaration) {
+    const clause = ts.isImportDeclaration(node) ? node.importClause : node;
+    if (clause?.isTypeOnly) return false;
+    if (!clause || options.verbatimModuleSyntax) return true;
+    const names = ts.isImportClause(clause)
+      ? clause.namedBindings
+      : clause.exportClause;
+    if (ts.isImportClause(clause) && clause.name) return true;
+    return (
+      !names ||
+      !("elements" in names) ||
+      !names.elements.length ||
+      names.elements.some((specifier) => !specifier.isTypeOnly)
+    );
+  }
+  let loader: ReturnType<typeof loaderBindings> | undefined;
+  const hasLoader = /\b(require|createRequire)\b/.test(source.text);
+  const jsdoc =
+    /\.[cm]?jsx?$/.test(file) &&
+    /@(import|[a-zA-Z]+[^\n]*import\s*\()/.test(source.text);
+  function collect(node: ts.Node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier) follow(node.moduleSpecifier, executes(node));
+    } else if (ts.isJSDocImportTag(node)) follow(node.moduleSpecifier, false);
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+      follow(node.argument.literal, false);
+    else if (ts.isExternalModuleReference(node))
+      follow(node.expression, !node.parent.isTypeOnly, ts.ModuleKind.CommonJS);
+    else if (ts.isCallExpression(node)) {
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword)
+        follow(node.arguments[0], true, ts.ModuleKind.ESNext);
+      else if (
+        hasLoader &&
+        (loader ??= loaderBindings(source))(node.expression)
+      )
+        follow(node.arguments[0], true, ts.ModuleKind.CommonJS);
+    }
+    if (jsdoc) {
+      for (const child of node.getChildren(source)) collect(child);
+    } else ts.forEachChild(node, collect);
+  }
+  collect(source);
+  return result;
 }
