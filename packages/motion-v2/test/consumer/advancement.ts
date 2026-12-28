@@ -332,3 +332,35 @@ function alternativeType(d: Parameters<Parameters<typeof w.edit>[0]>[0]) {
   // @ts-expect-error A numeric cell cannot accept the second possible result.
   d.evolve(alternating, {}, [s.a]);
 }
+
+// A dependency on the solver's lifetime observes no private state changes.
+const hidden = createWorld(Symbol());
+let checks = 0;
+const run = value(
+  hidden.edit((d) => {
+    const drive = d.install(cell(0)),
+      output = d.install(cell(0));
+    const active = d.evolve(counter, { speed: accepted(drive) }, [output]);
+    const link = d.connect({
+      id: Symbol(),
+      endpoints: { active },
+      requirements: {
+        active: {
+          accepts: (id) => {
+            checks++;
+            return id === counter.id;
+          },
+        },
+      },
+    });
+    return { active, link, drive, output };
+  }),
+);
+value(hidden.set(run.drive, 4));
+value(hidden.compute(3));
+if (
+  checks !== 1 ||
+  value(hidden.read(run.output)) !== 8 ||
+  hidden.withdraw(run.active).accepted
+)
+  throw Error("private history invalidated a public binding");

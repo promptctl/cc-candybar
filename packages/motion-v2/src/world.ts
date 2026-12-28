@@ -35,7 +35,7 @@ import type {
   EvolutionResult,
 } from "./description.js";
 import {
-  calculate,
+  ordered,
   empty,
   replan,
   type Calculation,
@@ -176,11 +176,14 @@ function assemble<T>(
     : fields;
 }
 
-// [LAW:types-are-the-program] An edit resolves a plan from its proposed
-// membership. A step supplies its new plan and time together.
+// [LAW:types-are-the-program] A step supplies its resulting work and time
+// together. An edit leaves pending work in place.
 interface Change<R> {
   readonly request: R;
-  readonly step?: { readonly at: Clock; readonly plan: Execution };
+  readonly step?: {
+    readonly at: Clock;
+    readonly continuous: ReadonlySet<Calculation>;
+  };
 }
 
 function proposal<W extends symbol>(
@@ -284,7 +287,6 @@ function proposal<W extends symbol>(
     const changed = cell !== member.cell;
     // An unchanged assignment still conflicts with a second assignment.
     changes.set(target, changed ? { ...member, cell } : member);
-    return changed;
   }
 
   function compute(at: Clock) {
@@ -293,7 +295,8 @@ function proposal<W extends symbol>(
       to: at.tick,
       stepNs: at.stepNs,
     });
-    const plan = calculate(execution, (item, changed) => {
+    const continuous = new Set<Calculation>();
+    for (const item of ordered(execution)) {
       const member = members.get(item.ref)!;
       const entries = item.inputs.map((input): [PropertyKey, unknown] => {
         const source =
@@ -323,16 +326,14 @@ function proposal<W extends symbol>(
       if (result.output.length !== item.destinations.length)
         return reject(item.ref, "complete result", "wrong output count");
       if (result.kind === "advance") {
+        continuous.add(item);
         changes.set(item.ref, { ...member, computation: result.next });
       }
       for (const [index, target] of item.destinations.entries()) {
-        if (write(target, members.get(target)!, result.output[index]))
-          changed(target);
+        write(target, members.get(target)!, result.output[index]);
       }
-      return result.kind === "advance" ? "continuous" : "derived";
-    });
-    if ("accepted" in plan) return plan;
-    return { request: {}, step: { at, plan } };
+    }
+    return { request: {}, step: { at, continuous } };
   }
 
   function calculation<Id extends symbol>(
@@ -478,11 +479,16 @@ function proposal<W extends symbol>(
       fields(change.request).map(([key, local]) => [key, resolve(local)]),
     );
     if (failure) return failure;
-    for (const [ref, member] of changes)
-      if (member === members.get(ref)) changes.delete(ref);
+    // Private solver history can change without changing any reading.
+    const values = new Set<Admission>();
+    for (const [ref, member] of changes) {
+      const previous = members.get(ref);
+      if (member === previous) changes.delete(ref);
+      else if (member.cell !== previous?.cell) values.add(ref);
+    }
     const next = arrangement(current, inputs, retired);
     const affected = new Set([
-      ...changes.keys(),
+      ...values,
       ...retired,
       ...inputs.map((use) => use.target),
     ]);
@@ -497,13 +503,18 @@ function proposal<W extends symbol>(
           read: member.cell.read,
         },
         name,
-        (use) => changes.has(target) || added.has(use.connection),
+        (use) => values.has(target) || added.has(use.connection),
       );
       if (problem) return problem;
     }
-    const plan =
-      change.step?.plan ??
-      replan(execution, calculations, retired, changes.keys(), name);
+    const plan = replan(
+      execution,
+      calculations,
+      retired,
+      values,
+      name,
+      change.step?.continuous,
+    );
     if ("accepted" in plan) return plan;
     const refused = prepare(added.values());
     if (refused) return refused;

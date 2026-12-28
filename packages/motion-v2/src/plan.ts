@@ -125,6 +125,7 @@ export function replan(
   retired: ReadonlySet<Admission>,
   changes: Iterable<Admission>,
   name: (ref: Admission) => Target<symbol>,
+  continuous?: ReadonlySet<Calculation>,
 ): Execution | Rejection {
   let graph = prior.graph;
   if (added.length || retired.size) {
@@ -137,42 +138,27 @@ export function replan(
       graph = compiled;
     }
   }
-  const due = new Set([...prior.due].filter((item) => !retired.has(item.ref)));
+  // [LAW:one-source-of-truth] Once a step completes only continuous work
+  // persists. Edits preserve work still due from the previous acceptance.
+  const due = new Set(
+    continuous ?? [...prior.due].filter((item) => !retired.has(item.ref)),
+  );
   for (const item of added) due.add(item);
   for (const changed of changes) {
-    const producer = graph.writers.get(changed);
+    const producer = !continuous && graph.writers.get(changed);
     if (producer) due.add(producer);
     for (const reader of graph.previous.get(changed) ?? []) due.add(reader);
   }
   return { graph, due };
 }
 
-// [LAW:no-ambient-temporal-coupling] A round starts from accepted inputs.
-// A changed result can make a previous-value reader due on the next round.
-export function calculate(
-  execution: Execution,
-  evaluate: (
-    item: Calculation,
-    changed: (target: Admission) => void,
-  ) => "continuous" | "derived" | Rejection,
-): Execution | Rejection {
+export function ordered(execution: Execution) {
   const { graph } = execution;
-  const due = new Set(execution.due),
-    next = new Set<Calculation>();
+  const due = new Set(execution.due);
   // Set iteration visits newly added consumers once, including at joins.
   for (const item of due)
     for (const destination of item.destinations)
       for (const reader of graph.current.get(destination) ?? [])
         due.add(reader);
-  const order = [...due].sort(
-    (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
-  );
-  for (const item of order) {
-    const result = evaluate(item, (target) => {
-      for (const reader of graph.previous.get(target) ?? []) next.add(reader);
-    });
-    if (typeof result !== "string") return result;
-    if (result === "continuous") next.add(item);
-  }
-  return { graph, due: next };
+  return [...due].sort((a, b) => graph.rank.get(a)! - graph.rank.get(b)!);
 }
