@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -49,10 +50,9 @@ function examplesFrom(pkg, cwd) {
   const readme = readFileSync(join(pkg, "README.md"), "utf8");
   const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
   assert.ok(examples.length);
-  return examples.map(([, code], index) => {
+  examples.forEach(([, code], index) => {
     const file = `example-${index}.ts`;
     writeFileSync(join(cwd, file), code + "\n");
-    return file;
   });
 }
 
@@ -62,8 +62,12 @@ test("a clean consumer can load the package and use its public types", (t) => {
   writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
-  const files = examplesFrom(pkg, cwd);
-  run(cwd, ["position.ts", "suspension.ts", ...files], "ES2022");
+  examplesFrom(pkg, cwd);
+  const solver = "rapier.ts";
+  const files = readdirSync(cwd).filter(
+    (file) => file.endsWith(".ts") && file !== solver,
+  );
+  run(cwd, files, "ES2022");
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
@@ -80,7 +84,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
       "@promptctl/rapier2d-compat"
     ],
   );
-  run(cwd, ["rapier.ts"], "ES2022,ESNext.Disposable,WebWorker");
+  run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
 });
 
 function run(cwd, files, lib) {

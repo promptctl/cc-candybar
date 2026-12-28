@@ -165,9 +165,7 @@ const jestConfig = "Jest reads this bootstrap before installing its worker globa
 const lintConfig = "ESLint loads its own flat configuration to construct the rules.";
 const claudeTyped = "Hooks wiring typed against the declarations Claude Code generates, which are not ours to commit; `claude plugin validate plugin` checks it.";
 const exemptions = {
-  "packages/motion-v2/example/suspension.ts": "The packed consumer test compiles the sheet and hinge using only the public declarations.",
-  "packages/motion-v2/example/position.ts": "The packed consumer test compiles this against the installed declarations with ES2022 alone.",
-  "packages/motion-v2/example/rapier.ts": "The packed consumer test type-checks and runs this application against the separately installed Rapier fork.",
+  "packages/motion-v2/example/": "packages/motion-v2/test/package.test.mjs compiles these consumers against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "jest.config.js": jestConfig,
   "jest.worker.config.js": jestConfig,
