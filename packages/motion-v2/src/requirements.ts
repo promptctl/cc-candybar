@@ -68,3 +68,19 @@ export function check(
   }
   return undefined;
 }
+
+export function rebind(
+  prior: Requirements,
+  ref: (old: Admission) => Admission,
+): Requirements {
+  return new Map(
+    Array.from(prior, ([subject, group]) => [
+      ref(subject),
+      group.map((use) => ({
+        ...use,
+        target: ref(use.target),
+        connection: ref(use.connection),
+      })),
+    ]),
+  );
+}

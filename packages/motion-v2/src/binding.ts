@@ -146,6 +146,7 @@ export type Connection<
 };
 
 export interface Provider {
+  readonly continuation?: "exact";
   readonly name: string;
   prepare(retain: (release: () => void) => void): void | string;
 }
@@ -256,6 +257,7 @@ export type Participant<
   O extends readonly [unknown, ...unknown[]],
 > = Description<Id, S> &
   State<S, Evolution<S, I, O>> & {
+    readonly continuation?: "exact";
     readonly initialNeeds: ReadonlyArray<Need<keyof I>>;
   };
 

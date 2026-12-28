@@ -303,3 +303,68 @@ export function* ordered(
     if (reasons.length) yield { item, reasons };
   }
 }
+
+// [LAW:no-ambient-temporal-coupling] Installation would introduce new
+// initial work and reject a retry already due on the saved tick.
+export function resume(
+  prior: Execution,
+  ref: (old: Admission) => Admission,
+): Execution {
+  const items = new Map<Calculation, Calculation>();
+  function item(old: Calculation) {
+    const found = items.get(old);
+    if (found) return found;
+    const next = {
+      ...old,
+      ref: ref(old.ref),
+      destinations: old.destinations.map(ref),
+      inputs: old.inputs.map((input) => ({
+        ...input,
+        target: ref(input.target),
+      })),
+    };
+    items.set(old, next);
+    return next;
+  }
+  const { graph } = prior;
+  function readers(index: Graph["current"]) {
+    return new Map(
+      Array.from(index, ([target, group]) => [
+        ref(target),
+        new Set(Array.from(group, item)),
+      ]),
+    );
+  }
+  return {
+    graph: {
+      rank: new Map(
+        Array.from(graph.rank, ([owner, rank]) => [item(owner), rank]),
+      ),
+      writers: new Map(
+        Array.from(graph.writers, ([target, writer]) => [
+          ref(target),
+          item(writer),
+        ]),
+      ),
+      current: readers(graph.current),
+      previous: readers(graph.previous),
+    },
+    due: new Map(
+      Array.from(prior.due, ([owner, reasons]) => [
+        item(owner),
+        reasons.map((reason) =>
+          "target" in reason
+            ? Object.freeze({ ...reason, target: ref(reason.target) })
+            : reason,
+        ),
+      ]),
+    ),
+    agenda: new Calendar(
+      prior.agenda.requests.map((entry) =>
+        entry.kind === "deadline"
+          ? { ...entry, owner: ref(entry.owner), item: item(entry.item) }
+          : { ...entry, owner: ref(entry.owner), target: ref(entry.target) },
+      ),
+    ),
+  };
+}

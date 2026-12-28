@@ -470,6 +470,9 @@ for (const dispose of [false, true]) {
   if (refused.accepted || refused.cause !== "missing endpoint")
     throw Error("lost veto");
   equal(values.join(), "0");
+  const save = repair.checkpoint("exact", {});
+  if (save.accepted || save.cause !== "pending controller response")
+    throw Error("lost deferred host response");
   stop();
   if (dispose) value(repair.dispose());
   else {

@@ -1,4 +1,11 @@
 import {
+  Checkpoint,
+  identities,
+  type Branch,
+  type Selected,
+  type Bindings as Restored,
+} from "./checkpoint.js";
+import {
   inspect,
   inspectWake,
   scheduled as describeRequest,
@@ -13,6 +20,7 @@ import {
   observations,
   emissions,
   type Cursor,
+  type Unread,
   type Sample,
   type Retirement,
 } from "./observation.js";
@@ -67,6 +75,7 @@ import {
   ordered,
   empty,
   replan,
+  resume,
   type Calculation,
   type Execution,
   type Dependency,
@@ -74,17 +83,20 @@ import {
 import { causeOf, prepare, release } from "./resources.js";
 import {
   arrangement,
+  rebind,
   check,
   type Requirement,
   type Requirements,
 } from "./requirements.js";
 
 interface Cell {
+  readonly remap?: (ref: (old: Admission) => Admission) => Cell;
   readonly read: () => unknown;
   readonly update: (input: unknown) => Cell;
 }
 
 interface Member {
+  readonly providers: readonly Provider[];
   readonly cell: Cell;
   readonly computation?: Computation;
   readonly combine?: Combine<unknown, string>;
@@ -119,6 +131,7 @@ type Computation =
   | { readonly derive: Operation<unknown, unknown> }
   | {
       readonly history: Cell;
+      readonly continuation?: "exact";
       readonly needs: readonly Need[];
       readonly evolve: Evolution<unknown, unknown, readonly unknown[]>;
     };
@@ -161,7 +174,6 @@ function reject(
 
 interface Addition {
   readonly local: Local;
-  readonly providers: readonly Provider[];
   readonly member: Member;
 }
 
@@ -206,6 +218,20 @@ function assemble<T>(
   return length !== undefined
     ? Object.assign(new Array<T>(length), fields)
     : fields;
+}
+
+// [LAW:one-way-deps] Only a binding contains live addresses. Preserve
+// tuple and named roles when moving it to another world.
+function links(roles: object): Cell {
+  return {
+    ...cell(roles, (value) => value),
+    remap(ref) {
+      const bindings = fields(roles as Record<PropertyKey, Admission>).map(
+        ([key, target]): [PropertyKey, Admission] => [key, ref(target)],
+      );
+      return links(Object.freeze(assemble(shape(roles), bindings)));
+    },
+  };
 }
 
 // [LAW:types-are-the-program] A step supplies its resulting work and time
@@ -276,8 +302,8 @@ function proposal<W extends symbol>(
     locals.set(key, ref);
     added.set(ref, {
       local: key,
-      providers: options.providers ?? [],
       member: {
+        providers: [...(options.providers ?? [])],
         cell,
         ...role,
         capacity: options.capacity,
@@ -641,6 +667,7 @@ function proposal<W extends symbol>(
         sources,
         {
           history: captured(participant),
+          continuation: participant.continuation,
           needs: captureNeeds(participant.initialNeeds),
           evolve: participant.evolution.bind(participant) as Evolution<
             unknown,
@@ -658,11 +685,7 @@ function proposal<W extends symbol>(
     ) {
       const ref = new Query<W, Id, I, O>(instance, id, operation);
       const bound = endpoints(ref, sources);
-      return add(
-        ref,
-        cell(bound, (value) => value),
-        {},
-      );
+      return add(ref, links(bound), {});
     },
     connect<Id extends symbol, Roles extends Record<PropertyKey, Target<W>>>(
       link: Connection<Id, Roles>,
@@ -679,11 +702,7 @@ function proposal<W extends symbol>(
         const accepts = rule.accepts.bind(rule) as Operation<unknown, boolean>;
         return { claim: rule.claim, accepts: (read) => accepts(read()) };
       });
-      const local = add(
-        ref,
-        cell(bound, (value) => value),
-        options,
-      );
+      const local = add(ref, links(bound), options);
       for (const role of required)
         failure = reject(local, String(role), "missing endpoint");
       return local;
@@ -779,16 +798,32 @@ function proposal<W extends symbol>(
   };
 }
 
+interface State {
+  readonly clock: Clock;
+  readonly members: Map<Admission, Member>;
+  readonly requirements: Requirements;
+  readonly execution: Execution;
+  readonly revision: number;
+}
+
 export function createWorld<W extends symbol>(
-  _scope: W,
+  scope: W,
   { stepNs = 10_000_000n } = {},
 ) {
-  let clock = initial(stepNs);
-  const instance = Symbol();
-  const members = new Map<Admission, Member>();
-  let requirements: Requirements = new Map();
-  let execution = empty();
-  let revision = 0;
+  return live(scope, Symbol(), {
+    clock: initial(stepNs),
+    members: new Map(),
+    requirements: new Map(),
+    execution: empty(),
+    revision: 0,
+  }).world;
+}
+
+function live<W extends symbol>(
+  _scope: W,
+  instance: symbol,
+  { clock, members, requirements, execution, revision }: State,
+) {
   const delivery = observations(() => execution.agenda.hasInputAt(clock.tick));
   let state: "available" | "disposed" | "edit in progress" | Fault =
     "available";
@@ -1012,7 +1047,59 @@ export function createWorld<W extends symbol>(
     });
   }
 
-  return {
+  function checkpoint<S extends Selected<W>>(
+    guarantee: "exact",
+    selected: S,
+  ): Outcome<Checkpoint<S>> {
+    return exclusive(() => {
+      if (delivery.pending)
+        return reject("world", guarantee, "pending controller response");
+      const snapshot = new Map<Admission, Member>();
+      for (const [ref, member] of members) {
+        const rule = member.computation;
+        if (rule && "evolve" in rule && rule.continuation !== guarantee)
+          return reject(
+            ref,
+            guarantee,
+            "participant does not support exact continuation",
+          );
+        const missing = member.providers.find(
+          (provider) => provider.continuation !== guarantee,
+        );
+        if (missing)
+          return reject(
+            ref,
+            guarantee,
+            "provider lacks exact continuation: " + missing.name,
+          );
+        snapshot.set(ref, { ...member, releases: [] });
+      }
+      const handles: Array<[PropertyKey, Admission | Unread]> = [];
+      const saved = new Map<Cursor<unknown>, Unread>();
+      for (const [key, binding] of fields(selected)) {
+        if (binding instanceof Admission) {
+          if (!members.has(binding))
+            return Admission.rejection(binding, instance);
+          handles.push([key, binding]);
+        } else {
+          const cursor = saved.get(binding) ?? delivery.save(binding);
+          if (!cursor)
+            return reject("world", guarantee, "unknown or withdrawn cursor");
+          saved.set(binding, cursor);
+          handles.push([key, cursor]);
+        }
+      }
+      return accepted(
+        save<S>(
+          { clock, members: snapshot, requirements, execution, revision },
+          handles,
+        ),
+      );
+    });
+  }
+
+  const world = {
+    checkpoint,
     get fault() {
       return typeof state === "object" ? state : undefined;
     },
@@ -1129,4 +1216,51 @@ export function createWorld<W extends symbol>(
       return delivery.reported(accepted(undefined, release(old)));
     },
   };
+  return { world, delivery };
+}
+
+// [LAW:effects-at-boundaries] The checkpoint closes over accepted data,
+// never the running world, host subscriptions or resource releases.
+function save<S>(
+  state: State,
+  handles: Array<[PropertyKey, Admission | Unread]>,
+): Checkpoint<S> {
+  function restore<W extends symbol>(scope: W): Outcome<Branch<W, S>> {
+    const instance = Symbol();
+    const ref = identities(instance);
+    const members = new Map<Admission, Member>();
+    for (const [prior, member] of state.members) {
+      const cell = member.cell.remap?.(ref) ?? member.cell;
+      members.set(ref(prior), { ...member, cell, releases: [] });
+    }
+    const { clock, revision } = state;
+    const execution = resume(state.execution, ref);
+    const requirements = rebind(state.requirements, ref);
+    const { world, delivery } = live(scope, instance, {
+      clock,
+      revision,
+      members,
+      execution,
+      requirements,
+    });
+    const reader = delivery.restoreReaders(ref);
+    const bindings = Object.fromEntries(
+      handles.map(([key, handle]) => [
+        key,
+        handle instanceof Admission ? ref(handle) : reader(handle),
+      ]),
+    ) as Restored<S, W>;
+    const issue = prepare(
+      Array.from(members, ([local, member]) => ({ local, member })),
+    );
+    if (issue) return issue;
+    return {
+      accepted: true,
+      result: { world, bindings },
+      accounting: [],
+      revision,
+      tick: clock.tick,
+    };
+  }
+  return new Checkpoint<S>(restore);
 }

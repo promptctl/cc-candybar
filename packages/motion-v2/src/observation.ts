@@ -33,6 +33,11 @@ export interface Cursor<T> {
 
 type Entry = Occurrence<Emission>;
 type Batch = Map<Admission, Entry[]>;
+export interface Unread {
+  readonly stream: object;
+  readonly live: readonly Admission[];
+  readonly pending: ReadonlyArray<Entry | Retirement>;
+}
 
 function physicalTime(a: Pick<Entry, "offsetNs">, b: Pick<Entry, "offsetNs">) {
   return a.offsetNs < b.offsetNs ? -1 : a.offsetNs > b.offsetNs ? 1 : 0;
@@ -182,6 +187,7 @@ export function observations(inputPending: () => boolean) {
       (at: Publication, ends: Map<Admission, Retirement>) => void
     >();
   const cursors = subscriptions<Deliver>();
+  const readers = new WeakMap<Cursor<unknown>, () => Unread>();
 
   function cursor<T>(
     events: Events<T>,
@@ -194,12 +200,18 @@ export function observations(inputPending: () => boolean) {
         requirement: "producer order",
         cause: "ambiguous merge",
       };
-    const pending: Array<Entry | Retirement> = [];
+    return listen<T>(events, producers, []);
+  }
+  function listen<T>(
+    stream: object,
+    producers: readonly Admission[],
+    pending: Array<Entry | Retirement>,
+  ): Cursor<T> {
     const { live, remove, stop } = cursors.add(producers, (batch, retired) => {
       const found: Entry[] = [];
       for (const ref of live)
         for (const entry of batch.get(ref) ?? [])
-          if (entry.value.stream === events) found.push(entry);
+          if (entry.value.stream === stream) found.push(entry);
       // The set visits producers in declared order, then each batch in
       // local order. A stable time sort retains exactly those ties.
       found.sort(physicalTime);
@@ -213,7 +225,7 @@ export function observations(inputPending: () => boolean) {
         }
       }
     });
-    return {
+    const reader: Cursor<T> = {
       take() {
         const result = pending.map((entry) =>
           entry.kind === "retired"
@@ -224,9 +236,40 @@ export function observations(inputPending: () => boolean) {
         return result;
       },
       unsubscribe() {
+        readers.delete(reader);
         stop();
         pending.length = 0;
       },
+    };
+    readers.set(reader, () => ({
+      stream,
+      live: [...live],
+      pending: [...pending],
+    }));
+    return reader;
+  }
+
+  function restoreReaders(ref: (old: Admission) => Admission) {
+    const terminal = new Map<Retirement, Retirement>();
+    const restored = new Map<Unread, Cursor<unknown>>();
+    return (saved: Unread) => {
+      const prior = restored.get(saved);
+      if (prior) return prior;
+      const reader = listen(
+        saved.stream,
+        saved.live.map(ref),
+        saved.pending.map((entry) => {
+          if (entry.kind === "event")
+            return { ...entry, producer: ref(entry.producer) };
+          const end =
+            terminal.get(entry) ??
+            Object.freeze({ ...entry, subject: ref(entry.subject) });
+          terminal.set(entry, end);
+          return end;
+        }),
+      );
+      restored.set(saved, reader);
+      return reader;
     };
   }
 
@@ -302,6 +345,13 @@ export function observations(inputPending: () => boolean) {
   }
   return {
     cursor,
+    restoreReaders,
+    save(reader: Cursor<unknown>) {
+      return readers.get(reader)?.();
+    },
+    get pending() {
+      return responses.length > 0;
+    },
     watch,
     publish,
     respond,

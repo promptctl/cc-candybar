@@ -33,3 +33,4 @@ export type {
   Origin,
 } from "./inspection.js";
 export type { Reason } from "./plan.js";
+export type { Checkpoint, Branch } from "./checkpoint.js";
