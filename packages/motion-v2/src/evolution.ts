@@ -6,8 +6,8 @@ export interface AdvanceNeed {
   readonly kind: "advance";
   readonly cause: string;
 }
-export interface Activity {
-  readonly occurrences?: readonly Scalar[];
+export interface Activity<E extends Scalar = Scalar> {
+  readonly occurrences?: readonly E[];
   readonly needs: readonly AdvanceNeed[];
 }
 // Only the solver knows whether it can recover its previous state.
@@ -44,20 +44,20 @@ type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
 type Covered<O> = O extends readonly unknown[]
   ? Between<Position<keyof O>>
   : never;
-export interface Evolved<S, O> extends Activity {
+export interface Evolved<S, O, E extends Scalar = Scalar> extends Activity<E> {
   readonly exchanges?: ReadonlyArray<Covered<O>>;
   readonly kind?: never;
   readonly next: S;
   readonly output: O;
 }
-export type Evolution<S, I, O> = {
+export type Evolution<S, I, O, E extends Scalar = Scalar> = {
   readonly initial: S;
   readonly supports?: Operation<Step, boolean>;
   readonly evolve: (
     prior: S,
     input: I,
     interval: Interval,
-  ) => Evolved<S, O> | LostState;
+  ) => Evolved<S, O, E> | LostState;
 } & ([S] extends [Scalar]
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });

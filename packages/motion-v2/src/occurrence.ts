@@ -22,9 +22,9 @@ export interface Emission {
   readonly position: number;
   readonly payloads: readonly Scalar[];
 }
-export interface Occurrence {
+export interface Occurrence<E extends Scalar = Scalar> {
   readonly origin: Identity<symbol>;
-  readonly payload: Scalar;
+  readonly payload: E;
   readonly id: symbol;
   readonly tick: Tick;
   readonly revision: number;
@@ -40,7 +40,32 @@ export type Report = Outcome<undefined> & {
   readonly transfers: readonly Transfer[];
 };
 
-export function recording() {
+export interface Cursor<E extends Scalar> {
+  read(): ReadonlyArray<Occurrence<E>>;
+}
+
+export function streams() {
+  const subscribers = new Map<object, Set<Occurrence[]>>();
+  return {
+    subscribe<E extends Scalar>(origin: object): Cursor<E> {
+      const waiting: Occurrence[] = [];
+      let readers = subscribers.get(origin);
+      if (!readers) subscribers.set(origin, (readers = new Set()));
+      readers.add(waiting);
+      // Membership checked this exact producer before enrollment.
+      return { read: () => waiting.splice(0) as Array<Occurrence<E>> };
+    },
+    publish(event: Occurrence) {
+      const readers = subscribers.get(event.origin);
+      if (readers) for (const queue of readers) queue.push(event);
+    },
+    dispose() {
+      subscribers.clear();
+    },
+  };
+}
+
+export function recording(publish: (event: Occurrence) => void) {
   const occurrences: Occurrence[] = [];
   const transfers: Transfer[] = [];
   const bindings: Array<
@@ -55,8 +80,17 @@ export function recording() {
       for (const movement of evidence.transfers)
         transfers.push({ ...movement, id: Symbol(), interval, revision });
       for (const { origin, payloads } of emissions)
-        for (const payload of payloads)
-          occurrences.push({ origin, payload, id: Symbol(), tick, revision });
+        for (const payload of payloads) {
+          const fact = Object.freeze({
+            origin,
+            payload,
+            id: Symbol(),
+            tick,
+            revision,
+          });
+          occurrences.push(fact);
+          publish(fact);
+        }
     },
     report(outcome: Outcome<undefined>): Report {
       return {

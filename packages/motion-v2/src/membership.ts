@@ -1,7 +1,12 @@
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
-import { recording, type Evidence } from "./occurrence.js";
+import {
+  streams,
+  recording,
+  type Evidence,
+  type Cursor,
+} from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
@@ -9,6 +14,7 @@ import {
   isSlot,
   type Claimable,
   type Lifetime,
+  type Events,
   type Location,
   type Reading,
   type Reference,
@@ -56,6 +62,14 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
+  const events = streams();
+  function subscribe<E extends Scalar>(
+    source: Events<W, E>,
+  ): Outcome<Cursor<E>> {
+    return resolve(source, graph.emits(source) ? source : undefined, (origin) =>
+      accepted(events.subscribe<E>(origin)),
+    );
+  }
   let revision = 0;
   let stopped: "disposed" | Fault | undefined;
   const interrupted = Symbol("world unavailable");
@@ -263,6 +277,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     return enter(dispose, () =>
       commit(() => {
         stopped = "disposed";
+        events.dispose();
         graph.dispose();
         members.dispose();
         return undefined;
@@ -397,7 +412,14 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     },
   };
 
-  return { world, edit, run, observations };
+  return {
+    world,
+    edit,
+    run,
+    observations,
+    subscribe,
+    startReport: () => recording(events.publish),
+  };
 }
 
 export interface Submit<W extends symbol, Draft extends Edit<W>> {
@@ -417,14 +439,17 @@ export function createWorld<W extends symbol>(scope: W) {
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
-  const { world, run, edit, observations } = open(scope, fixed);
+  const { world, run, edit, observations, subscribe, startReport } = open(
+    scope,
+    fixed,
+  );
   const time = clock(fixed, (begin, progress, next) => {
-    const { record, report } = recording();
+    const { record, report } = startReport();
     return report(run(begin, progress, { next, record }));
   });
   return Object.assign(
     world,
-    { time, edit } as const,
+    { time, edit, subscribe } as const,
     observations(() => ({ tick: time.tick }) as const),
   );
 }

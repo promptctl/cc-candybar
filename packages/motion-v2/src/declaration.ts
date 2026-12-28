@@ -5,6 +5,7 @@ import type { InputAt } from "./input.js";
 import type { Activity, Evolution } from "./evolution.js";
 import type {
   Local,
+  Events,
   Receiving,
   Query,
   Reading,
@@ -16,7 +17,7 @@ import type {
 } from "./access.js";
 import type { Declarations, Endpoints, Provider } from "./requirements.js";
 import type { Inputs, Projection } from "./operation.js";
-import type { Description, Capture } from "./values.js";
+import type { Description, Capture, Scalar } from "./values.js";
 import type { Writes } from "./writes.js";
 
 // A joint operation chooses one fixed output layout. The operation and
@@ -37,20 +38,26 @@ export type Roles = readonly [PropertyKey, ...PropertyKey[]];
 export type Sources<W extends symbol, D extends Roles> = Readonly<
   Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
 >;
-export type Integration<S, R, I, T, D extends Roles, P> =
-  | [rule: Evolution<S, R | undefined, T>]
+export type Integration<S, R, I, T, D extends Roles, P, E extends Scalar> =
+  | [rule: Evolution<S, R | undefined, T, E>]
   | [
       roles: D,
       provider: P,
       project: (batch: R | undefined, ...inputs: Inputs<D, P>) => I,
-      rule: Evolution<S, I, T>,
+      rule: Evolution<S, I, T, E>,
     ];
 export interface BatchEdit<W extends symbol> {
-  receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
+  receive<
+    const T extends readonly [unknown, ...unknown[]],
+    Q,
+    R,
+    S,
+    const E extends Scalar,
+  >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
-    rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>>,
-  ): Local<Receiving<W, Q>>;
+    rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>, E>,
+  ): Local<Receiving<W, Q> & Events<W, E>>;
   receive<
     const T extends readonly [unknown, ...unknown[]],
     Q,
@@ -59,14 +66,15 @@ export interface BatchEdit<W extends symbol> {
     I,
     const D extends Roles,
     const P extends Sources<W, D>,
+    const E extends Scalar,
   >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
     roles: D,
     provider: P,
     project: (batch: NoInfer<R> | undefined, ...inputs: Inputs<D, P>) => I,
-    rule: Evolution<S, I, NoInfer<T>>,
-  ): Local<Receiving<W, Q>>;
+    rule: Evolution<S, I, NoInfer<T>, E>,
+  ): Local<Receiving<W, Q> & Events<W, E>>;
 }
 export interface EvolutionEdit<W extends symbol> {
   transform<
@@ -76,8 +84,9 @@ export interface EvolutionEdit<W extends symbol> {
     const K extends Roles,
     const P extends Sources<W, K>,
     const R extends Selection<W>,
+    const E extends Scalar,
   >(
-    rule: Evolution<S, I, D>,
+    rule: Evolution<S, I, D, E>,
     roles: K,
     provider: P,
     project: NoInfer<Projection<K, P, I>>,
@@ -87,7 +96,7 @@ export interface EvolutionEdit<W extends symbol> {
       owner: Lifetime<W>,
     ) => R,
     ...policy: Capture<NoInfer<D>>
-  ): Local<Transformation<W, Bindings<R>>>;
+  ): Local<Transformation<W, Bindings<R>> & Events<W, E>>;
   receive<
     const T extends readonly [unknown, ...unknown[]],
     Q,
@@ -96,11 +105,12 @@ export interface EvolutionEdit<W extends symbol> {
     I,
     const D extends Roles,
     const P extends Sources<W, D>,
+    const E extends Scalar,
   >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
-    ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P>
-  ): Local<Receiving<W, Q>>;
+    ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P, E>
+  ): Local<Receiving<W, Q> & Events<W, E>>;
   submit<Q>(
     to: Receiving<W, Q> | Local<Receiving<W, Q>>,
     source: string,
@@ -125,20 +135,23 @@ export interface EvolutionEdit<W extends symbol> {
     project: NoInfer<(...values: [...Inputs<D, P>, Interval]) => I>,
     ...policy: Capture<NoInfer<Q>>
   ): Local<Lifetime<W>>;
-  onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
+  onInterval<const E extends Scalar>(
+    operation: Operation<Interval, Activity<E>>,
+  ): Local<Lifetime<W> & Events<W, E>>;
   evolve<
     const T extends readonly [unknown, ...unknown[]],
     S,
     I,
     const D extends Roles,
     const P extends Sources<W, D>,
+    const E extends Scalar,
   >(
     targets: Layout<W, T>,
-    rule: Evolution<S, I, NoInfer<T>>,
+    rule: Evolution<S, I, NoInfer<T>, E>,
     roles: D,
     provider: P,
     project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
+  ): Local<Lifetime<W> & Events<W, E>>;
 }
 export interface Additions<W extends symbol> {
   derive<T, I, const D extends Roles, const P extends Sources<W, D>>(

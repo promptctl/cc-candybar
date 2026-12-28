@@ -72,6 +72,11 @@ export function dependencies<W extends symbol>() {
       latest = { to: contribution.to };
       schedule(resolved.step);
     },
+    emits(owner: object) {
+      const steps: ReadonlyMap<object, Calculation<W>> = plan.steps;
+      const step = steps.get(owner);
+      return !!step && plan.declared.has(step);
+    },
     get pending() {
       return ready.size !== 0;
     },

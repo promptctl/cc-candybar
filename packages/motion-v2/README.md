@@ -448,8 +448,11 @@ completed acquisitions in reverse order if the proposal fails. See
 
 A prepared write that owns temporary resources can supply a synchronous
 `discard()`. Rejection discards the prepared change and keeps the location.
-Acceptance calls `publish()` once. Both operations must complete without
-failure.
+Acceptance calls `publish()` once on a surviving destination. When a solver
+supplies a final value to a collector that retires the donor in that same
+interval, the collector sees the prepared value. The world discards that
+preparation and retires the old storage directly. Publication and cleanup
+must complete without failure.
 
 ## Reserve a destination
 

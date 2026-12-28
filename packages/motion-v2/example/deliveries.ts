@@ -1,0 +1,105 @@
+import {
+  createTimedWorld,
+  type Events,
+  type Occurrence,
+  type Lifetime,
+} from "@promptctl/candymotion";
+import { result } from "./result.js";
+import { step } from "./drive.js";
+
+const scope = Symbol();
+const w = createTimedWorld(scope, step);
+let refuse = false;
+const [alarm] = result(
+  w.edit(
+    (d) =>
+      [
+        d.onInterval(({ end }) => ({
+          needs: [{ kind: "advance", cause: "collecting" }],
+          occurrences:
+            end.value === 5 ? ["complete", "complete"] : ["complete"],
+        })),
+        d.onInterval(() => {
+          if (refuse) throw Error("refusal");
+          return { needs: [{ kind: "advance", cause: "monitor" }] };
+        }),
+      ] as const,
+  ),
+);
+const source: Events<typeof scope, "complete"> = alarm;
+const a = result(w.subscribe(source)),
+  b = result(w.subscribe(alarm));
+const foreign = createTimedWorld(scope, step);
+if (foreign.subscribe(source).accepted) throw Error("foreign event source");
+function authority(life: Lifetime<typeof scope>) {
+  // @ts-expect-error Retirement rights alone cannot read events.
+  w.subscribe(life);
+  // @ts-expect-error Reading occurrences cannot withdraw the source.
+  w.withdraw(source);
+  // @ts-expect-error The actual payload must match.
+  const wrong: Events<typeof scope, number> = alarm;
+}
+const reports: Occurrence[] = [];
+function advance() {
+  const tick = w.time.advance(1);
+  if (!tick.accepted) throw Error("interval");
+  reports.push(...tick.occurrences);
+}
+advance();
+refuse = true;
+const failed = w.time.advance(1);
+if (failed.accepted || failed.occurrences.length)
+  throw Error("false completion");
+refuse = false;
+advance();
+const later = result(w.subscribe(alarm));
+advance();
+advance();
+function verify(
+  facts: ReadonlyArray<Occurrence<"complete">>,
+  expected: readonly Occurrence[],
+) {
+  if (
+    facts.length !== expected.length ||
+    facts.some(
+      (event, i) =>
+        event !== expected[i] ||
+        event.payload !== "complete" ||
+        event.origin !== alarm ||
+        !Object.isFrozen(event),
+    )
+  )
+    throw Error("reader lost accepted identity");
+}
+if (
+  reports.length !== 4 ||
+  new Set(reports.map((e) => e.id)).size !== 4 ||
+  reports.map((e) => e.tick.value).join() !== "1,2,3,4"
+)
+  throw Error("four distinct completions");
+verify(a.read(), reports);
+verify(a.read(), []);
+verify(b.read(), reports);
+verify(later.read(), reports.slice(2));
+const [failure] = result(
+  w.edit(
+    (d) =>
+      [
+        d.onInterval(({ end }) => {
+          if (end.value === 6) throw Error("stop");
+          return { needs: [{ kind: "advance", cause: "checking" }] };
+        }),
+      ] as const,
+  ),
+);
+const prefix = w.time.advance(2);
+if (
+  prefix.accepted ||
+  prefix.target !== failure ||
+  prefix.completed !== 1 ||
+  prefix.occurrences.length !== 2 ||
+  new Set(prefix.occurrences.map((e) => e.id)).size !== 2
+)
+  throw Error("accepted prefix");
+verify(a.read(), prefix.occurrences);
+verify(b.read(), prefix.occurrences);
