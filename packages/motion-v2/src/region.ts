@@ -1,14 +1,34 @@
-import { orient2d } from "robust-predicates";
 import type { Point } from "./description.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 type Place = Point<symbol>;
+// A binary64 coordinate has at most 53 significant bits. Use an integer
+// grid fine enough to keep all of them, down to the smallest subnormal.
+function bits(n: number) {
+  if (Number.isInteger(n)) return 0;
+  return Math.min(1074, 53 - Math.floor(Math.log2(Math.abs(n))));
+}
+function precision({ x, y }: Place) {
+  return Math.max(bits(x), bits(y));
+}
+function integer(n: number, shift: number) {
+  const own = bits(n);
+  // Scale the significand before shifting to the common grid. A single
+  // floating-point multiplier cannot span the full range of exponents.
+  const mantissa =
+    own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
+  return BigInt(mantissa) << BigInt(shift - own);
+}
 function turn(a: Place, b: Place, p: Place) {
-  // orient2d uses a downward y axis. Here counterclockwise is positive.
-  const cross = -orient2d(a.x, a.y, b.x, b.y, p.x, p.y);
-  if (!Number.isFinite(cross))
-    throw new RangeError("unrepresentable orientation");
-  return Math.sign(cross);
+  if (a.x === b.x) return Math.sign(a.x - p.x) * Math.sign(b.y - a.y);
+  if (a.y === b.y) return Math.sign(p.y - a.y) * Math.sign(b.x - a.x);
+  const shift = Math.max(precision(a), precision(b), precision(p));
+  const x = integer(a.x, shift),
+    y = integer(a.y, shift);
+  const cross =
+    (integer(b.x, shift) - x) * (integer(p.y, shift) - y) -
+    (integer(b.y, shift) - y) * (integer(p.x, shift) - x);
+  return cross < 0n ? -1 : cross > 0n ? 1 : 0;
 }
 function between(a: Place, b: Place, p: Place) {
   return (
@@ -25,9 +45,15 @@ function side(a: Place, b: Place, p: Place) {
   return !orientation && between(a, b, p) ? "wall" : orientation;
 }
 
+function disjoint(a: number, b: number, c: number, d: number) {
+  return Math.max(a, b) < Math.min(c, d) || Math.max(c, d) < Math.min(a, b);
+}
+
 // Adjacent edges share one captured vertex. A second common point is
 // an overlap, even when the shared vertex is the contour's first.
 function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
+  if (disjoint(a.x, b.x, c.x, d.x) || disjoint(a.y, b.y, c.y, d.y))
+    return false;
   if (d === a) return overlaps(c, d, a, b);
   if (b === c) return !turn(a, b, d) && !between(a, d, b);
   const abC = side(a, b, c),
@@ -67,6 +93,7 @@ function check(loops: ReadonlyArray<readonly Place[]>) {
 function contains(loop: readonly Place[], p: Place) {
   let inside = false;
   for (const [a, b] of edges(loop)) {
+    if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
     const where = side(a, b, p);
     if (where === "wall") return "boundary";
     const ascending = a.y <= p.y && b.y > p.y;
@@ -150,8 +177,15 @@ export interface Normal<R extends symbol> {
   readonly y: number;
 }
 function outward<R extends symbol>(frame: R, a: Place, b: Place): Normal<R> {
-  const dx = b.x - a.x,
+  let dx = b.x - a.x,
     dy = b.y - a.y;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+    dx = b.x / 2 - a.x / 2;
+    dy = b.y / 2 - a.y / 2;
+  }
+  const scale = Math.max(Math.abs(dx), Math.abs(dy));
+  dx /= scale;
+  dy /= scale;
   const length = Math.hypot(dx, dy);
   return { frame, x: dy / length, y: -dx / length };
 }
@@ -166,7 +200,7 @@ export function boundaryNormal<R extends symbol>(
   for (const loop of region.contours)
     for (const edge of edges(loop)) {
       const [a, b] = edge;
-      if (side(a, b, p) !== "wall") continue;
+      if (!between(a, b, p) || turn(a, b, p)) continue;
       if (!first) first = edge;
       else if (turn(...first, a) || turn(...first, b))
         return {
@@ -177,21 +211,6 @@ export function boundaryNormal<R extends symbol>(
   return first
     ? { kind: "unique", value: outward(frame, ...first) }
     : { kind: "missing" };
-}
-
-// A common power of two lifts binary coordinates onto an integer grid
-// without quantizing them. Doublings are shared across the whole region.
-function scaleFor(region: Region<symbol>) {
-  let scale = 1;
-  for (const contour of region.contours)
-    for (const { x, y } of contour) {
-      while (!Number.isInteger(x * scale) || !Number.isInteger(y * scale)) {
-        scale *= 2;
-        if (!Number.isFinite(scale))
-          throw new RangeError("unrepresentable coordinate scale");
-      }
-    }
-  return scale;
 }
 
 // A finite quotient can have two operands larger than Number.MAX_VALUE.
@@ -218,15 +237,18 @@ function integrateArea(
   region: Region<symbol>,
   moment?: (weight: bigint, x: bigint, y: bigint) => void,
 ) {
-  const scale = scaleFor(region);
+  let shift = 0;
+  for (const loop of region.contours)
+    for (const point of loop) shift = Math.max(shift, precision(point));
+  const scale = 1n << BigInt(shift);
   let twice = 0n;
   for (const contour of region.contours) {
     const last = contour.at(-1)!;
-    let x = BigInt(last.x * scale),
-      y = BigInt(last.y * scale);
+    let x = integer(last.x, shift),
+      y = integer(last.y, shift);
     for (const p of contour) {
-      const nextX = BigInt(p.x * scale),
-        nextY = BigInt(p.y * scale);
+      const nextX = integer(p.x, shift),
+        nextY = integer(p.y, shift);
       const weight = x * nextY - y * nextX;
       twice += weight;
       moment?.(weight, x + nextX, y + nextY);
@@ -234,7 +256,7 @@ function integrateArea(
       y = nextY;
     }
   }
-  const area = ratio(twice, 2n * BigInt(scale) ** 2n);
+  const area = ratio(twice, 2n * scale ** 2n);
   if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
   return { area, twice, scale };
@@ -251,7 +273,7 @@ export function measure<R extends symbol>(region: Region<R>) {
     mx += weight * x;
     my += weight * y;
   });
-  const denominator = 3n * twice * BigInt(scale);
+  const denominator = 3n * twice * scale;
   const centroid: Point<R> = {
     frame: region.representation,
     x: ratio(mx, denominator),

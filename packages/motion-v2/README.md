@@ -1012,12 +1012,14 @@ centroid as a point in the selected representation. The centroid can lie
 outside the material, as in the hollow plate in `example/measure.ts`.
 The calculation lifts the supplied binary coordinates to a common power-of-two
 scale, sums exact signed products and returns numeric measurements.
-An unsupported scale or unrepresentable area raises a RangeError.
+Orientation uses the same exact coordinates. An area that cannot be
+represented by a positive finite number raises a RangeError.
 Measurements use no world, density, renderer or solver.
 
 `example/live-area.ts` uses `accepted(panel, p => p.shape, sameRegion)`
 to run `area` when the selected outline changes. The comparison uses exact
 vertex coordinates and representation. Loop order, winding and starting
 vertex can change without waking the measurement. The provider moves two
-parts within a single coordinate buffer. The old reading survives the move,
+parts within a single coordinate buffer. A triangle replaces the plate in
+its old slot and responds only to its own edits. The old reading survives the move,
 a new opening and disposal.

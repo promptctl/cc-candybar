@@ -11,7 +11,10 @@ import { result } from "./result.js";
 
 const sheet = Symbol("sheet");
 type Shape = Region<typeof sheet>;
-type Panel = { shape: Shape; paint: string };
+interface Panel {
+  shape: Shape;
+  paint: string;
+}
 const at = (x: number, y: number): Point<typeof sheet> => ({
   frame: sheet,
   x,
@@ -26,6 +29,9 @@ function plate(open: number) {
   ];
   return new Region(sheet, [square(1, 1 + open), square(0, 4)]);
 }
+
+const triangle = (height: number) =>
+  new Region(sheet, [[at(0, 0), at(3, 0), at(0, height)]]);
 
 function run(neighbors: number, readers: number, copyAll = false) {
   const world = createWorld(Symbol());
@@ -51,6 +57,9 @@ function run(neighbors: number, readers: number, copyAll = false) {
     return cost;
   };
   function part(index: number, initial: Shape) {
+    const lengths = initial.contours.map((loop) => loop.length);
+    if (lengths.reduce((a, b) => a + b) * 2 > size)
+      throw Error("slot too small");
     let start = size * index,
       paint = "blue";
     function store({ shape, paint: next }: Panel) {
@@ -63,8 +72,8 @@ function run(neighbors: number, readers: number, copyAll = false) {
         }
       paint = next;
     }
-    function* points(data: Float64Array, i: number) {
-      for (let j = 0; j < 4; j++) {
+    function* points(data: Float64Array, i: number, count: number) {
+      for (let j = 0; j < count; j++) {
         coordinates += 2;
         yield at(data[i++]!, data[i++]!);
       }
@@ -77,18 +86,18 @@ function run(neighbors: number, readers: number, copyAll = false) {
           const storage = copyAll ? rows.slice() : rows;
           if (storage.buffer !== rows.buffer) copiedBytes += storage.byteLength;
           snapshots++;
-          return {
-            shape: new Region(sheet, [
-              points(storage, start),
-              points(storage, start + 8),
-            ]),
-            paint,
-          };
+          let offset = start;
+          const contours = lengths.map((count) => {
+            const vertices = points(storage, offset, count);
+            offset += 2 * count;
+            return vertices;
+          });
+          return { shape: new Region(sheet, contours), paint };
         },
         prepare(next) {
           if (
-            next.shape.contours.length !== 2 ||
-            next.shape.contours.some((loop) => loop.length !== 4)
+            next.shape.contours.length !== lengths.length ||
+            next.shape.contours.some((loop, i) => loop.length !== lengths[i])
           )
             throw Error("unsupported slot");
           return {
@@ -114,7 +123,7 @@ function run(neighbors: number, readers: number, copyAll = false) {
     };
   }
   const first = part(0, plate(2)),
-    second = part(1, plate(1));
+    second = part(1, triangle(2));
   for (let i = 0; i < neighbors; i++) part(3 + i, plate(1));
   const label = result(world.install({ id: Symbol(), initial: "blue" }));
 
@@ -151,11 +160,17 @@ function run(neighbors: number, readers: number, copyAll = false) {
   if (
     area(original) !== 12 ||
     answers.some((ref) => result(world.read(ref)) !== 12) ||
-    result(world.read(other)) !== 15
+    result(world.read(other)) !== 3
   )
     throw Error("initial readings");
   first.move(2);
   second.move(0);
+  result(world.set(second.ref, { shape: triangle(2), paint: "green" }));
+  if (
+    world.needsCalculation ||
+    area(result(world.read(second.ref)).shape) !== 3
+  )
+    throw Error("triangle relocation or paint");
   observed();
   const equivalent = new Region(
     sheet,
@@ -180,15 +195,17 @@ function run(neighbors: number, readers: number, copyAll = false) {
     )
       throw Error("different accepted measurements");
   }
-  if (result(world.read(other)) !== 15 || area(original) !== 12)
+  if (result(world.read(other)) !== 3 || area(original) !== 12)
     throw Error("lost original");
   observed();
-  result(world.set(second.ref, { shape: plate(2), paint: "green" }));
+  result(world.set(second.ref, { shape: triangle(4), paint: "green" }));
   result(world.calculate());
   const peer = observed();
   if (
     peer.evaluations !== 1 ||
-    result(world.read(other)) !== 12 ||
+    result(world.read(other)) !== 6 ||
+    peer.coordinates !== 12 ||
+    peer.writes !== 6 ||
     answers.some((ref) => result(world.read(ref)) !== 15)
   )
     throw Error("disjoint edit");

@@ -98,3 +98,26 @@ for (const r of [1, 2, 3, 4]) {
   )
     throw Error("infinite edge");
 }
+
+for (const t of [2 ** -530, 2 ** -540]) {
+  const sliver = new Region(local, [[p(0, 0), p(t, t), p(0, 1)]]);
+  for (const [at, kind] of [
+    [p(t / 4, t / 2), "material"],
+    [p(t / 2, t / 4), "exterior"],
+    [p(t / 2, t / 2), "boundary"],
+  ] as const) {
+    if (
+      locate(sliver, at) !== kind ||
+      (boundaryNormal(sliver, at).kind === "missing") !== (kind !== "boundary")
+    )
+      throw Error("underflow at short edge");
+  }
+}
+const tiny = 2 * Number.MIN_VALUE;
+const notch = new Region(local, [
+  [p(0, 0), p(tiny, tiny), p(1, 0), p(1, 1), p(0, 1)],
+]);
+direction(notch, p(tiny / 2, tiny / 2), Math.SQRT1_2, -Math.SQRT1_2);
+const max = Number.MAX_VALUE;
+const wide = new Region(local, [[p(-max, -max), p(max, max), p(-max, max)]]);
+direction(wide, p(0, 0), Math.SQRT1_2, -Math.SQRT1_2);
