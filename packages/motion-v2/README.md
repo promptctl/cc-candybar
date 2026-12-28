@@ -288,3 +288,30 @@ a support. A shared point needs a choice, even when the coordinates agree.
 
 The [headless example](https://github.com/promptctl/cc-candybar/blob/main/packages/motion-v2/test/consumer/partition.ts)
 applies both operations to one supplied ring split in both storage orders.
+
+## Edit an installed subject
+
+The authored name can be reused. An accepted reference addresses one
+installation in one world. A value edit preserves it. Replacement returns a
+fresh reference and retires the original. The author supplies a capture
+operation for retaining and reading independent values.
+
+```ts
+import { createWorld, type Description } from "@promptctl/candymotion";
+
+const lab = Symbol("lab"), sheet = Symbol("sheet");
+const world = createWorld(lab);
+const panel: Description<typeof sheet, number> = {
+  id: sheet, initial: 4, capture: width => width,
+};
+const installed = world.install(panel);
+if (!installed.accepted) throw Error(installed.cause);
+const original = installed.result;
+const edited = world.set(original, 5);
+if (!edited.accepted || edited.result !== original) throw Error("edit");
+const next = world.replace(original, panel);
+if (!next.accepted) throw Error(next.cause);
+if (world.set(original, 6).accepted) throw Error("retired");
+const current = world.read(next.result);
+if (!current.accepted || current.result !== 4) throw Error("replacement");
+```
