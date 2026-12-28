@@ -22,6 +22,11 @@ import type { Projection } from "./operation.js";
 import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
+export interface Observations<W extends symbol, Stamp extends object> {
+  read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
+  evaluate<T>(query: Query<W, T>): Outcome<T> & Stamp;
+}
+
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
 function open<W extends symbol>(_scope: W) {
@@ -82,7 +87,9 @@ function open<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  function observations<Stamp extends object>(stamp: () => Stamp) {
+  function observations<Stamp extends object>(
+    stamp: () => Stamp,
+  ): Observations<W, Stamp> {
     // Idle time can advance without a revision. Capture both before
     // application code can accept another edit or interval.
     function observe<Input, T>(
