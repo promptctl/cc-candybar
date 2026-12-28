@@ -1,5 +1,5 @@
 import type { Use } from "./requirements.js";
-import { attempt } from "./provision.js";
+import { attempt, Unsupported } from "./provision.js";
 import type { Identity, Lifetime, Reference } from "./access.js";
 import type { Step, Tick } from "./description.js";
 
@@ -80,6 +80,57 @@ export function checkDeadline(tick: number, now: number) {
     throw RangeError("expected a future simulation tick");
 }
 
+function describe<W extends symbol>(request: Due<W>): Scheduled<W> {
+  const { owner, cause, kind } = request;
+  const tick: Tick = { unit: "simulation tick", value: request.tick };
+  if (kind === "event")
+    return { owner, cause, tick, kind, payload: request.payload };
+  if (kind === "wake") return { owner, cause, tick, kind };
+  return {
+    owner,
+    cause,
+    tick,
+    kind,
+    target: kind === "release" ? request.target : request.reading,
+  };
+}
+type Key = Identity<symbol>;
+export type SavedSchedule = ReadonlyMap<
+  Key,
+  { position: number; request: Scheduled<symbol> }
+>;
+
+export function checkRequests<W extends symbol>(
+  schedule: SavedSchedule,
+  requests: ReadonlyArray<Request<W>>,
+  before: (id: Key) => Key,
+  wake: (id: Key, request: Scheduled<symbol>, position: number) => void,
+) {
+  const pending = new Map(
+    requests.map((request) => [before(request.owner), describe(request)]),
+  );
+  for (const [key, { position, request: saved }] of schedule) {
+    if (saved.kind === "wake") {
+      wake(key, saved, position);
+      continue;
+    }
+    const actual = pending.get(key);
+    if (
+      !actual ||
+      saved.kind !== actual.kind ||
+      actual.tick.value !== saved.tick.value ||
+      actual.cause !== saved.cause ||
+      ("target" in saved &&
+        (!("target" in actual) || before(actual.target) !== saved.target)) ||
+      (saved.kind === "event" &&
+        (actual.kind !== "event" || !Object.is(saved.payload, actual.payload)))
+    )
+      throw new Unsupported(key, "changed appointment");
+    pending.delete(key);
+  }
+  const extra = pending.keys().next().value;
+  if (extra) throw new Unsupported(extra, "unexpected appointment");
+}
 // A live request owns its position in a minimum heap. Cancelling even the
 // last request for a far-away tick releases the action immediately.
 export function schedule<W extends symbol>() {
@@ -126,20 +177,7 @@ export function schedule<W extends symbol>() {
       return entries
         .slice()
         .sort(compare)
-        .map(({ request }) => {
-          const { owner, cause, kind } = request;
-          const tick: Tick = { unit: "simulation tick", value: request.tick };
-          if (kind === "event")
-            return { owner, cause, tick, kind, payload: request.payload };
-          if (kind === "wake") return { owner, cause, tick, kind };
-          return {
-            owner,
-            cause,
-            tick,
-            kind,
-            target: kind === "release" ? request.target : request.reading,
-          };
-        });
+        .map(({ request }) => describe(request));
     },
     get next() {
       return entries[0]?.request;

@@ -14,7 +14,13 @@ import {
   type Frontier,
   type Execution,
 } from "./frontier.js";
-import type { Scheduled, Request, Timing } from "./schedule.js";
+import {
+  checkRequests,
+  type SavedSchedule,
+  type Scheduled,
+  type Request,
+  type Timing,
+} from "./schedule.js";
 import type { ClockState } from "./clock.js";
 import type { Calculation } from "./order.js";
 import { roleKey, type Use } from "./requirements.js";
@@ -58,7 +64,7 @@ interface State {
   admissions: Map<Key, Admission>;
   frontier: Frontier;
   clock?: ClockState;
-  schedule: Map<Key, { position: number; request: Scheduled<symbol> }>;
+  schedule: SavedSchedule;
 }
 
 // Saved identities are keys only. The record holds neither provider functions
@@ -224,11 +230,11 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
         calculations: ReadonlyArray<Calculation<W>>,
         timing: Timing<W>,
       ) {
-        const pending = new Map(
-          requests.map((request) => [before(request.owner), request]),
-        );
-        for (const [key, { position, request: saved }] of state.schedule) {
-          if (saved.kind === "wake") {
+        checkRequests(
+          state.schedule,
+          requests,
+          before,
+          (key, saved, position) => {
             const step =
               calculations[state.frontier.steps.get(key)?.index ?? -1];
             if (!step || !("evolve" in step.rule))
@@ -243,28 +249,8 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
               undefined,
               position,
             );
-            continue;
-          }
-          const actual = pending.get(key);
-          if (
-            !actual ||
-            saved.kind !== actual.kind ||
-            actual.tick !== saved.tick.value ||
-            saved.cause !== actual.cause ||
-            (actual.kind === "event"
-              ? saved.kind !== "event" ||
-                !Object.is(actual.payload, saved.payload)
-              : !("target" in saved) ||
-                saved.target !==
-                  before(
-                    actual.kind === "release" ? actual.target : actual.reading,
-                  ))
-          )
-            throw new Unsupported(key, "changed appointment");
-          pending.delete(key);
-        }
-        const extra = pending.keys().next().value;
-        if (extra) throw new Unsupported(extra, "unexpected appointment");
+          },
+        );
       },
       value<T>(ref: Reference<W, T>): T {
         const key = before(ref),

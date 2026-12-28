@@ -56,7 +56,8 @@ function instrument(prototype) {
 }
 instrument(Map.prototype);
 instrument(Set.prototype);
-function measure(fn) {
+/** @template T @param {() => T} fn */
+function measured(fn) {
   measurement = {
     visits: 0,
     sizeReads: 0,
@@ -74,11 +75,13 @@ function measure(fn) {
     evaluations: 0,
   };
   try {
-    fn();
-    return measurement;
+    return { result: fn(), cost: measurement };
   } finally {
     measurement = undefined;
   }
+}
+function measure(fn) {
+  return measured(fn).cost;
 }
 /**
  * @template T
@@ -532,6 +535,123 @@ function observations(size, motion) {
   };
 }
 
+/** @param {Motion} motion */
+function continuation(size, motion) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const version = "widths";
+  /**
+   * @param {import("../src/index.js").Additions<symbol>} d
+   * @param {import("../src/index.js").InputAt<symbol, number>} input
+   */
+  function reader(d, input) {
+    const output = d.install(
+      { id: Symbol(), initial: { value: 0 } },
+      {
+        exact(sample) {
+          if (measurement) measurement.copies++;
+          return { ...sample };
+        },
+      },
+    );
+    const job = d.derive(
+      motion.whole(output, (a, b) => a.value === b.value),
+      (n) => ({ value: twice(n) }),
+      [0],
+      [input],
+      (n) => n,
+    );
+    return /** @type {const} */ ([output, job]);
+  }
+  /** @param {import("../src/index.js").Additions<symbol>} d */
+  function row(d) {
+    const width = d.admit(() => ({
+      ...location(),
+      continuation: { exact: (n) => n },
+    }));
+    return /** @type {const} */ ([width, ...reader(d, motion.accepted(width))]);
+  }
+  const count = size + 1;
+  const rows = Array.from({ length: count }, () =>
+    ok(world.edit((d) => row(d))),
+  );
+  ok(world.calculate());
+  const { result: ticket, cost: save } = measured(() =>
+    ok(world.checkpoint({ guarantee: "exact", version })),
+  );
+  ok(world.dispose());
+  const { result, cost: restore } = measured(() =>
+    ok(
+      motion.restore(ticket, Symbol(), version, (d, pair) => {
+        const [first] = rows.map(([source, target, owner]) => {
+          const [width, output, job] = row(d);
+          pair(source, width);
+          pair(target, output);
+          pair(owner, job);
+          return /** @type {const} */ ([width, output]);
+        });
+        assert.ok(first);
+        return first;
+      }),
+    ),
+  );
+  assert.equal(save.captures, count);
+  assert.equal(save.copies, count);
+  assert.equal(restore.acquired, count);
+  assert.equal(restore.copies, count);
+  assert.equal(restore.captures, 0);
+  assert.equal(save.calculations + restore.calculations, 0);
+
+  const {
+    world: branch,
+    bindings: [width, output],
+  } = result;
+  assert.equal(branch.needsCalculation, false);
+  assert.equal(ok(branch.read(output)).value, 6);
+  const idle = measure(() => ok(branch.time.advance(1)));
+  assert.deepEqual(
+    measure(() => ok(branch.time.advance(360000))),
+    idle,
+  );
+  assert.equal(
+    idle.visits + idle.captures + idle.copies + idle.calculations,
+    0,
+  );
+  function calculate(readers) {
+    const cost = measure(() => ok(branch.calculate()));
+    assert.equal(cost.calculations, readers);
+    assert.equal(cost.captures, readers);
+    assert.equal(cost.copies, readers);
+    return cost;
+  }
+  const edit = measure(() => ok(branch.set(width, 4)));
+  const one = calculate(1);
+  assert.equal(ok(branch.read(output)).value, 8);
+
+  // Isolate the cost of changing the graph from using its new reader.
+  const {
+    result: [extra],
+    cost: topology,
+  } = measured(() => ok(branch.edit((d) => reader(d, motion.accepted(width)))));
+  assert.equal(topology.calculations, 0);
+  const added = calculate(1);
+  assert.equal(ok(branch.read(extra)).value, 8);
+  const shared = measure(() => ok(branch.set(width, 5)));
+  assert.equal(edit.calculations + shared.calculations, 0);
+  const both = calculate(2);
+  assert.equal(ok(branch.read(extra)).value, 10);
+  assert.equal(ok(branch.read(output)).value, 10);
+  ok(branch.dispose());
+  return {
+    save,
+    restore,
+    topology,
+    local: { idle, edit, one, added, shared, both },
+  };
+}
+
 /** @returns {import("../src/index.js").Tick} */
 const tick = (value) => ({ unit: "simulation tick", value });
 
@@ -733,6 +853,14 @@ function alarms(size, motion) {
 
 /** @param {Motion} motion */
 export function verifyVisits(motion) {
+  let previous = continuation(0, motion);
+  for (const size of [32, 64]) {
+    const next = continuation(size, motion);
+    assert.ok(next.save.visits > previous.save.visits);
+    assert.ok(next.restore.visits > previous.restore.visits);
+    assert.deepEqual(next.local, previous.local);
+    previous = next;
+  }
   const extra = (size) =>
     active(size, true, motion).visits - active(size, false, motion).visits;
   assert.equal(
