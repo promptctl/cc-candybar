@@ -4,15 +4,22 @@
     {
       "version": "pr-1353",
       "ref": "refs/pull/1353/merge",
-      "sha": "f96f2c17a15150312d0d0204ec5ae95641631e8d",
-      "timestamp": "2026-12-28T15:53:28.129Z",
+      "sha": "a78cf02ce72fcda776e61bda1d7ed084d7dabd70",
+      "timestamp": "2026-12-28T16:01:14.701Z",
       "commits": [
         {
-          "sha": "f96f2c17a15150312d0d0204ec5ae95641631e8d",
+          "sha": "a78cf02ce72fcda776e61bda1d7ed084d7dabd70",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T08:51:06-07:00",
-          "message": "Merge 3cbfc8a81c21ef657e0f752f048356b6f87acdf0 into 904b43a1fa621dadd35adebde1f37fb09d057df1\n"
+          "timestamp": "2026-12-28T15:59:01Z",
+          "message": "Merge d931b2cbbff2ff2f390968a558419061b62fd446 into 904b43a1fa621dadd35adebde1f37fb09d057df1\n"
+        },
+        {
+          "sha": "d931b2cbbff2ff2f390968a558419061b62fd446",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:58:49-07:00",
+          "message": "fix(motion): honor source retirement and require a reachable next interval\n"
         },
         {
           "sha": "3cbfc8a81c21ef657e0f752f048356b6f87acdf0",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T06:13:37-07:00",
           "message": "test(motion): declare the independent segment reading\n"
-        },
-        {
-          "sha": "2a1efdf1dbb35f6c0bb0cca439d1c3e23ca39a47",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:13:13-07:00",
-          "message": "fix(motion): resolve typed destinations across package instances\n"
         }
       ]
     },
