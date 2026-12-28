@@ -1,3 +1,4 @@
+import { captureNeeds, future, nextWork, type Input } from "./schedule.js";
 import {
   observations,
   emissions,
@@ -10,6 +11,7 @@ import type { Reading } from "./binding.js";
 import { transfers } from "./transfer.js";
 import {
   initial,
+  tick,
   steps,
   elapsed,
   delayNs,
@@ -42,11 +44,11 @@ import {
 } from "./binding.js";
 import type {
   Operation,
+  Need,
   Tick,
   Evolution,
   Interval,
   Boundary,
-  EvolutionResult,
   Combine,
   Contribution,
   Quantity,
@@ -107,33 +109,33 @@ type Computation =
   | { readonly derive: Operation<unknown, unknown> }
   | {
       readonly history: Cell;
+      readonly needs: readonly Need[];
       readonly evolve: Evolution<unknown, unknown, readonly unknown[]>;
     };
 
-function perform(
-  rule: Computation,
-  input: object,
-  interval: Interval,
-):
-  | EvolutionResult<Computation, readonly unknown[]>
-  | { kind: "derived"; output: readonly [unknown] } {
+// Accepted history and work travel as one replacement rule.
+function perform(rule: Computation, input: object, interval: Interval) {
   if ("derive" in rule) {
     const { derive } = rule;
-    return { kind: "derived", output: [derive(input)] };
+    return { kind: "derived" as const, output: [derive(input)] };
   }
   try {
     const result = rule.evolve(rule.history.read(), input, interval);
     if (result.kind !== "advance") return result;
     return {
-      kind: "advance",
+      kind: "advance" as const,
       output: result.output,
       exchanges: result.exchanges,
       events: result.events,
-      next: { ...rule, history: rule.history.update(result.next) },
+      next: {
+        ...rule,
+        needs: captureNeeds(result.needs),
+        history: rule.history.update(result.next),
+      },
     };
   } catch (error) {
     return {
-      kind: "fault",
+      kind: "fault" as const,
       cause: causeOf(error),
     };
   }
@@ -202,7 +204,8 @@ interface Change<R> {
   readonly request: R;
   readonly step?: {
     readonly at: Clock;
-    readonly continuous: ReadonlySet<Calculation>;
+    readonly kind: Interval["kind"];
+    readonly evaluated: ReadonlySet<Calculation>;
   };
 }
 
@@ -221,6 +224,7 @@ function proposal<W extends symbol>(
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
+  const scheduled: Input[] = [];
   const name = (ref: Admission) => added.get(ref)?.local ?? ref;
   const movements = transfers(name);
   let failure: Rejection | undefined;
@@ -325,14 +329,25 @@ function proposal<W extends symbol>(
     else changes.set(target, updated);
   }
 
-  function compute(at: Clock) {
+  function needs(item: Calculation) {
+    const rule = lookup(item.ref)?.computation;
+    return rule && "needs" in rule ? rule.needs : undefined;
+  }
+
+  function compute(at: Clock, deadline?: Calculation) {
     const interval = Object.freeze({
       from: clock.tick,
       to: at.tick,
-      stepNs: at.stepNs,
+      kind: deadline ? ("deadline" as const) : ("interval" as const),
+      stepNs: deadline ? 0n : at.stepNs,
     });
-    const continuous = new Set<Calculation>();
-    for (const item of ordered(execution)) {
+    const evaluated = new Set<Calculation>();
+    const changed = (ref: Admission) =>
+      lookup(ref)?.cell !== members.get(ref)?.cell;
+    for (const item of deadline
+      ? [deadline]
+      : ordered(execution, needs, changed)) {
+      evaluated.add(item);
       const member = members.get(item.ref)!;
       const entries = item.inputs.map((input): [PropertyKey, unknown] => {
         const source =
@@ -371,14 +386,13 @@ function proposal<W extends symbol>(
             return reject(item.ref, "physical instant", "outside interval");
           failure ??= (facts ??= emissions()).emit(item.ref, event, offsetNs);
         }
-        continuous.add(item);
         changes.set(item.ref, { ...member, computation: result.next });
       }
       for (const [index, target] of item.destinations.entries()) {
         write(target, members.get(target)!, result.output[index]);
       }
     }
-    return { request: {}, step: { at, continuous } };
+    return { request: {}, step: { at, evaluated, kind: interval.kind } };
   }
 
   function calculation<Id extends symbol>(
@@ -441,8 +455,67 @@ function proposal<W extends symbol>(
     return undefined;
   }
 
+  function enqueue<Id extends symbol>(
+    id: Id,
+    at: Tick,
+    target: Target<W>,
+    cause: string,
+    command: { kind: "set"; value: unknown } | { kind: "withdraw" },
+  ) {
+    const owner = new Admission<W, Id, Id>(instance, id);
+    const local = add(
+      owner,
+      cell(id, (x) => x),
+      {},
+    );
+    const ref = resolve(target);
+    if (!ref) return local;
+    const subject = lookup(ref);
+    if (!subject) failure = Admission.rejection(ref, instance);
+    else {
+      failure ??= future(local, at, clock.tick);
+      const base = { owner, target: ref, tick: tick(at.value), cause };
+      scheduled.push(
+        command.kind === "set"
+          ? {
+              ...base,
+              kind: "set",
+              value: subject.cell.update(command.value).read(),
+            }
+          : { ...base, kind: "withdraw" },
+      );
+    }
+    return local;
+  }
+
+  function execute(input: Input) {
+    const member = unmodified(input.target);
+    if ("accepted" in member) return member;
+    if (input.kind === "withdraw") retired.set(input.target, input.cause);
+    else write(input.target, member, input.value);
+    retired.set(input.owner, "dispatched");
+    return { request: {} };
+  }
+
   const draft = {
     install,
+    setAt<Id extends symbol, T>(
+      id: Id,
+      at: Tick,
+      target: Destination<W, T>,
+      value: NoInfer<T>,
+      cause: string,
+    ) {
+      return enqueue(id, at, target, cause, { kind: "set", value });
+    },
+    withdrawAt<Id extends symbol>(
+      id: Id,
+      at: Tick,
+      target: Target<W>,
+      cause: string,
+    ) {
+      return enqueue(id, at, target, cause, { kind: "withdraw" });
+    },
     receiver<Id extends symbol, T, U extends string>(
       description: Description<Id, T>,
       combine: Combine<NoInfer<T>, U>,
@@ -522,6 +595,7 @@ function proposal<W extends symbol>(
         sources,
         {
           history: captured(participant),
+          needs: captureNeeds(participant.initialNeeds),
           evolve: participant.evolution.bind(participant) as Evolution<
             unknown,
             unknown,
@@ -600,6 +674,7 @@ function proposal<W extends symbol>(
       if (member === previous) changes.delete(ref);
       else if (member.cell !== previous?.cell) values.add(ref);
     }
+    execution.agenda.cancelRetired(retired);
     const next = arrangement(current, inputs, retired);
     const affected = new Set([
       ...values,
@@ -621,14 +696,21 @@ function proposal<W extends symbol>(
       );
       if (problem) return problem;
     }
-    const plan = replan(
-      execution,
-      calculations,
+    for (const input of scheduled)
+      if (retired.has(input.target))
+        return reject(
+          name(input.owner),
+          "scheduled target",
+          "retired during submission",
+        );
+    const plan = replan(execution, name, needs, {
+      added: calculations,
       retired,
-      values,
-      name,
-      change.step?.continuous,
-    );
+      changes: values,
+      scheduled,
+      now: change.step?.at.tick ?? clock.tick,
+      step: change.step,
+    });
     if ("accepted" in plan) return plan;
     const refused = prepare(added.values());
     if (refused) return refused;
@@ -638,6 +720,7 @@ function proposal<W extends symbol>(
   return {
     draft,
     compute,
+    execute,
     commit,
     added,
     retired,
@@ -659,7 +742,7 @@ export function createWorld<W extends symbol>(
   let requirements: Requirements = new Map();
   let execution = empty();
   let revision = 0;
-  const delivery = observations();
+  const delivery = observations(() => execution.agenda.hasInputAt(clock.tick));
   let state: "available" | "disposed" | "edit in progress" | Fault =
     "available";
 
@@ -707,7 +790,7 @@ export function createWorld<W extends symbol>(
   type Pending = ReturnType<typeof proposal<W>>;
   function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<
-      Pick<Pending, "draft" | "compute">,
+      Pick<Pending, "draft" | "compute" | "execute">,
       Change<R> | Rejection
     >,
   ): Outcome<Bindings<R>> {
@@ -745,8 +828,17 @@ export function createWorld<W extends symbol>(
     });
   }
 
-  // [LAW:single-enforcer] Both hosts and headless runs use this publication
-  // boundary. Refusing a proposal does not consume its step.
+  function wake() {
+    if (clock.paused || typeof state === "object" || state === "disposed")
+      return undefined;
+    const work = nextWork(clock.tick, execution);
+    if (!work) return undefined;
+    return Object.freeze({
+      tick: work.tick,
+      delayNs: delayNs(clock, work.tick)!,
+    });
+  }
+
   function run(span: ReturnType<typeof steps>): Outcome<Clock> {
     if (!span)
       return reject(
@@ -755,17 +847,43 @@ export function createWorld<W extends symbol>(
         "invalid clock input",
       );
     const accounting: Accounting[] = [];
+    const released: unknown[] = [];
     clock = span.start;
-    while (clock.tick.value < span.end) {
-      if (!execution.due.size) {
+    function record(result: Outcome<unknown>) {
+      if (result.releaseError) released.push(...result.releaseError.errors);
+      if (!result.accepted) return result;
+      for (const fact of result.accounting) accounting.push(fact);
+      return undefined;
+    }
+    function failures() {
+      return released.length
+        ? new AggregateError(released, "provider release failed")
+        : undefined;
+    }
+    // [LAW:no-ambient-temporal-coupling] Finish each arriving interval and
+    // its earlier submissions before responses, then consult live work again.
+    while (
+      clock.tick.value < span.end ||
+      execution.agenda.first?.tick.value === clock.tick.value
+    ) {
+      const work = nextWork(clock.tick, execution);
+      if (!work || work.tick.value > span.end) {
         clock = span.at(span.end);
         break;
       }
-      const result = transact((p) => p.compute(span.at(clock.tick.value + 1)));
-      if (!result.accepted) return { ...result, accounting };
-      for (const fact of result.accounting) accounting.push(fact);
+      if (work.kind !== "interval" && work.tick.value > clock.tick.value)
+        clock = span.at(work.tick.value);
+      const failure = record(
+        transact((p) => {
+          if (work.kind === "interval")
+            return p.compute(span.at(work.tick.value));
+          if (work.kind === "deadline") return p.compute(clock, work.item);
+          return p.execute(work);
+        }),
+      );
+      if (failure) return { ...failure, accounting, releaseError: failures() };
     }
-    return accepted(clock, undefined, accounting);
+    return accepted(clock, failures(), accounting);
   }
 
   function apply<R extends Record<PropertyKey, Local<Admission<W>>>>(
@@ -851,6 +969,9 @@ export function createWorld<W extends symbol>(
       return members.size;
     },
     edit,
+    get wake() {
+      return wake();
+    },
     get clock() {
       return clock;
     },
@@ -912,6 +1033,7 @@ export function createWorld<W extends symbol>(
       if (typeof state === "string" && state !== "available")
         return reject("world", "available world", state);
       state = "disposed";
+      delivery.drain(reject("world", "available world", state));
       const old = [...members.values()];
       const retired = new Map(
         [...members.keys()].map((ref) => [ref, "disposed"]),

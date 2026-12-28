@@ -19,11 +19,17 @@ function motor(substeps: number, trace: Interval[]): Motor {
   return {
     id: Symbol("motor"),
     initial: 0,
+    initialNeeds: [{ kind: "advance", cause: "initial step" }],
     evolution(prior, { speed }, interval) {
       trace.push(interval);
       let position = prior;
       for (let i = 0; i < substeps; i++) position += speed / substeps;
-      return { kind: "advance", next: position, output: [position] };
+      return {
+        kind: "advance",
+        needs: [{ kind: "advance", cause: "ongoing motion" }],
+        next: position,
+        output: [position],
+      };
     },
   };
 }
@@ -87,10 +93,12 @@ const pair: Pair = {
   id: Symbol("pair"),
   initial: { count: 0 },
   capture: (state) => ({ ...state }),
+  initialNeeds: [{ kind: "advance", cause: "initial step" }],
   evolution(history, { left, right }) {
     const n = ++history.count;
     return {
       kind: "advance",
+      needs: [{ kind: "advance", cause: "ongoing motion" }],
       next: history,
       output: [left - n, right + n],
       exchanges: [{ from: 0, to: 1, quantity: { unit: "N s", value: n } }],
@@ -218,8 +226,14 @@ const fixed = createWorld(Symbol());
 const counter: Motor = {
   id: Symbol(),
   initial: 0,
+  initialNeeds: [{ kind: "advance", cause: "initial step" }],
   evolution(n, { speed }) {
-    return { kind: "advance", next: n + speed, output: [n] };
+    return {
+      kind: "advance",
+      needs: [{ kind: "advance", cause: "ongoing motion" }],
+      next: n + speed,
+      output: [n],
+    };
   },
 };
 const fast = value(
@@ -241,6 +255,7 @@ for (const mode of ["refuse", "fault", "throw", "record"] as const) {
     releases = 0;
   const solver: Motor = {
     ...simple,
+    initialNeeds: [{ kind: "advance", cause: "initial step" }],
     evolution(n, { speed }, at) {
       calls++;
       if (at.to.value === 2 && speed === 2) {
@@ -249,7 +264,12 @@ for (const mode of ["refuse", "fault", "throw", "record"] as const) {
           throw Object.assign(Object.create(null), { message: "native stop" });
         return { kind: mode, cause: "native stop" };
       }
-      return { kind: "advance", next: n + speed, output: [n + speed] };
+      return {
+        kind: "advance",
+        needs: [{ kind: "advance", cause: "ongoing motion" }],
+        next: n + speed,
+        output: [n + speed],
+      };
     },
   };
   const { drive, output, ref } = value(
@@ -320,6 +340,7 @@ function controls(d: Parameters<Parameters<typeof w.edit>[0]>[0]) {
   const unsafe: Pair = {
     id: Symbol(),
     initial: { count: 0 },
+    initialNeeds: [{ kind: "advance", cause: "initial step" }],
     evolution: pair.evolution,
   };
 }
@@ -333,9 +354,11 @@ const alternating: Participant<
 > = {
   id: Symbol(),
   initial: false,
+  initialNeeds: [{ kind: "advance", cause: "initial step" }],
   evolution(previous) {
     return {
       kind: "advance",
+      needs: [{ kind: "advance", cause: "ongoing motion" }],
       next: !previous,
       output: previous ? ["finished"] : [1],
     };
@@ -418,15 +441,27 @@ const show: Operation<Command, string> = (i) =>
 const commands: Participant<symbol, number, Command, readonly [string]> = {
   id: Symbol(),
   initial: 0,
+  initialNeeds: [{ kind: "advance", cause: "initial step" }],
   evolution(n, i) {
-    return { kind: "advance", next: n + 1, output: [show(i)] };
+    return {
+      kind: "advance",
+      needs: [{ kind: "advance", cause: "ongoing motion" }],
+      next: n + 1,
+      output: [show(i)],
+    };
   },
 };
 const one: Participant<symbol, number, {}, readonly [1]> = {
   id: Symbol(),
   initial: 0,
+  initialNeeds: [{ kind: "advance", cause: "initial step" }],
   evolution(n) {
-    return { kind: "advance", next: n + 1, output: [1] };
+    return {
+      kind: "advance",
+      needs: [{ kind: "advance", cause: "ongoing motion" }],
+      next: n + 1,
+      output: [1],
+    };
   },
 };
 const test = createWorld(Symbol());
@@ -470,8 +505,14 @@ function choose<I extends object>(
   return {
     id: Symbol(),
     initial: 0,
+    initialNeeds: [{ kind: "advance", cause: "initial step" }],
     evolution(next, input) {
-      return { kind: "advance", next, output: [op(input)] };
+      return {
+        kind: "advance",
+        needs: [{ kind: "advance", cause: "ongoing motion" }],
+        next,
+        output: [op(input)],
+      };
     },
   };
 }

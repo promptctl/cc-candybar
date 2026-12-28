@@ -1,3 +1,5 @@
+import type { Need, Tick } from "./description.js";
+import { future, Calendar, type Appointment, type Input } from "./schedule.js";
 import type { Admission, Rejection, Target, Timed } from "./binding.js";
 
 export interface Dependency {
@@ -22,7 +24,8 @@ interface Graph {
 
 export interface Execution {
   readonly graph: Graph;
-  readonly due: ReadonlySet<Calculation>;
+  readonly due: ReadonlyMap<Calculation, string>;
+  readonly agenda: Calendar<Calculation>;
 }
 
 export function empty(): Execution {
@@ -33,7 +36,8 @@ export function empty(): Execution {
       previous: new Map(),
       current: new Map(),
     },
-    due: new Set(),
+    due: new Map(),
+    agenda: new Calendar<Calculation>(),
   };
 }
 
@@ -119,14 +123,50 @@ function compile(
   return { rank, writers, previous, current };
 }
 
+type Needs = (item: Calculation) => readonly Need[] | undefined;
+function role(item: Calculation, key: PropertyKey) {
+  return item.inputs.find(
+    (input) => input.key === (typeof key === "number" ? String(key) : key),
+  );
+}
+
+function wanted(
+  item: Calculation,
+  target: Admission,
+  needs: Needs,
+  timing: Dependency["timing"],
+) {
+  const work = needs(item);
+  if (!work) return "input changed";
+  for (const need of work)
+    if (need.kind === "change") {
+      const input = role(item, need.input);
+      if (input?.target === target && input.timing === timing)
+        return need.cause;
+    }
+  return undefined;
+}
+
+interface Update {
+  readonly added: readonly Calculation[];
+  readonly retired: ReadonlyMap<Admission, string>;
+  readonly changes: Iterable<Admission>;
+  readonly scheduled: readonly Input[];
+  readonly now: Tick;
+  readonly step?: {
+    readonly kind: "interval" | "deadline";
+    readonly evaluated: ReadonlySet<Calculation>;
+  };
+}
+
 export function replan(
   prior: Execution,
-  added: readonly Calculation[],
-  retired: ReadonlyMap<Admission, string>,
-  changes: Iterable<Admission>,
   name: (ref: Admission) => Target<symbol>,
-  continuous?: ReadonlySet<Calculation>,
+  needs: Needs,
+  { added, retired, changes, scheduled, now, step }: Update,
 ): Execution | Rejection {
+  const evaluated = step?.evaluated ?? new Set<Calculation>();
+  const interval = step?.kind === "interval";
   let graph = prior.graph;
   if (added.length || retired.size) {
     const kept = [...graph.rank.keys()].filter(
@@ -138,27 +178,84 @@ export function replan(
       graph = compiled;
     }
   }
-  // [LAW:one-source-of-truth] Once a step completes only continuous work
-  // persists. Edits preserve work still due from the previous acceptance.
-  const due = new Set(
-    continuous ?? [...prior.due].filter((item) => !retired.has(item.ref)),
+  const due = new Map(
+    [...prior.due].filter(
+      ([item]) => !retired.has(item.ref) && !evaluated.has(item),
+    ),
   );
-  for (const item of added) due.add(item);
-  for (const changed of changes) {
-    const producer = !continuous && graph.writers.get(changed);
-    if (producer) due.add(producer);
-    for (const reader of graph.previous.get(changed) ?? []) due.add(reader);
+  const requests: Array<Appointment<Calculation>> = [...scheduled];
+  for (const item of [...added, ...evaluated]) {
+    const work = needs(item);
+    if (!work && !evaluated.has(item)) due.set(item, "initial calculation");
+    for (const need of work ?? []) {
+      if (need.kind === "advance") due.set(item, need.cause);
+      if (need.kind === "change" && !role(item, need.input))
+        return {
+          accepted: false,
+          target: name(item.ref),
+          requirement: String(need.input),
+          cause: "unbound wait",
+        };
+      if (need.kind === "at") {
+        const problem = future(name(item.ref), need.tick, now);
+        if (problem) return problem;
+        requests.push({
+          kind: "deadline",
+          owner: item.ref,
+          item,
+          tick: need.tick,
+          cause: need.cause,
+        });
+      }
+    }
   }
-  return { graph, due };
+  // [LAW:single-enforcer] Current consumers see changes in the interval
+  // itself. An edit or an instant dispatch precedes the next interval.
+  for (const changed of changes) {
+    const producer = graph.writers.get(changed);
+    if (!interval && producer && !needs(producer))
+      due.set(producer, "destination edited");
+    for (const reader of graph.previous.get(changed) ?? []) {
+      const cause = wanted(reader, changed, needs, "accepted");
+      if (cause !== undefined) due.set(reader, cause);
+    }
+    if (!interval)
+      for (const reader of graph.current.get(changed) ?? []) {
+        const cause = wanted(reader, changed, needs, "current");
+        if (cause !== undefined) due.set(reader, cause);
+      }
+  }
+  return {
+    graph,
+    due,
+    agenda: prior.agenda.update(retired, evaluated, requests),
+  };
 }
 
-export function ordered(execution: Execution) {
-  const { graph } = execution;
-  const due = new Set(execution.due);
-  // Set iteration visits newly added consumers once, including at joins.
-  for (const item of due)
+export function* ordered(
+  execution: Execution,
+  needs: Needs,
+  changed: (ref: Admission) => boolean,
+) {
+  const { graph, due } = execution;
+  const possible = new Set(due.keys());
+  for (const item of possible)
     for (const destination of item.destinations)
       for (const reader of graph.current.get(destination) ?? [])
-        due.add(reader);
-  return [...due].sort((a, b) => graph.rank.get(a)! - graph.rank.get(b)!);
+        if (wanted(reader, destination, needs, "current") !== undefined)
+          possible.add(reader);
+  for (const item of [...possible].sort(
+    (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
+  )) {
+    if (
+      due.has(item) ||
+      item.inputs.some(
+        (input) =>
+          input.timing === "current" &&
+          changed(input.target) &&
+          wanted(item, input.target, needs, "current") !== undefined,
+      )
+    )
+      yield item;
+  }
 }

@@ -444,9 +444,10 @@ import { accepted, createWorld, type Participant } from "@promptctl/candymotion"
 const lab = createWorld(Symbol());
 const motor: Participant<symbol, number, {speed: number}, readonly [number]> = {
   id: Symbol(), initial: 0,
+  initialNeeds: [{kind:"advance",cause:"initial step"}],
   evolution(x, {speed}, interval) {
     const next = x + speed * Number(interval.stepNs) / 1e9;
-    return { kind: "advance", next, output: [next] };
+    return { kind: "advance", needs:[{kind:"advance",cause:"ongoing motion"}], next, output: [next] };
   }
 };
 const setup = lab.edit(d => {
@@ -534,3 +535,55 @@ during delivery to queue an edit. Its promise reports the result after
 all observers see the revision. Throwing listeners appear in the calling
 operation’s `observationError`. A cursor retains unread facts through
 retirement. Calling `unsubscribe()` discards them.
+
+## Let the host sleep
+
+Declare `initialNeeds` on each participant. Every successful evaluation
+replaces its needs. Use `advance` for another interval, `change` for a
+named input, `at` for a future tick and an empty array for no work.
+Each need explains its cause. Only timed work requests a physical wake.
+
+```ts
+import { accepted, createWorld, tick, type Participant } from "@promptctl/candymotion";
+
+const lab = createWorld(Symbol());
+const wait = {kind: "change", input: "load", cause: "new load"} as const;
+const counter: Participant<symbol, number, {load: number}, readonly [number]> = {
+  id: Symbol(), initial: 0,
+  initialNeeds: [wait, {kind: "at", tick: tick(4), cause: "sample"}],
+  evolution(n, {load}, time) {
+    const next = n + load;
+    return {kind: "advance", next, output: [next], needs: [wait]};
+  }
+};
+const setup = lab.edit(d => {
+  const load = d.install({id: Symbol(), initial: 3});
+  const count = d.install({id: Symbol(), initial: 0});
+  d.evolve(counter, {load: accepted(load)}, [count]);
+  return {load, count};
+});
+if (!setup.accepted || lab.wake?.delayNs !== 40_000_000n) throw Error("wake");
+if (!lab.elapse(40_000_000n).accepted || lab.wake) throw Error("still running");
+const count = lab.read(setup.result.count);
+if (!count.accepted || count.result !== 3) throw Error("lost sample");
+if (!lab.set(setup.result.load, 2).accepted || !lab.compute().accepted)
+  throw Error("input");
+```
+
+After a host callback supply elapsed time before editing. Recompute the
+timer from `lab.wake` after every call. An absent wake lets the host cancel
+its timer. Pausing retains the needs. A deadline arrives with
+`time.kind === "deadline"`, equal endpoints and zero elapsed nanoseconds.
+An interval covers one positive step. An input changed by a deadline can
+start motion on the next interval.
+
+Use `d.setAt(id, tick, target, value, cause)` or
+`d.withdrawAt(id, tick, target, cause)` for future edits. Withdraw the
+returned admission to cancel a request. At a tick the world publishes
+the arriving interval, processes queued edits in order, then services
+surviving deadlines. A refusal leaves the request due for retry.
+
+A pending edit follows one lifetime. If its target retires, the request
+ends with cause `target retired`. If a live connection prevents a scheduled
+withdrawal, remove the connection or cancel the request. Retry the current
+tick with `compute(0)`. Earlier queued edits still precede listener responses.
