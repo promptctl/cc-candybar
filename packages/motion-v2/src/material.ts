@@ -13,13 +13,16 @@ export function material<W extends symbol>(
   const transfers: MaterialTransfer[] = [];
   let foreign: object | undefined;
   const returned: AcceptedBindings[] = [];
-  const movements: Array<{
-    solver: Lifetime<W>;
-    withdrawals: ReadonlySet<object>;
-    from: Value;
-    to?: Value | Local<Value & Lifetime<W>>;
-    prepare: () => MaterialTransfer;
-  }> = [];
+  const movements = new Map<
+    Value,
+    {
+      solver: Lifetime<W>;
+      withdrawals: ReadonlySet<object>;
+      to?: Value | Local<Value & Lifetime<W>>;
+      prepare: () => MaterialTransfer;
+    }
+  >();
+  let duplicate: Value | undefined;
   return {
     transfers,
     returned,
@@ -36,10 +39,10 @@ export function material<W extends symbol>(
             foreign ??= to;
             return;
           }
-          movements.push({
+          if (movements.has(from)) duplicate = from;
+          movements.set(from, {
             solver,
             withdrawals,
-            from,
             to,
             prepare() {
               return {
@@ -55,10 +58,10 @@ export function material<W extends symbol>(
         },
         exit(from, source, amount, ...policy) {
           checkOpen();
-          movements.push({
+          if (movements.has(from)) duplicate = from;
+          movements.set(from, {
             solver,
             withdrawals,
-            from,
             prepare: () => ({
               solver,
               kind: "exit",
@@ -72,11 +75,9 @@ export function material<W extends symbol>(
     },
     check(written: (ref: Value, owner: object) => boolean) {
       if (foreign) return { cause: "foreign local", target: foreign } as const;
-      const donors = new Set<Value>();
-      for (const { from, to, solver, withdrawals } of movements) {
-        if (donors.has(from))
-          return { cause: "conflicting writes", target: from } as const;
-        donors.add(from);
+      if (duplicate)
+        return { cause: "conflicting writes", target: duplicate } as const;
+      for (const [from, { to, solver, withdrawals }] of movements) {
         if (!withdrawals.has(from) && (!to || !written(from, solver)))
           return {
             cause: "inactive endpoint",
@@ -96,7 +97,7 @@ export function material<W extends symbol>(
       return undefined;
     },
     prepare() {
-      for (const { from, prepare } of movements)
+      for (const [from, { prepare }] of movements)
         transfers.push(resources.prepare(from, prepare));
     },
   };

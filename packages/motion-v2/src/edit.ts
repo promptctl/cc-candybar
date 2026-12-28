@@ -27,19 +27,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   step: Step | undefined,
   interval: Interval | undefined,
 ) {
-  let open = true;
-  function checkOpen() {
-    if (!open) throw Error("edit already submitted");
-    resources.checkActive();
-  }
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;
-  const changes = writes(members, checkOpen, resources);
+  const changes = writes(members, resources.checkActive, resources);
   let added: ReturnType<typeof additions<W>> | undefined;
   function declaration(
-    guard = checkOpen,
-    owner?: Lifetime<W>,
-    withdrawals?: Set<object>,
+    guard: () => void,
+    scope?: { owner: Lifetime<W>; withdrawals: Set<object> },
   ) {
     function adding() {
       guard();
@@ -48,13 +42,13 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     function withdraw(target: Lifetime<W>): undefined {
       guard();
-      withdrawals?.add(target);
+      scope?.withdrawals.add(target);
       if (retiring.has(target)) repeated = target;
       retiring.add(target);
     }
 
     const draft: Edit<W> & EvolutionEdit<W> = {
-      ...changes.declare(guard, owner),
+      ...changes.declare(guard, scope?.owner),
       withdraw,
       replace(target, description, ...policy) {
         withdraw(target);
@@ -117,57 +111,29 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     };
     return draft;
   }
-  let effects: ReturnType<typeof material<W>> | undefined;
-  let returned: R | undefined;
-  let round: ReturnType<typeof graph.evaluate> | undefined;
-  try {
-    if (describe) returned = describe(declaration());
-    else {
-      round = graph.evaluate(
-        changes.commands,
-        members.sample,
-        members.snapshot(),
-        changes.current,
-        resources,
-        interval,
-      );
-      const invalid = round.check();
-      if (invalid) return invalid;
-      for (const { owner, resolve } of round.evidence?.consequences ?? []) {
-        const stale = round.check();
-        if (stale) return stale;
-        effects ??= material<W>(resources, (name) => added?.binding(name));
-        let active = true;
-        const guard = () => {
-          if (!active) throw Error("consequence already submitted");
-          checkOpen();
-        };
-        const withdrawals = new Set<object>();
-        const draft: MaterialEdit<W> = {
-          ...declaration(guard, owner, withdrawals),
-          ...effects.commands(owner, guard, withdrawals),
-        };
-        let selected;
-        try {
-          selected = resources.prepare(owner, () => resolve(draft));
-        } finally {
-          active = false;
-        }
-        const result = bindings(selected);
-        added?.closeNames();
-        if (result.cause) return result;
-        if (selected)
-          effects.returned.push({ owner, bindings: result.outputs });
-      }
+  // Close the declaration before calling any accessor on the selected
+  // outputs. Each resolver has its own names, even within one interval.
+  function declare(
+    target: object,
+    action: (guard: () => void) => Selection<W>,
+  ) {
+    let active = true;
+    function guard() {
+      if (!active) throw Error("edit already submitted");
+      resources.checkActive();
     }
-  } finally {
-    open = false;
-  }
-
-  // A declaration or any one output getter may have ended the world.
-  function bindings(returned: Selection<W>) {
-    const outputs: Array<Lifetime<W>> = [];
-    if (returned) {
+    let returned;
+    try {
+      returned = action(guard);
+    } finally {
+      active = false;
+    }
+    return resources.prepare(target, () => {
+      if (!returned) {
+        added?.closeNames();
+        return { outputs: undefined, cause: undefined } as const;
+      }
+      const outputs: Array<Lifetime<W>> = [];
       const count = resources.get(returned, "length");
       for (let i = 0; i < count; i++) {
         const name = resources.get(returned, i);
@@ -176,12 +142,45 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           return { cause: "foreign local", target: name ?? returned } as const;
         outputs.push(binding);
       }
-    }
-    return { outputs, cause: undefined } as const;
+      added?.closeNames();
+      return { outputs, cause: undefined } as const;
+    });
   }
-  const result = bindings(returned);
-  if (result.cause) return result;
-  const { outputs } = result;
+  let effects: ReturnType<typeof material<W>> | undefined;
+  let outputs: Array<Lifetime<W>> | undefined;
+  let round: ReturnType<typeof graph.evaluate> | undefined;
+  if (describe) {
+    const issue = declare(describe, (guard) => describe(declaration(guard)));
+    if (issue.cause) return issue;
+    outputs = issue.outputs;
+  } else {
+    round = graph.evaluate(
+      changes.commands,
+      members.sample,
+      members.snapshot(),
+      changes.current,
+      resources,
+      interval,
+    );
+    for (const { owner, resolve } of round.evidence?.consequences ?? []) {
+      const stale = round.check();
+      if (stale) return stale;
+      const materialChanges = (effects ??= material<W>(resources, (name) =>
+        added?.binding(name),
+      ));
+      const issue = declare(owner, (guard) => {
+        const scope = { owner, withdrawals: new Set<object>() };
+        const draft: MaterialEdit<W> = {
+          ...declaration(guard, scope),
+          ...materialChanges.commands(owner, guard, scope.withdrawals),
+        };
+        return resources.prepare(owner, () => resolve(draft));
+      });
+      if (issue.cause) return issue;
+      if (issue.outputs)
+        effects.returned.push({ owner, bindings: issue.outputs });
+    }
+  }
   let topology: { current: () => boolean; publish: () => void } | undefined;
   function checkMembership() {
     const departing: ReadonlySet<object> = retiring;
@@ -258,7 +257,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       if (added) for (const item of added.contributions) graph.submit(item);
       invalidate?.();
       for (const target of retiring) members.retire(target);
-      return (returned && outputs) as unknown as Bindings<R>;
+      return outputs as unknown as Bindings<R>;
     },
   } as const;
 }

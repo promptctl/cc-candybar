@@ -98,3 +98,59 @@ if (
   result(w.read(second)) !== 1
 )
   throw Error("shared provisional name");
+
+const later = createTimedWorld(Symbol(), step);
+const drive = result(later.install({ id: Symbol(), initial: 1 }));
+const emit: Evolution<number, number, number> = {
+  initial: 0,
+  evolve(n, v) {
+    return {
+      next: n + v,
+      output: n,
+      needs: [{ kind: "advance", cause: "emitting" }],
+      occurrences: [n],
+    };
+  },
+};
+let refuse = true;
+const failure = Error("second binding");
+const [emitter] = result(
+  later.edit(
+    (d) =>
+      [
+        d.transform(emit, [0], [accepted(drive)], identity, (n, draft) => {
+          const fresh = draft.install({ id: Symbol(), initial: n });
+          return Object.defineProperty([fresh] as const, 0, {
+            get() {
+              if (n === 1 && refuse) throw failure;
+              return fresh;
+            },
+          });
+        }),
+      ] as const,
+  ),
+);
+const stopped = later.time.advance(2);
+const [issued] = stopped.bindings(emitter);
+if (
+  stopped.accepted ||
+  stopped.cause !== "provider refused" ||
+  stopped.error !== failure ||
+  stopped.target !== emitter ||
+  stopped.completed !== 1 ||
+  stopped.occurrences.length !== 1 ||
+  stopped.bindings(emitter).length !== 1 ||
+  !issued ||
+  result(later.read(issued.result[0])) !== 0
+)
+  throw Error("lost prefix");
+refuse = false;
+const continued = later.time.advance(1);
+result(continued);
+const secondIssue = continued.bindings(emitter)[0];
+if (
+  !secondIssue ||
+  result(later.read(secondIssue.result[0])) !== 1 ||
+  continued.occurrences[0]?.payload !== 1
+)
+  throw Error("replayed prefix");
