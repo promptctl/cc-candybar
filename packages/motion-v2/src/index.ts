@@ -32,3 +32,4 @@ export type {
   Scheduled,
   Origin,
 } from "./inspection.js";
+export type { Reason } from "./plan.js";

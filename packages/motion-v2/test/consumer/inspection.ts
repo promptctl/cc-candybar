@@ -73,12 +73,12 @@ equal(evaluations, 360000);
 equal(sleeping, 0);
 equal(traces.length, 1);
 equal(traces[0]?.evaluations[0]?.participant, unit.drive);
-equal(traces[0]?.evaluations[0]?.cause, advance.cause);
+equal(traces[0]?.evaluations[0]?.reasons[0]?.cause, advance.cause);
 equal(traces[0]?.changed[0]?.read(), 360000);
 equal(traces[0]?.changed[0]?.target, unit.x);
 equal(moving.ready.length, 1);
 equal(moving.ready[0]?.participant, unit.drive);
-equal(moving.ready[0]?.cause, advance.cause);
+equal(moving.ready[0]?.reasons[0]?.cause, advance.cause);
 equal(moving.computations.length, 101);
 equal(moving.members.includes(unit.x), true);
 const links = moving.associations.filter(
@@ -153,7 +153,7 @@ equal(same.inputs[0]?.timing, "current");
 value(lab.compute());
 equal(
   captured[1]?.evaluations.find((row) => row.participant === pair.second)
-    ?.cause,
+    ?.reasons[0]?.cause,
   "input changed",
 );
 value(lab.set(pair.now, 80));
@@ -224,9 +224,12 @@ value(source.compute(8));
 equal(emitted[0]?.origin.kind, "set");
 const trigger = emitted[1]!;
 equal(trigger.origin.kind, "deadline");
-equal(trigger.evaluations[0]?.cause, "pulse");
+equal(trigger.evaluations[0]?.reasons[0]?.cause, "pulse");
 equal(trigger.changed[0]?.read(), 3);
 equal(emitted[2]?.revision, trigger.revision + 1);
+const response = emitted[2]?.origin;
+if (response?.kind !== "response" || response.revision !== trigger.revision)
+  throw Error("lost observed cause");
 equal(emitted[2]?.changed[0]?.read(), 4);
 const signal = facts.take()[0];
 if (
@@ -284,3 +287,40 @@ equal(fresh.added[0], installed.batch);
 equal(fresh.changed[0]?.target, installed.batch);
 equal(fresh.changed[0]?.kind, "contribution");
 equal(fresh.changed[0]?.read(), 2);
+
+const joined = createWorld(Symbol());
+const sum = value(
+  joined.edit((d) => {
+    const left = d.install(cell(0)),
+      right = d.install(cell(0)),
+      total = d.install(cell(0));
+    const add = d.derive(
+      Symbol(),
+      total,
+      ([a, b]: readonly [number, number]) => a + b,
+      [accepted(left), accepted(right)],
+    );
+    return { left, right, total, add };
+  }),
+);
+value(joined.compute());
+value(joined.set(sum.left, 2));
+value(joined.set(sum.right, 1));
+value(joined.set(sum.left, 3));
+const demand = joined.observer.inspect().ready;
+equal(demand.length, 1);
+equal(demand[0]?.reasons.length, 2);
+const log: Trace[] = [];
+value(joined.observer.trace((t) => log.push(t)));
+value(joined.compute());
+const causes = log[0]?.evaluations[0]?.reasons ?? [];
+equal(causes.length, 2);
+for (const target of [sum.left, sum.right])
+  equal(
+    causes.some(
+      (reason) => reason.kind === "change" && reason.target === target,
+    ),
+    true,
+  );
+equal(value(joined.read(sum.total)), 4);
+equal(joined.observer.inspect().ready.length, 0);

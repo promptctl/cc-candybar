@@ -7,6 +7,7 @@ import {
   type Calculation,
   type Dependency,
   type Execution,
+  type Reason,
 } from "./plan.js";
 import type { Requirements } from "./requirements.js";
 import type { Appointment } from "./schedule.js";
@@ -48,7 +49,7 @@ export interface Inspection {
   }>;
   readonly ready: ReadonlyArray<{
     readonly participant: Admission;
-    readonly cause: string;
+    readonly reasons: readonly Reason[];
   }>;
   readonly waiting: ReadonlyArray<{
     readonly participant: Admission;
@@ -94,9 +95,9 @@ export function inspect(
           cause: need.cause,
         });
   }
-  const ready = Array.from(execution.due, ([item, cause]) => ({
+  const ready = Array.from(execution.due, ([item, reasons]) => ({
     participant: item.ref,
-    cause,
+    reasons: [...reasons],
   }));
   return {
     associations,
@@ -113,13 +114,14 @@ interface Captured {
 }
 export interface Evaluation {
   readonly participant: Admission;
-  readonly cause: string;
+  readonly reasons: readonly Reason[];
   readonly inputs: ReadonlyArray<Dependency & Captured>;
   readonly outputs: readonly Captured[];
 }
 
 export type Origin =
   | Scheduled
+  | { readonly kind: "response"; readonly revision: number }
   | { readonly kind: "edit" | "interval" | "dispose" };
 export interface Evidence {
   readonly origin: Origin;
@@ -147,10 +149,17 @@ export interface Trace extends Evidence {
 export function recorder() {
   const evaluations: Evaluation[] = [];
   const changed: Array<Evidence["changed"][number]> = [];
-  function evaluation(participant: Admission, cause: string) {
+  function evaluation(participant: Admission, reasons: readonly Reason[]) {
     const inputs: Array<Dependency & Captured> = [];
     const outputs: Captured[] = [];
-    evaluations.push(Object.freeze({ participant, cause, inputs, outputs }));
+    evaluations.push(
+      Object.freeze({
+        participant,
+        reasons: Object.freeze([...reasons]),
+        inputs,
+        outputs,
+      }),
+    );
     return {
       input(input: Dependency, read: () => unknown) {
         inputs.push(Object.freeze({ ...input, read }));

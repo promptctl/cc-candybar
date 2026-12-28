@@ -365,12 +365,22 @@ function proposal<W extends symbol>(
     const evaluated = new Set<Calculation>();
     const changed = (ref: Admission) =>
       lookup(ref)?.cell !== members.get(ref)?.cell;
-    for (const { item, cause } of deadline
-      ? [deadline]
+    for (const { item, reasons } of deadline
+      ? [
+          {
+            item: deadline.item,
+            reasons: [
+              Object.freeze({
+                kind: "deadline" as const,
+                cause: deadline.cause,
+              }),
+            ],
+          },
+        ]
       : ordered(execution, needs, changed)) {
       evaluated.add(item);
       const member = members.get(item.ref)!;
-      const evaluation = record?.evaluation(item.ref, cause);
+      const evaluation = record?.evaluation(item.ref, reasons);
       const entries = item.inputs.map((input): [PropertyKey, unknown] => {
         const source =
           input.timing === "current"
@@ -930,8 +940,9 @@ export function createWorld<W extends symbol>(
 
   function apply<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
+    origin?: Origin,
   ) {
-    return transact((p) => ({ request: author(p.draft) }));
+    return transact((p) => ({ request: author(p.draft), origin }));
   }
 
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
@@ -1065,7 +1076,8 @@ export function createWorld<W extends symbol>(
     ): Promise<Outcome<Bindings<R>>> {
       if (state === "disposed")
         return Promise.resolve(reject("world", "available world", state));
-      return delivery.respond(() => apply(author));
+      const origin = { kind: "response" as const, revision };
+      return delivery.respond(() => apply(author, origin));
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {
