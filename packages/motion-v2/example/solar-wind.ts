@@ -3,6 +3,17 @@ import { inWind, guidedBody, mechanics, type Wind } from "./solar-mechanics.js";
 
 import { result as ok } from "./result.js";
 
+// The same capability can be a method that needs its provider.
+class FastGuide {
+  private readonly guide = guidedBody(6);
+  readonly receiver = this.guide.receiver;
+  readonly motion = this.guide.motion;
+
+  responds(...input: Parameters<typeof this.guide.responds>) {
+    return this.guide.responds(...input);
+  }
+}
+
 function baseline(fastAir: number, expected: number, record = true) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
   const samples: number[] = [];
@@ -14,7 +25,7 @@ function baseline(fastAir: number, expected: number, record = true) {
   };
   const slow = mechanics(0);
   const measured = record ? mechanics(6) : undefined;
-  const fast = measured ?? guidedBody(6);
+  const fast = measured ?? new FastGuide();
   const [a, b, v, u] = ok(
     w.edit((d) => {
       const first = inWind(d, { frame: "world", x: 1, y: 2 }, air, slow);

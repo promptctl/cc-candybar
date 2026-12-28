@@ -60,12 +60,15 @@ export function drag({
 
 // A transient load may cancel drag for one interval. The body decides
 // whether the sustained force alone can still change its motion.
-export function sustainedDrag({
-  responds,
-}: Pick<ReturnType<typeof guidedBody>, "responds">) {
+export function sustainedDrag(
+  body: Pick<ReturnType<typeof guidedBody>, "responds">,
+) {
   return (sample: Parameters<typeof drag>[0] & { step: Step }): Drag => {
     const load = drag(sample);
-    return { ...load, resample: responds(sample.speed, load, sample.step) };
+    return {
+      ...load,
+      resample: body.responds(sample.speed, load, sample.step),
+    };
   };
 }
 
