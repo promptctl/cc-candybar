@@ -100,6 +100,7 @@ function exercise(size, motion) {
       }),
     );
   }
+  /** @type {import("../src/index.js").Requirement<"pin", number>} */
   const rule = {
     role: "pin",
     accepts(x) {
