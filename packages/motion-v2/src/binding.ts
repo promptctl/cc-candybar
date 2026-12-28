@@ -62,9 +62,8 @@ export type Target<W extends symbol, T = unknown> =
 
 // [LAW:types-are-the-program] Fields can supply a function, but enumerating
 // its properties cannot reconstruct a call signature.
-export type Inputs<W extends symbol, I> = I extends (
-  ...args: never[]
-) => unknown
+type Callable = (...args: never[]) => unknown;
+export type Inputs<W extends symbol, I> = I extends Callable
   ? never
   : {
       readonly [K in keyof I]: Target<W, I[K]>;
@@ -127,6 +126,11 @@ export interface Rejection {
   readonly requirement: string;
   readonly cause: string;
   readonly connection?: Target<symbol>;
+  readonly cycle?: ReadonlyArray<{
+    readonly connection: Target<symbol>;
+    readonly input: PropertyKey;
+    readonly target: Target<symbol>;
+  }>;
   readonly conflicts?: readonly [Target<symbol>, Target<symbol>];
 }
 
@@ -138,3 +142,27 @@ export type Outcome<T> =
       readonly releaseError?: AggregateError;
     }
   | Rejection;
+
+// [LAW:types-are-the-program] Only explicit current inputs order producers.
+// An accepted input always refers to initialized data.
+export function accepted<T extends Target<symbol>>(target: T) {
+  return { timing: "accepted", target } as const;
+}
+
+export function current<T extends Target<symbol>>(target: T) {
+  return { timing: "current", target } as const;
+}
+
+export interface Timed<W extends symbol, T> {
+  readonly timing: "current" | "accepted";
+  readonly target: Target<W, T>;
+}
+export type TimedInputs<W extends symbol, I> = I extends Callable
+  ? never
+  : {
+      readonly [K in keyof I]: Timed<W, I[K]>;
+    };
+
+export type Destination<W extends symbol, T> =
+  | Reference<W, symbol, T>
+  | Local<Reference<W, symbol, T>>;
