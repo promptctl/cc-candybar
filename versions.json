@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1341",
-      "ref": "refs/pull/1341/merge",
-      "sha": "38acf57a6de5446c947eb5b6f69f0f25608c39cd",
-      "timestamp": "2026-12-28T10:00:54.880Z",
-      "commits": [
-        {
-          "sha": "38acf57a6de5446c947eb5b6f69f0f25608c39cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T09:56:18Z",
-          "message": "Merge f1bf20d5e4f0ae4a8e6e86ace694da2fa17d9fa4 into 24fab186309804455e6af9a3b1ad15c58a77d6e4\n"
-        },
-        {
-          "sha": "f1bf20d5e4f0ae4a8e6e86ace694da2fa17d9fa4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:56:06-07:00",
-          "message": "fix(candymotion): retain the selected receiver and commanded hinge\n"
-        },
-        {
-          "sha": "aeb10f82e703996f916bd7662d475a7a096992b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:54:58-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/typed-descriptions\n"
-        },
-        {
-          "sha": "d76f9922d941c1fd82713bfb09506019b8ab1578",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:53:20-07:00",
-          "message": "refactor(candymotion): let an anchor support a hinge without accepting a load\n"
-        },
-        {
-          "sha": "6fd33bb6fb170774efc10715a350a90f7b2bcde6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:51:21-07:00",
-          "message": "refactor(candymotion): separate the drive target, geometry selection and physical frame\n"
-        },
-        {
-          "sha": "47373aac173f8e9833c770ffc2afa504de0dc72d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T02:49:40-07:00",
-          "message": "feat(candymotion): describe a powered sheet suspension and its local impulse\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "24fab186309804455e6af9a3b1ad15c58a77d6e4",
-      "timestamp": "2026-12-28T09:56:19.952Z",
+      "sha": "1b776190668256dd9cf2c9e88c9638a4be40c60e",
+      "timestamp": "2026-12-28T10:05:16.821Z",
       "commits": [
         {
-          "sha": "24fab186309804455e6af9a3b1ad15c58a77d6e4",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T09:53:12Z",
-          "message": "chore(release): set `package.json` to 1.369.1\n\n## [1.369.1](https://github.com/promptctl/cc-candybar/compare/v1.369.0...v1.369.1) (2026-12-28)\n\n### Bug Fixes\n\n* **motion:** restore the independent CandyMotion package and remove the discarded runtime ([#1340](https://github.com/promptctl/cc-candybar/issues/1340)) ([2a14028](https://github.com/promptctl/cc-candybar/commit/2a1402895f33cc471673c9a6108a2d2206655b9b))\n"
+          "sha": "1b776190668256dd9cf2c9e88c9638a4be40c60e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:02:46-07:00",
+          "message": "feat(motion): describe a powered suspension independently of its loads (#1341)\n\n* feat(candymotion): describe a powered sheet suspension and its local impulse\n\n* refactor(candymotion): separate the drive target, geometry selection and physical frame\n\n* refactor(candymotion): let an anchor support a hinge without accepting a load\n\n* fix(candymotion): retain the selected receiver and commanded hinge"
         }
       ]
     },
