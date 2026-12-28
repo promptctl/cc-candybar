@@ -878,6 +878,8 @@ In `example/solar-pressure.ts`, a fully absorbing surface receives incident inte
 
 The prescribed beam supplies an external load. For a simulated emitter, one transfer accounts for the recoil of the source and the impulse on the recipient. The screen removes only the light. The wind and mechanical definitions do not depend on the illumination law.
 
+In `example/solar-retarget.ts` an incompatible flake leaves the plate's next exposure pending. Replacing the beam's bindings in one edit redirects it to a valid flake. Both bodies keep moving. With half-second intervals their speeds go from 10 and 4.5 m/s just before replacement to 7 and 5 m/s after the next interval. Withdrawing the beam leaves wind alone to produce 5.5 and 4.5 m/s.
+
 ## Continue in a fresh world
 
 In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
