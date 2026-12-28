@@ -4,15 +4,22 @@
     {
       "version": "pr-1359",
       "ref": "refs/pull/1359/merge",
-      "sha": "bd480eb510abec2678dec193f015199638ec0084",
-      "timestamp": "2026-12-28T23:23:42.963Z",
+      "sha": "3b20dcce412bed9f51e4cea4e400c3cf8849ab14",
+      "timestamp": "2026-12-28T23:30:43.282Z",
       "commits": [
         {
-          "sha": "bd480eb510abec2678dec193f015199638ec0084",
+          "sha": "3b20dcce412bed9f51e4cea4e400c3cf8849ab14",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T16:21:10-07:00",
-          "message": "Merge 1d426e26175fdff045e65b07c2de52e21373be96 into b75daf8863504ad848c177c51214407e6055eddf\n"
+          "timestamp": "2026-12-28T23:28:20Z",
+          "message": "Merge 802c25228d707666c307e301769137a422d5f497 into b75daf8863504ad848c177c51214407e6055eddf\n"
+        },
+        {
+          "sha": "802c25228d707666c307e301769137a422d5f497",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:28:09-07:00",
+          "message": "fix(motion): preserve momentum across simultaneous strikes and guard live inputs\n"
         },
         {
           "sha": "1d426e26175fdff045e65b07c2de52e21373be96",
