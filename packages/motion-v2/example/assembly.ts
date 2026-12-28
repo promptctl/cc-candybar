@@ -206,3 +206,22 @@ if (
   missing.role !== pin
 )
   throw Error("wrong endpoint");
+
+for (const reason of ["inactive reference", "conflicting writes"] as const) {
+  const start: number = world.revision;
+  const mixed = world.edit((edit) => {
+    const panel = edit.install({ id: pin, initial: { width: 1 } }, () => {
+      throw Error("acquisition before checking outstanding edits");
+    });
+    edit.set(other, 9);
+    edit.set(reason === "conflicting writes" ? other : first, 9);
+    return [panel] as const;
+  });
+  if (
+    mixed.accepted ||
+    mixed.cause !== reason ||
+    world.revision !== start ||
+    result(world.read(other)) !== 4
+  )
+    throw Error("unresolved write in mixed proposal");
+}

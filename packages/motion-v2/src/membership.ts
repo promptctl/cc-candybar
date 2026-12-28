@@ -140,14 +140,8 @@ export function createWorld<W extends symbol>(_scope: W) {
       const plan = proposal<W, R>(members, describe);
       if (plan.cause) return { accepted: false, ...plan, revision };
       return exclusive("checking requirements", () => {
-        for (const [ref, value] of plan.prepared) {
-          const conflict = required.checkChange(ref, value);
-          if (conflict) return { accepted: false, ...conflict, revision };
-        }
-        for (const link of plan.links) {
-          const conflict = required.checkConnection(link.uses, plan.reading);
-          if (conflict) return { accepted: false, ...conflict, revision };
-        }
+        const conflict = plan.check(required);
+        if (conflict) return { accepted: false, ...conflict, revision };
         return commit(() => plan.publish(required));
       });
     });

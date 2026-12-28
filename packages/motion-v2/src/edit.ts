@@ -115,15 +115,30 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         return { cause: "inactive endpoint", target: reading, role } as const;
     }
   }
+  const invalid = changes.check();
+  if (invalid) return invalid;
   for (const create of requests.values()) create();
   const selection = changes.prepare();
   if (selection.cause) return selection;
   const { prepared } = selection;
+  function reading(ref: Reading<W, unknown>) {
+    return prepared.get(ref) ?? pending.value(ref) ?? members.value(ref);
+  }
   return {
-    prepared,
-    links,
-    reading: (ref: Reading<W, unknown>) =>
-      prepared.get(ref) ?? pending.value(ref) ?? members.value(ref),
+    check(required: ReturnType<typeof requirements<W>>) {
+      // Every preparation may have changed membership or installed new rules.
+      const inactive = changes.check();
+      if (inactive) return inactive;
+      for (const [ref, value] of prepared) {
+        const conflict = required.checkChange(ref, value);
+        if (conflict) return conflict;
+      }
+      for (const link of links) {
+        const conflict = required.checkConnection(link.uses, reading);
+        if (conflict) return conflict;
+      }
+      return undefined;
+    },
     publish(required: ReturnType<typeof requirements<W>>) {
       for (const value of prepared.values()) value.publish();
       for (const { name, uses } of links)
