@@ -4,15 +4,22 @@
     {
       "version": "pr-1337",
       "ref": "refs/pull/1337/merge",
-      "sha": "c9ab1260edf173d1915ccd1c1253bd327ad72440",
-      "timestamp": "2026-12-28T07:46:04.930Z",
+      "sha": "17546345aee14de78993ea11ae95ab7de893391b",
+      "timestamp": "2026-12-28T07:48:18.371Z",
       "commits": [
         {
-          "sha": "c9ab1260edf173d1915ccd1c1253bd327ad72440",
+          "sha": "17546345aee14de78993ea11ae95ab7de893391b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:42:03-07:00",
-          "message": "Merge 7b00a737024a43c05046e84eff6b4167fda819c6 into f45a24901ee434112c91804ee38398952b9c51ec\n"
+          "timestamp": "2026-12-28T07:45:00Z",
+          "message": "Merge 920c85be990ceb71f3a07897e4345b479aed89ac into f45a24901ee434112c91804ee38398952b9c51ec\n"
+        },
+        {
+          "sha": "920c85be990ceb71f3a07897e4345b479aed89ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T00:44:46-07:00",
+          "message": "fix(motion): preserve edit order through retry and retire stranded requests\n"
         },
         {
           "sha": "7b00a737024a43c05046e84eff6b4167fda819c6",
