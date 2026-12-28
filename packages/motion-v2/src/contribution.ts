@@ -80,6 +80,15 @@ export type MaterialTransfer = {
 } & (
   | { readonly kind: "material"; readonly to: Identity<symbol> }
   | { readonly kind: "exit"; readonly to?: never }
+  | {
+      readonly kind: "split";
+      readonly to?: never;
+      readonly amount: ReadonlyArray<{
+        readonly region: symbol;
+        readonly binding: Identity<symbol>;
+        readonly amount: unknown;
+      }>;
+    }
 );
 export type Applied = Delivered | Solved | MaterialTransfer;
 export type Transfer = Applied & {

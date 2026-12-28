@@ -1,5 +1,11 @@
-import { Local, type Lifetime, type Reading } from "./access.js";
-import type { MaterialEdit } from "./declaration.js";
+import {
+  Local,
+  type Lifetime,
+  type Reading,
+  type Reference,
+} from "./access.js";
+import type { MaterialEdit, TimedEdit } from "./declaration.js";
+import type { Capture } from "./values.js";
 import type { MaterialTransfer } from "./contribution.js";
 import type { provision } from "./provision.js";
 
@@ -30,7 +36,8 @@ export function material<W extends symbol>(
       solver: Lifetime<W>,
       checkOpen: () => void,
       withdrawals: ReadonlySet<object>,
-    ): Pick<MaterialEdit<W>, "move" | "exit"> {
+      draft: TimedEdit<W>,
+    ): Pick<MaterialEdit<W>, "move" | "exit" | "split"> {
       return {
         move(from, to, source, amount, ...policy) {
           checkOpen();
@@ -55,6 +62,54 @@ export function material<W extends symbol>(
               };
             },
           });
+        },
+        split<K extends symbol, T>(
+          from: Value & Lifetime<W>,
+          source: string,
+          regions: readonly [K, K, ...K[]],
+          supply: (region: K) => T,
+          complete: (values: ReadonlyMap<K, T>) => boolean,
+          ...policy: Capture<T>
+        ) {
+          checkOpen();
+          const shares = new Map<K, T>();
+          const review = new Map<K, T>();
+          const copy = policy[0] ?? ((v: T) => v);
+          const count = resources.get(regions, "length");
+          if (count < 2) throw Error("missing regions");
+          for (let i = 0; i < count; i++) {
+            const region = resources.get(regions, i);
+            if (region === undefined || shares.has(region))
+              throw Error("ambiguous region");
+            checkOpen();
+            const value = supply(region);
+            if (value === undefined) throw Error("missing share");
+            checkOpen();
+            const captured = copy(value);
+            shares.set(region, captured);
+            checkOpen();
+            review.set(region, copy(captured));
+          }
+          checkOpen();
+          if (!complete(review)) throw Error("incomplete distribution");
+          const children = new Map<K, Local<Reference<W, T>>>();
+          const amount: Array<{ region: K; binding: Lifetime<W>; amount: T }> =
+            [];
+          for (const [region, initial] of shares) {
+            const child = draft.install<T>({ id: region, initial }, ...policy);
+            const issued = binding(child);
+            if (!issued) throw Error("no child");
+            children.set(region, child);
+            amount.push({ region, binding: issued, amount: initial });
+          }
+          draft.withdraw(from);
+          if (movements.has(from)) duplicate = from;
+          movements.set(from, {
+            solver,
+            withdrawals,
+            prepare: () => ({ kind: "split", source, solver, from, amount }),
+          });
+          return children;
         },
         exit(from, source, amount, ...policy) {
           checkOpen();

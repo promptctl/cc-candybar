@@ -27,12 +27,10 @@ export interface Occurrence {
 }
 
 export type Report = Outcome<undefined> & {
-  readonly bindings: <R>(
-    owner: Transformation<symbol, R>,
-  ) => ReadonlyArray<{
+  readonly bindings: <R>(owner: Transformation<symbol, R>) => ReadonlyArray<{
     readonly interval: Interval;
     readonly revision: number;
-    readonly result: R;
+    readonly result: Exclude<R, undefined>;
   }>;
   readonly occurrences: readonly Occurrence[];
   readonly transfers: readonly Transfer[];
@@ -67,7 +65,7 @@ export function recording() {
             .map(({ interval, revision, bindings }) => ({
               interval,
               revision,
-              result: bindings as R,
+              result: bindings as Exclude<R, undefined>,
             }));
         },
       };

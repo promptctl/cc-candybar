@@ -170,9 +170,10 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       ));
       const issue = declare(owner, (guard) => {
         const scope = { owner, withdrawals: new Set<object>() };
+        const edit = declaration(guard, scope);
         const draft: MaterialEdit<W> = {
-          ...declaration(guard, scope),
-          ...materialChanges.commands(owner, guard, scope.withdrawals),
+          ...edit,
+          ...materialChanges.commands(owner, guard, scope.withdrawals, edit),
         };
         return resources.prepare(owner, () => resolve(draft));
       });

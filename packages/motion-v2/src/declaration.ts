@@ -213,6 +213,14 @@ export type Bindings<R> = R extends readonly unknown[]
   : undefined;
 
 export type MaterialEdit<W extends symbol> = TimedEdit<W> & {
+  split<K extends symbol, T>(
+    from: Reading<W, unknown> & Lifetime<W>,
+    source: string,
+    regions: readonly [K, K, ...K[]],
+    supply: (region: K) => T,
+    complete: (values: ReadonlyMap<K, NoInfer<T>>) => boolean,
+    ...policy: Capture<T>
+  ): ReadonlyMap<K, Local<Reference<W, T>>>;
   move<Q>(
     from: Reading<W, unknown>,
     to: Reading<W, unknown> | Local<Reading<W, unknown> & Lifetime<W>>,
