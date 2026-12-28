@@ -45,6 +45,7 @@ function install(cwd, packageDir) {
 }
 
 function examplesFrom(pkg, cwd) {
+  cpSync(join(pkg, "example"), cwd, { recursive: true });
   const readme = readFileSync(join(pkg, "README.md"), "utf8");
   const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
   assert.ok(examples.length);
@@ -62,7 +63,6 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
-  cpSync("example", cwd, { recursive: true });
   run(cwd, ["position.ts", ...files], "ES2022");
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
@@ -84,7 +84,6 @@ test("a clean consumer can load the package and use its public types", (t) => {
 });
 
 function run(cwd, files, lib) {
-  const options = { cwd, stdio: /** @type {const} */ ("inherit") };
   execFileSync(
     "tsc",
     [
@@ -97,8 +96,11 @@ function run(cwd, files, lib) {
       lib,
       ...files,
     ],
-    options,
+    { cwd, stdio: "inherit" },
   );
   for (const file of files)
-    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], options);
+    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], {
+      cwd,
+      stdio: "inherit",
+    });
 }
