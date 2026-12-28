@@ -461,7 +461,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           return listening(step, input, proposedNeeds?.get(step));
         },
         evidence: {
-          evaluated: pending.scheduled,
+          evaluated: pending.ordered,
           consequences,
           emissions,
           transfers,

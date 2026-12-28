@@ -178,12 +178,57 @@ if (
     throw Error("unattributed response");
 }
 const plain = createWorld(scope);
-result(
-  plain.trace([], (entry) => {
-    if ("tick" in entry) throw Error("plain time");
-  }),
+const plainRecords: Trace<typeof scope>[] = [];
+const scalarAt = (initial: number) =>
+  result(plain.install({ id: Symbol(), initial }));
+const data = scalarAt(2),
+  x = scalarAt(0),
+  y = scalarAt(0);
+const calls: string[] = [];
+const [secondJob, firstJob] = result(
+  plain.edit(
+    (d) =>
+      [
+        d.derive(
+          y,
+          (n: number) => {
+            calls.push("second");
+            return n + 1;
+          },
+          [0],
+          [current(x)],
+          (n) => n,
+        ),
+        d.derive(
+          x,
+          (n: number) => {
+            calls.push("first");
+            return n + 1;
+          },
+          [0],
+          [accepted(data)],
+          (n) => n,
+        ),
+      ] as const,
+  ),
 );
+result(plain.trace([], (entry) => plainRecords.push(entry)));
+result(plain.calculate());
+result(plain.set(data, 3));
+result(plain.calculate());
 result(plain.dispose());
+if (
+  plainRecords.length !== 4 ||
+  plainRecords.some((record) => "tick" in record) ||
+  plainRecords.at(-1)?.cause.kind !== "dispose" ||
+  calls.join() !== "first,second,first,second"
+)
+  throw Error("untimed capture");
+for (const i of [0, 2]) {
+  const ran = plainRecords[i]?.evaluated;
+  if (ran?.length !== 2 || ran[0] !== firstJob || ran[1] !== secondJob)
+    throw Error("trace reversed dependency");
+}
 function invalid() {
   // @ts-expect-error Current outputs are not accepted observations.
   w.trace([current(a)], () => {});

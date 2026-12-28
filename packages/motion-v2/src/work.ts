@@ -33,25 +33,29 @@ export function work<T extends object>(
     if (index === undefined) throw Error("unplanned calculation");
     return index;
   }
-  const remaining = Array.from(scheduled).sort(
-    (a, b) => position(b) - position(a),
+  // Retain the visited prefix in execution order. Newly woken consumers
+  // enter the remaining suffix, always after their producers.
+  const ordered = Array.from(scheduled).sort(
+    (a, b) => position(a) - position(b),
   );
+  let next = 0;
   return {
     scheduled,
-    next: () => remaining.pop(),
+    ordered,
+    next: () => ordered[next++],
     add(item: T) {
       if (scheduled.has(item)) return;
       scheduled.add(item);
       const at = position(item);
-      let lo = 0,
-        hi = remaining.length;
+      let lo = next,
+        hi = ordered.length;
       while (lo < hi) {
         const mid = Math.floor((lo + hi) / 2);
-        const other = remaining[mid];
-        if (other && position(other) > at) lo = mid + 1;
+        const other = ordered[mid];
+        if (other && position(other) < at) lo = mid + 1;
         else hi = mid;
       }
-      remaining.splice(lo, 0, item);
+      ordered.splice(lo, 0, item);
     },
   };
 }
