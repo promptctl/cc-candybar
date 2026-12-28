@@ -245,6 +245,9 @@ importers:
 
   packages/motion-v2:
     devDependencies:
+      '@promptctl/rapier2d-compat':
+        specifier: 0.21.0-promptctl.10
+        version: 0.21.0-promptctl.10
       typescript:
         specifier: ^5.0.0
         version: 5.9.3

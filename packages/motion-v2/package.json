@@ -17,6 +17,7 @@
     "test": "node --test test/package.test.mjs"
   },
   "devDependencies": {
+    "@promptctl/rapier2d-compat": "0.21.0-promptctl.10",
     "typescript": "^5.0.0"
   }
 }
