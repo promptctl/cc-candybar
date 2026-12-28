@@ -1,3 +1,4 @@
+import { provision, Refusal } from "./provision.js";
 import {
   registry,
   type Lifetime,
@@ -20,6 +21,13 @@ type Busy =
   | "provider read in progress";
 
 export type Outcome<T> =
+  | {
+      readonly accepted: false;
+      readonly cause: "provider refused";
+      readonly target: object;
+      readonly error: unknown;
+      readonly revision: number;
+    }
   | { readonly accepted: true; readonly result: T; readonly revision: number }
   | {
       readonly accepted: false;
@@ -108,13 +116,31 @@ export function createWorld<W extends symbol>(_scope: W) {
     describe: (edit: Edit<W>) => R,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
-      const plan = proposal<W, R>(members, required, describe);
-      if (plan.cause) return { accepted: false, ...plan, revision };
-      return exclusive("checking requirements", () => {
-        const conflict = plan.check();
+      const resources = provision(
+        (action) => exclusive("publication in progress", action),
+        (action) => exclusive("provider read in progress", action),
+      );
+      let publishing = false;
+      try {
+        const plan = proposal<W, R>(members, required, resources, describe);
+        if (plan.cause) return { accepted: false, ...plan, revision };
+        const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
+        publishing = true;
         return commit(plan.publish);
-      });
+      } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        return {
+          accepted: false,
+          cause: "provider refused",
+          target: error.target,
+          error: error.error,
+          revision,
+        };
+      } finally {
+        if (!publishing)
+          exclusive("publication in progress", resources.rollback);
+      }
     });
   }
 
@@ -144,19 +170,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     admit<T>(allocate: () => Location<T>) {
-      return access(allocate, () =>
-        commit(() => {
-          const location = allocate();
-          return members.reserve<T>().enroll(
-            {
-              read: () =>
-                exclusive("provider read in progress", () => location.read()),
-              prepare: (next) => location.prepare(next),
-            },
-            () => location.retire(),
-          );
-        }),
-      );
+      return one(allocate, (draft) => draft.admit(allocate));
     },
 
     read<T>(target: Reading<W, T>) {

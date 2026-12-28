@@ -425,3 +425,9 @@ endpoints and connect the replacements in one edit. The order of withdrawal
 relative to the other declarations does not change which rules survive.
 In `example/replace.ts` a second connection still enforces a positive length
 after the first connection releases its upper limit.
+
+Use `edit.admit(allocate)` for a location that owns resources. If allocation
+throws, the provider releases its partial acquisition before throwing. The
+rejection identifies the provider and preserves its error. The world retires
+completed acquisitions in reverse order if the proposal fails. See
+`example/resources.ts` for two failure points and a successful retry.

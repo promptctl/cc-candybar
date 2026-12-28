@@ -1,9 +1,11 @@
+import type { provision } from "./provision.js";
 import {
   Local,
   registry,
   type Reading,
   type Read,
   type Lifetime,
+  type Location,
   type Reference,
 } from "./access.js";
 import {
@@ -16,6 +18,7 @@ import {
 import { hold, type Description, type Capture } from "./values.js";
 
 export interface Additions<W extends symbol> {
+  admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
   install<T>(
     description: Description<T>,
     ...policy: Capture<T>
@@ -31,7 +34,9 @@ export interface Additions<W extends symbol> {
 
 // [LAW:locality-or-seam] Only a proposal installing new members needs a
 // namespace, pending storage or a way to return freshly issued bindings.
-export function additions<W extends symbol>() {
+export function additions<W extends symbol>(
+  resources: ReturnType<typeof provision>,
+) {
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
   type Connection = ReturnType<typeof pending.reserveLink>;
@@ -48,6 +53,16 @@ export function additions<W extends symbol>() {
   }
 
   const commands: Additions<W> = {
+    admit<T>(allocate: () => Location<T>) {
+      const name = new Local<Reference<W, T>>();
+      const value = pending.reserve<T>();
+      names.set(name, value.ref);
+      requests.set(value.ref, () => {
+        const location = resources.acquire(allocate);
+        value.enroll(location, location.retire);
+      });
+      return name;
+    },
     install<T>(description: Description<T>, ...policy: Capture<T>) {
       const name = new Local<Reference<W, T>>();
       const value = pending.reserve<T>();

@@ -1,3 +1,4 @@
+import type { provision } from "./provision.js";
 import type {
   Local,
   registry,
@@ -33,6 +34,7 @@ export type Bindings<R> = R extends undefined
 export function proposal<W extends symbol, const R extends Selection<W>>(
   members: ReturnType<typeof registry<W>>,
   required: ReturnType<typeof requirements<W>>,
+  resources: ReturnType<typeof provision>,
   describe: (draft: Edit<W>) => R,
 ) {
   let open = true;
@@ -45,7 +47,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let added: ReturnType<typeof additions<W>> | undefined;
   function adding() {
     checkOpen();
-    return (added ??= additions<W>()).commands;
+    return (added ??= additions<W>(resources)).commands;
   }
 
   function withdraw(target: Lifetime<W>): undefined {
@@ -60,6 +62,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     replace(target, description, ...policy) {
       withdraw(target);
       return draft.install(description, ...policy);
+    },
+    admit(allocate) {
+      return adding().admit(allocate);
     },
     install(description, ...policy) {
       return adding().install(description, ...policy);
