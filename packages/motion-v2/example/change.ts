@@ -165,15 +165,13 @@ for (const copy of [false, true]) {
   result(w.set(id, Symbol("id")));
   result(w.calculate());
   if (result(w.read(match)) !== 0) throw Error("distinct identity");
-  const missing = w.edit((d) => {
-    d.derive(match, twice, [0], [structuredClone(accepted(other))], (n) => n);
-  });
-  if (
-    missing.accepted ||
-    missing.cause !== "inactive endpoint" ||
-    missing.role !== 0
-  )
-    throw Error("missing selection");
+  function invalid() {
+    // @ts-expect-error A structured value needs a comparison or a scalar selection.
+    accepted(prior);
+    // @ts-expect-error A selector cannot assume the source has an unrelated property.
+    accepted(prior, (p: { area: number }) => p.area);
+  }
+  void invalid;
 }
 
 const stage = createWorld(Symbol());
