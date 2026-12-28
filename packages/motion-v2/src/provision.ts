@@ -12,6 +12,8 @@ export class Refusal {
   ) {}
 }
 
+export class NumericalFault extends Refusal {}
+
 export function attempt<T>(target: object, action: () => T) {
   try {
     return action();
@@ -45,13 +47,18 @@ export function provision(
     checkActive,
     get: checkedAccess(checkActive),
     prepare,
-    write<T>(target: object, prepareWrite: () => Prepared<T> | undefined) {
+    write<T>(
+      target: object,
+      prepareWrite: () => Prepared<T> | undefined,
+      live: () => boolean,
+    ) {
       return prepare(target, () => {
         const prepared = prepareWrite();
         if (!prepared) return undefined;
         const discard = prepared.discard;
         if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
         checkActive();
+        if (!live()) return undefined;
         // Finish selecting provider operations while refusal can still
         // discard every staged destination. Commit only invokes the action.
         const publish = prepared.publish;

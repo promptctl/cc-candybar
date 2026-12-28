@@ -11,19 +11,34 @@ export interface Activity {
   readonly occurrences?: readonly Scalar[];
   readonly needs: readonly AdvanceNeed[];
 }
+// Only the solver knows whether it can recover its previous state.
+export interface LostState {
+  readonly kind: "lost state";
+  readonly error: unknown;
+  readonly next?: never;
+  readonly output?: never;
+  readonly needs?: never;
+  readonly occurrences?: never;
+}
 export interface Evolved<S, O> extends Activity {
+  readonly kind?: never;
   readonly next: S;
   readonly output: O;
 }
 export type Evolution<S, I, O> = {
   readonly initial: S;
   readonly supports?: Operation<Step, boolean>;
-  readonly evolve: (prior: S, input: I, interval: Interval) => Evolved<S, O>;
+  readonly evolve: (
+    prior: S,
+    input: I,
+    interval: Interval,
+  ) => Evolved<S, O> | LostState;
 } & ([S] extends [Scalar]
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
 
 export interface PreparedEvolution extends Activity {
+  readonly kind?: never;
   readonly output: readonly unknown[];
   readonly publish?: () => void;
 }
@@ -85,12 +100,14 @@ export function history<S, I, O extends readonly unknown[], U>(
       sample: (use: U) => () => unknown,
       check: () => void,
       interval: Interval,
-    ): PreparedEvolution {
+    ): PreparedEvolution | LostState {
       const value = input(sample, check);
       const read = checkedAccess(check);
       const before = Reflect.apply(capture, rule, [prior]);
       check();
       const result = Reflect.apply(evolve, rule, [before, value, interval]);
+      if (result.kind === "lost state")
+        return { kind: "lost state", error: result.error };
       const proposed = read(result, "next");
       check();
       const next = Reflect.apply(capture, rule, [proposed]);

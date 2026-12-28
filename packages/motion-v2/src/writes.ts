@@ -31,7 +31,11 @@ export function writes<W extends symbol>(
   function stage(target: Reading<W, unknown>, assignment: Assignment) {
     const ready = prepared.get(target);
     if (ready) return ready;
-    const value = resources.write(target, assignment.prepare);
+    const value = resources.write(
+      target,
+      assignment.prepare,
+      () => !!members.value(target),
+    );
     if (value) prepared.set(target, value);
     return value;
   }

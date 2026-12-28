@@ -1,7 +1,7 @@
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
-import { attempt } from "./provision.js";
+import { attempt, NumericalFault } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
@@ -207,6 +207,8 @@ export function dependencies<W extends symbol>() {
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
         const result = rule.evolve(sample, checkActive, interval);
+        if (result.kind === "lost state")
+          throw new NumericalFault(step.owner, result.error);
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
@@ -301,6 +303,7 @@ export function dependencies<W extends symbol>() {
               }
           });
         } catch (error) {
+          if (error instanceof NumericalFault) throw error;
           const conflict = check();
           if (conflict) return failed(conflict);
           throw error;

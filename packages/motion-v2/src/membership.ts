@@ -1,9 +1,9 @@
-import type { Busy, Outcome } from "./outcome.js";
+import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
 import { recording, type Emission } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
-import { provision, Refusal } from "./provision.js";
+import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
   registry,
   isSlot,
@@ -47,7 +47,8 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   const graph = dependencies<W>();
   let revision = 0;
   let disposed = false;
-  const interrupted = Symbol("disposed during preparation");
+  let fault: Fault | undefined;
+  const interrupted = Symbol("world unavailable");
   let busy: Busy | undefined;
 
   function exclusive<T>(cause: Busy, perform: () => T): T {
@@ -68,8 +69,13 @@ function open<W extends symbol>(_scope: W, step?: Step) {
       revision,
     } as const;
   }
-  function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+  function access<T>(
+    target: object,
+    use: () => Outcome<T>,
+    disposing = false,
+  ): Outcome<T> {
     if (disposed) return ended(target);
+    if (fault && !disposing) return fault;
     if (busy)
       return {
         accepted: false,
@@ -114,7 +120,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
       const result = resolve(target, source, (value) =>
         accepted(read(value), at),
       );
-      return Object.assign(result, when);
+      return { ...result, ...when };
     }
     return {
       claimAt(slot) {
@@ -164,7 +170,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
         () => {
-          if (disposed) throw interrupted;
+          if (disposed || fault) throw interrupted;
         },
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
@@ -180,6 +186,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           typeof request === "function" ? undefined : request.interval,
         );
         if (disposed) return ended(target);
+        if (fault) return fault;
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
@@ -191,7 +198,23 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           return result;
         });
       } catch (error) {
-        if (disposed || error === interrupted) return ended(target);
+        if (disposed) return ended(target);
+        if (fault) return fault;
+        if (
+          error instanceof NumericalFault &&
+          typeof request !== "function" &&
+          request.interval
+        ) {
+          fault = Object.freeze({
+            accepted: false,
+            cause: "numerical fault",
+            target: error.target,
+            error: error.error,
+            revision,
+            tick: request.interval.start,
+          });
+          return fault;
+        }
         if (!(error instanceof Refusal)) throw error;
         return {
           accepted: false,
@@ -227,13 +250,16 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   }
 
   function dispose(): Outcome<undefined> {
-    return access(dispose, () =>
-      commit(() => {
-        disposed = true;
-        graph.dispose();
-        members.dispose();
-        return undefined;
-      }),
+    return access(
+      dispose,
+      () =>
+        commit(() => {
+          disposed = true;
+          graph.dispose();
+          members.dispose();
+          return undefined;
+        }),
+      true,
     );
   }
 
@@ -289,8 +315,11 @@ function open<W extends symbol>(_scope: W, step?: Step) {
   }
   const world = {
     calculate,
+    get fault() {
+      return fault;
+    },
     get needsCalculation() {
-      return graph.pending;
+      return !fault && graph.pending;
     },
     dispose,
     get revision() {

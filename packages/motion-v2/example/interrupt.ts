@@ -5,6 +5,62 @@ import {
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { step } from "./drive.js";
+// A destination can leave while handing back a staged write. Its discard
+// is still owed, but publication may no longer consult the retired row.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const input = result(w.install({ id: Symbol(), initial: 0 }));
+  const log: string[] = [];
+  const retire: Array<() => void> = [];
+  const output = result(
+    w.admit<number>(() => ({
+      read: () => 0,
+      prepare(next) {
+        retire.shift()?.();
+        return {
+          read: () => next,
+          get publish() {
+            log.push("selected");
+            return (): undefined => {};
+          },
+          discard() {
+            log.push("discard");
+          },
+        };
+      },
+      retire() {
+        log.push("retire");
+      },
+    })),
+  );
+  const run: Evolution<number, number, readonly [number]> = {
+    initial: 0,
+    evolve: () => ({ next: 1, output: [1], needs: [] }),
+  };
+  const [owner] = result(
+    w.edit(
+      (d) =>
+        [d.evolve([output], run, [0], [accepted(input)], (n) => n)] as const,
+    ),
+  );
+  retire.push(() =>
+    result(
+      w.edit((d) => {
+        d.withdraw(owner);
+        d.withdraw(output);
+      }),
+    ),
+  );
+  const refused = w.time.advance(1);
+  if (
+    refused.accepted ||
+    refused.cause !== "stale calculation" ||
+    refused.completed ||
+    log.join() !== "retire,discard"
+  )
+    throw Error("used retired provider");
+}
+
 for (const stop of ["supports", "next", "output", "needs", "kind", "cause"]) {
   const world = createTimedWorld(Symbol(), step);
   const x = result(world.install({ id: Symbol(), initial: 2 }));

@@ -1,5 +1,5 @@
 import type { Interval } from "./description.js";
-import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
+import type { PreparedEvolution, AdvanceNeed, LostState } from "./evolution.js";
 import type { Lifetime } from "./access.js";
 import type { Use } from "./requirements.js";
 import type { InputAt } from "./input.js";
@@ -32,7 +32,7 @@ export type Rule<W extends symbol> =
         sample: Sample<W>,
         check: () => void,
         interval: Interval,
-      ) => PreparedEvolution;
+      ) => PreparedEvolution | LostState;
     };
 export interface Calculation<W extends symbol> {
   readonly rule: Rule<W>;

@@ -1,3 +1,4 @@
+import type { Tick } from "./description.js";
 import type { CycleEdge } from "./order.js";
 export type Busy =
   | "calculation in progress"
@@ -5,7 +6,16 @@ export type Busy =
   | "publication in progress"
   | "provider read in progress";
 
+export interface Fault {
+  readonly accepted: false;
+  readonly cause: "numerical fault";
+  readonly target: object;
+  readonly error: unknown;
+  readonly revision: number;
+  readonly tick: Tick;
+}
 export type Outcome<T> =
+  | Fault
   | {
       readonly accepted: false;
       readonly cause: "competing writers";
