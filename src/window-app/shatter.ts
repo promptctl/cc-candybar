@@ -11,15 +11,15 @@ type Art = ReturnType<typeof fittedArt>;
 
 function sameFit(a: Art, b: Art) {
   return (
-    a.strips.length === b.strips.length &&
-    a.strips.every(({ segment, box }, i) => {
-      const next = b.strips[i]!;
+    a.segments.length === b.segments.length &&
+    a.segments.every(({ boxes }, i) => {
+      const next = b.segments[i]!.boxes;
       return (
-        segment === next.segment &&
-        box.x === next.box.x &&
-        box.y === next.box.y &&
-        box.w === next.box.w &&
-        box.h === next.box.h
+        boxes.length === next.length &&
+        boxes.every(({ x, y, w, h }, j) => {
+          const box = next[j]!;
+          return x === box.x && y === box.y && w === box.w && h === box.h;
+        })
       );
     })
   );
@@ -54,7 +54,7 @@ export function playShatter(
 
   const begin = (initial: Art) => {
     let art = initial;
-    let motion = shatterMotion(before.strips, art.strips, effect.seed);
+    let motion = shatterMotion(before.segments, art.segments, effect.seed);
     let live = texture(art, image);
     const start = now();
     bar.append(overlay);
@@ -101,12 +101,13 @@ export function playShatter(
     draw();
     return {
       dispose,
+      covers: (row: number) => art.active[row],
       refresh(next: Art) {
         // Refit an actual layout change at the current animation time.
         // Paint-only revisions keep their existing momentum.
         if (!sameFit(art, next)) {
           motion.dispose();
-          motion = shatterMotion(before.strips, next.strips, effect.seed);
+          motion = shatterMotion(before.segments, next.segments, effect.seed);
         }
         art = next;
         live = texture(art, image);
@@ -115,6 +116,7 @@ export function playShatter(
   };
   let running: ReturnType<typeof begin> | undefined;
   return {
+    covers: (row: number) => running?.covers(row),
     present(view: PanelArtwork) {
       const art = fit(view);
       if (running) running.refresh(art);

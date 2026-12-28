@@ -551,6 +551,9 @@ async function measure(): Promise<string> {
       told.some((e) => e.kind === "presented" && e.revision === 33) ||
       warnings.length > 0,
   );
+  bar.dispatchEvent(new PointerEvent("pointerdown", pointAt(rowRun(0))));
+  if (told.some((e) => e.kind === "press" && e.revision === 33))
+    throw Error("Departing pixels activated a hidden terminal button");
   await panel.update({
     ...source,
     kind: "panelHandoff",

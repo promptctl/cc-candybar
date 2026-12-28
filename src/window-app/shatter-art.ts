@@ -64,19 +64,18 @@ export function fittedArt(
   );
   // The terminal and the window share a bottom edge even with different
   // line counts. Round boundaries together so adjacent cuts tile the image.
-  const strips = incoming.flatMap((section, segment) =>
-    section.boxes.flatMap((b) => {
+  const segments = incoming.flatMap((section) => {
+    const boxes = section.boxes.flatMap((b) => {
       const x = Math.round(b.x),
         y = Math.round(b.y - height);
       const w = Math.round(Math.min(bounds.width, b.x + b.w)) - x;
       const h = Math.round(b.y + b.h - height) - y;
-      return w > 0 && h > 0 ? [{ segment, box: { x, y, w, h } }] : [];
-    }),
-  );
-  const labels = incoming.map((section) => letters(section, seed));
+      return w > 0 && h > 0 ? [{ x, y, w, h }] : [];
+    });
+    return boxes.length ? [{ boxes, label: letters(section, seed) }] : [];
+  });
   return {
-    strips,
-    labels,
+    segments,
     active,
     line,
     width: bounds.width,
@@ -103,15 +102,11 @@ export function texture(art: Art, image: HTMLCanvasElement) {
   ink.textBaseline = "middle";
   ink.font = art.font;
 
-  function scramble(poses: readonly Support[], time: number) {
+  function scramble(poses: readonly Support[][], time: number) {
     ink.drawImage(image, 0, 0, art.width, art.height);
-    let last = -1;
-    for (const [i, { segment }] of art.strips.entries()) {
-      if (last === segment) continue;
-      last = segment;
+    for (const [i, { label }] of art.segments.entries()) {
       const frame = inscription(poses[i]!, time);
       if (!frame) continue;
-      const label = art.labels[segment]!;
       const text = label.at(frame);
       label.glyphs.forEach(({ box, foreground, paper, text: original }, j) => {
         const value = text[j]!;
@@ -124,7 +119,7 @@ export function texture(art: Art, image: HTMLCanvasElement) {
     }
   }
 
-  function paint(ctx: CanvasRenderingContext2D, poses: readonly Support[]) {
+  function paint(ctx: CanvasRenderingContext2D, poses: readonly Support[][]) {
     function tile({ x, y, w, h }: Rect, left: number, top: number) {
       ctx.drawImage(
         canvas,
@@ -138,26 +133,28 @@ export function texture(art: Art, image: HTMLCanvasElement) {
         h,
       );
     }
-    for (const [index, s] of poses.entries()) {
-      const { box } = art.strips[index]!;
-      if ((!s.arrival && !s.rupture) || s.arrival?.seatedAt !== undefined) {
-        tile(box, box.x, box.y + s.y);
-        continue;
-      }
-      for (const p of s.chips) {
-        if (p.state === "waiting" || p.state === "gone") continue;
-        const { w, h } = p.piece;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.angle);
-        if (p.state === "debris") ctx.globalAlpha = Math.min(1, p.heat * 2);
-        tile(p.piece, -w / 2, -h / 2);
-        if (p.heat) {
-          ctx.globalAlpha *= p.heat;
-          ctx.fillStyle = p.state === "debris" ? "#ff9b3c" : "#ffe4a6";
-          ctx.fillRect(-w / 2, -h / 2, w, h);
+    for (const [index, group] of poses.entries()) {
+      for (const [i, s] of group.entries()) {
+        const box = art.segments[index]!.boxes[i]!;
+        if ((!s.arrival && !s.rupture) || s.arrival?.seatedAt !== undefined) {
+          tile(box, box.x, box.y + s.y);
+          continue;
         }
-        ctx.restore();
+        for (const p of s.chips) {
+          if (p.state === "waiting" || p.state === "gone") continue;
+          const { w, h } = p.piece;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          if (p.state === "debris") ctx.globalAlpha = Math.min(1, p.heat * 2);
+          tile(p.piece, -w / 2, -h / 2);
+          if (p.heat) {
+            ctx.globalAlpha *= p.heat;
+            ctx.fillStyle = p.state === "debris" ? "#ff9b3c" : "#ffe4a6";
+            ctx.fillRect(-w / 2, -h / 2, w, h);
+          }
+          ctx.restore();
+        }
       }
     }
   }

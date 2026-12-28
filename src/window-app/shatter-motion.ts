@@ -20,77 +20,75 @@ import {
 } from "../render/shatter/matter.js";
 import { scrambleFrame } from "../render/shatter/lettering.js";
 
-export interface Strip {
-  readonly box: Rect;
-  readonly segment: number;
-}
+type Layout = readonly { readonly boxes: readonly Rect[] }[];
 
-function mounts(strips: readonly Strip[], seed: number, present: boolean) {
-  return strips.map(({ box }, i) => {
-    const key = seedByCodePoint(seed, (present ? "exit/" : "entry/") + i);
-    const rows = Array.from({ length: box.h }, (_, y) => ({
-      x: box.x,
-      y: box.y + y,
-      w: box.w,
-      h: 1,
-    }));
-    const pieces = Math.min(24, Math.ceil((box.w * box.h) / 65));
-    return mount(cut(box, rows, key, pieces), key, present, 1.55, {
-      travel: 0.52,
-      energy: 0.65,
-    });
-  });
-}
-
-// A whole wrapped segment receives one stroke. Bound the sweep on long
-// statuslines without speeding up the motion of any individual fragment.
-function sweep(strips: readonly Strip[]) {
-  const spacing = Math.min(
-    0.085,
-    0.72 / Math.max(1, strips.at(-1)?.segment ?? 0),
+function mounts(layout: Layout, seed: number, present: boolean) {
+  return layout.map(({ boxes }, segment) =>
+    boxes.map((box, i) => {
+      const key = seedByCodePoint(
+        seed,
+        (present ? "exit/" : "entry/") + segment + "/" + i,
+      );
+      const rows = Array.from({ length: box.h }, (_, y) => ({
+        x: box.x,
+        y: box.y + y,
+        w: box.w,
+        h: 1,
+      }));
+      const pieces = Math.min(24, Math.ceil((box.w * box.h) / 65));
+      return mount(cut(box, rows, key, pieces), key, present, 1.55, {
+        travel: 0.52,
+        energy: 0.65,
+      });
+    }),
   );
-  return (index: number) => strips[index]!.segment * spacing;
+}
+
+// Bound the sweep on long statuslines without speeding up the motion of
+// any individual fragment.
+function sweep(count: number) {
+  return Math.min(0.085, 0.72 / Math.max(1, count - 1));
 }
 
 interface Scene {
-  outgoing: Support[];
-  incoming: Support[];
+  outgoing: Support[][];
+  incoming: Support[][];
 }
 
-function prepare(
-  before: readonly Strip[],
-  after: readonly Strip[],
-  seed: number,
-): Scene {
+function prepare(before: Layout, after: Layout, seed: number): Scene {
   const outgoing = mounts(before, seed, true);
   const incoming = mounts(after, seed, false);
-  const strike = sweep(before);
-  const gather = sweep(after);
   const blast = { speed: 1.5, energy: 1, travel: 0.74 };
-  remove(outgoing, 0, blast, (i) => ({ ...blast, delay: strike(i) }));
-  const openings = outgoing.map((s, i) =>
-    clearTick(s.site, tickAt(strike(i)), blast.speed),
-  );
-  for (const [i, support] of incoming.entries()) {
-    let start = tickAt(0.14 + gather(i));
-    // [LAW:one-source-of-truth] Use the model's actual fracture front.
-    // Falling debris no longer owns the footprint of the departing label.
-    for (const [j, old] of outgoing.entries()) {
-      if (openings[j]! > start && overlaps(old.site, support.site))
-        start = openings[j]!;
+  const openings = outgoing.flatMap((segment, i) => {
+    const delay = i * sweep(outgoing.length);
+    remove(segment, 0, blast, () => ({ ...blast, delay }));
+    return segment.map(({ site }) => ({
+      site,
+      at: clearTick(site, tickAt(delay), blast.speed),
+    }));
+  });
+  // [LAW:one-source-of-truth] All lines of a wrapped label share its
+  // release. A flying chip no longer owns its original footprint.
+  for (const [i, segment] of incoming.entries()) {
+    let start = tickAt(0.14 + i * sweep(incoming.length));
+    for (const { site, at } of openings) {
+      if (at > start && segment.some((s) => overlaps(site, s.site))) start = at;
     }
-    support.arrival = { start: start * step };
+    for (const s of segment) s.arrival = { start: start * step };
   }
   return { outgoing, incoming };
 }
 
-export function inscription(support: Support, time: number) {
-  const arrival = support.arrival;
+export function inscription(segment: readonly Support[], time: number) {
+  const arrival = segment[0]?.arrival;
   if (!arrival || time < arrival.start) return;
-  return scrambleFrame(
-    time - arrival.start,
-    arrival.seatedAt === undefined ? undefined : time - arrival.seatedAt,
-  );
+  let seatedAt = 0;
+  for (const s of segment) {
+    const at = s.arrival?.seatedAt;
+    if (at === undefined) return scrambleFrame(time - arrival.start, undefined);
+    seatedAt = Math.max(seatedAt, at);
+  }
+  return scrambleFrame(time - arrival.start, time - seatedAt);
 }
 
 // [LAW:effects-at-boundaries] Each accepted reading owns its changing
@@ -101,7 +99,10 @@ function capture({ outgoing, incoming }: Scene): Scene {
     chips: s.chips.map((p) => ({ ...p })),
     arrival: s.arrival && { ...s.arrival },
   });
-  return { outgoing: outgoing.map(copy), incoming: incoming.map(copy) };
+  return {
+    outgoing: outgoing.map((group) => group.map(copy)),
+    incoming: incoming.map((group) => group.map(copy)),
+  };
 }
 
 function read<T>(outcome: Outcome<T>) {
@@ -109,11 +110,7 @@ function read<T>(outcome: Outcome<T>) {
   return outcome.result;
 }
 
-export function shatterMotion(
-  before: readonly Strip[],
-  after: readonly Strip[],
-  seed: number,
-) {
+export function shatterMotion(before: Layout, after: Layout, seed: number) {
   const world = createWorld(Symbol("Shatter"), {
     stepNs: BigInt(Math.round(step * 1e9)),
   });
@@ -127,12 +124,16 @@ export function shatterMotion(
     evolution(_, { scene }, interval) {
       const time = interval.to.value * step;
       const { outgoing, incoming } = scene;
-      advance([outgoing, incoming], time, normalGravity);
+      advance([...outgoing, ...incoming], time, normalGravity);
       const ready = incoming.every(
-        (s) => s.arrival?.seatedAt !== undefined && !inscription(s, time),
+        (segment) =>
+          segment.every((s) => s.arrival?.seatedAt !== undefined) &&
+          !inscription(segment, time),
       );
-      const cleared = outgoing.every((s) =>
-        s.chips.every((p) => p.state === "gone" || p.y - p.piece.h > 0),
+      const cleared = outgoing.every((group) =>
+        group.every((s) =>
+          s.chips.every((p) => p.state === "gone" || p.y - p.piece.h > 0),
+        ),
       );
       return {
         kind: "advance",

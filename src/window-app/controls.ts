@@ -470,7 +470,11 @@ export function controls(
     hit(x: number, y: number) {
       if (world.presentation.get().state !== "current") return;
       const hit = world.hit(x, y);
-      return hit?.interactive ? nodes.get(hit.key)?.target : undefined;
+      const target = hit?.interactive ? nodes.get(hit.key)?.target : undefined;
+      // [LAW:one-source-of-truth] A press on departing paint cannot
+      // invoke a destination hidden beneath it. The menu stays live.
+      if (target && transitionView?.covers(target.at.row)) return;
+      return target;
     },
     idle: () => {
       const p = world.presentation.get();
