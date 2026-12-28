@@ -10,16 +10,17 @@ import type { Operation } from "./description.js";
 
 export interface Requirement<K extends PropertyKey, T> {
   readonly role: K;
+  readonly consumes?: never;
   readonly accepts: Operation<T, boolean>;
 }
 
 // A consuming role is explicit. Other uses of the same location just read it.
-export class Reservation<K extends PropertyKey> {
-  declare private readonly exclusive: void;
-  constructor(readonly role: K) {}
+export interface Reservation<K extends PropertyKey> {
+  readonly role: K;
+  readonly consumes: 1;
 }
 export function claim<const K extends PropertyKey>(role: K): Reservation<K> {
-  return new Reservation(role);
+  return { role, consumes: 1 };
 }
 
 type Declaration =
@@ -29,28 +30,17 @@ type Declaration =
 export type Declarations = readonly [Declaration, ...Declaration[]];
 // Check each requirement before combining its keys with any wider keys.
 // A provider must be usable by every rule that could be selected.
-type Endpoint<W extends symbol, T, Draft> =
-  | Reading<W, T>
-  | (Draft extends true ? Local<Reading<W, T>> : never);
-type Supply<W extends symbol, K extends PropertyKey, T, Draft> = (
-  provider: Readonly<Record<K, Endpoint<W, T, Draft> | undefined>>,
+type Endpoint<Ref, Draft> = Ref | (Draft extends true ? Local<Ref> : never);
+type Supply<K extends PropertyKey, Ref, Draft> = (
+  provider: Readonly<Record<K, Endpoint<Ref, Draft> | undefined>>,
 ) => void;
 type Supplies<W extends symbol, D, Draft> =
   D extends Reservation<infer K>
-    ? (
-        provider: Readonly<
-          Record<
-            K,
-            | Claimable<W>
-            | (Draft extends true ? Local<Claimable<W>> : never)
-            | undefined
-          >
-        >,
-      ) => void
+    ? Supply<K, Claimable<W>, Draft>
     : D extends Requirement<infer K, infer T>
-      ? Supply<W, K, T, Draft>
+      ? Supply<K, Reading<W, T>, Draft>
       : D extends PropertyKey
-        ? Supply<W, D, unknown, Draft>
+        ? Supply<D, Reading<W, unknown>, Draft>
         : never;
 export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
   Supplies<W, D[number], Draft> extends (
@@ -86,7 +76,7 @@ export function select<W extends symbol, D extends Declarations>(
   roles: D,
   provider: Endpoints<W, D, true>,
   resolve: (
-    input: Endpoint<W, unknown, true>,
+    input: Endpoint<Reading<W, unknown>, true>,
   ) => Reading<W, unknown> | undefined,
 ): Selected<W> {
   const declared = [];
@@ -104,7 +94,7 @@ export function select<W extends symbol, D extends Declarations>(
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
-    const exclusive = item instanceof Reservation;
+    const exclusive = hasRule && item.consumes === 1;
     const rule = hasRule && !exclusive ? item.accepts : undefined;
     declared.push({
       role,
@@ -115,7 +105,9 @@ export function select<W extends symbol, D extends Declarations>(
   const uses: Array<Use<W>> = [];
   for (const { role, accepts, exclusive } of declared) {
     const input = (
-      provider as Partial<Record<PropertyKey, Endpoint<W, unknown, true>>>
+      provider as Partial<
+        Record<PropertyKey, Endpoint<Reading<W, unknown>, true>>
+      >
     )[role];
     if (input === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;

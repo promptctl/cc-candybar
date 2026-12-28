@@ -97,3 +97,15 @@ for (const reverse of [true, false]) {
   if (invalid.accepted || invalid.cause !== "not a slot")
     throw Error("invented capacity");
 }
+
+// Independent authors can reconstruct a declaration from data alone.
+const stageSlots = createWorld(stage);
+const held = result(stageSlots.slot(at));
+const original = claim("seat");
+const owner = result(stageSlots.connect([original], { seat: held }));
+const copied = { ...original };
+const duplicate = stageSlots.connect([copied], { seat: held });
+if (duplicate.accepted || duplicate.cause !== "slot occupied")
+  throw Error("copied claim lost exclusivity");
+result(stageSlots.withdraw(owner));
+result(stageSlots.connect([copied], { seat: held }));
