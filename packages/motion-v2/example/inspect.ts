@@ -201,3 +201,31 @@ function invalid() {
   coverage?.replace([1, 2], 7);
 }
 void invalid;
+
+const queue = createWorld(scope);
+const signal = result(queue.install({ id: Symbol(), initial: 0 }));
+const target = result(queue.install({ id: Symbol(), initial: 0 }));
+const counts: number[] = [];
+const control = result(
+  queue.control(
+    [accepted(signal)],
+    (n) => n,
+    (sample, respond) => {
+      if (sample.result === 1)
+        for (const value of [1, 2, 3])
+          respond((d) => {
+            counts.push(result(queue.inspect()).responses);
+            d.set(target, value);
+          });
+    },
+  ),
+);
+result(queue.set(signal, 1));
+if (
+  control.failure ||
+  counts.join() !== "2,1,0" ||
+  result(queue.read(target)) !== 3 ||
+  result(queue.inspect()).responses !== 0
+)
+  throw Error("undispatched responses");
+result(queue.dispose());
