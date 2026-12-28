@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
+      "timestamp": "2026-12-28T08:04:53.759Z",
+      "commits": [
+        {
+          "sha": "94c0f054108f806cf3db2190dc2fc5cd9bd194ba",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T08:00:23Z",
+          "message": "chore(release): set `package.json` to 1.367.0\n\n## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)\n\n### Features\n\n* **motion:** let installed participants rest and wake on demand ([#1337](https://github.com/promptctl/cc-candybar/issues/1337)) ([8cd226a](https://github.com/promptctl/cc-candybar/commit/8cd226aaecb498cb36fd6eb236e20a6188624eb8))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1338",
       "ref": "refs/pull/1338/merge",
       "sha": "3b4cd0f7237f34fee732c197d71389eb2b6c3b26",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T00:57:46-07:00",
           "message": "feat(motion): explain actual demand and accepted consequences\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8cd226aaecb498cb36fd6eb236e20a6188624eb8",
-      "timestamp": "2026-12-28T07:55:23.212Z",
-      "commits": [
-        {
-          "sha": "8cd226aaecb498cb36fd6eb236e20a6188624eb8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T00:53:07-07:00",
-          "message": "feat(motion): let installed participants rest and wake on demand (#1337)\n\n* feat(motion): derive the next wake from accepted work\n\n* refactor(motion): share the next work decision across clock and host\n\n* perf(motion): reuse pending deadlines through unrelated steps\n\n* fix(motion): preserve edit order through retry and retire stranded requests"
         }
       ]
     },
