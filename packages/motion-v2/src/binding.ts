@@ -1,4 +1,11 @@
-import type { Operation, Relationship, Subject, Tick } from "./description.js";
+import type {
+  Evolution,
+  State,
+  Operation,
+  Relationship,
+  Subject,
+  Tick,
+} from "./description.js";
 
 // [LAW:one-way-deps] Only a provider with reference data has to define
 // how to retain an independent value.
@@ -120,6 +127,7 @@ export interface Uses {
 }
 
 export interface Rejection {
+  readonly fault?: Fault;
   readonly releaseError?: AggregateError;
   readonly accepted: false;
   readonly target: Target<symbol> | "world";
@@ -167,3 +175,21 @@ export type TimedInputs<W extends symbol, I> = I extends Callable
 export type Destination<W extends symbol, T> =
   | Reference<W, symbol, T>
   | Local<Reference<W, symbol, T>>;
+
+export type Participant<
+  Id extends symbol,
+  S,
+  I extends object,
+  O extends readonly [unknown, ...unknown[]],
+> = Description<Id, S> & State<S, Evolution<S, I, O>>;
+
+export type Destinations<W extends symbol, O> = {
+  readonly [K in keyof O]: Destination<W, O[K]>;
+};
+
+export interface Fault {
+  readonly participant: Admission;
+  readonly cause: string;
+  readonly revision: number;
+  readonly tick: Tick;
+}

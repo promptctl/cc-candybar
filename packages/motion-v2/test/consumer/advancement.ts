@@ -1,0 +1,300 @@
+import {
+  accepted,
+  current,
+  createWorld,
+  type Interval,
+  type Operation,
+  type Outcome,
+  type Participant,
+} from "@promptctl/candymotion";
+
+function value<T>(outcome: Outcome<T>) {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+const stepNs = 10_000_000n;
+const cell = (initial: number) => ({ id: Symbol(), initial });
+type Motor = Participant<symbol, number, { speed: number }, readonly [number]>;
+function motor(substeps: number, trace: Interval[]): Motor {
+  return {
+    id: Symbol("motor"),
+    initial: 0,
+    evolution(prior, { speed }, interval) {
+      trace.push(interval);
+      let position = prior;
+      for (let i = 0; i < substeps; i++) position += speed / substeps;
+      return { kind: "advance", next: position, output: [position] };
+    },
+  };
+}
+for (const delivery of ["steps", "uniform", "coalesced"]) {
+  const world = createWorld(Symbol());
+  const slow: Interval[] = [],
+    fast: Interval[] = [];
+  const input = cell(2);
+  const s = value(
+    world.edit((d) => {
+      const speed = d.install(input),
+        a = d.install(cell(0)),
+        b = d.install(cell(0)),
+        baseline = d.install(cell(0));
+      d.evolve(motor(2, slow), { speed: accepted(speed) }, [a]);
+      d.evolve(motor(4, fast), { speed: accepted(speed) }, [b]);
+      d.evolve(motor(2, []), { speed: accepted(d.install(cell(2))) }, [
+        baseline,
+      ]);
+      return { speed, a, b, baseline };
+    }),
+  );
+  function two() {
+    if (delivery === "steps") value(world.compute(2));
+    if (delivery === "coalesced") value(world.elapse(2n * stepNs));
+    if (delivery === "uniform") {
+      value(world.elapse(stepNs));
+      value(world.elapse(stepNs));
+    }
+  }
+  input.initial = 100;
+  two();
+  if (value(world.read(s.a)) !== 4 || value(world.read(s.b)) !== 4)
+    throw Error("consulted host");
+  value(world.set(s.speed, 4));
+  two();
+  if (
+    value(world.read(s.a)) !== 12 ||
+    value(world.read(s.b)) !== 12 ||
+    value(world.read(s.baseline)) !== 8 ||
+    slow.length !== 4 ||
+    fast.length !== 4 ||
+    slow.some(
+      (x, i) =>
+        x !== fast[i] ||
+        x.from.value !== i ||
+        x.to.value !== i + 1 ||
+        x.stepNs !== stepNs,
+    )
+  )
+    throw Error("wrong common interval");
+}
+
+type Pair = Participant<
+  symbol,
+  { count: number },
+  { left: number; right: number },
+  readonly [number, number]
+>;
+const pair: Pair = {
+  id: Symbol("pair"),
+  initial: { count: 0 },
+  capture: (state) => ({ ...state }),
+  evolution(history, { left, right }) {
+    const n = ++history.count;
+    return { kind: "advance", next: history, output: [left - n, right + n] };
+  },
+};
+function branch() {
+  const w = createWorld(Symbol());
+  let joins = 0;
+  const diff: Operation<readonly [number, number], number> = ([a, b]) => a - b;
+  const s = value(
+    w.edit((d) => {
+      const a = d.install(cell(10)),
+        b = d.install(cell(0)),
+        now = d.install(cell(0)),
+        old = d.install(cell(0));
+      d.derive(
+        Symbol(),
+        now,
+        (v: readonly [number, number]) => {
+          joins++;
+          return diff(v);
+        },
+        [current(a), current(b)],
+      );
+      d.derive(Symbol(), old, diff, [accepted(a), accepted(b)]);
+      const solver = d.evolve(pair, { left: accepted(a), right: accepted(b) }, [
+        a,
+        b,
+      ]);
+      return { a, b, now, old, solver };
+    }),
+  );
+  const state = () =>
+    [s.a, s.b, s.now, s.old].map((k) => value(w.read(k))).join();
+  return { w, s, state, joins: () => joins };
+}
+const { w, s, state, joins } = branch();
+const uninterrupted = branch();
+value(w.compute());
+if (state() !== "9,1,8,10" || joins() !== 1) throw Error("coupled step");
+const revision = w.revision;
+const speed = accepted(s.a);
+const inputs = { left: speed, right: accepted(s.b) };
+const simple = motor(1, []);
+for (const conflict of [
+  w.edit((d) => ({ other: d.evolve(simple, { speed }, [s.b]) })),
+  w.edit((d) => ({
+    other: d.derive(Symbol(), s.b, ({ speed }: { speed: number }) => speed, {
+      speed,
+    }),
+  })),
+  w.edit((d) => {
+    d.withdraw(s.solver);
+    return { other: d.evolve(pair, inputs, [s.a, s.a]) };
+  }),
+]) {
+  if (
+    conflict.accepted ||
+    conflict.cause !== "competing producers" ||
+    w.revision !== revision
+  )
+    throw Error("duplicate advance");
+}
+const cycle = w.edit((d) => {
+  d.withdraw(s.solver);
+  return {
+    other: d.evolve(pair, { ...inputs, left: current(s.now) }, [s.a, s.b]),
+  };
+});
+if (cycle.accepted || cycle.cause !== "current dependency cycle")
+  throw Error("cycle");
+const veto = value(
+  w.edit((d) => ({
+    link: d.connect({
+      id: Symbol(),
+      endpoints: { both: s.now },
+      requirements: { both: { accepts: (x) => x === 8 } },
+    }),
+  })),
+).link;
+const prior = w.revision;
+const failed = w.elapse(25_000_000n);
+if (
+  failed.accepted ||
+  failed.connection !== veto ||
+  w.revision !== prior ||
+  w.clock.tick.value !== 1 ||
+  w.clock.pendingNs.numerator !== 25_000_000n ||
+  state() !== "9,1,8,10"
+)
+  throw Error("leaked result");
+value(w.withdraw(veto));
+const recovered = value(w.elapse(0n));
+value(uninterrupted.w.elapse(35_000_000n));
+if (
+  state() !== "4,6,-2,4" ||
+  state() !== uninterrupted.state() ||
+  w.clock.tick.value !== uninterrupted.w.clock.tick.value ||
+  recovered.pendingNs.numerator !== 5_000_000n ||
+  pair.initial.count !== 0
+)
+  throw Error("private history survived refusal");
+
+// Reusing a definition does not share the installation's history.
+const fixed = createWorld(Symbol());
+const counter: Motor = {
+  id: Symbol(),
+  initial: 0,
+  evolution(n, { speed }) {
+    return { kind: "advance", next: n + speed, output: [n] };
+  },
+};
+const fast = value(
+  fixed.edit((d) => {
+    const a = d.install(cell(0)),
+      b = d.install(cell(0));
+    d.evolve(counter, { speed: accepted(d.install(cell(2))) }, [a]);
+    d.evolve(counter, { speed: accepted(d.install(cell(3))) }, [b]);
+    return { a, b };
+  }),
+);
+value(fixed.compute(5));
+if (value(fixed.read(fast.a)) !== 8 || value(fixed.read(fast.b)) !== 12)
+  throw Error("constant output stalled history");
+
+for (const mode of ["refuse", "fault", "throw"] as const) {
+  const world = createWorld(Symbol());
+  let calls = 0,
+    releases = 0;
+  const solver: Motor = {
+    ...simple,
+    evolution(n, { speed }, at) {
+      calls++;
+      if (at.to.value === 2 && speed === 2) {
+        if (mode === "throw") throw Error("native stop");
+        return { kind: mode, cause: "native stop" };
+      }
+      return { kind: "advance", next: n + speed, output: [n + speed] };
+    },
+  };
+  const { drive, output, ref } = value(
+    world.edit((d) => {
+      const drive = d.install(cell(2)),
+        output = d.install(cell(0));
+      const ref = d.evolve(solver, { speed: accepted(drive) }, [output], {
+        providers: [
+          {
+            name: "solver",
+            prepare: (retain) =>
+              retain(() => {
+                releases++;
+              }),
+          },
+        ],
+      });
+      return { drive, output, ref };
+    }),
+  );
+  const before = world.revision;
+  const failed = world.elapse(35_000_000n);
+  if (
+    failed.accepted ||
+    failed.target !== ref ||
+    failed.cause !== "native stop" ||
+    world.revision !== before + 1 ||
+    value(world.read(output)) !== 2 ||
+    world.clock.tick.value !== 1 ||
+    world.clock.pendingNs.numerator !== 25_000_000n
+  )
+    throw Error("step failure");
+  if (mode === "refuse") {
+    value(world.set(drive, 3));
+    value(world.elapse(0n));
+    if (world.fault || value(world.read(output)) !== 8 || calls !== 4)
+      throw Error("recoverable");
+  } else {
+    const fault = world.fault;
+    if (
+      !fault ||
+      fault.participant !== ref ||
+      fault.cause !== "native stop" ||
+      fault.revision !== before + 1 ||
+      fault.tick.value !== 1 ||
+      world.compute().accepted ||
+      world.elapse(stepNs).accepted ||
+      world.set(drive, 3).accepted ||
+      value(world.read(output)) !== 2 ||
+      calls !== 2
+    )
+      throw Error("unsafe retry");
+  }
+  value(world.dispose());
+  if (releases !== 1) throw Error("lost release");
+}
+function controls(d: Parameters<Parameters<typeof w.edit>[0]>[0]) {
+  const text = d.install({ id: Symbol(), initial: "no" });
+  // @ts-expect-error Both outputs are required.
+  d.evolve(pair, inputs, [s.a]);
+  // @ts-expect-error A number cannot be written to a string.
+  d.evolve(pair, inputs, [s.a, text]);
+  // @ts-expect-error Missing input.
+  d.evolve(simple, {}, [s.b]);
+  // @ts-expect-error A participant lifetime is not writable.
+  d.evolve(simple, { speed }, [s.solver]);
+  // @ts-expect-error Object history needs independent capture.
+  const unsafe: Pair = {
+    id: Symbol(),
+    initial: { count: 0 },
+    evolution: pair.evolution,
+  };
+}

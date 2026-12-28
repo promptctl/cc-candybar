@@ -15,6 +15,9 @@ import {
   type Timed,
   type TimedInputs,
   type Destination,
+  type Destinations,
+  type Participant,
+  type Fault,
   type Bindings,
   type Connection,
   type Description,
@@ -48,6 +51,7 @@ interface Cell {
 
 interface Member {
   readonly cell: Cell;
+  readonly history?: Cell;
   readonly capacity?: 1;
   readonly releases: Array<() => void>;
 }
@@ -136,6 +140,8 @@ function proposal<W extends symbol>(
   members: ReadonlyMap<Admission, Member>,
   current: Requirements,
   execution: Execution,
+  clock: Clock,
+  revision: number,
 ) {
   const added = new Map<Admission, Addition>();
   const locals = new Map<Local, Admission>();
@@ -163,14 +169,19 @@ function proposal<W extends symbol>(
     return undefined;
   }
 
-  function add<R extends Admission<W>>(ref: R, cell: Cell, options: Uses) {
+  function add<R extends Admission<W>>(
+    ref: R,
+    cell: Cell,
+    options: Uses,
+    history?: Cell,
+  ) {
     if (closed) throw Error("edit is closed");
     const key = new Local<R>(ref.id);
     locals.set(key, ref);
     added.set(ref, {
       local: key,
       providers: options.providers ?? [],
-      member: { cell, capacity: options.capacity, releases: [] },
+      member: { cell, history, capacity: options.capacity, releases: [] },
     });
     return key;
   }
@@ -233,22 +244,77 @@ function proposal<W extends symbol>(
   }
 
   function compute(at: Clock) {
-    const plan = calculate(
-      execution,
-      (input) => {
-        const member =
-          (input.timing === "current" && changes.get(input.target)) ||
-          members.get(input.target);
-        if (!member) throw Error("unresolved calculation input");
-        return member.cell.read();
-      },
-      (ref, value) => {
-        const member = members.get(ref);
-        if (!member) throw Error("unresolved calculation output");
-        return write(ref, member, value);
-      },
-    );
+    const interval = Object.freeze({
+      from: clock.tick,
+      to: at.tick,
+      stepNs: at.stepNs,
+    });
+    const plan = calculate(execution, (item, changed) => {
+      const member = members.get(item.ref)!;
+      const entries = item.inputs.map((input): [PropertyKey, unknown] => {
+        const source =
+          input.timing === "current"
+            ? lookup(input.target)
+            : members.get(input.target);
+        return [input.key, source!.cell.read()];
+      });
+      const result = item.evaluate(entries, member.history?.read(), interval);
+      if (result.kind === "refuse" || result.kind === "fault") {
+        const refused = reject(item.ref, "evolution", result.cause);
+        if (result.kind === "refuse") return refused;
+        return {
+          ...refused,
+          fault: Object.freeze({
+            participant: item.ref,
+            cause: result.cause,
+            tick: clock.tick,
+            revision,
+          }),
+        };
+      }
+      if (result.output.length !== item.destinations.length)
+        return reject(item.ref, "complete result", "wrong output count");
+      if (result.kind === "advance") {
+        const history = member.history!.update(result.next);
+        changes.set(item.ref, { ...member, history });
+      }
+      for (const [index, target] of item.destinations.entries()) {
+        if (write(target, members.get(target)!, result.output[index]))
+          changed(target);
+      }
+      return result.kind === "advance" ? "continuous" : "derived";
+    });
+    if ("accepted" in plan) return plan;
     return { request: {}, step: { at, plan } };
+  }
+
+  function calculation<Id extends symbol>(
+    id: Id,
+    outputs: ReadonlyArray<Target<W>>,
+    sources: Record<PropertyKey, Timed<W, unknown>>,
+    evaluate: Calculation["evaluate"],
+    options: Uses = {},
+    history?: Cell,
+  ) {
+    const ref = new Admission<W, Id, Id>(instance, id);
+    const local = add(
+      ref,
+      cell(id, (v) => v),
+      options,
+      history,
+    );
+    const destinations: Admission[] = [];
+    for (const [index, output] of outputs.entries()) {
+      const target = endpoint(ref, "destination " + index, output);
+      if (target) destinations.push(target);
+    }
+    const dependencies: Dependency[] = [];
+    for (const [key, input] of fields(sources)) {
+      const target = endpoint(ref, key, input.target);
+      if (target) dependencies.push({ key, target, timing: input.timing });
+    }
+    calculations.push({ ref, destinations, inputs: dependencies, evaluate });
+    return local;
   }
 
   const draft = {
@@ -272,30 +338,44 @@ function proposal<W extends symbol>(
       operation: Operation<I, NoInfer<T>>,
       sources: TimedInputs<W, NoInfer<I>>,
     ) {
-      const ref = new Admission<W, Id, Id>(instance, id);
-      const local = add(
-        ref,
-        cell(id, (v) => v),
-        {},
-      );
-      const destination = endpoint(ref, "destination", output);
-      if (!destination) return local;
-      const dependencies: Dependency[] = [];
-      for (const [key, input] of fields<Record<PropertyKey, Timed<W, unknown>>>(
-        sources,
-      )) {
-        const target = endpoint(ref, key, input.target);
-        if (!target) continue;
-        dependencies.push({ key, target, timing: input.timing });
-      }
       const length = shape(sources);
-      calculations.push({
-        ref,
-        destination,
-        inputs: dependencies,
-        evaluate: (entries) => operation(assemble(length, entries) as I),
-      });
-      return local;
+      return calculation(id, [output], sources, (entries) => ({
+        kind: "derived",
+        output: [operation(assemble(length, entries) as I)],
+      }));
+    },
+    evolve<
+      Id extends symbol,
+      S,
+      I extends object,
+      O extends readonly [unknown, ...unknown[]],
+    >(
+      participant: Participant<Id, S, I, O>,
+      sources: TimedInputs<W, NoInfer<I>>,
+      outputs: Destinations<W, NoInfer<O>>,
+      options: Uses = {},
+    ) {
+      const length = shape(sources);
+      const capture: Operation<S, S> =
+        participant.capture?.bind(participant) ?? ((value) => value);
+      const evolve = participant.evolution.bind(participant);
+      return calculation(
+        participant.id,
+        outputs,
+        sources,
+        (entries, prior, interval) => {
+          try {
+            return evolve(prior as S, assemble(length, entries) as I, interval);
+          } catch (error) {
+            return {
+              kind: "fault",
+              cause: error instanceof Error ? error.message : String(error),
+            };
+          }
+        },
+        options,
+        cell(participant.initial, capture),
+      );
     },
     bind<Id extends symbol, I extends object, O>(
       id: Id,
@@ -401,7 +481,8 @@ export function createWorld<W extends symbol>(
   let requirements: Requirements = new Map();
   let execution = empty();
   let revision = 0;
-  let state: "available" | "disposed" | "edit in progress" = "available";
+  let state: "available" | "disposed" | "edit in progress" | Fault =
+    "available";
 
   function accepted<T>(result: T, releaseError?: AggregateError): Outcome<T> {
     return { accepted: true, result, revision, tick: clock.tick, releaseError };
@@ -417,21 +498,39 @@ export function createWorld<W extends symbol>(
   }
 
   function exclusive<T>(operation: () => Outcome<T>): Outcome<T> {
+    if (typeof state === "object")
+      return {
+        ...reject(state.participant, "functioning solver", state.cause),
+        fault: state,
+      };
     if (state !== "available") return reject("world", "available world", state);
     state = "edit in progress";
     try {
-      return operation();
+      const result = operation();
+      if (!result.accepted && result.fault) state = result.fault;
+      return result;
     } finally {
-      state = "available";
+      if (state === "edit in progress") state = "available";
     }
   }
 
   type Pending = ReturnType<typeof proposal<W>>;
   function transact<R extends Record<PropertyKey, Local<Admission<W>>>>(
-    author: Operation<Pick<Pending, "draft" | "compute">, Change<R>>,
+    author: Operation<
+      Pick<Pending, "draft" | "compute">,
+      Change<R> | Rejection
+    >,
   ): Outcome<Bindings<R>> {
-    const pending = proposal<W>(instance, members, requirements, execution);
+    const pending = proposal<W>(
+      instance,
+      members,
+      requirements,
+      execution,
+      clock,
+      revision,
+    );
     const change = author(pending);
+    if ("accepted" in change) return change;
     return pending.commit(change, (result, next, plan) => {
       if (change.step) clock = change.step.at;
       execution = plan;
@@ -479,6 +578,9 @@ export function createWorld<W extends symbol>(
   }
 
   return {
+    get fault() {
+      return typeof state === "object" ? state : undefined;
+    },
     get revision() {
       return revision;
     },
@@ -549,7 +651,7 @@ export function createWorld<W extends symbol>(
       return change.accepted ? { ...change, result: undefined } : change;
     },
     dispose() {
-      if (state !== "available")
+      if (typeof state === "string" && state !== "available")
         return reject("world", "available world", state);
       state = "disposed";
       const old = [...members.values()];

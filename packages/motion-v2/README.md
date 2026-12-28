@@ -430,3 +430,38 @@ step leaves earlier accepted steps in place. Repair the cause and call
 `elapse(0n)` to use the remaining balance. `delayNs` rounds a host delay up
 to whole nanoseconds and returns `undefined` during pause. It throws a
 `RangeError` if that rounding would advance past the last safe integer tick.
+
+## Advance private state
+
+A participant receives the prior state of its installation, its resolved
+inputs and one simulation interval. The endpoints of a coupled result
+belong to the same producer. The world publishes the proposed history and
+all outputs together. Internal subdivisions are the participant’s choice.
+
+```ts
+import { accepted, createWorld, type Participant } from "@promptctl/candymotion";
+
+const lab = createWorld(Symbol());
+const motor: Participant<symbol, number, {speed: number}, readonly [number]> = {
+  id: Symbol(), initial: 0,
+  evolution(x, {speed}, interval) {
+    const next = x + speed * Number(interval.stepNs) / 1e9;
+    return { kind: "advance", next, output: [next] };
+  }
+};
+const setup = lab.edit(d => {
+  const x = d.install({id: Symbol(), initial: 0});
+  const speed = d.install({id: Symbol(), initial: 100});
+  d.evolve(motor, {speed: accepted(speed)}, [x]);
+  return {x};
+});
+if (!setup.accepted || !lab.compute(2).accepted) throw Error("motor");
+const position = lab.read(setup.result.x);
+if (!position.accepted || position.result !== 2) throw Error("wrong distance");
+```
+
+Use `capture` to give an installation independent reference data. Keep any
+proposed state in the supplied copy until acceptance. Return
+`{kind: "refuse", cause}` when the step is safe to retry. Returning
+`{kind: "fault", cause}` or throwing from the evolution stops advances and
+edits. Inspect `world.fault` and the last accepted readings before disposal.

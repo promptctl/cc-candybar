@@ -1,6 +1,9 @@
 export type {
   Contribution,
   Field,
+  Interval,
+  Evolution,
+  EvolutionResult,
   Receiver,
   Operation,
   Point,

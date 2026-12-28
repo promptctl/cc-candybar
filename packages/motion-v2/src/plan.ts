@@ -1,5 +1,5 @@
 import type { Admission, Rejection, Target, Timed } from "./binding.js";
-import type { Operation } from "./description.js";
+import type { EvolutionResult, Interval } from "./description.js";
 
 export interface Dependency {
   readonly key: PropertyKey;
@@ -9,9 +9,15 @@ export interface Dependency {
 
 export interface Calculation {
   readonly ref: Admission;
-  readonly destination: Admission;
+  readonly destinations: readonly Admission[];
   readonly inputs: readonly Dependency[];
-  readonly evaluate: Operation<Array<[PropertyKey, unknown]>, unknown>;
+  readonly evaluate: (
+    entries: Array<[PropertyKey, unknown]>,
+    prior: unknown,
+    interval: Interval,
+  ) =>
+    | EvolutionResult<unknown, readonly unknown[]>
+    | { readonly kind: "derived"; readonly output: readonly [unknown] };
 }
 
 interface Graph {
@@ -46,16 +52,18 @@ function compile(
   // Resolve by admission before deriving any ordering.
   const writers = new Map<Admission, Calculation>();
   for (const item of calculations) {
-    const earlier = writers.get(item.destination);
-    if (earlier)
-      return {
-        accepted: false,
-        target: name(item.destination),
-        requirement: "one producer",
-        cause: "competing producers",
-        conflicts: [name(earlier.ref), name(item.ref)],
-      };
-    writers.set(item.destination, item);
+    for (const destination of item.destinations) {
+      const earlier = writers.get(destination);
+      if (earlier)
+        return {
+          accepted: false,
+          target: name(destination),
+          requirement: "one producer",
+          cause: "competing producers",
+          conflicts: [name(earlier.ref), name(item.ref)],
+        };
+      writers.set(destination, item);
+    }
   }
   const rank = new Map<Calculation, number>();
   const previous = new Map<Admission, Calculation[]>();
@@ -150,27 +158,28 @@ export function replan(
 // A changed result can make a previous-value reader due on the next round.
 export function calculate(
   execution: Execution,
-  read: (input: Dependency) => unknown,
-  write: (ref: Admission, value: unknown) => boolean,
-): Execution {
+  evaluate: (
+    item: Calculation,
+    changed: (target: Admission) => void,
+  ) => "continuous" | "derived" | Rejection,
+): Execution | Rejection {
   const { graph } = execution;
   const due = new Set(execution.due),
     next = new Set<Calculation>();
   // Set iteration visits newly added consumers once, including at joins.
   for (const item of due)
-    for (const reader of graph.current.get(item.destination) ?? [])
-      due.add(reader);
+    for (const destination of item.destinations)
+      for (const reader of graph.current.get(destination) ?? [])
+        due.add(reader);
   const order = [...due].sort(
     (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
   );
   for (const item of order) {
-    const values = item.inputs.map((input): [PropertyKey, unknown] => [
-      input.key,
-      read(input),
-    ]);
-    if (!write(item.destination, item.evaluate(values))) continue;
-    for (const reader of graph.previous.get(item.destination) ?? [])
-      next.add(reader);
+    const result = evaluate(item, (target) => {
+      for (const reader of graph.previous.get(target) ?? []) next.add(reader);
+    });
+    if (typeof result !== "string") return result;
+    if (result === "continuous") next.add(item);
   }
   return { graph, due: next };
 }

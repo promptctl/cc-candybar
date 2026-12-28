@@ -19,7 +19,9 @@ export function prepare(requests: Iterable<Request>): Rejection | undefined {
     for (const provider of providers) {
       let cause: string | void;
       try {
-        cause = provider.prepare((end) => member.releases.push(end));
+        cause = provider.prepare((end) => {
+          member.releases.push(end);
+        });
       } catch (error) {
         cause = error instanceof Error ? error.message : String(error);
       }

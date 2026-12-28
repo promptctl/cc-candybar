@@ -55,3 +55,22 @@ export interface Contribution<Q> {
 export interface Receiver<Q> {
   readonly receive: Operation<Q, Contribution<Q>>;
 }
+
+export interface Interval {
+  readonly from: Tick;
+  readonly to: Tick;
+  readonly stepNs: bigint;
+}
+
+// [LAW:types-are-the-program] A private advance supplies all its results at
+// once. Only a provider that can retry from the accepted state may refuse.
+export type EvolutionResult<S, O> =
+  | { readonly kind: "advance"; readonly next: S; readonly output: O }
+  | { readonly kind: "refuse"; readonly cause: string }
+  | { readonly kind: "fault"; readonly cause: string };
+
+export type Evolution<S, I, O> = (
+  prior: S,
+  inputs: I,
+  interval: Interval,
+) => EvolutionResult<S, O>;
