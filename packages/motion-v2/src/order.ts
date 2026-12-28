@@ -71,27 +71,23 @@ export function empty<W extends symbol>(
     writers: new Map<object, Array<{ step: Step; output: Destination<W> }>>(),
   };
 }
+export function recipient<W extends symbol>(
+  steps: ReadonlyMap<Lifetime<W>, Calculation<W>>,
+  owner: Lifetime<W>,
+) {
+  const step = steps.get(owner);
+  if (step && "receiving" in step.rule && step.rule.receiving)
+    return { step, inbox: step.rule.receiving };
+  return undefined;
+}
 // Follow current inputs and contributions to their producers to report a
 // real loop without including a downstream consumer that led to the loop.
 export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
   type Step = Calculation<W>;
   const plan = empty(all);
   const { writers, consumers, declared, rank } = plan;
-  const senders = new Map<Step, Step[]>();
   for (const step of all.values()) {
     if ("evolve" in step.rule) declared.set(step, declared.size);
-    if ("send" in step.rule) {
-      const receiver = all.get(step.rule.to);
-      if (!receiver || !("receiving" in receiver.rule))
-        return {
-          cause: "inactive endpoint",
-          target: step.rule.to,
-          role: "receiver",
-        } as const;
-      const sources = senders.get(receiver) ?? [];
-      sources.push(step);
-      senders.set(receiver, sources);
-    }
     for (const input of step.inputs) {
       const entries = consumers.get(input.reading) ?? [];
       entries.push({ input, step });
@@ -110,6 +106,40 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
         } as const;
       entries.push({ step, output });
       writers.set(output.reading, entries);
+    }
+  }
+  const incoming = new Map<
+    Step,
+    Array<{ producer: Step; role: PropertyKey }>
+  >();
+  function connect(consumer: Step, producer: Step, role: PropertyKey) {
+    const edges = incoming.get(consumer) ?? [];
+    edges.push({ producer, role });
+    incoming.set(consumer, edges);
+  }
+  for (const step of all.values()) {
+    if ("send" in step.rule) {
+      const target = recipient(all, step.rule.to);
+      if (!target)
+        return {
+          cause: "inactive endpoint",
+          target: step.rule.to,
+          role: "receiver",
+        } as const;
+      connect(target.step, step, "contribution");
+    }
+    for (const input of step.inputs) {
+      if (input.when === "accepted") continue;
+      const producer = writers
+        .get(input.reading)
+        ?.find((entry) => !entry.output.coverage)?.step;
+      if (!producer)
+        return {
+          cause: "missing producer",
+          target: input.reading,
+          role: input.role,
+        } as const;
+      connect(step, producer, input.role);
     }
   }
   const active = new Map<Step, number>();
@@ -132,12 +162,8 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
     enter(root);
     for (let frame = pending.at(-1); frame; frame = pending.at(-1)) {
       const { step } = frame;
-      const index = frame.next++;
-      const input = step.inputs[index];
-      const sender = input
-        ? undefined
-        : senders.get(step)?.[index - step.inputs.length];
-      if (!input && !sender) {
+      const edge = incoming.get(step)?.[frame.next++];
+      if (!edge) {
         active.delete(step);
         rank.set(step, rank.size);
         pending.pop();
@@ -146,24 +172,14 @@ export function order<W extends symbol>(all: Map<Lifetime<W>, Calculation<W>>) {
         path.pop();
         continue;
       }
-      if (input?.when === "accepted") continue;
-      const producer = input
-        ? writers.get(input.reading)?.find((entry) => !entry.output.coverage)
-            ?.step
-        : sender;
-      if (!producer)
-        return {
-          cause: "missing producer",
-          target: input?.reading ?? step.owner,
-          role: input?.role ?? "contribution",
-        } as const;
+      const { producer, role } = edge;
       if (rank.has(producer)) {
         inherit(step, producer);
         continue;
       }
       path.push({
         owner: step.owner,
-        role: input?.role ?? "contribution",
+        role,
         target: producer.owner,
       });
       const start = active.get(producer);

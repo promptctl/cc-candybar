@@ -71,12 +71,13 @@ for (const reverse of [false, true])
           [d.receive([linear, angular, report], plate, integrate)] as const,
       ),
     );
-    const beam = scalar(299792458);
+    const beam = scalar(299792458),
+      power = scalar(0);
     const rows = result(
       w.install({ id: Symbol(), initial: [9, 8, 2, -1] }, (v) => v.slice()),
     );
     const inputs = {
-      energy: accepted(beam),
+      energy: current(power),
       get unused(): never {
         throw Error("read extra capability");
       },
@@ -111,9 +112,17 @@ for (const reverse of [false, true])
     const [a, b] = result(
       w.edit((d) => {
         d.submit(body, "tap", load(3, 0), copy);
-        return reverse
+        const senders = reverse
           ? ([counter(d), press(d)] as const)
           : ([press(d), counter(d)] as const);
+        d.derive(
+          power,
+          (n: number) => n,
+          [0],
+          [accepted(beam)],
+          (n) => n,
+        );
+        return senders;
       }),
     );
     const cycle = w.edit((d) => {
@@ -131,6 +140,10 @@ for (const reverse of [false, true])
       cycle.accepted ||
       cycle.cause !== "current dependency cycle" ||
       cycle.cycle.length !== 2 ||
+      !cycle.cycle.some(
+        (edge) => edge.role === "contribution" && edge.owner === body,
+      ) ||
+      !cycle.cycle.some((edge) => edge.role === 0 && edge.target === body) ||
       w.withdraw(body).accepted
     )
       throw Error("unresolved contribution");

@@ -9,6 +9,7 @@ import type { Writes } from "./writes.js";
 import {
   empty,
   order,
+  recipient,
   type Calculation,
   type Dependency,
   type Measurement,
@@ -46,12 +47,6 @@ export function dependencies<W extends symbol>() {
   // from accepted storage. Preserve that earlier reading until recalculation.
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
-  function recipient(steps: typeof plan.steps, owner: Lifetime<W>) {
-    const step = steps.get(owner);
-    if (step && "receiving" in step.rule && step.rule.receiving)
-      return { step, inbox: step.rule.receiving };
-    return undefined;
-  }
   return {
     submit(contribution: Contribution<W>) {
       const resolved = recipient(plan.steps, contribution.to);
