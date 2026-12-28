@@ -62,13 +62,12 @@ export type Target<W extends symbol, T = unknown> =
 
 // [LAW:types-are-the-program] Fields can supply a function, but enumerating
 // its properties cannot reconstruct a call signature.
-type Roles<I, R> = I extends (...args: never[]) => unknown ? never : R;
-export type Inputs<W extends symbol, I> = Roles<
-  I,
-  {
-    readonly [K in keyof I]: Target<W, I[K]>;
-  }
->;
+type Callable = (...args: never[]) => unknown;
+export type Inputs<W extends symbol, I> = I extends Callable
+  ? never
+  : {
+      readonly [K in keyof I]: Target<W, I[K]>;
+    };
 
 // [LAW:types-are-the-program] A query binds inputs. Its result is a value
 // at evaluation time, not a writable member or a retained sample.
@@ -149,15 +148,15 @@ export function current<T extends Target<symbol>>(target: T) {
   return { timing: "current", target } as const;
 }
 
-export type TimedInputs<W extends symbol, I> = Roles<
-  I,
-  {
-    readonly [K in keyof I]: {
-      readonly timing: "current" | "accepted";
-      readonly target: Target<W, I[K]>;
+export type Timed<W extends symbol, T> = {
+  readonly timing: "current" | "accepted";
+  readonly target: Target<W, T>;
+};
+export type TimedInputs<W extends symbol, I> = I extends Callable
+  ? never
+  : {
+      readonly [K in keyof I]: Timed<W, I[K]>;
     };
-  }
->;
 
 export type Destination<W extends symbol, T> =
   | Reference<W, symbol, T>

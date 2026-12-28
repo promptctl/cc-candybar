@@ -4,6 +4,7 @@ import {
   Reference,
   Query,
   type Inputs,
+  type Timed,
   type TimedInputs,
   type Destination,
   type Bindings,
@@ -257,7 +258,9 @@ function proposal<W extends symbol>(
         role: "destination",
       });
       const dependencies: Dependency[] = [];
-      for (const [key, input] of fields(sources)) {
+      for (const [key, input] of fields<Record<PropertyKey, Timed<W, unknown>>>(
+        sources,
+      )) {
         const target = resolve(input.target);
         if (!target) continue;
         dependencies.push({ key, target, timing: input.timing });
