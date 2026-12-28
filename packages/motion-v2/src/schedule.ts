@@ -1,6 +1,6 @@
 import type { Use } from "./requirements.js";
 import { attempt } from "./provision.js";
-import type { Lifetime, Reference } from "./access.js";
+import type { Identity, Lifetime, Reference } from "./access.js";
 import type { Step, Tick } from "./description.js";
 
 import type { Scalar } from "./values.js";
@@ -10,6 +10,13 @@ export interface Appointment<W extends symbol> {
   readonly owner: Lifetime<W>;
 }
 
+export interface Scheduled<W extends symbol> {
+  readonly owner: Identity<W>;
+  readonly tick: Tick;
+  readonly cause: string;
+  readonly kind: Due<W>["kind"];
+  readonly target?: Identity<W>;
+}
 type Due<W extends symbol> =
   | Request<W>
   | (Appointment<W> & { readonly kind: "wake" });
@@ -110,6 +117,23 @@ export function schedule<W extends symbol>() {
     move(entry, here);
   }
   return {
+    inspect(): readonly Scheduled<W>[] {
+      return entries
+        .slice()
+        .sort((a, b) => (before(a, b) ? -1 : before(b, a) ? 1 : 0))
+        .map(({ request }) => ({
+          owner: request.owner,
+          tick: { unit: "simulation tick", value: request.tick },
+          cause: request.cause,
+          kind: request.kind,
+          target:
+            request.kind === "release"
+              ? request.target
+              : "reading" in request
+                ? request.reading
+                : undefined,
+        }));
+    },
     get next() {
       return entries[0]?.request;
     },

@@ -1,4 +1,4 @@
-import type { Timing } from "./schedule.js";
+import type { Appointment, Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
@@ -16,7 +16,7 @@ import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import { overlaps, type Span } from "./coverage.js";
 import { attempt, NumericalFault } from "./provision.js";
-import { work } from "./work.js";
+import { work, type Trigger, type Due } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
 import {
@@ -40,10 +40,13 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let plan = empty<W>();
   const noInput: readonly unknown[] = [];
   let latest: { to: Lifetime<W> } | undefined;
-  const ready = new Set<Calculation<W>>();
-  const timed = new Set<Calculation<W>>();
-  function schedule(step: Calculation<W>) {
-    (plan.timed.has(step) ? timed : ready).add(step);
+  const ready = new Map<Calculation<W>, Trigger<W>>();
+  const timed = new Map<Calculation<W>, Trigger<W>>();
+  function schedule(step: Calculation<W>, reason: Trigger<W>) {
+    const queue = plan.timed.has(step) ? timed : ready;
+    // The first trigger made this execution necessary. Later changes
+    // coalesce into it without replacing that cause.
+    if (!queue.has(step)) queue.set(step, reason);
   }
   // Only an external override separates the most recent calculated result
   // from accepted storage. Preserve that earlier reading until recalculation.
@@ -53,12 +56,19 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
     get installed(): InstalledPlan<W> {
       return plan;
     },
-    wake(owner: Lifetime<W>) {
+    trigger(step: Calculation<W>) {
+      return ready.get(step) ?? timed.get(step);
+    },
+    wake({ owner, tick, cause }: Appointment<W>) {
       const step = plan.steps.get(owner);
       if (!step || !("evolve" in step.rule))
         throw Error("lost waiting participant");
       cancelDeadline(step.rule);
-      schedule(step);
+      schedule(step, {
+        kind: "deadline",
+        tick: Object.freeze({ unit: "simulation tick", value: tick }),
+        cause,
+      });
     },
     occupied(
       target: object,
@@ -79,13 +89,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       if (!resolved) throw Error("lost receiver");
       resolved.inbox.submit(contribution);
       latest = { to: contribution.to };
-      schedule(resolved.step);
+      schedule(resolved.step, {
+        kind: "contribution",
+        source: contribution.source,
+      });
     },
     pending(mode: "direct" | "interval") {
       return ready.size !== 0 || (mode === "interval" && timed.size !== 0);
     },
     invalidate(
-      due: Array<Calculation<W>>,
+      due: Array<Due<W>>,
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
       prior: Sample<W>,
       retiring: ReadonlySet<Lifetime<W>>,
@@ -115,7 +128,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               )
             ) {
               changedOutput = true;
-              due.push(writer);
+              due.push({
+                step: writer,
+                reason: { kind: "override", target: reading },
+              });
             }
           }
         const existing = overridden.get(reading);
@@ -133,7 +149,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 () => proposed.read(),
               )
             )
-              due.push(step);
+              due.push({
+                step,
+                reason: { kind: "input", role: input.role, endpoint: reading },
+              });
           } else if (preserve) {
             earlier ??= new WeakMap();
             earlier.set(
@@ -149,7 +168,8 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           for (const reading of prepared.keys()) overridden.delete(reading);
         for (const [reading, capture] of previous)
           overridden.set(reading, capture);
-        for (const step of due) if (!retiring.has(step.owner)) schedule(step);
+        for (const { step, reason } of due)
+          if (!retiring.has(step.owner)) schedule(step, reason);
       };
     },
     change(
@@ -191,16 +211,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             if (rule && "evolve" in rule) cancelDeadline(rule);
           }
           plan = ordered.plan;
-          for (const step of outstanding)
-            if (!retiring.has(step.owner)) schedule(step);
-          for (const step of added) schedule(step);
+          for (const [step, reason] of outstanding)
+            if (!retiring.has(step.owner)) schedule(step, reason);
+          for (const step of added) schedule(step, { kind: "installed" });
           for (const reading of overridden.keys())
             if (!plan.writers.has(reading)) overridden.delete(reading);
         },
       };
     },
     evaluate(
-      due: Array<Calculation<W>>,
+      due: Array<Due<W>>,
       writes: Writes<W>,
       prior: Sample<W>,
       snapshot: {
@@ -243,7 +263,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
             (ready.size !== initialReady || timed.size !== initialTimed)
           ) {
             for (const queue of [ready, timed])
-              for (const step of queue)
+              for (const step of queue.keys())
                 if (!pending.scheduled.has(step)) return stale(step.owner);
           }
           checked = snapshot.publication;
@@ -257,7 +277,11 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         const invalid = check();
         if (invalid) throw invalid;
       }
-      const pending = work(ready, plan.rank, interval ? timed : undefined);
+      const pending = work(
+        ready.keys(),
+        plan.rank,
+        interval ? timed.keys() : undefined,
+      );
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
       const transfers: Applied[] = [];
@@ -267,8 +291,16 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       }> = [];
       let proposedNeeds: Map<Calculation<W>, Needs<W>> | undefined;
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
-      function enqueue(step: Calculation<W>) {
-        if (!interval && plan.timed.has(step)) due.push(step);
+      function enqueue(step: Calculation<W>, input: Dependency<W>) {
+        if (!interval && plan.timed.has(step))
+          due.push({
+            step,
+            reason: {
+              kind: "input",
+              role: input.role,
+              endpoint: input.reading,
+            },
+          });
         else pending.add(step);
       }
       function deliver(owner: Lifetime<W>, value: unknown) {
@@ -330,7 +362,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           proposedNeeds.set(step, needs);
         }
         const next = prepareNeeds(rule, needs, step.owner, future);
-        if (next.immediate) due.push(step);
+        if (next.immediate) due.push({ step, reason: next.immediate });
         commit.push(() => {
           if ("receiving" in rule) rule.receiving?.consume();
           result.publish?.();
@@ -403,7 +435,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                   ? earlier.get(input)
                   : () => prior(input)();
                 if (!previous) {
-                  enqueue(consumer);
+                  enqueue(consumer, input);
                   continue;
                 }
                 const before = () => {
@@ -412,7 +444,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                   return value;
                 };
                 if (differs(input, before, capture, checkActive))
-                  enqueue(consumer);
+                  enqueue(consumer, input);
               }
           });
         } catch (error) {

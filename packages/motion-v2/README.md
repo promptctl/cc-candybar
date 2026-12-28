@@ -747,6 +747,13 @@ record. In a merged stream the other producers remain active. Calling
 and, for timed worlds, the simulation tick. Compare member IDs with your
 bindings. `connections` lists ordinary roles and claims. `work` lists
 calculations, their selected inputs, destinations and contribution routes.
+Each ready operation has a `trigger` with the first reason it became due.
+Later changes share that execution. A refused attempt retains its trigger.
+`waits` lists explicit change filters. In a timed world `scheduled` lists
+pending work in dispatch order and `wake` gives the current host request.
+Pausing removes the host request while preserving the work.
+`responses` counts pending controller edits. See `example/reasons.ts`.
+
 The view retains those identities and ranges without reading a value or
 running a rule. See `example/inspect.ts`.
 

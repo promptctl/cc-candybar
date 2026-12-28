@@ -139,6 +139,9 @@ export function responses<W extends symbol>(
   return {
     drain,
     control,
+    get waiting() {
+      return pending.length;
+    },
     get active() {
       return prior !== undefined;
     },

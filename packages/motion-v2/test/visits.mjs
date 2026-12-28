@@ -22,15 +22,16 @@ globalThis.Set = class extends Set {
     super(items);
     allocated(this, items);
   }
-  // Polling an empty ready set never visits an entry.
-  /** @override */
-  get size() {
-    if (measurement) measurement.sizeReads++;
-    return super.size;
-  }
 };
 function instrument(prototype) {
   const base = Object.getPrototypeOf(prototype);
+  // Polling a ready queue never visits an entry.
+  Object.defineProperty(prototype, "size", {
+    get() {
+      if (measurement) measurement.sizeReads++;
+      return Reflect.get(base, "size", this);
+    },
+  });
   prototype.forEach = function (fn, receiver) {
     return base.forEach.call(this, (...args) => {
       if (measurement) measurement.visits++;
@@ -166,6 +167,11 @@ function exercise(size, motion) {
   assert.equal(control.visits, size);
   assert.equal(control.copied, size);
   assert.equal(control.collections, 1);
+  const polls = measure(() => {
+    for (let i = 0; i < size; i++) void unrelated.size;
+  });
+  assert.equal(polls.sizeReads, size);
+  assert.equal(polls.visits, 0);
   assert.equal(measure(point).acquired, 1);
   assert.equal(set.rules, 0);
   assert.equal(plus.rules, 1);
@@ -416,7 +422,8 @@ function transfers(size, motion) {
   const ready = submit();
   interval(size, size + 1);
   const asleep = submit();
-  assert.deepEqual(asleep, ready);
+  // Only the sleeping receiver needs a new entry in the ready queue.
+  assert.deepEqual(asleep, { ...ready, operations: ready.operations + 1 });
   const one = interval(0, 1);
   assert.equal(ok(world.read(target)), 2);
   const topology = measure(() => contribute([port]));
@@ -586,10 +593,35 @@ function deadlines(size, motion, shared = false) {
     assert.equal(cost.calls, sources);
     return cost;
   }
+  // An explicit snapshot lists all jobs. It must not read their storage,
+  // run them or affect the cost of a subsequent local update.
+  function inspect(readers, trigger) {
+    const revision = world.revision;
+    const cost = measure(() => {
+      const { work, scheduled } = ok(world.inspect());
+      assert.equal(work.length, size + readers);
+      const local = work.filter((job) => job.inputs[0]?.endpoint === width);
+      assert.equal(local.length, readers);
+      assert.equal(local.find((job) => job.trigger)?.trigger?.kind, trigger);
+      assert.equal(scheduled.length, size * 2 + 1);
+    });
+    assert.equal(world.revision, revision);
+    assert.equal(cost.captures, 0);
+    assert.equal(cost.calls, 0);
+    assert.equal(cost.calculations, 0);
+    return cost;
+  }
   run(1, size + 1);
-  const edit = measure(() => ok(world.set(width, 5)));
+  const edit = measure(() => ok(world.set(width, 4)));
   assert.equal(edit.calculations, 0);
   const active = run(1, 1);
+  inspect(1, undefined);
+  assert.deepEqual(
+    measure(() => ok(world.set(width, 5))),
+    edit,
+  );
+  const single = inspect(1, "input");
+  assert.deepEqual(run(1, 1), active);
   const schedule = (after) =>
     ok(
       world.edit(
@@ -618,6 +650,7 @@ function deadlines(size, motion, shared = false) {
   );
   assert.equal(topology.acquired, 1);
   assert.equal(topology.calculations, 0);
+  assert.ok(inspect(2, "installed").visits > single.visits);
   run(1, 1);
   const add = measure(() => schedule(180000));
   assert.equal(add.calls, 0);

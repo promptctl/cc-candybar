@@ -140,8 +140,17 @@ for (const fail of [false, true]) {
   if (fail) {
     if (r.accepted || result(w.read(x)) !== 1 || w.time.tick.value !== 4)
       throw Error("response overtook pending input");
+    const pending = result(w.inspect());
+    if (
+      pending.responses !== 1 ||
+      pending.scheduled.map((item) => item.cause).join() !== "second,source" ||
+      pending.scheduled[0]?.owner !== second ||
+      pending.wake?.delay.value !== 0
+    )
+      throw Error("lost held response");
     refused = false;
     result(w.time.advance(0));
+    if (result(w.inspect()).responses) throw Error("phantom response");
   } else result(r);
   if (
     result(w.read(x)) !== 9 ||

@@ -1,4 +1,4 @@
-import type { Calculation } from "./order.js";
+import type { Due } from "./work.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
@@ -29,7 +29,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
 ) {
-  const due: Array<Calculation<W>> = [];
+  const due: Array<Due<W>> = [];
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
@@ -302,7 +302,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         const target =
           added?.calculations[0]?.owner ??
           added?.incoming[0]?.to ??
-          due.find((step) => !retiring.has(step.owner))?.owner;
+          due.find(({ step }) => !retiring.has(step.owner))?.step.owner;
         if (target)
           return { cause: "unrepresentable interval", target } as const;
       }

@@ -1,4 +1,8 @@
-import { describe as describeWork, type Inspection } from "./inspection.js";
+import {
+  describe as describeWork,
+  type Inspection,
+  type TimedRequests,
+} from "./inspection.js";
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
@@ -49,10 +53,14 @@ import {
   type Capture,
 } from "./values.js";
 
-export interface Observations<W extends symbol, Stamp extends object> {
+export interface Observations<
+  W extends symbol,
+  Stamp extends object,
+  Extra extends object = object,
+> {
   readonly watch: Watch<W, Stamp>;
   readonly control: Control<W, Stamp>;
-  inspect(): Outcome<Inspection<W>> & Stamp;
+  inspect(): Outcome<Inspection<W> & Extra> & Stamp;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   borrow<T, V extends Scalar, R>(
@@ -139,9 +147,10 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       return use(stored);
     });
   }
-  function observations<Stamp extends object>(
+  function observations<Stamp extends object, Extra extends object>(
     stamp: () => Stamp,
-  ): Observations<W, Stamp> {
+    requests: () => Extra,
+  ): Observations<W, Stamp, Extra> {
     // Idle time can advance without a revision. Capture both before
     // application code can accept another edit or interval.
     function observe<Input, T>(
@@ -168,7 +177,16 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       control: replies.control(watch),
       inspect: function inspect() {
         return observe(inspect, members, (registry) =>
-          describeWork(registry.identities(), required.uses(), graph.installed),
+          Object.assign(
+            describeWork(
+              registry.identities(),
+              required.uses(),
+              graph.installed,
+              graph.trigger,
+              replies.waiting,
+            ),
+            requests(),
+          ),
         );
       },
       claimAt(slot) {
@@ -383,7 +401,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           const tick = request && timing?.tick().value;
           if (request && timed && timing && tick === request.tick) {
             if (request.kind === "wake") {
-              graph.wake(request.owner);
+              graph.wake(request);
               continue;
             }
             const outcome = change<undefined>(
@@ -547,20 +565,31 @@ export function createWorld<W extends symbol>(scope: W) {
   return Object.assign(
     world,
     { edit },
-    observations(() => ({})),
+    observations(
+      () => ({}),
+      () => ({}),
+    ),
   );
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
+  const pending = schedule<W>();
   const { world, advance, due, edit, observations, subscribe } = open(scope, {
     step: fixed,
-    pending: schedule<W>(),
+    pending,
     tick: () => time.tick,
   });
   const time: ReturnType<typeof clock> = clock(fixed, advance, due);
   return Object.assign(
     world,
     { time, edit, subscribe } as const,
-    observations(() => ({ tick: time.tick }) as const),
+    observations(
+      () => ({ tick: time.tick }) as const,
+      (): TimedRequests<W> => ({
+        scheduled: pending.inspect(),
+        wake: time.wake,
+        paused: time.paused,
+      }),
+    ),
   );
 }

@@ -91,10 +91,10 @@ export function prepareNeeds<W extends symbol, D>(
   future: Timing<W>["pending"] | undefined,
 ) {
   let first: Extract<Need, { kind: "at" }> | undefined;
-  let immediate = false;
+  let immediate: AdvanceNeed | undefined;
   for (const need of needs) {
     if (need.kind === "advance") {
-      immediate = true;
+      immediate = need;
       first = undefined;
       break;
     }
