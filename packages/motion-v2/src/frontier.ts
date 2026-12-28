@@ -2,6 +2,7 @@ import type { Identity, Lifetime, Reading, registry } from "./access.js";
 import type { Calculation, Dependency } from "./order.js";
 import { resolveNeeds, type Need } from "./needs.js";
 import type { Trigger } from "./work.js";
+import type { Outstanding } from "./contribution.js";
 import type { Span } from "./coverage.js";
 
 import { savedData, Unsupported } from "./provision.js";
@@ -19,7 +20,9 @@ export interface Execution<W extends symbol> {
 }
 interface Pending {
   index: number;
-  kind: "evolution" | "calculation";
+  kind: "evolution" | "calculation" | "contribution";
+  route?: { to: Key; from?: Key };
+  inbox?: readonly Outstanding[];
   history?: { value: unknown };
   needs?: readonly Need[];
   inputs: ReadonlyArray<{
@@ -41,12 +44,17 @@ export function captureFrontier<W extends symbol>(
   for (const step of execution.steps.values()) {
     const { inputs, outputs, owner } = step;
     const rule = step.rule;
-    if ("send" in rule || ("receiving" in rule && rule.receiving))
-      throw new Unsupported(owner, "receiver continuation unavailable");
     const snapshot = "evolve" in rule && rule.snapshot;
     steps.set(owner, {
       index: steps.size,
-      kind: "evolve" in rule ? "evolution" : "calculation",
+      kind:
+        "evolve" in rule
+          ? "evolution"
+          : "send" in rule
+            ? "contribution"
+            : "calculation",
+      route: "send" in rule ? { ...rule.path } : undefined,
+      inbox: "evolve" in rule ? rule.receiving?.snapshot() : undefined,
       history: snapshot ? { value: savedData(owner, snapshot) } : undefined,
       needs:
         "needs" in rule
@@ -90,10 +98,15 @@ export function orderSteps<W extends symbol>(
       saved = steps.get(key);
     if (
       !saved ||
-      saved.kind !== ("evolve" in step.rule ? "evolution" : "calculation") ||
       ("evolve" in step.rule
-        ? !!saved.history !== !!step.rule.snapshot || !!step.rule.receiving
-        : !("evaluate" in step.rule)) ||
+        ? saved.kind !== "evolution" ||
+          !!saved.history !== !!step.rule.snapshot ||
+          !!saved.inbox !== !!step.rule.receiving
+        : "send" in step.rule
+          ? saved.route?.to !== before(step.rule.path.to) ||
+            saved.route?.from !==
+              (step.rule.path.from && before(step.rule.path.from))
+          : saved.kind !== "calculation") ||
       saved.inputs.length !== step.inputs.length ||
       step.inputs.some((use, i) => use.when !== saved.inputs[i]?.when) ||
       saved.outputs.length !== step.outputs.length ||
@@ -140,6 +153,8 @@ export function prepareFrontier<W extends symbol>(
     overridden.set(seed.binding(key) as Reading<W, unknown>, new WeakMap());
   for (const step of steps) {
     const saved = seed.frontier.steps.get(seed.before(step.owner))!;
+    if (saved.inbox && "evolve" in step.rule)
+      step.rule.receiving?.resume(saved.inbox);
     if (saved.needs && "needs" in step.rule)
       step.rule.needs = resolveNeeds(step.inputs, saved.needs);
     if (saved.trigger)

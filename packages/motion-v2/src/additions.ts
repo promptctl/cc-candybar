@@ -450,7 +450,9 @@ export function additions<W extends symbol>(
                     integration[2],
                   ),
                 );
-          return Object.assign(installed, { receiving: inbox<W>() });
+          return Object.assign(installed, {
+            receiving: inbox<W, Q>(owner, receiver),
+          });
         },
       );
     },
