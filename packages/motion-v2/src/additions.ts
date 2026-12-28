@@ -13,7 +13,12 @@ import { Portion } from "./output.js";
 import { selection, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
 import type { Step, Interval } from "./description.js";
-import { history, periodic, type Evolution } from "./evolution.js";
+import {
+  history,
+  periodic,
+  type Activity,
+  type Evolution,
+} from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -379,7 +384,7 @@ export function additions<W extends symbol>(
       });
     },
     onInterval<const E extends Scalar>(
-      operation: Operation<Interval, import("./evolution.js").Activity<E>>,
+      operation: Operation<Interval, Activity<E>>,
     ) {
       const owner = pending.reserveLink<Emits<E>>();
       const name = new Local<Lifetime<W> & Events<W, E>>();

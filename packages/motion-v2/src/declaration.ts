@@ -52,7 +52,7 @@ export interface BatchEdit<W extends symbol> {
     Q,
     R,
     S,
-    const E extends Scalar,
+    const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
@@ -66,7 +66,7 @@ export interface BatchEdit<W extends symbol> {
     I,
     const D extends Roles,
     const P extends Sources<W, D>,
-    const E extends Scalar,
+    const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
@@ -84,7 +84,7 @@ export interface EvolutionEdit<W extends symbol> {
     const K extends Roles,
     const P extends Sources<W, K>,
     const R extends Selection<W>,
-    const E extends Scalar,
+    const E extends Scalar = Scalar,
   >(
     rule: Evolution<S, I, D, E>,
     roles: K,
@@ -105,7 +105,7 @@ export interface EvolutionEdit<W extends symbol> {
     I,
     const D extends Roles,
     const P extends Sources<W, D>,
-    const E extends Scalar,
+    const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
@@ -144,7 +144,7 @@ export interface EvolutionEdit<W extends symbol> {
     I,
     const D extends Roles,
     const P extends Sources<W, D>,
-    const E extends Scalar,
+    const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
     rule: Evolution<S, I, NoInfer<T>, E>,
