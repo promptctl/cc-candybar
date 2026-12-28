@@ -14,11 +14,17 @@ const faces: Selection<typeof sheet, "face"> = {
 };
 type Areas = Attribute<typeof faces, Float64Array>;
 type Mask = Attribute<typeof faces, Uint8Array>;
-type Surface = { readonly areas: Areas; readonly mask: Mask };
+// The selection identifies the layout. The calculation only needs aligned views.
+const sample = (areas: Areas, mask: Mask) => ({
+  weights: areas.read(faces),
+  visible: mask.read(faces),
+});
+type Surface = {
+  readonly weights: Iterable<number> & { readonly length: number };
+  readonly visible: ArrayLike<number>;
+};
 
-const covered: Operation<Surface, Quantity<"m²">> = ({ areas, mask }) => {
-  const weights = areas.read(faces),
-    visible = mask.read(faces);
+const covered: Operation<Surface, Quantity<"m²">> = ({ weights, visible }) => {
   if (weights.length !== visible.length) throw Error("unaligned selections");
   let value = 0,
     index = 0;
@@ -59,12 +65,7 @@ for (const count of [1, 256, 512]) {
       return [
         a,
         m,
-        d.bind(
-          covered,
-          ["areas", "mask"],
-          { areas: a, mask: m },
-          (areas, mask) => ({ areas, mask }),
-        ),
+        d.bind(covered, ["areas", "mask"], { areas: a, mask: m }, sample),
       ] as const;
     }),
   );
@@ -77,7 +78,7 @@ for (const count of [1, 256, 512]) {
   if (
     areaReads !== 1 ||
     maskReads !== 1 ||
-    covered({ areas, mask }).value !== count * 10
+    covered(sample(areas, mask)).value !== count * 10
   )
     throw Error("bulk access");
   const reordered = new Float64Array(weights.length),
@@ -94,6 +95,11 @@ for (const count of [1, 256, 512]) {
   check(14);
 }
 
+// A cropped surface uses two different backing stores with different offsets.
+const weights = new Float32Array([77, 2, 4, 8, 55]).subarray(1, 4);
+const visible = [1, 0, 1] as const;
+if (covered({ weights, visible }).value !== 10)
+  throw Error("assumed a whole buffer");
 const other = Symbol("other");
 function incompatible(
   areas: Areas,
@@ -101,8 +107,8 @@ function incompatible(
   replacement: Attribute<Selection<typeof other, "face">, Uint8Array>,
 ) {
   // @ts-expect-error Point coverage must be converted to faces.
-  covered({ areas, mask: points });
+  sample(areas, points);
   // @ts-expect-error Face values from another representation need correspondence.
-  covered({ areas, mask: replacement });
+  sample(areas, replacement);
 }
 void incompatible;
