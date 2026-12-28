@@ -1,3 +1,9 @@
+## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)
+
+### Features
+
+* **motion:** let installed participants rest and wake on demand ([#1337](https://github.com/promptctl/cc-candybar/issues/1337)) ([8cd226a](https://github.com/promptctl/cc-candybar/commit/8cd226aaecb498cb36fd6eb236e20a6188624eb8))
+
 ## [1.366.0](https://github.com/promptctl/cc-candybar/compare/v1.365.0...v1.366.0) (2026-12-28)
 
 ### Features
