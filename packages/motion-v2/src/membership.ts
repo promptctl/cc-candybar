@@ -19,7 +19,7 @@ import {
 import type { Additions } from "./declaration.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { queued, schedule, type Timing, type Request } from "./schedule.js";
-import { clock } from "./clock.js";
+import { clock, type ClockState } from "./clock.js";
 import type { Step, Interval } from "./description.js";
 import {
   streams,
@@ -89,7 +89,10 @@ export interface Observations<
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
+function open<W extends symbol, Timed extends boolean = false>(
+  _scope: W,
+  timing?: Timing<W> & { snapshot: () => ClockState },
+) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>(timing?.pending);
@@ -521,8 +524,8 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       () => {},
     );
   }
-  function checkpoint(request: Continuation): Outcome<Checkpoint<W>> {
-    return access<Checkpoint<W>>(checkpoint, () => {
+  function checkpoint(request: Continuation): Outcome<Checkpoint<W, Timed>> {
+    return access<Checkpoint<W, Timed>>(checkpoint, () => {
       if (edits || calculating)
         return {
           accepted: false,
@@ -538,9 +541,25 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
               revision,
               guarantee,
             );
-          if (timing)
-            throw new Unsupported(checkpoint, "clock continuation unavailable");
-          return accepted(save(revision, version, members, graph.execution()));
+          if (replies.blocked)
+            throw new Unsupported(
+              replies.blocked,
+              "queued controller response",
+            );
+          if (timing?.pending.next)
+            throw new Unsupported(
+              timing.pending.next.owner,
+              "pending appointment",
+            );
+          return accepted(
+            save(
+              revision,
+              version,
+              members,
+              graph.execution(),
+              timing?.snapshot(),
+            ) as Checkpoint<W, Timed>,
+          );
         } catch (error) {
           if (error instanceof Unsupported) return error.outcome(revision);
           if (error instanceof Refusal)
@@ -690,25 +709,34 @@ export function createWorld<W extends symbol>(scope: W) {
 export function restore<
   Old extends symbol,
   W extends symbol,
+  Timed extends boolean,
   const R extends Selection<W>,
 >(
-  ticket: Checkpoint<Old>,
+  ticket: Checkpoint<Old, Timed>,
   scope: W,
   version: string,
-  declare: (d: Additions<W>, pair: Pair<Old, W>) => R,
+  declare: (d: Assembly<W, Timed>, pair: Pair<Old, W>) => R,
 ): Outcome<{
-  world: ReturnType<typeof createWorld<W>>;
+  world: Branch<W, Timed>;
   bindings: Bindings<R>;
   identity: (key: Identity<Old>) => Identity<W> | undefined;
 }> {
   try {
-    const { seed, pair, identity, participant } = assembly<Old, W>(
-      saved(ticket, version),
-    );
-    const { world, resume } = plain(scope);
-    const result = resume(seed, (d) => declare(d, pair));
+    const state = saved(ticket, version);
+    const { seed, pair, identity, participant } = assembly<Old, W>(state);
+    const { world, resume } = state.clock
+      ? timed(scope, state.clock.step, state.clock)
+      : plain(scope);
+    const result = resume(seed, (d) => declare(d as Assembly<W, Timed>, pair));
     return result.accepted
-      ? { ...result, result: { world, bindings: result.result, identity } }
+      ? {
+          ...result,
+          result: {
+            world: world as Branch<W, Timed>,
+            bindings: result.result,
+            identity,
+          },
+        }
       : { ...result, target: participant(result.target) };
   } catch (error) {
     if (error instanceof Unsupported) return error.outcome(0);
@@ -721,28 +749,54 @@ export function restore<
     };
   }
 }
+export type Assembly<
+  W extends symbol,
+  Timed extends boolean,
+> = Timed extends true
+  ? Omit<TimedEdit<W>, "withdraw" | "replace" | "set" | "patch" | "submit">
+  : Additions<W>;
+type Branch<W extends symbol, Timed extends boolean> = Timed extends true
+  ? ReturnType<typeof createTimedWorld<W>>
+  : ReturnType<typeof createWorld<W>>;
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
+  return timed(scope, step).world;
+}
+function timed<W extends symbol>(scope: W, step: Step, saved?: ClockState) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
   const pending = schedule<W>();
-  const { world, advance, due, edit, observations, subscribe } = open(scope, {
+  const {
+    world,
+    advance,
+    due,
+    edit,
+    observations,
+    subscribe,
+    checkpoint,
+    resume,
+  } = open<W, true>(scope, {
+    snapshot: () => snapshot(),
     step: fixed,
     pending,
     tick: () => time.tick,
   });
-  const { time, forecast }: ReturnType<typeof clock> = clock(
+  const { time, forecast, snapshot }: ReturnType<typeof clock> = clock(
     fixed,
     advance,
     due,
+    saved,
   );
-  return Object.assign(
-    world,
-    { time, edit, subscribe } as const,
-    observations(
-      () => ({ tick: time.tick }) as const,
-      (): TimedRequests<W> => ({
-        scheduled: pending.inspect(),
-        ...forecast(),
-      }),
+  return {
+    resume,
+    world: Object.assign(
+      world,
+      { time, edit, subscribe, checkpoint } as const,
+      observations(
+        () => ({ tick: time.tick }) as const,
+        (): TimedRequests<W> => ({
+          scheduled: pending.inspect(),
+          ...forecast(),
+        }),
+      ),
     ),
-  );
+  };
 }

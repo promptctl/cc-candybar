@@ -133,6 +133,7 @@ function consequence<W extends symbol, S, I, D>(
   return {
     needs: [],
     initialize: integration.initialize,
+    snapshot: integration.snapshot,
     evolve(sample, check, interval, batch) {
       const { output, ...prepared } = integration.evolve(
         sample,
@@ -170,7 +171,7 @@ export function additions<W extends symbol>(
   let failure:
     | Extract<ReturnType<typeof select>, { cause: string }>
     | undefined;
-  const links: Connection[] = [];
+  const links: Array<Connection & { owner: Lifetime<W> }> = [];
   const calculations: Array<Calculation<W>> = [];
   const incoming: Array<{ to: Lifetime<W>; capture: () => Contribution<W> }> =
     [];
@@ -230,7 +231,7 @@ export function additions<W extends symbol>(
     if (selected.cause) failure ??= selected;
     else {
       const link = connection(selected.uses);
-      if (link) links.push(link);
+      if (link) links.push({ ...link, owner: ref });
     }
     return name;
   }
@@ -349,6 +350,7 @@ export function additions<W extends symbol>(
     if (request) {
       deadlines.push(request);
       links.push({
+        owner: owner.ref,
         uses: "reading" in request ? [request] : [],
         enroll: (release) =>
           owner.enroll(
@@ -526,6 +528,7 @@ export function additions<W extends symbol>(
       const name = new Local<Lifetime<W> & Events<W, E>>();
       names.set(name, owner.ref);
       links.push({
+        owner: owner.ref,
         uses: [],
         enroll: (release) => owner.enroll(release, "producer"),
       });
@@ -647,14 +650,18 @@ export function additions<W extends symbol>(
           );
         if (incoming.length)
           throw new Unsupported(incoming, "unexpected submission");
-        for (const link of links) seed.connection(link.uses);
+        for (const link of links) seed.connection(link.owner, link.uses);
       }
       for (const { rule, owner } of calculations)
         if (!("evaluate" in rule))
           resources.prepare(owner, () => {
             if (!step) throw Error("expected a timed world");
             if ("initialize" in rule)
-              rule.initialize?.(step, resources.checkActive);
+              rule.initialize?.(
+                step,
+                resources.checkActive,
+                seed?.frontier.steps.get(seed.before(owner))?.history,
+              );
           });
       for (const create of requests.values()) create();
       for (const { to, capture } of incoming)

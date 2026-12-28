@@ -13,6 +13,7 @@ import {
   type Frontier,
   type Execution,
 } from "./frontier.js";
+import type { ClockState } from "./clock.js";
 import type { Calculation } from "./order.js";
 import type { Use } from "./requirements.js";
 import { Unsupported, savedData } from "./provision.js";
@@ -23,8 +24,8 @@ export interface Continuation {
   readonly version: string;
 }
 declare const original: unique symbol;
-export interface Checkpoint<W extends symbol> {
-  readonly [original]: W;
+export interface Checkpoint<W extends symbol, Timed extends boolean = false> {
+  readonly [original]: [W, Timed];
 }
 export interface Pair<Old extends symbol, W extends symbol> {
   <R extends Lifetime<W>>(
@@ -51,6 +52,7 @@ interface State {
   version: string;
   admissions: Map<Key, Admission>;
   frontier: Frontier;
+  clock?: ClockState;
 }
 
 // Saved identities are keys only. The record holds neither provider functions
@@ -61,6 +63,7 @@ export function save<W extends symbol>(
   version: string,
   members: ReturnType<typeof registry<W>>,
   execution: Execution<W>,
+  clock?: ClockState,
 ) {
   const admissions = new Map<Key, Admission>();
   for (const [id, member] of members.entries()) {
@@ -86,12 +89,13 @@ export function save<W extends symbol>(
       admissions.set(id, { kind: member.kind, roles });
     }
   }
-  const ticket = Object.freeze({}) as Checkpoint<W>;
+  const ticket = Object.freeze({}) as Checkpoint<W, boolean>;
   checkpoints.set(ticket, {
     revision,
     version,
     admissions,
     frontier: captureFrontier(execution, members),
+    clock,
   });
   return ticket;
 }
@@ -164,15 +168,18 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
           throw new Unsupported(key, "incompatible storage");
         return entry.value as T;
       },
-      connection(uses: ReadonlyArray<Use<W>>) {
-        const owner = uses[0]?.owner;
-        if (!owner) throw new Unsupported(uses, "expected declared roles");
+      connection(owner: Lifetime<W>, uses: ReadonlyArray<Use<W>>) {
         const key = before(owner),
           entry = state.admissions.get(key);
         if (
           !entry ||
           !("roles" in entry) ||
-          entry.kind !== (owner instanceof Query ? "query" : "link") ||
+          entry.kind !==
+            (owner instanceof Query
+              ? "query"
+              : state.frontier.steps.get(key)?.kind === "evolution"
+                ? "producer"
+                : "link") ||
           entry.roles.length !== uses.length ||
           uses.some(({ role, reading, exclusive, accepts }, i) => {
             const old = entry.roles[i];

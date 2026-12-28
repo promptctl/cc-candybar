@@ -144,6 +144,9 @@ export function responses<W extends symbol>(
   return {
     drain,
     control,
+    get blocked() {
+      return pending[0]?.cause.controller;
+    },
     get waiting() {
       return remaining + pending.length;
     },

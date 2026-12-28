@@ -1,4 +1,4 @@
-import { checkedAccess, NumericalFault } from "./provision.js";
+import { checkedAccess, NumericalFault, Unsupported } from "./provision.js";
 import type { Interval, Step, Operation } from "./description.js";
 import { hold, isScalar, type Capture, type Scalar } from "./values.js";
 
@@ -71,6 +71,7 @@ export type Evolution<
   K extends PropertyKey = never,
 > = {
   readonly initial: S;
+  readonly continuation?: "exact";
   readonly supports?: Operation<Step, boolean>;
   readonly evolve: (
     prior: S,
@@ -153,17 +154,26 @@ export function history<S, I, O, U = never>(
   ) => I,
 ) {
   const get = checkedAccess(checkWorld);
-  let prior: S = get(rule, "initial");
+  let prior: S;
   const capture = get(rule, "capture") ?? ((v: S) => v);
   const evolve = get(rule, "evolve"),
     supports = get(rule, "supports");
   return {
     needs: [],
-    initialize(step: Step, check: () => void) {
+    snapshot() {
+      if (get(rule, "continuation") !== "exact")
+        throw new Unsupported(owner, "evolution has no exact continuation");
+      return Reflect.apply(capture, rule, [prior]);
+    },
+    initialize(step: Step, check: () => void, saved?: { value: unknown }) {
+      if (saved && get(rule, "continuation") !== "exact")
+        throw new Unsupported(owner, "evolution has no exact continuation");
+      const starting = saved ? (saved.value as S) : get(rule, "initial");
+      check();
       if (supports && !Reflect.apply(supports, rule, [step]))
         throw RangeError("unsupported simulation step");
       check();
-      prior = Reflect.apply(capture, rule, [prior]);
+      prior = Reflect.apply(capture, rule, [starting]);
     },
     evolve(
       sample: (use: U) => () => unknown,

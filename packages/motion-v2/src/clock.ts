@@ -37,22 +37,33 @@ type Run = (
   next: () => Interval,
 ) => Report;
 
+export interface ClockState {
+  readonly step: Step;
+  readonly at: number;
+  readonly owed: number;
+  readonly part: Duration;
+  readonly rate: number;
+  readonly paused: boolean;
+}
 // Only an accepted interval spends a step. Idle time can advance in one
 // span. A separately accepted edit cannot increment the simulation clock.
 export function clock(
   step: Step,
   run: Run,
   due: (at: number) => number | undefined,
+  saved?: ClockState,
 ) {
   const ms = step.value;
   if (!Number.isFinite(ms) || ms <= 0)
     throw RangeError("expected a positive simulation step");
   const interval = duration(ms);
-  let at = 0,
-    owed = 0;
-  let part = duration(0);
-  let rate = 1;
-  let paused = false;
+  let { at, owed, part, rate, paused } = saved ?? {
+    at: 0,
+    owed: 0,
+    part: duration(0),
+    rate: 1,
+    paused: false,
+  };
   const instant = (value = at): Tick =>
     Object.freeze({ unit: "simulation tick", value });
   const next = (): Interval =>
@@ -164,5 +175,9 @@ export function clock(
     },
     advance,
   };
-  return { time, forecast };
+  return {
+    time,
+    forecast,
+    snapshot: (): ClockState => ({ step, at, owed, part, rate, paused }),
+  };
 }
