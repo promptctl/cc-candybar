@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1333",
-      "ref": "refs/pull/1333/merge",
-      "sha": "b0b66c8cdd88ab85b7684d8d38d8f81eed813793",
-      "timestamp": "2026-12-28T06:34:50.329Z",
-      "commits": [
-        {
-          "sha": "b0b66c8cdd88ab85b7684d8d38d8f81eed813793",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:31:35Z",
-          "message": "Merge 06e17e224a3c7d4fc915c0bf8bc22eb8e668c481 into 525d20a6c950b68f83e69bb3947098ab5198f076\n"
-        },
-        {
-          "sha": "06e17e224a3c7d4fc915c0bf8bc22eb8e668c481",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:31:20-07:00",
-          "message": "fix(motion): reject a rounded host delay beyond the tick grid\n"
-        },
-        {
-          "sha": "eb1d6fe82e543621eb80b921a1aa5539e9c325e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:28:39-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-clock-3cr\n"
-        },
-        {
-          "sha": "303a96b71da670c805a21484dc585e91acc6c2c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:26:55-07:00",
-          "message": "refactor(motion): publish the accepted tick with its calculation result\n"
-        },
-        {
-          "sha": "c5a6a3b71da6e16aa12cb5b5c09fc08f4deeb7b9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:25:00-07:00",
-          "message": "refactor(motion): let the clock bound direct and elapsed advances\n"
-        },
-        {
-          "sha": "bf327af2ccf9a6b49a57924717cf90316e8d4a67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:23:44-07:00",
-          "message": "feat(motion): advance a shared fixed step from exact elapsed time\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "525d20a6c950b68f83e69bb3947098ab5198f076",
-      "timestamp": "2026-12-28T06:30:53.424Z",
+      "sha": "52cf4b5128a2667d7d258962c7b9e1fc2c99ace4",
+      "timestamp": "2026-12-28T06:40:33.324Z",
       "commits": [
         {
-          "sha": "525d20a6c950b68f83e69bb3947098ab5198f076",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T06:28:04Z",
-          "message": "chore(release): set `package.json` to 1.362.0\n\n## [1.362.0](https://github.com/promptctl/cc-candybar/compare/v1.361.0...v1.362.0) (2026-12-28)\n\n### Features\n\n* **motion:** derive calculation order from timed inputs ([#1332](https://github.com/promptctl/cc-candybar/issues/1332)) ([42fe3cc](https://github.com/promptctl/cc-candybar/commit/42fe3cccd9ecf617f51e96078aee8cfc7b5b3106))\n"
+          "sha": "52cf4b5128a2667d7d258962c7b9e1fc2c99ace4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T23:38:07-07:00",
+          "message": "feat(motion): advance a world on one exact simulation clock (#1333)\n\n* feat(motion): advance a shared fixed step from exact elapsed time\n\n* refactor(motion): let the clock bound direct and elapsed advances\n\n* refactor(motion): publish the accepted tick with its calculation result\n\n* fix(motion): reject a rounded host delay beyond the tick grid"
         }
       ]
     },
