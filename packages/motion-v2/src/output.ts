@@ -12,11 +12,13 @@ type Resolve<W extends symbol> = <R extends Reading<W, unknown>>(
 ) => R | undefined;
 
 declare const value: unique symbol;
+const bindOutput = Symbol.for("@promptctl/candymotion/output");
 // The admission and replacement operation are inseparable. A reader of
 // this selection cannot apply the patch to a different quantity.
 export class Portion<W extends symbol, T> {
   declare readonly [value]: (next: T) => W;
-  readonly #bind: (
+  declare private readonly destination: void;
+  readonly [bindOutput]: (
     owner: Lifetime<W>,
     resolve: Resolve<W>,
   ) => Destination<W> | undefined;
@@ -26,14 +28,15 @@ export class Portion<W extends symbol, T> {
       resolve: Resolve<W>,
     ) => Destination<W> | undefined,
   ) {
-    this.#bind = bind;
+    this[bindOutput] = bind;
+    Object.freeze(this);
   }
   static destination<W extends symbol, T>(
     target: Output<W, T>,
     owner: Lifetime<W>,
     resolve: Resolve<W>,
   ): Destination<W> | undefined {
-    if (target instanceof Portion) return target.#bind(owner, resolve);
+    if (bindOutput in target) return target[bindOutput](owner, resolve);
     return entire<W, T>(target, Object.is, owner, resolve);
   }
 }
