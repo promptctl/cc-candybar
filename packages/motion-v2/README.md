@@ -880,6 +880,14 @@ The prescribed beam supplies an external load. For a simulated emitter, one tran
 
 In `example/solar-retarget.ts` an incompatible flake leaves the plate's next exposure pending. Replacing the beam's bindings in one edit redirects it to a valid flake. Both bodies keep moving. With half-second intervals their speeds go from 10 and 4.5 m/s just before replacement to 7 and 5 m/s after the next interval. Withdrawing the beam leaves wind alone to produce 5.5 and 4.5 m/s.
 
+## Let a world sleep with an unmet goal
+
+In `example/solar-rest.ts`, a gust ends at tick 1. That change is scheduled explicitly so even a body already moving at wind speed feels it. Both speeds reach zero at tick 2. The last drag evaluation at tick 3 requests no further work. The speed goal remains below 10 m/s, the flake keeps its connection and a reader still holds an unread stop. None needs a timer.
+
+A new exposure at tick 360003 wakes the light calculation. Only the flake moves in the next interval. Two different exposure instants deliver two impulses even when the force is equal. Copying the same reading, changing paint or adding a passive observer leaves the world asleep. The example checks the same motion at 1×, 0.045× and with playback changes during the run.
+
+The isolated collection probe runs this light interaction with 0, 32 and 64 unrelated sleeping bodies. A new sample evaluates the beam once. Adding a second receiver doubles delivery and integration while keeping one sample. One quiet tick and 360,000 quiet ticks both take two queue size checks, no collection traversal and no evaluations. These measurements count Map and Set operations, entries copied and collection allocations in one process. They exclude general heap allocation and wall time. There are no native solver calls.
+
 ## Continue in a fresh world
 
 In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.

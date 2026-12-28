@@ -5,7 +5,7 @@ import {
   type Tick,
 } from "@promptctl/candymotion";
 import { aim } from "./solar-aim.js";
-import { guidedBody } from "./solar-mechanics.js";
+import { guidedBody, mount } from "./solar-mechanics.js";
 import { gust, inGust, lamp, threshold } from "./solar-pulse.js";
 import { front, plate, population, select } from "./solar-surfaces.js";
 import type { Beam } from "./sunshine.js";
@@ -28,10 +28,17 @@ function measured(initial: number) {
   return { ...body, motion, starts };
 }
 
-function run(rate: 1 | 0.045, observe: boolean, initial = 0) {
+type Frame = readonly [rate: number, hostMs: number];
+type Playback = readonly [Frame, Frame, Frame, Frame];
+
+function run(
+  [first, second, tail, quiet]: Playback,
+  observe: boolean,
+  initial = 0,
+) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 1000 });
-  ok(w.time.setRate(rate));
-  function deliver(ms: number) {
+  function deliver([rate, ms]: Frame) {
+    if (rate !== w.time.rate) ok(w.time.setRate(rate));
     const result = w.time.elapse({ unit: "host ms", value: ms });
     ok(result);
     return result;
@@ -133,10 +140,6 @@ function run(rate: 1 | 0.045, observe: boolean, initial = 0) {
       "installed" && active.wake?.tick.value === 1,
     "initial work",
   );
-  const [first, second, tail] =
-    rate === 1
-      ? ([1080, 1170, 900] as const)
-      : ([24000, 26000, 20000] as const);
   deliver(first);
   speeds(4, 4.5);
   if (initial === 4) {
@@ -183,7 +186,7 @@ function run(rate: 1 | 0.045, observe: boolean, initial = 0) {
   ok(w.set(paint, "gold"));
   rest();
   const revision = w.revision;
-  const idle = deliver(rate === 1 ? 360_000_000 : 8_000_000_000);
+  const idle = deliver(quiet);
   check(
     idle.completed === 360000 &&
       !idle.transfers.length &&
@@ -258,9 +261,54 @@ function run(rate: 1 | 0.045, observe: boolean, initial = 0) {
   flakes.dispose();
 }
 
-run(1, false);
-run(1, true);
+// Host budgets deliver 1080, 1170, 900 and 360000000 simulation ms.
+const normal: Playback = [
+  [1, 1080],
+  [1, 1170],
+  [1, 900],
+  [1, 360_000_000],
+];
+const slow: Playback = [
+  [0.045, 24000],
+  [0.045, 26000],
+  [0.045, 20000],
+  [0.045, 8_000_000_000],
+];
+run(normal, false);
+run(normal, true);
 // A co-moving plate feels no initial drag. Only the falling wind can wake it.
-run(1, true, 4);
-run(1, true, 6);
-run(0.045, true);
+run(normal, true, 4);
+run(normal, true, 6);
+run(slow, true);
+run([normal[0], slow[1], [0.5, 1800], [0.5, 720_000_000]], true);
+
+// Different sample instants can have the same irradiance. Reassigning the
+// current instant is an ordinary unchanged input.
+const steady = createTimedWorld(Symbol(), {
+  unit: "simulation ms",
+  value: 1000,
+});
+const [speed, , sampleTick] = ok(
+  steady.edit((d) => {
+    const body = mount(d, guidedBody(0));
+    return [
+      body.speed,
+      ...aim(d, plate.read(front), lamp, steady.time.tick, body.port),
+    ] as const;
+  }),
+);
+for (const [at, expected, count] of [
+  [0, 2, 1],
+  [1, 6, 1],
+  [2, 10, 1],
+  [2, 10, 0],
+] as const) {
+  ok(steady.set(sampleTick, at));
+  const report = steady.time.advance(1);
+  ok(report);
+  check(
+    ok(steady.read(speed)) === expected && report.transfers.length === count,
+    "wrong exposure count",
+  );
+}
+ok(steady.dispose());
