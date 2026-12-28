@@ -100,7 +100,7 @@ export function translatedPartition<S extends symbol, R extends symbol>(
       const { face, local } = inFrame(source, at);
       let first: SurfacePoint<R> | undefined;
       let shared:
-        | [SurfacePoint<R>, SurfacePoint<R>, ...SurfacePoint<R>[]]
+        | [SurfacePoint<R>, SurfacePoint<R>, ...Array<SurfacePoint<R>>]
         | undefined;
       for (const [id, patch] of patches) {
         const { origin } = patch;
