@@ -80,7 +80,7 @@ function open<W extends symbol>(
   }
   let revision = 0;
   const replies = responses<W>(
-    (action) => change<undefined>(action, action),
+    (controller, action) => change<undefined>(controller, action),
     () => revision,
   );
   let stopped: "disposed" | Fault | undefined;

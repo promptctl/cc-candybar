@@ -249,6 +249,10 @@ if (
   !right.failure ||
   submitted.length >= 12 ||
   failures.length !== 2 ||
+  failures.some(
+    ({ outcome }) =>
+      outcome && !outcome.accepted && typeof outcome.target === "function",
+  ) ||
   mirrors.time.tick.value !== 0
 )
   throw Error("immediate cycle");
