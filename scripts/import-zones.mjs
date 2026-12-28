@@ -164,8 +164,9 @@ export const BROWSER_FILES = [
 const jestConfig = "Jest reads this bootstrap before installing its worker globals.";
 const lintConfig = "ESLint loads its own flat configuration to construct the rules.";
 const claudeTyped = "Hooks wiring typed against the declarations Claude Code generates, which are not ours to commit; `claude plugin validate plugin` checks it.";
+const packedExamples = "packages/motion-v2/example/";
 const exemptions = {
-  "packages/motion-v2/example/": "packages/motion-v2/test/package.test.mjs compiles these consumers against the packed declarations, with the Rapier application checked separately.",
+  [packedExamples]: "packages/motion-v2/test/package.test.mjs compiles top-level .ts examples against the packed declarations, with the Rapier application checked separately.",
   "design-docs/motion-v2/authoring.ts": "scripts/check-motion.mjs checks the proposed API and negative controls in isolation.",
   "jest.config.js": jestConfig,
   "jest.worker.config.js": jestConfig,
@@ -196,7 +197,11 @@ if (new Set(table.map(({row}) => row)).size !== table.length)
 // Source files match physical filenames. Import specifiers below can name the
 // same module by an emitted extension or an extensionless directory index.
 export const coverageOf = (file) =>
-  table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
+  table.find(({row}) => {
+    if (!row.endsWith("/")) return file === row;
+    if (!file.startsWith(row)) return false;
+    return row !== packedExamples || /^[^/]+\.ts$/.test(file.slice(row.length));
+  });
 
 export function environmentOf(file, zone) {
   if (zone === "claude-mod") return "claude-mod";

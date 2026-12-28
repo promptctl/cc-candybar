@@ -32,6 +32,7 @@ test("inventory checks the working tree and normal lint names an unowned source"
     write("bin/cc-candybar", "#!/usr/bin/env node\n", 0o755);
     write("vendor/cc-extra/independent.mjs");
     write("docs/design/probes/independent.mts");
+    write("packages/motion-v2/example/width.ts");
     write("jest.unit.config.js");
     write("unrelated-shell", "#!/bin/sh\n", 0o755);
     write("env-shell", "#!/usr/bin/env bash\nprintf shell", 0o755);
@@ -99,6 +100,8 @@ test("inventory checks the working tree and normal lint names an unowned source"
     expect(result).toHaveLength(6);
 
     write("new code/feature.ts");
+    write("packages/motion-v2/example/other/width.ts");
+    write("packages/motion-v2/example/check.mts");
     write("jest.unit.config.mjs");
     write("vendor/cc-extra-next/program.js");
     write("new-code/entry", "#!/usr/bin/env -S node --no-warnings\n", 0o755);
@@ -132,6 +135,8 @@ test("inventory checks the working tree and normal lint names an unowned source"
         "new-code/link-entry",
         "new-code/delegated",
         "jest.unit.config.mjs",
+        "packages/motion-v2/example/other/width.ts",
+        "packages/motion-v2/example/check.mts",
         "vendor/cc-extra-next/program.js",
       ])
         expect(lint.stderr).toContain(name);
