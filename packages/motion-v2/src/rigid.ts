@@ -49,13 +49,11 @@ export interface Frame {
 
 export type Strike = AppliedLoad<LoadReceiver<symbol, "N s">>;
 
-function frame(
-  moving: ReadonlyMap<symbol, Pose>,
-  still: ReadonlyMap<symbol, Pose>,
-): Frame {
-  return Object.freeze({
+function frame(moving: Map<symbol, Pose>, still: Map<symbol, Pose>) {
+  const value: Frame = Object.freeze({
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
+  return { moving, still, value };
 }
 
 interface Push {
@@ -130,8 +128,7 @@ function acquire(rapier: Native, scene: Scene) {
       simulation: recoverable(rapier.World, world, integrate),
       bodies,
       dynamic,
-      moving,
-      still,
+      current: frame(moving, still),
     };
   } catch (error) {
     world.free();
@@ -146,7 +143,7 @@ function seconds(step: Step) {
 type Engine = ReturnType<typeof acquire>;
 
 function command(
-  { bodies, dynamic }: Engine,
+  { bodies, dynamic }: Pick<Engine, "bodies" | "dynamic">,
   { target, at, x, y }: Strike,
 ): Push {
   const handle = bodies.get(target.id);
@@ -168,24 +165,28 @@ function command(
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(engine: Engine, world: R.World, pushes: readonly Push[]) {
-  const changed = new Set(engine.moving.keys());
-  for (const { handle } of pushes) changed.add(engine.dynamic.get(handle)!);
+function observe(
+  { current, dynamic, bodies }: Pick<Engine, "current" | "dynamic" | "bodies">,
+  world: R.World,
+  pushes: readonly Push[],
+) {
+  const changed = new Set(current.moving.keys());
+  for (const { handle } of pushes) changed.add(dynamic.get(handle)!);
   world.forEachActiveRigidBody((body) =>
-    changed.add(engine.dynamic.get(body.handle)!),
+    changed.add(dynamic.get(body.handle)!),
   );
   const moving = new Map<symbol, Pose>();
-  let still = engine.still;
+  let still = current.still;
   for (const id of changed) {
-    const pose = sample(id, world.getRigidBody(engine.bodies.get(id)!));
+    const pose = sample(id, world.getRigidBody(bodies.get(id)!));
     if (pose.sleeping || still.has(id)) {
-      if (still === engine.still) still = new Map(still);
+      if (still === current.still) still = new Map(still);
       if (pose.sleeping) still.set(id, pose);
       else still.delete(id);
     }
     if (!pose.sleeping) moving.set(id, pose);
   }
-  return { moving, still, value: frame(moving, still) };
+  return frame(moving, still);
 }
 
 export function boxes<W extends symbol>(
@@ -200,20 +201,17 @@ export function boxes<W extends symbol>(
   let proposed: ReturnType<typeof observe> | undefined;
   const state = draft.admit<Frame>(() => {
     engine = acquire(rapier, scene);
-    let current = frame(engine.moving, engine.still);
     return {
-      read: () => current,
+      read: () => engine.current.value,
       prepare(next) {
         const trial = proposed;
         if (!trial || next !== trial.value)
           throw Error("only the solver can write mechanical state");
+        proposed = undefined;
         return {
           read: () => next,
           publish() {
-            current = next;
-            engine.moving = trial.moving;
-            engine.still = trial.still;
-            proposed = undefined;
+            engine.current = trial;
           },
         };
       },
@@ -222,19 +220,18 @@ export function boxes<W extends symbol>(
       },
     };
   });
-  const receiver: Receiver<Strike, readonly Strike[]> = {
+  const receiver: Receiver<Strike, readonly Push[]> = {
     validateSubmission(kick) {
       command(engine, kick);
     },
-    receive: (batch) => batch,
+    receive: (batch) => batch.map((kick) => command(engine, kick)),
   };
   const owner = draft.receive([whole(state, Object.is)], receiver, {
     initial: 0,
     supports(step) {
       return seconds(step) > 0;
     },
-    evolve(prior, batch, interval) {
-      const pushes = batch?.map((kick) => command(engine, kick)) ?? [];
+    evolve(prior, pushes = [], interval) {
       const world = engine.simulation.step(
         prior,
         seconds(interval.step),

@@ -1,5 +1,6 @@
+import { supported as design } from "./rapier-fixture.js";
 import { accepted, createTimedWorld, whole } from "@promptctl/candymotion";
-import { boxes, loadRapier, type Scene } from "@promptctl/candymotion/rapier";
+import { boxes, loadRapier } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
 import { step } from "./drive.js";
 
@@ -23,27 +24,6 @@ const fork = {
   ColliderDesc: R.ColliderDesc,
 };
 const scope = Symbol();
-const design = {
-  gravity: { x: 0, y: -10 },
-  bodies: [
-    {
-      id: Symbol(),
-      x: 0,
-      y: 2,
-      halfWidth: 1,
-      halfHeight: 0.5,
-      motion: { kind: "dynamic", density: 1 },
-    },
-    {
-      id: Symbol(),
-      x: 0,
-      y: -0.25,
-      halfWidth: 6,
-      halfHeight: 0.25,
-      motion: { kind: "fixed" },
-    },
-  ],
-} as const satisfies Scene;
 const create = () => createTimedWorld(scope, step);
 const host = create();
 

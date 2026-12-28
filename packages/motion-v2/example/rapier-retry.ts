@@ -318,3 +318,48 @@ function rewind(complete: boolean) {
 }
 if (rewind(true) !== 114 || rewind(false) !== 163)
   throw Error("sleep sensitivity");
+
+// Reading a sender's last field can itself retire the integration. Resolve
+// every field before entering the native step.
+{
+  const w = createTimedWorld(Symbol(), step);
+  let changes = 0;
+  class Tracked extends R.World {
+    override set timestep(dt: number) {
+      changes++;
+      super.timestep = dt;
+    }
+    override get timestep() {
+      return super.timestep;
+    }
+  }
+  const [state, owner] = result(
+    w.edit((d) => boxes(d, { ...R, World: Tracked }, supported)),
+  );
+  const first = result(w.read(state));
+  const load = strike(0, 2);
+  let stop = false;
+  result(
+    w.edit((d) =>
+      d.submit(owner, "closing", load, (item) => ({
+        at: item.at,
+        x: item.x,
+        target: item.target,
+        get y() {
+          if (stop) result(w.dispose());
+          return load.y;
+        },
+      })),
+    ),
+  );
+  stop = true;
+  const refused = w.time.advance(1);
+  if (
+    refused.accepted ||
+    refused.cause !== "disposed world" ||
+    refused.completed ||
+    changes !== 0 ||
+    first.get(block)?.y !== 2
+  )
+    throw Error("stale native call");
+}
