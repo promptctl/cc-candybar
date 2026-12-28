@@ -4,15 +4,22 @@
     {
       "version": "pr-1329",
       "ref": "refs/pull/1329/merge",
-      "sha": "c1b9fda895916408f76bddbaa2ba92c3c887028f",
-      "timestamp": "2026-12-28T05:24:51.286Z",
+      "sha": "cc19ec8983a86d0ba565d770399313806e4f6620",
+      "timestamp": "2026-12-28T05:27:09.290Z",
       "commits": [
         {
-          "sha": "c1b9fda895916408f76bddbaa2ba92c3c887028f",
+          "sha": "cc19ec8983a86d0ba565d770399313806e4f6620",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:21:34Z",
-          "message": "Merge 9bebddbed769006a725cc4379e26533559e48653 into 84b22ac698435b392315d1ccf17d5133594a670e\n"
+          "timestamp": "2026-12-28T05:24:05Z",
+          "message": "Merge 77e065e8370cbd89a85a49b507ec1ce25069ab5a into 84b22ac698435b392315d1ccf17d5133594a670e\n"
+        },
+        {
+          "sha": "77e065e8370cbd89a85a49b507ec1ce25069ab5a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:23:53-07:00",
+          "message": "fix(motion): check inherited role declarations against the same endpoint keys\n"
         },
         {
           "sha": "9bebddbed769006a725cc4379e26533559e48653",
