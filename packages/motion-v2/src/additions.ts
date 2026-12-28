@@ -67,14 +67,21 @@ type Sources<W extends symbol, D extends Roles> = Readonly<
 type Integration<S, R, I, T, D extends Roles, P> =
   | [rule: Evolution<S, R | undefined, T>]
   | [
-      rule: Evolution<S, I, T>,
       roles: D,
       provider: P,
       project: (
         batch: R | undefined,
         ...inputs: Parameters<Projection<D, P, I>>
       ) => NoInfer<I>,
+      rule: Evolution<S, I, T>,
     ];
+export interface BatchEdit<W extends symbol> {
+  receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
+    targets: Layout<W, T>,
+    receiver: Receiver<Q, R>,
+    rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>>,
+  ): Local<Receiving<W, Q>>;
+}
 export interface EvolutionEdit<W extends symbol> {
   receive<
     const T extends readonly [unknown, ...unknown[]],
@@ -329,8 +336,8 @@ export function additions<W extends symbol>(
     ) {
       return calculation<T, Inlet<Q>>(
         targets,
-        integration[1],
-        integration[2] ?? receiver,
+        integration.length === 1 ? undefined : integration[0],
+        integration[1] ?? receiver,
         (inputs, owner) => {
           const reduce = reduction(receiver);
           const selectInputs = projection(
@@ -347,12 +354,12 @@ export function additions<W extends symbol>(
                 )
               : history<S, I, T, Dependency<W>>(
                   owner,
-                  integration[0],
+                  integration[3],
                   resources.checkActive,
                   (sample, check, batch) => {
                     const amount = reduce(batch);
                     check();
-                    const project = integration[3];
+                    const project = integration[2];
                     return project(amount, ...selectInputs(sample, check));
                   },
                 );

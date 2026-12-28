@@ -8,7 +8,12 @@ import type {
   Reading,
 } from "./access.js";
 import type { Interval, Step } from "./description.js";
-import { additions, type Additions, type EvolutionEdit } from "./additions.js";
+import {
+  additions,
+  type Additions,
+  type BatchEdit,
+  type EvolutionEdit,
+} from "./additions.js";
 import type { requirements } from "./requirements.js";
 import type { Description, Capture } from "./values.js";
 import { writes, type Writes } from "./writes.js";
@@ -22,8 +27,9 @@ export interface Edit<W extends symbol> extends Writes<W>, Additions<W> {
   ): Local<Reference<W, T>>;
 }
 
-export interface TimedEdit<W extends symbol>
-  extends Edit<W>, EvolutionEdit<W> {}
+export type TimedEdit<W extends symbol> = Edit<W> &
+  BatchEdit<W> &
+  EvolutionEdit<W>;
 
 export type Selection<W extends symbol> =
   | ReadonlyArray<Local<Lifetime<W>>>
@@ -76,7 +82,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
 
   function declaration() {
-    const draft: TimedEdit<W> = {
+    const draft: Edit<W> & EvolutionEdit<W> = {
       ...changes.commands,
       withdraw,
       replace(target, description, ...policy) {

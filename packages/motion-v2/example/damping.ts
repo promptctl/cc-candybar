@@ -28,7 +28,6 @@ const [port] = result(
     const port = d.receive(
       [velocity],
       load,
-      body,
       ["keep"],
       {
         keep: accepted(keep),
@@ -37,6 +36,7 @@ const [port] = result(
         },
       },
       (impulse, keep) => ({ keep, impulse }),
+      body,
     );
     d.submit(port, "push", 3);
     return [port] as const;

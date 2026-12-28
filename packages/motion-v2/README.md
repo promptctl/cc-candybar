@@ -595,7 +595,7 @@ owns the physical meaning of the input, including its units.
 
 An integration can also depend on ordinary readings. In
 `example/damping.ts` the same participant takes a changing coefficient
-and a batch of impulses. Supply the roles, inputs and projection after
+and a batch of impulses. Supply the roles, inputs and projection before
 the evolution. The projection receives the reduced batch or `undefined`
 followed by the selected readings. Changing a coefficient on its own
 wakes the integration with no impulse.
