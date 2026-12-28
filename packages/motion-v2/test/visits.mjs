@@ -59,6 +59,9 @@ function measure(fn) {
     acquired: 0,
     rules: 0,
     calculations: 0,
+    copies: 0,
+    reductions: 0,
+    calls: 0,
   };
   try {
     fn();
@@ -321,6 +324,110 @@ function advance(size, motion) {
 }
 
 /** @param {Motion} motion */
+function transfers(size, motion) {
+  const world = motion.createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  /** @typedef {{ value: number }} Load */
+  /** @param {Load} load */
+  function copy(load) {
+    if (measurement) measurement.copies++;
+    return { ...load };
+  }
+  /** @type {import("../src/index.js").Receiver<Load, number>} */
+  const receiver = {
+    receive(batch) {
+      if (measurement) measurement.reductions++;
+      return batch.reduce((sum, load) => sum + load.value, 0);
+    },
+  };
+  /** @type {import("../src/index.js").Evolution<number, number | undefined, readonly [number]>} */
+  const body = {
+    initial: 0,
+    evolve(previous, total) {
+      if (measurement) measurement.calls++;
+      const next = previous + (total ?? 0);
+      return { next, output: [next], needs: [] };
+    },
+  };
+  const target = ok(world.admit(location));
+  const [port, ...others] = ok(
+    world.edit(
+      (d) =>
+        /** @type {const} */ ([
+          d.receive([target], receiver, body),
+          ...Array.from({ length: size }, () =>
+            d.receive([d.admit(location)], receiver, body),
+          ),
+        ]),
+    ),
+  );
+  /** @param {typeof others} ports */
+  function contribute(ports) {
+    ok(
+      world.edit((d) => {
+        for (const to of ports)
+          d.contribute(
+            to,
+            { source: "wind", decide: () => "once" },
+            /** @param {number} value */ (value) => ({ value: twice(value) }),
+            [0],
+            [motion.accepted(d.admit(location))],
+            (n) => n,
+            copy,
+          );
+      }),
+    );
+  }
+  contribute(others);
+  function submit() {
+    const cost = measure(() =>
+      ok(world.edit((d) => d.submit(port, "push", { value: 1 }, copy))),
+    );
+    assert.ok(cost.copies > 0);
+    assert.equal(cost.calculations, 0);
+    assert.equal(cost.calls, 0);
+    assert.equal(cost.reductions, 0);
+    return cost;
+  }
+  function interval(senders, receivers) {
+    const cost = measure(() => {
+      const step = world.time.advance(1);
+      ok(step);
+      assert.equal(step.transfers.length, senders + 1);
+    });
+    assert.equal(cost.calculations, senders);
+    assert.equal(cost.captures, senders);
+    assert.equal(cost.calls, receivers);
+    assert.equal(cost.reductions, receivers);
+    return cost;
+  }
+  // Ready senders owe real work on advance, never on submission.
+  const ready = submit();
+  interval(size, size + 1);
+  const asleep = submit();
+  assert.deepEqual(asleep, ready);
+  const one = interval(0, 1);
+  assert.equal(ok(world.read(target)), 2);
+  const topology = measure(() => contribute([port]));
+  assert.equal(topology.acquired, 1);
+  assert.equal(topology.calculations, 0);
+  const added = submit();
+  const both = interval(1, 1);
+  assert.ok(both.copies > one.copies);
+  assert.equal(ok(world.read(target)), 9);
+  const idle = measure(() => ok(world.time.advance(360000)));
+  assert.equal(idle.visits, 0);
+  assert.equal(idle.calculations, 0);
+  assert.equal(idle.captures, 0);
+  assert.equal(idle.calls, 0);
+  assert.equal(idle.reductions, 0);
+  assert.equal(idle.copies, 0);
+  return { ready, asleep, one, added, both, idle };
+}
+
+/** @param {Motion} motion */
 export function verifyVisits(motion) {
   const extra = (size) =>
     active(size, true, motion).visits - active(size, false, motion).visits;
@@ -329,7 +436,7 @@ export function verifyVisits(motion) {
     extra(64),
     "one nested change must not rescan every prefix",
   );
-  for (const run of [exercise, reassign, incremental, advance]) {
+  for (const run of [exercise, reassign, incremental, advance, transfers]) {
     const base = run(0, motion);
     for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
   }

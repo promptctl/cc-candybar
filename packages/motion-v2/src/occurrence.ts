@@ -1,7 +1,21 @@
 import type { Outcome } from "./outcome.js";
-import type { Identity } from "./access.js";
-import type { Tick } from "./description.js";
+import type { Identity, Transformation } from "./access.js";
+import type { Tick, Interval } from "./description.js";
+import type { Applied } from "./contribution.js";
+import type { MaterialTransfer, AcceptedBindings } from "./material.js";
 import type { Scalar } from "./values.js";
+
+type Movement = Applied | MaterialTransfer;
+export type Transfer = Movement & {
+  readonly id: symbol;
+  readonly interval: Interval;
+  readonly revision: number;
+};
+export interface Evidence {
+  readonly returned: readonly AcceptedBindings[];
+  readonly emissions: readonly Emission[];
+  readonly transfers: readonly Movement[];
+}
 
 export interface Emission {
   readonly origin: Identity<symbol>;
@@ -17,19 +31,48 @@ export interface Occurrence {
 }
 
 export type Report = Outcome<undefined> & {
+  readonly bindings: <R>(owner: Transformation<symbol, R>) => ReadonlyArray<{
+    readonly interval: Interval;
+    readonly revision: number;
+    readonly result: Exclude<R, undefined>;
+  }>;
   readonly occurrences: readonly Occurrence[];
+  readonly transfers: readonly Transfer[];
 };
 
 export function recording() {
   const occurrences: Occurrence[] = [];
+  const transfers: Transfer[] = [];
+  const bindings: Array<
+    AcceptedBindings & { revision: number; interval: Interval }
+  > = [];
   return {
-    record(emissions: readonly Emission[], tick: Tick, revision: number) {
+    record(evidence: Evidence, interval: Interval, revision: number) {
+      const tick = interval.end;
+      for (const entry of evidence.returned)
+        bindings.push({ ...entry, revision, interval });
+      const { emissions } = evidence;
+      for (const movement of evidence.transfers)
+        transfers.push({ ...movement, id: Symbol(), interval, revision });
       for (const { origin, payloads } of emissions)
         for (const payload of payloads)
           occurrences.push({ origin, payload, id: Symbol(), tick, revision });
     },
     report(outcome: Outcome<undefined>): Report {
-      return { ...outcome, occurrences };
+      return {
+        ...outcome,
+        occurrences,
+        transfers,
+        bindings<R>(owner: Transformation<symbol, R>) {
+          return bindings
+            .filter((entry) => entry.owner === owner)
+            .map(({ interval, revision, bindings }) => ({
+              interval,
+              revision,
+              result: bindings as Exclude<R, undefined>,
+            }));
+        },
+      };
     },
   };
 }

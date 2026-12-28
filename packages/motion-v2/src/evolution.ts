@@ -1,6 +1,6 @@
 import { checkedAccess, NumericalFault } from "./provision.js";
 import type { Interval, Step, Operation } from "./description.js";
-import type { Scalar } from "./values.js";
+import { hold, type Capture, type Scalar } from "./values.js";
 
 export interface AdvanceNeed {
   readonly kind: "advance";
@@ -18,8 +18,34 @@ export interface LostState {
   readonly output?: never;
   readonly needs?: never;
   readonly occurrences?: never;
+  readonly exchanges?: never;
 }
+export interface Exchange<
+  F extends number = number,
+  T extends number = number,
+> {
+  readonly from: F;
+  readonly to: T;
+  readonly source: string;
+  readonly read: () => unknown;
+}
+export function exchange<const F extends number, const T extends number, Q>(
+  from: F,
+  to: T,
+  source: string,
+  amount: Q,
+  ...policy: Capture<Q>
+): Exchange<F, T> {
+  const { read } = hold(amount, policy[0]);
+  return { from, to, source, read };
+}
+type Position<K> = K extends `${infer N extends number}` ? N : never;
+type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
+type Covered<O> = O extends readonly unknown[]
+  ? Between<Position<keyof O>>
+  : never;
 export interface Evolved<S, O> extends Activity {
+  readonly exchanges?: ReadonlyArray<Covered<O>>;
   readonly kind?: never;
   readonly next: S;
   readonly output: O;
@@ -36,8 +62,9 @@ export type Evolution<S, I, O> = {
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
 
-export interface PreparedEvolution extends Activity {
-  readonly output: readonly unknown[];
+export interface PreparedEvolution<O = readonly unknown[]> extends Activity {
+  readonly exchanges?: readonly Exchange[];
+  readonly output: O;
   readonly publish?: () => void;
 }
 
@@ -77,11 +104,15 @@ export function periodic(operation: Operation<Interval, Activity>) {
 
 // Each installation owns its accepted history. Preparing a result does
 // not replace that history until the entire interval commits.
-export function history<S, I, O extends readonly unknown[], U>(
+export function history<S, I, O, U = never>(
   owner: object,
   rule: Evolution<S, I, O>,
   checkWorld: () => void,
-  input: (sample: (use: U) => () => unknown, check: () => void) => I,
+  input: (
+    sample: (use: U) => () => unknown,
+    check: () => void,
+    batch: readonly unknown[],
+  ) => I,
 ) {
   const get = checkedAccess(checkWorld);
   let prior: S = get(rule, "initial");
@@ -100,8 +131,10 @@ export function history<S, I, O extends readonly unknown[], U>(
       sample: (use: U) => () => unknown,
       check: () => void,
       interval: Interval,
-    ): PreparedEvolution {
-      const value = input(sample, check);
+      batch: readonly unknown[],
+    ): PreparedEvolution<O> {
+      const value = input(sample, check, batch);
+      check();
       const read = checkedAccess(check);
       const before = Reflect.apply(capture, rule, [prior]);
       check();
@@ -117,6 +150,7 @@ export function history<S, I, O extends readonly unknown[], U>(
       const output = read(result, "output");
       return {
         ...activity(result, read),
+        exchanges: read(result, "exchanges"),
         output,
         publish() {
           prior = next;

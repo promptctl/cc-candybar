@@ -348,6 +348,13 @@ For structured data supply a capture function that preserves the value when
 it enters or leaves the world. An immutable value may pass through unchanged.
 The example in `example/membership.ts` copies a mutable width record.
 
+An edit borrows its arguments while the proposal is being checked and
+prepared. Keep them stable until the edit or advancing call returns.
+Storage owners capture values only after the declaration passes membership
+checks. If a later callback reuses a scratch object, pass an owned copy to
+the draft. In particular, use the decision captured by `transform` directly
+in the draft instead of copying it into a shared temporary.
+
 Use `stage.withdraw(reference)` to retire an admission. Use
 `stage.replace(reference, description)` to remove it and install a new one
 in one revision. Only the returned reference addresses that replacement.
@@ -585,6 +592,88 @@ Dispose the world and use a fresh one. See `example/fault.ts`.
 For a recoverable refusal, throw from the operation and leave accepted
 state intact. A solver must stage its work or be able to recover it when a
 later consumer rejects the interval.
+
+## Submit a physical input
+
+Use `draft.receive(outputs, receiver, rule)` for an evolution that accepts
+contributions. The receiver combines a nonempty batch once per attempt.
+On an interval without a batch the rule gets `undefined`. The receiver
+owns the physical meaning of the input, including its units.
+
+An integration can also depend on ordinary readings. In
+`example/damping.ts` the same participant takes a changing coefficient
+and a batch of impulses. Supply the roles, inputs and projection before
+the evolution. The projection receives the reduced batch or `undefined`
+followed by the selected readings. Changing a coefficient on its own
+wakes the integration with no impulse.
+
+Use `draft.submit(body, "strike", impulse, copy)` for the next interval.
+Structured amounts require a capture policy. Submission is pending until
+acceptance. A refused attempt preserves the amount for retry. Withdrawing
+the receiver cancels any unspent submissions. The advancing call's
+`transfers` identify each accepted input and its interval.
+See `example/submit.ts` for continuing motion after a one-time input.
+
+Use `draft.contribute(body, supply, operation, roles, inputs, project, copy)`
+to send the operation's result to that same receiver during an interval.
+The supply names the source and decides what the amount means. Return
+`"once"` to send it this interval, `"repeat"` to send it and request the
+next interval, or `"wait"` to send nothing. A changed input wakes a waiting
+sender. The receiver can keep evolving independently. In `example/forces.ts`
+two opposite loads turn the plate, a lamp switches off and a separate
+zero-valued measurement is delivered once.
+
+For a two-way transfer give `draft.transfer` the pair `{ from, to }`.
+Both receivers consume `Flow<Q>`. They see separate views of one amount
+with directions `"debit"` and `"credit"`. If either refuses, the whole
+interval remains unspent. The transfer record identifies both ends.
+The projection gets the actual interval after its declared readings.
+In `example/exchange.ts` drag samples air at the interval start and uses
+its duration. A prescribed wind needs only the one-way form.
+
+## Report a solved exchange
+
+A joint solver that has already integrated an impulse returns its outputs
+and `exchanges: [exchange(0, 1, "impact", impulse, copy)]`. The two positions
+identify distinct outputs in that solver's layout. The `"solved"` record
+names the solver, actual bindings and any covered ranges. It never enters
+a receiver. Use the amount's own capture rule for data such as the contact
+point and vector in `example/contact.ts`. A failed interval publishes no
+record, and earlier accepted intervals remain in the call's report.
+
+## Resolve a physical consequence
+
+A transformation runs an evolution with a decision as its result.
+`draft.transform(rule, roles, provider, project, resolve, copy)` captures
+a structured decision before another solver can reuse the same buffer.
+Omit `copy` for a scalar. After all evolutions, `resolve(decision, edit, self)`
+can propose membership changes in that same interval. Each call has its own
+draft and local names. Return local names as a tuple and read the accepted
+bindings, interval and revision from `advance.bindings(owner)`.
+
+In `example/flight.ts` a vessel loses 8 mL to a new parcel. The resolution
+sets the remaining amount, installs the parcel and records the movement
+with `edit.move(from, to, source, amount, copy)`. Each change needs a debit
+or donor retirement and a destination written or installed by that same
+resolution. `edit.exit(from, source, amount, copy)` records an explicit exit
+with retirement. Cancellation alone produces no such record. A surviving
+writer still owns its outputs. In `example/collection.ts` one decision
+replaces the receiver with its updated inventory and retires the donor.
+The new receiver first advances in the next interval.
+
+### Remap an attachment when material splits
+
+In `example/fracture.ts`, damage reaches the threshold on the second
+interval. The resolver supplies two region identities to `edit.split`,
+a share for each and a check on the combined mass and momenta. Each share
+is captured before the provider supplies another. The check sees its own
+view. If it succeeds, the resolver can use the returned local names to
+connect the successor that contains the live attachment point. The material
+distribution and attachment must both succeed for any child to go live.
+
+The accepted split record links each region to its binding and quantities.
+The previous body and connection retire in that revision. A point on the
+seam requires the author's choice. A unique surviving location needs none.
 
 ## Emit an occurrence
 

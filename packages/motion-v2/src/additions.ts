@@ -1,128 +1,60 @@
-import { Portion, type Output } from "./output.js";
+import {
+  inbox,
+  sender,
+  reduction,
+  submitted,
+  type Port,
+  type Route,
+  type Contribution,
+  type Supply,
+} from "./contribution.js";
+import type { Receiver } from "./description.js";
+import { Portion } from "./output.js";
 import { selection, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
 import type { Step, Interval } from "./description.js";
-import {
-  history,
-  periodic,
-  type Activity,
-  type Evolution,
-} from "./evolution.js";
+import { history, periodic, type Evolution } from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
   registry,
-  type Query,
+  type Inlet,
+  type Produces,
+  type Identity,
   type Reading,
   type Read,
   type Lifetime,
   type Location,
-  type Slot,
   type Storage,
   type Reference,
 } from "./access.js";
 import {
   select,
   type Declarations,
-  type Endpoints,
-  type Provider,
   type Use,
   type requirements,
 } from "./requirements.js";
 import type { Operation } from "./description.js";
-import { application, projection, type Projection } from "./operation.js";
+import {
+  application,
+  projection,
+  readings,
+  type Inputs,
+  type Projection,
+} from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
-// A joint operation chooses one fixed output layout. The operation and
-// its destinations cannot independently choose arms of a tuple union.
-type Alternative<T, Whole = T> = T extends unknown
-  ? [Whole] extends [T]
-    ? false
-    : true
-  : never;
-type Layout<W extends symbol, T extends readonly unknown[]> = {
-  readonly [K in keyof T]: Output<W, T[K]>;
-} & (number extends T["length"]
-  ? never
-  : true extends Alternative<T> | Alternative<T["length"]>
-    ? never
-    : unknown);
-export interface EvolutionEdit<W extends symbol> {
-  onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
-  evolve<
-    const T extends readonly [unknown, ...unknown[]],
-    S,
-    I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
-  >(
-    targets: Layout<W, T>,
-    rule: Evolution<S, I, NoInfer<T>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
-}
-export interface Additions<W extends symbol> {
-  derive<
-    T,
-    I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
-  >(
-    target: Output<W, T>,
-    operation: Operation<I, NoInfer<T>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
-  solve<
-    const T extends readonly [unknown, ...unknown[]],
-    I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
-  >(
-    targets: Layout<W, T>,
-    operation: Operation<I, NoInfer<T>>,
-    roles: D,
-    provider: P,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Lifetime<W>>;
-  admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
-  slot<T>(
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Slot<W, T>>;
-  install<T>(
-    description: Description<T>,
-    ...policy: Capture<T>
-  ): Local<Reference<W, T>>;
-  bind<
-    I,
-    O,
-    const D extends Declarations,
-    const P extends Endpoints<W, NoInfer<D>, true>,
-  >(
-    operation: Operation<I, O>,
-    roles: D,
-    provider: Provider<D, P>,
-    project: NoInfer<Projection<D, P, I>>,
-  ): Local<Query<W, O>>;
-  connect<
-    const D extends Declarations,
-    P extends Endpoints<W, NoInfer<D>, true>,
-  >(
-    roles: D,
-    provider: Provider<D, P>,
-  ): Local<Lifetime<W>>;
-}
-
+import type {
+  Additions,
+  EvolutionEdit,
+  MaterialEdit,
+  Layout,
+  Roles,
+  Sources,
+  Integration,
+  Selection,
+  Bindings,
+} from "./declaration.js";
 // [LAW:locality-or-seam] Only a proposal installing new members needs a
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
@@ -140,9 +72,12 @@ export function additions<W extends symbol>(
     | undefined;
   const links: Connection[] = [];
   const calculations: Array<Calculation<W>> = [];
+  const incoming: Array<{ to: Lifetime<W>; capture: () => Contribution<W> }> =
+    [];
+  const contributions: Array<Contribution<W>> = [];
   const requests = new Map<Reading<W, unknown>, () => void>();
 
-  function resolve<R extends Reading<W, unknown>>(input: R | Local<R>) {
+  function resolve<R extends Identity<W>>(input: R | Local<R>) {
     return input instanceof Local ? (names.get(input) as R | undefined) : input;
   }
   function reading(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
@@ -174,14 +109,16 @@ export function additions<W extends symbol>(
     Extra extends { reading: Reading<W, unknown> },
   >(
     ref: R,
-    roles: Declarations,
+    roles: Declarations | undefined,
     provider: object,
     endpoint: (input: E) => Extra | undefined,
     connection: (uses: ReadonlyArray<Use<W> & Extra>) => Connection | undefined,
   ) {
     const name = new Local<R>();
     names.set(name, ref);
-    const selected = select(ref, roles, provider, resources.get, endpoint);
+    const selected = roles
+      ? select(ref, roles, provider, resources.get, endpoint)
+      : { uses: [], cause: undefined };
     if (selected.cause) failure ??= selected;
     else {
       const link = connection(selected.uses);
@@ -198,16 +135,19 @@ export function additions<W extends symbol>(
     return use && { ...use, when: resources.get(input, "when"), select, same };
   }
 
-  function calculation<T extends readonly [unknown, ...unknown[]]>(
+  function calculation<
+    T extends readonly [unknown, ...unknown[]],
+    Capability = unknown,
+  >(
     targets: Layout<W, T>,
-    roles: Declarations,
+    roles: Declarations | undefined,
     provider: object,
     build: (
       inputs: ReadonlyArray<Dependency<W>>,
       owner: Lifetime<W>,
     ) => Rule<W>,
   ) {
-    const owner = pending.reserveLink();
+    const owner = pending.reserveLink<Capability>();
     return attach(owner.ref, roles, provider, timed, (inputs) => {
       const outputs = [];
       const count = resources.get<readonly unknown[], "length">(
@@ -246,6 +186,53 @@ export function additions<W extends symbol>(
     });
   }
 
+  function computed<Q, I, const D extends Roles, const P extends Sources<W, D>>(
+    route: { single: Port<W, Q> } | { pair: Route<W, Q> },
+    supply: Supply<Q>,
+    operation: Operation<I, Q>,
+    roles: D,
+    provider: P,
+    project: (...values: [...Inputs<D, P>, Interval]) => I,
+    ...policy: Capture<Q>
+  ) {
+    const owner = pending.reserveLink();
+    return attach(owner.ref, roles, provider, timed, (inputs) => {
+      const target =
+        "single" in route
+          ? resolve(route.single)
+          : resolve(resources.get(route.pair, "to"));
+      const from =
+        "pair" in route
+          ? resolve(resources.get(route.pair, "from"))
+          : undefined;
+      if (!target || ("pair" in route && !from)) {
+        failure ??= {
+          cause: "inactive endpoint",
+          target: "pair" in route ? route.pair : route.single,
+          role: "receiver",
+        };
+        return undefined;
+      }
+      const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
+      const run = (
+        sample: Parameters<typeof selectInputs>[0],
+        check: () => void,
+        interval: Interval,
+      ) => {
+        const value = project(...selectInputs(sample, check), interval);
+        check();
+        return operation(value);
+      };
+      calculations.push({
+        owner: owner.ref,
+        inputs,
+        outputs: [],
+        rule: sender({ to: target, from }, supply, run, policy, resources.get),
+      });
+      return { uses: inputs, enroll: owner.enroll };
+    });
+  }
+
   const commands: Additions<W> & EvolutionEdit<W> = {
     derive(target, operation, roles, provider, project) {
       return commands.solve(
@@ -260,6 +247,132 @@ export function additions<W extends symbol>(
       return calculation(targets, roles, provider, (inputs) => ({
         evaluate: application(inputs, operation, project),
       }));
+    },
+    receive<
+      const T extends readonly [unknown, ...unknown[]],
+      Q,
+      R,
+      S,
+      I,
+      const D extends Roles,
+      const P extends Sources<W, D>,
+    >(
+      targets: Layout<W, T>,
+      receiver: Receiver<Q, R>,
+      ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P>
+    ) {
+      return calculation<T, Inlet<Q>>(
+        targets,
+        integration.length === 1 ? undefined : integration[0],
+        integration[1] ?? receiver,
+        (inputs, owner) => {
+          const reduce = reduction(receiver);
+          const selectInputs = readings<Dependency<W>, Inputs<D, P>>(inputs);
+          const installed =
+            integration.length === 1
+              ? history(
+                  owner,
+                  integration[0],
+                  resources.checkActive,
+                  (_sample, _check, batch) => reduce(batch),
+                )
+              : history<S, I, T, Dependency<W>>(
+                  owner,
+                  integration[3],
+                  resources.checkActive,
+                  (sample, check, batch) => {
+                    const amount = reduce(batch);
+                    check();
+                    const project = integration[2];
+                    return project(amount, ...selectInputs(sample, check));
+                  },
+                );
+          return Object.assign(installed, { receiving: inbox<W>() });
+        },
+      );
+    },
+    submit(to, source, amount, ...policy) {
+      const ref = resolve(to);
+      if (!ref) {
+        failure ??= {
+          cause: "inactive endpoint",
+          target: to,
+          role: "receiver",
+        };
+        return;
+      }
+      incoming.push({
+        to: ref,
+        capture: () => submitted({ to: ref }, source, amount, policy),
+      });
+    },
+    contribute(single, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { single },
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    transfer(pair, supply, operation, roles, provider, project, ...policy) {
+      return computed(
+        { pair },
+        supply,
+        operation,
+        roles,
+        provider,
+        project,
+        ...policy,
+      );
+    },
+    transform<
+      S,
+      I,
+      D,
+      const K extends Roles,
+      const P extends Sources<W, K>,
+      const R extends Selection<W>,
+    >(
+      definition: Evolution<S, I, D>,
+      roles: K,
+      provider: P,
+      project: Projection<K, P, I>,
+      resolve: (decision: D, draft: MaterialEdit<W>, owner: Lifetime<W>) => R,
+      ...policy: Capture<D>
+    ) {
+      const owner = pending.reserveLink<Produces<Bindings<R>>>();
+      return attach(owner.ref, roles, provider, timed, (inputs) => {
+        const integration = history(
+          owner.ref,
+          definition,
+          resources.checkActive,
+          projection(inputs, project),
+        );
+        const rule: Rule<W> = {
+          needs: [],
+          initialize: integration.initialize,
+          evolve(sample, check, interval, batch) {
+            const { output, ...prepared } = integration.evolve(
+              sample,
+              check,
+              interval,
+              batch,
+            );
+            check();
+            const decision = policy[0] ? policy[0](output) : output;
+            return {
+              ...prepared,
+              output: [],
+              resolve: (draft) => resolve(decision, draft, owner.ref),
+            };
+          },
+        };
+        calculations.push({ owner: owner.ref, inputs, outputs: [], rule });
+        return { uses: inputs, enroll: owner.enroll };
+      });
     },
     onInterval(operation) {
       const owner = pending.reserveLink();
@@ -319,7 +432,10 @@ export function additions<W extends symbol>(
   return {
     commands,
     calculations,
+    incoming,
+    contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
+    closeNames: () => names.clear(),
     value: pending.value,
     checkMembership(
       required: ReturnType<typeof requirements<W>>,
@@ -339,12 +455,15 @@ export function additions<W extends symbol>(
     },
     prepare() {
       for (const { rule, owner } of calculations)
-        if ("evolve" in rule)
+        if (!("evaluate" in rule))
           resources.prepare(owner, () => {
             if (!step) throw Error("expected a timed world");
-            rule.initialize?.(step, resources.checkActive);
+            if ("initialize" in rule)
+              rule.initialize?.(step, resources.checkActive);
           });
       for (const create of requests.values()) create();
+      for (const { to, capture } of incoming)
+        contributions.push(resources.prepare(to, capture));
     },
     check(
       required: ReturnType<typeof requirements<W>>,

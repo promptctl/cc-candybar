@@ -11,11 +11,15 @@ export interface Writes<W extends symbol> {
   ): undefined;
 }
 
+// A solver can supply the last reading used to retire an active body.
+// An ordinary edit or material consequence cannot assign a retired target.
+type Origin = object | "calculation" | undefined;
 interface Change extends Span {
+  readonly owner?: Origin;
   apply(previous: unknown): unknown;
 }
 type Assignment = { prepare: () => Prepared<unknown> | undefined } & (
-  | { readonly parts?: never }
+  | { readonly owner?: Origin; readonly parts?: never }
   | { readonly parts: Change[]; readonly valid: () => boolean }
 );
 
@@ -61,52 +65,74 @@ export function writes<W extends symbol>(
     };
   }
 
-  const commands: Writes<W> = {
-    set(target, next) {
-      checkOpen();
-      if (assignments.has(target)) duplicate = target;
-      else
-        assignments.set(target, {
-          prepare: () => members.value(target)?.prepare(next),
+  function declare(checkOpen: () => void, owner?: Origin): Writes<W> {
+    return {
+      set(target, next) {
+        checkOpen();
+        if (assignments.has(target)) duplicate = target;
+        else
+          assignments.set(target, {
+            owner,
+            prepare: () => members.value(target)?.prepare(next),
+          });
+      },
+      patch<T, V>(target: Reference<W, T>, selection: Patch<T, V>, next: V) {
+        checkOpen();
+        const coverage = patchOf(selection, resources.checkActive);
+        const current = assignments.get(target);
+        if (
+          current &&
+          (!current.parts ||
+            current.parts.some((part) => overlaps(part, coverage)))
+        ) {
+          duplicate = target;
+          return;
+        }
+        // All pieces in the group address exactly this reference, with one
+        // backing type. A provider sees the entire change once.
+        const parts = current?.parts ?? [];
+        parts.push({
+          owner,
+          start: coverage.start,
+          end: coverage.end,
+          apply: (previous) => coverage.replace(previous as T, next),
         });
-    },
-    patch<T, V>(target: Reference<W, T>, selection: Patch<T, V>, next: V) {
-      checkOpen();
-      const coverage = patchOf(selection, resources.checkActive);
-      const current = assignments.get(target);
-      if (
-        current &&
-        (!current.parts ||
-          current.parts.some((part) => overlaps(part, coverage)))
-      ) {
-        duplicate = target;
-        return;
-      }
-      // All pieces in the group address exactly this reference, with one
-      // backing type. A provider sees the entire change once.
-      const parts = current?.parts ?? [];
-      parts.push({
-        start: coverage.start,
-        end: coverage.end,
-        apply: (previous) => coverage.replace(previous as T, next),
-      });
-      if (!current) assignments.set(target, partial(target, parts));
-    },
-  };
+        if (!current) assignments.set(target, partial(target, parts));
+      },
+    };
+  }
   return {
-    commands,
+    commands: declare(checkOpen, "calculation"),
+    declare,
+    written(ref: Reading<W, unknown>, owner: object) {
+      const item = assignments.get(ref);
+      return !!item && !item.parts && item.owner === owner;
+    },
     covers(target: Reading<W, unknown>, range: Span | undefined) {
       const parts = assignments.get(target)?.parts;
       return !parts || parts.some((part) => overlaps(part, range));
     },
-    check(retiring: ReadonlySet<object>) {
+    check(
+      retiring: ReadonlySet<object>,
+      occupied: (
+        target: object,
+        range: Span | undefined,
+        retiring: ReadonlySet<object>,
+      ) => boolean,
+    ) {
       if (duplicate)
         return { cause: "conflicting writes", target: duplicate } as const;
       for (const [target, assignment] of assignments) {
-        if (retiring.has(target))
-          return { cause: "conflicting writes", target } as const;
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
+        const conflicts = (owner: Origin, range?: Span) =>
+          owner !== "calculation" &&
+          (retiring.has(target) ||
+            (owner && occupied(target, range, retiring)));
+        const conflict = assignment.parts
+          ? assignment.parts.some((part) => conflicts(part.owner, part))
+          : conflicts(assignment.owner);
+        if (conflict) return { cause: "conflicting writes", target } as const;
         if (assignment.parts && !assignment.valid())
           return { cause: "conflicting writes", target } as const;
       }
