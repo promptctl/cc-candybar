@@ -129,7 +129,7 @@ export type Resolved<T> = T extends Local<infer R> ? R : T;
 export type Bindings<Roles> = {
   readonly [K in keyof Roles]: Resolved<Roles[K]>;
 };
-type Reading<T> =
+export type Reading<T> =
   Resolved<T> extends Admission<symbol, symbol, infer V> ? V : never;
 
 export type Connection<
@@ -187,6 +187,7 @@ export type Accounting = Movement & {
 };
 
 export interface Rejection {
+  readonly observationError?: AggregateError;
   readonly accounting?: readonly Accounting[];
   readonly fault?: Fault;
   readonly releaseError?: AggregateError;
@@ -206,6 +207,7 @@ export interface Rejection {
 export type Outcome<T> =
   | {
       readonly accepted: true;
+      readonly observationError?: AggregateError;
       readonly result: T;
       readonly accounting: readonly Accounting[];
       readonly revision: number;

@@ -499,3 +499,38 @@ instead report `exchanges` with zero-based output positions `from` and
 `to` plus the measured `quantity`. Those results are already integrated.
 The command’s `accounting` lists the accepted changes with their ticks
 and revisions, including completed intervals before a later refusal.
+
+## Follow values and occurrences
+
+Give a view `lab.observer`. It can read or evaluate, watch a tuple from the
+current revision onward, or collect occurrences since subscription. Each
+cursor supplies producer order for ties. Physical time within an interval
+takes precedence. A solver reports `events` as pairs of `event` and
+`offsetNs` from the start of the interval.
+
+```ts
+import { createWorld, Events } from "@promptctl/candymotion";
+
+const lab = createWorld(Symbol());
+const signal = new Events((load: number) => load);
+const bond = lab.install({id: Symbol(), initial: 4});
+if (!bond.accepted) throw Error(bond.cause);
+const cursor = lab.observer.occurrences(signal, [bond.result]);
+if (!cursor.accepted) throw Error(cursor.cause);
+const change = lab.edit(d => {
+  d.emit(bond.result, signal.of(4));
+  d.withdraw(bond.result, "broken");
+  return {};
+});
+if (!change.accepted) throw Error(change.cause);
+const [failure, end] = cursor.result.take();
+if (failure?.kind !== "event" || failure.value !== 4 ||
+    end?.kind !== "retired" || end.cause !== "broken") throw Error("missing facts");
+```
+
+A watch reports an initial value and each accepted change to its inputs.
+Call the returned function to stop. A controller can call `lab.respond`
+during delivery to queue an edit. Its promise reports the result after
+all observers see the revision. Throwing listeners appear in the calling
+operation’s `observationError`. A cursor retains unread facts through
+retirement. Calling `unsubscribe()` discards them.
