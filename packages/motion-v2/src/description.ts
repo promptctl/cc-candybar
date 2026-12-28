@@ -29,3 +29,10 @@ export interface Quantity<Unit extends string> {
 
 export type Components<Value> = Readonly<Record<"x" | "y", Value>>;
 export type Point<Frame> = Components<number> & { readonly frame: Frame };
+
+// [LAW:types-are-the-program] Take each provider separately, then pick one
+// of its alternatives. A choice on one provider cannot migrate to another.
+export type Bind<T, K extends keyof T> =
+  T extends Record<K, infer Choice extends PropertyKey>
+    ? { [V in Choice]: T & Readonly<Record<K, V>> }[Choice]
+    : never;

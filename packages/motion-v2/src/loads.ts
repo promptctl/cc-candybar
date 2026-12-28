@@ -1,4 +1,10 @@
-import type { Components, Point, Quantity, Subject } from "./description.js";
+import type {
+  Bind,
+  Components,
+  Point,
+  Quantity,
+  Subject,
+} from "./description.js";
 
 // [LAW:one-way-deps] Only mechanics constrains which spaces and units can
 // describe a load. A point in an artwork or screen frame is still a point.
@@ -8,12 +14,15 @@ export type LoadReceiver = Subject<
   { accepts: "N" } | { accepts: "N s" }
 >;
 
-// [LAW:types-are-the-program] Distribute over complete receivers so alternatives
-// cannot exchange their local frames or units.
-export type AppliedLoad<T extends LoadReceiver> = T extends LoadReceiver
+// [LAW:locality-or-seam] A load needs the chosen endpoint, its frame and
+// its unit. Paint and other capabilities impose no work on the sender.
+type Load<T extends LoadReceiver> = T extends LoadReceiver
   ? Components<Quantity<T["accepts"]>> & {
-      // [LAW:locality-or-seam] Paint or other capabilities on T do not constrain the sender.
-      readonly target: Pick<T, keyof LoadReceiver>;
+      readonly target: Readonly<Pick<T, keyof LoadReceiver>>;
       readonly at: Point<PhysicalFrame<T["id"]>>;
     }
   : never;
+
+export type AppliedLoad<T extends LoadReceiver> = Load<
+  Bind<Bind<T, "id">, "accepts">
+>;

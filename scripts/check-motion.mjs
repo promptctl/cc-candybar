@@ -10,7 +10,7 @@ const spec = 'candybar-motion-contracts-21t5'
 const foundation = 'candybar-motion-foundation-lejn'
 const root = fileURLToPath(new URL('../design-docs/motion-v2/', import.meta.url))
 const lit = (...args) => execFileSync('lit', args, { encoding: 'utf8' }).trim()
-const files = ['CORE.DESIGN.md', 'MODEL.md', 'PARTICIPATION.md', 'authoring.ts', 'CONFORMANCE.md']
+const read = file => readFileSync(root + file, 'utf8')
 
 // [LAW:verifiable-goals] Derive the coverage targets from the approved tables.
 function table(text, header, width = 3) {
@@ -24,19 +24,25 @@ function table(text, header, width = 3) {
 }
 
 function checkSpecification() {
-  const docs = new Map(files.map(file => [file, readFileSync(root + file, 'utf8')]))
-  const revision = createHash('sha256').update(JSON.stringify([...docs.values()])).digest('hex').slice(0, 16)
-  const core = docs.get('CORE.DESIGN.md')
-  const roles = table(core, 'Participant')
-  const scenarios = table(core, 'Scenario', 2)
-  const sections = docs.get('PARTICIPATION.md').split(/^### \d+\. /m).slice(1)
+  // [LAW:one-source-of-truth] The checked tables are the ones in the review digest.
+  const docs = {
+    core: read('CORE.DESIGN.md'),
+    model: read('MODEL.md'),
+    participation: read('PARTICIPATION.md'),
+    examples: read('authoring.ts'),
+    conformance: read('CONFORMANCE.md')
+  }
+  const revision = createHash('sha256').update(JSON.stringify(Object.values(docs))).digest('hex').slice(0, 16)
+  const roles = table(docs.core, 'Participant')
+  const scenarios = table(docs.core, 'Scenario', 2)
+  const sections = docs.participation.split(/^### \d+\. /m).slice(1)
   assert.deepEqual(sections.map(s => s.split('\n')[0]).sort(), roles)
   for (const section of sections) {
     for (const label of ['Provides', 'World provides', 'Check.']) {
       assert(section.includes('**' + label + '** '), 'Missing ' + label + ' for ' + section.split('\n')[0])
     }
   }
-  assert.deepEqual(table(docs.get('CONFORMANCE.md'), 'Scenario'), scenarios)
+  assert.deepEqual(table(docs.conformance, 'Scenario'), scenarios)
   checkExamples()
   console.log('Checked', roles.length, 'roles,', scenarios.length, 'scenarios and TypeScript examples. Revision', revision)
   return revision
@@ -57,6 +63,7 @@ function check(step, id) {
   assert(['build', 'pass', 'review'].includes(step), 'Use build, pass or review with a ticket')
   const [state, blocked, tags] = lit('ls', '--ids', id, '--columns', 'state,blocked,labels').split(' | ')
   assert(state === 'in_progress' && blocked === '-', 'Expected an active, unblocked ticket')
+  assert(tags, 'Expected workflow labels on ' + id)
   const labels = tags.split(',')
   assert(labels.includes('motion-v2') && labels.includes('motion-build') && !labels.includes('motion-spec'),
     'Expected only the build workflow for this CandyMotion ticket')

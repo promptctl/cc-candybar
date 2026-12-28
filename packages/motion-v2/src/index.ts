@@ -6,5 +6,5 @@ export type {
   State,
   Subject,
 } from "./description.js";
-export type { Attribute, ElementDomain, Selection } from "./geometry.js";
-export type { AppliedLoad, LoadReceiver, PhysicalFrame } from "./loads.js";
+export type * from "./geometry.js";
+export type * from "./loads.js";

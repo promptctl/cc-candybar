@@ -43,7 +43,7 @@ function references(file: string) {
 
 // [LAW:one-way-deps] Package identity and resolved path are independent
 // evidence. Either can still be known when a dependency isn't installed.
-type Reference = { name: string; path?: string };
+type Reference = readonly [name: string, path?: string];
 
 function* packageReferences(
   file: string,
@@ -51,7 +51,7 @@ function* packageReferences(
 ): Iterable<Reference> {
   const folder = dirname(file);
   const pkg = JSON.parse(readFileSync(file, "utf8"));
-  if (pkg.name) yield { name: pkg.name };
+  if (pkg.name) yield [pkg.name];
   const groups = [
     pkg.dependencies,
     pkg.peerDependencies,
@@ -61,37 +61,23 @@ function* packageReferences(
   for (const group of groups) {
     for (const [name, range] of Object.entries(group ?? {})) {
       const spec = String(range);
-      yield {
-        name,
-        path: ts.findConfigFile(
-          folder,
-          ts.sys.fileExists,
-          join("node_modules", name, "package.json"),
-        ),
-      };
+      const manifest = join("node_modules", name, "package.json");
+      yield [name, ts.findConfigFile(folder, ts.sys.fileExists, manifest)];
       const alias = /^(?:npm|workspace):(@[^/]+\/[^@]+)/.exec(spec)?.[1];
-      if (alias) yield { name: alias };
-      if (/^(?:file:|link:|workspace:[./])/.test(spec))
-        yield {
-          name,
-          path: resolve(
-            folder,
-            spec.slice(spec.indexOf(":") + 1),
-            "package.json",
-          ),
-        };
+      if (alias) yield [alias];
+      const local = /^(?:file:|link:|workspace:(?=[./]))(.+)/.exec(spec)?.[1];
+      if (local) yield [name, resolve(folder, local, "package.json")];
     }
   }
 }
 
-function* moduleReferences(
+function* imports(
   file: string,
-  options: Set<ts.CompilerOptions>,
+  configs: ts.CompilerOptions[],
 ): Iterable<Reference> {
-  if (!isCodeFile(file)) return;
   for (const name of references(file)) {
-    yield { name };
-    for (const config of options) {
+    yield [name];
+    for (const config of configs) {
       const target = ts.resolveModuleName(
         name,
         file,
@@ -99,30 +85,30 @@ function* moduleReferences(
         ts.sys,
       ).resolvedModule;
       if (target)
-        yield {
-          name: target.packageId?.name ?? name,
-          path: target.resolvedFileName,
-        };
-      else if (name.startsWith("."))
-        yield { name, path: resolve(dirname(file), name) };
+        yield [target.packageId?.name ?? name, target.resolvedFileName];
+      else if (name.startsWith(".")) yield [name, resolve(dirname(file), name)];
     }
   }
 }
 
-// [LAW:locality-or-seam] A shared helper may have its own path aliases in
-// addition to the consuming package's. Resolve under both configurations.
-export function referencesFrom(dir: string, projects: readonly TypeProject[]) {
-  const project = readTypeConfig(join(dir, "tsconfig.json"));
-  if (!project) throw Error("Cannot read project in " + dir);
-  const options = new Map<string, ts.CompilerOptions>();
-  for (const { parsed } of projects)
-    for (const file of parsed.fileNames) options.set(file, parsed.options);
-  const fallback = project.options;
-  return (file: string) =>
-    basename(file) === "package.json"
-      ? packageReferences(file, dirname(file) === dir)
-      : moduleReferences(
-          file,
-          new Set([fallback, options.get(file) ?? fallback]),
-        );
+// [LAW:one-source-of-truth] A file may belong to several projects. Each
+// package sees all applicable aliases, regardless of project order.
+export function projectReferences(projects: readonly TypeProject[]) {
+  const contexts = projects.map(({ parsed }) => ({
+    files: new Set(parsed.fileNames),
+    options: parsed.options,
+  }));
+  return function referencesFrom(dir: string) {
+    const project = readTypeConfig(join(dir, "tsconfig.json"));
+    if (!project) throw Error("Cannot read project in " + dir);
+    return (file: string) => {
+      if (basename(file) === "package.json")
+        return packageReferences(file, dirname(file) === dir);
+      if (!isCodeFile(file)) return [];
+      const configs = [project.options];
+      for (const { files, options } of contexts)
+        if (files.has(file)) configs.push(options);
+      return imports(file, configs);
+    };
+  };
 }

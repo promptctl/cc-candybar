@@ -48,6 +48,8 @@ for (const [owner, peer] of [
     }),
     [`${dir}/src/index.ts`]:
       'export * from "../../../lib/shared.js"; export * from "shared"',
+    // The two projects see the same test through different path aliases.
+    "tsconfig.json": alias({ rootAlias: [`./${other}/src/index.ts`] }),
     "test/tsconfig.json": alias({ testAlias: [`../${other}/src/index.ts`] }),
     "lib/shared.ts": "export type X = number;",
     "lib/helper.ts": `export * from "../${other}/src/index.js"`,
@@ -85,6 +87,7 @@ for (const [owner, peer] of [
     [`${dir}/example/demo.js`]: `import("../../${peer.folder}/src/index.js")`,
     [`${dir}/test/test.ts`]: 'import "alias"',
     [`${dir}/src/use.ts`]: 'import "../../../lib/helper.js"',
+    [`test/unit/${owner.folder}-root.mts`]: 'import "rootAlias"',
     [`test/unit/${owner.folder}-alias.mts`]: 'import "testAlias"',
     [`audits/${owner.folder}-description.ts`]: `import type { Subject } from "${peer.name}"`,
     [`${dir}/dist/index.d.ts`]: `export type X = import("${peer.name}/sub").X`,

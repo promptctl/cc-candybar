@@ -5,7 +5,7 @@ import { basename, join, relative, sep } from "node:path";
 import ts from "typescript";
 import { readTypeProjects } from "./type-coverage.js";
 import { CODE_EXTENSIONS, TEST_ROOTS } from "../import-zones.mjs";
-import { referencesFrom } from "./module-references.js";
+import { projectReferences } from "./module-references.js";
 
 function sources(dir: string) {
   return ts.sys.readDirectory(
@@ -20,6 +20,7 @@ export function checkMotionImports(
   projects = readTypeProjects(realpathSync(checkout), []).projects,
 ) {
   const root = realpathSync(checkout);
+  const referencesFrom = projectReferences(projects);
   const tests = TEST_ROOTS.flatMap((dir) => sources(join(root, dir)));
   const legacy = join(root, "packages/motion");
   const next = join(root, "packages/motion-v2");
@@ -29,7 +30,7 @@ export function checkMotionImports(
 
   function check(dir: string, other: string, forbidden: string) {
     if (!existsSync(dir)) return;
-    const links = referencesFrom(dir, projects);
+    const links = referencesFrom(dir);
     const visited = new Set<string>();
     function reject(chain: string[]): never {
       throw Error(
@@ -44,7 +45,7 @@ export function checkMotionImports(
       if (file === other || file.startsWith(other + sep)) reject(chain);
       if (visited.has(file) || !existsSync(file)) return;
       visited.add(file);
-      for (const { name, path: target } of links(file)) {
+      for (const [name, target] of links(file)) {
         const trail = [...chain, name];
         if (name === forbidden || name.startsWith(forbidden + "/"))
           reject(trail);

@@ -1,4 +1,4 @@
-import type { Operation } from "./description.js";
+import type { Bind, Operation } from "./description.js";
 
 // [LAW:types-are-the-program] The same position can occur on both sides of a
 // seam. The selection states what its elements mean, independent of storage.
@@ -20,7 +20,12 @@ export interface Selection<
   readonly domain: D;
 }
 
-export type Attribute<S extends Selection, Value> =
+type Reading<S extends Selection, Value> =
   S extends Selection<infer R, infer D>
     ? Selection<R, D> & { readonly read: Operation<S, Value> }
     : never;
+
+export type Attribute<S extends Selection, Value> = Reading<
+  Bind<Bind<S, "representation">, "domain">,
+  Value
+>;
