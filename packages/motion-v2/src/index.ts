@@ -16,7 +16,7 @@ export type * from "./loads.js";
 export * from "./membership.js";
 export type { Outcome } from "./outcome.js";
 export type { Tick } from "./description.js";
-export type { Step, Advance } from "./clock.js";
+export type { Step, Elapsed, Advance } from "./clock.js";
 export type { Reading, Reference, Lifetime, Location } from "./access.js";
 export type { Requirement, Declarations, Endpoints } from "./requirements.js";
 export type { Segment, Span, Patch } from "./coverage.js";
