@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "37814b9c65d3bf87f53f392889598905a99ad870",
+      "timestamp": "2026-12-28T11:03:50.392Z",
+      "commits": [
+        {
+          "sha": "37814b9c65d3bf87f53f392889598905a99ad870",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T11:01:09Z",
+          "message": "chore(release): set `package.json` to 1.372.0\n\n## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)\n\n### Features\n\n* **motion:** keep live references stable across edits and storage moves ([#1344](https://github.com/promptctl/cc-candybar/issues/1344)) ([c5f2987](https://github.com/promptctl/cc-candybar/commit/c5f2987479742f43b90a3d5e22dd437766ea55af))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1345",
       "ref": "refs/pull/1345/merge",
       "sha": "9b2e650a19430616fcdf581ac21079551e0fcef9",
@@ -293,21 +308,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T03:07:17-07:00",
           "message": "test(motion): measure paired sheets from an independent width reading\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c5f2987479742f43b90a3d5e22dd437766ea55af",
-      "timestamp": "2026-12-28T10:55:01.730Z",
-      "commits": [
-        {
-          "sha": "c5f2987479742f43b90a3d5e22dd437766ea55af",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:52:40-07:00",
-          "message": "feat(motion): keep live references stable across edits and storage moves (#1344)\n\n* test(motion): measure paired sheets from an independent width reading\n\n* refactor(motion): select the reading once for each use of the scalar operation\n\n* refactor(motion): let solver and standalone callers import the reading alone\n\n* test(motion): exercise each packed example in its consumer environment\n\n* fix(motion): keep each shipped consumer covered by its own check\n\n* feat(motion): trace material through a supplied split for lettering and supports\n\n* refactor(motion): query the active face data without a second map\n\n* refactor(motion): translate the face and point checked at each read\n\n* style(motion): use the repository tuple rest type syntax\n\n* feat(motion): address and edit values through world-scoped admissions\n\n* refactor(motion): keep admitted storage private from value capture\n\n* fix(motion): keep a material sample stable across borrowed face traversal\n\n* fix(motion): read one accepted revision without requiring write authority\n\n* fix(motion): retain the material location and preferred face before remapping\n\n* feat(motion): retire world references on withdrawal and replacement\n\n* refactor(motion): retire mixed admissions without knowing their value types\n\n* refactor(motion): resolve only the authority given to a world consumer\n\n* feat(motion): preserve live membership as packed rows move and slots are reused\n\n* fix(motion): prevent slot reuse inside a synchronous publication\n\n* refactor(motion): resolve packed selections through the chosen representation lifetime\n\n* fix(motion): keep a row in place while its live value is read\n\n* fix(motion): expose installed values through the public reference type"
         }
       ]
     },
