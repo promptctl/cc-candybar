@@ -685,6 +685,16 @@ The accepted split record links each region to its binding and quantities.
 The previous body and connection retire in that revision. A point on the
 seam requires the author's choice. A unique surviving location needs none.
 
+## Observe accepted changes
+
+Use `world.watch([accepted(panel, p => p.width)], width => width > 3, notify)`
+to receive an initial sample and one evaluation per relevant accepted revision.
+The callback gets the result, revision and, for a timed world, the tick.
+A grouped edit delivers one consistent sample. The watch ends on withdrawal
+of a required reading, explicit `unsubscribe()` or disposal. A failing
+observer stops and reports its own `failure`. Other readers keep working.
+See `example/gauge.ts`.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

@@ -28,11 +28,37 @@ export interface Watch<W extends symbol, Stamp extends object> {
   ): Outcome<Subscription>;
 }
 
+// Retaining a failure report must not retain the observer or the world.
+function subscription(unlink: (() => void) | undefined) {
+  let failure: Subscription["failure"];
+  const handle: Subscription = {
+    get failure() {
+      return failure;
+    },
+    unsubscribe() {
+      const remove = unlink;
+      unlink = undefined;
+      remove?.();
+    },
+  };
+  return {
+    handle,
+    check() {
+      if (!unlink) throw Error("subscription ended");
+    },
+    fail(error: unknown) {
+      if (!unlink) return;
+      failure = { error: error instanceof Refusal ? error.error : error };
+      handle.unsubscribe();
+    },
+  };
+}
+
 export function watches<W extends symbol>(
   members: ReturnType<typeof registry<W>>,
 ) {
   interface Listener {
-    active: boolean;
+    check: () => void;
     send: () => void;
     stop: () => void;
     fail: (error: unknown) => void;
@@ -54,31 +80,32 @@ export function watches<W extends symbol>(
       notify: (sample: Sample<R> & Stamp) => void,
     ) {
       const uses: Interest[] = [];
-      let failure: Subscription["failure"];
+      const { handle, check, fail } = subscription(() => {
+        for (const use of uses) {
+          const group = watchers.get(use.reading);
+          if (group?.delete(use) && group.size === 0)
+            watchers.delete(use.reading);
+        }
+      });
       const owner: Listener = {
-        active: true,
+        stop: handle.unsubscribe,
+        check,
+        fail,
         send() {
-          if (!owner.active) return;
           try {
-            const values = uses.map((use) => use.select(members.sample(use)()));
+            const values = uses.map((use) => {
+              check();
+              const value = members.sample(use)();
+              check();
+              return use.select(value);
+            });
+            check();
             const result = measure(...(values as unknown as T));
+            check();
             notify({ ...stamp(), revision: revision(), result });
           } catch (error) {
-            owner.fail(error);
+            fail(error);
           }
-        },
-        stop() {
-          owner.active = false;
-          for (const use of uses) {
-            const group = watchers.get(use.reading);
-            if (group?.delete(use) && group.size === 0)
-              watchers.delete(use.reading);
-          }
-          uses.length = 0;
-        },
-        fail(error) {
-          failure = { error: error instanceof Refusal ? error.error : error };
-          owner.stop();
         },
       };
       const at = revision();
@@ -114,13 +141,7 @@ export function watches<W extends symbol>(
         group.add(use);
       }
       owner.send();
-      const result: Subscription = {
-        unsubscribe: owner.stop,
-        get failure() {
-          return failure;
-        },
-      };
-      return { accepted: true, result, revision: at } as const;
+      return { accepted: true, result: handle, revision: at } as const;
     };
   }
   return {
@@ -146,6 +167,7 @@ export function watches<W extends symbol>(
                 use,
                 () => members.sample(use)(),
                 () => proposed.read(),
+                use.owner.check,
               )
             )
               (due ??= new Set()).add(use.owner);

@@ -120,3 +120,19 @@ result(
     },
   ),
 );
+
+const seen: number[] = [];
+const reader = result(
+  ordinary.watch(
+    [accepted(x)],
+    (n) => {
+      if (n === 3) reader.unsubscribe();
+      return n;
+    },
+    (sample) => seen.push(sample.result),
+  ),
+);
+result(ordinary.set(x, 3));
+result(ordinary.set(x, 4));
+if (seen.join() !== "0" || reader.failure)
+  throw Error("notification after unsubscribe");
