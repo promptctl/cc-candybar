@@ -52,6 +52,11 @@ if (
 )
   throw Error("representation lifetime");
 
+const proposed = { width: 6 };
+value(world.set(region, proposed));
+proposed.width = 9;
+if (value(world.read(region)).width !== 6) throw Error("aliased edit");
+
 function reject(
   action: () => Outcome<unknown>,
   ref: Body,
@@ -115,7 +120,7 @@ for (const old of [a, c])
 if (
   packed.map((ref) => value(world.read(ref))).join() !== "10,11" ||
   value(world.read(sibling)) !== 5 ||
-  value(world.read(region)).width !== 4
+  value(world.read(region)).width !== 6
 )
   throw Error("stale command affected a surviving member");
 
@@ -125,6 +130,8 @@ function controls(result: Outcome<Body>) {
   createWorld(elsewhere).read(sibling);
   // @ts-expect-error An authored name cannot create a live reference.
   const invented: Body = { id: body };
+  // @ts-expect-error A copy of the public fields is not an admission.
+  const copied: Body = { ...sibling };
   // @ts-expect-error Only an accepted result grants a reference.
   world.withdraw(result.result);
   // @ts-expect-error A string is not a body value.

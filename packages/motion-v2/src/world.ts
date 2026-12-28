@@ -9,18 +9,23 @@ export type Description<Id extends symbol, Value> = Subject<
 
 declare const scope: unique symbol;
 declare const writable: unique symbol;
-const owner = Symbol("world");
 
 // [LAW:types-are-the-program] A name can be installed twice. Object identity
 // names one admission. Scope also distinguishes statically known worlds.
 class Admission<W extends symbol, Id extends symbol> {
   declare readonly [scope]: W;
-  readonly [owner]: symbol;
   constructor(
-    world: symbol,
+    private readonly world: symbol,
     readonly id: Id,
-  ) {
-    this[owner] = world;
+  ) {}
+
+  static rejection(target: Admission<symbol, symbol>, instance: symbol) {
+    return {
+      accepted: false,
+      target,
+      requirement: "live subject",
+      cause: target.world === instance ? "retired reference" : "foreign world",
+    } as const;
   }
 }
 
@@ -36,12 +41,7 @@ export type { Reference };
 
 export type Outcome<T> =
   | { readonly accepted: true; readonly result: T; readonly revision: number }
-  | {
-      readonly accepted: false;
-      readonly target: Admission<symbol, symbol>;
-      readonly requirement: "live subject";
-      readonly cause: "foreign world" | "retired reference";
-    };
+  | ReturnType<typeof Admission.rejection>;
 
 interface Cell<T> {
   value: T;
@@ -59,17 +59,12 @@ export function createWorld<W extends symbol>(_scope: W) {
 
   // [LAW:single-enforcer] Membership is checked before any read or change.
   // Only admit() pairs a cell with its fresh, invariant reference.
-  function resolve<Id extends symbol, T>(
+  function resolve<Id extends symbol, T, R>(
     target: Reference<W, Id, T>,
-  ): Outcome<Cell<T>> {
+    use: Operation<Cell<T>, Outcome<R>>,
+  ): Outcome<R> {
     const cell = members.get(target) as Cell<T> | undefined;
-    if (cell) return accepted(cell);
-    return {
-      accepted: false,
-      target,
-      requirement: "live subject",
-      cause: target[owner] === instance ? "retired reference" : "foreign world",
-    };
+    return cell ? use(cell) : Admission.rejection(target, instance);
   }
 
   function admit<Id extends symbol, T>({
@@ -78,7 +73,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     capture,
   }: Description<Id, T>) {
     const ref = new Reference<W, Id, T>(instance, id);
-    members.set(ref, { value: capture(initial), capture });
+    members.set(ref, { value: capture(initial), capture } satisfies Cell<T>);
     return ref;
   }
 
@@ -100,36 +95,33 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     read<Id extends symbol, T>(target: Reference<W, Id, T>): Outcome<T> {
-      const entry = resolve(target);
-      if (!entry.accepted) return entry;
-      const { capture, value } = entry.result;
-      return accepted(capture(value));
+      return resolve(target, ({ capture, value }) => accepted(capture(value)));
     },
 
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
-      const entry = resolve(target);
-      if (!entry.accepted) return entry;
-      const cell = entry.result;
-      cell.value = cell.capture(value);
-      return publish(target);
+      return resolve(target, (cell) => {
+        const { capture } = cell;
+        cell.value = capture(value);
+        return publish(target);
+      });
     },
 
     replace<Id extends symbol, T, Next extends symbol, U>(
       target: Reference<W, Id, T>,
       description: Description<Next, U>,
     ) {
-      const entry = resolve(target);
-      if (!entry.accepted) return entry;
-      const next = admit(description);
-      members.delete(target);
-      return publish(next);
+      return resolve(target, () => {
+        const next = admit(description);
+        members.delete(target);
+        return publish(next);
+      });
     },
 
     withdraw<Id extends symbol, T>(target: Reference<W, Id, T>) {
-      const entry = resolve(target);
-      if (!entry.accepted) return entry;
-      members.delete(target);
-      return publish(undefined);
+      return resolve(target, () => {
+        members.delete(target);
+        return publish(undefined);
+      });
     },
   };
 }
