@@ -296,3 +296,41 @@ const foreignChoice = support<typeof sheet, symbol>(
   replaced,
 );
 if (foreignChoice.split) throw Error("foreign anchor choice");
+
+// A captured location may be supplied by accessors over borrowed storage.
+let faceReads = 0,
+  localReads = 0;
+function borrowed<R extends symbol>(point: SurfacePoint<R>): SurfacePoint<R> {
+  return {
+    get face() {
+      faceReads++;
+      return point.face;
+    },
+    get local() {
+      localReads++;
+      return point.local;
+    },
+  };
+}
+const selected = translatedPartition(
+  sheet,
+  pieces,
+  new Map([
+    [
+      right.id,
+      { origin: borrowed<typeof sheet>(source(2, 0)), covers: () => true },
+    ],
+  ]),
+);
+const original = selected.sourceAt(borrowed<typeof pieces>(rightSample));
+const found = selected.survivors(borrowed<typeof sheet>(pin));
+if (
+  !original ||
+  original === "new surface" ||
+  original.local.x !== 3.5 ||
+  found.kind !== "unique" ||
+  found.value.local.x !== 1.5 ||
+  faceReads !== 4 ||
+  localReads !== 4
+)
+  throw Error("reading the same location twice");

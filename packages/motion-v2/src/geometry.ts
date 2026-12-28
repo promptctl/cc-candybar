@@ -66,9 +66,10 @@ interface Patches<T> extends Iterable<readonly [symbol, T]> {
 
 // [LAW:parse-dont-validate] A dynamically chosen representation can be typed
 // as symbol. Even a repeated face key must address the selected geometry.
-function requireFrame<R extends symbol>(frame: R, point: SurfacePoint<R>) {
-  if (point.face.representation !== frame || point.local.frame !== frame)
+function inFrame<R extends symbol>(frame: R, { face, local }: SurfacePoint<R>) {
+  if (face.representation !== frame || local.frame !== frame)
     throw new RangeError("surface point belongs to another representation");
+  return { face, local };
 }
 
 // [LAW:one-source-of-truth] Both queries use the same face coverage and translation.
@@ -80,25 +81,23 @@ export function translatedPartition<S extends symbol, R extends symbol>(
 ): Partition<S, R> {
   return {
     sourceAt(at) {
-      requireFrame(result, at);
-      const { face, local } = at;
+      const { face, local } = inFrame(result, at);
       const patch = patches.get(face.id);
       if (!patch?.covers(local)) return undefined;
       const { origin } = patch;
       if (origin === "new surface") return origin;
-      requireFrame(source, origin);
+      const from = inFrame(source, origin);
       return {
-        face: origin.face,
+        face: from.face,
         local: {
           frame: source,
-          x: local.x + origin.local.x,
-          y: local.y + origin.local.y,
+          x: local.x + from.local.x,
+          y: local.y + from.local.y,
         },
       };
     },
     survivors(at) {
-      requireFrame(source, at);
-      const { face, local } = at;
+      const { face, local } = inFrame(source, at);
       let first: SurfacePoint<R> | undefined;
       let shared:
         | [SurfacePoint<R>, SurfacePoint<R>, ...SurfacePoint<R>[]]
@@ -106,12 +105,12 @@ export function translatedPartition<S extends symbol, R extends symbol>(
       for (const [id, patch] of patches) {
         const { origin } = patch;
         if (origin === "new surface") continue;
-        requireFrame(source, origin);
-        if (origin.face.id !== face.id) continue;
+        const from = inFrame(source, origin);
+        if (from.face.id !== face.id) continue;
         const point = {
           frame: result,
-          x: local.x - origin.local.x,
-          y: local.y - origin.local.y,
+          x: local.x - from.local.x,
+          y: local.y - from.local.y,
         };
         if (!patch.covers(point)) continue;
         const match: SurfacePoint<R> = {
