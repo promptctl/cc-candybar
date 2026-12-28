@@ -63,8 +63,9 @@ export function provision(
       return prepare(target, () => {
         const prepared = prepareWrite();
         if (!prepared) return undefined;
-        const discard = prepared.discard;
-        if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
+        const release = prepared.discard;
+        const discard = release && (() => Reflect.apply(release, prepared, []));
+        if (discard) undo.push(discard);
         checkActive();
         if (!live()) return undefined;
         // Finish selecting provider operations while refusal can still
@@ -78,6 +79,7 @@ export function provision(
             if (!live()) throw Error("retired destination");
             return Reflect.apply(read, prepared, []);
           },
+          discard,
           publish: () => Reflect.apply(publish, prepared, []),
         };
       });
