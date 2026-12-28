@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "42fe3cccd9ecf617f51e96078aee8cfc7b5b3106",
-      "timestamp": "2026-12-28T06:22:43.199Z",
+      "sha": "525d20a6c950b68f83e69bb3947098ab5198f076",
+      "timestamp": "2026-12-28T06:30:53.424Z",
       "commits": [
         {
-          "sha": "42fe3cccd9ecf617f51e96078aee8cfc7b5b3106",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T23:20:32-07:00",
-          "message": "feat(motion): derive calculation order from timed inputs (#1332)\n\n* feat(motion): derive calculation order from current and accepted inputs\n\n* refactor(motion): visit affected consumers without a recursive call stack\n\n* fix(motion): preserve world scope in published input declarations\n\n* refactor(motion): derive input changes from captured values\n\n* fix(motion): preserve optional bindings and report the full current cycle"
+          "sha": "525d20a6c950b68f83e69bb3947098ab5198f076",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T06:28:04Z",
+          "message": "chore(release): set `package.json` to 1.362.0\n\n## [1.362.0](https://github.com/promptctl/cc-candybar/compare/v1.361.0...v1.362.0) (2026-12-28)\n\n### Features\n\n* **motion:** derive calculation order from timed inputs ([#1332](https://github.com/promptctl/cc-candybar/issues/1332)) ([42fe3cc](https://github.com/promptctl/cc-candybar/commit/42fe3cccd9ecf617f51e96078aee8cfc7b5b3106))\n"
         }
       ]
     },
