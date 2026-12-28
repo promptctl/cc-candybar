@@ -1,5 +1,6 @@
 import {
   accepted,
+  exchange as impact,
   current,
   createTimedWorld,
   portion,
@@ -23,9 +24,7 @@ function exchange(
       return {
         next: prior + 1,
         output: [a - 2, b + 2],
-        exchanges: [
-          { source: "impact", from: 0, to: target(), amount: impulse },
-        ],
+        exchanges: [impact(0, target(), "impact", impulse, (v) => ({ ...v }))],
         needs: [{ kind: "advance", cause: "exchanging" }],
       };
     },
@@ -112,7 +111,7 @@ for (const reverse of [false, true])
       movement?.kind !== "solved" ||
       movement.from !== a ||
       movement.to !== b ||
-      movement.amount.value !== 2
+      (movement.amount as typeof impulse).value !== 2
     )
       throw Error("unreported impulse");
     impulse.value = 2;

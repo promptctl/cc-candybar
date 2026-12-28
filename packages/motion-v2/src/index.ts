@@ -18,6 +18,7 @@ export type { Outcome, Fault } from "./outcome.js";
 export type { Tick } from "./description.js";
 export type { Transfer, Supply, Flow, Route } from "./contribution.js";
 export type { Receiving } from "./access.js";
+export { exchange } from "./evolution.js";
 export type { Occurrence } from "./occurrence.js";
 export type {
   Activity,

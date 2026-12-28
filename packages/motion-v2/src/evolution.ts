@@ -1,6 +1,6 @@
 import { checkedAccess, NumericalFault } from "./provision.js";
-import type { Interval, Step, Operation, Quantity } from "./description.js";
-import type { Scalar } from "./values.js";
+import type { Interval, Step, Operation } from "./description.js";
+import { hold, type Capture, type Scalar } from "./values.js";
 
 export interface AdvanceNeed {
   readonly kind: "advance";
@@ -20,11 +20,24 @@ export interface LostState {
   readonly occurrences?: never;
   readonly exchanges?: never;
 }
-export interface Exchange {
-  readonly from: number;
-  readonly to: number;
+export interface Exchange<
+  F extends number = number,
+  T extends number = number,
+> {
+  readonly from: F;
+  readonly to: T;
   readonly source: string;
-  readonly amount: Quantity<string>;
+  readonly read: () => unknown;
+}
+export function exchange<const F extends number, const T extends number, Q>(
+  from: F,
+  to: T,
+  source: string,
+  amount: Q,
+  ...policy: Capture<Q>
+): Exchange<F, T> {
+  const { read } = hold(amount, policy[0]);
+  return { from, to, source, read };
 }
 export interface Evolved<S, O> extends Activity {
   readonly exchanges?: readonly Exchange[];

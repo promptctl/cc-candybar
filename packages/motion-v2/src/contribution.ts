@@ -70,7 +70,7 @@ interface Solved {
   readonly fromSpan?: Span;
   readonly toSpan?: Span;
   readonly source: string;
-  readonly amount: Exchange["amount"];
+  readonly amount: unknown;
 }
 export type Applied = Delivered | Solved;
 export type Transfer = Applied & {
@@ -107,7 +107,8 @@ export function solved(
       !to
     )
       throw RangeError("exchange outside solver coverage");
-    const amount = get(exchange, "amount");
+    const read = get(exchange, "read");
+    const source = get(exchange, "source");
     transfers.push({
       kind: "solved",
       solver,
@@ -115,8 +116,8 @@ export function solved(
       to: to.reading,
       fromSpan: span(from.coverage),
       toSpan: span(to.coverage),
-      source: get(exchange, "source"),
-      amount: { unit: get(amount, "unit"), value: get(amount, "value") },
+      source,
+      amount: Reflect.apply(read, exchange, []),
     });
   }
 }
