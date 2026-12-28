@@ -264,6 +264,11 @@ if (empty.accepted || empty.cause !== "missing role" || empty.role !== 0)
 const independent = Object.assign((n: number) => n < 2, {
   bind: () => () => true,
 });
+Object.defineProperty(independent, "name", {
+  get() {
+    throw Error("unrelated name");
+  },
+});
 incompatible(
   world.connect([{ role: anchor, accepts: independent }], {
     [anchor]: measured,
