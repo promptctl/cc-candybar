@@ -1,3 +1,9 @@
+## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)
+
+### Features
+
+* **motion:** establish CandyMotion v2 as an independent package ([#1324](https://github.com/promptctl/cc-candybar/issues/1324)) ([e031de8](https://github.com/promptctl/cc-candybar/commit/e031de88c607ded248cfdf7dd7b777af2e1f4d46))
+
 ## [1.354.0](https://github.com/promptctl/cc-candybar/compare/v1.353.4...v1.354.0) (2026-12-27)
 
 ### Features
