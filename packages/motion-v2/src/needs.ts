@@ -38,6 +38,8 @@ export function captureNeeds(
         value = read(tick, "value");
       if (unit !== "simulation tick") throw Error("expected a simulation tick");
       checkDeadline(value, now);
+      if (!Number.isSafeInteger(value + 1))
+        throw RangeError("deadline has no following interval");
       needs.push({ kind, cause, tick: Object.freeze({ unit, value }) });
     } else throw Error("invalid interval need");
   }

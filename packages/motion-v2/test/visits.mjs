@@ -533,39 +533,49 @@ function deadlines(size, motion, shared = false) {
   });
   const { time } = world;
   const width = ok(world.admit(location));
-  /** @type {import("../src/index.js").Evolution<number, number, readonly [number], never, "width">} */
-  const rule = {
+  const period = 600000;
+  /** @returns {import("../src/index.js").Tick} */
+  const tick = (value) => ({ unit: "simulation tick", value });
+  /** @returns {import("../src/index.js").Evolution<number, number, readonly [number], never, "width">} */
+  const rule = (delay) => ({
     initial: 0,
-    evolve(_, next) {
+    evolve(_, next, { end }) {
       if (measurement) measurement.calculations++;
       return {
         next,
         output: [next],
-        needs: [{ kind: "change", input: "width", cause: "resize" }],
+        needs: [
+          { kind: "change", input: "width", cause: "resize" },
+          { kind: "at", tick: tick(end.value + delay), cause: "refresh" },
+        ],
       };
     },
-  };
+  });
   /**
    * @param {import("../src/index.js").TimedEdit<symbol>} d
    * @param {import("../src/index.js").InputAt<symbol, number>} input
    */
-  function reader(d, input) {
-    d.evolve([d.admit(location)], rule, ["width"], { width: input }, (n) => n);
+  function reader(d, input, delay = period) {
+    d.evolve(
+      [d.admit(location)],
+      rule(delay),
+      ["width"],
+      { width: input },
+      (n) => n,
+    );
   }
   /** @param {number} value */
   function increment(value) {
     if (measurement) measurement.calls++;
     return value + 1;
   }
-  /** @returns {import("../src/index.js").Tick} */
-  const tick = (value) => ({ unit: "simulation tick", value });
   ok(
     world.edit((d) => {
       reader(d, motion.accepted(width));
       for (let i = 0; i < size; i++) {
         const other = d.admit(location);
-        reader(d, motion.accepted(other));
-        d.at(tick(1000000 + i), "later", shared ? width : other, increment);
+        reader(d, motion.accepted(other), 2000000);
+        d.at(tick(2000000 + i), "later", shared ? width : other, increment);
       }
     }),
   );
@@ -592,6 +602,7 @@ function deadlines(size, motion, shared = false) {
   assert.equal(time.wake?.delay.value, 100);
   const cancel = measure(() => ok(world.withdraw(source)));
   assert.equal(cancel.calls, 0);
+  assert.equal(time.wake?.tick.value, time.tick.value + period);
   const idle = run(360000, 0);
   assert.equal(idle.visits, 0);
   assert.equal(idle.captures, 0);
@@ -615,7 +626,15 @@ function deadlines(size, motion, shared = false) {
   schedule(1);
   assert.deepEqual(run(3, 2, 1), quiet);
   assert.equal(ok(world.read(width)), 7);
-  return { edit, active, cancel, idle, add, quiet };
+
+  // One idle tick elapsed since both readers replaced their deadlines.
+  assert.equal(time.wake?.tick.value, time.tick.value + period - 1);
+  const due = run(period - 1, 0);
+  assert.equal(due.captures, 0);
+  assert.equal(time.wake?.tick.value, time.tick.value + 1);
+  const refresh = run(1, 2);
+  assert.equal(time.wake?.tick.value, time.tick.value + period);
+  return { edit, active, cancel, idle, add, quiet, due, refresh };
 }
 
 /** @param {Motion} motion */

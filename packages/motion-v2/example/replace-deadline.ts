@@ -130,7 +130,13 @@ for (const simultaneous of [false, true]) {
   if (starts.join() !== "0,40" || result(w.read(first)) !== 2)
     throw Error("lost or repeated wake");
 }
-for (const invalid of [0, 1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+for (const invalid of [
+  0,
+  1,
+  1.5,
+  Number.MAX_SAFE_INTEGER,
+  Number.MAX_SAFE_INTEGER + 1,
+]) {
   const w = createTimedWorld(Symbol(), step);
   result(
     w.edit((d) => {
