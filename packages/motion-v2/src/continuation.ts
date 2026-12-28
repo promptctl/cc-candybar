@@ -3,6 +3,8 @@ import {
   inactive,
   Query,
   type Identity,
+  type Events,
+  type Receiving,
   type Lifetime,
   type Local,
   type Reference,
@@ -43,17 +45,30 @@ export interface Checkpoint<
 > {
   readonly [original]: [W, Timed, E];
 }
+// Stored values and outstanding submissions flow into the new assembly.
+// Its emissions must still fit every saved cursor.
+type Data<R> =
+  R extends Lifetime<symbol>
+    ? [
+        R extends Reference<symbol, infer T> ? [T] : [],
+        R extends Receiving<symbol, infer Q> ? [Q] : [],
+        R extends Events<symbol, infer E> ? [E] : [],
+      ]
+    : never;
+type Compatible<A, B> = [Data<A>] extends [Data<B>]
+  ? [Data<B>] extends [Data<A>]
+    ? unknown
+    : never
+  : never;
 export interface Pair<Old extends symbol, W extends symbol> {
   outputs(owner: Identity<Old>): ReadonlyArray<OutputBinding<Old>>;
   route(owner: Identity<Old>): Recipients<Old>;
   appointment(owner: Identity<Old>): Scheduled<Old>;
   retired(target: Identity<Old>): Lifetime<W>;
   endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old>;
-  <R extends Lifetime<W>>(
-    saved: NoInfer<
-      R extends Reference<symbol, infer T> ? Reference<Old, T> : Lifetime<Old>
-    >,
-    fresh: Local<R>,
+  <S extends Lifetime<Old>, R extends Lifetime<W>>(
+    saved: S,
+    fresh: Local<R> & NoInfer<Compatible<S, R>>,
   ): Local<R>;
 }
 type Key = Identity<symbol>;
