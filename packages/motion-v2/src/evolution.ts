@@ -1,6 +1,6 @@
 import { checkedAccess, NumericalFault, Unsupported } from "./provision.js";
 import type { Interval, Step, Operation } from "./description.js";
-import { hold, isScalar, type Capture, type Scalar } from "./values.js";
+import { hold, isScalar, scalar, type Capture, type Scalar } from "./values.js";
 
 import { captureNeeds, type Need } from "./needs.js";
 export function eventPayload(value: unknown): Scalar {
@@ -147,6 +147,7 @@ export function history<S, I, O, U = never>(
   owner: object,
   rule: Evolution<S, I, O, Scalar, PropertyKey>,
   checkWorld: () => void,
+  restoring: boolean,
   input: (
     sample: (use: U) => () => unknown,
     check: () => void,
@@ -155,25 +156,30 @@ export function history<S, I, O, U = never>(
 ) {
   const get = checkedAccess(checkWorld);
   let prior: S;
-  const capture = get(rule, "capture") ?? ((v: S) => v);
+  if (!restoring) prior = get(rule, "initial");
+  const capture = get(rule, "capture") ?? scalar<S>;
+  function exact() {
+    if (get(rule, "continuation") !== "exact")
+      throw new Unsupported(owner, "evolution has no exact continuation");
+  }
   const evolve = get(rule, "evolve"),
     supports = get(rule, "supports");
   return {
     needs: [],
     snapshot() {
-      if (get(rule, "continuation") !== "exact")
-        throw new Unsupported(owner, "evolution has no exact continuation");
+      exact();
       return Reflect.apply(capture, rule, [prior]);
     },
     initialize(step: Step, check: () => void, saved?: { value: unknown }) {
-      if (saved && get(rule, "continuation") !== "exact")
-        throw new Unsupported(owner, "evolution has no exact continuation");
-      const starting = saved ? (saved.value as S) : get(rule, "initial");
+      if (saved) {
+        exact();
+        prior = saved.value as S;
+      }
       check();
       if (supports && !Reflect.apply(supports, rule, [step]))
         throw RangeError("unsupported simulation step");
       check();
-      prior = Reflect.apply(capture, rule, [starting]);
+      prior = Reflect.apply(capture, rule, [prior]);
     },
     evolve(
       sample: (use: U) => () => unknown,

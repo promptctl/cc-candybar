@@ -436,12 +436,14 @@ export function additions<W extends symbol>(
                   owner,
                   integration[0],
                   resources.checkActive,
+                  !!seed,
                   reduced(reduce),
                 )
               : history<S, I, T, Dependency<W>>(
                   owner,
                   integration[3],
                   resources.checkActive,
+                  !!seed,
                   combined<W, Inputs<D, P>, R | undefined, I>(
                     inputs,
                     reduce,
@@ -511,6 +513,7 @@ export function additions<W extends symbol>(
           owner.ref,
           definition,
           resources.checkActive,
+          !!seed,
           projection(inputs, project),
         );
         const rule = consequence(owner.ref, integration, resolve, policy);
@@ -546,6 +549,7 @@ export function additions<W extends symbol>(
           owner,
           rule,
           resources.checkActive,
+          !!seed,
           projection(inputs, project),
         ),
       );

@@ -238,3 +238,29 @@ const failure = quiet.checkpoint(exact);
 if (failure.accepted || failure.target !== unsupported)
   throw Error("missing solver guarantee");
 result(quiet.dispose());
+
+// Reusing one definition to select two starting rows must not alias them.
+const rows = createTimedWorld(scope, step);
+let position = 3;
+const definition: Evolution<number, number, readonly [number]> = {
+  get initial() {
+    return position;
+  },
+  evolve(n) {
+    return { next: n, output: [n], needs: [] };
+  },
+};
+const [a, b] = result(
+  rows.edit((d) => {
+    const x = d.install({ id, initial: 0 }),
+      y = d.install({ id, initial: 0 });
+    d.evolve([x], definition, [0], [accepted(x)], (n) => n);
+    position = 7;
+    d.evolve([y], definition, [0], [accepted(y)], (n) => n);
+    return [x, y] as const;
+  }),
+);
+result(rows.time.advance(1));
+if (result(rows.read(a)) !== 3 || result(rows.read(b)) !== 7)
+  throw Error("selected both rows at preparation");
+result(rows.dispose());

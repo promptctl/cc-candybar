@@ -25,7 +25,7 @@ export type Retention<T> = [T] extends [Scalar]
   ? []
   : [capture: Operation<T, T> | Exact<T>];
 
-function scalar<T>(value: T) {
+export function scalar<T>(value: T) {
   if (!isScalar(value)) throw TypeError("structured data requires capture");
   return value;
 }
