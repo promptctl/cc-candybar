@@ -37,6 +37,7 @@ export interface Retirement extends Fact {
   readonly kind: "retirement";
   readonly cause: "withdrawn" | "disposed";
   readonly payload?: never;
+  readonly offset?: never;
 }
 export type Delivery<E extends Scalar = Scalar> = Occurrence<E> | Retirement;
 export type Report = Outcome<undefined> & {
@@ -58,6 +59,16 @@ export type Payload<P> =
 export interface Cursor<E extends Scalar> {
   read(): ReadonlyArray<Delivery<E>>;
   unsubscribe(): void;
+}
+
+// Every instant in the accepted interval precedes retirement. Ties are
+// settled by each reader, with stable order within a single producer.
+function byInstant(
+  a: TimedOccurrence | Retirement,
+  b: TimedOccurrence | Retirement,
+) {
+  if (!a.offset) return b.offset ? 1 : 0;
+  return b.offset ? a.offset.value - b.offset.value : -1;
 }
 
 export function streams() {
@@ -150,8 +161,7 @@ export function streams() {
                 (a, b) =>
                   a.revision - b.revision ||
                   a.tick.value - b.tick.value ||
-                  (a.kind === "occurrence" ? a.offset.value : Infinity) -
-                    (b.kind === "occurrence" ? b.offset.value : Infinity) ||
+                  byInstant(a, b) ||
                   rank.get(a.origin)! - rank.get(b.origin)!,
               );
             for (const fact of facts)
@@ -190,7 +200,7 @@ function recording(publish: (event: Occurrence) => void) {
       // The accepted report takes ownership of the staged emissions. Execution
       // order is causal, while the host requests declaration order for ties.
       const emissions = evidence.emissions.sort(
-        (a, b) => a.offset.value - b.offset.value || a.position - b.position,
+        (a, b) => byInstant(a, b) || a.position - b.position,
       );
       for (const movement of evidence.transfers)
         transfers.push({ ...movement, id: Symbol(), interval, revision });

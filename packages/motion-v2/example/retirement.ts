@@ -99,7 +99,16 @@ if (
   w.subscribe(last).accepted
 )
   throw Error("lost final event");
+const endings = result(w.subscribe(fresh, right));
 result(w.dispose());
+const closed = endings.read();
+if (
+  closed.length !== 2 ||
+  closed[0]?.origin !== fresh ||
+  closed[1]?.origin !== right ||
+  closed.some((e) => e.kind !== "retirement" || e.cause !== "disposed")
+)
+  throw Error("retirement tie order");
 const final = terminal.read();
 if (
   final.length !== 1 ||
