@@ -4,15 +4,22 @@
     {
       "version": "pr-1352",
       "ref": "refs/pull/1352/merge",
-      "sha": "9665db107da64998fa2747272e4345841f7bb6f7",
-      "timestamp": "2026-12-28T15:25:40.970Z",
+      "sha": "6d7b4acf290172faa3b1612d1c8fb81108c2cfd0",
+      "timestamp": "2026-12-28T15:27:48.690Z",
       "commits": [
         {
-          "sha": "9665db107da64998fa2747272e4345841f7bb6f7",
+          "sha": "6d7b4acf290172faa3b1612d1c8fb81108c2cfd0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T15:22:59Z",
-          "message": "Merge 133aae5f4ba5f5f675d9dc515ba18034a7dbd1af into 4d78414bba4e3392e462b08f105ba2c1640cc7ea\n"
+          "timestamp": "2026-12-28T15:25:36Z",
+          "message": "Merge 43bdf740aa3600cf19d2732e493191609b596fa0 into 4d78414bba4e3392e462b08f105ba2c1640cc7ea\n"
+        },
+        {
+          "sha": "43bdf740aa3600cf19d2732e493191609b596fa0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:25:23-07:00",
+          "message": "docs(motion): distinguish occurrence time from producer tie order\n"
         },
         {
           "sha": "133aae5f4ba5f5f675d9dc515ba18034a7dbd1af",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T05:56:58-07:00",
           "message": "fix(motion): timestamp values and queries at selection before capture\n"
-        },
-        {
-          "sha": "450584169ce142be4accd64301af95e6dbf0de34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:55:37-07:00",
-          "message": "feat(motion): apply rate changes at the accepted elapsed boundary\n"
         }
       ]
     },
