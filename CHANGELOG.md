@@ -1,3 +1,9 @@
+## [1.364.0](https://github.com/promptctl/cc-candybar/compare/v1.363.0...v1.364.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance stateful and coupled participants once per interval ([#1334](https://github.com/promptctl/cc-candybar/issues/1334)) ([093ffa2](https://github.com/promptctl/cc-candybar/commit/093ffa27fe407e59aa714561177642e066c81902))
+
 ## [1.363.0](https://github.com/promptctl/cc-candybar/compare/v1.362.0...v1.363.0) (2026-12-28)
 
 ### Features
