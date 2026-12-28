@@ -134,23 +134,32 @@ export interface Normal<R extends symbol> {
   readonly x: number;
   readonly y: number;
 }
+function outward<R extends symbol>(frame: R, a: Place, b: Place): Normal<R> {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const length = Math.hypot(dx, dy);
+  return { frame, x: dy / length, y: -dx / length };
+}
+
 export function boundaryNormal<R extends symbol>(
   region: Region<R>,
   at: Point<NoInfer<R>>,
 ): Matches<Normal<R>> {
   const frame = region.representation;
   const p = capturePoint(frame, at);
-  let first: Normal<R> | undefined;
+  let first: readonly [Place, Place] | undefined;
   for (const loop of region.contours)
-    for (const [a, b] of edges(loop)) {
+    for (const edge of edges(loop)) {
+      const [a, b] = edge;
       if (!between(a, b, p) || turn(a, b, p)) continue;
-      const dx = b.x - a.x,
-        dy = b.y - a.y;
-      const length = Math.hypot(dx, dy);
-      const normal = { frame, x: dy / length, y: -dx / length };
-      if (first && (first.x !== normal.x || first.y !== normal.y))
-        return { kind: "shared", choices: [first, normal] };
-      first = normal;
+      if (!first) first = edge;
+      else if (turn(...first, a) || turn(...first, b))
+        return {
+          kind: "shared",
+          choices: [outward(frame, ...first), outward(frame, a, b)],
+        };
     }
-  return first ? { kind: "unique", value: first } : { kind: "missing" };
+  return first
+    ? { kind: "unique", value: outward(frame, ...first) }
+    : { kind: "missing" };
 }

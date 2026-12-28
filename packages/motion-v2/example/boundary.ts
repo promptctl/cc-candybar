@@ -60,3 +60,13 @@ for (const reverse of [false, true]) {
 }
 const wedge = new Region(local, [[p(0, 0), p(3, 0), p(0, 2)]]);
 direction(wedge, p(1.5, 1), 2 / Math.sqrt(13), 3 / Math.sqrt(13));
+
+// These consecutive edges point in exactly the same direction. Computing
+// (1,4)/sqrt(17) and (3,12)/sqrt(153) separately rounds them differently.
+const run = [p(0, 0), p(1, 4), p(4, 16), p(0, 16)];
+for (let start = 0; start < run.length; start++) {
+  const region = new Region(local, [
+    run.slice(start).concat(run.slice(0, start)),
+  ]);
+  direction(region, p(1, 4), 4 / Math.sqrt(17), -1 / Math.sqrt(17));
+}
