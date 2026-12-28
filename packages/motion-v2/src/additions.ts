@@ -60,11 +60,34 @@ type Layout<W extends symbol, T extends readonly unknown[]> = {
   : true extends Alternative<T> | Alternative<T["length"]>
     ? never
     : unknown);
+type Roles = readonly [PropertyKey, ...PropertyKey[]];
+type Sources<W extends symbol, D extends Roles> = Readonly<
+  Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
+>;
+type Integration<S, R, I, T, D extends Roles, P> =
+  | [rule: Evolution<S, R | undefined, T>]
+  | [
+      rule: Evolution<S, I, T>,
+      roles: D,
+      provider: P,
+      project: (
+        batch: R | undefined,
+        ...inputs: Parameters<Projection<D, P, I>>
+      ) => NoInfer<I>,
+    ];
 export interface EvolutionEdit<W extends symbol> {
-  receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
+  receive<
+    const T extends readonly [unknown, ...unknown[]],
+    Q,
+    R,
+    S,
+    I,
+    const D extends Roles,
+    const P extends Sources<W, D>,
+  >(
     targets: Layout<W, T>,
     receiver: Receiver<Q, R>,
-    rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>>,
+    ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P>
   ): Local<Receiving<W, Q>>;
   submit<Q>(
     to: Receiving<W, Q> | Local<Receiving<W, Q>>,
@@ -72,14 +95,7 @@ export interface EvolutionEdit<W extends symbol> {
     amount: NoInfer<Q>,
     ...policy: Capture<NoInfer<Q>>
   ): undefined;
-  contribute<
-    Q,
-    I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
-  >(
+  contribute<Q, I, const D extends Roles, const P extends Sources<W, D>>(
     to: Route<W, Q>,
     supply: Supply<NoInfer<Q>>,
     operation: Operation<I, NoInfer<Q>>,
@@ -93,10 +109,8 @@ export interface EvolutionEdit<W extends symbol> {
     const T extends readonly [unknown, ...unknown[]],
     S,
     I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
+    const D extends Roles,
+    const P extends Sources<W, D>,
   >(
     targets: Layout<W, T>,
     rule: Evolution<S, I, NoInfer<T>>,
@@ -106,14 +120,7 @@ export interface EvolutionEdit<W extends symbol> {
   ): Local<Lifetime<W>>;
 }
 export interface Additions<W extends symbol> {
-  derive<
-    T,
-    I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
-  >(
+  derive<T, I, const D extends Roles, const P extends Sources<W, D>>(
     target: Output<W, T>,
     operation: Operation<I, NoInfer<T>>,
     roles: D,
@@ -123,10 +130,8 @@ export interface Additions<W extends symbol> {
   solve<
     const T extends readonly [unknown, ...unknown[]],
     I,
-    const D extends readonly [PropertyKey, ...PropertyKey[]],
-    const P extends Readonly<
-      Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
-    >,
+    const D extends Roles,
+    const P extends Sources<W, D>,
   >(
     targets: Layout<W, T>,
     operation: Operation<I, NoInfer<T>>,
@@ -309,23 +314,48 @@ export function additions<W extends symbol>(
         evaluate: application(inputs, operation, project),
       }));
     },
-    receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
+    receive<
+      const T extends readonly [unknown, ...unknown[]],
+      Q,
+      R,
+      S,
+      I,
+      const D extends Roles,
+      const P extends Sources<W, D>,
+    >(
       targets: Layout<W, T>,
       receiver: Receiver<Q, R>,
-      rule: Evolution<S, R | undefined, T>,
+      ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P>
     ) {
       return calculation<T, Inlet<Q>>(
         targets,
-        undefined,
-        receiver,
-        (_inputs, owner) => {
-          const receive = reduction(receiver);
-          const installed = history(
-            owner,
-            rule,
-            resources.checkActive,
-            (_sample, _check, batch) => receive(batch),
+        integration[1],
+        integration[2] ?? receiver,
+        (inputs, owner) => {
+          const reduce = reduction(receiver);
+          const selectInputs = projection(
+            inputs,
+            (...values: Parameters<Projection<D, P, I>>) => values,
           );
+          const installed =
+            integration.length === 1
+              ? history(
+                  owner,
+                  integration[0],
+                  resources.checkActive,
+                  (_sample, _check, batch) => reduce(batch),
+                )
+              : history<S, I, T, Dependency<W>>(
+                  owner,
+                  integration[0],
+                  resources.checkActive,
+                  (sample, check, batch) => {
+                    const amount = reduce(batch);
+                    check();
+                    const project = integration[3];
+                    return project(amount, ...selectInputs(sample, check));
+                  },
+                );
           return Object.assign(installed, { receiving: inbox<W>() });
         },
       );

@@ -593,6 +593,13 @@ contributions. The receiver combines a nonempty batch once per attempt.
 On an interval without a batch the rule gets `undefined`. The receiver
 owns the physical meaning of the input, including its units.
 
+An integration can also depend on ordinary readings. In
+`example/damping.ts` the same participant takes a changing coefficient
+and a batch of impulses. Supply the roles, inputs and projection after
+the evolution. The projection receives the reduced batch or `undefined`
+followed by the selected readings. Changing a coefficient on its own
+wakes the integration with no impulse.
+
 Use `draft.submit(body, "strike", impulse, copy)` for the next interval.
 Structured amounts require a capture policy. Submission is pending until
 acceptance. A refused attempt preserves the amount for retry. Withdrawing

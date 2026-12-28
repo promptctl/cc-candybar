@@ -92,8 +92,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       install(description, ...policy) {
         return adding().install(description, ...policy);
       },
-      receive(targets, receiver, rule) {
-        return adding().receive(targets, receiver, rule);
+      receive(targets, receiver, ...integration) {
+        return adding().receive(targets, receiver, ...integration);
       },
       submit(to, source, amount, ...policy) {
         return adding().submit(to, source, amount, ...policy);
