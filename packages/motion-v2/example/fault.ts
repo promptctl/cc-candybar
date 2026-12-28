@@ -126,6 +126,7 @@ for (const diagnosticFails of [false, true])
       throw Error("retried damaged provider");
     result(peer.w.time.advance(2));
     result(w.dispose());
+
     if (
       w.dispose().accepted ||
       trace.join() !== before + ",retire" ||
@@ -196,3 +197,41 @@ if (
 )
   throw Error("untagged success or lost fault");
 result(w.dispose());
+
+for (const stop of ["during", "tag", "stale"]) {
+  const stage = createTimedWorld(Symbol(), step);
+  const a = result(stage.install({ id: Symbol(), initial: 3 }));
+  const log: string[] = [];
+  const solver: Evolution<number, number, readonly [number]> = {
+    initial: 0,
+    evolve() {
+      if (stop === "during") result(stage.dispose());
+      if (stop === "stale") result(stage.set(a, 10));
+      return {
+        get kind() {
+          log.push("kind");
+          if (stop === "tag") result(stage.dispose());
+          return "lost state" as const;
+        },
+        get error() {
+          log.push("error");
+          return damage;
+        },
+      };
+    },
+  };
+  result(
+    stage.edit((d) => {
+      d.evolve([a], solver, [0], [accepted(a)], (v) => v);
+    }),
+  );
+  const rejected = stage.time.advance(1);
+  if (
+    rejected.accepted ||
+    rejected.cause !==
+      (stop === "stale" ? "numerical fault" : "disposed world") ||
+    log.join() !==
+      (stop === "during" ? "" : stop === "tag" ? "kind" : "kind,error")
+  )
+    throw Error("incorrect loss boundary");
+}

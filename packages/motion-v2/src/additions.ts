@@ -202,7 +202,7 @@ export function additions<W extends symbol>(
     targets: Layout<W, T>,
     roles: Declarations,
     provider: object,
-    build: (inputs: readonly Dependency<W>[]) => Rule<W>,
+    build: (inputs: readonly Dependency<W>[], owner: Lifetime<W>) => Rule<W>,
   ) {
     const owner = pending.reserveLink();
     return attach(owner.ref, roles, provider, timed, (inputs) => {
@@ -237,7 +237,7 @@ export function additions<W extends symbol>(
         owner: owner.ref,
         inputs,
         outputs,
-        rule: build(inputs),
+        rule: build(inputs, owner.ref),
       });
       return { uses: [...inputs, ...outputs], enroll: owner.enroll };
     });
@@ -272,8 +272,13 @@ export function additions<W extends symbol>(
       return name;
     },
     evolve(targets, rule, roles, provider, project) {
-      return calculation(targets, roles, provider, (inputs) =>
-        history(rule, resources.get, projection(inputs, project)),
+      return calculation(targets, roles, provider, (inputs, owner) =>
+        history(
+          owner,
+          rule,
+          resources.checkActive,
+          projection(inputs, project),
+        ),
       );
     },
     admit<T>(allocate: () => Location<T>) {

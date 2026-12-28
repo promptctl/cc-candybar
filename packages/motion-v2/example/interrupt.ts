@@ -61,7 +61,15 @@ import { step } from "./drive.js";
     throw Error("used retired provider");
 }
 
-for (const stop of ["supports", "next", "output", "needs", "kind", "cause"]) {
+for (const stop of [
+  "supports",
+  "result",
+  "next",
+  "output",
+  "needs",
+  "kind",
+  "cause",
+]) {
   const world = createTimedWorld(Symbol(), step);
   const x = result(world.install({ id: Symbol(), initial: 2 }));
   const log: string[] = [];
@@ -80,7 +88,12 @@ for (const stop of ["supports", "next", "output", "needs", "kind", "cause"]) {
       return { ...v };
     },
     evolve(previous, x) {
+      visit("result");
       return {
+        get kind(): undefined {
+          visit("tag");
+          return undefined;
+        },
         get next() {
           visit("next");
           return { n: previous.n + x };

@@ -1,7 +1,6 @@
-import { checkedAccess } from "./provision.js";
-import type { Interval, Step } from "./description.js";
+import { checkedAccess, NumericalFault } from "./provision.js";
+import type { Interval, Step, Operation } from "./description.js";
 import type { Scalar } from "./values.js";
-import type { Operation } from "./description.js";
 
 export interface AdvanceNeed {
   readonly kind: "advance";
@@ -38,7 +37,6 @@ export type Evolution<S, I, O> = {
   : { readonly capture: Operation<S, S> });
 
 export interface PreparedEvolution extends Activity {
-  readonly kind?: never;
   readonly output: readonly unknown[];
   readonly publish?: () => void;
 }
@@ -80,10 +78,12 @@ export function periodic(operation: Operation<Interval, Activity>) {
 // Each installation owns its accepted history. Preparing a result does
 // not replace that history until the entire interval commits.
 export function history<S, I, O extends readonly unknown[], U>(
+  owner: object,
   rule: Evolution<S, I, O>,
-  get: ReturnType<typeof checkedAccess>,
+  checkWorld: () => void,
   input: (sample: (use: U) => () => unknown, check: () => void) => I,
 ) {
+  const get = checkedAccess(checkWorld);
   let prior: S = get(rule, "initial");
   const capture = get(rule, "capture") ?? ((v: S) => v);
   const evolve = get(rule, "evolve"),
@@ -100,19 +100,23 @@ export function history<S, I, O extends readonly unknown[], U>(
       sample: (use: U) => () => unknown,
       check: () => void,
       interval: Interval,
-    ): PreparedEvolution | LostState {
+    ): PreparedEvolution {
       const value = input(sample, check);
       const read = checkedAccess(check);
       const before = Reflect.apply(capture, rule, [prior]);
       check();
       const result = Reflect.apply(evolve, rule, [before, value, interval]);
+      // A concurrent edit can invalidate the proposal but cannot recover
+      // a lost integration. Consult the live world before its diagnostic.
+      checkWorld();
       if (result.kind === "lost state") {
-        // Loss is final even when the native diagnostic is unavailable.
+        let cause: unknown;
         try {
-          return { kind: "lost state", error: result.error };
+          cause = get(result, "error");
         } catch (error) {
-          return { kind: "lost state", error };
+          cause = error;
         }
+        throw new NumericalFault(owner, cause);
       }
       const proposed = read(result, "next");
       check();

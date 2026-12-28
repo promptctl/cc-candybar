@@ -576,6 +576,16 @@ reader downstream of a solver waits for simulation time. In
 `example/coupled.ts` refusing either output keeps both values, history
 and time together at the last successful interval.
 
+A solver that loses its numerical state must return
+`{ kind: "lost state", error }`. The advance report and `world.fault` identify
+the solver, cause, tick and last complete revision. Live reads and further
+work stop. Retained readings and the completed part of the call stay valid.
+Dispose the world and use a fresh one. See `example/fault.ts`.
+
+For a recoverable refusal, throw from the operation and leave accepted
+state intact. A solver must stage its work or be able to recover it when a
+later consumer rejects the interval.
+
 ## Emit an occurrence
 
 Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`

@@ -207,8 +207,6 @@ export function dependencies<W extends symbol>() {
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
         const result = rule.evolve(sample, checkActive, interval);
-        if (result.kind === "lost state")
-          throw new NumericalFault(step.owner, result.error);
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
