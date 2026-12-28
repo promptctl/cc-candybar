@@ -145,3 +145,27 @@ for (let i = 0; i < 4; i++) {
   if (areaOnly(part) !== 6 * s) throw Error("thin frame lost material");
   verify(part, 6 * s, w / 2, h / 2);
 }
+
+for (const dx of [2 ** -511, 2 ** -512]) {
+  const squareWithSlant = new Region(stock, [
+    [point(0, 0), point(1, 0), point(1, 1), point(dx, 1)],
+  ]);
+  verify(squareWithSlant, 1, 0.5, 0.5);
+}
+
+// Positive and negative centroids, including the tie on either side
+// of one ulp of the measured area at 1.
+for (const sign of [1, -1]) {
+  for (const i of [1, 3]) {
+    const dx = i * 2 ** -53;
+    const part = new Region(stock, [
+      [point(0, 0), point(sign, 0), point(sign, 1), point(sign * dx, 1)],
+    ]);
+    const expected = i === 1 ? 1 : 1 - 2 ** -52;
+    if (
+      areaOnly(part) !== expected ||
+      Math.sign(measure(part).centroid.x) !== sign
+    )
+      throw Error("incorrect final rounding");
+  }
+}

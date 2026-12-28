@@ -194,6 +194,24 @@ function scaleFor(region: Region<symbol>) {
   return scale;
 }
 
+// A finite quotient can have two operands larger than Number.MAX_VALUE.
+// Round once to the nearest binary64 significand, ties to even.
+function ratio(n: bigint, d: bigint): number {
+  if (n < 0n) return -ratio(-n, d);
+  if (!n) return 0;
+  let power = Math.max(-1074, n.toString(2).length - d.toString(2).length - 52);
+  if (power > 0) d <<= BigInt(power);
+  else n <<= BigInt(-power);
+  if (power > -1074 && n < d << 52n) {
+    n *= 2n;
+    power--;
+  }
+  const q = n / d,
+    r = 2n * (n % d);
+  const roundUp = r > d || (r === d && q % 2n === 1n);
+  return Number(roundUp ? q + 1n : q) * 2 ** power;
+}
+
 // Keep products exact too. A compensated float sum alone loses material
 // when nested contours have nearly equal areas.
 function integrateArea(
@@ -216,7 +234,7 @@ function integrateArea(
       y = nextY;
     }
   }
-  const area = Number(twice) / scale / scale / 2;
+  const area = ratio(twice, 2n * BigInt(scale) ** 2n);
   if (!(area > 0) || !Number.isFinite(area))
     throw new RangeError("unrepresentable area");
   return { area, twice, scale };
@@ -233,20 +251,11 @@ export function measure<R extends symbol>(region: Region<R>) {
     mx += weight * x;
     my += weight * y;
   });
-  const denominator = 3n * twice;
-  function coordinate(value: bigint) {
-    // Divide the integral part first so a large, finite centroid does
-    // not require the whole cubic moment to fit in a number.
-    return (
-      (Number(value / denominator) +
-        Number(value % denominator) / Number(denominator)) /
-      scale
-    );
-  }
+  const denominator = 3n * twice * BigInt(scale);
   const centroid: Point<R> = {
     frame: region.representation,
-    x: coordinate(mx),
-    y: coordinate(my),
+    x: ratio(mx, denominator),
+    y: ratio(my, denominator),
   };
   if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
     throw new RangeError("unrepresentable centroid");
