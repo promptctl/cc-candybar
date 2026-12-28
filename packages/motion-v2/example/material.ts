@@ -445,3 +445,47 @@ if (
   throw Error("A failed step changed an accepted frame or retried the solver");
 testFlight.dispose();
 if (!disposed) throw Error("Faulted provider leaked");
+
+// Skipping display frames cannot skip a failed interval. Disposal also
+// retires a healthy player, even if the next sample is already buffered.
+for (const fails of [true, false]) {
+  const flight = contact();
+  let advances = 0;
+  let releases = 0;
+  const player = materialPlayback(population, air, () => ({
+    ...flight,
+    step(dt) {
+      flight.step(dt);
+      if (++advances === 2 && fails) throw failure;
+    },
+    dispose() {
+      releases++;
+      flight.dispose();
+    },
+  }));
+  const tick = 1 / air.frequency;
+  player.sample(tick);
+  if (fails) {
+    for (const time of [3 * tick, 4 * tick]) {
+      try {
+        player.sample(time);
+        throw Error("Playback continued past a failed step");
+      } catch (error) {
+        if (error !== failure) throw error;
+      }
+    }
+  }
+  player.dispose();
+  player.dispose();
+  for (const time of [tick, 5 * tick]) {
+    try {
+      player.sample(time);
+      throw Error("Retired playback returned a frame");
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== "Playback disposed")
+        throw error;
+    }
+  }
+  if (advances !== (fails ? 2 : 1) || releases !== 1)
+    throw Error("Playback reused a failed or retired provider");
+}

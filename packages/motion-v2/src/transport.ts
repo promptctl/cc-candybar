@@ -486,24 +486,38 @@ export function materialPlayback(
   const solver = solve(assemblies, transport, acquire);
   let lower = solver.snapshot(),
     upper = lower;
-  let last = 0;
+  let state: { last: number } | { fault: unknown } | undefined = { last: 0 };
+  function advanceTo(seconds: number) {
+    while (!solver.idle && solver.nextTime < seconds) solver.advance();
+    lower = solver.time === upper.time ? upper : solver.snapshot(upper);
+    if (solver.idle) upper = lower;
+    else {
+      solver.advance();
+      upper = solver.snapshot(lower);
+    }
+  }
   return {
     sample(seconds: number) {
-      if (!Number.isFinite(seconds) || seconds < last)
+      if (!state) throw Error("Playback disposed");
+      if ("fault" in state) throw state.fault;
+      if (!Number.isFinite(seconds) || seconds < state.last)
         throw RangeError("Expected a forward simulation time");
-      last = seconds;
-      if (!upper.idle && upper.time < seconds) {
-        while (!solver.idle && solver.nextTime < seconds) solver.advance();
-        lower = solver.time === upper.time ? upper : solver.snapshot(upper);
-        if (solver.idle) upper = lower;
-        else {
-          solver.advance();
-          upper = solver.snapshot(lower);
-        }
+      state.last = seconds;
+      try {
+        if (!upper.idle && upper.time < seconds) advanceTo(seconds);
+      } catch (fault) {
+        // Flight may have advanced before failing. No later tick can
+        // continue from the last complete frame.
+        state = { fault };
+        throw fault;
       }
       return between(lower, upper, seconds);
     },
-    dispose: solver.dispose,
+    dispose() {
+      if (!state) return;
+      state = undefined;
+      solver.dispose();
+    },
   };
 }
 
