@@ -40,17 +40,19 @@ export function select<W extends symbol, D extends Declarations>(
   roles: D,
   provider: Endpoints<W, D>,
 ) {
-  const declared = roles.map((item) =>
-    typeof item === "object"
-      ? { role: item.role, accepts: item.accepts }
-      : { role: item, accepts: undefined },
-  );
+  const declared = [];
   const seen = new Set<PropertyKey>();
-  for (const { role } of declared) {
+  for (let i = 0; i < roles.length; i++) {
+    const item = roles[i];
+    const role = typeof item === "object" ? item.role : item;
     const property = typeof role === "number" ? String(role) : role;
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
+    declared.push({
+      role,
+      accepts: typeof item === "object" ? item.accepts : undefined,
+    });
   }
   const uses: Use<W>[] = [];
   for (const { role, accepts } of declared) {
@@ -82,7 +84,9 @@ export function requirements<W extends symbol>() {
       uses: readonly Use<W>[],
       resolve: (target: Reading<W, unknown>) => Read<unknown> | undefined,
     ) {
-      // A later getter can retire an earlier selection.
+      // A later getter can retire an earlier selection. Resolve the whole
+      // connection before requesting data from any of its endpoints.
+      const checks = [];
       for (const use of uses) {
         const storage = resolve(use.reading);
         if (!storage)
@@ -91,6 +95,9 @@ export function requirements<W extends symbol>() {
             target: use.reading,
             role: use.role,
           } as const;
+        if (use.accepts) checks.push({ use, storage });
+      }
+      for (const { use, storage } of checks) {
         const conflict = incompatible(use, storage);
         if (conflict) return conflict;
       }

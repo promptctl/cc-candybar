@@ -100,11 +100,10 @@ export function createWorld<W extends symbol>(_scope: W) {
   }
   function resolve<Use, R>(
     target: object,
-    lookup: () => Use | undefined,
+    stored: Use | undefined,
     use: (stored: Use) => Outcome<R>,
   ): Outcome<R> {
     return access<R>(target, () => {
-      const stored = lookup();
       if (!stored)
         return {
           accepted: false,
@@ -119,22 +118,18 @@ export function createWorld<W extends symbol>(_scope: W) {
     target: Lifetime<W>,
     next: (member: Retire) => Outcome<R>,
   ): Outcome<R> {
-    return resolve(
-      target,
-      () => members.get(target),
-      (member) => {
-        const use = required.first(target);
-        if (use)
-          return {
-            accepted: false,
-            target,
-            role: use.role,
-            cause: "required endpoint",
-            revision,
-          };
-        return next(member);
-      },
-    );
+    return resolve(target, members.get(target), (member) => {
+      const use = required.first(target);
+      if (use)
+        return {
+          accepted: false,
+          target,
+          role: use.role,
+          cause: "required endpoint",
+          revision,
+        };
+      return next(member);
+    });
   }
 
   function retire<R>(target: Lifetime<W>, next: () => R): Outcome<R> {
@@ -187,33 +182,23 @@ export function createWorld<W extends symbol>(_scope: W) {
 
     read<T>(target: Reading<W, T>) {
       const at = revision;
-      return resolve(
-        target,
-        () => members.value(target),
-        (stored) => accepted(stored.read(), at),
+      return resolve(target, members.value(target), (stored) =>
+        accepted(stored.read(), at),
       );
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
-      return resolve(
-        target,
-        () => members.value(target),
-        (stored) => {
-          const prepared = stored.prepare(next);
-          // Preparation can edit membership or add a new constraint on this value.
-          return resolve(
-            target,
-            () => members.value(target),
-            () => {
-              const conflict = exclusive("checking requirements", () =>
-                required.checkChange(target, prepared),
-              );
-              if (conflict) return { accepted: false, ...conflict, revision };
-              return commit(() => prepared.publish());
-            },
+      return resolve(target, members.value(target), (stored) => {
+        const prepared = stored.prepare(next);
+        // Preparation can edit membership or add a new constraint on this value.
+        return resolve(target, members.value(target), () => {
+          const conflict = exclusive("checking requirements", () =>
+            required.checkChange(target, prepared),
           );
-        },
-      );
+          if (conflict) return { accepted: false, ...conflict, revision };
+          return commit(() => prepared.publish());
+        });
+      });
     },
 
     connect<
@@ -227,9 +212,7 @@ export function createWorld<W extends symbol>(_scope: W) {
           required.checkConnection(selection.uses, members.value),
         );
         if (conflict) return { accepted: false, ...conflict, revision };
-        return commit(() => {
-          return members.link(required.retain(selection.uses));
-        });
+        return commit(() => members.link(required.retain(selection.uses)));
       });
     },
 

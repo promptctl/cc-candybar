@@ -175,3 +175,41 @@ function choose(flag: boolean) {
     [anchor]: length,
   });
 }
+
+// Resolve the entire attachment before asking any endpoint to supply data.
+const old = result(world.install(initial));
+result(world.withdraw(old));
+const support = result(
+  world.install({ id: anchor, initial: { length: 4 } }, copy),
+);
+const unused = {
+  role: "stand",
+  accepts: (value: Size) => value.length > 0,
+} as const;
+pending.push(() => {
+  throw Error("read before the other end resolved");
+});
+const incomplete = world.connect([unused, mount], {
+  stand: support,
+  [anchor]: old,
+});
+if (
+  incomplete.accepted ||
+  incomplete.cause !== "inactive endpoint" ||
+  incomplete.role !== anchor
+)
+  throw Error("lost the failed end");
+pending.shift();
+result(world.withdraw(support));
+
+// The ordered declarations are the authority even when supplied by an
+// array carrying its own independent operation named map.
+const faulty = result(world.install({ id: anchor, initial: -1 }));
+const list = Object.assign([mount] as const, { map: () => [] });
+incompatible(
+  world.connect(list, { [anchor]: faulty }),
+  faulty,
+  anchor,
+  world.revision,
+);
+result(world.withdraw(faulty));

@@ -384,5 +384,6 @@ a plain function `positive(n: number)` returning `n > 0`. Each rule applies
 at connection time and to later writes until that connection ends.
 A provider's `prepare` returns `read()` for an independent view of the proposed
 value and a synchronous `publish()` that installs the same value. As with a live
-reading, a rule may keep its sample without gaining access to the stored data. In `example/limits.ts` a change to the caller's copy leaves the
+reading, a rule may keep its sample without gaining access to the stored data.
+In `example/limits.ts` a change to the caller's copy leaves the
 prepared length and the decision unchanged.
