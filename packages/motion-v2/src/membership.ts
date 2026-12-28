@@ -1,3 +1,4 @@
+import type { Inspection } from "./inspection.js";
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
@@ -51,6 +52,7 @@ import {
 export interface Observations<W extends symbol, Stamp extends object> {
   readonly watch: Watch<W, Stamp>;
   readonly control: Control<W, Stamp>;
+  inspect(): Outcome<Inspection<W>> & Stamp;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   borrow<T, V extends Scalar, R>(
@@ -164,6 +166,11 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     return {
       watch,
       control: replies.control(watch),
+      inspect: function inspect() {
+        return observe(inspect, members, (registry) =>
+          graph.inspect(registry.identities(), required.uses()),
+        );
+      },
       claimAt(slot) {
         return observe(
           slot,

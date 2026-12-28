@@ -1,3 +1,5 @@
+import { inspect, type Inspection } from "./inspection.js";
+import type { Use } from "./requirements.js";
 import type { Timing } from "./schedule.js";
 import { isScalar } from "./values.js";
 import { differs } from "./input.js";
@@ -49,6 +51,9 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
+    inspect(members: Inspection<W>["members"], uses: Iterable<Use<W>>) {
+      return inspect(members, uses, plan.steps, plan.timed);
+    },
     wake(owner: Lifetime<W>) {
       const step = plan.steps.get(owner);
       if (!step || !("evolve" in step.rule))

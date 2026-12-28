@@ -99,13 +99,14 @@ type Member<W extends symbol> = Retire &
 // [LAW:single-enforcer] An entry and its authority are issued together.
 // A lifetime by itself never grants access to storage.
 export function registry<W extends symbol>() {
-  const members = new Map<object, Member<W>>();
+  const members = new Map<Identity<W>, Member<W>>();
+  const lookup: ReadonlyMap<object, Member<W>> = members;
   let sequence = 0;
 
   function value<T>(ref: Reference<W, T>): Storage<T> | undefined;
   function value<T>(ref: Reading<W, T>): Source<T> | undefined;
   function value(ref: object) {
-    const entry = members.get(ref);
+    const entry = lookup.get(ref);
     return entry?.kind === "value" ? entry.storage : undefined;
   }
 
@@ -124,6 +125,9 @@ export function registry<W extends symbol>() {
   }
 
   return {
+    identities() {
+      return Array.from(members, ([id, { kind }]) => ({ id, kind }));
+    },
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
@@ -152,10 +156,12 @@ export function registry<W extends symbol>() {
       if (!reading) throw Error("lost required reading");
       return reading.select();
     },
-    publishInto(destination: { add(ref: object, member: Member<W>): void }) {
+    publishInto(destination: {
+      add(ref: Identity<W>, member: Member<W>): void;
+    }) {
       for (const [ref, member] of members) destination.add(ref, member);
     },
-    add(ref: object, member: Member<W>) {
+    add(ref: Identity<W>, member: Member<W>) {
       members.set(ref, member);
     },
     get: (ref: Lifetime<W>) => members.get(ref),
@@ -189,7 +195,7 @@ export function registry<W extends symbol>() {
         },
       };
     },
-    emits: (target: object) => members.get(target)?.kind === "producer",
+    emits: (target: object) => lookup.get(target)?.kind === "producer",
     reserveLink<Capability = unknown>() {
       const ref = new Access<W, Retire & Capability>();
       Object.freeze(ref);

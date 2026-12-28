@@ -1,5 +1,6 @@
 export { accepted, current, type InputAt } from "./input.js";
 export { whole, portion, type Portion, type Output } from "./output.js";
+export type { Inspection, Installed } from "./inspection.js";
 export type { CycleEdge } from "./order.js";
 export { propose } from "./description.js";
 export type {

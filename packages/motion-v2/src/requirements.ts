@@ -208,20 +208,24 @@ export function requirements<W extends symbol>() {
   // changing what the currently accepted world retains.
   function* surviving(
     target: object,
-    retiring: ReadonlySet<Lifetime<W>>,
+    retiring: ReadonlySet<Lifetime<W>> | undefined,
     purpose: "release" | "change",
   ) {
     const uses = incoming.get(target);
     if (!uses) return;
     const claim = uses.occupant?.use;
-    if (claim && !retiring.has(claim.owner)) yield claim;
+    if (claim && !retiring?.has(claim.owner)) yield claim;
     if (uses.validators)
       for (const use of uses.validators)
-        if (!retiring.has(use.owner)) yield use;
+        if (!retiring?.has(use.owner)) yield use;
     if (purpose === "release")
-      for (const use of uses.readers) if (!retiring.has(use.owner)) yield use;
+      for (const use of uses.readers) if (!retiring?.has(use.owner)) yield use;
   }
   return {
+    *uses() {
+      for (const target of incoming.keys())
+        yield* surviving(target, undefined, "release");
+    },
     claimAt(slot: Claimable<W>): Claim<W> | undefined {
       const accepted = incoming.get(slot)?.occupant;
       if (!accepted) return undefined;

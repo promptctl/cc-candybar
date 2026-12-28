@@ -741,6 +741,15 @@ record. In a merged stream the other producers remain active. Calling
 `unsubscribe()` on the reader instead drops everything unread. See
 `example/retirement.ts`.
 
+## Inspect live connections
+
+`world.inspect()` returns an observation stamped with the accepted revision
+and, for timed worlds, the simulation tick. Compare member IDs with your
+bindings. `connections` lists ordinary roles and claims. `work` lists
+calculations, their selected inputs, destinations and contribution routes.
+The view retains those identities and ranges without reading a value or
+running a rule. See `example/inspect.ts`.
+
 ## Ask when to advance
 
 `world.time.wake` gives the next physical tick and the host delay to reach it.
