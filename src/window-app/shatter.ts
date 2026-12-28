@@ -32,6 +32,7 @@ export function shatterDisplay(bar: HTMLElement) {
     now: () => number,
     complete: () => void,
     failed: (error: Error) => void,
+    playback: "prepare" | "play",
   ) {
     const measure = (view: PanelArtwork) =>
       measureArt(bar, view, effect.barRows, effect.seed, grid, !!effect.layout);
@@ -79,8 +80,16 @@ export function shatterDisplay(bar: HTMLElement) {
       return undefined;
     }
 
+    function begin() {
+      if (cancel) return false;
+      start = now();
+      cancel = animatePanel(doc.defaultView!, now, start, animate);
+      return true;
+    }
+
     return {
       dispose,
+      begin,
       get holding() {
         return holding;
       },
@@ -88,7 +97,7 @@ export function shatterDisplay(bar: HTMLElement) {
       present(view: PanelArtwork) {
         // A full transition owns the fitted pieces until the newest bar
         // is revealed. A changed label must not trigger a replay from t=0.
-        if (cancel && effect.layout) {
+        if (art && effect.layout) {
           // Keep the bar baseline fixed when the terminal itself resizes.
           const { width, height } = bar.getBoundingClientRect();
           const { viewport } = art;
@@ -99,6 +108,7 @@ export function shatterDisplay(bar: HTMLElement) {
             top: viewport.top + (viewport.height - height) / viewport.scale,
           };
           display.resize(art.viewport);
+          if (!cancel) draw(0);
           return true;
         }
         const next = measure(view)(art?.surface);
@@ -121,11 +131,10 @@ export function shatterDisplay(bar: HTMLElement) {
         art = next;
         if (!cancel) {
           bar.append(overlay);
-          // First use can compile shaders. Start elapsed time once the
-          // first picture exists so compilation never ages the material.
+          // Compile and draw before starting the clock. The host can
+          // also request this picture before it orders the window in.
           draw(0);
-          start = now();
-          cancel = animatePanel(doc.defaultView!, now, start, animate);
+          if (playback === "play") begin();
         }
         return true;
       },

@@ -808,7 +808,27 @@ async function measure(): Promise<string> {
   preview = undefined;
   startupSeed = 55;
   const fresh = page.attach(child, source, tell, () => ++sequence, 0);
+  await fresh.update({
+    ...source,
+    kind: "panelState",
+    state: "covered",
+    reason: "preparing first picture",
+  });
   await fresh.ready();
+  const assembly = () =>
+    doc.querySelector<HTMLCanvasElement>("canvas[data-shatter]");
+  const prepared = need(assembly(), "covered startup");
+  const firstBlue = paintArea(prepared).blue;
+  // Advance the child past the entire effect while still covered.
+  time += 10_000;
+  await nextFrame();
+  if (
+    startup.presentations ||
+    startup.samples ||
+    assembly() !== prepared ||
+    paintArea(prepared).blue !== firstBlue
+  )
+    throw Error("The covered startup ran before the host ordered in the panel");
   const ready = {
     ...source,
     kind: "panelState",
@@ -816,11 +836,9 @@ async function measure(): Promise<string> {
     reason: "on screen",
   } as const;
   await fresh.update(ready);
-  const assembly = () =>
-    doc.querySelector<HTMLCanvasElement>("canvas[data-shatter]");
-  await until("startup assembly", () => !!assembly() || !!warnings.length);
+  if (assembly() !== prepared)
+    throw Error("Replaced the prepared startup image");
   if (warnings.length) throw Error(warnings.join(" "));
-  const firstBlue = paintArea(need(assembly(), "startup")).blue;
   let built = false;
   await until("startup settles", () => {
     const layer = assembly();

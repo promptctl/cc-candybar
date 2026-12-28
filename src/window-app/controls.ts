@@ -266,6 +266,7 @@ export function controls(
     return shatter({ grainSize: rowHeight / pixelsPerMetre });
   }
   return {
+    startPrepared: () => transitionView?.begin(),
     covers(effect: Effect, rows: readonly PanelRow[]) {
       return (
         currentEffect === effect &&
@@ -282,6 +283,7 @@ export function controls(
       original = rows,
       terminalWidth?: number,
       effect?: Effect,
+      playbackMode: "prepare" | "play" = "play",
     ) {
       const keep = new Set<string>();
       blinking.clear();
@@ -306,6 +308,7 @@ export function controls(
               publish();
             },
             failed,
+            playbackMode,
           );
         }
         if (end) {

@@ -306,15 +306,16 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           previewing = effect = view.preview;
           if (effect.id === "backspaceOut") erasing = true;
         }
-        // Only a change in menu visibility starts a new fitted transition.
+        // The native host asks for a first picture before ordering the
+        // window in. Prepare the startup material under that cover.
+        const entering =
+          menuOpen === undefined && view?.startupSeed !== undefined;
         if (
           view &&
-          phase().clock &&
+          (phase().clock || (entering && !freezing)) &&
           view.rows.some((row) => row.role === "bar")
         ) {
           const open = view.rows.some((row) => row.role === "menu");
-          const entering =
-            menuOpen === undefined && view.startupSeed !== undefined;
           const toggled = menuOpen !== undefined && open !== menuOpen;
           menuOpen = open;
           if (
@@ -352,7 +353,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           ];
         // A covered revision still replaces the live view, but has no
         // visible controls to fit. accepted() draws the latest one on reveal.
-        if (effect?.layout && panel.covers(effect, rows)) return;
+        if (effect?.layout && panel.covers(effect, rows)) {
+          if (phase().clock && panel.startPrepared()) view?.commit("covered");
+          return;
+        }
         if (presented && acceptedOnce)
           completion = Promise.withResolvers<void>();
         presented = false;
@@ -361,6 +365,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           terminal?.rows ?? view?.rows,
           terminal ? metrics.width : undefined,
           erasing && effect ? { ...effect, id: "erase" } : effect,
+          effect?.layout === "startup" && !phase().clock ? "prepare" : "play",
         );
         if (!rows.length) completion.resolve();
       }
