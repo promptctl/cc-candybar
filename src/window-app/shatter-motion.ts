@@ -1,7 +1,6 @@
 import {
   clearance,
-  createWorld,
-  materialSystem,
+  materialPlayback,
   planeFlight,
   type Attachment,
   type Fixture,
@@ -184,8 +183,7 @@ export function shatterMotion(source: Layout, next: Layout, seed: number) {
   const supplies = next.map((s, i) =>
     feed(s, openings.get(s.group)!, sectionSeed(seed, 1, i)),
   );
-  const population = materialSystem(
-    createWorld(Symbol("transition")),
+  const population = materialPlayback(
     [...loads, ...supplies],
     { frequency, medium: { radius: 13, rate: 1.6 } },
     () =>

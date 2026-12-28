@@ -653,14 +653,33 @@ async function measure(): Promise<string> {
     );
     if (warnings.length) throw Error(warnings.join(" "));
     checkShatterBounds(need(shatter(), "menu change"));
+    if (open) {
+      // Changing the width and color of the destination while covered
+      // must not replace the flying material. The live bar should still
+      // have the fresh reading when the menu has finished assembling.
+      const meter = { ...status.runs[2]!, text: " 100%", bg: "#ff0000" };
+      rows = [
+        menuRow,
+        { ...status, runs: [...status.runs.slice(0, 2), meter] },
+      ];
+      changed(SESSION);
+    }
     let broke = false;
+    let red = 0;
     await until("menu assembly", () => {
       const layer = shatter();
       if (!layer) return true;
-      broke ||= paintArea(layer).amber > 0;
+      const colors = paintArea(layer);
+      broke ||= colors.amber > 0;
+      red = Math.max(red, colors.red);
       return false;
     });
     if (!broke) throw Error("Missing menu breakup");
+    if (open) {
+      const latest = paintArea(surface()).red;
+      if (!latest || red > latest / 2)
+        throw Error("A status refresh replaced the flying pieces or was lost");
+    }
     changed(SESSION);
     await nextFrame();
     if (shatter()) throw Error("Unchanged menu replayed the effect");

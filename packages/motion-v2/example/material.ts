@@ -4,6 +4,8 @@ import {
   createWorld,
   exchangeMomentum,
   materialSystem,
+  materialPlayback,
+  planeFlight,
   type Fixture,
   type Attachment,
   type Loading,
@@ -249,6 +251,30 @@ function observed(times: number[]) {
 }
 if (observed([0.001, 0.002, 0.1, 0.15, 0.22, 0.275]) !== observed([]))
   throw Error("Display rate changed motion");
+
+// A display may skip observing ticks, including a whole release and a
+// landing. Its view at the requested instant still agrees with a world.
+const contact = () =>
+  planeFlight({
+    floor: 40,
+    gravity: 240,
+    friction: 0.27,
+    restitution: 0.34,
+    drag: 0.34,
+  });
+const population = [strike(0.3), feed];
+const air = { ...field, medium: { radius: 13, rate: 1.6 } };
+const shared = materialSystem(createWorld(Symbol()), population, air, contact);
+const playback = materialPlayback(population, air, contact);
+for (const time of [0, 0.001, 0.002, 0.1, 0.105, 0.276, 1, 1.001, 1.4, 10]) {
+  if (
+    JSON.stringify(playback.sample(time)) !==
+    JSON.stringify(shared.sample(time))
+  )
+    throw Error("Display sampling changed material at " + time);
+}
+shared.dispose();
+playback.dispose();
 
 // A weaker actuator reaches its own stop and can rest there without
 // rupturing the bond. Reordering the supports needs no new timing rule.

@@ -298,8 +298,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           previewing = effect = view.preview;
           if (effect.id === "backspaceOut") erasing = true;
         }
-        // An opening or closing menu changes the fitted bar. Subsequent
-        // meter samples and hover paints update the same motion in place.
+        // Only a change in menu visibility starts a new fitted transition.
         if (
           view &&
           phase().clock &&

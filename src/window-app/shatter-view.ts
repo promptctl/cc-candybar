@@ -181,7 +181,13 @@ export function stage(canvas: HTMLCanvasElement) {
   );
   function sheet(surface: Surface) {
     let atlas = surface.atlas();
-    const paint = new T.CanvasTexture(atlas.canvas);
+    const paint = new T.DataTexture(
+      null,
+      atlas.pixels.width,
+      atlas.pixels.height,
+    );
+    paint.flipY = true;
+    paint.magFilter = T.LinearFilter;
     paint.colorSpace = T.SRGBColorSpace;
     paint.generateMipmaps = false;
     paint.minFilter = T.LinearFilter;
@@ -235,9 +241,12 @@ export function stage(canvas: HTMLCanvasElement) {
         if (art !== surface) {
           surface = art;
           atlas = art.atlas();
-          paint.image = atlas.canvas;
         }
-        if (atlas.update(segments)) paint.needsUpdate = true;
+        const pixels = atlas.update(segments);
+        if (pixels) {
+          paint.image.data = pixels;
+          paint.needsUpdate = true;
+        }
         let n = 0;
         segments.forEach(({ pieces, strain }, index) => {
           const shape = surface.segments[index]!,
@@ -296,6 +305,7 @@ export function stage(canvas: HTMLCanvasElement) {
           });
         });
         geom.instanceCount = n;
+        if (!n) return;
         for (const attribute of [tile, pose, velocity, intensity]) {
           attribute.clearUpdateRanges();
           attribute.addUpdateRange(0, n * 4);

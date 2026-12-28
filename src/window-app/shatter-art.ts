@@ -203,7 +203,7 @@ function atlas(
   const canvas = doc.createElement("canvas");
   canvas.width = 2 * width;
   canvas.height = 2 * height;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.scale(2, 2);
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
@@ -280,15 +280,19 @@ function atlas(
     };
   });
   return {
-    canvas,
     width,
     height,
+    pixels: { width: canvas.width, height: canvas.height },
     update(state: ReadonlyArray<{ lettering?: Lettering }>) {
       let dirty = false;
       rows.forEach((paint, i) => {
         if (paint(state[i]!.lettering)) dirty = true;
       });
-      return dirty;
+      if (!dirty) return;
+      // Transfer the pixels directly. Uploading a canvas as a WebGL
+      // texture forces WebKit to synchronize both rendering contexts.
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return new Uint8Array(pixels.data.buffer);
     },
   };
 }

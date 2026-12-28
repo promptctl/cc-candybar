@@ -82,33 +82,45 @@ export function exchangeMomentum<
   apply: (target: T, acceleration: Position) => void,
 ) {
   positive(radius, "exchange radius");
-  const bins = new Map<number, Map<number, T[]>>();
-  for (const point of points) {
+  // Fold a uniform grid into a bounded table. Distant cells can share a
+  // bucket, but a 3x3 neighborhood always has nine distinct buckets. The
+  // distance test discards the distant entries. Appending by index preserves
+  // the order of accumulation, including for negative coordinates.
+  const side = Math.max(
+    4,
+    2 ** Math.ceil(Math.log2(Math.sqrt(points.length * 2))),
+  );
+  const mask = side - 1;
+  const first = new Int32Array(side * side);
+  const last = new Int32Array(side * side);
+  const next = new Int32Array(points.length);
+  const reach = radius * radius;
+  for (let n = 0; n < points.length; n++) {
+    const point = points[n]!;
     const i = Math.floor(point.x / radius),
       j = Math.floor(point.y / radius);
-    for (let dy = -1; dy <= 1; dy++) {
-      const row = bins.get(j + dy);
-      if (!row) continue;
-      for (let dx = -1; dx <= 1; dx++) {
-        const neighbors = row.get(i + dx);
-        if (!neighbors) continue;
-        for (const other of neighbors) {
+    for (let y = -1; y <= 1; y++) {
+      const row = ((j + y) & mask) * side;
+      for (let x = -1; x <= 1; x++) {
+        const cell = row + ((i + x) & mask);
+        for (let k = first[cell]!; k; k = next[k - 1]!) {
+          const other = points[k - 1]!;
           const r2 = (point.x - other.x) ** 2 + (point.y - other.y) ** 2;
-          if (r2 >= radius * radius) continue;
-          const k =
-            (rate * (1 - r2 / (radius * radius)) ** 2) /
-            (point.mass + other.mass);
-          const dx = k * (point.velocity.x - other.velocity.x),
-            dy = k * (point.velocity.y - other.velocity.y);
+          if (r2 >= reach) continue;
+          const scale =
+            (rate * (1 - r2 / reach) ** 2) / (point.mass + other.mass);
+          const dx = scale * (point.velocity.x - other.velocity.x),
+            dy = scale * (point.velocity.y - other.velocity.y);
           apply(point, { x: -dx * other.mass, y: -dy * other.mass });
           apply(other, { x: dx * point.mass, y: dy * point.mass });
         }
       }
     }
-    let row = bins.get(j);
-    if (!row) bins.set(j, (row = new Map()));
-    const cell = row.get(i);
-    if (cell) cell.push(point);
-    else row.set(i, [point]);
+    // One-based links let zero stand for the end of a chain.
+    const cell = (j & mask) * side + (i & mask);
+    const tail = last[cell]!;
+    if (tail) next[tail - 1] = n + 1;
+    else first[cell] = n + 1;
+    last[cell] = n + 1;
   }
 }

@@ -87,6 +87,12 @@ export function shatterDisplay(bar: HTMLElement) {
       dispose,
       covers: (row: number) => art?.active[row],
       present(view: PanelArtwork) {
+        // A full transition owns the fitted pieces until the newest bar
+        // is revealed. A changed label must not trigger a replay from t=0.
+        if (cancel && effect.layout) {
+          display.resize(art.viewport);
+          return;
+        }
         const next = fit(view, art?.surface);
         if (next.surface) {
           if (art?.surface?.segments !== next.surface.segments) {

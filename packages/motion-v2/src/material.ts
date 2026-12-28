@@ -308,9 +308,22 @@ function observePiece(
   });
 }
 
+function settled(racks: Rack[], time: number) {
+  return racks.every((r) =>
+    r.load?.failure === Infinity
+      ? time >= r.load.stroke.start + r.load.stroke.duration && !r.vy
+      : !r.y &&
+        !r.vy &&
+        (r.load
+          ? r.links.every((l) => l.mode.kind === "removed")
+          : r.capturedAt !== undefined),
+  );
+}
+
 function observe(
   racks: Rack[],
   time: number,
+  idle: boolean,
   previous?: MaterialFrame,
 ): MaterialFrame {
   const fixtures = racks.map((rack, i) =>
@@ -325,15 +338,6 @@ function observe(
       ),
     }),
   );
-  const idle = racks.every((r) =>
-    r.load?.failure === Infinity
-      ? time >= r.load.stroke.start + r.load.stroke.duration && !r.vy
-      : !r.y &&
-        !r.vy &&
-        (r.load
-          ? r.links.every((l) => l.mode.kind === "removed")
-          : r.capturedAt !== undefined),
-  );
   return Object.freeze({ time, idle, fixtures: Object.freeze(fixtures) });
 }
 
@@ -342,10 +346,9 @@ function take<T>(result: Outcome<T>) {
   return result.result;
 }
 
-// Admit one interacting population. All constraints are fitted before a
-// solver is acquired. The only public changes are complete accepted steps.
-export function materialSystem<W extends symbol>(
-  world: ReturnType<typeof createWorld<W>>,
+// The solver evolves the population independently of how often a reader
+// needs to retain its state. Fitting always precedes provider acquisition.
+function solve(
   assemblies: readonly Assembly[],
   { frequency: hz, medium: exchange }: Transport,
   acquire: () => Flight,
@@ -356,22 +359,10 @@ export function materialSystem<W extends symbol>(
     rate: exchange.rate,
   };
   const racks = prepare(assemblies, hz);
-  const initial = observe(racks, 0);
   const flight = acquire();
-  const admission = world.install(
-    { id: Symbol("material"), initial },
-    (s) => s,
-  );
-  if (!admission.accepted) {
-    flight.dispose();
-    throw Error(admission.cause);
-  }
-  const member = admission.result;
-  const reading: Reading<W, MaterialFrame> = member;
   const dt = 1 / hz;
   let tick = 0;
-  let lower = take(world.read(reading)),
-    upper = lower;
+  let idle = settled(racks, 0);
   function advance() {
     if (!tick) for (const rack of racks) transfer(rack, flight, 0, hz);
     const previous = racks.map((r) => r.y);
@@ -411,8 +402,78 @@ export function materialSystem<W extends symbol>(
       receive(rack, previous[i]!, now);
       transfer(rack, flight, tick, hz);
     });
-    return observe(racks, now, upper);
+    idle = settled(racks, now);
   }
+  return {
+    advance,
+    get idle() {
+      return idle;
+    },
+    get time() {
+      return tick / hz;
+    },
+    get nextTime() {
+      return (tick + 1) / hz;
+    },
+    snapshot: (previous?: MaterialFrame) =>
+      observe(racks, tick / hz, idle, previous),
+    dispose: () => flight.dispose(),
+  };
+}
+
+// A standalone population has no other readers or constraints. Retain just
+// the pair bracketing display time, including across a missed display frame.
+export function materialPlayback(
+  assemblies: readonly Assembly[],
+  transport: Transport,
+  acquire: () => Flight,
+) {
+  const solver = solve(assemblies, transport, acquire);
+  let lower = solver.snapshot(),
+    upper = lower;
+  let last = 0;
+  return {
+    sample(seconds: number) {
+      if (!Number.isFinite(seconds) || seconds < last)
+        throw RangeError("Expected a forward simulation time");
+      last = seconds;
+      if (!upper.idle && upper.time < seconds) {
+        while (!solver.idle && solver.nextTime < seconds) solver.advance();
+        lower = solver.time === upper.time ? upper : solver.snapshot(upper);
+        if (solver.idle) upper = lower;
+        else {
+          solver.advance();
+          upper = solver.snapshot(lower);
+        }
+      }
+      return between(lower, upper, seconds);
+    },
+    dispose: solver.dispose,
+  };
+}
+
+// Admit one interacting population. All constraints are fitted before a
+// solver is acquired. The only public changes are complete accepted steps.
+export function materialSystem<W extends symbol>(
+  world: ReturnType<typeof createWorld<W>>,
+  assemblies: readonly Assembly[],
+  transport: Transport,
+  acquire: () => Flight,
+) {
+  const solver = solve(assemblies, transport, acquire);
+  const initial = solver.snapshot();
+  const admission = world.install(
+    { id: Symbol("material"), initial },
+    (s) => s,
+  );
+  if (!admission.accepted) {
+    solver.dispose();
+    throw Error(admission.cause);
+  }
+  const member = admission.result;
+  const reading: Reading<W, MaterialFrame> = member;
+  let lower = take(world.read(reading)),
+    upper = lower;
   // A requirement can reject a candidate. Retry the same solver interval
   // until the world accepts it, keeping both public observations intact.
   let proposal: { frame: MaterialFrame } | { fault: Error } | undefined;
@@ -422,7 +483,8 @@ export function materialSystem<W extends symbol>(
     if (upper.idle) return upper;
     if (!proposal) {
       try {
-        proposal = { frame: advance() };
+        solver.advance();
+        proposal = { frame: solver.snapshot(upper) };
       } catch (cause) {
         // A failed native step has no rollback. Keep the last accepted
         // reading available for inspection and allow only withdrawal.
@@ -452,7 +514,7 @@ export function materialSystem<W extends symbol>(
     step,
     dispose() {
       take(world.withdraw(member));
-      flight.dispose();
+      solver.dispose();
     },
   };
 }
