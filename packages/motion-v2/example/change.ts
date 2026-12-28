@@ -349,3 +349,77 @@ for (const override of [false, true]) {
   if (copies.length !== 2 || result(w.read(output)) !== 9 || w.needsCalculation)
     throw Error("changed comparison through user snapshot");
 }
+
+for (const external of [true, false]) {
+  type Box = { n: number };
+  const w = createWorld(Symbol());
+  const source = result(w.install({ id: Symbol(), initial: 3 }));
+  const output = result(w.install({ id: Symbol(), initial: 0 }));
+  let held: Box = { n: 0 };
+  const box = external
+    ? result(
+        w.admit<Box>(() => ({
+          read: () => ({ ...held }),
+          retire() {},
+          prepare(value) {
+            const next = { ...value };
+            return {
+              read: () => ({ ...next }),
+              publish() {
+                held = next;
+              },
+            };
+          },
+        })),
+      )
+    : result(w.install({ id: Symbol(), initial: held }, (v) => ({ ...v })));
+  const observed: Box[] = [];
+  let refuse = false;
+  result(
+    w.edit((d) => {
+      d.derive(
+        box,
+        (n: number) => ({ n: 2 * n }),
+        [0],
+        [accepted(source)],
+        (n) => n,
+      );
+      const input = current(
+        box,
+        (b) => b,
+        (a: Box, b: Box) => {
+          observed.push(a);
+          return a.n === b.n;
+        },
+      );
+      d.derive(
+        output,
+        (v: number) => {
+          if (refuse) throw Error("retry");
+          return v + 1;
+        },
+        [0],
+        [input],
+        (b) => b.n,
+      );
+    }),
+  );
+  result(w.calculate());
+  result(w.set(source, 4));
+  result(w.set(box, { n: 99 }));
+  refuse = true;
+  const retry = w.calculate();
+  const before = observed[0];
+  if (
+    retry.accepted ||
+    !before ||
+    before.n !== 6 ||
+    result(w.read(output)) !== 7
+  )
+    throw Error("failed override");
+  before.n = 8;
+  refuse = false;
+  result(w.calculate());
+  if (result(w.read(output)) !== 9 || w.needsCalculation)
+    throw Error("reused caller comparison");
+}

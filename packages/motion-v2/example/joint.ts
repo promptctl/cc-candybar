@@ -1,5 +1,6 @@
 import {
   accepted,
+  type InputAt,
   current,
   createWorld,
   portion,
@@ -208,3 +209,25 @@ for (const scenario of ["withdraw", "overwrite", "other"]) {
   )
     throw Error("stale preparation");
 }
+
+function layouts(reverse: boolean) {
+  const scope = Symbol();
+  const w = createWorld(scope);
+  const n = result(w.install({ id: Symbol(), initial: 1 })),
+    text = result(w.install({ id: Symbol(), initial: "" }));
+  const pair = (v: number) => [v * 2, "two"] as const;
+  const targets = reverse ? ([text, n] as const) : ([n, text] as const);
+  type Choice = readonly [number, string] | readonly [string, number];
+  type Args = readonly [InputAt<typeof scope, number>];
+  w.edit((d) => {
+    d.solve<Choice, number, [0], Args>(
+      // @ts-expect-error Output positions must be safe whichever layout was supplied.
+      targets,
+      pair,
+      [0],
+      [accepted(n)],
+      (v) => v,
+    );
+  });
+}
+void layouts;

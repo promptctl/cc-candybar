@@ -179,7 +179,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         prepared,
         members.sample,
         retiring,
-        !!round,
+        round ? undefined : changes.covers,
       );
       return undefined;
     },

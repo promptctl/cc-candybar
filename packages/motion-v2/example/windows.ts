@@ -268,3 +268,50 @@ const cancelled = world.edit((e) => {
 });
 if (cancelled.accepted || cancelled.cause !== "disposed world")
   throw Error("continued patch");
+
+const packed = createWorld(Symbol());
+const panel = result(
+  packed.install(
+    { id: Symbol(), initial: { width: 0, paint: "red" } },
+    (v) => ({ ...v }),
+  ),
+);
+const input = result(packed.install({ id: Symbol(), initial: 3 }));
+type Panel = { width: number; paint: string };
+const physical = {
+  start: 0,
+  end: 1,
+  replace: (p: Panel, width: number) => ({ ...p, width }),
+};
+const appearance = {
+  start: 1,
+  end: 2,
+  replace: (p: Panel, paint: string) => ({ ...p, paint }),
+};
+let runs = 0;
+result(
+  packed.edit((d) => {
+    d.derive(
+      portion(panel, physical),
+      (n: number) => {
+        runs++;
+        return n * 2;
+      },
+      [0],
+      [accepted(input)],
+      (n) => n,
+    );
+  }),
+);
+result(packed.calculate());
+result(packed.edit((d) => d.patch(panel, appearance, "blue")));
+if (packed.needsCalculation || runs !== 1) throw Error("disjoint override");
+result(packed.edit((d) => d.patch(panel, physical, 99)));
+result(packed.calculate());
+const restored = result(packed.read(panel));
+if (restored.width !== 6 || restored.paint !== "blue" || Number(runs) !== 2)
+  throw Error("lost physical writer");
+result(packed.set(panel, { width: 1, paint: "green" }));
+result(packed.calculate());
+if (result(packed.read(panel)).width !== 6 || Number(runs) !== 3)
+  throw Error("lost whole override");

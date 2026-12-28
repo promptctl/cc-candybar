@@ -26,6 +26,13 @@ import type { Operation } from "./description.js";
 import { application, type Projection } from "./operation.js";
 import { hold, type Description, type Capture } from "./values.js";
 
+// A joint operation chooses one fixed output layout. The operation and
+// its destinations cannot independently choose arms of a tuple union.
+type Alternative<T, Whole = T> = T extends unknown
+  ? [Whole] extends [T]
+    ? false
+    : true
+  : never;
 export interface Additions<W extends symbol> {
   derive<
     T,
@@ -49,7 +56,9 @@ export interface Additions<W extends symbol> {
       Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
     >,
   >(
-    targets: { readonly [K in keyof T]: Output<W, T[K]> },
+    targets: {
+      readonly [K in keyof T]: Output<W, T[K]>;
+    } & (true extends Alternative<T> ? never : unknown),
     operation: Operation<I, NoInfer<T>>,
     roles: D,
     provider: P,
