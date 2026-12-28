@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "264313b2fd58cac4e545da285c1e8eb5d1ca2e36",
+      "timestamp": "2026-12-28T06:00:30.745Z",
+      "commits": [
+        {
+          "sha": "264313b2fd58cac4e545da285c1e8eb5d1ca2e36",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T05:57:19Z",
+          "message": "chore(release): set `package.json` to 1.360.0\n\n## [1.360.0](https://github.com/promptctl/cc-candybar/compare/v1.359.0...v1.360.0) (2026-12-28)\n\n### Features\n\n* **motion:** evaluate stateless operations on direct and live inputs ([#1331](https://github.com/promptctl/cc-candybar/issues/1331)) ([69dab2a](https://github.com/promptctl/cc-candybar/commit/69dab2ab2309e41ee1b7d1d7060118e96972d4a4))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1330",
       "ref": "refs/pull/1330/merge",
       "sha": "84be79f00a47729b918c2a128c78782601f22d92",
@@ -41,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T22:32:39-07:00",
           "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
-      "timestamp": "2026-12-28T05:52:09.102Z",
-      "commits": [
-        {
-          "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:48:54-07:00",
-          "message": "feat(motion): evaluate stateless operations on direct and live inputs (#1331)\n\n* feat(motion): evaluate stateless operations on live inputs or plain values\n\n* refactor(motion): resolve stateless inputs through accepted readings\n\n* refactor(motion): preserve tuple and record inputs through the same binding\n\n* fix(motion): retain named tuple inputs and reject empty callable bindings"
         }
       ]
     },
