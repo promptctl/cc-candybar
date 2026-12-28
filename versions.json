@@ -2,94 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1325",
-      "ref": "refs/pull/1325/merge",
-      "sha": "60b067977825051702fda815225cb4a158e6baa9",
-      "timestamp": "2026-12-28T03:41:02.450Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1df10132e146f01728e0497cb6f84be8cd3652d4",
+      "timestamp": "2026-12-28T03:46:13.556Z",
       "commits": [
         {
-          "sha": "60b067977825051702fda815225cb4a158e6baa9",
+          "sha": "1df10132e146f01728e0497cb6f84be8cd3652d4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:39:00Z",
-          "message": "Merge 49b9b45c7abe2b238901b50f82d57976349a0715 into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
-        },
-        {
-          "sha": "49b9b45c7abe2b238901b50f82d57976349a0715",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:38:49-07:00",
-          "message": "test(daemon): give the saturation warning a known window despite render retries\n\nReproduced candybar-later-fixes-nwu9.naa with one extra on-time request. Fill the window with explicit on-time and late requests so every count is exact regardless of warm-up.\n"
-        },
-        {
-          "sha": "ff2458ef97e2a2bcaadbab6432417664ed02c220",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:31:23-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-descriptions-8ge\n"
-        },
-        {
-          "sha": "3c80de0c151ca5a62149f5ff7577d4a03c014f5e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:29:16-07:00",
-          "message": "refactor(motion): bind individual and packed selections through the same contract\n"
-        },
-        {
-          "sha": "d2ed3bb85e3723b5306d90248d04c6e3634574e6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:26:44-07:00",
-          "message": "refactor(motion): carry the authored element through attribute reads\n"
-        },
-        {
-          "sha": "03adb7cbb54514990abad41fcc659abd11ab89c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:26:00-07:00",
-          "message": "feat(motion): bind geometry attributes to typed elements\n"
-        },
-        {
-          "sha": "decce2b7627437c7ad3cee3e700f5e3196594880",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:25:05-07:00",
-          "message": "refactor(motion): limit a load target to its declared capability\n"
-        },
-        {
-          "sha": "d4559329e97bbc0fb529d65f087d9a8aff2055b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:23:41-07:00",
-          "message": "refactor(motion): preserve the receiver and its measured components together\n"
-        },
-        {
-          "sha": "7d42fcfa8a1a8816d9b438ecbd00bec01f640bc1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:22:11-07:00",
-          "message": "feat(motion): describe loads with measured components and an application point\n"
-        },
-        {
-          "sha": "91c4c5b956654bfd035f60b0347a57645917b4f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:21:18-07:00",
-          "message": "refactor(motion): check description consumers in every owned test root\n"
-        },
-        {
-          "sha": "ee7f0e59f4c70408cbe83e74aca0a622e449f321",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:20:26-07:00",
-          "message": "refactor(motion): let domain operations consume subjects directly\n"
-        },
-        {
-          "sha": "6bde515bc02fb8c9235e74f16c6186070cdc488c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T20:19:43-07:00",
-          "message": "feat(motion): compose typed subjects and relationship endpoints\n"
+          "timestamp": "2026-12-27T20:43:55-07:00",
+          "message": "feat(motion): type CandyMotion subjects, mechanical loads and geometry selections (#1325)\n\nDescribe typed subjects, supported relationships, applied loads and geometry properties before world admission. Verify the independent package and compile-time controls for candybar-motion-foundation-lejn.8ge."
         }
       ]
     },
@@ -154,21 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T15:45:29-07:00",
           "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
-      "timestamp": "2026-12-28T03:27:56.213Z",
-      "commits": [
-        {
-          "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T03:24:30Z",
-          "message": "chore(release): set `package.json` to 1.355.0\n\n## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)\n\n### Features\n\n* **motion:** establish CandyMotion v2 as an independent package ([#1324](https://github.com/promptctl/cc-candybar/issues/1324)) ([e031de8](https://github.com/promptctl/cc-candybar/commit/e031de88c607ded248cfdf7dd7b777af2e1f4d46))\n"
         }
       ]
     },
