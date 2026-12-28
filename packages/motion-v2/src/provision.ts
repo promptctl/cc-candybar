@@ -1,4 +1,9 @@
-import { source, type Location, type Storage } from "./access.js";
+import {
+  source,
+  type Location,
+  type Prepared,
+  type Storage,
+} from "./access.js";
 
 export class Refusal {
   constructor(
@@ -40,15 +45,20 @@ export function provision(
     checkActive,
     get: checkedAccess(checkActive),
     prepare,
-    write<T extends { readonly discard?: () => undefined } | undefined>(
-      target: object,
-      prepareWrite: () => T,
-    ) {
+    write<T>(target: object, prepareWrite: () => Prepared<T> | undefined) {
       return prepare(target, () => {
         const prepared = prepareWrite();
-        const discard = prepared?.discard;
+        if (!prepared) return undefined;
+        const discard = prepared.discard;
         if (discard) undo.push(() => Reflect.apply(discard, prepared, []));
-        return prepared;
+        checkActive();
+        // Finish selecting provider operations while refusal can still
+        // discard every staged destination. Commit only invokes the action.
+        const publish = prepared.publish;
+        return {
+          read: () => prepared.read(),
+          publish: () => Reflect.apply(publish, prepared, []),
+        };
       });
     },
     acquire<T>(provider: () => Location<T>): Location<T> & Storage<T> {

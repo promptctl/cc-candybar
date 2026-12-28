@@ -15,11 +15,12 @@ export interface Read<T> {
 export interface Retire {
   readonly retire: () => undefined;
 }
+export interface Prepared<T> extends Read<T> {
+  readonly publish: () => undefined;
+  readonly discard?: () => undefined;
+}
 export interface Stored<T> extends Read<T> {
-  readonly prepare: (next: T) => Read<T> & {
-    readonly publish: () => undefined;
-    readonly discard?: () => undefined;
-  };
+  readonly prepare: (next: T) => Prepared<T>;
 }
 
 // A provider resolves the member at use time, including after relocation.

@@ -9,10 +9,11 @@ import { ms, step } from "./drive.js";
 import { result } from "./result.js";
 
 type Pair = readonly [number, number];
-for (const phase of ["evolution", "derivation", "handoff"])
+for (const phase of ["evolution", "derivation", "handoff", "publication"])
   for (const elapsed of [false, true])
     for (const grouped of [false, true]) {
       const w = createTimedWorld(Symbol(), step);
+      const deferred = phase === "handoff" || phase === "publication";
       const log: string[] = [];
       const rows: string[] = [];
       const error = Error("second interval");
@@ -26,8 +27,19 @@ for (const phase of ["evolution", "derivation", "handoff"])
             log.push("+" + name);
             return {
               read: () => n,
-              publish() {
-                held = n;
+              get publish() {
+                if (
+                  phase === "publication" &&
+                  name === "y" &&
+                  n === 4 &&
+                  refuse
+                ) {
+                  result(w.set(other, 77));
+                  throw error;
+                }
+                return (): undefined => {
+                  held = n;
+                };
               },
               get discard() {
                 if (phase === "handoff" && name === "y" && n === 4 && refuse) {
@@ -65,7 +77,7 @@ for (const phase of ["evolution", "derivation", "handoff"])
         },
       };
       function check([a, b]: Pair) {
-        if (phase !== "handoff" && a === 2 && refuse) {
+        if (!deferred && a === 2 && refuse) {
           result(w.set(other, 77));
           throw error;
         }
@@ -84,11 +96,11 @@ for (const phase of ["evolution", "derivation", "handoff"])
           // Leave y unread to exercise deferred preparation after evaluation.
           const sources = [
             current(x),
-            phase === "handoff" ? accepted(inc) : current(y),
+            deferred ? accepted(inc) : current(y),
           ] as const;
           const pair = (a: number, b: number): Pair => [
             a,
-            phase === "handoff" ? 2 * a : b,
+            deferred ? 2 * a : b,
           ];
           const reader =
             phase === "evolution"
@@ -113,7 +125,7 @@ for (const phase of ["evolution", "derivation", "handoff"])
       if (
         failed.accepted ||
         failed.cause !== "provider refused" ||
-        failed.target !== (phase === "handoff" ? y : consumer) ||
+        failed.target !== (deferred ? y : consumer) ||
         failed.error !== error ||
         failed.completed !== (grouped ? 1 : 0) ||
         failed.revision !== start + 2 ||

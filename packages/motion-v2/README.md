@@ -597,7 +597,10 @@ uses the decimal spelling of each numeric input. The exact remainder can
 be closer to a full step than a JavaScript number can express.
 
 Each result reports `completed` and `tick`, including on refusal. Retry
-unpaid intervals with zero elapsed time. See `example/elapsed.ts`.
+unpaid intervals with zero elapsed time. An explicit `advance(2)` that
+completes one interval leaves the other to request with `advance(1)`.
+The report includes all occurrences from completed intervals. See
+`example/elapsed.ts` and `example/prefix.ts`.
 
 `time.setRate(0.5, elapsed)` applies the elapsed host time at the previous
 rate and switches only on success. Without an elapsed argument it changes
