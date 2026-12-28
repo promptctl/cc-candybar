@@ -47,6 +47,10 @@ export class Query<W extends symbol, T> extends Access<
 
 export type Identity<W extends symbol> = Access<W, unknown>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
+export interface Inlet<Q> {
+  readonly receive: (amount: Q) => void;
+}
+export type Receiving<W extends symbol, Q> = Access<W, Retire & Inlet<Q>>;
 export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
 declare const capacity: unique symbol;
@@ -174,8 +178,8 @@ export function registry<W extends symbol>() {
         },
       };
     },
-    reserveLink() {
-      const ref: Lifetime<W> = new Access<W, Retire>();
+    reserveLink<Capability = unknown>() {
+      const ref = new Access<W, Retire & Capability>();
       Object.freeze(ref);
       return {
         ref,

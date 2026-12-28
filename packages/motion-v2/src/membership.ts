@@ -1,7 +1,7 @@
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval } from "./description.js";
-import { recording, type Emission } from "./occurrence.js";
+import { recording, type Evidence } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
@@ -153,10 +153,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     request:
       | ((edit: TimedEdit<W>) => R)
       | {
-          readonly advance: (
-            revision: number,
-            events?: readonly Emission[],
-          ) => void;
+          readonly advance: (revision: number, events?: Evidence) => void;
           readonly interval?: Interval;
         },
   ): Outcome<Bindings<R>> {
@@ -186,8 +183,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         resources.accept();
         return commit((at) => {
           const result = plan.publish();
-          if (typeof request !== "function")
-            request.advance(at, plan.emissions);
+          if (typeof request !== "function") request.advance(at, plan.evidence);
           return result;
         });
       } catch (error) {
@@ -283,7 +279,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           const interval = timed?.next();
           const result = change<undefined>(calculate, {
             advance(at, events) {
-              if (interval && events) timed?.record(events, interval.end, at);
+              if (interval && events) timed?.record(events, interval, at);
               progress(1);
             },
             interval,

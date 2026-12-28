@@ -81,7 +81,11 @@ export function history<S, I, O extends readonly unknown[], U>(
   owner: object,
   rule: Evolution<S, I, O>,
   checkWorld: () => void,
-  input: (sample: (use: U) => () => unknown, check: () => void) => I,
+  input: (
+    sample: (use: U) => () => unknown,
+    check: () => void,
+    batch: readonly unknown[],
+  ) => I,
 ) {
   const get = checkedAccess(checkWorld);
   let prior: S = get(rule, "initial");
@@ -100,8 +104,10 @@ export function history<S, I, O extends readonly unknown[], U>(
       sample: (use: U) => () => unknown,
       check: () => void,
       interval: Interval,
+      batch: readonly unknown[],
     ): PreparedEvolution {
-      const value = input(sample, check);
+      const value = input(sample, check, batch);
+      check();
       const read = checkedAccess(check);
       const before = Reflect.apply(capture, rule, [prior]);
       check();

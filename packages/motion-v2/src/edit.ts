@@ -92,6 +92,12 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       install(description, ...policy) {
         return adding().install(description, ...policy);
       },
+      receive(targets, receiver, rule) {
+        return adding().receive(targets, receiver, rule);
+      },
+      submit(to, source, amount, ...policy) {
+        return adding().submit(to, source, amount, ...policy);
+      },
       onInterval(operation) {
         return adding().onInterval(operation);
       },
@@ -158,6 +164,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
+        graph.receiving,
       );
     if (invalid) return invalid;
     // Only a nested topology change can invalidate the selected order.
@@ -178,7 +185,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   let invalidate: (() => void) | undefined;
   return {
-    emissions: round?.emissions,
+    evidence: round?.evidence,
     check() {
       // Every preparation may have changed membership or installed new rules.
       const inactive = checkMembership();
@@ -201,6 +208,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       for (const [ref, value] of prepared) members.publish(ref, value);
       added?.publish(members, required);
       topology?.publish();
+      if (added) for (const item of added.contributions) graph.submit(item);
       round?.publish();
       invalidate?.();
       for (const target of retiring) members.retire(target);

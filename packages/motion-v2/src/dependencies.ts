@@ -1,3 +1,4 @@
+import type { Applied, Contribution } from "./contribution.js";
 import type { Interval } from "./description.js";
 import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
@@ -34,6 +35,8 @@ function differs<W extends symbol>(
 }
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
+  const submitted = new Map<Lifetime<W>, Array<Contribution<W>>>();
+  let latest: { to: Lifetime<W> } | undefined;
   const ready = new Set<Calculation<W>>();
   const timed = new Set<Calculation<W>>();
   function schedule(step: Calculation<W>) {
@@ -44,6 +47,19 @@ export function dependencies<W extends symbol>() {
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
+    receiving(owner: Lifetime<W>) {
+      const step = plan.steps.get(owner);
+      return !!step && "receiving" in step.rule;
+    },
+    submit(contribution: Contribution<W>) {
+      const step = plan.steps.get(contribution.to);
+      if (!step) throw Error("lost receiver");
+      const batch = submitted.get(contribution.to) ?? [];
+      batch.push(contribution);
+      submitted.set(contribution.to, batch);
+      latest = { to: contribution.to };
+      schedule(step);
+    },
     get pending() {
       return ready.size !== 0;
     },
@@ -128,6 +144,7 @@ export function dependencies<W extends symbol>() {
       return {
         current: () => baseline === plan.steps,
         publish() {
+          for (const owner of retiring) submitted.delete(owner);
           const outstanding = [...ready, ...timed];
           ready.clear();
           timed.clear();
@@ -155,6 +172,7 @@ export function dependencies<W extends symbol>() {
       interval?: Interval,
     ) {
       const baseline = plan.steps;
+      const initialSubmission = latest;
       const initialReady = ready.size,
         initialTimed = timed.size;
       let checked = snapshot.publication;
@@ -163,6 +181,8 @@ export function dependencies<W extends symbol>() {
         return { cause: "stale calculation", target } as const;
       }
       function check() {
+        if (interval && latest && initialSubmission !== latest)
+          return stale(latest.to);
         if (baseline !== plan.steps) {
           for (const owner of baseline.keys())
             if (!plan.steps.has(owner)) return stale(owner);
@@ -197,6 +217,7 @@ export function dependencies<W extends symbol>() {
       const pending = work(ready, plan.rank, interval ? timed : undefined);
       const commit: Array<() => void> = [];
       const emissions: Emission[] = [];
+      const transfers: Applied[] = [];
       function enqueue(step: Calculation<W>) {
         if (!interval && plan.timed.has(step))
           commit.push(() => schedule(step));
@@ -206,7 +227,23 @@ export function dependencies<W extends symbol>() {
         const { rule } = step;
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
-        const result = rule.evolve(sample, checkActive, interval);
+        const batch: unknown[] = [];
+        if (rule.receiving) {
+          const offers = submitted.get(step.owner);
+          if (offers)
+            for (const offer of offers) {
+              checkActive();
+              batch.push(offer.read());
+              checkActive();
+              transfers.push({
+                to: step.owner,
+                source: offer.source,
+                amount: offer.read(),
+              });
+            }
+        }
+        checkActive();
+        const result = rule.evolve(sample, checkActive, interval, batch);
         if (result.occurrences?.length) {
           const position = plan.declared.get(step);
           if (position === undefined) throw Error("unplanned producer");
@@ -217,6 +254,7 @@ export function dependencies<W extends symbol>() {
           });
         }
         commit.push(() => {
+          if (rule.receiving) submitted.delete(step.owner);
           result.publish?.();
           rule.needs = result.needs;
           if (rule.needs.length) schedule(step);
@@ -238,7 +276,7 @@ export function dependencies<W extends symbol>() {
       };
       function failed(invalid: ReturnType<typeof stale>) {
         return {
-          emissions: undefined,
+          evidence: undefined,
           check: () => invalid,
           publish: () => {},
         };
@@ -308,7 +346,10 @@ export function dependencies<W extends symbol>() {
         }
       }
       return {
-        emissions: emissions.sort((a, b) => a.position - b.position),
+        evidence: {
+          emissions: emissions.sort((a, b) => a.position - b.position),
+          transfers,
+        },
         check,
         publish() {
           for (const step of pending.scheduled) {
@@ -324,6 +365,8 @@ export function dependencies<W extends symbol>() {
       ready.clear();
       timed.clear();
       overridden.clear();
+      submitted.clear();
+      latest = undefined;
     },
   };
 }

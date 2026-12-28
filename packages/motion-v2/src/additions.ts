@@ -1,3 +1,5 @@
+import { reduction, submitted, type Contribution } from "./contribution.js";
+import type { Receiver } from "./description.js";
 import { Portion, type Output } from "./output.js";
 import { selection, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
@@ -12,6 +14,9 @@ import type { provision } from "./provision.js";
 import {
   Local,
   registry,
+  type Inlet,
+  type Receiving,
+  type Identity,
   type Query,
   type Reading,
   type Read,
@@ -48,6 +53,17 @@ type Layout<W extends symbol, T extends readonly unknown[]> = {
     ? never
     : unknown);
 export interface EvolutionEdit<W extends symbol> {
+  receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
+    targets: Layout<W, T>,
+    receiver: Receiver<Q, R>,
+    rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>>,
+  ): Local<Receiving<W, Q>>;
+  submit<Q>(
+    to: Receiving<W, Q> | Local<Receiving<W, Q>>,
+    source: string,
+    amount: NoInfer<Q>,
+    ...policy: Capture<NoInfer<Q>>
+  ): undefined;
   onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
   evolve<
     const T extends readonly [unknown, ...unknown[]],
@@ -140,9 +156,12 @@ export function additions<W extends symbol>(
     | undefined;
   const links: Connection[] = [];
   const calculations: Array<Calculation<W>> = [];
+  const incoming: Array<{ to: Lifetime<W>; capture: () => Contribution<W> }> =
+    [];
+  const contributions: Array<Contribution<W>> = [];
   const requests = new Map<Reading<W, unknown>, () => void>();
 
-  function resolve<R extends Reading<W, unknown>>(input: R | Local<R>) {
+  function resolve<R extends Identity<W>>(input: R | Local<R>) {
     return input instanceof Local ? (names.get(input) as R | undefined) : input;
   }
   function reading(input: Reading<W, unknown> | Local<Reading<W, unknown>>) {
@@ -174,14 +193,16 @@ export function additions<W extends symbol>(
     Extra extends { reading: Reading<W, unknown> },
   >(
     ref: R,
-    roles: Declarations,
+    roles: Declarations | undefined,
     provider: object,
     endpoint: (input: E) => Extra | undefined,
     connection: (uses: ReadonlyArray<Use<W> & Extra>) => Connection | undefined,
   ) {
     const name = new Local<R>();
     names.set(name, ref);
-    const selected = select(ref, roles, provider, resources.get, endpoint);
+    const selected = roles
+      ? select(ref, roles, provider, resources.get, endpoint)
+      : { uses: [], cause: undefined };
     if (selected.cause) failure ??= selected;
     else {
       const link = connection(selected.uses);
@@ -198,16 +219,19 @@ export function additions<W extends symbol>(
     return use && { ...use, when: resources.get(input, "when"), select, same };
   }
 
-  function calculation<T extends readonly [unknown, ...unknown[]]>(
+  function calculation<
+    T extends readonly [unknown, ...unknown[]],
+    Capability = unknown,
+  >(
     targets: Layout<W, T>,
-    roles: Declarations,
+    roles: Declarations | undefined,
     provider: object,
     build: (
       inputs: ReadonlyArray<Dependency<W>>,
       owner: Lifetime<W>,
     ) => Rule<W>,
   ) {
-    const owner = pending.reserveLink();
+    const owner = pending.reserveLink<Capability>();
     return attach(owner.ref, roles, provider, timed, (inputs) => {
       const outputs = [];
       const count = resources.get<readonly unknown[], "length">(
@@ -260,6 +284,44 @@ export function additions<W extends symbol>(
       return calculation(targets, roles, provider, (inputs) => ({
         evaluate: application(inputs, operation, project),
       }));
+    },
+    receive<const T extends readonly [unknown, ...unknown[]], Q, R, S>(
+      targets: Layout<W, T>,
+      receiver: Receiver<Q, R>,
+      rule: Evolution<S, R | undefined, T>,
+    ) {
+      return calculation<T, Inlet<Q>>(
+        targets,
+        undefined,
+        receiver,
+        (_inputs, owner) => {
+          const receive = reduction(receiver);
+          return {
+            ...history(
+              owner,
+              rule,
+              resources.checkActive,
+              (_sample, _check, batch) => receive(batch),
+            ),
+            receiving: true,
+          };
+        },
+      );
+    },
+    submit(to, source, amount, ...policy) {
+      const ref = resolve(to);
+      if (!ref) {
+        failure ??= {
+          cause: "inactive endpoint",
+          target: to,
+          role: "receiver",
+        };
+        return;
+      }
+      incoming.push({
+        to: ref,
+        capture: () => submitted(ref, source, amount, policy),
+      });
     },
     onInterval(operation) {
       const owner = pending.reserveLink();
@@ -319,14 +381,29 @@ export function additions<W extends symbol>(
   return {
     commands,
     calculations,
+    contributions,
     binding: (name: Local<Lifetime<W>>) => names.get(name),
     value: pending.value,
     checkMembership(
       required: ReturnType<typeof requirements<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       survives: (reading: Reading<W, unknown>) => boolean,
+      receiving: (target: Lifetime<W>) => boolean,
     ) {
       if (failure) return failure;
+      for (const { to } of incoming)
+        if (
+          retiring.has(to) ||
+          !(
+            receiving(to) ||
+            calculations.some((c) => c.owner === to && "receiving" in c.rule)
+          )
+        )
+          return {
+            cause: "inactive endpoint",
+            target: to,
+            role: "receiver",
+          } as const;
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))
@@ -345,6 +422,8 @@ export function additions<W extends symbol>(
             rule.initialize?.(step, resources.checkActive);
           });
       for (const create of requests.values()) create();
+      for (const { to, capture } of incoming)
+        contributions.push(resources.prepare(to, capture));
     },
     check(
       required: ReturnType<typeof requirements<W>>,
