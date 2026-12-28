@@ -4,15 +4,22 @@
     {
       "version": "pr-1344",
       "ref": "refs/pull/1344/merge",
-      "sha": "8e1d6d443f021650a1d1e1808c5ddaa68099639d",
-      "timestamp": "2026-12-28T10:39:22.682Z",
+      "sha": "dd514b04da675e7faa76b1f989e656aa4dcc9ee5",
+      "timestamp": "2026-12-28T10:42:25.815Z",
       "commits": [
         {
-          "sha": "8e1d6d443f021650a1d1e1808c5ddaa68099639d",
+          "sha": "dd514b04da675e7faa76b1f989e656aa4dcc9ee5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T03:36:51-07:00",
-          "message": "Merge 8dd4b1db40fee63419ba1784193ded28e15a310a into f34737f73bce750ccf88d5c8051ee88a781665f4\n"
+          "timestamp": "2026-12-28T10:40:08Z",
+          "message": "Merge 363d841d1a5fcaffc2d9c459c3c7c7458cbba432 into f34737f73bce750ccf88d5c8051ee88a781665f4\n"
+        },
+        {
+          "sha": "363d841d1a5fcaffc2d9c459c3c7c7458cbba432",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:39:58-07:00",
+          "message": "fix(motion): expose installed values through the public reference type\n"
         },
         {
           "sha": "8dd4b1db40fee63419ba1784193ded28e15a310a",
