@@ -138,6 +138,34 @@ verifyVisits(motion, pressure, mechanics, sunlight);
       "@promptctl/rapier2d-compat"
     ],
   );
+  // The fork coalesces instantiation itself but decodes bytes on every init.
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd,
+    stdio: ["pipe", "inherit", "inherit"],
+    input: `
+import assert from "node:assert/strict";
+const fail = Error("cannot instantiate");
+let attempts = 0, buffers = 0;
+globalThis.Uint8Array = new Proxy(Uint8Array, {
+  construct(ctor, args) {
+    if (typeof args[0] === "number" && args[0] > 1000000) buffers++;
+    return Reflect.construct(ctor, args);
+  }
+});
+const instantiate = WebAssembly.instantiate;
+WebAssembly.instantiate = (...args) =>
+  ++attempts === 1 ? Promise.reject(fail) : instantiate(...args);
+const {initializeRapier: ready} = await import("@promptctl/candymotion/rapier");
+assert.deepEqual([attempts, buffers], [0, 0]);
+const pair = () => [ready(), ready()];
+const rejected = await Promise.allSettled(pair());
+assert.deepEqual(rejected.map(x => x.reason), [fail, fail]);
+assert.deepEqual([attempts, buffers], [1, 1]);
+await Promise.all(pair());
+await ready();
+assert.deepEqual([attempts, buffers], [2, 2]);
+`,
+  });
   run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
 });
 

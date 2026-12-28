@@ -1,8 +1,9 @@
+import { initializeRapier } from "@promptctl/candymotion/rapier";
 import * as rapier from "@promptctl/rapier2d-compat";
 import { horizontal } from "./horizontal.js";
 
 // [LAW:one-way-deps] The application selects and owns the solver.
-await rapier.init();
+await initializeRapier();
 const world = new rapier.World({ x: 0, y: 0 });
 try {
   world.timestep = 0.25;
