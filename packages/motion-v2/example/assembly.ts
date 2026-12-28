@@ -229,12 +229,18 @@ for (const reason of ["inactive reference", "conflicting writes"] as const) {
 const positions = result(
   world.edit((d) => {
     const v = d.install(point);
-    return Object.assign([v] as const, { name: v });
+    return Object.assign([v] as const, { name: v, "01": v, "-1": v, "1.5": v });
   }),
 );
 if (result(world.read(positions[0])) !== 4) throw Error("missing output");
 // @ts-expect-error Only the selected positions designate live bindings.
 if (positions.name !== undefined) throw Error("published tuple metadata");
+// @ts-expect-error Numeric-looking metadata is outside the selected positions.
+if (positions["01"] !== undefined) throw Error("leading zero");
+// @ts-expect-error Only integer positions starting at zero are published.
+if (positions["-1"] !== undefined) throw Error("negative position");
+// @ts-expect-error Fractional keys are metadata.
+if (positions["1.5"] !== undefined) throw Error("fractional position");
 const retained = result(world.connect(["held"], { held: positions[0] }));
 const unexpected = {
   id: Symbol(),
