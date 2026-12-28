@@ -114,50 +114,42 @@ export function additions<W extends symbol>(
 
   // The source can select another row on the next call. Keep only the
   // exact uses resolved here, for both lifetime and evaluation.
-  function attach<R extends Lifetime<W>, D extends Declarations>(
+  function attach<
+    R extends Lifetime<W>,
+    E extends object,
+    Extra extends { reading: Reading<W, unknown> },
+  >(
     ref: R,
-    roles: D,
-    provider: Endpoints<W, D, true>,
-    enroll: (release: () => undefined, uses: ReadonlyArray<Use<W>>) => void,
+    roles: Declarations,
+    provider: object,
+    endpoint: (input: E) => Extra | undefined,
+    connection: (uses: ReadonlyArray<Use<W> & Extra>) => Connection | undefined,
   ) {
     const name = new Local<R>();
     names.set(name, ref);
-    const selection = select(ref, roles, provider, resources.get, reading);
-    if (selection.cause) failure ??= selection;
+    const selected = select(ref, roles, provider, resources.get, endpoint);
+    if (selected.cause) failure ??= selected;
     else {
-      const { uses } = selection;
-      links.push({ uses, enroll: (release) => enroll(release, uses) });
+      const link = connection(selected.uses);
+      if (link) links.push(link);
     }
     return name;
   }
 
+  function timed(input: InputAt<W, unknown>) {
+    const use = reading(resources.get(input, "source"));
+    return use && { ...use, when: resources.get(input, "when") };
+  }
+
   const commands: Additions<W> = {
     derive(target, operation, roles, provider, project) {
-      const name = new Local<Lifetime<W>>();
       const owner = pending.reserveLink();
-      names.set(name, owner.ref);
-      const output = Portion.destination(target, owner.ref, resolve);
-      if (!output) {
-        failure ??= { cause: "inactive endpoint", role: "output", target };
-        return name;
-      }
-      const selected = select(
-        owner.ref,
-        roles,
-        provider,
-        resources.get,
-        (input: InputAt<W, unknown>) => {
-          const source = resolve(resources.get(input, "source"));
-          if (!source) return undefined;
-          return {
-            reading: source,
-            when: resources.get(input, "when"),
-          };
-        },
-      );
-      if (selected.cause) failure ??= selected;
-      else {
-        const inputs = selected.uses;
+      return attach(owner.ref, roles, provider, timed, (inputs) => {
+        const output = Portion.destination(target, owner.ref, resolve);
+        if (!output) {
+          failure ??= { cause: "inactive endpoint", role: "output", target };
+          return undefined;
+        }
         const calculate = application(inputs, operation, project);
         calculations.push({
           owner: owner.ref,
@@ -165,12 +157,8 @@ export function additions<W extends symbol>(
           outputs: [output],
           evaluate: (sample) => [calculate(sample)],
         });
-        links.push({
-          uses: [...inputs, output],
-          enroll: owner.enroll,
-        });
-      }
-      return name;
+        return { uses: [...inputs, output], enroll: owner.enroll };
+      });
     },
     admit<T>(allocate: () => Location<T>) {
       const name = new Local<Reference<W, T>>();
@@ -190,13 +178,18 @@ export function additions<W extends symbol>(
     },
     connect(roles, provider) {
       const owner = pending.reserveLink();
-      return attach(owner.ref, roles, provider, owner.enroll);
+      return attach(owner.ref, roles, provider, reading, (uses) => ({
+        uses,
+        enroll: owner.enroll,
+      }));
     },
     bind(operation, roles, provider, project) {
       const query = pending.reserveQuery<ReturnType<typeof operation>>();
-      return attach(query.ref, roles, provider, (retire, uses) =>
-        query.enroll(retire, application(uses, operation, project)),
-      );
+      return attach(query.ref, roles, provider, reading, (uses) => ({
+        uses,
+        enroll: (retire) =>
+          query.enroll(retire, application(uses, operation, project)),
+      }));
     },
   };
   return {

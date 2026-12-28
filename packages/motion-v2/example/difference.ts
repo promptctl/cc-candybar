@@ -70,3 +70,38 @@ for (const reverse of [true, false])
     )
       throw Error("declared operands out of order");
   }
+
+// A provider can change the selected row between declarations. Each
+// operation must keep the row and order it selected.
+const w = createWorld(Symbol());
+const value = (initial: number) => result(w.install({ id: Symbol(), initial }));
+const first = value(7),
+  second = value(2),
+  x = value(0),
+  y = value(0);
+let a = first,
+  b = second;
+let reads = 0;
+const pair = {
+  get a() {
+    reads++;
+    return accepted(a);
+  },
+  get b() {
+    reads++;
+    return accepted(b);
+  },
+  get extra(): never {
+    throw Error("unused");
+  },
+};
+result(
+  w.edit((d) => {
+    d.derive(x, difference, ["a", "b"], pair, (l, r) => [l, r]);
+    [a, b] = [b, a];
+    d.derive(y, difference, ["a", "b"], pair, (l, r) => [l, r]);
+  }),
+);
+result(w.calculate());
+if (reads !== 4 || result(w.read(x)) !== 5 || result(w.read(y)) !== -5)
+  throw Error("row selection");
