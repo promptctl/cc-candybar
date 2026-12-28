@@ -71,13 +71,16 @@ export function responses<W extends symbol>(
 ) {
   let prior: Cause | undefined;
   let pending: Array<Pending<W>> = [];
+  let remaining = 0;
   function drain() {
     if (prior || !pending.length || earlierInput()) return;
     try {
       while (pending.length) {
         const batch = pending;
+        remaining = batch.length;
         pending = [];
         for (const { action, receipt, cause } of batch) {
+          remaining--;
           prior = cause;
           try {
             receipt.outcome = submit(cause.controller, action);
@@ -142,7 +145,7 @@ export function responses<W extends symbol>(
     drain,
     control,
     get waiting() {
-      return pending.length;
+      return remaining + pending.length;
     },
     get active() {
       return prior !== undefined;
