@@ -1,3 +1,9 @@
+## [1.369.1](https://github.com/promptctl/cc-candybar/compare/v1.369.0...v1.369.1) (2026-12-28)
+
+### Bug Fixes
+
+* **motion:** restore the independent CandyMotion package and remove the discarded runtime ([#1340](https://github.com/promptctl/cc-candybar/issues/1340)) ([2a14028](https://github.com/promptctl/cc-candybar/commit/2a1402895f33cc471673c9a6108a2d2206655b9b))
+
 ## [1.369.0](https://github.com/promptctl/cc-candybar/compare/v1.368.0...v1.369.0) (2026-12-28)
 
 ### Features
