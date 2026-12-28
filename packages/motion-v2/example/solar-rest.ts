@@ -2,24 +2,21 @@ import {
   accepted,
   createTimedWorld,
   current,
-  type Outcome,
+  type Tick,
 } from "@promptctl/candymotion";
 import { aim } from "./solar-aim.js";
-import { inWind, mechanics, type Wind } from "./solar-mechanics.js";
-import { gust, lamp, threshold } from "./solar-pulse.js";
+import { guidedBody } from "./solar-mechanics.js";
+import { gust, inGust, lamp, threshold } from "./solar-pulse.js";
 import { front, plate, population, select } from "./solar-surfaces.js";
 import type { Beam } from "./sunshine.js";
 
-function ok<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw new Error(outcome.cause);
-  return outcome.result;
-}
+import { result as ok } from "./result.js";
 function check(ok: boolean, what: string) {
   if (!ok) throw new Error(what);
 }
 
 function measured(initial: number) {
-  const body = mechanics(initial);
+  const body = guidedBody(initial);
   const starts: number[] = [];
   const motion: typeof body.motion = {
     ...body.motion,
@@ -31,10 +28,9 @@ function measured(initial: number) {
   return { ...body, motion, starts };
 }
 
-function run(rate: 1 | 0.045, observe: boolean) {
+function run(rate: 1 | 0.045, observe: boolean, initial = 0) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 1000 });
-  const zero = { unit: "host ms", value: 0 } as const;
-  ok(w.time.setRate(rate, zero));
+  ok(w.time.setRate(rate));
   function deliver(ms: number) {
     const result = w.time.elapse({ unit: "host ms", value: ms });
     ok(result);
@@ -45,7 +41,7 @@ function run(rate: 1 | 0.045, observe: boolean) {
   flakes.append([0, 0, 3, -1]);
   const b = select(flakes.append([3, -1, 0.5, -1]));
   const flake = flakes.surface.read(b);
-  const aBody = measured(0);
+  const aBody = measured(initial);
   const bBody = measured(6);
   const exposures: number[] = [];
   const beam: Beam = {
@@ -55,16 +51,20 @@ function run(rate: 1 | 0.045, observe: boolean) {
     },
   };
   const winds: number[] = [];
-  const air: Wind = {
-    sample(at, time) {
-      winds.push(time.value);
-      return gust.sample(at, time);
-    },
-  };
   const [a, v, port, goal, sensor, paint, surface, time, , law, , sender] = ok(
     w.edit((d) => {
-      const left = inWind(d, plate.read(front).at, air, aBody);
-      const right = inWind(d, flake.at, air, bBody);
+      const { air } = gust(d);
+      const sample = (t: Tick) => {
+        winds.push(t.value);
+      };
+      const left = inGust(
+        d,
+        plate.read(front).at,
+        accepted(air),
+        aBody,
+        sample,
+      );
+      const right = inGust(d, flake.at, accepted(air), bBody, sample);
       const reached = d.install({ id: Symbol("at speed"), initial: false });
       const sensor = d.evolve(
         [reached],
@@ -139,6 +139,19 @@ function run(rate: 1 | 0.045, observe: boolean) {
       : ([24000, 26000, 20000] as const);
   deliver(first);
   speeds(4, 4.5);
+  if (initial === 4) {
+    const active = ok(w.inspect()).work;
+    check(
+      active.some(
+        (job) =>
+          job.kind === "contribution" &&
+          job.trigger?.kind === "input" &&
+          job.trigger.role === "air" &&
+          job.inputs.some((i) => i.role === "speed" && i.endpoint === a),
+      ),
+      "co-moving body missed wind change",
+    );
+  }
   deliver(second);
   speeds(0, 0);
   check(w.time.wake?.tick.value === 3, "last wind sample");
@@ -247,4 +260,7 @@ function run(rate: 1 | 0.045, observe: boolean) {
 
 run(1, false);
 run(1, true);
+// A co-moving plate feels no initial drag. Only the falling wind can wake it.
+run(1, true, 4);
+run(1, true, 6);
 run(0.045, true);

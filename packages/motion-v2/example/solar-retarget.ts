@@ -1,6 +1,5 @@
 import {
   createTimedWorld,
-  type Outcome,
   type Reading,
   type Receiving,
 } from "@promptctl/candymotion";
@@ -9,10 +8,7 @@ import { inWind, guidedBody, type Load, type Wind } from "./solar-mechanics.js";
 import { front, plate, population, select } from "./solar-surfaces.js";
 import { sunlight } from "./sunshine.js";
 
-function ok<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw new Error(outcome.cause);
-  return outcome.result;
-}
+import { result as ok } from "./result.js";
 function check(ok: boolean, what: string) {
   if (!ok) throw new Error(what);
 }

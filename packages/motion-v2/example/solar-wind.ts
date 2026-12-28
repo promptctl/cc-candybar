@@ -1,17 +1,14 @@
-import { createTimedWorld, type Outcome } from "@promptctl/candymotion";
+import { createTimedWorld } from "@promptctl/candymotion";
 import { inWind, guidedBody, mechanics, type Wind } from "./solar-mechanics.js";
 
-function ok<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw new Error(outcome.cause);
-  return outcome.result;
-}
+import { result as ok } from "./result.js";
 
 function baseline(fastAir: number, expected: number, record = true) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 100 });
   const samples: number[] = [];
   const air: Wind = {
-    sample(at, time) {
-      samples.push(time.value);
+    sample(at) {
+      samples.push(at.x);
       return { unit: "m/s", value: at.x === 3 ? fastAir : 4 };
     },
   };
@@ -40,8 +37,7 @@ function baseline(fastAir: number, expected: number, record = true) {
     slow.batches.length !== 1 ||
     (measured && measured.batches.length !== 1) ||
     result.transfers.length !== 2 ||
-    samples.length !== 2 ||
-    samples.some((t) => t !== 0)
+    samples.sort().join() !== "1,3"
   ) {
     throw new Error("unexpected wind response");
   }

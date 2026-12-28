@@ -861,7 +861,7 @@ function alarms(size, motion) {
  * @typedef {{tick: Local<Reference<symbol, number>>, load: Local<Reference<symbol, Load>>, force: InputAt<symbol, Load>}} Exposure
  * @typedef {{exposure: (d: Assembly<symbol, true>, s: Surface, beam: Beam, at: Tick) => Exposure, light: Supply<Load>, deliver: (f: Load) => Load}} Pressure
  * @typedef {{receiver: Receiver<Load, number>, motion: Evolution<number, number | undefined, readonly [number, number]>}} Body
- * @typedef {{mechanics: (initial: number) => Body, copyLoad: (f: Load) => Load}} Mechanics
+ * @typedef {{guidedBody: (initial: number) => Body, copyLoad: (f: Load) => Load}} Mechanics
  */
 
 /** @param {Motion} motion @param {Pressure} pressure @param {Mechanics} mechanics @param {Beam} sunlight */
@@ -886,7 +886,7 @@ function illuminate(size, motion, pressure, mechanics, sunlight) {
    * @param {InputAt<symbol, Load>} force
    */
   function attach(d, force) {
-    const body = mechanics.mechanics(0);
+    const body = mechanics.guidedBody(0);
     const speed = d.install({ id: Symbol(), initial: 0 });
     const impulse = d.install({ id: Symbol(), initial: 0 });
     const port = d.receive(

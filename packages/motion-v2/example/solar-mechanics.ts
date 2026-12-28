@@ -7,7 +7,6 @@ import {
   type Point,
   type Quantity,
   type Receiver,
-  type Tick,
 } from "@promptctl/candymotion";
 
 import { point, quantity } from "./solar-types.js";
@@ -25,7 +24,7 @@ export function copyLoad({ at, x, y }: Load): Load {
 }
 
 export interface Wind {
-  readonly sample: (at: Point<"world">, time: Tick) => Quantity<"m/s">;
+  readonly sample: (at: Point<"world">) => Quantity<"m/s">;
 }
 export function drag({
   at,
@@ -76,10 +75,8 @@ export function mechanics(initial: number) {
   return { receiver: measured, motion, batches };
 }
 
-export function inWind<W extends symbol>(
-  edit: Pick<Assembly<W, true>, "install" | "receive" | "contribute">,
-  at: Point<"world">,
-  field: Wind,
+export function mount<W extends symbol>(
+  edit: Pick<Assembly<W, true>, "install" | "receive">,
   body: ReturnType<typeof guidedBody>,
 ) {
   const speed = edit.install({
@@ -88,15 +85,25 @@ export function inWind<W extends symbol>(
   });
   const impulse = edit.install({ id: Symbol("N s"), initial: 0 });
   const port = edit.receive([speed, impulse], body.receiver, body.motion);
+  return { port, speed, impulse };
+}
+
+export function inWind<W extends symbol>(
+  edit: Pick<Assembly<W, true>, "install" | "receive" | "contribute">,
+  at: Point<"world">,
+  field: Wind,
+  body: ReturnType<typeof guidedBody>,
+) {
+  const { port, speed, impulse } = mount(edit, body);
   const wind = edit.contribute(
     port,
     { source: "wind", decide: () => "once" },
     drag,
     ["speed"],
     { speed: accepted(speed) },
-    (v, interval) => ({
+    (v) => ({
       at,
-      air: field.sample(at, interval.start),
+      air: field.sample(at),
       speed: { unit: "m/s", value: v },
     }),
     copyLoad,

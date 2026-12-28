@@ -1,7 +1,7 @@
+import { result as ok } from "./result.js";
 import {
   createTimedWorld,
   type Identity,
-  type Outcome,
   type Tick,
 } from "@promptctl/candymotion";
 import {
@@ -24,10 +24,6 @@ import { illuminate, sunlight, type Beam } from "./sunshine.js";
 
 function check(ok: boolean, what: string) {
   if (!ok) throw new Error(what);
-}
-function ok<T>(outcome: Outcome<T>) {
-  if (!outcome.accepted) throw new Error(outcome.cause);
-  return outcome.result;
 }
 function checkLoad(load: Load, x: number, y: number, force: number) {
   check(
