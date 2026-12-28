@@ -1,15 +1,13 @@
 import {
-  accepted,
   createTimedWorld,
   restore,
   type Assembly,
   type Advance,
-  type Quantity,
 } from "@promptctl/candymotion";
 import { result } from "./result.js";
 import { aim } from "./solar-aim.js";
 import { guidedBody } from "./solar-mechanics.js";
-import { gust, inGust, lamp } from "./solar-pulse.js";
+import { gust, inGust, lamp, windSpeed } from "./solar-pulse.js";
 import { front, plate, population, select } from "./solar-surfaces.js";
 
 function check(ok: boolean, what: string): asserts ok {
@@ -54,7 +52,11 @@ function appointment(d: Draft, light: ReturnType<typeof aim<symbol>>) {
   );
 }
 
-function start(onPlate: boolean) {
+interface Trial {
+  readonly onPlate: boolean;
+  readonly geometry: "face" | "instance";
+}
+function start({ onPlate, geometry }: Trial) {
   const w = createTimedWorld(Symbol(), step);
   const { sheet, flake } = surfaces(false);
   const bodies = result(
@@ -85,7 +87,7 @@ function start(onPlate: boolean) {
       for (const part of old) d.withdraw(part);
       const light = aim(
         d,
-        onPlate ? sheet : flake,
+        geometry === "face" ? sheet : flake,
         lamp,
         w.time.tick,
         onPlate ? left : right,
@@ -147,15 +149,7 @@ function reopen(
 ) {
   const { sheet, flake } = surfaces(true);
   return restore(saved, Symbol(), version, (d, pair) => {
-    const air = d.install<Quantity<"m/s">>(
-      { id: Symbol("wind"), initial: { unit: "m/s", value: 4 } },
-      { exact: (v) => ({ ...v }) },
-    );
-    const speed = accepted(
-      air,
-      (v) => v,
-      (a, b) => a.value === b.value,
-    );
+    const { air, speed } = windSpeed(d);
     const b = inGust(d, flake.at, speed, instrument(-2));
     const a = inGust(d, sheet.at, speed, instrument(-1, resumable));
     const old = names(keys);
@@ -163,7 +157,8 @@ function reopen(
     check(to === old.left || to === old.right, "unknown target");
     const light = aim(
       d,
-      to === old.left ? sheet : flake,
+      // Initial readings are placeholders. The saved sample supplies the geometry.
+      sheet,
       lamp,
       { unit: "simulation tick", value: 0 },
       to === old.left ? a.port : b.port,
@@ -210,13 +205,13 @@ type Live = Pick<Experiment, "w" | "keys" | "reader">;
 
 function continueRun(
   { w, keys, reader }: Live,
-  onPlate: boolean,
+  { onPlate, geometry }: Trial,
   first: Advance,
   rate: number,
 ) {
   const { left, right, v, u, surface, load, sender, request } = names(keys);
   const target = onPlate ? left : right;
-  const force = onPlate ? 4 : 1;
+  const force = geometry === "face" ? 4 : 1;
   const late = result(w.subscribe(right, left));
   const prior = reader.read();
   check(
@@ -233,7 +228,7 @@ function continueRun(
   check(
     route?.kind === "contribution" &&
       route.to === target &&
-      result(w.read(surface)).at.x === (onPlate ? 1 : 3) &&
+      result(w.read(surface)).at.x === (geometry === "face" ? 1 : 3) &&
       view.scheduled.some(
         (job) => job.owner === request && job.tick.value === 5,
       ),
@@ -315,7 +310,9 @@ function continueRun(
   }
   const a = onPlate ? force : 0;
   const b = onPlate ? 0 : force;
-  next(2, a, b, [-6, -4], true, [b, a]);
+  // If pressure cancels the flake's drag it stays at 4 m/s. There is
+  // no velocity event for it, but drag must act again without the pulse.
+  next(2, a, b, [-6, -4], true, b === 4 ? [a] : [b, a]);
   next(3, 0, 0, [-a, -b], false, [0]);
   next(4, 0, 0, [0], false, []);
   next(5, 0, 0, [], false, []);
@@ -328,10 +325,17 @@ function continueRun(
   );
 }
 
-for (const onPlate of [true, false]) {
-  const experiment = start(onPlate);
+// A guide can receive the load from either collector. The first two
+// checkpoints have identical geometry, exposure time and velocities.
+for (const trial of [
+  { onPlate: true, geometry: "face" },
+  { onPlate: false, geometry: "face" },
+  { onPlate: false, geometry: "instance" },
+] as const) {
+  const { onPlate, geometry } = trial;
+  const experiment = start(trial);
   const { saved, keys, first } = experiment;
-  continueRun(experiment, onPlate, first, 1);
+  continueRun(experiment, trial, first, 1);
   result(experiment.w.dispose());
   const prior = names(keys);
   const missing = reopen(saved, keys, false);
@@ -352,7 +356,7 @@ for (const onPlate of [true, false]) {
   );
   continueRun(
     { w, keys: bindings, reader: resumed.readers[0] },
-    onPlate,
+    trial,
     first,
     0.5,
   );
@@ -362,7 +366,8 @@ for (const onPlate of [true, false]) {
   check(
     awake.tick.value === 9 &&
       awake.transfers.length === 1 &&
-      result(w.read(onPlate ? live.v : live.u)) === (onPlate ? 4 : 1),
+      result(w.read(onPlate ? live.v : live.u)) ===
+        (geometry === "face" ? 4 : 1),
     "new exposure",
   );
   check(

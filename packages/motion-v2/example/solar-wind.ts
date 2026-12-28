@@ -47,3 +47,35 @@ function baseline(fastAir: number, expected: number, record = true) {
 baseline(4, -0.2);
 baseline(6, 0);
 baseline(4, -0.2, false);
+
+// At 100 ms the last nonzero impulse is too small to change the speed.
+// The next sample would report the same value forever.
+const tunnel = createTimedWorld(Symbol(), {
+  unit: "simulation ms",
+  value: 100,
+});
+const [speed] = ok(
+  tunnel.edit(
+    (d) =>
+      [
+        inWind(
+          d,
+          { frame: "world", x: 1, y: 2 },
+          { sample: () => ({ unit: "m/s", value: 4 }) },
+          guidedBody(0),
+        ).speed,
+      ] as const,
+  ),
+);
+ok(tunnel.time.advance(400));
+const settled = ok(tunnel.read(speed));
+if (
+  settled >= 4 ||
+  settled + (4 - settled) / 10 !== settled ||
+  tunnel.time.wake
+)
+  throw Error("drag did not stop at its representable fixed point");
+const quiet = tunnel.time.advance(360_000);
+ok(quiet);
+if (quiet.transfers.length) throw Error("stationary speed kept receiving drag");
+ok(tunnel.dispose());

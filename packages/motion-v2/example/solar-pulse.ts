@@ -7,35 +7,50 @@ import {
   type Quantity,
   type Tick,
 } from "@promptctl/candymotion";
-import { copyLoad, drag, mount, type guidedBody } from "./solar-mechanics.js";
+import {
+  airflow,
+  copyDrag,
+  drag,
+  mount,
+  type WindPort,
+  type guidedBody,
+} from "./solar-mechanics.js";
 import { lightSpeed, type Beam } from "./sunshine.js";
 
 type AirSpeed = Quantity<"m/s">;
 const metresPerSecond = (value: number): AirSpeed => ({ unit: "m/s", value });
 
-// All bodies see the same change at the end of the first interval.
-export function gust<W extends symbol>(
-  d: Pick<Assembly<W, true>, "install" | "at">,
+export function windSpeed<W extends symbol>(
+  d: Pick<Assembly<W, true>, "install">,
 ) {
   const air = d.install(
     { id: Symbol("wind"), initial: metresPerSecond(4) },
     { exact: (v) => metresPerSecond(v.value) },
   );
-  const end = d.at(
-    { unit: "simulation tick", value: 1 },
-    "gust ends",
-    air,
-    () => metresPerSecond(0),
-  );
   return {
     air,
-    end,
     speed: accepted(
       air,
       (v) => v,
       (a, b) => a.value === b.value,
     ),
   };
+}
+
+// All bodies see the same change at the end of the first interval.
+// A restored wind speed does not imply a new appointment.
+export function gust<W extends symbol>(
+  d: Pick<Assembly<W, true>, "install" | "at">,
+) {
+  const { air, speed } = windSpeed(d);
+  const end = d.at(
+    { unit: "simulation tick", value: 1 },
+    "gust ends",
+    air,
+    () => metresPerSecond(0),
+  );
+
+  return { air, speed, end };
 }
 
 export function inGust<W extends symbol>(
@@ -46,9 +61,10 @@ export function inGust<W extends symbol>(
   sampled?: (time: Tick) => void,
 ) {
   const { port, speed, impulse } = mount(d, body);
+  const target: WindPort<W> = port;
   const wind = d.contribute(
-    port,
-    { source: "wind", decide: () => "once" },
+    target,
+    airflow,
     drag,
     ["speed", "air"],
     { speed: accepted(speed), air },
@@ -56,11 +72,12 @@ export function inGust<W extends symbol>(
       sampled?.(interval.start);
       return {
         at,
+        step: interval.step,
         speed: metresPerSecond(v),
         air: u,
       };
     },
-    copyLoad,
+    copyDrag,
   );
   return { port, speed, impulse, wind };
 }
