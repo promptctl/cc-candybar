@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
-      "timestamp": "2026-12-28T03:27:56.213Z",
-      "commits": [
-        {
-          "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T03:24:30Z",
-          "message": "chore(release): set `package.json` to 1.355.0\n\n## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)\n\n### Features\n\n* **motion:** establish CandyMotion v2 as an independent package ([#1324](https://github.com/promptctl/cc-candybar/issues/1324)) ([e031de8](https://github.com/promptctl/cc-candybar/commit/e031de88c607ded248cfdf7dd7b777af2e1f4d46))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1323",
       "ref": "refs/pull/1323/merge",
-      "sha": "806b8ed9b8d3418ab6202e7eaa2510c510a0fc7a",
-      "timestamp": "2026-12-27T22:58:03.685Z",
+      "sha": "b9d4a84b7f638c367c46951c4e9c6149d9f4a130",
+      "timestamp": "2026-12-28T03:29:30.001Z",
       "commits": [
         {
-          "sha": "806b8ed9b8d3418ab6202e7eaa2510c510a0fc7a",
+          "sha": "b9d4a84b7f638c367c46951c4e9c6149d9f4a130",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:53:00Z",
-          "message": "Merge cc8ce186668f55f8a5c15cf0857375dd79e47f30 into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+          "timestamp": "2026-12-28T03:26:23Z",
+          "message": "Merge dbb365190079e381bba71df3cfd97db036db57dd into ae162c230566aa114176a5a77ba7a1305e7cbe50\n"
+        },
+        {
+          "sha": "dbb365190079e381bba71df3cfd97db036db57dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:25:50-07:00",
+          "message": "fix(webkit): bind each fitted placement to one physical sheet\n\nCompose individually styled and actionable button spans into one sheet per placement. Resolve hits in the occupied spans of the moving sheet and keep shared joins on one owner. Cover reassembly, wrapped targets and disabled gaps during color sampling.\n"
+        },
+        {
+          "sha": "7dda4a0985dbb64ceee2d7d50f33763b0687c7e6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:23:17-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into fix/shatter-stable-controls\n"
         },
         {
           "sha": "cc8ce186668f55f8a5c15cf0857375dd79e47f30",
@@ -56,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T15:45:29-07:00",
           "message": "fix(webkit): keep Shatter stable as Shimmer repaints the bar\n\nKeep color ranges on one measured sheet, update the live preview's menu rules on refits and keep flying pieces behind new controls. Repainting no longer moves assembly targets or delays completion.\n\nLit: candybar-webkit-bar-dq9j.l90\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
+      "timestamp": "2026-12-28T03:27:56.213Z",
+      "commits": [
+        {
+          "sha": "ae162c230566aa114176a5a77ba7a1305e7cbe50",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-28T03:24:30Z",
+          "message": "chore(release): set `package.json` to 1.355.0\n\n## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)\n\n### Features\n\n* **motion:** establish CandyMotion v2 as an independent package ([#1324](https://github.com/promptctl/cc-candybar/issues/1324)) ([e031de8](https://github.com/promptctl/cc-candybar/commit/e031de88c607ded248cfdf7dd7b777af2e1f4d46))\n"
         }
       ]
     },
