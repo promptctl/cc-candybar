@@ -955,7 +955,7 @@ In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
 after rejecting tick 113. Restoring its position, angle and velocities
 alone delays sleep to tick 163 on the pinned fork.
 
-An ordinary refused interval can be retried. A WebAssembly trap during
+An ordinary refused interval can be retried. A nonfinite native state, a WebAssembly trap during
 integration or failure to reconstruct accepted native history stops the
 world with a numerical fault identifying the solver. The host still gets
 the completed intervals and their facts. Dispose the stopped world.

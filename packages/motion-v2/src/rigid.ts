@@ -10,7 +10,7 @@ import type {
   Location,
 } from "./access.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
-import { recoverable } from "./recovery.js";
+import { recoverable, InvalidState } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 
 type Native = Pick<typeof R, "World" | "RigidBodyDesc" | "ColliderDesc">;
@@ -35,17 +35,27 @@ export interface Scene {
   readonly bodies: readonly Box[];
 }
 
+function measured(n: number) {
+  if (!Number.isFinite(n)) throw new InvalidState("non-finite native state");
+  return n;
+}
+function velocity(body: R.RigidBody) {
+  const v = body.linvel();
+  return {
+    vx: measured(v.x),
+    vy: measured(v.y),
+    spin: measured(body.angvel()),
+  };
+}
 function sample(id: symbol, body: R.RigidBody) {
   const { x, y } = body.translation();
-  const speed = body.linvel();
+
   return Object.freeze({
     id,
-    x,
-    y,
-    angle: body.rotation(),
-    vx: speed.x,
-    vy: speed.y,
-    spin: body.angvel(),
+    x: measured(x),
+    y: measured(y),
+    angle: measured(body.rotation()),
+    ...velocity(body),
     sleeping: body.isSleeping(),
   });
 }
@@ -70,8 +80,12 @@ interface Push {
 }
 
 function integrate(world: R.World, pushes: readonly Push[]) {
-  for (const { handle, impulse, at } of pushes)
-    world.getRigidBody(handle).applyImpulseAtPoint(impulse, at, true);
+  for (const { handle, impulse, at } of pushes) {
+    const body = world.getRigidBody(handle);
+    body.applyImpulseAtPoint(impulse, at, true);
+    // The next native step can reset an infinite velocity to zero.
+    velocity(body);
+  }
   world.step();
 }
 

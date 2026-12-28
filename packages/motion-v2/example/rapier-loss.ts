@@ -52,7 +52,7 @@ for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
   if (
     saved.accepted ||
     saved.cause !== "continuation unavailable" ||
-    (saved.target !== state && saved.target !== owner)
+    saved.target !== owner
   )
     throw Error("unidentified participant");
   const held = result(w.read(state));
@@ -145,5 +145,32 @@ for (const trap of [false, true]) {
         result(w.read(state)).get(block)!.vy >= 0)
   )
     throw Error("first snapshot policy");
+  result(w.dispose());
+}
+
+// Finite components and point, but the resulting native spin overflows.
+// Stepping again would hide the numerical failure behind a zero velocity.
+{
+  const w = createTimedWorld(Symbol(), step);
+  const [state, owner] = result(w.edit((d) => boxes(d, R, supported)));
+  result(w.time.advance(114));
+  const prior = result(w.read(state));
+  result(
+    w.edit((d) =>
+      d.submit(owner, "overflow", strike(99.5, 0.5, 1e37), copyStrike),
+    ),
+  );
+  const fault = w.time.advance(1);
+  if (
+    fault.accepted ||
+    fault.cause !== "numerical fault" ||
+    fault.target !== owner ||
+    fault.completed ||
+    fault.tick.value !== 114 ||
+    fault.transfers.length ||
+    !prior.get(block)?.sleeping ||
+    w.time.wake
+  )
+    throw Error("hidden invalid velocity");
   result(w.dispose());
 }

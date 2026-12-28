@@ -1,6 +1,8 @@
 import type { World } from "@promptctl/rapier2d-compat";
 import type { LostState } from "./evolution.js";
 
+export class InvalidState extends RangeError {}
+
 // An attempted step can fail before a destination even exists. Only v2's
 // accepted history advances the position in this native input log.
 export function recoverable<T>(
@@ -49,7 +51,10 @@ export function recoverable<T>(
         integrate(live, input);
         return { kind: "advanced", reading: measure(live) };
       } catch (error) {
-        if (error instanceof WebAssembly.RuntimeError)
+        if (
+          error instanceof InvalidState ||
+          error instanceof WebAssembly.RuntimeError
+        )
           return { kind: "lost state", error };
         throw error;
       }
