@@ -89,11 +89,27 @@ export function transit(attachment: Attachment, speed: number) {
   );
 }
 
-export function clearance(load: Loading, hz: number) {
-  const last = Math.max(
-    ...load.mounts.map(({ bond }) => transit(bond, load.strength.waveSpeed)),
+export function releaseSchedule(load: Loading, hz: number) {
+  const failure = Math.ceil(failureTime(load) * hz);
+  const mass = load.mounts.reduce(
+    (sum, m) => sum + m.bond.endpoints.piece.mass,
+    0,
   );
-  return (Math.ceil(failureTime(load) * hz) + Math.ceil(last * hz)) / hz;
+  const { frequency, displacement, waveSpeed } = load.strength;
+  const energy =
+    (mass * (frequency * displacement) ** 2) / (2 * load.mounts.length);
+  const releases = load.mounts.map(({ bond, input }) => ({
+    bond,
+    scatter: input,
+    energy,
+    tick: failure + Math.ceil(transit(bond, waveSpeed) * hz),
+  }));
+  return { failure, releases };
+}
+export function clearance(load: Loading, hz: number) {
+  return (
+    Math.max(...releaseSchedule(load, hz).releases.map((r) => r.tick)) / hz
+  );
 }
 
 export function detachmentVelocity(

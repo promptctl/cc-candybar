@@ -12,8 +12,8 @@ import {
 } from "./flight.js";
 import {
   detachmentVelocity,
-  failureTime,
-  transit,
+  releaseSchedule,
+  type Scatter,
   type Assembly,
   type Attachment,
   type Fixture,
@@ -43,7 +43,11 @@ export interface MaterialFrame {
 }
 
 type Connection =
-  | { kind: "attached"; since: number }
+  | {
+      kind: "attached";
+      since: number;
+      release?: { tick: number; scatter: Scatter; energy: number };
+    }
   | { kind: "waiting"; at: number; pose: Pose; socket: Socket }
   | { kind: "free"; body: FreeBody; since: number; until: number }
   | { kind: "approaching"; body: FreeBody; since: number; socket: Socket }
@@ -56,7 +60,7 @@ interface Link {
 interface Rack {
   readonly support: Fixture;
   readonly links: Link[];
-  readonly load?: Loading;
+  readonly load?: Pick<Loading, "stroke" | "strength"> & { failure: number };
   y: number;
   vy: number;
   capturedAt?: number;
@@ -69,7 +73,7 @@ const atRest = (p: Position): Pose => ({
   angle: 0,
 });
 
-function prepare(assemblies: readonly Assembly[]): Rack[] {
+function prepare(assemblies: readonly Assembly[], hz: number): Rack[] {
   const pieces = new Set<symbol>();
   const supports = new Set<symbol>();
   return assemblies.map((assembly) => {
@@ -77,7 +81,7 @@ function prepare(assemblies: readonly Assembly[]): Rack[] {
     if (!support || supports.has(support.id))
       throw RangeError("Expected a distinct populated support");
     supports.add(support.id);
-    const links = assembly.mounts.map(({ bond, input }): Link => {
+    function attach(bond: Attachment, mode: Connection): Link {
       const grain = bond.endpoints.piece;
       if (
         bond.endpoints.support !== support ||
@@ -86,23 +90,29 @@ function prepare(assemblies: readonly Assembly[]): Rack[] {
       )
         throw RangeError("A piece needs one unambiguous attachment");
       pieces.add(grain.id);
-      const mode: Connection =
-        assembly.kind === "supply" && "pose" in input
-          ? {
-              kind: "waiting",
-              at: assembly.start + input.delay,
-              pose: input.pose,
-              socket: assembly.socket,
-            }
-          : { kind: "attached", since: 0 };
       return { bond, mode, pose: atRest(bond.rest) };
-    });
+    }
+    const base = { support, y: 0, vy: 0 };
+    if (assembly.kind === "load") {
+      const { failure, releases } = releaseSchedule(assembly, hz);
+      return {
+        ...base,
+        load: { stroke: assembly.stroke, strength: assembly.strength, failure },
+        links: releases.map(({ bond, ...release }) =>
+          attach(bond, { kind: "attached", since: 0, release }),
+        ),
+      };
+    }
     return {
-      support,
-      links,
-      load: assembly.kind === "load" ? assembly : undefined,
-      y: 0,
-      vy: 0,
+      ...base,
+      links: assembly.mounts.map(({ bond, input }) =>
+        attach(bond, {
+          kind: "waiting",
+          at: assembly.start + input.delay,
+          pose: input.pose,
+          socket: assembly.socket,
+        }),
+      ),
     };
   });
 }
@@ -117,8 +127,7 @@ function attachedMass(rack: Rack) {
 function moveSupport(rack: Rack, time: number, hz: number) {
   const { load } = rack;
   if (load) {
-    const { stroke, strength } = load;
-    const failure = Math.ceil(failureTime(load) * hz);
+    const { stroke, strength, failure } = load;
     if (Math.round(time * hz) <= failure) {
       const f = Math.min(
         1,
@@ -139,26 +148,14 @@ function moveSupport(rack: Rack, time: number, hz: number) {
 
 function prepareFlight(rack: Rack, flight: Flight, tick: number, hz: number) {
   const time = tick / hz;
-  const load = rack.load;
-  const broken = load ? Math.ceil(failureTime(load) * hz) : Infinity;
-  for (const [i, link] of rack.links.entries()) {
+  for (const link of rack.links) {
     const { mode, bond } = link;
     const piece = bond.endpoints.piece;
     if (mode.kind === "attached") {
       const velocity = { x: 0, y: rack.vy };
       link.pose = { ...link.pose, y: bond.rest.y + rack.y, velocity };
-      if (
-        !load ||
-        tick < broken + Math.ceil(transit(bond, load.strength.waveSpeed) * hz)
-      )
-        continue;
-      const { displacement, frequency } = load.strength;
-      const work =
-        (0.5 *
-          load.mounts.reduce((sum, m) => sum + m.bond.endpoints.piece.mass, 0) *
-          (frequency * displacement) ** 2) /
-        load.mounts.length;
-      const kick = load.mounts[i]!.input;
+      if (!mode.release || tick < mode.release.tick) continue;
+      const { energy: work, scatter: kick } = mode.release;
       link.pose = {
         ...link.pose,
         ...detachmentVelocity(piece, velocity, work, kick),
@@ -249,13 +246,14 @@ function observe(racks: Rack[], time: number): MaterialFrame {
       since: mode.kind === "waiting" ? 0 : mode.since,
     })),
   }));
-  const idle = racks.every(
-    (r) =>
-      !r.y &&
-      !r.vy &&
-      (r.load
-        ? r.links.every((l) => l.mode.kind === "removed")
-        : r.capturedAt !== undefined),
+  const idle = racks.every((r) =>
+    r.load?.failure === Infinity
+      ? time >= r.load.stroke.start + r.load.stroke.duration && !r.vy
+      : !r.y &&
+        !r.vy &&
+        (r.load
+          ? r.links.every((l) => l.mode.kind === "removed")
+          : r.capturedAt !== undefined),
   );
   return { time, idle, fixtures };
 }
@@ -273,7 +271,7 @@ export function materialSystem<W extends symbol>(
   { frequency: hz, gravity, medium }: Transport,
   acquire: () => Flight,
 ) {
-  const racks = prepare(assemblies);
+  const racks = prepare(assemblies, hz);
   const flight = acquire();
   const member = take(
     world.install(

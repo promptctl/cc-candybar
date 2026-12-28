@@ -186,3 +186,24 @@ function observed(times: number[]) {
 }
 if (observed([0.001, 0.002, 0.1, 0.15, 0.22, 0.275]) !== observed([]))
   throw Error("Display rate changed motion");
+
+// A weaker actuator reaches its own stop and can rest there without
+// rupturing the bond. Reordering the supports needs no new timing rule.
+const weak = strike(0.25);
+const press = materialSystem(
+  createWorld(Symbol()),
+  [{ ...weak, stroke: { ...weak.stroke, travel: 2 } }],
+  field,
+  () => plane(field.gravity),
+);
+try {
+  const held = press.sample(0.5);
+  if (
+    !held.idle ||
+    held.fixtures[0]?.displacement !== 2 ||
+    held.fixtures[0].pieces.some((p) => p.phase !== "attached")
+  )
+    throw Error("A subcritical load broke the support or failed to rest");
+} finally {
+  press.dispose();
+}
