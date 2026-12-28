@@ -764,7 +764,9 @@ A solver can return `{ kind: "at", tick, cause: "cooldown" }` alongside
 a change wait. Choose a tick after the interval being proposed. At the
 deadline the participant becomes ready for the interval that starts there.
 If it runs earlier, its accepted needs replace the old deadline. See
-`example/replace-deadline.ts`.
+`example/replace-deadline.ts`. At the last exact tick, a resting result or
+a one-shot update can still commit. An edit or result requiring a further
+interval is refused with `unrepresentable interval`.
 
 For a one-shot source use `draft.at(tick, "open valve", signal, n => n + 1)`.
 This retains the signal until the update succeeds or the request is withdrawn.

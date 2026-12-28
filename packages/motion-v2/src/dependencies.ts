@@ -3,7 +3,7 @@ import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
 import {
-  replaceNeeds,
+  prepareNeeds,
   cancelDeadline,
   resolveNeeds,
   listens,
@@ -85,6 +85,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       return ready.size !== 0 || (mode === "interval" && timed.size !== 0);
     },
     invalidate(
+      due: Array<Calculation<W>>,
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
       prior: Sample<W>,
       retiring: ReadonlySet<Lifetime<W>>,
@@ -93,7 +94,6 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         | undefined,
       responds = listening<W>,
     ) {
-      const due: Array<Calculation<W>> = [];
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
       for (const [reading, proposed] of prepared) {
         let changedOutput = false;
@@ -149,7 +149,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           for (const reading of prepared.keys()) overridden.delete(reading);
         for (const [reading, capture] of previous)
           overridden.set(reading, capture);
-        for (const step of due) schedule(step);
+        for (const step of due) if (!retiring.has(step.owner)) schedule(step);
       };
     },
     change(
@@ -200,6 +200,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       };
     },
     evaluate(
+      due: Array<Calculation<W>>,
       writes: Writes<W>,
       prior: Sample<W>,
       snapshot: {
@@ -267,8 +268,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       let proposedNeeds: Map<Calculation<W>, Needs<W>> | undefined;
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>) {
-        if (!interval && plan.timed.has(step))
-          commit.push(() => schedule(step));
+        if (!interval && plan.timed.has(step)) due.push(step);
         else pending.add(step);
       }
       function deliver(owner: Lifetime<W>, value: unknown) {
@@ -329,10 +329,12 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
           proposedNeeds ??= new Map();
           proposedNeeds.set(step, needs);
         }
+        const next = prepareNeeds(rule, needs, step.owner, future);
+        if (next.immediate) due.push(step);
         commit.push(() => {
           if ("receiving" in rule) rule.receiving?.consume();
           result.publish?.();
-          if (replaceNeeds(rule, needs, step.owner, future)) schedule(step);
+          next.publish();
         });
         return result.output;
       }

@@ -25,7 +25,11 @@ export type Request<W extends symbol> = Appointment<W> &
     | (Use<W> & {
         readonly kind: "source" | "input";
         readonly apply: (commands: {
-          update<T>(target: Reference<W, T>, operation: (value: T) => T): void;
+          update<T>(
+            source: Lifetime<W>,
+            target: Reference<W, T>,
+            operation: (value: T) => T,
+          ): void;
         }) => void;
       })
   );
@@ -44,7 +48,9 @@ export function source<W extends symbol, T>(
     role: "target",
     exclusive: false,
     apply({ update }) {
-      update(reading, (value) => attempt(when.owner, () => operation(value)));
+      update(when.owner, reading, (value) =>
+        attempt(when.owner, () => operation(value)),
+      );
     },
   } satisfies Request<W>;
 }

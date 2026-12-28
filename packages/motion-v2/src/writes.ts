@@ -1,6 +1,12 @@
 import { overlaps, patchOf, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
-import type { Reading, Reference, Prepared, registry } from "./access.js";
+import type {
+  Lifetime,
+  Reading,
+  Reference,
+  Prepared,
+  registry,
+} from "./access.js";
 
 export interface Writes<W extends symbol> {
   set<T>(target: Reference<W, T>, next: NoInfer<T>): undefined;
@@ -50,7 +56,9 @@ export function writes<W extends symbol>(
 
   function changing<T>(
     target: Reference<W, T>,
-    transform: { parts: Change[] } | { apply: (current: T) => T },
+    transform:
+      | { parts: Change[] }
+      | { source: Lifetime<W>; apply: (current: T) => T },
   ): Assignment {
     let valid = () => true;
     return {
@@ -60,7 +68,9 @@ export function writes<W extends symbol>(
         const location = members.value(target);
         if (!location) return undefined;
         const { unchanged } = members.snapshot();
-        valid = () => unchanged(target);
+        valid = () =>
+          unchanged(target) &&
+          (!("source" in transform) || !!members.get(transform.source));
         let next = location.read();
         if ("apply" in transform) {
           if (!valid()) return undefined;
@@ -112,8 +122,12 @@ export function writes<W extends symbol>(
     };
   }
   return {
-    update<T>(target: Reference<W, T>, apply: (value: T) => T) {
-      assignments.set(target, changing(target, { apply }));
+    update<T>(
+      source: Lifetime<W>,
+      target: Reference<W, T>,
+      apply: (value: T) => T,
+    ) {
+      assignments.set(target, changing(target, { source, apply }));
     },
     commands: declare(checkOpen, "calculation"),
     declare,
