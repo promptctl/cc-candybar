@@ -122,7 +122,7 @@ function compile(
 export function replan(
   prior: Execution,
   added: readonly Calculation[],
-  retired: ReadonlySet<Admission>,
+  retired: ReadonlyMap<Admission, string>,
   changes: Iterable<Admission>,
   name: (ref: Admission) => Target<symbol>,
   continuous?: ReadonlySet<Calculation>,

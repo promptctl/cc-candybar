@@ -1,3 +1,12 @@
+import {
+  observations,
+  emissions,
+  type Cursor,
+  type Sample,
+  type Retirement,
+} from "./observation.js";
+import type { Events, Emission } from "./description.js";
+import type { Reading } from "./binding.js";
 import { transfers } from "./transfer.js";
 import {
   initial,
@@ -119,6 +128,7 @@ function perform(
       kind: "advance",
       output: result.output,
       exchanges: result.exchanges,
+      events: result.events,
       next: { ...rule, history: rule.history.update(result.next) },
     };
   } catch (error) {
@@ -206,7 +216,8 @@ function proposal<W extends symbol>(
 ) {
   const added = new Map<Admission, Addition>();
   const locals = new Map<Local, Admission>();
-  const retired = new Set<Admission>();
+  const retired = new Map<Admission, string>();
+  const facts = emissions();
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
@@ -270,8 +281,8 @@ function proposal<W extends symbol>(
     );
   }
 
-  function withdraw(target: Admission<W>) {
-    if (touch(target)) retired.add(target);
+  function withdraw(target: Admission<W>, cause = "withdrawn") {
+    if (touch(target)) retired.set(target, cause);
   }
 
   // [LAW:single-enforcer] Every live binding depends on the lifetime
@@ -355,6 +366,11 @@ function proposal<W extends symbol>(
           const issue = movements.solved(item, interval, result.exchanges);
           if (issue) return issue;
         }
+        for (const { event, offsetNs } of result.events ?? []) {
+          if (offsetNs < 0n || offsetNs > interval.stepNs)
+            return reject(item.ref, "physical instant", "outside interval");
+          facts.emit(item.ref, event, offsetNs);
+        }
         continuous.add(item);
         changes.set(item.ref, { ...member, computation: result.next });
       }
@@ -418,7 +434,7 @@ function proposal<W extends symbol>(
       if (result.kind === "retire") {
         if (added.has(ref))
           return reject(name(ref), "live donor", "retired during installation");
-        retired.add(ref);
+        retired.set(ref, result.cause);
         movements.retire(ref, result.cause);
       } else write(ref, member, result.value);
     }
@@ -459,12 +475,20 @@ function proposal<W extends symbol>(
       if (ref) movements.external(ref, input.amount, boundary);
     },
     withdraw,
+    emit(producer: Target<W>, event: Emission) {
+      if (closed) throw Error("edit is closed");
+      const ref = resolve(producer);
+      if (!ref) return;
+      if (!members.has(ref) && !added.has(ref))
+        failure = Admission.rejection(ref, instance);
+      else facts.emit(ref, event, 0n);
+    },
     replace<Id extends symbol, T>(
       target: Admission<W>,
       description: Description<Id, T>,
       options?: Uses,
     ) {
-      withdraw(target);
+      withdraw(target, "replaced");
       return install(description, options);
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
@@ -557,6 +581,7 @@ function proposal<W extends symbol>(
       result: Bindings<R>,
       requirements: Requirements,
       plan: Execution,
+      values: ReadonlySet<Admission>,
     ) => Outcome<Bindings<R>>,
   ): Outcome<Bindings<R>> {
     closed = true;
@@ -578,7 +603,7 @@ function proposal<W extends symbol>(
     const next = arrangement(current, inputs, retired);
     const affected = new Set([
       ...values,
-      ...retired,
+      ...retired.keys(),
       ...inputs.map((use) => use.target),
     ]);
     for (const target of affected) {
@@ -607,10 +632,10 @@ function proposal<W extends symbol>(
     if ("accepted" in plan) return plan;
     const refused = prepare(added.values());
     if (refused) return refused;
-    return publish(bindings as Bindings<R>, next, plan);
+    return publish(bindings as Bindings<R>, next, plan, values);
   }
 
-  return { draft, compute, commit, added, retired, changes, movements };
+  return { draft, compute, commit, added, retired, changes, movements, facts };
 }
 
 export function createWorld<W extends symbol>(
@@ -623,6 +648,35 @@ export function createWorld<W extends symbol>(
   let requirements: Requirements = new Map();
   let execution = empty();
   let revision = 0;
+  const delivery = observations();
+  const responses: Array<() => void> = [];
+  const errors: unknown[] = [];
+  let delivering = false;
+  function notify(callback: () => void) {
+    delivering = true;
+    try {
+      callback();
+    } catch (error) {
+      errors.push(error);
+    } finally {
+      delivering = false;
+    }
+  }
+  function drain() {
+    for (const apply of responses) apply();
+    responses.length = 0;
+  }
+  function reported<T>(result: Outcome<T>): Outcome<T> {
+    if (!errors.length) return result;
+    return {
+      ...result,
+      observationError: new AggregateError(
+        errors.splice(0),
+        "observation failed",
+      ),
+    };
+  }
+
   let state: "available" | "disposed" | "edit in progress" | Fault =
     "available";
 
@@ -661,7 +715,7 @@ export function createWorld<W extends symbol>(
     try {
       const result = operation();
       if (!result.accepted && result.fault) state = result.fault;
-      return result;
+      return reported(result);
     } finally {
       if (state === "edit in progress") state = "available";
     }
@@ -684,12 +738,12 @@ export function createWorld<W extends symbol>(
     );
     const change = author(pending);
     if ("accepted" in change) return change;
-    return pending.commit(change, (result, next, plan) => {
+    return pending.commit(change, (result, next, plan, values) => {
       if (change.step) clock = change.step.at;
       execution = plan;
       requirements = next;
       const old: Member[] = [];
-      for (const ref of pending.retired) {
+      for (const ref of pending.retired.keys()) {
         const member = members.get(ref);
         if (member) old.push(member);
         members.delete(ref);
@@ -697,6 +751,14 @@ export function createWorld<W extends symbol>(
       for (const [ref, member] of pending.changes) members.set(ref, member);
       for (const [ref, { member }] of pending.added) members.set(ref, member);
       revision++;
+      const at = { revision, tick: clock.tick };
+      delivery.publish(
+        at,
+        values,
+        pending.facts.publish(at),
+        pending.retired,
+        notify,
+      );
       return accepted(
         result,
         release(old),
@@ -723,6 +785,7 @@ export function createWorld<W extends symbol>(
       }
       const result = transact((p) => p.compute(span.at(clock.tick.value + 1)));
       if (!result.accepted) return { ...result, accounting };
+      drain();
       for (const fact of result.accounting) accounting.push(fact);
     }
     return accepted(clock, undefined, accounting);
@@ -731,9 +794,75 @@ export function createWorld<W extends symbol>(
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
   ) {
-    return exclusive(() =>
-      transact((pending) => ({ request: author(pending.draft) })),
-    );
+    return exclusive(() => {
+      const result = transact((pending) => ({
+        request: author(pending.draft),
+      }));
+      drain();
+      return result;
+    });
+  }
+
+  function evaluate<Id extends symbol, I extends object, O>(
+    query: Query<W, Id, I, O>,
+  ): Outcome<O> {
+    const roles = read(query);
+    if (!roles.accepted) return roles;
+    const values: Array<[PropertyKey, unknown]> = [];
+    for (const [key, ref] of fields(roles.result)) {
+      const input = read(ref);
+      if (!input.accepted) return input;
+      values.push([key, input.result]);
+    }
+    const { operation } = query;
+    return accepted(operation(assemble(shape(roles.result), values) as I));
+  }
+
+  function watch<
+    const R extends readonly [Admission<W>, ...Array<Admission<W>>],
+  >(
+    subjects: R,
+    listener: (
+      sample: Sample<{ readonly [K in keyof R]: Reading<R[K]> }> | Retirement,
+    ) => void,
+  ): Outcome<() => void> {
+    return exclusive(() => {
+      const refs = [...subjects];
+      for (const ref of refs)
+        if (!members.has(ref)) return Admission.rejection(ref, instance);
+      const sample = (
+        at: { revision: number; tick: Tick },
+        end?: Retirement,
+      ) => {
+        listener(
+          end ?? {
+            ...at,
+            kind: "value",
+            value: refs.map((ref) => members.get(ref)!.cell.read()) as {
+              readonly [K in keyof R]: Reading<R[K]>;
+            },
+          },
+        );
+      };
+      const stop = delivery.watch(refs, sample);
+      const result = accepted(stop);
+      notify(() => sample({ revision, tick: clock.tick }));
+      drain();
+      return result;
+    });
+  }
+
+  function occurrences<T>(
+    events: Events<T>,
+    order: readonly [Admission<W>, ...Array<Admission<W>>],
+  ): Outcome<Cursor<T>> {
+    return exclusive(() => {
+      const refs = [...order];
+      for (const ref of refs)
+        if (!members.has(ref)) return Admission.rejection(ref, instance);
+      const cursor = delivery.cursor(events, refs);
+      return "accepted" in cursor ? cursor : accepted(cursor);
+    });
   }
 
   return {
@@ -769,19 +898,24 @@ export function createWorld<W extends symbol>(
         : change;
     },
     read,
-    evaluate<Id extends symbol, I extends object, O>(
-      query: Query<W, Id, I, O>,
-    ): Outcome<O> {
-      const roles = read(query);
-      if (!roles.accepted) return roles;
-      const values: Array<[PropertyKey, unknown]> = [];
-      for (const [key, ref] of fields(roles.result)) {
-        const input = read(ref);
-        if (!input.accepted) return input;
-        values.push([key, input.result]);
-      }
-      const { operation } = query;
-      return accepted(operation(assemble(shape(roles.result), values) as I));
+    evaluate,
+    observer: Object.freeze({ read, evaluate, watch, occurrences }),
+    respond<R extends Record<PropertyKey, Local<Admission<W>>>>(
+      author: Operation<Pending["draft"], R>,
+    ): Promise<Outcome<Bindings<R>>> {
+      if (!delivering || state !== "edit in progress")
+        return Promise.resolve(
+          reject("world", "observation delivery", "no active observation"),
+        );
+      return new Promise((resolve, reject) => {
+        responses.push(() => {
+          try {
+            resolve(transact((p) => ({ request: author(p.draft) })));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      });
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {
@@ -814,11 +948,21 @@ export function createWorld<W extends symbol>(
         return reject("world", "available world", state);
       state = "disposed";
       const old = [...members.values()];
+      const retired = new Map(
+        [...members.keys()].map((ref) => [ref, "disposed"]),
+      );
       members.clear();
       requirements = new Map();
       execution = empty();
       revision++;
-      return accepted(undefined, release(old));
+      delivery.publish(
+        { revision, tick: clock.tick },
+        [],
+        new Map(),
+        retired,
+        notify,
+      );
+      return reported(accepted(undefined, release(old)));
     },
   };
 }

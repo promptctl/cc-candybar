@@ -15,7 +15,7 @@ export type Requirements = ReadonlyMap<Admission, readonly Requirement[]>;
 export function arrangement(
   current: Requirements,
   additions: readonly Requirement[],
-  retired: ReadonlySet<Admission>,
+  retired: ReadonlyMap<Admission, string>,
 ) {
   if (!additions.length && !retired.size) return current;
   const next = new Map<Admission, Requirement[]>();

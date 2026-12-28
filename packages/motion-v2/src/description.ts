@@ -70,6 +70,10 @@ export type EvolutionResult<S, O> =
       readonly next: S;
       readonly output: O;
       readonly exchanges?: ReadonlyArray<Exchange<O>>;
+      readonly events?: ReadonlyArray<{
+        readonly event: Emission;
+        readonly offsetNs: bigint;
+      }>;
     }
   | { readonly kind: "refuse"; readonly cause: string }
   | { readonly kind: "fault"; readonly cause: string };
@@ -111,4 +115,23 @@ export type Exchange<O = readonly unknown[]> = Endpoints<Positions<O>>;
 export interface Boundary {
   readonly kind: "source" | "outlet";
   readonly cause: string;
+}
+
+// [LAW:types-are-the-program] Only the channel that knows how to capture
+// its payload can construct an emission. The world transports it opaquely.
+const channel = Symbol();
+export interface Emission {
+  readonly [channel]: object;
+  readonly read: () => unknown;
+}
+
+export class Events<T> {
+  constructor(private readonly capture: Operation<T, T>) {}
+  readonly of = (input: T): Emission => {
+    const value = this.capture(input);
+    return Object.freeze({ [channel]: this, read: () => this.capture(value) });
+  };
+  static matches<T>(events: Events<T>, emission: Emission) {
+    return emission[channel] === events;
+  }
 }
