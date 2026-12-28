@@ -1,3 +1,13 @@
+import {
+  inspect,
+  inspectWake,
+  scheduled as describeRequest,
+  recorder,
+  type Inspection,
+  type Trace,
+  type Origin,
+} from "./inspection.js";
+import type { Appointment } from "./schedule.js";
 import { captureNeeds, future, nextWork, type Input } from "./schedule.js";
 import {
   observations,
@@ -202,6 +212,7 @@ function assemble<T>(
 // together. An edit leaves pending work in place.
 interface Change<R> {
   readonly request: R;
+  readonly origin?: Origin;
   readonly step?: {
     readonly at: Clock;
     readonly kind: Interval["kind"];
@@ -216,6 +227,7 @@ function proposal<W extends symbol>(
   execution: Execution,
   clock: Clock,
   revision: number,
+  tracing: boolean,
 ) {
   const added = new Map<Admission, Addition>();
   const locals = new Map<Local, Admission>();
@@ -224,6 +236,7 @@ function proposal<W extends symbol>(
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
+  const record = tracing ? recorder() : undefined;
   const scheduled: Input[] = [];
   const name = (ref: Admission) => added.get(ref)?.local ?? ref;
   const movements = transfers(name);
@@ -298,8 +311,7 @@ function proposal<W extends symbol>(
     rule?: Pick<Requirement, "claim" | "accepts">,
   ) {
     const target = resolve(input);
-    if (target)
-      inputs.push({ connection, target, role: String(role), ...rule });
+    if (target) inputs.push({ connection, target, role, ...rule });
     return target;
   }
 
@@ -319,7 +331,12 @@ function proposal<W extends symbol>(
     return Object.freeze(assemble(shape(roles), bound)) as Bindings<R>;
   }
 
-  function write(target: Admission, member: Member, value: unknown) {
+  function write(
+    target: Admission,
+    member: Member,
+    value: unknown,
+    source: Admission | "input" | "contribution",
+  ) {
     const cell = member.cell.update(value);
     const changed = cell !== member.cell;
     // An unchanged assignment still conflicts with a second assignment.
@@ -327,6 +344,8 @@ function proposal<W extends symbol>(
     const addition = added.get(target);
     if (addition) added.set(target, { ...addition, member: updated });
     else changes.set(target, updated);
+    if (changed) record?.write(target, cell.read, source);
+    return cell;
   }
 
   function needs(item: Calculation) {
@@ -334,7 +353,10 @@ function proposal<W extends symbol>(
     return rule && "needs" in rule ? rule.needs : undefined;
   }
 
-  function compute(at: Clock, deadline?: Calculation) {
+  function compute(
+    at: Clock,
+    deadline?: Extract<Appointment<Calculation>, { kind: "deadline" }>,
+  ) {
     const interval = Object.freeze({
       from: clock.tick,
       to: at.tick,
@@ -344,16 +366,28 @@ function proposal<W extends symbol>(
     const evaluated = new Set<Calculation>();
     const changed = (ref: Admission) =>
       lookup(ref)?.cell !== members.get(ref)?.cell;
-    for (const item of deadline
-      ? [deadline]
+    for (const { item, reasons } of deadline
+      ? [
+          {
+            item: deadline.item,
+            reasons: [
+              Object.freeze({
+                kind: "deadline" as const,
+                cause: deadline.cause,
+              }),
+            ],
+          },
+        ]
       : ordered(execution, needs, changed)) {
       evaluated.add(item);
       const member = members.get(item.ref)!;
+      const evaluation = record?.evaluation(item.ref, reasons);
       const entries = item.inputs.map((input): [PropertyKey, unknown] => {
         const source =
           input.timing === "current"
             ? lookup(input.target)
             : members.get(input.target);
+        evaluation?.input(input, source!.cell.read);
         return [input.key, source!.cell.read()];
       });
       const result = perform(
@@ -389,10 +423,22 @@ function proposal<W extends symbol>(
         changes.set(item.ref, { ...member, computation: result.next });
       }
       for (const [index, target] of item.destinations.entries()) {
-        write(target, members.get(target)!, result.output[index]);
+        const output = write(
+          target,
+          members.get(target)!,
+          result.output[index],
+          item.ref,
+        );
+        evaluation?.output(target, output.read);
       }
     }
-    return { request: {}, step: { at, evaluated, kind: interval.kind } };
+    return {
+      request: {},
+      origin: deadline
+        ? describeRequest(deadline)
+        : { kind: "interval" as const },
+      step: { at, evaluated, kind: interval.kind },
+    };
   }
 
   function calculation<Id extends symbol>(
@@ -450,7 +496,7 @@ function proposal<W extends symbol>(
           return reject(name(ref), "live donor", "retired during installation");
         retired.set(ref, result.cause);
         movements.retire(ref, result.cause);
-      } else write(ref, member, result.value);
+      } else write(ref, member, result.value, "contribution");
     }
     return undefined;
   }
@@ -492,9 +538,9 @@ function proposal<W extends symbol>(
     const member = unmodified(input.target);
     if ("accepted" in member) return member;
     if (input.kind === "withdraw") retired.set(input.target, input.cause);
-    else write(input.target, member, input.value);
+    else write(input.target, member, input.value, "input");
     retired.set(input.owner, "dispatched");
-    return { request: {} };
+    return { request: {}, origin: describeRequest(input) };
   }
 
   const draft = {
@@ -566,7 +612,7 @@ function proposal<W extends symbol>(
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const member = touch(target);
-      if (member) write(target, member, value);
+      if (member) write(target, member, value, "input");
     },
     derive<Id extends symbol, T, I extends object>(
       id: Id,
@@ -719,6 +765,7 @@ function proposal<W extends symbol>(
 
   return {
     draft,
+    record,
     compute,
     execute,
     commit,
@@ -801,6 +848,7 @@ export function createWorld<W extends symbol>(
       execution,
       clock,
       revision,
+      delivery.tracing,
     );
     const change = author(pending);
     if ("accepted" in change) return change;
@@ -823,7 +871,12 @@ export function createWorld<W extends symbol>(
         release(old),
         pending.movements.publish(revision, clock.tick),
       );
-      delivery.publish(at, values, pending.facts, pending.retired);
+      const trace = pending.record?.publish(
+        change.origin ?? { kind: "edit" },
+        pending.added.keys(),
+        outcome.accounting,
+      );
+      delivery.publish(at, values, pending.facts, pending.retired, trace);
       return outcome;
     });
   }
@@ -877,7 +930,7 @@ export function createWorld<W extends symbol>(
         transact((p) => {
           if (work.kind === "interval")
             return p.compute(span.at(work.tick.value));
-          if (work.kind === "deadline") return p.compute(clock, work.item);
+          if (work.kind === "deadline") return p.compute(clock, work);
           return p.execute(work);
         }),
       );
@@ -888,8 +941,9 @@ export function createWorld<W extends symbol>(
 
   function apply<R extends Record<PropertyKey, Local<Admission<W>>>>(
     author: Operation<Pending["draft"], R>,
+    origin?: Origin,
   ) {
-    return transact((p) => ({ request: author(p.draft) }));
+    return transact((p) => ({ request: author(p.draft), origin }));
   }
 
   function edit<R extends Record<PropertyKey, Local<Admission<W>>>>(
@@ -995,13 +1049,36 @@ export function createWorld<W extends symbol>(
     },
     read,
     evaluate,
-    observer: Object.freeze({ read, evaluate, watch, occurrences }),
+    observer: Object.freeze({
+      read,
+      evaluate,
+      watch,
+      occurrences,
+      trace(listener: (trace: Trace) => void) {
+        return exclusive(() => accepted(delivery.trace(listener)));
+      },
+      inspect(): Inspection {
+        return {
+          clock,
+          revision,
+          members: [...members.keys()],
+          disposed: state === "disposed",
+          fault: typeof state === "object" ? state : undefined,
+          ...inspectWake(wake),
+          ...inspect(execution, requirements, (item) => {
+            const rule = members.get(item.ref)?.computation;
+            return rule && "needs" in rule ? rule.needs : undefined;
+          }),
+        };
+      },
+    }),
     respond<R extends Record<PropertyKey, Local<Admission<W>>>>(
       author: Operation<Pending["draft"], R>,
     ): Promise<Outcome<Bindings<R>>> {
       if (state === "disposed")
         return Promise.resolve(reject("world", "available world", state));
-      return delivery.respond(() => apply(author));
+      const origin = { kind: "response" as const, revision };
+      return delivery.respond(() => apply(author, origin));
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {
@@ -1042,7 +1119,13 @@ export function createWorld<W extends symbol>(
       requirements = new Map();
       execution = empty();
       revision++;
-      delivery.publish({ revision, tick: clock.tick }, [], undefined, retired);
+      delivery.publish(
+        { revision, tick: clock.tick },
+        [],
+        undefined,
+        retired,
+        delivery.tracing ? recorder().publish({ kind: "dispose" }) : undefined,
+      );
       return delivery.reported(accepted(undefined, release(old)));
     },
   };

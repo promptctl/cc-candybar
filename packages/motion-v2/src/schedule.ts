@@ -36,7 +36,7 @@ export function captureNeeds(needs: readonly Need[]) {
 export function nextWork<T extends { readonly ref: Admission }>(
   now: Tick,
   work: {
-    readonly due: ReadonlyMap<T, string>;
+    readonly due: { readonly size: number };
     readonly agenda: Calendar<T>;
   },
 ) {

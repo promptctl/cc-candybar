@@ -587,3 +587,41 @@ A pending edit follows one lifetime. If its target retires, the request
 ends with cause `target retired`. If a live connection prevents a scheduled
 withdrawal, remove the connection or cancel the request. Retry the current
 tick with `compute(0)`. Earlier queued edits still precede listener responses.
+
+## Find out why a world is running
+
+Use `observer.inspect()` for the current members, associations,
+computations, ready causes, waits, scheduled operations and host wake.
+A paused world can have ready computations with no timer. Subscribe with
+`observer.trace` to retain evidence from later accepted revisions. The
+trace connects evaluated inputs and outputs, changed quantities, transfers,
+retirements and occurrence identities to the work that produced them.
+
+```ts
+import { accepted, createWorld, type Trace } from "@promptctl/candymotion";
+
+const lab = createWorld(Symbol());
+const setup = lab.edit(d => {
+  const width = d.install({id: Symbol(), initial: 3});
+  const area = d.install({id: Symbol(), initial: 0});
+  const cover = d.derive(Symbol(), area, ({w}: {w: number}) => 2*w, {w: accepted(width)});
+  return {cover};
+});
+if (!setup.accepted) throw Error(setup.cause);
+const view = lab.observer;
+if (view.inspect().ready[0]?.participant !== setup.result.cover) throw Error("producer");
+const samples: Trace[] = [];
+const watch = view.trace(sample => samples.push(sample));
+if (!watch.accepted || !lab.compute().accepted) throw Error("trace");
+watch.result();
+const coverage = samples[0]?.evaluations[0];
+if (coverage?.inputs[0]?.read() !== 3 || coverage.outputs[0]?.read() !== 6 ||
+    view.inspect().wake) throw Error("coverage");
+```
+
+A trace starts at subscription. The captured readers recall the cells
+used by that evaluation. They cannot reconstruct an unobserved revision.
+
+Trace events follow physical time. Use an occurrence cursor to choose how
+producers break ties. If the host clock cannot express a delay near the
+last supported tick, inspection reports `wakeError` alongside the schedule.

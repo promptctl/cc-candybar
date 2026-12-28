@@ -3,7 +3,7 @@ import type { Admission, Rejection, Target } from "./binding.js";
 export interface Requirement {
   readonly connection: Admission;
   readonly target: Admission;
-  readonly role: string;
+  readonly role: PropertyKey;
   readonly accepts?: (read: () => unknown) => boolean;
   readonly claim?: true;
 }
@@ -50,7 +50,7 @@ export function check(
         accepted: false,
         target: name(use.target),
         connection: name(use.connection),
-        requirement: use.role,
+        requirement: String(use.role),
         cause,
       };
     }

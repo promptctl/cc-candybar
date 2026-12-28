@@ -18,13 +18,18 @@ export interface Calculation {
 interface Graph {
   readonly rank: ReadonlyMap<Calculation, number>;
   readonly writers: ReadonlyMap<Admission, Calculation>;
-  readonly previous: ReadonlyMap<Admission, readonly Calculation[]>;
-  readonly current: ReadonlyMap<Admission, readonly Calculation[]>;
+  readonly previous: ReadonlyMap<Admission, ReadonlySet<Calculation>>;
+  readonly current: ReadonlyMap<Admission, ReadonlySet<Calculation>>;
 }
+
+export type Reason = { readonly cause: string } & (
+  | { readonly kind: "initial" | "advance" | "deadline" }
+  | { readonly kind: "change" | "destination"; readonly target: Admission }
+);
 
 export interface Execution {
   readonly graph: Graph;
-  readonly due: ReadonlyMap<Calculation, string>;
+  readonly due: ReadonlyMap<Calculation, readonly Reason[]>;
   readonly agenda: Calendar<Calculation>;
 }
 
@@ -63,8 +68,8 @@ function compile(
     }
   }
   const rank = new Map<Calculation, number>();
-  const previous = new Map<Admission, Calculation[]>();
-  const current = new Map<Admission, Calculation[]>();
+  const previous = new Map<Admission, Set<Calculation>>();
+  const current = new Map<Admission, Set<Calculation>>();
   // [LAW:dataflow-not-control-flow] The pending inputs form an explicit
   // stack so the depth of an authored chain need not fit the JS call stack.
   const path = new Map<Calculation, number>();
@@ -87,8 +92,8 @@ function compile(
       const { target, timing, key } = input;
       const index = timing === "current" ? current : previous;
       const uses = index.get(target);
-      if (uses) uses.push(item);
-      else index.set(target, [item]);
+      if (uses) uses.add(item);
+      else index.set(target, new Set([item]));
       if (timing === "accepted") continue;
       const producer = writers.get(target);
       if (!producer)
@@ -124,27 +129,46 @@ function compile(
 }
 
 type Needs = (item: Calculation) => readonly Need[] | undefined;
-function role(item: Calculation, key: PropertyKey) {
+export function role(item: Calculation, key: PropertyKey) {
   return item.inputs.find(
     (input) => input.key === (typeof key === "number" ? String(key) : key),
   );
 }
 
-function wanted(
+function interests(
   item: Calculation,
   target: Admission,
   needs: Needs,
   timing: Dependency["timing"],
 ) {
   const work = needs(item);
-  if (!work) return "input changed";
+  if (!work) return ["input changed"];
+  const causes: string[] = [];
   for (const need of work)
     if (need.kind === "change") {
       const input = role(item, need.input);
       if (input?.target === target && input.timing === timing)
-        return need.cause;
+        causes.push(need.cause);
     }
-  return undefined;
+  return causes;
+}
+
+// [LAW:one-source-of-truth] A join runs once even when several inputs
+// change. Keep the distinct causes until the receiving evaluation.
+function combine(prior: readonly Reason[], changes: Reason[]) {
+  if (!changes.length) return prior;
+  const seen = new Map<Admission, Set<string>>();
+  return [...prior, ...changes].filter((entry) => {
+    if (entry.kind !== "change") return true;
+    const found = seen.get(entry.target);
+    if (found?.has(entry.cause)) return false;
+    if (found) found.add(entry.cause);
+    else seen.set(entry.target, new Set([entry.cause]));
+    return true;
+  });
+}
+function changedInput(target: Admission, cause: string): Reason {
+  return Object.freeze({ kind: "change", target, cause });
 }
 
 interface Update {
@@ -186,9 +210,13 @@ export function replan(
   const requests: Array<Appointment<Calculation>> = [...scheduled];
   for (const item of [...added, ...evaluated]) {
     const work = needs(item);
-    if (!work && !evaluated.has(item)) due.set(item, "initial calculation");
+    if (!work && !evaluated.has(item))
+      due.set(item, [
+        Object.freeze({ kind: "initial", cause: "initial calculation" }),
+      ]);
     for (const need of work ?? []) {
-      if (need.kind === "advance") due.set(item, need.cause);
+      if (need.kind === "advance")
+        due.set(item, [...(due.get(item) ?? []), need]);
       if (need.kind === "change" && !role(item, need.input))
         return {
           accepted: false,
@@ -211,20 +239,35 @@ export function replan(
   }
   // [LAW:single-enforcer] Current consumers see changes in the interval
   // itself. An edit or an instant dispatch precedes the next interval.
-  for (const changed of changes) {
-    const producer = graph.writers.get(changed);
-    if (!interval && producer && !needs(producer))
-      due.set(producer, "destination edited");
-    for (const reader of graph.previous.get(changed) ?? []) {
-      const cause = wanted(reader, changed, needs, "accepted");
-      if (cause !== undefined) due.set(reader, cause);
-    }
-    if (!interval)
-      for (const reader of graph.current.get(changed) ?? []) {
-        const cause = wanted(reader, changed, needs, "current");
-        if (cause !== undefined) due.set(reader, cause);
+  const triggered = new Map<Calculation, Reason[]>();
+  function invalidate(target: Admission, timing: Dependency["timing"]) {
+    const index = timing === "current" ? graph.current : graph.previous;
+    for (const reader of index.get(target) ?? [])
+      for (const cause of interests(reader, target, needs, timing)) {
+        const list = triggered.get(reader) ?? [];
+        list.push(changedInput(target, cause));
+        triggered.set(reader, list);
       }
   }
+  for (const changed of changes) {
+    const producer = graph.writers.get(changed);
+    if (!interval && producer && !needs(producer)) {
+      const prior = due.get(producer) ?? [];
+      if (!prior.some((entry) => entry.kind === "destination"))
+        due.set(producer, [
+          ...prior,
+          Object.freeze({
+            kind: "destination",
+            target: changed,
+            cause: "destination edited",
+          }),
+        ]);
+    }
+    invalidate(changed, "accepted");
+    if (!interval) invalidate(changed, "current");
+  }
+  for (const [reader, list] of triggered)
+    due.set(reader, combine(due.get(reader) ?? [], list));
   return {
     graph,
     due,
@@ -242,20 +285,21 @@ export function* ordered(
   for (const item of possible)
     for (const destination of item.destinations)
       for (const reader of graph.current.get(destination) ?? [])
-        if (wanted(reader, destination, needs, "current") !== undefined)
+        if (interests(reader, destination, needs, "current").length)
           possible.add(reader);
   for (const item of [...possible].sort(
     (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
   )) {
-    if (
-      due.has(item) ||
-      item.inputs.some(
-        (input) =>
-          input.timing === "current" &&
-          changed(input.target) &&
-          wanted(item, input.target, needs, "current") !== undefined,
-      )
-    )
-      yield item;
+    const triggers: Reason[] = [];
+    const sources = new Set<Admission>();
+    for (const input of item.inputs) {
+      if (input.timing !== "current" || !changed(input.target)) continue;
+      sources.add(input.target);
+    }
+    for (const target of sources)
+      for (const cause of interests(item, target, needs, "current"))
+        triggers.push(changedInput(target, cause));
+    const reasons = combine(due.get(item) ?? [], triggers);
+    if (reasons.length) yield { item, reasons };
   }
 }
