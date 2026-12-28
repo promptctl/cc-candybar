@@ -19,6 +19,9 @@ const project = (surface: Surface, intensity: Intensity) => ({
   intensity,
 });
 const inputs = ["surface", "intensity"] as const;
+function connect(surface: Reading<typeof stage, Surface> | undefined) {
+  return world.bind(radiationPressure, inputs, { surface, intensity }, project);
+}
 {
   const at = { frame: "world", x: 3, y: 7 } as const;
   const face = (value: number): Surface => ({
@@ -32,9 +35,7 @@ const inputs = ["surface", "intensity"] as const;
       projectedArea: { ...v.projectedArea },
     })),
   );
-  const query = result(
-    world.bind(radiationPressure, inputs, { surface, intensity }, project),
-  );
+  const query = result(connect(surface));
   function check(expected: number) {
     const load = result(world.evaluate(query));
     if (
@@ -64,9 +65,6 @@ const inputs = ["surface", "intensity"] as const;
       d.withdraw(surface);
     }),
   );
-}
-function connect(surface: Reading<typeof stage, Surface> | undefined) {
-  return world.bind(radiationPressure, inputs, { surface, intensity }, project);
 }
 const before = world.revision;
 const missing = connect(undefined);
@@ -108,24 +106,30 @@ const flakes = {
 const population = result(
   world.install({ id: Symbol(), initial: flakes }, (v) => v),
 );
-const selected = result(
-  world.bind(
-    radiationPressure,
-    ["population", "intensity"],
-    { population, intensity },
-    (batch, light) =>
-      project(
-        {
-          at: batch.at[1],
-          projectedArea: {
-            unit: "m²",
-            value: batch.area[1] * batch.normalX[1],
+function flake(index: 0 | 1) {
+  return result(
+    world.bind(
+      radiationPressure,
+      ["population", "intensity"],
+      { population, intensity },
+      (batch, light) =>
+        project(
+          {
+            at: batch.at[index],
+            projectedArea: {
+              unit: "m²",
+              value: batch.area[index] * batch.normalX[index],
+            },
           },
-        },
-        light,
-      ),
-  ),
-);
+          light,
+        ),
+    ),
+  );
+}
+const selected = flake(1);
+const first = result(world.evaluate(flake(0)));
+if (first.at.x !== 20 || first.at.y !== 5 || first.x.value !== 11)
+  throw Error("wrong first flake");
 const second = result(world.evaluate(selected));
 if (
   second.at.x !== -2 ||

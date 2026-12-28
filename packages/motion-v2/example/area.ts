@@ -44,16 +44,24 @@ for (const external of [false, true])
     }
     const width = dimension(3),
       height = dimension(4);
+    const measure = (dimensions: readonly [number, number]) => ({
+      dimensions,
+      value: area(dimensions),
+    });
     const query = result(
       reverse
-        ? world.bind(area, ["height", "width"], { width, height }, (h, w) => [
-            w.n,
-            h.n,
-          ])
-        : world.bind(area, ["width", "height"], { width, height }, (w, h) => [
-            w.n,
-            h.n,
-          ]),
+        ? world.bind(
+            measure,
+            ["height", "width"],
+            { width, height },
+            (h, w) => [w.n, h.n],
+          )
+        : world.bind(
+            measure,
+            ["width", "height"],
+            { width, height },
+            (w, h) => [w.n, h.n],
+          ),
     );
     const physical = result(
       world.bind(panel, [0, 1], [width, height], (w, h) => ({
@@ -74,11 +82,19 @@ for (const external of [false, true])
       ),
     );
     const old = world.evaluate(query);
-    if (result(old) !== 12 || old.revision !== selected)
-      throw Error("mixed area " + result(old));
+    const first = result(old);
+    if (
+      first.value !== 12 ||
+      first.dimensions[0] !== 3 ||
+      first.dimensions[1] !== 4 ||
+      old.revision !== selected
+    )
+      throw Error("mixed dimensions");
     const after = world.evaluate(query);
     if (
-      result(after) !== 72 ||
+      result(after).value !== 72 ||
+      result(after).dimensions[0] !== 8 ||
+      result(after).dimensions[1] !== 9 ||
       after.revision !== selected + 1 ||
       result(world.evaluate(physical)) !== 72
     )
@@ -95,7 +111,7 @@ for (const external of [false, true])
     );
     const last = world.evaluate(query);
     if (
-      result(last) !== 72 ||
+      result(last).value !== 72 ||
       last.revision !== after.revision ||
       world.evaluate(query).accepted
     )

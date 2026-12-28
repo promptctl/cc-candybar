@@ -484,3 +484,8 @@ still returns 12. The next returns 72.
 Each exposes one view over its own buffer. The projection selects both views
 for the same face domain. The operation sums the area at covered positions
 without installing the individual faces.
+
+In `example/pressure.ts` one operation uses an area and the incident intensity
+from the same accepted revision. A plate supplies projected area directly.
+A flake population supplies it from the selected row's area and orientation.
+The result retains the point of application in the world frame.
