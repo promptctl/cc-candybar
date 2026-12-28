@@ -1,3 +1,9 @@
+## [1.357.0](https://github.com/promptctl/cc-candybar/compare/v1.356.0...v1.357.0) (2026-12-28)
+
+### Features
+
+* **motion:** trace lettering and anchors through one material partition ([#1327](https://github.com/promptctl/cc-candybar/issues/1327)) ([03c6642](https://github.com/promptctl/cc-candybar/commit/03c66421d240d672cf9cb5061a819683bcf24b06))
+
 ## [1.356.0](https://github.com/promptctl/cc-candybar/compare/v1.355.0...v1.356.0) (2026-12-28)
 
 ### Features
