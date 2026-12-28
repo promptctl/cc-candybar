@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1330",
+      "ref": "refs/pull/1330/merge",
+      "sha": "34c1df71fd5aa79ea80332c1e104eb185eaee3d1",
+      "timestamp": "2026-12-28T05:45:06.189Z",
+      "commits": [
+        {
+          "sha": "34c1df71fd5aa79ea80332c1e104eb185eaee3d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:38:10Z",
+          "message": "Merge 717460c6c6f2bc81cf791e95f7c8c663e890a749 into b6fa08304fd64495dfc0b17f6923b38e24b4f106\n"
+        },
+        {
+          "sha": "717460c6c6f2bc81cf791e95f7c8c663e890a749",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:38:06-07:00",
+          "message": "Merge branch 'main' into codex/shatter-controls"
+        },
+        {
+          "sha": "d0124598f2cb38a33adb2f3896e427d01c9e1660",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:32:39-07:00",
+          "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1331",
       "ref": "refs/pull/1331/merge",
       "sha": "2ce395a2ed3a934adf49777cf624bb3d602cde23",
@@ -63,28 +92,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-28T05:37:47Z",
           "message": "chore(release): set `package.json` to 1.359.0\n\n## [1.359.0](https://github.com/promptctl/cc-candybar/compare/v1.358.0...v1.359.0) (2026-12-28)\n\n### Features\n\n* **motion:** accept connected edits and exclusive claims atomically ([#1329](https://github.com/promptctl/cc-candybar/issues/1329)) ([fbce7ce](https://github.com/promptctl/cc-candybar/commit/fbce7ce00b466a88c5f2217045e410f5d4403146))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1330",
-      "ref": "refs/pull/1330/merge",
-      "sha": "f7bdfb976891f7ba45045d6664e8f01d5767c864",
-      "timestamp": "2026-12-28T05:36:02.398Z",
-      "commits": [
-        {
-          "sha": "f7bdfb976891f7ba45045d6664e8f01d5767c864",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:34:12-07:00",
-          "message": "Merge d0124598f2cb38a33adb2f3896e427d01c9e1660 into fbce7ce00b466a88c5f2217045e410f5d4403146\n"
-        },
-        {
-          "sha": "d0124598f2cb38a33adb2f3896e427d01c9e1660",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:32:39-07:00",
-          "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
         }
       ]
     },
