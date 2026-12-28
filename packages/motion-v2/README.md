@@ -741,6 +741,48 @@ record. In a merged stream the other producers remain active. Calling
 `unsubscribe()` on the reader instead drops everything unread. See
 `example/retirement.ts`.
 
+## Ask when to advance
+
+`world.time.wake` gives the next physical tick and the host delay to reach it.
+When it is undefined, a host can leave its physical timer disarmed. Recheck
+after an edit, wake or playback change. A live body or an unsatisfied
+condition can remain in a sleeping world indefinitely. Pause retains work.
+`world.needsCalculation` only describes what a direct pure round can do.
+See `example/rest.ts`. The timer in `example/host.ts` compares absolute
+host deadlines after elapsed time is accounted for. Its callback returns
+true once for the live timer. Ignore cancelled or duplicate callbacks.
+`example/sleeper.ts` exercises both cases and the 0.045× playback rate.
+
+Return `{ kind: "change", input: "width", cause: "clamp width" }` in
+`needs` to wait for the declared width reading. Only the selected roles
+wake the solver on input changes. Every declared input remains available
+when it runs. Without a change filter, changes to any declared input can
+wake it. An accepted result replaces the previous requests. See
+`example/wait.ts`.
+
+A solver can return `{ kind: "at", tick, cause: "cooldown" }` alongside
+a change wait. Choose a tick after the interval being proposed. At the
+deadline the participant becomes ready for the interval that starts there.
+If it runs earlier, its accepted needs replace the old deadline. See
+`example/replace-deadline.ts`. At the last exact tick, a resting result or
+a one-shot update can still commit. An edit or result requiring a further
+interval is refused with `unrepresentable interval`.
+
+For a one-shot source use `draft.at(tick, "open valve", signal, n => n + 1)`.
+This retains the signal until the update succeeds or the request is withdrawn.
+At the specified future simulation tick the operation receives the then-current
+value. Failure leaves the source due, and the advance reports all completed
+intervals. Correct the condition and retry with `time.advance(0)`, or withdraw
+the source. See `example/source.ts` for both scheduled and live input timing.
+
+At a shared tick the completed interval publishes first. Then `draft.queue`
+has the same arguments as `draft.at` and runs in submission order together
+with `draft.queueRelease(tick, cause, binding)`. A release withdraws a
+still-live binding. Sources run next in declaration order, after responses to earlier edits have run.
+A response takes its place behind already queued edits at that tick.
+A response to one source can still cancel a later source. Cancelling a pending
+source leaves earlier effects in place. See `example/queued.ts`.
+
 ## Advance simulation time
 
 Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a

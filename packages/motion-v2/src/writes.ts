@@ -1,6 +1,12 @@
 import { overlaps, patchOf, type Span, type Patch } from "./coverage.js";
 import type { provision } from "./provision.js";
-import type { Reading, Reference, Prepared, registry } from "./access.js";
+import type {
+  Lifetime,
+  Reading,
+  Reference,
+  Prepared,
+  registry,
+} from "./access.js";
 
 export interface Writes<W extends symbol> {
   set<T>(target: Reference<W, T>, next: NoInfer<T>): undefined;
@@ -18,9 +24,12 @@ interface Change extends Span {
   readonly owner?: Origin;
   apply(previous: unknown): unknown;
 }
-type Assignment = { prepare: () => Prepared<unknown> | undefined } & (
+type Assignment = {
+  readonly valid?: () => boolean;
+  prepare: () => Prepared<unknown> | undefined;
+} & (
   | { readonly owner?: Origin; readonly parts?: never }
-  | { readonly parts: Change[]; readonly valid: () => boolean }
+  | { readonly parts: Change[] }
 );
 
 // [LAW:one-source-of-truth] Each declared write keeps the pairing of the
@@ -45,21 +54,32 @@ export function writes<W extends symbol>(
   }
   let duplicate: Reading<W, unknown> | undefined;
 
-  function partial<T>(target: Reference<W, T>, parts: Change[]): Assignment {
+  function changing<T>(
+    target: Reference<W, T>,
+    transform:
+      | { parts: Change[] }
+      | { source: Lifetime<W>; apply: (current: T) => T },
+  ): Assignment {
     let valid = () => true;
     return {
-      parts,
+      ...transform,
       valid: () => valid(),
       prepare() {
         const location = members.value(target);
         if (!location) return undefined;
         const { unchanged } = members.snapshot();
-        valid = () => unchanged(target);
+        valid = () =>
+          unchanged(target) &&
+          (!("source" in transform) || !!members.get(transform.source));
         let next = location.read();
-        for (const part of parts) {
+        if ("apply" in transform) {
           if (!valid()) return undefined;
-          next = part.apply(next) as T;
-        }
+          next = transform.apply(next);
+        } else
+          for (const part of transform.parts) {
+            if (!valid()) return undefined;
+            next = part.apply(next) as T;
+          }
         return valid() ? location.prepare(next) : undefined;
       },
     };
@@ -97,11 +117,18 @@ export function writes<W extends symbol>(
           end: coverage.end,
           apply: (previous) => coverage.replace(previous as T, next),
         });
-        if (!current) assignments.set(target, partial(target, parts));
+        if (!current) assignments.set(target, changing(target, { parts }));
       },
     };
   }
   return {
+    update<T>(
+      source: Lifetime<W>,
+      target: Reference<W, T>,
+      apply: (value: T) => T,
+    ) {
+      assignments.set(target, changing(target, { source, apply }));
+    },
     commands: declare(checkOpen, "calculation"),
     declare,
     written(ref: Reading<W, unknown>, owner: object) {
@@ -133,7 +160,7 @@ export function writes<W extends symbol>(
           ? assignment.parts.some((part) => conflicts(part.owner, part))
           : conflicts(assignment.owner);
         if (conflict) return { cause: "conflicting writes", target } as const;
-        if (assignment.parts && !assignment.valid())
+        if (assignment.valid && !assignment.valid())
           return { cause: "conflicting writes", target } as const;
       }
       return undefined;

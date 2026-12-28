@@ -16,14 +16,18 @@ export type Advance = Report & {
 };
 
 type Run = (
-  begin: () => number,
+  begin: () => number | undefined,
   commit: (count: number) => void,
   next: () => Interval,
 ) => Report;
 
 // Only an accepted interval spends a step. Idle time can advance in one
 // span. A separately accepted edit cannot increment the simulation clock.
-export function clock(step: Step, run: Run) {
+export function clock(
+  step: Step,
+  run: Run,
+  due: (at: number) => number | undefined,
+) {
   const ms = step.value;
   if (!Number.isFinite(ms) || ms <= 0)
     throw RangeError("expected a positive simulation step");
@@ -37,7 +41,7 @@ export function clock(step: Step, run: Run) {
     Object.freeze({ unit: "simulation tick", value });
   const next = (): Interval =>
     Object.freeze({ start: instant(), end: instant(at + 1), step });
-  function spend(begin: () => number): Advance {
+  function spend(begin: () => number | undefined): Advance {
     const start = at;
     const outcome = run(
       begin,
@@ -56,7 +60,7 @@ export function clock(step: Step, run: Run) {
       !Number.isSafeInteger(at + count)
     )
       throw RangeError("expected a representable tick count");
-    return spend(() => (paused ? 0 : count));
+    return spend(() => (paused ? undefined : count));
   }
   function intervals(host: Duration) {
     const next = accumulate(part, scaled(host, duration(rate)), interval);
@@ -69,7 +73,7 @@ export function clock(step: Step, run: Run) {
       throw RangeError("invalid interval budget");
     const host = duration(elapsed.value);
     return spend(() => {
-      if (paused) return 0;
+      if (paused) return undefined;
       const next = intervals(host);
       owed += next.steps;
       part = next.remainder;
@@ -79,7 +83,8 @@ export function clock(step: Step, run: Run) {
   function setRate(next: number, elapsed?: Elapsed): Advance {
     if (!Number.isFinite(next) || next <= 0)
       throw RangeError("expected a positive playback rate");
-    const outcome = elapsed === undefined ? spend(() => 0) : elapse(elapsed);
+    const outcome =
+      elapsed === undefined ? spend(() => undefined) : elapse(elapsed);
     if (outcome.accepted) rate = next;
     return outcome;
   }
@@ -87,6 +92,17 @@ export function clock(step: Step, run: Run) {
     const outcome = setRate(next);
     if (outcome.accepted) paused = stop;
     return outcome;
+  }
+  function delayUntil(deadline: Tick): Elapsed | undefined {
+    const due = deadline.value;
+    if (!Number.isSafeInteger(due) || due < 0)
+      throw RangeError("expected an exact tick");
+    if (paused) return undefined;
+    if (owed || due <= at) return { unit: "host ms", value: 0 };
+    const value = delay(due - at, interval, part, duration(rate));
+    if (intervals(duration(value)).steps !== due - at)
+      throw RangeError("host delay skips deadline");
+    return { unit: "host ms", value };
   }
   return {
     pause: () => playback(true),
@@ -99,22 +115,19 @@ export function clock(step: Step, run: Run) {
       return rate;
     },
     elapse,
-    delayUntil(deadline: Tick): Elapsed | undefined {
-      const due = deadline.value;
-      if (!Number.isSafeInteger(due) || due < 0)
-        throw RangeError("expected an exact tick");
-      if (paused) return undefined;
-      if (owed || due <= at) return { unit: "host ms", value: 0 };
-      const value = delay(due - at, interval, part, duration(rate));
-      if (intervals(duration(value)).steps !== due - at)
-        throw RangeError("host delay skips deadline");
-      return { unit: "host ms", value };
-    },
     get backlog() {
       return owed;
     },
     get remainder() {
       return { unit: "simulation ms", decimal: milliseconds(part) } as const;
+    },
+    delayUntil,
+    get wake() {
+      const requested = due(at);
+      if (requested === undefined || paused) return undefined;
+      const tick = instant(requested);
+      const wait = delayUntil(tick);
+      return wait && { tick, delay: wait };
     },
     get step(): Step {
       return { unit: "simulation ms", value: ms };

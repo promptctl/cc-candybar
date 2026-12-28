@@ -2,17 +2,17 @@ import { checkedAccess, NumericalFault } from "./provision.js";
 import type { Interval, Step, Operation } from "./description.js";
 import { hold, type Capture, type Scalar } from "./values.js";
 
-export interface AdvanceNeed {
-  readonly kind: "advance";
-  readonly cause: string;
-}
+import { captureNeeds, type Need } from "./needs.js";
 export interface TimedOccurrence<E extends Scalar = Scalar> {
   readonly offset: Step;
   readonly payload: E;
 }
-export interface Activity<E extends Scalar = Scalar> {
+export interface Activity<
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> {
   readonly occurrences?: ReadonlyArray<E | TimedOccurrence<E>>;
-  readonly needs: readonly AdvanceNeed[];
+  readonly needs: ReadonlyArray<Need<K>>;
 }
 // Only the solver knows whether it can recover its previous state.
 export interface LostState {
@@ -48,26 +48,37 @@ type Between<P extends number> = { [F in P]: Exchange<F, Exclude<P, F>> }[P];
 type Covered<O> = O extends readonly unknown[]
   ? Between<Position<keyof O>>
   : never;
-export interface Evolved<S, O, E extends Scalar = Scalar> extends Activity<E> {
+export interface Evolved<
+  S,
+  O,
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> extends Activity<E, K> {
   readonly exchanges?: ReadonlyArray<Covered<O>>;
   readonly kind?: never;
   readonly next: S;
   readonly output: O;
 }
-export type Evolution<S, I, O, E extends Scalar = Scalar> = {
+export type Evolution<
+  S,
+  I,
+  O,
+  E extends Scalar = Scalar,
+  K extends PropertyKey = never,
+> = {
   readonly initial: S;
   readonly supports?: Operation<Step, boolean>;
   readonly evolve: (
     prior: S,
     input: I,
     interval: Interval,
-  ) => Evolved<S, O, E> | LostState;
+  ) => Evolved<S, O, E, K> | LostState;
 } & ([S] extends [Scalar]
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
 
 export interface PreparedEvolution<O = readonly unknown[]> {
-  readonly needs: readonly AdvanceNeed[];
+  readonly needs: readonly Need[];
   readonly occurrences?: readonly TimedOccurrence[];
   readonly exchanges?: readonly Exchange[];
   readonly output: O;
@@ -76,18 +87,13 @@ export interface PreparedEvolution<O = readonly unknown[]> {
 
 // Retain the requested work and facts before the author reuses its buffers.
 function activity(
-  result: Activity,
-  step: Step,
-  read: ReturnType<typeof checkedAccess>,
+  result: Activity<Scalar, PropertyKey>,
+  interval: Interval,
+  check: () => void,
 ) {
-  const requests = read(result, "needs");
-  const count = read(requests, "length");
-  const needs: AdvanceNeed[] = [];
-  for (let i = 0; i < count; i++) {
-    const need = read(requests, i);
-    if (!need) throw Error("missing interval need");
-    needs.push({ kind: read(need, "kind"), cause: read(need, "cause") });
-  }
+  const read = checkedAccess(check);
+  const { step } = interval;
+  const needs = captureNeeds(read(result, "needs"), interval.end.value, check);
   const values = read(result, "occurrences");
   if (!values) return { needs };
   const length = read(values, "length");
@@ -127,7 +133,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
     ): PreparedEvolution {
       return {
         output: [],
-        ...activity(operation(interval), interval.step, checkedAccess(check)),
+        ...activity(operation(interval), interval, check),
       };
     },
   };
@@ -137,7 +143,7 @@ export function periodic(operation: Operation<Interval, Activity>) {
 // not replace that history until the entire interval commits.
 export function history<S, I, O, U = never>(
   owner: object,
-  rule: Evolution<S, I, O>,
+  rule: Evolution<S, I, O, Scalar, PropertyKey>,
   checkWorld: () => void,
   input: (
     sample: (use: U) => () => unknown,
@@ -180,7 +186,7 @@ export function history<S, I, O, U = never>(
       const next = Reflect.apply(capture, rule, [proposed]);
       const output = read(result, "output");
       return {
-        ...activity(result, interval.step, read),
+        ...activity(result, interval, check),
         exchanges: read(result, "exchanges"),
         output,
         publish() {

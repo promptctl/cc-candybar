@@ -1,6 +1,14 @@
+import type { Timing } from "./schedule.js";
 import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
+import {
+  prepareNeeds,
+  cancelDeadline,
+  resolveNeeds,
+  listens,
+  type Need,
+} from "./needs.js";
 import type { PreparedEvolution } from "./evolution.js";
 import type { Applied, Contribution, Delivery } from "./contribution.js";
 import type { Interval } from "./description.js";
@@ -18,7 +26,15 @@ import {
   type Dependency,
 } from "./order.js";
 
-export function dependencies<W extends symbol>() {
+type Needs<W extends symbol> = ReadonlyArray<Need<Dependency<W>>>;
+function listening<W extends symbol>(
+  step: Calculation<W>,
+  input: Dependency<W>,
+  needs = "needs" in step.rule ? step.rule.needs : undefined,
+) {
+  return !needs || listens(needs, input);
+}
+export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
   let plan = empty<W>();
   const noInput: readonly unknown[] = [];
   let latest: { to: Lifetime<W> } | undefined;
@@ -32,6 +48,13 @@ export function dependencies<W extends symbol>() {
   type Earlier = WeakMap<Dependency<W>, () => unknown>;
   const overridden = new Map<Reading<W, unknown>, Earlier>();
   return {
+    wake(owner: Lifetime<W>) {
+      const step = plan.steps.get(owner);
+      if (!step || !("evolve" in step.rule))
+        throw Error("lost waiting participant");
+      cancelDeadline(step.rule);
+      schedule(step);
+    },
     occupied(
       target: object,
       range: Span | undefined,
@@ -58,21 +81,19 @@ export function dependencies<W extends symbol>() {
       const step = steps.get(owner);
       return !!step && plan.declared.has(step);
     },
-    get pending() {
-      return ready.size !== 0;
-    },
-    get requiresInterval() {
-      return timed.size !== 0;
+    pending(mode: "direct" | "interval") {
+      return ready.size !== 0 || (mode === "interval" && timed.size !== 0);
     },
     invalidate(
+      due: Array<Calculation<W>>,
       prepared: ReadonlyMap<Reading<W, unknown>, Read<unknown>>,
       prior: Sample<W>,
       retiring: ReadonlySet<Lifetime<W>>,
       overrides:
         | ((target: Reading<W, unknown>, coverage: Span | undefined) => boolean)
         | undefined,
+      responds = listening<W>,
     ) {
-      const due: Array<Calculation<W>> = [];
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
       for (const [reading, proposed] of prepared) {
         let changedOutput = false;
@@ -103,7 +124,7 @@ export function dependencies<W extends symbol>() {
         const preserve = changedOutput && !existing;
         let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
-          if (retiring.has(step.owner)) continue;
+          if (retiring.has(step.owner) || !responds(step, input)) continue;
           if (input.when === "accepted") {
             if (
               differs(
@@ -128,7 +149,7 @@ export function dependencies<W extends symbol>() {
           for (const reading of prepared.keys()) overridden.delete(reading);
         for (const [reading, capture] of previous)
           overridden.set(reading, capture);
-        for (const step of due) schedule(step);
+        for (const step of due) if (!retiring.has(step.owner)) schedule(step);
       };
     },
     change(
@@ -165,6 +186,10 @@ export function dependencies<W extends symbol>() {
           const outstanding = [...ready, ...timed];
           ready.clear();
           timed.clear();
+          for (const owner of retiring) {
+            const rule = baseline.get(owner)?.rule;
+            if (rule && "evolve" in rule) cancelDeadline(rule);
+          }
           plan = ordered.plan;
           for (const step of outstanding)
             if (!retiring.has(step.owner)) schedule(step);
@@ -175,6 +200,7 @@ export function dependencies<W extends symbol>() {
       };
     },
     evaluate(
+      due: Array<Calculation<W>>,
       writes: Writes<W>,
       prior: Sample<W>,
       snapshot: {
@@ -239,10 +265,10 @@ export function dependencies<W extends symbol>() {
         owner: Lifetime<W>;
         resolve: Consequence<W>;
       }> = [];
+      let proposedNeeds: Map<Calculation<W>, Needs<W>> | undefined;
       let calculated: Map<Calculation<W>, unknown[]> | undefined;
       function enqueue(step: Calculation<W>) {
-        if (!interval && plan.timed.has(step))
-          commit.push(() => schedule(step));
+        if (!interval && plan.timed.has(step)) due.push(step);
         else pending.add(step);
       }
       function deliver(owner: Lifetime<W>, value: unknown) {
@@ -295,11 +321,20 @@ export function dependencies<W extends symbol>() {
           for (const fact of result.occurrences)
             emissions.push({ origin: step.owner, position, ...fact });
         }
+        const needs = resolveNeeds(step.inputs, result.needs);
+        if (
+          needs.some((need) => need.kind === "change") ||
+          rule.needs.some((need) => need.kind === "change")
+        ) {
+          proposedNeeds ??= new Map();
+          proposedNeeds.set(step, needs);
+        }
+        const next = prepareNeeds(rule, needs, step.owner, future);
+        if (next.immediate) due.push(step);
         commit.push(() => {
           if ("receiving" in rule) rule.receiving?.consume();
           result.publish?.();
-          rule.needs = result.needs;
-          if (rule.needs.length) schedule(step);
+          next.publish();
         });
         return result.output;
       }
@@ -349,7 +384,11 @@ export function dependencies<W extends symbol>() {
               for (const { input, step: consumer } of plan.consumers.get(
                 reading,
               ) ?? []) {
-                if (input.when !== "current" || pending.scheduled.has(consumer))
+                if (
+                  input.when !== "current" ||
+                  pending.scheduled.has(consumer) ||
+                  !listening(consumer, input)
+                )
                   continue;
                 checkActive();
                 const capture = current(reading);
@@ -388,6 +427,9 @@ export function dependencies<W extends symbol>() {
         }
       }
       return {
+        responds(step: Calculation<W>, input: Dependency<W>) {
+          return listening(step, input, proposedNeeds?.get(step));
+        },
         evidence: {
           consequences,
           emissions,
@@ -404,6 +446,7 @@ export function dependencies<W extends symbol>() {
       };
     },
     dispose() {
+      future?.clear();
       plan = empty<W>();
       ready.clear();
       timed.clear();

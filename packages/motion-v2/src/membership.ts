@@ -1,8 +1,9 @@
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
+import { queued, schedule, type Timing, type Request } from "./schedule.js";
 import { clock } from "./clock.js";
-import type { Step, Interval, Tick } from "./description.js";
+import type { Step, Interval } from "./description.js";
 import {
   streams,
   type Evidence,
@@ -62,13 +63,10 @@ export interface Observations<W extends symbol, Stamp extends object> {
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-function open<W extends symbol>(
-  _scope: W,
-  timing?: { step: Step; tick: () => Tick },
-) {
+function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   const members = registry<W>();
   const required = requirements<W>();
-  const graph = dependencies<W>();
+  const graph = dependencies<W>(timing?.pending);
   const events = streams();
   const observers = watches(members);
   function subscribe<const P extends Producers<W>>(
@@ -82,6 +80,10 @@ function open<W extends symbol>(
   const replies = responses<W>(
     (controller, action) => change<undefined>(controller, action),
     () => revision,
+    () => {
+      const next = timing?.pending.next;
+      return !!next && queued(next) && next.tick === timing?.tick().value;
+    },
   );
   let stopped: "disposed" | Fault | undefined;
   const interrupted = Symbol("world unavailable");
@@ -204,6 +206,7 @@ function open<W extends symbol>(
   function change<const R extends Selection<W>>(
     target: object,
     request:
+      | Request<W>
       | ((edit: TimedEdit<W>) => R)
       | {
           readonly advance: (revision: number, events?: Evidence) => void;
@@ -218,15 +221,16 @@ function open<W extends symbol>(
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
       );
+      const round = typeof request !== "function" && "advance" in request;
       try {
         const plan = proposal<W, R>(
           members,
           required,
           graph,
           resources,
-          typeof request === "function" ? request : undefined,
-          timing?.step,
-          typeof request === "function" ? undefined : request.interval,
+          round ? undefined : request,
+          timing,
+          round ? request.interval : undefined,
         );
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
@@ -239,7 +243,7 @@ function open<W extends symbol>(
         resources.accept();
         const published = commit((at) => {
           const result = plan.publish();
-          if (typeof request !== "function") request.advance(at, plan.evidence);
+          if (round) request.advance(at, plan.evidence);
           if (timing && plan.retiring.size) {
             const tick = timing.tick();
             for (const target of plan.retiring)
@@ -247,19 +251,15 @@ function open<W extends symbol>(
           }
           return result;
         });
-        if (notify) {
-          exclusive("delivering observations", notify);
-          replies.drain();
-        }
+        if (notify) exclusive("delivering observations", notify);
+        // An input may have been consumed or cancelled without changing any
+        // observed value. Responses behind it can now take their turn.
+        replies.drain();
         return published;
       } catch (error) {
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
-        if (
-          error instanceof NumericalFault &&
-          typeof request !== "function" &&
-          request.interval
-        ) {
+        if (error instanceof NumericalFault && round && request.interval) {
           stopped = Object.freeze<Fault>({
             accepted: false,
             cause: "numerical fault",
@@ -310,7 +310,7 @@ function open<W extends symbol>(
 
   function dispose(): Outcome<undefined> {
     if (stopped === "disposed") return ended(dispose);
-    return enter(dispose, () =>
+    const result = enter(dispose, () =>
       commit((at) => {
         stopped = "disposed";
         if (timing) events.dispose(at, timing.tick());
@@ -320,13 +320,15 @@ function open<W extends symbol>(
         return undefined;
       }),
     );
+    if (result.accepted) replies.drain();
+    return result;
   }
 
   let calculating = false;
   // Only start consuming an elapsed budget after entering the world.
   // A nested or disposed request must leave all pending time untouched.
   function run(
-    begin: () => number,
+    begin: () => number | undefined,
     progress: (count: number) => void,
     timed?: {
       next: () => Interval;
@@ -351,11 +353,33 @@ function open<W extends symbol>(
       calculating = true;
       try {
         let remaining = begin();
+        if (remaining === undefined) return accepted(undefined);
         let last = revision;
-        while (
-          remaining &&
-          (graph.pending || (timed && graph.requiresInterval))
-        ) {
+        for (;;) {
+          const request = timed && timing?.pending.next;
+          const tick = request && timing?.tick().value;
+          if (request && tick === request.tick) {
+            if (request.kind === "wake") {
+              graph.wake(request.owner);
+              continue;
+            }
+            const outcome = change<undefined>(request.owner, request);
+            if (!outcome.accepted) return outcome;
+            last = outcome.revision;
+            const closed = unavailable(calculate);
+            if (closed) return closed;
+            continue;
+          }
+          if (!remaining) break;
+          if (!graph.pending(timed ? "interval" : "direct")) {
+            const count =
+              request && tick !== undefined
+                ? Math.min(remaining, request.tick - tick)
+                : remaining;
+            progress(count);
+            remaining -= count;
+            continue;
+          }
           const interval = timed?.next();
           const result = change<undefined>(calculate, {
             advance(at, events) {
@@ -369,9 +393,8 @@ function open<W extends symbol>(
           last = result.revision;
           remaining--;
           const closed = unavailable(calculate);
-          if (remaining && closed) return closed;
+          if (closed && (remaining || timing?.pending.next)) return closed;
         }
-        if (remaining) progress(remaining);
         return accepted(undefined, last);
       } finally {
         calculating = false;
@@ -390,7 +413,7 @@ function open<W extends symbol>(
       return stopped === "disposed" ? undefined : stopped;
     },
     get needsCalculation() {
-      return !stopped && graph.pending;
+      return !stopped && graph.pending("direct");
     },
     dispose,
     get revision() {
@@ -464,8 +487,15 @@ function open<W extends symbol>(
   return {
     world,
     edit,
+    due(at: number) {
+      if (stopped) return undefined;
+      const next = timing?.pending.next?.tick;
+      return graph.pending("interval")
+        ? Math.min(at + 1, next ?? Infinity)
+        : next;
+    },
     advance(
-      begin: () => number,
+      begin: () => number | undefined,
       progress: (count: number) => void,
       next: () => Interval,
     ) {
@@ -494,11 +524,12 @@ export function createWorld<W extends symbol>(scope: W) {
 }
 export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   const fixed = Object.freeze({ unit: step.unit, value: step.value });
-  const { world, advance, edit, observations, subscribe } = open(scope, {
+  const { world, advance, due, edit, observations, subscribe } = open(scope, {
     step: fixed,
+    pending: schedule<W>(),
     tick: () => time.tick,
   });
-  const time: ReturnType<typeof clock> = clock(fixed, advance);
+  const time: ReturnType<typeof clock> = clock(fixed, advance, due);
   return Object.assign(
     world,
     { time, edit, subscribe } as const,

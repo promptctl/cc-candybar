@@ -1,5 +1,5 @@
 import type { Port, Route, Supply } from "./contribution.js";
-import type { Receiver, Operation, Interval } from "./description.js";
+import type { Receiver, Operation, Interval, Tick } from "./description.js";
 import type { Output } from "./output.js";
 import type { InputAt } from "./input.js";
 import type { Activity, Evolution } from "./evolution.js";
@@ -15,7 +15,12 @@ import type {
   Reference,
   Transformation,
 } from "./access.js";
-import type { Declarations, Endpoints, Provider } from "./requirements.js";
+import type {
+  Alias,
+  Declarations,
+  Endpoints,
+  Provider,
+} from "./requirements.js";
 import type { Inputs, Projection } from "./operation.js";
 import type { Description, Capture, Scalar } from "./values.js";
 import type { Writes } from "./writes.js";
@@ -35,6 +40,7 @@ export type Layout<W extends symbol, T extends readonly unknown[]> = {
     ? never
     : unknown);
 export type Roles = readonly [PropertyKey, ...PropertyKey[]];
+export type Role<D extends Roles> = NoInfer<D[number] | Alias<D[number]>>;
 export type Sources<W extends symbol, D extends Roles> = Readonly<
   Record<NoInfer<D[number]>, InputAt<W, unknown> | undefined>
 >;
@@ -44,7 +50,7 @@ export type Integration<S, R, I, T, D extends Roles, P, E extends Scalar> =
       roles: D,
       provider: P,
       project: (batch: R | undefined, ...inputs: Inputs<D, P>) => I,
-      rule: Evolution<S, I, T, E>,
+      rule: Evolution<S, I, T, E, Role<D>>,
     ];
 export interface BatchEdit<W extends symbol> {
   receive<
@@ -73,10 +79,22 @@ export interface BatchEdit<W extends symbol> {
     roles: D,
     provider: P,
     project: (batch: NoInfer<R> | undefined, ...inputs: Inputs<D, P>) => I,
-    rule: Evolution<S, I, NoInfer<T>, E>,
+    rule: Evolution<S, I, NoInfer<T>, E, Role<D>>,
   ): Local<Receiving<W, Q> & Events<W, E>>;
 }
 export interface EvolutionEdit<W extends symbol> {
+  at<T>(
+    tick: Tick,
+    cause: string,
+    target: Reference<W, T> | Local<Reference<W, T>>,
+    update: Operation<NoInfer<T>, NoInfer<T>>,
+  ): Local<Lifetime<W>>;
+  queue: EvolutionEdit<W>["at"];
+  queueRelease(
+    tick: Tick,
+    cause: string,
+    target: Lifetime<W> | Local<Lifetime<W>>,
+  ): Local<Lifetime<W>>;
   transform<
     S,
     I,
@@ -86,7 +104,7 @@ export interface EvolutionEdit<W extends symbol> {
     const R extends Selection<W>,
     const E extends Scalar = Scalar,
   >(
-    rule: Evolution<S, I, D, E>,
+    rule: Evolution<S, I, D, E, Role<K>>,
     roles: K,
     provider: P,
     project: NoInfer<Projection<K, P, I>>,
@@ -147,7 +165,7 @@ export interface EvolutionEdit<W extends symbol> {
     const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
-    rule: Evolution<S, I, NoInfer<T>, E>,
+    rule: Evolution<S, I, NoInfer<T>, E, Role<D>>,
     roles: D,
     provider: P,
     project: NoInfer<Projection<D, P, I>>,

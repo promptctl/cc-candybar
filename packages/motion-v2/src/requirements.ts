@@ -10,6 +10,9 @@ import {
 } from "./access.js";
 import type { Operation } from "./description.js";
 
+export function roleKey(role: PropertyKey) {
+  return typeof role === "number" ? String(role) : role;
+}
 export interface Requirement<K extends PropertyKey, T> {
   readonly role: K;
   readonly consumes?: never;
@@ -55,10 +58,12 @@ export type Endpoints<W extends symbol, D extends Declarations, Draft = false> =
 type Key<D> = D extends { readonly role: infer K } ? K : D;
 // A dynamic key without an index signature makes no promise about the
 // selected type. A tuple position and its decimal spelling are one key.
-type Alias<K> = K extends number
+export type Alias<K> = K extends number
   ? `${K}`
   : K extends `${infer N extends number}`
-    ? N
+    ? number extends N
+      ? never
+      : N
     : never;
 // A tuple supplies its declared positions. Its number index does not
 // describe arbitrary properties such as "-1" or "1.5".
@@ -137,7 +142,7 @@ export function select<
       return { cause: "missing role", target: roles, role: index } as const;
     const hasRule = typeof item === "object" || typeof item === "function";
     const role = hasRule ? get(item, "role") : item;
-    const property = typeof role === "number" ? String(role) : role;
+    const property = roleKey(role);
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
@@ -195,17 +200,26 @@ export function requirements<W extends symbol>() {
   // directly even if many independent readers share its location.
   interface Index {
     readonly readers: Set<Use<W>>;
+    validators?: Set<Use<W>>;
     occupant?: { use: Use<W>; group: ReadonlyArray<Use<W>> };
   }
   const incoming = new Map<object, Index>();
   // [LAW:one-source-of-truth] Subtract the exact departing owners without
   // changing what the currently accepted world retains.
-  function* surviving(target: object, retiring: ReadonlySet<Lifetime<W>>) {
+  function* surviving(
+    target: object,
+    retiring: ReadonlySet<Lifetime<W>>,
+    purpose: "release" | "change",
+  ) {
     const uses = incoming.get(target);
     if (!uses) return;
     const claim = uses.occupant?.use;
     if (claim && !retiring.has(claim.owner)) yield claim;
-    for (const use of uses.readers) if (!retiring.has(use.owner)) yield use;
+    if (uses.validators)
+      for (const use of uses.validators)
+        if (!retiring.has(use.owner)) yield use;
+    if (purpose === "release")
+      for (const use of uses.readers) if (!retiring.has(use.owner)) yield use;
   }
   return {
     claimAt(slot: Claimable<W>): Claim<W> | undefined {
@@ -248,7 +262,7 @@ export function requirements<W extends symbol>() {
       source: Read<unknown>,
       retiring: ReadonlySet<Lifetime<W>>,
     ) {
-      for (const use of surviving(target, retiring)) {
+      for (const use of surviving(target, retiring, "change")) {
         const conflict = incompatible(use, source);
         if (conflict) return conflict;
       }
@@ -276,7 +290,7 @@ export function requirements<W extends symbol>() {
     },
     releaseConflict(retiring: ReadonlySet<Lifetime<W>>) {
       for (const target of retiring) {
-        for (const use of surviving(target, retiring))
+        for (const use of surviving(target, retiring, "release"))
           return {
             cause: "required endpoint",
             target,
@@ -291,6 +305,7 @@ export function requirements<W extends symbol>() {
         if (!entries)
           incoming.set(use.reading, (entries = { readers: new Set() }));
         if (use.exclusive) entries.occupant = { use, group: uses };
+        else if (use.accepts) (entries.validators ??= new Set()).add(use);
         else entries.readers.add(use);
       }
       return (): undefined => {
@@ -299,8 +314,13 @@ export function requirements<W extends symbol>() {
           // The retiring claim may have been replaced in this same edit.
           if (!current) continue;
           if (current.occupant?.use === use) delete current.occupant;
+          else if (use.accepts) current.validators?.delete(use);
           else current.readers.delete(use);
-          if (!current.readers.size && !current.occupant)
+          if (
+            !current.readers.size &&
+            !current.occupant &&
+            !current.validators?.size
+          )
             incoming.delete(use.reading);
         }
       };

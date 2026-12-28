@@ -12,7 +12,13 @@ import type { Receiver } from "./description.js";
 import { Portion } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
-import type { Step, Interval } from "./description.js";
+import {
+  checkDeadline,
+  source,
+  type Request,
+  type Timing,
+} from "./schedule.js";
+import type { Interval, Tick } from "./description.js";
 import {
   history,
   periodic,
@@ -57,6 +63,7 @@ import type {
   MaterialEdit,
   Layout,
   Roles,
+  Role,
   Sources,
   Integration,
   Selection,
@@ -66,8 +73,11 @@ import type {
 // namespace, pending storage or a way to return freshly issued bindings.
 export function additions<W extends symbol>(
   resources: ReturnType<typeof provision>,
-  step: Step | undefined,
+  timing: Timing<W> | undefined,
+  interval: Interval | undefined,
 ) {
+  const step = timing?.step;
+  const deadlines: Array<Request<W>> = [];
   const names = new Map<object, Lifetime<W>>();
   const pending = registry<W>();
   interface Connection {
@@ -236,7 +246,61 @@ export function additions<W extends symbol>(
     });
   }
 
+  function scheduleRequest<R extends Lifetime<W>>(
+    tick: Tick,
+    cause: string,
+    target: R | Local<R>,
+    build: (
+      when: { owner: Lifetime<W>; tick: number; cause: string },
+      ref: R,
+    ) => Request<W>,
+  ) {
+    const owner = pending.reserveLink();
+    const name = new Local<Lifetime<W>>();
+    names.set(name, owner.ref);
+    const ref = resolve(target);
+    if (!ref) {
+      failure ??= { cause: "inactive endpoint", role: "target", target };
+      return name;
+    }
+    if (!timing)
+      return resources.prepare(owner.ref, () => {
+        throw Error("expected a timed world");
+      });
+    const at = resources.prepare(owner.ref, () => {
+      if (resources.get(tick, "unit") !== "simulation tick")
+        throw Error("expected a simulation tick");
+      return resources.get(tick, "value");
+    });
+    const request = build({ owner: owner.ref, tick: at, cause }, ref);
+    deadlines.push(request);
+    if (request.kind === "release" && !(target instanceof Local))
+      releases.push(request.target);
+    links.push({
+      uses: request.kind === "release" ? [] : [request],
+      enroll: (release) => owner.enroll(timing.pending.add(request, release)),
+    });
+    return name;
+  }
+  const releases: Array<Lifetime<W>> = [];
   const commands: Additions<W> & EvolutionEdit<W> = {
+    at(tick, cause, target, update) {
+      return scheduleRequest(tick, cause, target, (when, ref) =>
+        source(when, "source", ref, update),
+      );
+    },
+    queue(tick, cause, target, update) {
+      return scheduleRequest(tick, cause, target, (when, ref) =>
+        source(when, "input", ref, update),
+      );
+    },
+    queueRelease(tick, cause, target) {
+      return scheduleRequest(tick, cause, target, (when, ref) => ({
+        ...when,
+        kind: "release",
+        target: ref,
+      }));
+    },
     derive(target, operation, roles, provider, project) {
       return commands.solve(
         [target],
@@ -341,7 +405,7 @@ export function additions<W extends symbol>(
       const R extends Selection<W>,
       const E extends Scalar,
     >(
-      definition: Evolution<S, I, D, E>,
+      definition: Evolution<S, I, D, E, Role<K>>,
       roles: K,
       provider: P,
       project: Projection<K, P, I>,
@@ -448,8 +512,24 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
       survives: (reading: Reading<W, unknown>) => boolean,
+      live: (target: Lifetime<W>) => boolean,
     ) {
       if (failure) return failure;
+      for (const target of releases)
+        if (!live(target))
+          return {
+            cause: "inactive endpoint",
+            role: "release",
+            target,
+          } as const;
+      if (timing)
+        for (const request of deadlines)
+          resources.prepare(request.owner, () =>
+            checkDeadline(
+              request.tick,
+              interval?.end.value ?? timing.tick().value,
+            ),
+          );
       for (const { uses } of links)
         for (const { reading, role } of uses)
           if (!requests.has(reading) && !survives(reading))

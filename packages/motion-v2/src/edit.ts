@@ -1,8 +1,10 @@
+import type { Calculation } from "./order.js";
 import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import type { registry, Lifetime, Reading } from "./access.js";
-import type { Interval, Step } from "./description.js";
+import type { Timing, Request } from "./schedule.js";
+import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
 import type {
   Edit,
@@ -23,10 +25,11 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   required: ReturnType<typeof requirements<W>>,
   graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
-  describe: ((draft: TimedEdit<W>) => R) | undefined,
-  step: Step | undefined,
+  describe: ((draft: TimedEdit<W>) => R) | Request<W> | undefined,
+  timing: Timing<W> | undefined,
   interval: Interval | undefined,
 ) {
+  const due: Array<Calculation<W>> = [];
   const retiring = new Set<Lifetime<W>>();
   let repeated: Lifetime<W> | undefined;
   const changes = writes(members, resources.checkActive, resources);
@@ -37,7 +40,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   ) {
     function adding() {
       guard();
-      return (added ??= additions<W>(resources, step)).commands;
+      return (added ??= additions<W>(resources, timing, interval)).commands;
     }
 
     function withdraw(target: Lifetime<W>): undefined {
@@ -49,6 +52,15 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     const draft: Edit<W> & EvolutionEdit<W> = {
       ...changes.declare(guard, scope?.owner),
+      queue(tick, cause, target, update) {
+        return adding().queue(tick, cause, target, update);
+      },
+      queueRelease(tick, cause, target) {
+        return adding().queueRelease(tick, cause, target);
+      },
+      at(tick, cause, target, update) {
+        return adding().at(tick, cause, target, update);
+      },
       withdraw,
       replace(target, description, ...policy) {
         withdraw(target);
@@ -160,12 +172,18 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let effects: ReturnType<typeof material<W>> | undefined;
   let outputs: Array<Lifetime<W>> | undefined;
   let round: ReturnType<typeof graph.evaluate> | undefined;
-  if (describe) {
+  if (describe && typeof describe !== "function") {
+    retiring.add(describe.owner);
+    if (describe.kind === "release") {
+      if (members.get(describe.target)) retiring.add(describe.target);
+    } else describe.apply(changes);
+  } else if (describe) {
     const issue = declare(describe, (guard) => describe(declaration(guard)));
     if (issue.cause) return issue;
     outputs = issue.outputs;
   } else {
     round = graph.evaluate(
+      due,
       changes.commands,
       members.sample,
       members.snapshot(),
@@ -210,6 +228,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
         required,
         retiring,
         (ref) => !!members.value(ref) && !departing.has(ref),
+        (ref) => !!members.get(ref) && !departing.has(ref),
       );
     if (invalid) return invalid;
     // Only a nested topology change can invalidate the selected order.
@@ -227,7 +246,15 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   if (invalid) return invalid;
   effects?.prepare();
   added?.prepare();
-  const selection = changes.prepare(round?.check);
+  const selection = changes.prepare(() => {
+    if (
+      describe &&
+      typeof describe !== "function" &&
+      !members.get(describe.owner)
+    )
+      return { cause: "inactive reference" as const, target: describe.owner };
+    return round?.check();
+  });
   if (selection.cause) return selection;
   const { prepared } = selection;
   function reading(ref: Reading<W, unknown>) {
@@ -256,11 +283,26 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       const invalid = added?.check(required, reading);
       if (invalid) return invalid;
       invalidate = graph.invalidate(
+        due,
         prepared,
         members.sample,
         retiring,
         round ? undefined : changes.covers,
+        round?.evidence && round.responds,
       );
+      // A final instant can still accept commands and resting results.
+      // Only a surviving request for another interval needs a successor.
+      if (
+        timing &&
+        (interval?.end.value ?? timing.tick().value) === Number.MAX_SAFE_INTEGER
+      ) {
+        const target =
+          added?.calculations[0]?.owner ??
+          added?.incoming[0]?.to ??
+          due.find((step) => !retiring.has(step.owner))?.owner;
+        if (target)
+          return { cause: "unrepresentable interval", target } as const;
+      }
       return undefined;
     },
     publish() {

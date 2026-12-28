@@ -49,6 +49,7 @@ export type Outcome<T> =
         | "foreign local"
         | "conflicting writes"
         | "stale calculation"
+        | "unrepresentable interval"
         | "repeated response"
         | Busy;
       readonly revision: number;

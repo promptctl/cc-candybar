@@ -1,6 +1,7 @@
 import type { inbox, Delivery, Path } from "./contribution.js";
 import type { Interval } from "./description.js";
-import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
+import type { Demand } from "./needs.js";
+import type { PreparedEvolution } from "./evolution.js";
 import type { Lifetime } from "./access.js";
 import type { InputAt } from "./input.js";
 import { overlaps } from "./coverage.js";
@@ -12,24 +13,22 @@ export type Dependency<W extends symbol> = Measurement<W> &
   Pick<InputAt<W, unknown>, "when">;
 type Sample<W extends symbol> = (use: Dependency<W>) => () => unknown;
 export type Rule<W extends symbol> =
-  | {
+  | (Demand<Dependency<W>> & {
       readonly path: Path<W>;
       readonly send: (
         sample: Sample<W>,
         check: () => void,
         interval: Interval,
       ) => Delivery<W>;
-      needs: readonly AdvanceNeed[];
-    }
+    })
   | {
       readonly evaluate: (
         sample: Sample<W>,
         check: () => void,
       ) => readonly unknown[];
     }
-  | {
+  | (Demand<Dependency<W>> & {
       readonly receiving?: ReturnType<typeof inbox<W>>;
-      needs: readonly AdvanceNeed[];
       readonly initialize?: (step: Interval["step"], check: () => void) => void;
       readonly evolve: (
         sample: Sample<W>,
@@ -37,7 +36,7 @@ export type Rule<W extends symbol> =
         interval: Interval,
         batch: readonly unknown[],
       ) => PreparedEvolution & { readonly resolve?: Consequence<W> };
-    };
+    });
 export interface Calculation<W extends symbol> {
   readonly rule: Rule<W>;
   readonly owner: Lifetime<W>;
