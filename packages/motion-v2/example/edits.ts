@@ -125,3 +125,40 @@ function invalid() {
   // @ts-expect-error Writes retain the endpoint's input type.
   world.edit((edit) => edit.set(left, "4"));
 }
+
+// The provider can submit another edit but cannot extend the current one.
+const delayed: Array<() => void> = [];
+const panel = result(
+  world.install({ id: scope, initial: { width: 2 } }, (value) => {
+    delayed.shift()?.();
+    return { ...value };
+  }),
+);
+function closed(command: () => void) {
+  try {
+    command();
+  } catch (error) {
+    if (error instanceof Error && error.message === "edit already submitted")
+      return;
+    throw error;
+  }
+  throw Error("changed a submitted edit");
+}
+const stamp = world.revision;
+result(
+  world.edit((edit) => {
+    edit.set(panel, { width: 10 });
+    delayed.push(() => {
+      closed(() => edit.set(b, 5));
+      closed(() => edit.set(panel, { width: 17 }));
+      result(world.set(a, 7));
+    });
+  }),
+);
+if (
+  world.revision !== stamp + 2 ||
+  result(world.read(panel)).width !== 10 ||
+  result(world.read(a)) !== 7 ||
+  result(world.read(b)) !== 3
+)
+  throw Error("changed the original write set");

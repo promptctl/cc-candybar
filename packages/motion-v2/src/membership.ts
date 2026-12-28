@@ -159,9 +159,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     describe: (edit: Writes<W>) => undefined,
   ): Outcome<undefined> {
     return access(target, () => {
-      const proposal = writes(members);
-      describe(proposal.commands);
-      const selection = proposal.prepare();
+      const selection = writes(members, describe);
       if (selection.cause) return { accepted: false, ...selection, revision };
       return exclusive("checking requirements", () => {
         for (const [ref, value] of selection.prepared) {
