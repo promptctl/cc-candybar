@@ -27,24 +27,22 @@ export interface Quantity<Unit extends string> {
   readonly value: number;
 }
 
-export interface Point<Frame> {
-  readonly frame: Frame;
-  readonly x: number;
-  readonly y: number;
-}
+type Components<Value> = Readonly<Record<"x" | "y", Value>>;
+export type Point<Frame> = Components<number> & { readonly frame: Frame };
 
 // [LAW:one-way-deps] Only mechanics constrains which spaces and units can
 // describe a load. A point in an artwork or screen frame is still a point.
 export type PhysicalFrame<Id extends symbol> = "world" | { readonly local: Id };
-type LoadUnit = "N" | "N s";
-export type LoadReceiver<Id extends symbol, Unit extends LoadUnit> = Subject<
-  Id,
-  { accepts: Unit }
+export type LoadReceiver = Subject<
+  symbol,
+  { accepts: "N" } | { accepts: "N s" }
 >;
 
-export interface AppliedLoad<Target extends LoadReceiver<symbol, LoadUnit>> {
-  readonly target: Target;
-  readonly at: Point<PhysicalFrame<Target["id"]>>;
-  readonly x: Quantity<Target["accepts"]>;
-  readonly y: Quantity<Target["accepts"]>;
-}
+// [LAW:types-are-the-program] Distribute over complete receivers so alternatives
+// cannot exchange their local frames or units.
+export type AppliedLoad<T extends LoadReceiver> = T extends LoadReceiver
+  ? Components<Quantity<T["accepts"]>> & {
+      readonly target: T;
+      readonly at: Point<PhysicalFrame<T["id"]>>;
+    }
+  : never;

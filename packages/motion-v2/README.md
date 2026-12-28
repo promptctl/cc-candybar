@@ -78,8 +78,8 @@ knowing which integration will eventually consume the description.
 import type { AppliedLoad, LoadReceiver, Operation, Point, Quantity } from "@promptctl/candymotion";
 
 const plateId = Symbol("plate"), grainId = Symbol("grain");
-const plate: LoadReceiver<typeof plateId, "N"> = { id: plateId, accepts: "N" };
-const grain: LoadReceiver<typeof grainId, "N s"> = { id: grainId, accepts: "N s" };
+const plate = { id: plateId, accepts: "N" } as const satisfies LoadReceiver;
+const grain = { id: grainId, accepts: "N s" } as const satisfies LoadReceiver;
 type Local = Point<{ local: typeof plateId }>;
 const project: Operation<Local, Point<"screen">> =
   p => ({ frame: "screen", x: 10 * p.x, y: 10 * p.y });
@@ -117,4 +117,26 @@ const spark: typeof push = { ...push, x: brightness };
 const edit: AppliedLoad<typeof grain> = brightness;
 // @ts-expect-error Naming a subject alone does not make it a load receiver.
 type Unsupported = AppliedLoad<{ id: typeof grainId }>;
+```
+
+A single input may accept either complete description. The target determines
+which measurements and local frame go with it.
+
+```ts
+import type { AppliedLoad, LoadReceiver } from "@promptctl/candymotion";
+
+const a = Symbol("a"), b = Symbol("b");
+const push = { id: a, accepts: "N s" } as const;
+const press = { id: b, accepts: "N" } as const;
+type Input = AppliedLoad<typeof push | typeof press>;
+const local = { frame: { local: a }, x: 0, y: 0 } as const;
+const hit: AppliedLoad<typeof push> = {
+  target: push, at: local,
+  x: { unit: "N s", value: 1 }, y: { unit: "N s", value: 0 },
+};
+const accepted: Input = hit;
+// @ts-expect-error A union of receivers still requires the matching load.
+const crossed: Input = { ...hit, target: press };
+// @ts-expect-error Even a generic receiver cannot mix force and impulse.
+const mixed: AppliedLoad<LoadReceiver> = { ...hit, y: { unit: "N", value: 0 } };
 ```
