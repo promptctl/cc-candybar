@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -45,15 +46,24 @@ function install(cwd, packageDir) {
 }
 
 function examplesFrom(pkg, cwd) {
-  cpSync(join(pkg, "example"), cwd, { recursive: true });
+  const directory = join(cwd, "example");
+  cpSync(join(pkg, "example"), directory, { recursive: true });
+  const files = readdirSync(directory)
+    .filter((file) => file.endsWith(".ts"))
+    .map((file) => `example/${file}`);
   const readme = readFileSync(join(pkg, "README.md"), "utf8");
+  for (const [path] of readme.matchAll(/\bexample\/[\w.-]+\.ts\b/g))
+    assert.ok(files.includes(path), `Missing documented example ${path}`);
+
+  // Keep the README snippets outside the directory containing shipped sources.
   const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
   assert.ok(examples.length);
-  return examples.map(([, code], index) => {
+  examples.forEach(([, code], index) => {
     const file = `example-${index}.ts`;
     writeFileSync(join(cwd, file), code + "\n");
-    return file;
+    files.push(file);
   });
+  return files;
 }
 
 test("a clean consumer can load the package and use its public types", (t) => {
@@ -63,7 +73,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
-  run(cwd, ["position.ts", "suspension.ts", ...files], "ES2022");
+  const solver = "example/rapier.ts";
+  run(cwd, files.filter((file) => file !== solver), "ES2022");
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
@@ -80,7 +91,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
       "@promptctl/rapier2d-compat"
     ],
   );
-  run(cwd, ["rapier.ts"], "ES2022,ESNext.Disposable,WebWorker");
+  run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
 });
 
 function run(cwd, files, lib) {

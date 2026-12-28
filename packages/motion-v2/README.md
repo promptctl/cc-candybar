@@ -25,6 +25,7 @@ stays at zero.
 A symbol in the `id` field identifies a subject within a description. Authors choose their own data
 and evolution rules. Here the outline and mechanics use the same local space.
 Width can be measured on any outline, including a stencil with no mechanics.
+The combined width of two copies needs only that number.
 The hinge needs two anchors. Measuring motor speed takes just a reading.
 In `example/suspension.ts`, a speed command also identifies the powered hinge.
 The sheet's selected point anchors the hinge and locates an impulse.
@@ -45,16 +46,34 @@ const panel: Sheet = {
   motion: { initial: 0, evolution: { local: sheet, rule: "translation" } },
 };
 const colored = { ...panel, paint: "blue" };
-const width: Operation<{ width: number }, number> = outline => outline.width;
-const stencil = { width: 4 };
-if (width(panel.outline) !== 4 || width(colored.outline) !== 4 || width(stencil) !== 4)
-  throw Error("width");
+type Outline = { readonly width: number };
+const width: Operation<Outline, number> = outline => outline.width;
+const twice: Operation<number, number> = size => size * 2;
+const pairWidth = (outline: Outline) => twice(width(outline));
+const stencil = { width: 3 };
+const blue = { ...stencil, paint: "blue" };
+const red = { ...blue, paint: "red" };
+if (twice(3) !== 6 || twice(4) !== 8) throw Error("pair width");
+for (const outline of [stencil, blue, red])
+  if (pairWidth(outline) !== 6) throw Error("stencil width");
+if (pairWidth(panel.outline) !== 8 || pairWidth(colored.outline) !== 8)
+  throw Error("sheet width");
+
+let size = 3, reads = 0;
+const stored = {
+  get width() { reads++; return size },
+  get paint(): never { throw Error("unrelated paint read") },
+};
+if (pairWidth(stored) !== 6) throw Error("stored width");
+size = 4;
+if (pairWidth(stored) !== 8 || reads !== 2) throw Error("changed width");
 // @ts-expect-error The measurement still requires a width.
 const unknownWidth: Parameters<typeof width>[0] = {};
 
-// A measurement authored without CandyMotion accepts either description.
-const span = (part: Anchor) => part.anchor * 2;
-if (span(panel) !== 6 || span(colored) !== 6) throw Error("anchor");
+// The same calculation gives the span between two symmetric mounting points.
+const span = (part: Anchor) => twice(part.anchor);
+if (span(panel) !== 6 || span(colored) !== 6 || span({ anchor: 2 }) !== 4)
+  throw Error("anchor");
 
 const stand: Subject<typeof base, Anchor> = { id: base, anchor: 1 };
 type Hinge = Relationship<typeof pivot, {

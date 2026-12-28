@@ -1,5 +1,5 @@
 import * as rapier from "@promptctl/rapier2d-compat";
-import { horizontal } from "./position.js";
+import { horizontal } from "./horizontal.js";
 
 // [LAW:one-way-deps] The application selects and owns the solver.
 await rapier.init();
