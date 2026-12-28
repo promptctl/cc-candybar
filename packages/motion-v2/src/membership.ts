@@ -206,13 +206,15 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   function change<const R extends Selection<W>>(
     target: object,
     request:
-      | Request<W>
+      | Exclude<Request<W>, { kind: "event" }>
+      | (Extract<Request<W>, { kind: "event" }> & {
+          readonly emit: ReturnType<typeof events.recording>["emit"];
+        })
       | ((edit: TimedEdit<W>) => R)
       | {
           readonly advance: (revision: number, events?: Evidence) => void;
           readonly interval?: Interval;
         },
-    onCommit?: (at: number) => void,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -245,9 +247,20 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         const published = commit((at) => {
           const result = plan.publish();
           if (round) request.advance(at, plan.evidence);
-          onCommit?.(at);
           if (timing && plan.retiring.size) {
             const tick = timing.tick();
+            if (
+              !round &&
+              typeof request !== "function" &&
+              request.kind === "event"
+            )
+              request.emit(
+                request.owner,
+                tick,
+                timing.step,
+                request.payload,
+                at,
+              );
             for (const target of plan.retiring)
               events.retire(target, "withdrawn", at, tick);
           }
@@ -366,18 +379,12 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
               graph.wake(request.owner);
               continue;
             }
-            const emit =
+            const outcome = change<undefined>(
+              request.owner,
               request.kind === "event"
-                ? (at: number) =>
-                    timed.emit(
-                      request.owner,
-                      timing.tick(),
-                      timing.step,
-                      request.payload,
-                      at,
-                    )
-                : undefined;
-            const outcome = change<undefined>(request.owner, request, emit);
+                ? { ...request, emit: timed.emit }
+                : request,
+            );
             if (!outcome.accepted) return outcome;
             last = outcome.revision;
             const closed = unavailable(calculate);
