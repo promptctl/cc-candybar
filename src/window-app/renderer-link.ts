@@ -233,7 +233,8 @@ export function receiveChanges(
   };
 }
 
-export interface DisplayView extends Omit<PanelView, "target"> {
+export interface DisplayView extends Omit<PanelView, "target" | "commit"> {
+  commit(presentation?: "presentation" | "covered"): void;
   activate(press: Press): Promise<string | undefined>;
   release(): void;
 }
@@ -258,6 +259,7 @@ export function remoteViews(
       const first = paint(reply);
       const nextChangeMs = paintHold(first.nextChangeMs);
       let released = false;
+      let committed = false;
       let busy = false;
       let until = sampledAt + nextChangeMs;
       let ended = false;
@@ -317,9 +319,14 @@ export function remoteViews(
               },
             }
           : { kind: "still" },
-        commit() {
-          ask({ kind: "commit", id }).catch(report);
-          if (reply.sampled) refill();
+        commit(presentation) {
+          // Acceptance consumes the view's shown events once. If a full
+          // transition owns the bar, its frames need no sampled pictures.
+          if (!committed) {
+            committed = true;
+            ask({ kind: "commit", id }).catch(report);
+          }
+          if (presentation !== "covered" && reply.sampled) refill();
         },
         async activate(press) {
           return (await ask({ kind: "press", id, press })) ?? undefined;

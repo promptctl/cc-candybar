@@ -157,17 +157,36 @@ async function measure(): Promise<string> {
   const seen: { page?: RendererPage } = {};
   let preview: PanelView["preview"];
   let startupSeed: number | undefined;
+  const startup = { reads: 0, presentations: 0, samples: 0 };
   let choice: "letters" | "shatter" = "shatter";
   const engine: WindowEngine = {
     receive() {},
     paintFailed: (_, { line }) => warnings.push(line),
     height: () => rows.length,
-    view: () => ({
-      ...viewOf(rows),
-      preview,
-      startupSeed,
-      switchAnimation: choice,
-    }),
+    view() {
+      const view = {
+        ...viewOf(rows),
+        preview,
+        startupSeed,
+        switchAnimation: choice,
+      };
+      if (startupSeed === undefined) return view;
+      startup.reads++;
+      return {
+        ...view,
+        nextChangeMs: 0,
+        commit() {
+          startup.presentations++;
+        },
+        canvas: {
+          kind: "sampled",
+          sample() {
+            startup.samples++;
+            return { rows: view.rows, nextChangeMs: Infinity };
+          },
+        },
+      };
+    },
   };
   // [LAW:effects-at-boundaries] Loop the two owners' messages through the
   // production link, so viewport changes race the same asynchronous replies.
@@ -806,10 +825,16 @@ async function measure(): Promise<string> {
   await until("startup settles", () => {
     const layer = assembly();
     if (!layer) return true;
+    if (!startup.presentations || startup.samples)
+      throw Error(
+        "Startup must acknowledge the bar without sampling covered meters",
+      );
     built ||= paintArea(layer).blue > firstBlue;
     return false;
   });
   if (!built) throw Error("Startup did not assemble the live blue row");
+  await until("resumed live meter after startup", () => startup.samples > 0);
+  if (startup.reads < 2) throw Error("Startup revealed an expired reading");
   await fresh.update(ready);
   if (assembly()) throw Error("A second presentation replayed startup");
   child.cancelAnimationFrame(turn);

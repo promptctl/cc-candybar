@@ -199,9 +199,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           return;
         }
         if (previewing && panel?.idle()) {
+          const layout = previewing.layout;
           previewing = undefined;
           queueMicrotask(() => {
-            if (!events.signal.aborted && !playing && !previewing) show();
+            if (events.signal.aborted || playing || previewing) return;
+            // The hidden status clock was stopped for the whole transition.
+            // Read one current view instead of replaying expired samples.
+            if (layout && phase().clock && now() >= current.until) redraw();
+            else show();
           });
         }
         if (!presented) {
@@ -226,9 +231,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             current.view &&
             live !== current.view
           ) {
-            live = current.view;
-            live.commit("presentation");
-            stopAnimation = animate(current.until);
+            if (previewing?.layout) current.view.commit("covered");
+            else {
+              live = current.view;
+              live.commit("presentation");
+              stopAnimation = animate(current.until);
+            }
           }
         }
         if (playing !== undefined && panel?.idle()) {
@@ -411,9 +419,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             return;
           }
           paint = frame;
-          // A layout transition covers the entire bar. Keep the newest
-          // sample for accepted() to reveal when the overlay comes down.
-          if (playing === undefined && !terminal && !previewing?.layout)
+          if (playing === undefined && !terminal)
             panel?.sample(() => {
               if (phase().clock && paint === frame) show();
             });
