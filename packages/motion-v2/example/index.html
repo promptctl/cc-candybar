@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Supported box · CandyMotion</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101316;
+      color: #f5f5ed;
+      font:
+        16px system-ui,
+        sans-serif;
+      --accent: #cbf570;
+      --muted: #a5afb5;
+      --line: #343c40;
+      color-scheme: dark;
+    }
+    main {
+      max-width: 1060px;
+      width: 92%;
+      margin: clamp(22px, 5vh, 70px) auto;
+    }
+    header,
+    nav,
+    .name,
+    .hud,
+    .actions,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    nav,
+    footer,
+    .hud {
+      justify-content: space-between;
+    }
+    .name {
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      font-size: 19px;
+    }
+    .name svg {
+      color: var(--accent);
+    }
+    .mono,
+    output,
+    footer {
+      font:
+        500 13px ui-monospace,
+        Menlo,
+        monospace;
+      color: var(--muted);
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding: 0 0 18px;
+    }
+    h1 {
+      font-size: clamp(25px, 3.4vw, 41px);
+      font-weight: 590;
+      letter-spacing: -0.055em;
+      margin: 0;
+    }
+    nav {
+      margin: 26px 0 20px;
+    }
+    button,
+    select {
+      height: 44px;
+      padding: 0 16px;
+      cursor: pointer;
+      font: 560 15px system-ui;
+      background: #22292d;
+      color: #f7f8f5;
+      border: 1px solid #3b4448;
+      border-radius: 9px;
+    }
+    button:hover,
+    select:hover {
+      background: #343b40;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    #strike {
+      color: #172219;
+      background: var(--accent);
+      padding: 0 24px;
+      border: 0;
+    }
+    #strike:hover {
+      background: #dcff92;
+    }
+    #strike span {
+      margin-left: 8px;
+      font-size: 18px;
+    }
+    #rate {
+      padding-right: 8px;
+      margin-left: 8px;
+    }
+    section {
+      position: relative;
+      isolation: isolate;
+      border-radius: 16px;
+      background: #182126;
+      border: 1px solid #354044;
+      overflow: hidden;
+    }
+    #stage {
+      width: 100%;
+      height: clamp(340px, 50vh, 530px);
+      display: block;
+    }
+    .hud {
+      position: absolute;
+      inset: 18px 22px auto;
+      pointer-events: none;
+    }
+    #status {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      color: #f6f8f4;
+      font-size: 14px;
+      font-weight: 560;
+    }
+    #status:empty:before {
+      display: none;
+    }
+    #status:before {
+      content: "";
+      border-radius: 50%;
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+    }
+    #status[data-state="At rest"]:before {
+      background: #a1c9ff;
+    }
+    #detached {
+      position: absolute;
+      inset: 44% 0 auto;
+      color: #bcc9ce;
+      text-align: center;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid #343f42;
+      background: #1c2428;
+      gap: 1px;
+    }
+    .metrics div {
+      padding: 16px 23px;
+      border-right: 1px solid #343f42;
+    }
+    .metrics div:last-child {
+      border: 0;
+    }
+    output {
+      display: block;
+      color: white;
+      font-size: clamp(16px, 2vw, 22px);
+      margin-top: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    small {
+      font-size: 13px;
+      color: #acb8bc;
+    }
+    footer {
+      margin-top: 17px;
+      line-height: 1.55;
+    }
+    #error {
+      color: #ff9b88;
+    }
+    @media (max-width: 710px) {
+      nav,
+      header {
+        gap: 16px;
+      }
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+      .metrics div {
+        padding: 12px 16px;
+      }
+      .actions {
+        gap: 8px;
+      }
+      button,
+      select,
+      #strike {
+        padding: 0 12px;
+      }
+      #rate {
+        margin-left: 0;
+      }
+      .hud {
+        inset: 14px 14px auto;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="name">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M0 12 12 0h10L10 12zm0 10L22 0h10L10 22zm0 10L32 0v10L10 32zm10 0 22-22v10L20 32z"
+          /></svg
+        >CandyMotion
+      </div>
+      <span class="mono">Rapier 2D &nbsp; / &nbsp; 10 ms step</span>
+    </header>
+    <nav aria-label="Simulation controls">
+      <h1>Supported box</h1>
+      <div class="actions">
+        <label
+          ><small>Speed</small>
+          <select id="rate">
+            <option value="1">1×</option>
+            <option value=".5">0.5×</option>
+            <option value=".25">0.25×</option>
+            <option value=".045">0.045×</option>
+          </select></label
+        >
+        <button id="toggle">Detach view</button>
+        <button id="reset">Reset</button>
+        <button id="strike" disabled>
+          Strike<span aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </nav>
+    <section>
+      <div id="stage"></div>
+      <div id="detached" hidden>View detached</div>
+      <div class="hud">
+        <span id="status">Loading solver</span>
+        <span class="mono" id="stamp"></span>
+      </div>
+      <div class="metrics">
+        <div><small>Centre height</small><output id="height">—</output></div>
+        <div><small>Vertical speed</small><output id="v">—</output></div>
+        <div><small>Angle</small><output id="angle">—</output></div>
+        <div><small>Floor response</small><output id="impact">—</output></div>
+      </div>
+    </section>
+    <footer>
+      <span>Strike applies an upward impulse 0.5 m right of centre.</span
+      ><span>2 kg &nbsp; / &nbsp; 8 N s</span>
+    </footer>
+    <p role="alert" id="error"></p>
+  </main>
+  <script type="module">
+    import {
+      installation,
+      stage,
+      host,
+      flight,
+      loadRapier,
+      supported,
+    } from "./app/rapier-stage.js";
+    import { presenter, repaint } from "./app/rapier-view.js";
+    const find = (id) => document.getElementById(id);
+    const fork = await loadRapier();
+    let run,
+      view,
+      redraw,
+      paint,
+      log,
+      timer,
+      attached = true;
+    const now = () => performance.now();
+    function mount() {
+      view = presenter(find("stage"), supported.bodies);
+      paint = repaint(
+        (shot) => {
+          view.draw(shot);
+          const { box, revision, tick } = shot;
+          const speed = Number(box.vy.toFixed(2));
+          const label = box.sleeping
+            ? "At rest"
+            : speed > 0
+              ? "Rising"
+              : speed < 0
+                ? "Falling"
+                : "Settling";
+          find("status").textContent = label;
+          find("status").dataset.state = label;
+          find("stamp").textContent = "Tick " + tick + "  ·  Rev " + revision;
+          find("height").value = box.y.toFixed(3) + " m";
+          find("angle").value =
+            Number(((180 * box.angle) / Math.PI).toFixed(1)).toFixed(1) + "°";
+          find("v").value = speed.toFixed(2) + " m/s";
+
+          find("impact").value =
+            log.response === undefined ? "—" : "Tick " + log.response;
+        },
+        (draw) => {
+          const frame = requestAnimationFrame(draw);
+          return () => cancelAnimationFrame(frame);
+        },
+      );
+      redraw = run.observe(paint.show);
+    }
+    function detach() {
+      redraw?.unsubscribe();
+      paint?.dispose();
+      view?.dispose();
+      view = redraw = paint = undefined;
+      find("status").textContent = "";
+      find("stamp").textContent = "";
+      for (const output of document.querySelectorAll("output"))
+        output.value = "—";
+    }
+    new ResizeObserver(() => paint?.resize()).observe(find("stage"));
+    find("toggle").onclick = () => {
+      attached = !attached;
+      find("toggle").textContent = attached ? "Detach view" : "Attach view";
+      find("detached").hidden = attached;
+      if (attached) mount();
+      else detach();
+    };
+    function start() {
+      if (run) {
+        clearTimeout(timer);
+        detach();
+
+        run.dispose();
+      }
+      const at = now();
+      run = stage(installation(fork), at);
+      run.speed(at, Number(find("rate").value));
+      find("error").textContent = "";
+      log = flight();
+      run.observe(log.record);
+      find("strike").disabled = true;
+      if (attached) mount();
+      const update = host(run.time, (delay, fire) => {
+        const id = setTimeout(() => {
+          if (!fire()) return;
+          const t = now();
+          const outcome = run.advance(t);
+          if (!outcome.accepted) {
+            find("error").textContent = outcome.cause;
+            return;
+          }
+          if (!run.time.wake) find("strike").disabled = false;
+          update(t);
+        }, delay);
+        timer = id;
+        return () => clearTimeout(id);
+      });
+      find("rate").onchange = () => {
+        const t = now();
+        run.speed(t, Number(find("rate").value));
+        if (!run.time.wake) find("strike").disabled = false;
+        update(t);
+      };
+      find("strike").onclick = () => {
+        const t = now();
+        run.strike(t);
+        find("strike").disabled = true;
+        update(t);
+      };
+      update(at);
+    }
+    find("reset").onclick = start;
+    start();
+  </script>
+</html>

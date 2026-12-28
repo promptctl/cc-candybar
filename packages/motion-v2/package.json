@@ -8,12 +8,20 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./rapier": {
+      "types": "./dist/rapier.d.ts",
+      "default": "./dist/rapier.js"
     }
   },
-  "files": ["dist", "example"],
+  "files": [
+    "dist",
+    "example"
+  ],
   "scripts": {
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "prepack": "npm run build",
+    "demo": "esbuild --alias:@promptctl/candymotion/rapier=./src/rapier.ts --alias:@promptctl/candymotion=./src/index.ts example/rapier-stage.ts example/rapier-view.ts example/rapier-screen.ts --bundle --splitting --format=esm --outdir=example/app --servedir=example --serve=127.0.0.1:4173",
     "test": "node --test test/package.test.mjs"
   },
   "devDependencies": {

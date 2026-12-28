@@ -69,6 +69,35 @@ export function provision(
     checkActive();
     return attempt(target, action);
   }
+  // The allocation callback can own the entire scene. The live storage
+  // needs only the location it produced.
+  function installed<T>(location: Location<T>): Location<T> & Storage<T> {
+    const retire = () => location.retire();
+    undo.push(retire);
+    const reading = source(() => {
+      const snapshot = sample(() => location.read());
+      return () => snapshot;
+    });
+    return {
+      ...reading,
+      get continuation() {
+        return sample(() => location.continuation);
+      },
+      get copy() {
+        const policy = this.continuation;
+        return policy
+          ? (sample: unknown) => policy.exact(sample as T)
+          : undefined;
+      },
+      prepare(next) {
+        // Selecting a method still touches live storage. Only the chosen
+        // preparation may re-enter the world before final validation.
+        const prepareWrite = sample(() => location.prepare);
+        return Reflect.apply(prepareWrite, location, [next]);
+      },
+      retire,
+    };
+  }
   return {
     checkActive,
     get: checkedAccess(checkActive),
@@ -107,31 +136,7 @@ export function provision(
       target: object = provider,
     ): Location<T> & Storage<T> {
       const location = prepare(target, () => exclusive(provider));
-      const retire = () => location.retire();
-      undo.push(retire);
-      const reading = source(() => {
-        const snapshot = sample(() => location.read());
-        return () => snapshot;
-      });
-      return {
-        ...reading,
-        get continuation() {
-          return sample(() => location.continuation);
-        },
-        get copy() {
-          const policy = this.continuation;
-          return policy
-            ? (sample: unknown) => policy.exact(sample as T)
-            : undefined;
-        },
-        prepare(next) {
-          // Selecting a method still touches live storage. Only the chosen
-          // preparation may re-enter the world before final validation.
-          const prepareWrite = sample(() => location.prepare);
-          return Reflect.apply(prepareWrite, location, [next]);
-        },
-        retire,
-      };
+      return installed(location);
     },
     accept() {
       undo.length = 0;

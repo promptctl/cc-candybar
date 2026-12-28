@@ -71,7 +71,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
-  install(cwd, ".");
+  const core = install(cwd, ".");
+  assert.ok(!core.some(({ name }) => name === "@promptctl/rapier2d-compat"));
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
   // An extension may resolve its own copy while sharing the host's live references.
@@ -103,10 +104,10 @@ if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cros
 `,
   );
   files.push("consumer.ts");
-  const solver = "example/rapier.ts";
+  const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
   run(
     cwd,
-    files.filter((file) => file !== solver),
+    files.filter((file) => !solvers.includes(file)),
     "ES2022",
   );
 
@@ -138,7 +139,62 @@ verifyVisits(motion, pressure, mechanics, sunlight);
       "@promptctl/rapier2d-compat"
     ],
   );
-  run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
+  // The fork coalesces instantiation itself but decodes bytes on every init.
+  execFileSync(process.execPath, ["--expose-gc", "--input-type=module"], {
+    cwd,
+    stdio: ["pipe", "inherit", "inherit"],
+    input: `
+import assert from "node:assert/strict";
+const fail = Error("cannot instantiate");
+const allocations = [], attempts = [];
+globalThis.Uint8Array = new Proxy(Uint8Array, {
+  construct(ctor, args) {
+    if (typeof args[0] === "number") allocations.push(args[0]);
+    return Reflect.construct(ctor, args);
+  }
+});
+const instantiate = WebAssembly.instantiate;
+WebAssembly.instantiate = (...args) => {
+  attempts.push(args[0].byteLength);
+  return attempts.length === 1 ? Promise.reject(fail) : instantiate(...args);
+};
+const count = () => [attempts.length, allocations.filter(n => n === attempts[0]).length];
+const {loadRapier: ready,boxes} = await import("@promptctl/candymotion/rapier");
+assert.deepEqual(count(), [0, 0]);
+const pair = () => [ready(), ready()];
+const rejected = await Promise.allSettled(pair());
+for (const outcome of rejected) assert.equal(outcome.reason, fail);
+assert.deepEqual(count(), [1, 1]);
+const [first, second] = await Promise.all(pair());
+assert.equal(first, second);
+assert.equal(await ready(), first);
+const a = new first.World({x:0, y:0}), b = new second.World({x:0, y:0});
+a.free();
+try { b.step(); } finally { b.free(); }
+assert.deepEqual(count(), [2, 2]);
+
+// Neither live allocation should retain the draft or its source descriptions.
+const {createTimedWorld}=await import("@promptctl/candymotion");
+const world=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+function location(n) {return {read:()=>n, retire(){}, prepare(){throw Error()}}}
+function assemble(){
+  const raw={x:3};
+  const scene={gravity:{x:0,y:0},bodies:[{id:Symbol(),x:0,y:0,
+    halfWidth:1,halfHeight:1,motion:{kind:"dynamic",density:1}}]};
+  const a=world.admit(()=>location(raw.x));
+  const b=world.edit(d=>boxes(d,first,scene));
+  assert.ok(a.accepted && b.accepted);
+  return [new WeakRef(raw),new WeakRef(scene)];
+}
+const inputs=assemble();
+await new Promise(setImmediate);
+global.gc();
+assert.deepEqual(inputs.map(ref=>ref.deref()), [undefined,undefined]);
+assert.ok(world.time.advance(1).accepted);
+assert.ok(world.dispose().accepted);
+`,
+  });
+  run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
 });
 
 function run(cwd, files, lib) {

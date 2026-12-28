@@ -14,7 +14,7 @@ import {
 import type { PreparedEvolution } from "./evolution.js";
 import type {
   Applied,
-  Contribution,
+  Incoming,
   Delivery,
   Submission,
 } from "./contribution.js";
@@ -190,7 +190,7 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
     change(
       added: ReadonlyArray<Calculation<W>>,
       retiring: ReadonlySet<Lifetime<W>>,
-      incoming?: ReadonlyArray<Pick<Contribution<W>, "to">>,
+      incoming?: ReadonlyArray<Incoming<W>>,
     ) {
       let next: typeof plan.steps | undefined;
       for (const owner of retiring)
@@ -202,18 +202,31 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         next ??= new Map(plan.steps);
         next.set(step.owner, step);
       }
+      const baseline = plan.steps;
       if (incoming)
-        for (const { to } of incoming)
-          if (!recipient(next ?? plan.steps, to))
+        for (const request of incoming) {
+          const resolved = recipient(next ?? plan.steps, request.to);
+          if (!resolved)
             return {
               cause: "inactive endpoint",
-              target: to,
+              target: request.to,
               role: "receiver",
             } as const;
+          request.prepare = (check) =>
+            resolved.inbox.accept(request.capture, () => {
+              check();
+              // A nested topology edit can retire the selected receiver.
+              // A receiver declared in this edit is still provisional.
+              return (
+                baseline === plan.steps ||
+                plan.steps.get(request.to) === resolved.step ||
+                added.includes(resolved.step)
+              );
+            });
+        }
       if (!next) return undefined;
       const ordered = order(next);
       if (ordered.cause) return ordered;
-      const baseline = plan.steps;
       return {
         cause: undefined,
         current: () => baseline === plan.steps,

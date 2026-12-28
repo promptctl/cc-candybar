@@ -262,7 +262,8 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   const invalid = checkMembership();
   if (invalid) return invalid;
   effects?.prepare();
-  added?.prepare();
+  const inactiveReceiver = added?.prepare();
+  if (inactiveReceiver) return inactiveReceiver;
   const restore =
     seed &&
     added &&

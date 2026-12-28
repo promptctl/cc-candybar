@@ -15,8 +15,15 @@ const incomplete: Parameters<typeof area>[0] = [3];
 Run `npm test` in `packages/motion-v2` with development dependencies installed.
 It packs the library and compiles these examples against a clean installation.
 The headless application in `example/position.ts` reads a point's x coordinate.
-Then `example/rapier.ts` starts the independently installed
-`@promptctl/rapier2d-compat` fork and uses the same operation on two bodies.
+
+Geometry and the base package work without Rapier. For mechanics, install
+`@promptctl/rapier2d-compat@0.21.0-promptctl.10` beside CandyMotion. The
+optional `@promptctl/candymotion/rapier` entry exports `loadRapier()`.
+Concurrent calls share an attempt. A failed attempt rejects every caller
+with its cause and a new call can retry. Use the returned module directly.
+Its initialization belongs to that instance. Each simulation still owns
+and frees its own world. See `example/rapier.ts` for two bodies using the
+same horizontal measurement.
 After a quarter second the moving body reaches x = 0.75 and the fixed body
 stays at zero.
 
@@ -917,3 +924,67 @@ For pending work, declare fresh update operations. Use `pair.appointment(owner)`
 See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.
 
 Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Selecting the same cursor twice preserves one delivery position. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.
+
+### Install a mechanical observation
+
+Use `boxes(draft, rapier, scene)` from the optional Rapier entry inside a
+timed edit. Provide a gravity vector in m/s², centre coordinates and half
+extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
+is in m/s. The returned pair names a read-only pose collection and its
+numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
+missing body. Angle and angular velocity use radians and radians per second.
+A failed installation leaves the previous world intact. Withdraw both names
+in one edit to release the solve and its storage. An individual reading
+already captured from the collection survives their retirement.
+
+See `example/rapier-install.ts` for two independent worlds built from the
+same description and for a refusal during a later allocation.
+
+A submission to the numerical owner supplies a world-space `Strike` in N s.
+The receiver checks that the intended body can receive it before accepting
+the edit. A receiver can reject a permanently invalid input in
+`validateSubmission`. Its ordinary `receive` still combines all inputs at
+the interval, including computed contributions. Only a successful interval
+spends the accepted inputs. For simultaneous strikes on one body the
+receiver sums linear impulse and moment about the body's current centre of
+mass before changing velocity. Each component uses a deterministic,
+compensated sum. Opposing impulses can cancel without rounding away the
+body’s prior motion, and a pure couple can still turn it. Each receipt
+retains the original point and source.
+
+The integration takes one private Rapier snapshot at the start of each
+block of 128 physical steps. If an attempt fails, the next solve rebuilds
+from that snapshot and only the accepted native commands in the block.
+There is no application replay. A sleeping world adds nothing to this log.
+In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
+after rejecting tick 113. Restoring its position, angle and velocities
+alone delays sleep to tick 163 on the pinned fork.
+
+An ordinary refused interval can be retried. A nonfinite native state, a WebAssembly trap during
+integration or failure to reconstruct accepted native history stops the
+world with a numerical fault identifying the solver. The host still gets
+the completed intervals and their facts. Dispose the stopped world.
+A retained pose is suitable for display. It contains no contact history.
+An exact application checkpoint identifies this unsupported installation
+without interrupting the live simulation. See `example/rapier-loss.ts`.
+
+### Watch a supported box
+
+From the repository root run `npm --prefix packages/motion-v2 run demo`,
+then open [the local example](http://127.0.0.1:4173/). The checkout
+supplies esbuild and the pinned Promptctl Rapier fork. Click **Reset** to
+watch the drop again. Choose a slower speed for a closer look. Use **Detach
+view** during the fall. **Attach view** shows the same body at its current
+pose. Once the box rests, **Strike** sends an 8 N s impulse 0.5 m right
+of its centre. You can also strike while detached.
+
+**Floor response** records the first upward change in vertical speed after
+the lower edge reaches the platform. In this drop the edge crosses at tick
+55, the velocity responds at 56 and the body sleeps at 114. The readout
+uses the accepted motion of this fixture. It does not measure contact
+impulse. Time advances in 10 ms intervals even when the host changes speed.
+
+Run `npm --prefix packages/motion-v2 test` for the installed headless and
+display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
+1× after rest. Strike affects interval 199 to 200. The floor responds at
+281 and the box settles at 346. Both rests retain the original installation.
