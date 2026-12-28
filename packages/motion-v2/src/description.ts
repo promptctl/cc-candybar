@@ -36,3 +36,20 @@ export type Bind<T, K extends keyof T> =
   T extends Record<K, infer Choice extends PropertyKey>
     ? { [V in Choice]: T & Readonly<Record<K, V>> }[Choice]
     : never;
+
+// [LAW:one-way-deps] Reading a prescribed field creates no obligation
+// to receive the reaction. A receiving model can propose it independently.
+export interface Field<Frame, Value> {
+  readonly sample: (
+    at: Point<Frame>,
+    time: Quantity<"simulation tick">,
+  ) => Value;
+}
+
+export interface Contribution<Q> {
+  readonly amount: Q;
+}
+
+export interface Receiver<Q> {
+  readonly receive: Operation<Q, Contribution<Q>>;
+}

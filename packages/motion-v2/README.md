@@ -2,12 +2,29 @@
 
 Describe subjects and the capabilities their consumers need using ordinary TypeScript data.
 Importing the module starts no simulation and requires no host or renderer.
+A query holds its connections and reads the current accepted inputs on each
+evaluation. Removing a required input also requires withdrawing or replacing
+its query.
 
 ```ts
-import type { Operation } from "@promptctl/candymotion";
+import { createWorld, type Operation } from "@promptctl/candymotion";
 
 const area: Operation<readonly [number, number], number> = ([w, h]) => w * h;
 if (area([3, 4]) !== 12) throw Error("area");
+const lab = createWorld(Symbol());
+const bound = lab.edit(d => {
+  const width = d.install({id: Symbol(), initial: 3});
+  const height = d.install({id: Symbol(), initial: 4});
+  return { width, surface: d.bind(Symbol(), area, [width, height]) };
+});
+if (!bound.accepted) throw Error(bound.cause);
+const { width, surface } = bound.result;
+const before = lab.evaluate(surface);
+if (!before.accepted || before.result !== 12) throw Error("bound area");
+const edited = lab.set(width, 6);
+const after = lab.evaluate(surface);
+if (!edited.accepted || !after.accepted || after.revision !== edited.revision ||
+    after.result !== 24) throw Error("live input");
 // @ts-expect-error A rectangle also needs a height.
 const incomplete: Parameters<typeof area>[0] = [3];
 ```

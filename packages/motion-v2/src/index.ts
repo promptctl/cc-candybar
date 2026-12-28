@@ -1,4 +1,7 @@
 export type {
+  Contribution,
+  Field,
+  Receiver,
   Operation,
   Point,
   Quantity,
