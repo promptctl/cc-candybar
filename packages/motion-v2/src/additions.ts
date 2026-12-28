@@ -331,7 +331,7 @@ export function additions<W extends symbol>(
     },
     prepare() {
       for (const { rule, owner } of calculations)
-        if ("initialize" in rule && rule.initialize)
+        if ("evolve" in rule)
           resources.prepare(owner, () => {
             if (!step) throw Error("expected a timed world");
             rule.initialize?.(step, resources.checkActive);

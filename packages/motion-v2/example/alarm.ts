@@ -1,6 +1,26 @@
-import { createTimedWorld, type Activity } from "@promptctl/candymotion";
+import {
+  createWorld,
+  createTimedWorld,
+  type Activity,
+} from "@promptctl/candymotion";
 import { ms, step } from "./drive.js";
 import { result } from "./result.js";
+
+// JavaScript callers must get an explicit refusal as well.
+const unclocked = createWorld(Symbol());
+const unsupported = unclocked.edit(
+  (d) =>
+    [
+      // @ts-expect-error Without a clock the alarm could never fire.
+      d.onInterval(() => ({ needs: [] })),
+    ] as const,
+);
+if (
+  unsupported.accepted ||
+  unsupported.cause !== "provider refused" ||
+  unclocked.revision !== 0
+)
+  throw Error("unclocked alarm");
 
 const w = createTimedWorld(Symbol(), step);
 const visits: number[] = [];
