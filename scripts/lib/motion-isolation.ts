@@ -1,7 +1,7 @@
 // [LAW:one-way-deps] Follow dependencies from each package independently, including
 // imports that disappear from JS and helpers outside the package directory.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { readTypeConfig, readTypeProjects } from "./type-coverage.js";
 import { CODE_EXTENSIONS, isCodeFile } from "../import-zones.mjs";
@@ -141,9 +141,10 @@ export function checkMotionImports(
     visit(join(dir, "package.json"), [relative(root, dir)]);
     const files = sources(dir);
     for (const file of tests) {
-      const v2 = /[/\\]motion-v2(?:[./\\-]|$)/.test(file);
-      if (/[/\\]motion(?:[./\\-]|$)/.test(file) && v2 === (dir === next))
-        files.push(file);
+      const owner = relative(root, file).match(
+        /[/\\](motion(?:-v2)?)(?=[./\\-]|$)/,
+      )?.[1];
+      if (owner === basename(dir)) files.push(file);
     }
     for (const file of files) visit(file, [relative(root, file)]);
   }

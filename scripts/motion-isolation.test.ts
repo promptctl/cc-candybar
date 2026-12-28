@@ -19,7 +19,7 @@ for (const [owner, peer] of [packages, [packages[1], packages[0]]] as const) {
   test(
     owner.name + " is independent through source, helpers and artifacts",
     (t) => {
-      const root = mkdtempSync(join(tmpdir(), "motion-isolation-"));
+      const root = mkdtempSync(join(tmpdir(), peer.folder + "-checkout-"));
       t.after(() => rmSync(root, { recursive: true, force: true }));
       function write(file: string, contents: string) {
         const path = join(root, file);
