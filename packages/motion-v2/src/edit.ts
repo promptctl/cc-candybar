@@ -50,6 +50,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
 
     const draft: Edit<W> & EvolutionEdit<W> = {
       ...changes.declare(guard, scope?.owner),
+      emitAt(tick, cause, payload) {
+        return adding().emitAt(tick, cause, payload);
+      },
       queue(tick, cause, target, update) {
         return adding().queue(tick, cause, target, update);
       },
@@ -174,7 +177,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
     retiring.add(describe.owner);
     if (describe.kind === "release") {
       if (members.get(describe.target)) retiring.add(describe.target);
-    } else describe.apply(changes);
+    } else if ("apply" in describe) describe.apply(changes);
   } else if (describe) {
     const issue = declare(describe, (guard) => describe(declaration(guard)));
     if (issue.cause) return issue;

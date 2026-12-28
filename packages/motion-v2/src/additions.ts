@@ -15,6 +15,7 @@ import type { Calculation, Dependency, Rule } from "./order.js";
 import {
   checkDeadline,
   source,
+  type Appointment,
   type Request,
   type Timing,
 } from "./schedule.js";
@@ -189,13 +190,13 @@ export function additions<W extends symbol>(
         }
         outputs.push(output);
       }
-      calculations.push({
-        owner: owner.ref,
-        inputs,
-        outputs,
-        rule: build(inputs, owner.ref),
-      });
-      return { uses: [...inputs, ...outputs], enroll: owner.enroll };
+      const rule = build(inputs, owner.ref);
+      calculations.push({ owner: owner.ref, inputs, outputs, rule });
+      return {
+        uses: [...inputs, ...outputs],
+        enroll: (release) =>
+          owner.enroll(release, "evolve" in rule ? "producer" : "link"),
+      };
     });
   }
 
@@ -246,23 +247,14 @@ export function additions<W extends symbol>(
     });
   }
 
-  function scheduleRequest<R extends Lifetime<W>>(
+  function scheduleRequest<C = unknown>(
     tick: Tick,
     cause: string,
-    target: R | Local<R>,
-    build: (
-      when: { owner: Lifetime<W>; tick: number; cause: string },
-      ref: R,
-    ) => Request<W>,
+    build: (when: Appointment<W>) => Request<W> | undefined,
   ) {
-    const owner = pending.reserveLink();
-    const name = new Local<Lifetime<W>>();
+    const owner = pending.reserveLink<C>();
+    const name = new Local<typeof owner.ref>();
     names.set(name, owner.ref);
-    const ref = resolve(target);
-    if (!ref) {
-      failure ??= { cause: "inactive endpoint", role: "target", target };
-      return name;
-    }
     if (!timing)
       return resources.prepare(owner.ref, () => {
         throw Error("expected a timed world");
@@ -272,34 +264,51 @@ export function additions<W extends symbol>(
         throw Error("expected a simulation tick");
       return resources.get(tick, "value");
     });
-    const request = build({ owner: owner.ref, tick: at, cause }, ref);
-    deadlines.push(request);
-    if (request.kind === "release" && !(target instanceof Local))
-      releases.push(request.target);
-    links.push({
-      uses: request.kind === "release" ? [] : [request],
-      enroll: (release) => owner.enroll(timing.pending.add(request, release)),
-    });
+    const request = build({ owner: owner.ref, tick: at, cause });
+    if (request) {
+      deadlines.push(request);
+      links.push({
+        uses: "reading" in request ? [request] : [],
+        enroll: (release) =>
+          owner.enroll(
+            timing.pending.add(request, release),
+            request.kind === "event" ? "producer" : "link",
+          ),
+      });
+    }
     return name;
+  }
+  function destination<R extends Lifetime<W>>(target: R | Local<R>) {
+    const ref = resolve(target);
+    if (!ref)
+      failure ??= { cause: "inactive endpoint", role: "target", target };
+    return ref;
+  }
+  function scheduledUpdate(kind: "input" | "source"): EvolutionEdit<W>["at"] {
+    return (tick, cause, target, update) =>
+      scheduleRequest(tick, cause, (when) => {
+        const ref = destination(target);
+        return ref && source(when, kind, ref, update);
+      });
   }
   const releases: Array<Lifetime<W>> = [];
   const commands: Additions<W> & EvolutionEdit<W> = {
-    at(tick, cause, target, update) {
-      return scheduleRequest(tick, cause, target, (when, ref) =>
-        source(when, "source", ref, update),
-      );
-    },
-    queue(tick, cause, target, update) {
-      return scheduleRequest(tick, cause, target, (when, ref) =>
-        source(when, "input", ref, update),
-      );
+    at: scheduledUpdate("source"),
+    queue: scheduledUpdate("input"),
+    emitAt<const E extends Scalar>(tick: Tick, cause: string, payload: E) {
+      return scheduleRequest<Emits<E>>(tick, cause, (when) => ({
+        ...when,
+        kind: "event",
+        payload,
+      }));
     },
     queueRelease(tick, cause, target) {
-      return scheduleRequest(tick, cause, target, (when, ref) => ({
-        ...when,
-        kind: "release",
-        target: ref,
-      }));
+      return scheduleRequest(tick, cause, (when) => {
+        const ref = destination(target);
+        if (!ref) return undefined;
+        if (!(target instanceof Local)) releases.push(ref);
+        return { ...when, kind: "release", target: ref };
+      });
     },
     derive(target, operation, roles, provider, project) {
       return commands.solve(
@@ -440,7 +449,10 @@ export function additions<W extends symbol>(
           },
         };
         calculations.push({ owner: owner.ref, inputs, outputs: [], rule });
-        return { uses: inputs, enroll: owner.enroll };
+        return {
+          uses: inputs,
+          enroll: (release) => owner.enroll(release, "producer"),
+        };
       });
     },
     onInterval<const E extends Scalar>(
@@ -449,7 +461,10 @@ export function additions<W extends symbol>(
       const owner = pending.reserveLink<Emits<E>>();
       const name = new Local<Lifetime<W> & Events<W, E>>();
       names.set(name, owner.ref);
-      links.push({ uses: [], enroll: owner.enroll });
+      links.push({
+        uses: [],
+        enroll: (release) => owner.enroll(release, "producer"),
+      });
       calculations.push({
         owner: owner.ref,
         inputs: [],

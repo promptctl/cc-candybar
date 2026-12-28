@@ -76,11 +76,6 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
       latest = { to: contribution.to };
       schedule(resolved.step);
     },
-    emits(owner: object) {
-      const steps: ReadonlyMap<object, Calculation<W>> = plan.steps;
-      const step = steps.get(owner);
-      return !!step && plan.declared.has(step);
-    },
     pending(mode: "direct" | "interval") {
       return ready.size !== 0 || (mode === "interval" && timed.size !== 0);
     },

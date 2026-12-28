@@ -73,7 +73,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     ...sources: P
   ): Outcome<Cursor<Payload<P[number]>>> {
     return access(sources, () =>
-      events.subscribe(sources, graph.emits, revision),
+      events.subscribe(sources, members.emits, revision),
     );
   }
   let revision = 0;
@@ -212,6 +212,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           readonly advance: (revision: number, events?: Evidence) => void;
           readonly interval?: Interval;
         },
+    onCommit?: (at: number) => void,
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -244,6 +245,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         const published = commit((at) => {
           const result = plan.publish();
           if (round) request.advance(at, plan.evidence);
+          onCommit?.(at);
           if (timing && plan.retiring.size) {
             const tick = timing.tick();
             for (const target of plan.retiring)
@@ -332,6 +334,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
     progress: (count: number) => void,
     timed?: {
       next: () => Interval;
+      emit: ReturnType<typeof events.recording>["emit"];
       record: (facts: Evidence, interval: Interval, revision: number) => void;
     },
   ): Outcome<undefined> {
@@ -358,12 +361,23 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         for (;;) {
           const request = timed && timing?.pending.next;
           const tick = request && timing?.tick().value;
-          if (request && tick === request.tick) {
+          if (request && timed && timing && tick === request.tick) {
             if (request.kind === "wake") {
               graph.wake(request.owner);
               continue;
             }
-            const outcome = change<undefined>(request.owner, request);
+            const emit =
+              request.kind === "event"
+                ? (at: number) =>
+                    timed.emit(
+                      request.owner,
+                      timing.tick(),
+                      timing.step,
+                      request.payload,
+                      at,
+                    )
+                : undefined;
+            const outcome = change<undefined>(request.owner, request, emit);
             if (!outcome.accepted) return outcome;
             last = outcome.revision;
             const closed = unavailable(calculate);
@@ -499,8 +513,8 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       progress: (count: number) => void,
       next: () => Interval,
     ) {
-      const { record, report } = events.recording();
-      return report(run(begin, progress, { next, record }));
+      const { record, emit, report } = events.recording();
+      return report(run(begin, progress, { next, record, emit }));
     },
     observations,
     subscribe,

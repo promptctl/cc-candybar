@@ -3,7 +3,8 @@ import { attempt } from "./provision.js";
 import type { Lifetime, Reference } from "./access.js";
 import type { Step, Tick } from "./description.js";
 
-interface Appointment<W extends symbol> {
+import type { Scalar } from "./values.js";
+export interface Appointment<W extends symbol> {
   readonly tick: number;
   readonly cause: string;
   readonly owner: Lifetime<W>;
@@ -18,6 +19,7 @@ export function queued<W extends symbol>(request: Due<W>) {
 
 export type Request<W extends symbol> = Appointment<W> &
   (
+    | { readonly kind: "event"; readonly payload: Scalar }
     | {
         readonly kind: "release";
         readonly target: Lifetime<W>;
