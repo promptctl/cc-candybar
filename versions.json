@@ -4,15 +4,22 @@
     {
       "version": "pr-1355",
       "ref": "refs/pull/1355/merge",
-      "sha": "75621ce1f2baecacea85eed4a74f0de89a5160fc",
-      "timestamp": "2026-12-28T16:32:25.710Z",
+      "sha": "39073f5cadc52b3d61250ae7c31d143fc7181fae",
+      "timestamp": "2026-12-28T16:38:21.485Z",
       "commits": [
         {
-          "sha": "75621ce1f2baecacea85eed4a74f0de89a5160fc",
+          "sha": "39073f5cadc52b3d61250ae7c31d143fc7181fae",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T09:29:48-07:00",
-          "message": "Merge 17270d081d0bd5ad19c8f251736e528eb8dab7d0 into 1f6593c736945eeac9ac6b68a4d6006084770fcc\n"
+          "timestamp": "2026-12-28T16:36:03Z",
+          "message": "Merge f6156692e82a2b25773514fc9f8521bd8c27648c into 1f6593c736945eeac9ac6b68a4d6006084770fcc\n"
+        },
+        {
+          "sha": "f6156692e82a2b25773514fc9f8521bd8c27648c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:35:45-07:00",
+          "message": "fix(motion): count queued responses remaining in the active dispatch\n"
         },
         {
           "sha": "17270d081d0bd5ad19c8f251736e528eb8dab7d0",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T07:00:08-07:00",
           "message": "feat(motion): deliver computed loads in the receiving interval\n"
-        },
-        {
-          "sha": "fb51bbeef0e8582eee791d7c359fda2b30667140",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T06:53:18-07:00",
-          "message": "fix(motion): distinguish refusal from a staged graph by its cause\n"
         }
       ]
     },
