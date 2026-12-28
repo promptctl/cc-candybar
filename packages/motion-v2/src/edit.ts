@@ -7,7 +7,7 @@ import type {
   Reference,
   Reading,
 } from "./access.js";
-import type { Interval, Step } from "./clock.js";
+import type { Interval, Step } from "./description.js";
 import { additions, type Additions, type EvolutionEdit } from "./additions.js";
 import type { requirements } from "./requirements.js";
 import type { Description, Capture } from "./values.js";
@@ -92,6 +92,9 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
       install(description, ...policy) {
         return adding().install(description, ...policy);
       },
+      onInterval(operation) {
+        return adding().onInterval(operation);
+      },
       evolve(targets, rule, roles, provider, project) {
         return adding().evolve(targets, rule, roles, provider, project);
       },
@@ -175,6 +178,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   }
   let invalidate: (() => void) | undefined;
   return {
+    emissions: round?.emissions,
     check() {
       // Every preparation may have changed membership or installed new rules.
       const inactive = checkMembership();

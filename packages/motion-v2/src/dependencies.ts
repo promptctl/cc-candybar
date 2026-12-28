@@ -1,4 +1,5 @@
-import type { Interval } from "./clock.js";
+import type { Interval } from "./description.js";
+import type { Emission } from "./occurrence.js";
 import type { Span } from "./coverage.js";
 import { attempt } from "./provision.js";
 import { work } from "./work.js";
@@ -195,6 +196,7 @@ export function dependencies<W extends symbol>() {
       }
       const pending = work(ready, plan.rank, interval ? timed : undefined);
       const commit: Array<() => void> = [];
+      const emissions: Emission[] = [];
       function enqueue(step: Calculation<W>) {
         if (!interval && plan.timed.has(step))
           commit.push(() => schedule(step));
@@ -205,8 +207,12 @@ export function dependencies<W extends symbol>() {
         if ("evaluate" in rule) return rule.evaluate(sample, checkActive);
         if (!interval) throw Error("missing simulation interval");
         const result = rule.evolve(sample, checkActive, interval);
+        if (result.occurrences)
+          for (const payload of result.occurrences)
+            emissions.push({ origin: step.owner, payload });
         commit.push(() => {
-          result.publish();
+          result.publish?.();
+          rule.needs = result.needs;
           if (rule.needs.length) schedule(step);
         });
         return result.output;
@@ -225,7 +231,11 @@ export function dependencies<W extends symbol>() {
         };
       };
       function failed(invalid: ReturnType<typeof stale>) {
-        return { check: () => invalid, publish: () => {} };
+        return {
+          emissions: undefined,
+          check: () => invalid,
+          publish: () => {},
+        };
       }
       for (let step = pending.next(); step; step = pending.next()) {
         const invalid = check();
@@ -291,6 +301,7 @@ export function dependencies<W extends symbol>() {
         }
       }
       return {
+        emissions,
         check,
         publish() {
           for (const step of pending.scheduled) {

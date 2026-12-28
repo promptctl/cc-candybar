@@ -1,8 +1,13 @@
 import { Portion, type Output } from "./output.js";
 import { selection, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
-import type { Step } from "./clock.js";
-import { history, type Evolution } from "./evolution.js";
+import type { Step, Interval } from "./description.js";
+import {
+  history,
+  periodic,
+  type Activity,
+  type Evolution,
+} from "./evolution.js";
 import type { provision } from "./provision.js";
 import {
   Local,
@@ -43,6 +48,7 @@ type Layout<W extends symbol, T extends readonly unknown[]> = {
     ? never
     : unknown);
 export interface EvolutionEdit<W extends symbol> {
+  onInterval(operation: Operation<Interval, Activity>): Local<Lifetime<W>>;
   evolve<
     const T extends readonly [unknown, ...unknown[]],
     S,
@@ -252,6 +258,19 @@ export function additions<W extends symbol>(
         evaluate: application(inputs, operation, project),
       }));
     },
+    onInterval(operation) {
+      const owner = pending.reserveLink();
+      const name = new Local<Lifetime<W>>();
+      names.set(name, owner.ref);
+      links.push({ uses: [], enroll: owner.enroll });
+      calculations.push({
+        owner: owner.ref,
+        inputs: [],
+        outputs: [],
+        rule: periodic(operation),
+      });
+      return name;
+    },
     evolve(targets, rule, roles, provider, project) {
       return calculation(targets, roles, provider, (inputs) =>
         history(rule, resources.get, projection(inputs, project)),
@@ -312,10 +331,10 @@ export function additions<W extends symbol>(
     },
     prepare() {
       for (const { rule, owner } of calculations)
-        if ("initialize" in rule)
+        if ("initialize" in rule && rule.initialize)
           resources.prepare(owner, () => {
             if (!step) throw Error("expected a timed world");
-            rule.initialize(step, resources.checkActive);
+            rule.initialize?.(step, resources.checkActive);
           });
       for (const create of requests.values()) create();
     },

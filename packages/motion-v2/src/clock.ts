@@ -1,4 +1,4 @@
-import type { Quantity, Tick } from "./description.js";
+import type { Interval, Step, Quantity, Tick } from "./description.js";
 import {
   accumulate,
   duration,
@@ -10,13 +10,9 @@ import {
 import type { Outcome } from "./outcome.js";
 
 export type Elapsed = Quantity<"host ms">;
-export type Step = Quantity<"simulation ms">;
-export interface Interval {
-  readonly start: Tick;
-  readonly end: Tick;
-  readonly step: Step;
-}
+import type { Occurrence } from "./occurrence.js";
 export type Advance = Outcome<undefined> & {
+  readonly occurrences: readonly Occurrence[];
   readonly completed: number;
   readonly tick: Tick;
 };
@@ -25,6 +21,7 @@ type Run = (
   begin: () => number,
   commit: (count: number) => void,
   next: () => Interval,
+  collect: Occurrence[],
 ) => Outcome<undefined>;
 
 // Only an accepted interval spends a step. Idle time can advance in one
@@ -45,6 +42,7 @@ export function clock(step: Step, run: Run) {
     Object.freeze({ start: instant(), end: instant(at + 1), step });
   function spend(begin: () => number): Advance {
     const start = at;
+    const occurrences: Occurrence[] = [];
     const outcome = run(
       begin,
       (n) => {
@@ -52,8 +50,9 @@ export function clock(step: Step, run: Run) {
         owed = Math.max(0, owed - n);
       },
       next,
+      occurrences,
     );
-    return { ...outcome, completed: at - start, tick: instant() };
+    return { ...outcome, occurrences, completed: at - start, tick: instant() };
   }
   function advance(count: number): Advance {
     if (

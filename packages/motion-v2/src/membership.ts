@@ -1,5 +1,7 @@
 import type { Busy, Outcome } from "./outcome.js";
-import { clock, type Step, type Interval } from "./clock.js";
+import { clock } from "./clock.js";
+import type { Step, Interval } from "./description.js";
+import type { Emission, Occurrence } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
@@ -150,7 +152,10 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     target: object,
     request:
       | ((edit: TimedEdit<W>) => R)
-      | { readonly advance: () => void; readonly interval?: Interval },
+      | {
+          readonly advance: (events?: readonly Emission[]) => void;
+          readonly interval?: Interval;
+        },
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -177,7 +182,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
         resources.accept();
         return commit(() => {
           const result = plan.publish();
-          if (typeof request !== "function") request.advance();
+          if (typeof request !== "function") request.advance(plan.emissions);
           return result;
         });
       } catch (error) {
@@ -234,6 +239,7 @@ function open<W extends symbol>(_scope: W, step?: Step) {
     begin: () => number,
     progress: (count: number) => void,
     next?: () => Interval,
+    collect?: Occurrence[],
   ): Outcome<undefined> {
     if (calculating)
       return {
@@ -250,9 +256,20 @@ function open<W extends symbol>(_scope: W, step?: Step) {
           remaining &&
           (graph.pending || (next && graph.requiresInterval))
         ) {
+          const interval = next?.();
           const result = change<undefined>(calculate, {
-            advance: () => progress(1),
-            interval: next?.(),
+            advance(events) {
+              if (interval && collect && events)
+                for (const event of events)
+                  collect.push({
+                    ...event,
+                    id: Symbol(),
+                    tick: interval.end,
+                    revision: revision + 1,
+                  });
+              progress(1);
+            },
+            interval,
           });
           if (!result.accepted) return result;
           remaining--;

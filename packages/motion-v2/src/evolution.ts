@@ -1,5 +1,5 @@
 import { checkedAccess } from "./provision.js";
-import type { Interval, Step } from "./clock.js";
+import type { Interval, Step } from "./description.js";
 import type { Scalar } from "./values.js";
 import type { Operation } from "./description.js";
 
@@ -7,10 +7,13 @@ export interface AdvanceNeed {
   readonly kind: "advance";
   readonly cause: string;
 }
-export interface Evolved<S, O> {
+export interface Activity {
+  readonly occurrences?: readonly Scalar[];
+  readonly needs: readonly AdvanceNeed[];
+}
+export interface Evolved<S, O> extends Activity {
   readonly next: S;
   readonly output: O;
-  readonly needs: readonly AdvanceNeed[];
 }
 export type Evolution<S, I, O> = {
   readonly initial: S;
@@ -20,9 +23,43 @@ export type Evolution<S, I, O> = {
   ? { readonly capture?: never }
   : { readonly capture: Operation<S, S> });
 
-export interface PreparedEvolution {
+export interface PreparedEvolution extends Activity {
   readonly output: readonly unknown[];
-  readonly publish: () => void;
+  readonly publish?: () => void;
+}
+
+// Retain the requested work and facts before the author reuses its buffers.
+function activity(result: Activity, read: ReturnType<typeof checkedAccess>) {
+  const requests = read(result, "needs");
+  const count = read(requests, "length");
+  const needs: AdvanceNeed[] = [];
+  for (let i = 0; i < count; i++) {
+    const need = read(requests, i);
+    if (!need) throw Error("missing interval need");
+    needs.push({ kind: read(need, "kind"), cause: read(need, "cause") });
+  }
+  const values = read(result, "occurrences");
+  if (!values) return { needs };
+  const length = read(values, "length");
+  const occurrences: Scalar[] = [];
+  for (let i = 0; i < length; i++) occurrences.push(read(values, i));
+  return { needs, occurrences };
+}
+
+export function periodic(operation: Operation<Interval, Activity>) {
+  return {
+    needs: [],
+    evolve(
+      _sample: unknown,
+      check: () => void,
+      interval: Interval,
+    ): PreparedEvolution {
+      return {
+        output: [],
+        ...activity(operation(interval), checkedAccess(check)),
+      };
+    },
+  };
 }
 
 // Each installation owns its accepted history. Preparing a result does
@@ -36,11 +73,8 @@ export function history<S, I, O extends readonly unknown[], U>(
   const capture = get(rule, "capture") ?? ((v: S) => v);
   const evolve = get(rule, "evolve"),
     supports = get(rule, "supports");
-  let outstanding: readonly AdvanceNeed[] = [];
   return {
-    get needs() {
-      return outstanding;
-    },
+    needs: [],
     initialize(step: Step, check: () => void) {
       if (supports && !Reflect.apply(supports, rule, [step]))
         throw RangeError("unsupported simulation step");
@@ -61,19 +95,11 @@ export function history<S, I, O extends readonly unknown[], U>(
       check();
       const next = Reflect.apply(capture, rule, [proposed]);
       const output = read(result, "output");
-      const requests = read(result, "needs");
-      const count = read(requests, "length");
-      const needs: AdvanceNeed[] = [];
-      for (let i = 0; i < count; i++) {
-        const need = read(requests, i);
-        if (!need) throw Error("missing interval need");
-        needs.push({ kind: read(need, "kind"), cause: read(need, "cause") });
-      }
       return {
+        ...activity(result, read),
         output,
         publish() {
           prior = next;
-          outstanding = needs;
         },
       };
     },

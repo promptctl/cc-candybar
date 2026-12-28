@@ -1,4 +1,4 @@
-import type { Interval } from "./clock.js";
+import type { Interval } from "./description.js";
 import type { PreparedEvolution, AdvanceNeed } from "./evolution.js";
 import type { Lifetime } from "./access.js";
 import type { Use } from "./requirements.js";
@@ -26,8 +26,8 @@ export type Rule<W extends symbol> =
       ) => readonly unknown[];
     }
   | {
-      readonly needs: readonly AdvanceNeed[];
-      readonly initialize: (step: Interval["step"], check: () => void) => void;
+      needs: readonly AdvanceNeed[];
+      readonly initialize?: (step: Interval["step"], check: () => void) => void;
       readonly evolve: (
         sample: Sample<W>,
         check: () => void,

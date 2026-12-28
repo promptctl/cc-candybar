@@ -16,8 +16,10 @@ export type * from "./loads.js";
 export * from "./membership.js";
 export type { Outcome } from "./outcome.js";
 export type { Tick } from "./description.js";
-export type { Evolution, Evolved, AdvanceNeed } from "./evolution.js";
-export type { Interval, Step, Elapsed, Advance } from "./clock.js";
+export type { Occurrence } from "./occurrence.js";
+export type { Activity, Evolution, Evolved, AdvanceNeed } from "./evolution.js";
+export type { Interval, Step } from "./description.js";
+export type { Elapsed, Advance } from "./clock.js";
 export type {
   Identity,
   Reading,
