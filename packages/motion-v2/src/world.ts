@@ -56,7 +56,8 @@ interface Addition {
 
 // [LAW:single-enforcer] An author can declare roles with class getters.
 // Compare the same visible keys in both directions, reading overrides once.
-function keys(record: object) {
+function keys(record: object): Set<string | symbol> {
+  if (Array.isArray(record)) return new Set(Array.from(record.keys(), String));
   const names = new Set(Reflect.ownKeys(record));
   for (
     let base = Reflect.getPrototypeOf(record);
@@ -76,6 +77,14 @@ function fields<T extends object>(
     keys(record),
     (name) => [name, record[name as keyof T]] as const,
   );
+}
+
+// [LAW:composability] Resolve a tuple positionally and a record by name.
+// Both the binding and its values keep the operation's input shape.
+function assemble<T>(shape: object, entries: Array<[PropertyKey, T]>) {
+  return Array.isArray(shape)
+    ? entries.map(([, value]) => value)
+    : Object.fromEntries(entries);
 }
 
 function proposal<W extends symbol>(
@@ -165,7 +174,7 @@ function proposal<W extends symbol>(
       });
       bound.push([key, target]);
     }
-    return Object.freeze(Object.fromEntries(bound)) as Bindings<R>;
+    return Object.freeze(assemble(roles, bound)) as Bindings<R>;
   }
 
   const draft = {
@@ -353,7 +362,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         values.push([key, input.result]);
       }
       const { operation } = query;
-      return accepted(operation(Object.fromEntries(values) as I));
+      return accepted(operation(assemble(roles.result, values) as I));
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {
