@@ -9,10 +9,13 @@ export interface Flow<Q> {
   readonly direction: "debit" | "credit";
   readonly amount: Q;
 }
-type Port<W extends symbol, Q> = Receiving<W, Q> | Local<Receiving<W, Q>>;
-export type Route<W extends symbol, Q> =
-  | Port<W, Q>
-  | { readonly from: Port<W, Flow<Q>>; readonly to: Port<W, Flow<Q>> };
+export type Port<W extends symbol, Q> =
+  | Receiving<W, Q>
+  | Local<Receiving<W, Q>>;
+export type Route<W extends symbol, Q> = {
+  readonly from: Port<W, Flow<Q>>;
+  readonly to: Port<W, Flow<Q>>;
+};
 export interface Path<W extends symbol> {
   readonly to: Lifetime<W>;
   readonly from?: Lifetime<W>;

@@ -66,7 +66,7 @@ const [push] = result(
   w.edit(
     (d) =>
       [
-        d.contribute(
+        d.transfer(
           route,
           always,
           impulse,
@@ -110,7 +110,7 @@ if (w.withdraw(a.port).accepted || w.withdraw(b.port).accepted)
   throw Error("unowned endpoint");
 result(w.withdraw(push));
 const invalid = w.edit((d) => {
-  d.contribute(
+  d.transfer(
     { from: a.port, to: a.port },
     always,
     impulse,
@@ -149,7 +149,7 @@ for (const reverse of [false, true]) {
   const [one, two] = result(
     w.edit((d) => {
       const send = (to: typeof left.port, speed: typeof dust) =>
-        d.contribute(
+        d.transfer(
           { from: field.port, to },
           { source: "drag", decide: () => "once" },
           drag,
@@ -229,7 +229,7 @@ for (const reverse of [false, true]) {
 }
 function wrong(d: TimedEdit<typeof scope>) {
   const sampling = { from: air, to: a.port };
-  d.contribute(
+  d.transfer(
     // @ts-expect-error A sampling field cannot accept a reaction.
     sampling,
     always,
@@ -241,6 +241,62 @@ function wrong(d: TimedEdit<typeof scope>) {
   );
   const force = (value: number): Quantity<"N"> => ({ unit: "N", value });
   // @ts-expect-error Neither endpoint consumes a force.
-  d.contribute(route, always, force, [0], [accepted(amount)], Number, copy);
+  d.transfer(route, always, force, [0], [accepted(amount)], Number, copy);
 }
 void wrong;
+
+{
+  const live = createTimedWorld(scope, { unit: "simulation ms", value: 10 });
+  const install = (initial: number) =>
+    result(live.install({ id: Symbol(), initial }));
+  const a = install(1),
+    b = install(2),
+    c = install(3),
+    x = install(4);
+  result(
+    live.edit((d) => {
+      const receiver: Receiver<number, number> = {
+        receive: (ns) => ns.reduce((a, b) => a + b, 0),
+      };
+      const port = (target: typeof a, initial: number) =>
+        d.receive([target], receiver, {
+          initial,
+          evolve(p, n) {
+            const next = p + (n ?? 0);
+            return { next, output: [next], needs: [] };
+          },
+        });
+      const wind = port(a, 1),
+        from = port(b, 2),
+        to = port(c, 3);
+      Object.assign(wind, { from, to });
+      d.contribute(
+        wind,
+        { source: "wind", decide: () => "once" },
+        (n: number) => n,
+        [0],
+        [accepted(x)],
+        (n) => n,
+      );
+      if (false) {
+        // @ts-expect-error A numeric inlet does not take a directed flow.
+        d.transfer(
+          { from, to },
+          { source: "wind", decide: () => "once" },
+          (n: number) => n,
+          [0],
+          [accepted(x)],
+          (n) => n,
+        );
+      }
+    }),
+  );
+  const tick = live.time.advance(1);
+  if (
+    !tick.accepted ||
+    tick.transfers.length !== 1 ||
+    tick.transfers[0]?.from ||
+    [a, b, c].map((r) => result(live.read(r))).join() !== "5,2,3"
+  )
+    throw Error("metadata redirected a contribution");
+}

@@ -630,7 +630,7 @@ sender. The receiver can keep evolving independently. In `example/forces.ts`
 two opposite loads turn the plate, a lamp switches off and a separate
 zero-valued measurement is delivered once.
 
-For a two-way transfer give `draft.contribute` the pair `{ from, to }`.
+For a two-way transfer give `draft.transfer` the pair `{ from, to }`.
 Both receivers consume `Flow<Q>`. They see separate views of one amount
 with directions `"debit"` and `"credit"`. If either refuses, the whole
 interval remains unspent. The transfer record identifies both ends.

@@ -11,12 +11,15 @@ export interface Writes<W extends symbol> {
   ): undefined;
 }
 
+// A solver can supply the last reading used to retire an active body.
+// An ordinary edit or material consequence cannot assign a retired target.
+type Origin = object | "calculation" | undefined;
 interface Change extends Span {
-  readonly owner?: object;
+  readonly owner?: Origin;
   apply(previous: unknown): unknown;
 }
 type Assignment = { prepare: () => Prepared<unknown> | undefined } & (
-  | { readonly owner?: object; readonly parts?: never }
+  | { readonly owner?: Origin; readonly parts?: never }
   | { readonly parts: Change[]; readonly valid: () => boolean }
 );
 
@@ -62,7 +65,7 @@ export function writes<W extends symbol>(
     };
   }
 
-  function declare(checkOpen: () => void, owner?: object): Writes<W> {
+  function declare(checkOpen: () => void, owner?: Origin): Writes<W> {
     return {
       set(target, next) {
         checkOpen();
@@ -99,7 +102,7 @@ export function writes<W extends symbol>(
     };
   }
   return {
-    commands: declare(checkOpen),
+    commands: declare(checkOpen, "calculation"),
     declare,
     written(ref: Reading<W, unknown>, owner: object) {
       const item = assignments.get(ref);
@@ -120,15 +123,15 @@ export function writes<W extends symbol>(
       if (duplicate)
         return { cause: "conflicting writes", target: duplicate } as const;
       for (const [target, assignment] of assignments) {
-        if (retiring.has(target))
-          return { cause: "conflicting writes", target } as const;
         if (!members.value(target))
           return { cause: "inactive reference", target } as const;
+        const conflicts = (owner: Origin, range?: Span) =>
+          owner !== "calculation" &&
+          (retiring.has(target) ||
+            (owner && occupied(target, range, retiring)));
         const conflict = assignment.parts
-          ? assignment.parts.some(
-              (part) => part.owner && occupied(target, part, retiring),
-            )
-          : assignment.owner && occupied(target, undefined, retiring);
+          ? assignment.parts.some((part) => conflicts(part.owner, part))
+          : conflicts(assignment.owner);
         if (conflict) return { cause: "conflicting writes", target } as const;
         if (assignment.parts && !assignment.valid())
           return { cause: "conflicting writes", target } as const;

@@ -80,6 +80,17 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
           ...policy,
         );
       },
+      transfer(pair, supply, operation, roles, provider, project, ...policy) {
+        return adding().transfer(
+          pair,
+          supply,
+          operation,
+          roles,
+          provider,
+          project,
+          ...policy,
+        );
+      },
       transform(rule, roles, provider, project, resolve, ...policy) {
         return adding().transform(
           rule,
