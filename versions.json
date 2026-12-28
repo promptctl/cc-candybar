@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1324",
+      "ref": "refs/pull/1324/merge",
+      "sha": "079d50fd4b5979b4f3431f43cba62aba7c27699a",
+      "timestamp": "2026-12-28T03:11:47.779Z",
+      "commits": [
+        {
+          "sha": "079d50fd4b5979b4f3431f43cba62aba7c27699a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:09:32Z",
+          "message": "Merge 5e17b4e3beeda5a4775acb27308e7d51eca08e9e into a4e78294516c9c861c7c9fab93e602a784b85710\n"
+        },
+        {
+          "sha": "5e17b4e3beeda5a4775acb27308e7d51eca08e9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:09:21-07:00",
+          "message": "fix(motion): anchor test ownership to the checkout and link the published guide\n"
+        },
+        {
+          "sha": "f1effe2da1130e0a986583b8461c44db2afdd780",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:07:45-07:00",
+          "message": "feat(motion): establish CandyMotion v2 as an independent package\n"
+        },
+        {
+          "sha": "e85f8224040ee1fe771e929deae9ae3f77b795f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T20:07:45-07:00",
+          "message": "docs(motion): record the approved v2 contracts and their Lit workflow\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1323",
       "ref": "refs/pull/1323/merge",
       "sha": "806b8ed9b8d3418ab6202e7eaa2510c510a0fc7a",
