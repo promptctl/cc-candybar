@@ -5,19 +5,23 @@ import { step, ms } from "./drive.js";
 import { result } from "./result.js";
 
 const R = await loadRapier();
-for (const damage of ["trap", "restore", "replay"] as const) {
-  const failure =
-    damage === "trap"
-      ? new WebAssembly.RuntimeError("solver trapped")
-      : Error(damage);
+for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
+  const trapped = damage === "trap" || damage === "measurement";
+  const failure = trapped
+    ? new WebAssembly.RuntimeError("solver trapped")
+    : Error(damage);
   let steps = 0,
     restores = 0,
     releases = 0;
   class Solver extends R.World {
     override step() {
       super.step();
-      if (++steps === 2)
-        throw damage === "trap" ? failure : Error("ordinary refusal");
+      if (++steps === 2 && damage !== "measurement")
+        throw trapped ? failure : Error("ordinary refusal");
+    }
+    override getRigidBody(handle: number) {
+      if (steps === 2 && damage === "measurement") throw failure;
+      return super.getRigidBody(handle);
     }
     static override restoreSnapshot(buffer: Uint8Array) {
       restores++;
@@ -64,9 +68,9 @@ for (const damage of ["trap", "restore", "replay"] as const) {
     prefix.occurrences.length
   )
     throw Error("prefix");
-  if (damage !== "trap" && (prefix.cause !== "provider refused" || w.fault))
+  if (!trapped && (prefix.cause !== "provider refused" || w.fault))
     throw Error("recoverable refusal");
-  const stop = damage === "trap" ? prefix : w.time.elapse(ms(0));
+  const stop = trapped ? prefix : w.time.elapse(ms(0));
   if (
     stop.accepted ||
     stop.cause !== "numerical fault" ||
@@ -74,7 +78,7 @@ for (const damage of ["trap", "restore", "replay"] as const) {
     stop.error !== failure ||
     stop.tick.value !== 1 ||
     stop.revision !== start + 1 ||
-    stop.completed !== (damage === "trap" ? 1 : 0) ||
+    stop.completed !== (trapped ? 1 : 0) ||
     stop.transfers.length !== stop.completed ||
     w.time.wake ||
     w.time.backlog !== 1 ||
@@ -98,7 +102,7 @@ for (const damage of ["trap", "restore", "replay"] as const) {
   result(w.dispose());
   if (
     steps !== 2 ||
-    restores !== (damage === "trap" ? 0 : 1) ||
+    restores !== (trapped ? 0 : 1) ||
     releases !== (damage === "replay" ? 2 : 1) ||
     held.get(block)?.y !== 2
   )
@@ -106,4 +110,40 @@ for (const damage of ["trap", "restore", "replay"] as const) {
   result(peer.time.advance(114));
   if (!result(peer.read(other)).get(block)?.sleeping) throw Error("peer");
   result(peer.dispose());
+}
+
+for (const trap of [false, true]) {
+  let calls = 0;
+  const failed = trap
+    ? new WebAssembly.RuntimeError("snapshot trap")
+    : Error("snapshot refused");
+  class BrokenSnapshot extends R.World {
+    override takeSnapshot() {
+      const data = super.takeSnapshot();
+      if (++calls === 1) throw failed;
+      return data;
+    }
+  }
+  const w = createTimedWorld(Symbol(), step);
+  const [state, owner] = result(
+    w.edit((d) => boxes(d, { ...R, World: BrokenSnapshot }, supported)),
+  );
+  const prefix = w.time.elapse(ms(10));
+  const retry = w.time.elapse(ms(0));
+  if (
+    prefix.accepted ||
+    prefix.completed ||
+    (trap
+      ? prefix.cause !== "numerical fault" ||
+        prefix.target !== owner ||
+        retry.accepted ||
+        calls !== 1 ||
+        w.time.wake
+      : prefix.cause !== "provider refused" ||
+        !retry.accepted ||
+        calls !== 2 ||
+        result(w.read(state)).get(block)!.vy >= 0)
+  )
+    throw Error("first snapshot policy");
+  result(w.dispose());
 }

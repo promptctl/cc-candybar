@@ -25,11 +25,12 @@ export function recoverable<T>(
     attempts.length = count;
   }
   return {
-    step(
+    step<Reading>(
       accepted: number,
       seconds: number,
       input: T,
-    ): LostState | { kind: "advanced"; world: World } {
+      measure: (world: World) => Reading,
+    ): LostState | { kind: "advanced"; reading: Reading } {
       if (saved && accepted !== base + attempts.length) {
         try {
           restore(saved, accepted - base);
@@ -37,21 +38,21 @@ export function recoverable<T>(
           return { kind: "lost state", error };
         }
       }
-      if (!saved || attempts.length === 128) {
-        live.timestep = seconds;
-        saved = live.takeSnapshot();
-        base = accepted;
-        attempts.length = 0;
-      }
-      attempts.push(input);
       try {
+        if (!saved || attempts.length === 128) {
+          live.timestep = seconds;
+          saved = live.takeSnapshot();
+          base = accepted;
+          attempts.length = 0;
+        }
+        attempts.push(input);
         integrate(live, input);
+        return { kind: "advanced", reading: measure(live) };
       } catch (error) {
         if (error instanceof WebAssembly.RuntimeError)
           return { kind: "lost state", error };
         throw error;
       }
-      return { kind: "advanced", world: live };
     },
     retire() {
       live.free();

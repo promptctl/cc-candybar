@@ -239,9 +239,10 @@ function participant() {
           prior,
           seconds(interval.step),
           pushes,
+          (world) => observe(engine, world, pushes),
         );
         if (outcome.kind === "lost state") return outcome;
-        proposed = observe(engine, outcome.world, pushes);
+        proposed = outcome.reading;
         return {
           next: prior + 1,
           output: [proposed.value] as const,
