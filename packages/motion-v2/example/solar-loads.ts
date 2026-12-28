@@ -136,11 +136,11 @@ function trial(
   if (false) {
     // @ts-expect-error An impulse reading is not a receiving endpoint.
     w.edit((d) => d.submit(a, "light", horizontal(sheet.at, 3), copyLoad));
-    // @ts-expect-error A receiver for forces cannot integrate an impulse a second time.
     w.edit((d) =>
       d.submit(
         platePort,
         "kick",
+        // @ts-expect-error A receiver for forces cannot integrate an impulse a second time.
         { ...horizontal(sheet.at, 1), x: { unit: "N s", value: 1 } },
         copyLoad,
       ),
