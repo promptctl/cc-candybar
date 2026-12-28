@@ -166,8 +166,16 @@ function reassign(readers, motion) {
   const seat = ok(world.slot({ id: Symbol(), initial: 1 }));
   for (let i = 0; i < readers; i++) ok(world.connect(["seat"], { seat }));
   const rule = motion.claim("seat");
-  const old = ok(world.connect([rule], { seat }));
-  return measure(() =>
+  const other = ok(world.admit(location));
+  const old = ok(world.connect([rule, "piece"], { seat, piece: other }));
+  const lookup = measure(() => {
+    const found = ok(world.claimAt(seat));
+    assert.equal(found?.owner, old);
+    assert.equal(found?.endpoints[1]?.endpoint, other);
+  });
+  assert.equal(lookup.captures, 0);
+  assert.equal(lookup.visits, 0);
+  const swap = measure(() =>
     ok(
       world.edit((d) => {
         d.withdraw(old);
@@ -175,6 +183,7 @@ function reassign(readers, motion) {
       }),
     ),
   );
+  return { lookup, swap };
 }
 
 /** @param {Motion} motion */

@@ -162,6 +162,31 @@ if (
   available.result !== undefined
 )
   throw Error("timed vacancy");
+const second = result(timed.slot(at));
+const pair = result(
+  timed.connect([claim("head"), claim("tail")], { head: target, tail: second }),
+);
+const detached = result(timed.claimAt(second));
+if (
+  !detached ||
+  detached.owner !== pair ||
+  detached.endpoints.length !== 2 ||
+  result(timed.claimAt(target))?.owner !== pair
+)
+  throw Error("partial claim");
+const [next] = result(
+  timed.edit((d) => {
+    d.withdraw(pair);
+    return [d.connect([claim("head")], { head: target })] as const;
+  }),
+);
+if (
+  result(timed.claimAt(target))?.owner !== next ||
+  result(timed.claimAt(second)) ||
+  detached.owner !== pair ||
+  detached.endpoints[1]?.endpoint !== second
+)
+  throw Error("lost claim history");
 function wrongUnit() {
   const words = result(stageSlots.slot({ id, initial: "wide" }));
   // @ts-expect-error The reservation requires a numeric measurement.
