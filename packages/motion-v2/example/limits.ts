@@ -203,13 +203,21 @@ pending.shift();
 result(world.withdraw(support));
 
 // The ordered declarations are the authority even when supplied by an
-// array carrying its own independent operation named map.
+// array with independent iteration or mapping behavior.
 const faulty = result(world.install({ id: anchor, initial: -1 }));
-const list = Object.assign([mount] as const, { map: () => [] });
+const list = Object.assign([mount] as const, {
+  map: () => [],
+  *[Symbol.iterator]() {},
+});
 incompatible(
   world.connect(list, { [anchor]: faulty }),
   faulty,
   anchor,
   world.revision,
 );
+const incompleteList: [typeof mount] = [mount];
+Reflect.deleteProperty(incompleteList, 0);
+const absent = world.connect(incompleteList, { [anchor]: faulty });
+if (absent.accepted || absent.cause !== "missing role" || absent.role !== 0)
+  throw Error("silent omission of a required declaration");
 result(world.withdraw(faulty));

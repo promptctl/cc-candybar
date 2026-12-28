@@ -33,6 +33,7 @@ export type Outcome<T> =
       readonly target: object;
       readonly role: PropertyKey;
       readonly cause:
+        | "missing role"
         | "missing endpoint"
         | "inactive endpoint"
         | "required endpoint"

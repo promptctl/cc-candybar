@@ -42,7 +42,10 @@ export function select<W extends symbol, D extends Declarations>(
 ) {
   const declared = [];
   const seen = new Set<PropertyKey>();
-  for (const item of roles) {
+  for (let index = 0; index < roles.length; index++) {
+    const item = roles[index];
+    if (item === undefined)
+      return { cause: "missing role", target: roles, role: index } as const;
     const role = typeof item === "object" ? item.role : item;
     const property = typeof role === "number" ? String(role) : role;
     if (seen.has(property))
@@ -53,7 +56,7 @@ export function select<W extends symbol, D extends Declarations>(
       accepts: typeof item === "object" ? item.accepts : undefined,
     });
   }
-  const uses: Use<W>[] = [];
+  const uses: Array<Use<W>> = [];
   for (const { role, accepts } of declared) {
     const reading = provider[role as Key<D[number]>];
     if (reading === undefined)
@@ -81,7 +84,7 @@ export function requirements<W extends symbol>() {
   const incoming = new Map<object, Set<Use<W>>>();
   return {
     checkConnection(
-      uses: readonly Use<W>[],
+      uses: ReadonlyArray<Use<W>>,
       resolve: (target: Reading<W, unknown>) => Read<unknown> | undefined,
     ) {
       // A later getter can retire an earlier selection. Resolve the whole
@@ -115,7 +118,7 @@ export function requirements<W extends symbol>() {
     first(target: object): Use<W> | undefined {
       return incoming.get(target)?.values().next().value;
     },
-    retain(uses: readonly Use<W>[]) {
+    retain(uses: ReadonlyArray<Use<W>>) {
       for (const use of uses) {
         const previous = incoming.get(use.reading);
         if (previous) previous.add(use);
