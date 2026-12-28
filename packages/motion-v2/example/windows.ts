@@ -3,6 +3,7 @@ import {
   accepted,
   current,
   portion,
+  whole,
   type Segment,
   type Location,
 } from "@promptctl/candymotion";
@@ -120,7 +121,7 @@ for (const moved of [false, true])
       return world.edit((d) => {
         const write = (part: Segment<Rows, Rows>) =>
           d.derive(
-            portion(width, part),
+            portion(width, part, sameRows),
             (r: Rows) => r,
             [0],
             [accepted(other, (rows) => rows, sameRows)],
@@ -134,7 +135,7 @@ for (const moved of [false, true])
           write(second);
         }
         d.derive(
-          portion(paint, bc),
+          portion(paint, bc, sameRows),
           (r: Rows) => r,
           [0],
           [accepted(other, (rows) => rows, sameRows)],
@@ -152,7 +153,7 @@ for (const moved of [false, true])
     result(writers(cd));
     const incomplete = world.edit((d) => {
       d.derive(
-        other,
+        whole(other, sameRows),
         (r: Rows) => r,
         [0],
         [current(width, (rows) => rows, sameRows)],
@@ -279,6 +280,7 @@ const panel = result(
 const input = result(packed.install({ id: Symbol(), initial: 3 }));
 type Panel = { width: number; paint: string };
 const physical = {
+  read: (p: Panel) => p.width,
   start: 0,
   end: 1,
   replace: (p: Panel, width: number) => ({ ...p, width }),
@@ -315,3 +317,45 @@ result(packed.set(panel, { width: 1, paint: "green" }));
 result(packed.calculate());
 if (result(packed.read(panel)).width !== 6 || Number(runs) !== 3)
   throw Error("lost whole override");
+result(packed.set(panel, { width: 6, paint: "black" }));
+if (packed.needsCalculation) throw Error("woke independent producer");
+
+const feedback = createWorld(Symbol());
+const size = result(
+  feedback.install(
+    { id: Symbol(), initial: { width: 3, paint: "blue" } },
+    (p) => ({ ...p }),
+  ),
+);
+let clamps = 0;
+result(
+  feedback.edit((d) => {
+    d.derive(
+      portion(size, physical),
+      (n: number) => {
+        clamps++;
+        return Math.min(6, n);
+      },
+      [0],
+      [accepted(size, (p) => p.width)],
+      (n) => n,
+    );
+  }),
+);
+result(feedback.calculate());
+for (const paint of ["blue", "red"]) {
+  result(feedback.set(size, { width: 3, paint }));
+  const revision = feedback.revision;
+  result(feedback.calculate());
+  if (
+    feedback.needsCalculation ||
+    feedback.revision !== revision ||
+    clamps !== 1
+  )
+    throw Error("paint woke width");
+}
+result(feedback.set(size, { width: 8, paint: "red" }));
+if (!feedback.needsCalculation) throw Error("missed override");
+result(feedback.calculate());
+if (result(feedback.read(size)).width !== 6 || Number(clamps) !== 2)
+  throw Error("missed clamp");

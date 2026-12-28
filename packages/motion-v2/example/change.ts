@@ -1,6 +1,7 @@
 import {
   accepted,
   current,
+  whole,
   createWorld,
   type InputAt,
 } from "@promptctl/candymotion";
@@ -125,7 +126,7 @@ for (const copy of [false, true]) {
   result(
     w.edit((d) => {
       d.derive(
-        prior,
+        whole(prior, (a, b) => meaningful(a, b) && a.paint === b.paint),
         (p: Panel) => {
           actual++;
           return p;
@@ -141,6 +142,7 @@ for (const copy of [false, true]) {
     if (w.needsCalculation || actual !== n) throw Error("copy created work");
   }
   settled(1);
+  result(w.set(prior, panel(3)));
   settled(1);
   result(w.set(prior, panel(4)));
   settled(2);
@@ -166,6 +168,16 @@ for (const copy of [false, true]) {
   result(w.calculate());
   if (result(w.read(match)) !== 0) throw Error("distinct identity");
   function invalid() {
+    w.edit((d) => {
+      d.derive(
+        // @ts-expect-error A structured result needs its own comparison.
+        prior,
+        (value: Panel) => value,
+        [0],
+        [accepted(prior, (v) => v, meaningful)],
+        (v) => v,
+      );
+    });
     // @ts-expect-error A structured value needs a comparison or a scalar selection.
     accepted(prior);
     // @ts-expect-error A selector cannot assume the source has an unrelated property.
@@ -310,7 +322,7 @@ for (const override of [false, true]) {
   result(
     w.edit((d) => {
       d.derive(
-        box,
+        whole(box, (a, b) => a.n === b.n),
         (n: number) => ({ n: 2 * n }),
         [0],
         [accepted(src)],
@@ -378,7 +390,7 @@ for (const external of [true, false]) {
   result(
     w.edit((d) => {
       d.derive(
-        box,
+        whole(box, (a, b) => a.n === b.n),
         (n: number) => ({ n: 2 * n }),
         [0],
         [accepted(source)],

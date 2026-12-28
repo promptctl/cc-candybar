@@ -520,8 +520,15 @@ intact. See `example/windows.ts` for compaction and independent columns.
 In `world.edit`, use `draft.derive(output, operation, roles, sources, project)`.
 Choose `accepted(x)` for the value before the round and `current(x)` for the
 result prepared by its producer. A current input requires a producer for the
-requested quantity. Several disjoint `portion(quantity, patch)` outputs can
+requested quantity. Several disjoint `portion(quantity, segment)` outputs can
 share storage without becoming a single producer for the whole quantity.
+For a whole structured result use `whole(quantity, same)`. Its comparison
+must cover every observable part of the result. Scalar destinations can be
+given directly. An outside edit that leaves the result equal does no work.
+A segment supplies `read` as well as `replace` so an outside edit only
+wakes the writer when its output changes. For a structured segment pass
+its comparison as a third argument. A one-off `draft.patch` still needs
+only the range and replacement operation.
 
 Call `world.calculate()` to publish a round. In `example/round.ts`, adding
 one to 2 and doubling the current result gives 6. Doubling the accepted input
@@ -546,3 +553,30 @@ A changed accepted input requests the following round. An idle call to
 `calculate()` leaves the revision unchanged. See `example/change.ts` for
 a calculation with both timings and `example/joint.ts` for publishing a
 single solution to multiple destinations with `draft.solve`.
+
+## Advance simulation time
+
+Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
+10 ms step. `world.time.advance(4)` requests four intervals. A host can
+instead supply `time.elapse({ unit: "host ms", value: 42.5 }, 1)`. This
+accepts at most one interval. With one completed step, `time.backlog` is 3
+and `time.remainder.decimal` is `"2.5"` simulation milliseconds. The clock
+uses the decimal spelling of each numeric input. The exact remainder can
+be closer to a full step than a JavaScript number can express.
+
+Each result reports `completed` and `tick`, including on refusal. Retry
+unpaid intervals with zero elapsed time. See `example/elapsed.ts`.
+
+`time.setRate(0.5, elapsed)` applies the elapsed host time at the previous
+rate and switches only on success. Without an elapsed argument it changes
+only future accumulation. `time.pause()` preserves the backlog and fraction.
+Elapsed calls during pause add nothing. `time.resume(0.5)` resumes at half
+rate. These controls leave catch-up to the next explicit request. Edits
+and pure calculations remain available while paused. Timed `world.read`
+and `world.evaluate` include the tick selected with the revision.
+
+`time.delayUntil({ unit: "simulation tick", value: 4 })` predicts host
+milliseconds. A paused clock gives `undefined`. Outstanding catch-up gives
+zero. If a numeric estimate falls just short, the request moves up to the
+next representable delay. The host still supplies actual elapsed time at
+wake. Querying the clock schedules nothing. See `example/deadline.ts`.

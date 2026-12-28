@@ -3,12 +3,18 @@ import { attempt } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
-import { empty, order, type Calculation, type Dependency } from "./order.js";
+import {
+  empty,
+  order,
+  type Calculation,
+  type Dependency,
+  type Measurement,
+} from "./order.js";
 
 // Both timings compare selected domain values. Capture through the storage
 // owner, separately from any copy handed to application code.
 function differs<W extends symbol>(
-  input: Dependency<W>,
+  input: Measurement<W>,
   before: () => unknown,
   after: () => unknown,
   check?: () => void,
@@ -46,16 +52,24 @@ export function dependencies<W extends symbol>() {
       const due: Array<Calculation<W>> = [];
       const previous: Array<readonly [Reading<W, unknown>, Earlier]> = [];
       for (const [reading, proposed] of prepared) {
+        let changedOutput = false;
         if (overrides)
           for (const { step: writer, output } of plan.writers.get(reading) ??
             []) {
             if (
               !retiring.has(writer.owner) &&
-              overrides(reading, output.coverage)
-            )
+              overrides(reading, output.coverage) &&
+              differs(
+                output,
+                () => prior(output)(),
+                () => proposed.read(),
+              )
+            ) {
+              changedOutput = true;
               due.push(writer);
+            }
           }
-        const preserve = !!overrides && !overridden.has(reading);
+        const preserve = changedOutput && !overridden.has(reading);
         let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
           if (retiring.has(step.owner)) continue;

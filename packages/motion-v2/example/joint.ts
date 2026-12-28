@@ -99,6 +99,7 @@ function column(start: number) {
   return portion(rows, {
     start,
     end: start + 1,
+    read: (values: number[]) => values[start] ?? NaN,
     replace(values: number[], n: number) {
       values[start] = n;
       return values;
@@ -141,7 +142,12 @@ const replace = Object.assign(
   (whole: number[], n: number) => [n, ...whole.slice(1)],
   { bind: "named operation" },
 );
-const item = { start: 0, end: 1, replace };
+const item = {
+  start: 0,
+  end: 1,
+  read: (values: number[]) => values[0] ?? NaN,
+  replace,
+};
 result(stage.edit((d) => d.patch(alternate, item, 3)));
 if (result(stage.read(alternate)).join() !== "3,2") throw Error("direct patch");
 result(

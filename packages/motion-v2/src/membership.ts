@@ -1,4 +1,5 @@
-import type { CycleEdge } from "./order.js";
+import type { Busy, Outcome } from "./outcome.js";
+import { clock, type Step } from "./clock.js";
 import { dependencies } from "./dependencies.js";
 import { provision, Refusal } from "./provision.js";
 import {
@@ -21,67 +22,14 @@ import type { Projection } from "./operation.js";
 import { proposal, type Edit, type Bindings, type Selection } from "./edit.js";
 import type { Description, Capture } from "./values.js";
 
-type Busy =
-  | "calculation in progress"
-  | "checking requirements"
-  | "publication in progress"
-  | "provider read in progress";
-
-export type Outcome<T> =
-  | {
-      readonly accepted: false;
-      readonly cause: "competing writers";
-      readonly revision: number;
-      readonly target: object;
-      readonly owners: readonly [object, object];
-    }
-  | {
-      readonly accepted: false;
-      readonly cause: "current dependency cycle";
-      readonly revision: number;
-      readonly target: object;
-      readonly cycle: readonly CycleEdge[];
-    }
-  | {
-      readonly accepted: false;
-      readonly cause: "provider refused";
-      readonly target: object;
-      readonly error: unknown;
-      readonly revision: number;
-    }
-  | { readonly accepted: true; readonly result: T; readonly revision: number }
-  | {
-      readonly accepted: false;
-      readonly target: object;
-      readonly cause:
-        | "disposed world"
-        | "inactive reference"
-        | "foreign local"
-        | "conflicting writes"
-        | "stale calculation"
-        | Busy;
-      readonly revision: number;
-    }
-  | {
-      readonly accepted: false;
-      readonly target: object;
-      readonly role: PropertyKey;
-      readonly cause:
-        | "missing producer"
-        | "slot occupied"
-        | "not a slot"
-        | "missing role"
-        | "missing endpoint"
-        | "inactive endpoint"
-        | "required endpoint"
-        | "incompatible endpoint"
-        | "duplicate role";
-      readonly revision: number;
-    };
+export interface Observations<W extends symbol, Stamp extends object> {
+  read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
+  evaluate<T>(query: Query<W, T>): Outcome<T> & Stamp;
+}
 
 // [LAW:single-enforcer] The scope distinguishes worlds statically. Actual authority
 // is the exact reference enrolled in this world's current membership.
-export function createWorld<W extends symbol>(_scope: W) {
+function open<W extends symbol>(_scope: W) {
   const members = registry<W>();
   const required = requirements<W>();
   const graph = dependencies<W>();
@@ -139,15 +87,36 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
-  // Capture can publish an independent edit. Stamp all observations before
-  // handing any selected input to the application.
-  function observe<Input, T>(
-    target: object,
-    source: Input | undefined,
-    read: (value: Input) => T,
-  ) {
-    const at = revision;
-    return resolve(target, source, (value) => accepted(read(value), at));
+  function observations<Stamp extends object>(
+    stamp: () => Stamp,
+  ): Observations<W, Stamp> {
+    // Idle time can advance without a revision. Capture both before
+    // application code can accept another edit or interval.
+    function observe<Input, T>(
+      target: object,
+      source: Input | undefined,
+      read: (value: Input) => T,
+    ): Outcome<T> & Stamp {
+      const at = revision,
+        when = stamp();
+      const result = resolve(target, source, (value) =>
+        accepted(read(value), at),
+      );
+      return Object.assign(result, when);
+    }
+    return {
+      read<T>(target: Reading<W, T>) {
+        return observe(target, members.value(target), (stored) =>
+          stored.read(),
+        );
+      },
+
+      evaluate<T>(query: Query<W, T>) {
+        return observe(query, members.query(query), (evaluate) =>
+          evaluate(members.sample),
+        );
+      },
+    };
   }
 
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
@@ -162,7 +131,7 @@ export function createWorld<W extends symbol>(_scope: W) {
 
   function change<const R extends Selection<W>>(
     target: object,
-    describe: ((edit: Edit<W>) => R) | undefined,
+    request: ((edit: Edit<W>) => R) | { readonly advance: () => void },
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -178,14 +147,18 @@ export function createWorld<W extends symbol>(_scope: W) {
           required,
           graph,
           resources,
-          describe,
+          typeof request === "function" ? request : undefined,
         );
         if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
         resources.accept();
-        return commit(plan.publish);
+        return commit(() => {
+          const result = plan.publish();
+          if (typeof request !== "function") request.advance();
+          return result;
+        });
       } catch (error) {
         if (disposed || error === interrupted) return ended(target);
         if (!(error instanceof Refusal)) throw error;
@@ -230,7 +203,12 @@ export function createWorld<W extends symbol>(_scope: W) {
   }
 
   let calculating = false;
-  function calculate(): Outcome<undefined> {
+  // Only start consuming an elapsed budget after entering the world.
+  // A nested or disposed request must leave all pending time untouched.
+  function run(
+    begin: () => number,
+    progress: (count: number) => void,
+  ): Outcome<undefined> {
     if (calculating)
       return {
         accepted: false,
@@ -238,15 +216,31 @@ export function createWorld<W extends symbol>(_scope: W) {
         target: calculate,
         revision,
       };
-    if (!graph.pending) return access(calculate, () => accepted(undefined));
-    calculating = true;
-    try {
-      return change<undefined>(calculate, undefined);
-    } finally {
-      calculating = false;
-    }
+    return access(calculate, () => {
+      calculating = true;
+      try {
+        let remaining = begin();
+        while (remaining && graph.pending) {
+          const result = change<undefined>(calculate, {
+            advance: () => progress(1),
+          });
+          if (!result.accepted) return result;
+          remaining--;
+        }
+        if (remaining) progress(remaining);
+        return accepted(undefined);
+      } finally {
+        calculating = false;
+      }
+    });
   }
-  return {
+  function calculate() {
+    return run(
+      () => 1,
+      () => {},
+    );
+  }
+  const world = {
     calculate,
     get needsCalculation() {
       return graph.pending;
@@ -268,10 +262,6 @@ export function createWorld<W extends symbol>(_scope: W) {
       return one(allocate, (draft) => draft.admit(allocate));
     },
 
-    read<T>(target: Reading<W, T>) {
-      return observe(target, members.value(target), (stored) => stored.read());
-    },
-
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
       return change(target, (edit) => edit.set(target, next));
     },
@@ -291,12 +281,6 @@ export function createWorld<W extends symbol>(_scope: W) {
     ): Outcome<Query<W, O>> {
       return one(provider, (draft) =>
         draft.bind(operation, roles, provider, project),
-      );
-    },
-
-    evaluate<T>(query: Query<W, T>) {
-      return observe(query, members.query(query), (evaluate) =>
-        evaluate(members.sample),
       );
     },
 
@@ -331,4 +315,23 @@ export function createWorld<W extends symbol>(_scope: W) {
       );
     },
   };
+
+  return { world, run, observations };
+}
+
+export function createWorld<W extends symbol>(scope: W) {
+  const { world, observations } = open(scope);
+  return Object.assign(
+    world,
+    observations(() => ({})),
+  );
+}
+export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
+  const { world, run, observations } = open(scope);
+  const time = clock(step, run);
+  return Object.assign(
+    world,
+    { time } as const,
+    observations(() => ({ tick: time.tick }) as const),
+  );
 }
