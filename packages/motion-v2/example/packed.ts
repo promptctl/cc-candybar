@@ -95,17 +95,34 @@ const domain: Selection<typeof points, "point"> = {
 type Window = typeof domain & { start: number; end: number };
 const values: Attribute<Window, Float64Array> = {
   ...domain,
-  read: ({ start, end }) => storage.range(start, end),
+  read: ({ start, end }) => {
+    const view = storage.range(start, end);
+    if (
+      view.buffer !== storage.range(0, 0).buffer ||
+      view.byteOffset !== start * Float64Array.BYTES_PER_ELEMENT
+    )
+      throw Error("copied selection");
+    return view;
+  },
 };
 const description = { id: points, initial: domain };
 const layout = result(world.install(description, (value) => ({ ...value })));
+const range = (start: number, end: number) => (selection: typeof domain) =>
+  values.read({ ...selection, start, end });
 function windows(target: Reading<typeof stage, typeof domain>) {
-  return (start: number, end: number) =>
-    values.read({ ...result(world.read(target)), start, end });
+  return (start: number, ...expected: number[]) => {
+    const matches = world.borrow(
+      target,
+      range(start, start + expected.length),
+      (batch) =>
+        batch.length === expected.length &&
+        expected.every((value, i) => batch.at(i) === value),
+    );
+    if (!result(matches)) throw Error("unexpected population");
+  };
 }
 world.time.advance(4);
-const initialRange = (selection: typeof domain) =>
-  values.read({ ...selection, start: 0, end: 3 });
+const initialRange = range(0, 3);
 const at = world.revision;
 const retained = world.borrow(layout, initialRange, (batch) => {
   if (world.withdraw(a).accepted || world.time.advance(1).accepted)
@@ -139,9 +156,7 @@ for (const batch of saved) expired(batch);
 if (saved.length !== 1 || world.revision !== at || world.time.tick.value !== 4)
   throw Error("borrow changed the world");
 const read = windows(layout);
-const buffer = read(0, 3);
-if (buffer[0] !== 11 || buffer[1] !== 70 || buffer[2] !== 3)
-  throw Error("initial slots");
+read(0, 11, 70, 3);
 result(world.withdraw(source));
 result(world.withdraw(a));
 function refused() {
@@ -160,24 +175,17 @@ function refused() {
     throw Error("invalid command reached the provider");
 }
 refused();
-if (read(0, 1)[0] !== 3 || result(world.read(b)) !== 3)
-  throw Error("compaction");
+read(0, 3);
+if (result(world.read(b)) !== 3) throw Error("compaction");
 const c = result(world.admit(() => storage.allocate(19)));
 storage.swap(2, 0);
 storage.swap(2, 1);
 result(setB());
 refused();
-const first = read(0, 2),
-  second = read(1, 3),
-  single = read(2, 3);
+read(0, 19, 5);
+read(1, 5, 70);
+read(2, 70);
 if (
-  first.buffer !== buffer.buffer ||
-  second.byteOffset !== 8 ||
-  first[0] !== 19 ||
-  first[1] !== 5 ||
-  second[0] !== 5 ||
-  second[1] !== 70 ||
-  single[0] !== 70 ||
   result(world.read(c)) !== 19 ||
   result(world.read(b)) !== 5 ||
   captured !== 3 ||
@@ -186,19 +194,16 @@ if (
   throw Error("address followed a slot");
 for (let i = 0; i < 1024; i++) storage.append(i);
 for (const size of [512, 1024]) {
-  const sample = world.borrow(
-    layout,
-    (selection) => values.read({ ...selection, start: 3, end: size + 3 }),
-    (batch) => {
-      let sum = 0;
-      for (let i = 0; i < batch.length; i++) sum += batch.at(i) ?? NaN;
-      return sum;
-    },
-  );
+  const sample = world.borrow(layout, range(3, size + 3), (batch) => {
+    let sum = 0;
+    for (let i = 0; i < batch.length; i++) sum += batch.at(i) ?? NaN;
+    return sum;
+  });
   if (result(sample) !== (size * (size - 1)) / 2 || sample.tick.value !== 4)
     throw Error("bulk selection");
 }
-if (read(3, 1027)[1023] !== 1023 || storage.addressed !== 2)
+read(1026, 1023);
+if (storage.addressed !== 2)
   throw Error("bulk population required individual membership");
 const current = result(
   world.replace(layout, description, (value) => ({ ...value })),
@@ -210,14 +215,8 @@ if (
 )
   throw Error("representation lifetime");
 const restored = windows(current);
-const selected = restored(1, 3);
-if (
-  selected[0] !== 5 ||
-  selected[1] !== 70 ||
-  restored(0, 1)[0] !== 19 ||
-  selected.buffer !== buffer.buffer
-)
-  throw Error("replacement selection");
+restored(1, 5, 70);
+restored(0, 19);
 const previous = world.read(layout);
 if (
   world.borrow(layout, initialRange, () => {
