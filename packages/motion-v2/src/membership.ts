@@ -15,10 +15,10 @@ interface Read<T> {
   readonly read: () => T;
 }
 interface Retire {
-  readonly retire: () => void;
+  readonly retire: () => undefined;
 }
 interface Stored<T> extends Read<T> {
-  readonly prepare: (next: T) => () => void;
+  readonly prepare: (next: T) => () => undefined;
 }
 
 // A provider resolves the member at use time, including after relocation.
@@ -34,7 +34,7 @@ export type Outcome<T> =
   | {
       readonly accepted: false;
       readonly target: object;
-      readonly cause: "inactive reference";
+      readonly cause: "inactive reference" | "publication in progress";
       readonly revision: number;
     };
 
@@ -44,7 +44,10 @@ type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 
 // [LAW:locality-or-seam] The value owner controls copying. Its operation
 // receives just the input, with no access to another admission's storage.
-function hold<T>(initial: T, capture: Operation<T, T> = (value) => value) {
+function hold<T>(
+  initial: T,
+  capture: Operation<T, T> = (value) => value,
+): Stored<T> {
   let value = capture(initial);
   return {
     read: () => capture(value),
@@ -62,6 +65,18 @@ function hold<T>(initial: T, capture: Operation<T, T> = (value) => value) {
 export function createWorld<W extends symbol>(_scope: W) {
   const members = new Map<object, unknown>();
   let revision = 0;
+  let publishing = false;
+
+  function access<T>(target: object, use: () => Outcome<T>): Outcome<T> {
+    if (publishing)
+      return {
+        accepted: false,
+        target,
+        revision,
+        cause: "publication in progress",
+      };
+    return use();
+  }
 
   function accepted<T>(result: T, at = revision): Outcome<T> {
     return { accepted: true, revision: at, result };
@@ -71,12 +86,19 @@ export function createWorld<W extends symbol>(_scope: W) {
     use: (stored: Use) => Outcome<R>,
   ): Outcome<R> {
     // Only enroll pairs an issued reference with the capabilities it supplies.
-    const stored = members.get(target) as Use | undefined;
-    if (!stored)
-      return { accepted: false, target, revision, cause: "inactive reference" };
-    return use(stored);
+    return access<R>(target, () => {
+      const stored = members.get(target) as Use | undefined;
+      if (!stored)
+        return {
+          accepted: false,
+          target,
+          revision,
+          cause: "inactive reference",
+        };
+      return use(stored);
+    });
   }
-  function enroll<T>(stored: Stored<T>, retire?: () => void) {
+  function enroll<T>(stored: Stored<T>, retire?: () => undefined) {
     const ref = new Access<W, Location<T>>();
     Object.freeze(ref);
     const entry: Location<T> = {
@@ -91,9 +113,17 @@ export function createWorld<W extends symbol>(_scope: W) {
     return ref;
   }
 
-  function commit<T>(result: T) {
-    revision++;
-    return accepted(result);
+  // [LAW:single-enforcer] A provider may trigger edits during preparation.
+  // A published change must become visible as one complete revision.
+  function commit<T>(publish: () => T) {
+    publishing = true;
+    try {
+      const result = publish();
+      revision++;
+      return accepted(result);
+    } finally {
+      publishing = false;
+    }
   }
 
   // [LAW:single-enforcer] The target must still be live after a provider
@@ -104,7 +134,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   ) {
     return resolve(target, (stored) => {
       const publish = prepare(stored);
-      return resolve(target, () => commit(publish()));
+      return resolve(target, () => commit(publish));
     });
   }
 
@@ -114,12 +144,19 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     install<T>(description: Description<T>, ...policy: Capture<T>) {
-      return commit(enroll(hold(description.initial, policy[0])));
+      return access(description, () => {
+        const prepared = hold(description.initial, policy[0]);
+        return commit(() => enroll(prepared));
+      });
     },
 
     admit<T>(allocate: () => Location<T>) {
-      const location = allocate();
-      return commit(enroll(location, () => location.retire()));
+      return access(allocate, () =>
+        commit(() => {
+          const location = allocate();
+          return enroll(location, () => location.retire());
+        }),
+      );
     },
 
     read<T>(target: Reading<W, T>) {
@@ -132,10 +169,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     withdraw(target: Lifetime<W>) {
-      return resolve(target, (member) => {
-        member.retire();
-        return commit(undefined);
-      });
+      return resolve(target, (member) => commit(member.retire));
     },
 
     replace<U>(

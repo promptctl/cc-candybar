@@ -157,3 +157,54 @@ if (
 result(world.withdraw(c));
 result(world.withdraw(b));
 if (captured !== 3) throw Error("invalidated capture");
+
+function synchronous(location: Location<number>) {
+  const delayed: Location<number> = {
+    ...location,
+    // @ts-expect-error Publication must finish before the revision is visible.
+    prepare: () => async () => {},
+  };
+  // @ts-expect-error Retirement must finish before a slot can be reused.
+  const pending: Location<number> = { ...location, retire: async () => {} };
+}
+
+// Publish and compaction share one boundary. Force a withdrawal between
+// selecting a row and writing it, then a write during retirement.
+const ordered = population(3);
+let nested: Outcome<unknown> | undefined;
+const row = world.admit<number>(() => {
+  const slot = ordered.allocate(11);
+  return {
+    read: slot.read,
+    prepare(value) {
+      const publish = slot.prepare(value);
+      return () => {
+        nested = world.withdraw(active);
+        publish();
+      };
+    },
+    retire() {
+      nested = world.set(adjacent, 41);
+      slot.retire();
+    },
+  };
+});
+const active = result(row);
+const adjacent = result(world.admit(() => ordered.allocate(3)));
+function blocked(target: object) {
+  if (
+    !nested ||
+    nested.accepted ||
+    nested.cause !== "publication in progress" ||
+    nested.target !== target
+  )
+    throw Error("crossed publication");
+}
+result(world.set(active, 99));
+blocked(active);
+if (result(world.read(active)) !== 99 || result(world.read(adjacent)) !== 3)
+  throw Error("write escaped its row");
+result(world.withdraw(active));
+blocked(adjacent);
+if (result(world.read(adjacent)) !== 3 || ordered.range(0, 1)[0] !== 3)
+  throw Error("retirement changed survivor");

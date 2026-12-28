@@ -359,3 +359,8 @@ Its original reference follows it. The provider locates the row when it reads
 or publishes the value. Preparation leaves accepted data intact. Publication
 and retirement must complete synchronously without failure. The remaining
 rows are available in bulk without individual references.
+
+A provider can make another edit while preparing a change. The world checks
+the target again before publishing it. During publication, a nested read or
+edit is refused with `publication in progress`. This keeps a provider from
+changing which member owns the row under an active write.
