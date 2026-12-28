@@ -199,8 +199,18 @@ function atlas(
   { background, font }: { background: string; font: string },
   grid: Grid,
 ) {
-  const width = Math.max(...segments.map((s) => s.box.w)),
-    height = segments.length * rowHeight;
+  // A scramble uploads the whole atlas. Fill gaps beside shorter labels
+  // before growing it. Leave a gutter for linear texture filtering.
+  const width = Math.max(...segments.map((s) => s.box.w));
+  const ends: number[] = [];
+  const slots = segments.map(({ box }) => {
+    let row = ends.findIndex((x) => x + box.w <= width);
+    if (row === -1) row = ends.length;
+    const x = ends[row] ?? 0;
+    ends[row] = x + box.w + 1;
+    return { x, y: row * rowHeight };
+  });
+  const height = ends.length * rowHeight;
   const canvas = doc.createElement("canvas");
   canvas.width = 2 * width;
   canvas.height = 2 * height;
@@ -211,14 +221,14 @@ function atlas(
   const rows = labels.map(({ glyphs }, i) => {
     const { box, rows } = segments[i]!;
     const base = glyphs[0]!.paper ?? background;
-    const y = i * rowHeight;
+    const { x, y } = slots[i]!;
     const mask = new Path2D();
     rows.forEach(({ left, right }, n) =>
-      mask.rect(left - box.x, y + n, right - left, 1),
+      mask.rect(x + left - box.x, y + n, right - left, 1),
     );
     let count = 0;
     const cells = glyphs.map((g) => ({
-      x: g.box.x - box.x,
+      x: x + g.box.x - box.x,
       w: g.box.w,
       fg: g.foreground,
       bg: g.paper ?? background,
@@ -236,14 +246,15 @@ function atlas(
     let cached = "";
     return (clock?: Lettering) => {
       const resolved = clock ? Math.floor(count * clock.resolved) : count;
-      const stamp = clock ? clock.draw + "/" + resolved : "live";
+      const stamp =
+        clock && resolved < count ? clock.draw + "/" + resolved : "live";
       if (cached === stamp) return false;
       cached = stamp;
-      ctx.clearRect(0, y, width, rowHeight);
+      ctx.clearRect(x, y, box.w, rowHeight);
       ctx.save();
       ctx.clip(mask);
       ctx.fillStyle = base;
-      ctx.fillRect(0, y, box.w, rowHeight);
+      ctx.fillRect(x, y, box.w, rowHeight);
       for (const cell of cells) {
         if (cell.bg !== base) {
           ctx.fillStyle = cell.bg;
@@ -283,6 +294,7 @@ function atlas(
   return {
     width,
     height,
+    slots,
     pixels: { width: canvas.width, height: canvas.height },
     update(state: ReadonlyArray<{ lettering?: Lettering }>) {
       let dirty = false;

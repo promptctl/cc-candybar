@@ -262,14 +262,14 @@ export function stage(canvas: HTMLCanvasElement) {
         segments.forEach(({ pieces, strain }, index) => {
           const shape = surface.segments[index]!,
             box = shape.box;
-          const top = index * rowHeight;
+          const { x, y } = atlas.slots[index]!;
           if (
             !strain &&
             pieces.every(
               (p) => p.phase === "attached" && (!p.since || time - p.since > 1),
             )
           ) {
-            tile.setXYZW(n, 0, top, box.w, box.h);
+            tile.setXYZW(n, x, y, box.w, box.h);
             pose.setXYZW(
               n,
               box.x + box.w * 0.5,
@@ -297,7 +297,7 @@ export function stage(canvas: HTMLCanvasElement) {
                   Math.exp((-7 * Math.abs(p.x - box.x - box.w / 2)) / box.w)
               : (gather ? 0.5 : 1) * remaining;
             const color = heated[Math.round(127 * hot ** 0.78)]!;
-            tile.setXYZW(n, part.source.x, top + part.source.y, w, h);
+            tile.setXYZW(n, x + part.source.x, y + part.source.y, w, h);
             pose.setXYZW(
               n,
               p.x,
