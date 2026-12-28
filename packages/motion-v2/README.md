@@ -352,3 +352,10 @@ Use `stage.withdraw(reference)` to retire an admission. Use
 `stage.replace(reference, description)` to remove it and install a new one
 in one revision. Only the returned reference addresses that replacement.
 Even reinstalling the same description leaves old commands inactive.
+
+A provider can use `world.admit` to supply a fresh `Location` backed by its own
+storage. In `example/packed.ts` one member moves twice in a packed array.
+Its original reference follows it. The provider locates the row when it reads
+or publishes the value. Preparation leaves accepted data intact. Publication
+and retirement must complete synchronously without failure. The remaining
+rows are available in bulk without individual references.

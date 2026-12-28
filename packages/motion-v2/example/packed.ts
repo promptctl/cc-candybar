@@ -1,0 +1,159 @@
+import {
+  createWorld,
+  type Attribute,
+  type Location,
+  type Outcome,
+  type Selection,
+} from "@promptctl/candymotion";
+
+function result<T>(outcome: Outcome<T>) {
+  if (!outcome.accepted) throw Error(outcome.cause);
+  return outcome.result;
+}
+
+// [LAW:locality-or-seam] A packed population owns the layout. Only individually
+// addressed rows need a location. The anonymous tail is ordinary numeric data.
+function population(capacity: number) {
+  const data = new Float64Array(capacity);
+  const addressed = new Map<number, { slot: number }>();
+  let count = 0,
+    writes = 0;
+  function append(value: number) {
+    const slot = count++;
+    data[slot] = value;
+    return slot;
+  }
+  function move(from: number, to: number) {
+    data[to] = data[from];
+    const item = addressed.get(from);
+    addressed.delete(from);
+    if (item) {
+      item.slot = to;
+      addressed.set(to, item);
+    }
+  }
+  function allocate(value: number): Location<number> {
+    const item = { slot: append(value) };
+    addressed.set(item.slot, item);
+    return {
+      read: () => data[item.slot],
+      prepare: (next) => () => {
+        writes++;
+        data[item.slot] = next;
+      },
+      retire() {
+        addressed.delete(item.slot);
+        if (--count !== item.slot) move(count, item.slot);
+      },
+    };
+  }
+  return {
+    append,
+    allocate,
+    swap(a: number, b: number) {
+      move(a, count);
+      move(b, a);
+      move(count, b);
+    },
+    range: (start: number, end: number) => data.subarray(start, end),
+    get addressed() {
+      return addressed.size;
+    },
+    get writes() {
+      return writes;
+    },
+  };
+}
+
+const stage = Symbol("stage"),
+  points = Symbol("population"),
+  emitter = Symbol("source");
+const world = createWorld(stage);
+const other = createWorld(stage);
+const source = result(world.install({ id: emitter, initial: 1 }));
+const storage = population(1028);
+const a = result(world.admit(() => storage.allocate(11)));
+storage.append(70);
+const b = result(world.admit(() => storage.allocate(3)));
+const captured = result(world.read(b));
+const setB = () => world.set(b, 5),
+  stale = () => world.set(a, 99);
+const outsider = result(other.install({ id: points, initial: 3 }));
+
+const domain: Selection<typeof points, "point"> = {
+  representation: points,
+  domain: "point",
+};
+type Window = typeof domain & { start: number; end: number };
+const values: Attribute<Window, Float64Array> = {
+  ...domain,
+  read: ({ start, end }) => storage.range(start, end),
+};
+const description = { id: points, initial: domain };
+const layout = result(world.install(description, (value) => ({ ...value })));
+const read = (start: number, end: number) =>
+  values.read({
+    ...result(world.read(layout)),
+    start,
+    end,
+  });
+const buffer = read(0, 3);
+if (buffer[0] !== 11 || buffer[1] !== 70 || buffer[2] !== 3)
+  throw Error("initial slots");
+result(world.withdraw(source));
+result(world.withdraw(a));
+function refused() {
+  const revision = world.revision,
+    writes = storage.writes;
+  const old = stale(),
+    foreign = world.set(outsider, 98);
+  if (
+    old.accepted ||
+    foreign.accepted ||
+    old.target !== a ||
+    foreign.target !== outsider ||
+    world.revision !== revision ||
+    storage.writes !== writes
+  )
+    throw Error("invalid command reached the provider");
+}
+refused();
+if (read(0, 1)[0] !== 3 || result(world.read(b)) !== 3)
+  throw Error("compaction");
+const c = result(world.admit(() => storage.allocate(19)));
+storage.swap(2, 0);
+storage.swap(2, 1);
+result(setB());
+refused();
+const first = read(0, 2),
+  second = read(1, 3),
+  single = read(2, 3);
+if (
+  first.buffer !== buffer.buffer ||
+  second.byteOffset !== 8 ||
+  first[0] !== 19 ||
+  first[1] !== 5 ||
+  second[0] !== 5 ||
+  second[1] !== 70 ||
+  single[0] !== 70 ||
+  result(world.read(c)) !== 19 ||
+  result(world.read(b)) !== 5 ||
+  captured !== 3 ||
+  storage.writes !== 1
+)
+  throw Error("address followed a slot");
+for (let i = 0; i < 1024; i++) storage.append(i);
+if (read(3, 1027)[1023] !== 1023 || storage.addressed !== 2)
+  throw Error("bulk population required individual membership");
+const current = result(
+  world.replace(layout, description, (value) => ({ ...value })),
+);
+if (
+  world.read(layout).accepted ||
+  !world.read(current).accepted ||
+  result(world.read(b)) !== 5
+)
+  throw Error("representation lifetime");
+result(world.withdraw(c));
+result(world.withdraw(b));
+if (captured !== 3) throw Error("invalidated capture");

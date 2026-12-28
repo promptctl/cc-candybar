@@ -21,9 +21,13 @@ interface Stored<T> extends Read<T> {
   readonly prepare: (next: T) => () => void;
 }
 
+// A provider resolves the member at use time, including after relocation.
+// Preparation leaves live data alone. Publish and retire complete synchronously.
+export type Location<T> = Stored<T> & Retire;
+
 export type Reading<W extends symbol, T> = Access<W, Read<T>>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
-export type Reference<W extends symbol, T> = Access<W, Stored<T> & Retire>;
+export type Reference<W extends symbol, T> = Access<W, Location<T>>;
 
 export type Outcome<T> =
   | { readonly accepted: true; readonly result: T; readonly revision: number }
@@ -72,14 +76,15 @@ export function createWorld<W extends symbol>(_scope: W) {
       return { accepted: false, target, revision, cause: "inactive reference" };
     return use(stored);
   }
-  function enroll<T>(stored: Stored<T>) {
-    const ref = new Access<W, Stored<T> & Retire>();
+  function enroll<T>(stored: Stored<T>, retire?: () => void) {
+    const ref = new Access<W, Location<T>>();
     Object.freeze(ref);
-    const entry: Stored<T> & Retire = {
-      read: stored.read,
-      prepare: stored.prepare,
+    const entry: Location<T> = {
+      read: () => stored.read(),
+      prepare: (next) => stored.prepare(next),
       retire() {
         members.delete(ref);
+        retire?.();
       },
     };
     members.set(ref, entry);
@@ -110,6 +115,11 @@ export function createWorld<W extends symbol>(_scope: W) {
 
     install<T>(description: Description<T>, ...policy: Capture<T>) {
       return commit(enroll(hold(description.initial, policy[0])));
+    },
+
+    admit<T>(allocate: () => Location<T>) {
+      const location = allocate();
+      return commit(enroll(location, () => location.retire()));
     },
 
     read<T>(target: Reading<W, T>) {
