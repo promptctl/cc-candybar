@@ -91,10 +91,17 @@ function fields<T extends object>(
 
 // [LAW:composability] Resolve a tuple positionally and a record by name.
 // Both the binding and its values keep the operation's input shape.
-function assemble<T>(shape: object, entries: Array<[PropertyKey, T]>) {
+function shape(roles: object): number | undefined {
+  return Array.isArray(roles) ? roles.length : undefined;
+}
+
+function assemble<T>(
+  length: number | undefined,
+  entries: Array<[PropertyKey, T]>,
+) {
   const fields = Object.fromEntries(entries);
-  return Array.isArray(shape)
-    ? Object.assign(new Array<T>(shape.length), fields)
+  return length !== undefined
+    ? Object.assign(new Array<T>(length), fields)
     : fields;
 }
 
@@ -188,7 +195,7 @@ function proposal<W extends symbol>(
       });
       bound.push([key, target]);
     }
-    return Object.freeze(assemble(roles, bound)) as Bindings<R>;
+    return Object.freeze(assemble(shape(roles), bound)) as Bindings<R>;
   }
 
   function write(target: Admission, member: Member, value: unknown) {
@@ -256,11 +263,12 @@ function proposal<W extends symbol>(
         dependencies.push({ key, target, timing: input.timing });
         inputs.push({ connection: ref, target, role: String(key) });
       }
+      const length = shape(sources);
       calculations.push({
         ref,
         destination,
         inputs: dependencies,
-        evaluate: (entries) => operation(assemble(sources, entries) as I),
+        evaluate: (entries) => operation(assemble(length, entries) as I),
       });
       return local;
     },
@@ -444,7 +452,7 @@ export function createWorld<W extends symbol>(_scope: W) {
         values.push([key, input.result]);
       }
       const { operation } = query;
-      return accepted(operation(assemble(roles.result, values) as I));
+      return accepted(operation(assemble(shape(roles.result), values) as I));
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const change = edit((d) => {

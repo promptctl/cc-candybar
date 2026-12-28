@@ -213,7 +213,66 @@ function controls(d: Parameters<Parameters<typeof lab.edit>[0]>[0]) {
   d.derive(Symbol(), wrong, double, { x: accepted(graph.a) });
   // @ts-expect-error A producer is not a writable target.
   d.derive(Symbol(), graph.left, double, { x: accepted(graph.a) });
+  const callable: Operation<() => number, number> = (f) => f();
+  // @ts-expect-error A list of roles cannot reconstruct a call signature.
+  d.derive(Symbol(), graph.a, callable, {});
   const earlier = accepted(graph.a);
   // @ts-expect-error Current and accepted readings have distinct timing.
   const ambiguous: typeof earlier = current(graph.a);
 }
+
+// A deep chain may be supplied from the final measurement back to its source.
+const chain = createWorld(Symbol());
+const depth = 10000;
+const tail = value(
+  chain.edit((d) => {
+    const tail = d.install(cell(0));
+    let output = tail;
+    for (let i = 1; i < depth; i++) {
+      const input = d.install(cell(0));
+      d.derive(Symbol(), output, increment, { x: current(input) });
+      output = input;
+    }
+    d.derive(Symbol(), output, increment, { x: accepted(d.install(cell(0))) });
+    return { tail };
+  }),
+).tail;
+value(chain.compute());
+if (value(chain.read(tail)) !== depth) throw Error("reverse chain");
+
+// Only resolved values reach this operation. Editing the author's array
+// later cannot change the arity of the accepted binding.
+const symmetry = createWorld(Symbol());
+const same: number[] = [];
+const sample: Operation<readonly number[], number> = (xs) => {
+  if (xs.length !== 1 || xs[0] === undefined) throw Error("changed binding");
+  same.push(xs[0]);
+  return 2 * xs[0];
+};
+const outside = value(symmetry.install(cell(hostReading())));
+const array = [accepted(outside)];
+const pair = value(
+  symmetry.edit((d) => {
+    const a = d.install(cell(0)),
+      b = d.install(cell(0));
+    d.derive(Symbol(), a, sample, array);
+    d.derive(Symbol(), b, sample, [accepted(d.install(cell(3)))]);
+    return { a, b };
+  }),
+);
+array.push(accepted(outside));
+value(symmetry.compute());
+if (
+  same.join() !== "3,3" ||
+  value(symmetry.read(pair.a)) !== 6 ||
+  value(symmetry.read(pair.b)) !== 6
+)
+  throw Error("source policy leaked into evaluation");
+value(symmetry.set(outside, 5));
+value(symmetry.compute());
+if (
+  same.join() !== "3,3,5" ||
+  value(symmetry.read(pair.a)) !== 10 ||
+  value(symmetry.read(pair.b)) !== 6
+)
+  throw Error("edited the wrong input");

@@ -15,7 +15,7 @@ export interface Calculation {
 }
 
 interface Graph {
-  readonly order: readonly Calculation[];
+  readonly rank: ReadonlyMap<Calculation, number>;
   readonly writers: ReadonlyMap<Admission, Calculation>;
   readonly previous: ReadonlyMap<Admission, readonly Calculation[]>;
   readonly current: ReadonlyMap<Admission, readonly Calculation[]>;
@@ -29,7 +29,7 @@ export interface Execution {
 export function empty(): Execution {
   return {
     graph: {
-      order: [],
+      rank: new Map(),
       writers: new Map(),
       previous: new Map(),
       current: new Map(),
@@ -57,24 +57,36 @@ function compile(
       };
     writers.set(item.destination, item);
   }
-  const order: Calculation[] = [];
+  const rank = new Map<Calculation, number>();
   const previous = new Map<Admission, Calculation[]>();
   const current = new Map<Admission, Calculation[]>();
-  const visiting = new Set<Calculation>(),
-    complete = new Set<Calculation>();
-  // [LAW:dataflow-not-control-flow] An accepted input is already available.
-  // Only a current input has to follow a producer in this round.
-  function visit(item: Calculation): Rejection | undefined {
-    if (complete.has(item)) return undefined;
-    visiting.add(item);
-    for (const { target, timing, key } of item.inputs) {
+  // [LAW:dataflow-not-control-flow] The pending inputs form an explicit
+  // stack so the depth of an authored chain need not fit the JS call stack.
+  const path = new Set<Calculation>();
+  function enter(item: Calculation) {
+    path.add(item);
+    return { item, pending: item.inputs.values() };
+  }
+  for (const root of calculations) {
+    if (rank.has(root)) continue;
+    const stack = [enter(root)];
+    for (let frame = stack.at(-1); frame; frame = stack.at(-1)) {
+      const { item, pending } = frame;
+      const input = pending.next();
+      if (input.done) {
+        path.delete(item);
+        rank.set(item, rank.size);
+        stack.pop();
+        continue;
+      }
+      const { target, timing, key } = input.value;
       const index = timing === "current" ? current : previous;
       const uses = index.get(target);
       if (uses) uses.push(item);
       else index.set(target, [item]);
       if (timing === "accepted") continue;
       const producer = writers.get(target);
-      if (!producer || visiting.has(producer))
+      if (!producer || path.has(producer))
         return {
           accepted: false,
           target: name(target),
@@ -87,19 +99,10 @@ function compile(
             ? [name(item.ref), name(producer.ref)]
             : undefined,
         };
-      const issue = visit(producer);
-      if (issue) return issue;
+      if (!rank.has(producer)) stack.push(enter(producer));
     }
-    visiting.delete(item);
-    complete.add(item);
-    order.push(item);
-    return undefined;
   }
-  for (const item of calculations) {
-    const issue = visit(item);
-    if (issue) return issue;
-  }
-  return { order, writers, previous, current };
+  return { rank, writers, previous, current };
 }
 
 export function replan(
@@ -110,16 +113,15 @@ export function replan(
   name: (ref: Admission) => Target<symbol>,
 ): Execution | Rejection {
   let graph = prior.graph;
-  if (
-    added.length ||
-    (retired.size && graph.order.some((item) => retired.has(item.ref)))
-  ) {
-    const compiled = compile(
-      [...graph.order.filter((item) => !retired.has(item.ref)), ...added],
-      name,
+  if (added.length || retired.size) {
+    const kept = [...graph.rank.keys()].filter(
+      (item) => !retired.has(item.ref),
     );
-    if ("accepted" in compiled) return compiled;
-    graph = compiled;
+    if (added.length || kept.length !== graph.rank.size) {
+      const compiled = compile([...kept, ...added], name);
+      if ("accepted" in compiled) return compiled;
+      graph = compiled;
+    }
   }
   const due = new Set([...prior.due].filter((item) => !retired.has(item.ref)));
   for (const item of added) due.add(item);
@@ -141,15 +143,19 @@ export function calculate(
   const { graph } = execution;
   const due = new Set(execution.due),
     next = new Set<Calculation>();
-  for (const item of graph.order) {
-    if (!due.has(item)) continue;
+  // Set iteration visits newly added consumers once, including at joins.
+  for (const item of due)
+    for (const reader of graph.current.get(item.destination) ?? [])
+      due.add(reader);
+  const order = [...due].sort(
+    (a, b) => graph.rank.get(a)! - graph.rank.get(b)!,
+  );
+  for (const item of order) {
     const values = item.inputs.map((input): [PropertyKey, unknown] => [
       input.key,
       read(input),
     ]);
     write(item.destination, item.evaluate(values));
-    for (const reader of graph.current.get(item.destination) ?? [])
-      due.add(reader);
     for (const reader of graph.previous.get(item.destination) ?? [])
       next.add(reader);
   }
