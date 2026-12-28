@@ -1,3 +1,4 @@
+import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { clock } from "./clock.js";
 import type { Step, Interval, Tick } from "./description.js";
@@ -46,6 +47,7 @@ import {
 } from "./values.js";
 
 export interface Observations<W extends symbol, Stamp extends object> {
+  readonly watch: Watch<W, Stamp>;
   claimAt(slot: Claimable<W>): Outcome<Claim<W> | undefined> & Stamp;
   read<T>(target: Reading<W, T>): Outcome<T> & Stamp;
   borrow<T, V extends Scalar, R>(
@@ -66,6 +68,7 @@ function open<W extends symbol>(
   const required = requirements<W>();
   const graph = dependencies<W>();
   const events = streams();
+  const observers = watches(members);
   function subscribe<const P extends Producers<W>>(
     ...sources: P
   ): Outcome<Cursor<Payload<P[number]>>> {
@@ -143,7 +146,15 @@ function open<W extends symbol>(
       );
       return { ...result, ...when };
     }
+    const register = observers.register(() => revision, stamp);
     return {
+      watch(inputs, measure, notify) {
+        return access(inputs, () =>
+          exclusive("delivering observations", () =>
+            register(inputs, measure, notify),
+          ),
+        );
+      },
       claimAt(slot) {
         return observe(
           slot,
@@ -215,8 +226,11 @@ function open<W extends symbol>(
         if (plan.cause) return { accepted: false, ...plan, revision };
         const conflict = exclusive("checking requirements", plan.check);
         if (conflict) return { accepted: false, ...conflict, revision };
+        const notify = exclusive("delivering observations", () =>
+          observers.prepare(plan.prepared, plan.retiring),
+        );
         resources.accept();
-        return commit((at) => {
+        const published = commit((at) => {
           const result = plan.publish();
           if (typeof request !== "function") request.advance(at, plan.evidence);
           if (timing && plan.retiring.size) {
@@ -226,6 +240,8 @@ function open<W extends symbol>(
           }
           return result;
         });
+        if (notify) exclusive("delivering observations", notify);
+        return published;
       } catch (error) {
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
@@ -286,6 +302,7 @@ function open<W extends symbol>(
       commit((at) => {
         stopped = "disposed";
         if (timing) events.dispose(at, timing.tick());
+        observers.dispose();
         graph.dispose();
         members.dispose();
         return undefined;

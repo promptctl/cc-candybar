@@ -1,3 +1,4 @@
+import { differs } from "./input.js";
 import type { Consequence } from "./declaration.js";
 import { distribute, solved } from "./contribution.js";
 import type { PreparedEvolution } from "./evolution.js";
@@ -15,28 +16,8 @@ import {
   recipient,
   type Calculation,
   type Dependency,
-  type Measurement,
 } from "./order.js";
 
-// Both timings compare selected domain values. Capture through the storage
-// owner, separately from any copy handed to application code.
-function differs<W extends symbol>(
-  input: Measurement<W>,
-  before: () => unknown,
-  after: () => unknown,
-  check?: () => void,
-) {
-  const sample = (read: () => unknown) => {
-    const value = attempt(input.reading, read);
-    check?.();
-    const selected = attempt(input.owner, () => input.select(value));
-    check?.();
-    return selected;
-  };
-  const a = sample(before),
-    b = sample(after);
-  return !attempt(input.owner, () => input.same(a, b));
-}
 export function dependencies<W extends symbol>() {
   let plan = empty<W>();
   const noInput: readonly unknown[] = [];

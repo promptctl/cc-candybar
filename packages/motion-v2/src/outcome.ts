@@ -3,6 +3,7 @@ import type { CycleEdge } from "./order.js";
 export type Busy =
   | "calculation in progress"
   | "checking requirements"
+  | "delivering observations"
   | "publication in progress"
   | "provider read in progress";
 
