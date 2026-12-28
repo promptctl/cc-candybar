@@ -347,3 +347,8 @@ if (!current.accepted || current.result !== 5) throw Error("width");
 For structured data supply a capture function that preserves the value when
 it enters or leaves the world. An immutable value may pass through unchanged.
 The example in `example/membership.ts` copies a mutable width record.
+
+Use `stage.withdraw(reference)` to retire an admission. Use
+`stage.replace(reference, description)` to remove it and install a new one
+in one revision. Only the returned reference addresses that replacement.
+Even reinstalling the same description leaves old commands inactive.

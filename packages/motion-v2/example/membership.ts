@@ -114,3 +114,58 @@ function readOnly() {
   // @ts-expect-error A spread of a live handle is not a live admission.
   stage.read({ ...fixture });
 }
+
+// A queued edit keeps a live target, never a key or storage location.
+const savedEdit = () => stage.set(a, 12);
+const replacedAt = stage.revision;
+const replacement = result(stage.replace(a, sheet));
+if (replacement === a || stage.revision !== replacedAt + 1)
+  throw Error("replacement lifetime");
+const staleAt = stage.revision;
+function inactive(target: object, ...attempts: Outcome<unknown>[]) {
+  for (const attempt of attempts)
+    if (
+      attempt.accepted ||
+      attempt.target !== target ||
+      attempt.revision !== stage.revision ||
+      attempt.cause !== "inactive reference"
+    )
+      throw Error("retired reference accepted");
+}
+inactive(a, savedEdit());
+for (const ref of [a, foreign]) {
+  inactive(
+    ref,
+    stage.read(ref),
+    stage.set(ref, 13),
+    stage.withdraw(ref),
+    stage.replace(ref, sheet),
+  );
+}
+if (
+  stage.revision !== staleAt ||
+  result(stage.read(replacement)) !== 3 ||
+  result(stage.read(b)) !== 3 ||
+  result(copy.read(foreign)) !== 3
+)
+  throw Error("rejected command changed membership");
+result(stage.set(replacement, 8));
+result(stage.withdraw(b));
+const installedAgain = result(stage.install(sheet));
+inactive(b, stage.set(b, 0));
+if (
+  result(stage.read(installedAgain)) !== 3 ||
+  result(stage.read(replacement)) !== 8
+)
+  throw Error("reinstall reused a lifetime");
+pending.push(() => result(stage.withdraw(fixture)));
+const withdrawal = stage.revision;
+inactive(fixture, stage.set(fixture, { width: 9, label: "C" }));
+if (stage.revision !== withdrawal + 1) throw Error("edited during retirement");
+
+function noLifetimeControl() {
+  // @ts-expect-error Read access does not include withdrawal.
+  stage.withdraw(reader);
+  // @ts-expect-error The other world cannot replace the selected subject.
+  createWorld(elsewhere).replace(replacement, sheet);
+}

@@ -2,7 +2,6 @@ import type { Operation, Subject } from "./description.js";
 
 declare const scope: unique symbol;
 declare const value: unique symbol;
-
 declare const write: unique symbol;
 
 // [LAW:types-are-the-program] A reader may ask for less information.
@@ -28,6 +27,7 @@ export type Outcome<T> =
     };
 
 type Scalar = string | number | bigint | boolean | symbol | null | undefined;
+type Description<T> = Subject<symbol, { initial: T }>;
 type Capture<T> = [T] extends [Scalar] ? [] : [capture: Operation<T, T>];
 
 // [LAW:locality-or-seam] The value owner controls copying. Its operation
@@ -36,8 +36,11 @@ function hold<T>(initial: T, capture: Operation<T, T> = (value) => value) {
   let value = capture(initial);
   return {
     read: () => capture(value),
-    write(next: T) {
-      value = capture(next);
+    prepare(next: T) {
+      const captured = capture(next);
+      return () => {
+        value = captured;
+      };
     },
   };
 }
@@ -56,27 +59,43 @@ export function createWorld<W extends symbol>(_scope: W) {
     target: Reading<W, T>,
     use: (stored: Stored<T>) => Outcome<R>,
   ): Outcome<R> {
-    // Only install pairs a reference with storage, for the same invariant T.
+    // Only enroll pairs a reference with storage, for the same invariant T.
     const stored = members.get(target) as Stored<T> | undefined;
     if (!stored)
       return { accepted: false, target, revision, cause: "inactive reference" };
     return use(stored);
   }
+  function enroll<T>(stored: Stored<T>) {
+    const ref = new Reference<W, T>();
+    Object.freeze(ref);
+    members.set(ref, stored);
+    return ref;
+  }
+
+  function commit<T>(result: T) {
+    revision++;
+    return accepted(result);
+  }
+
+  // [LAW:single-enforcer] The target must still be live after a provider
+  // prepares its data. A callback can have retired it in the meantime.
+  function change<T, R>(
+    target: Reference<W, T>,
+    prepare: (stored: Stored<T>) => () => R,
+  ) {
+    return resolve(target, (stored) => {
+      const publish = prepare(stored);
+      return resolve(target, () => commit(publish()));
+    });
+  }
+
   return {
     get revision() {
       return revision;
     },
 
-    install<T>(
-      description: Subject<symbol, { initial: T }>,
-      ...policy: Capture<T>
-    ) {
-      const stored = hold(description.initial, policy[0]);
-      const ref = new Reference<W, T>();
-      Object.freeze(ref);
-      members.set(ref, stored);
-      revision++;
-      return accepted(ref);
+    install<T>(description: Description<T>, ...policy: Capture<T>) {
+      return commit(enroll(hold(description.initial, policy[0])));
     },
 
     read<T>(target: Reading<W, T>) {
@@ -85,10 +104,27 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
-      return resolve(target, (stored) => {
-        stored.write(next);
-        revision++;
-        return accepted(undefined);
+      return change(target, (stored) => stored.prepare(next));
+    },
+
+    withdraw<T>(target: Reference<W, T>) {
+      return resolve(target, () => {
+        members.delete(target);
+        return commit(undefined);
+      });
+    },
+
+    replace<T, U>(
+      target: Reference<W, T>,
+      replacement: Description<U>,
+      ...policy: Capture<U>
+    ) {
+      return change(target, () => {
+        const prepared = hold(replacement.initial, policy[0]);
+        return () => {
+          members.delete(target);
+          return enroll(prepared);
+        };
       });
     },
   };
