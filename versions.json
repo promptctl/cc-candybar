@@ -4,15 +4,29 @@
     {
       "version": "pr-1345",
       "ref": "refs/pull/1345/merge",
-      "sha": "2efbfd930c0f26a3209ee5a7707c823d761add93",
-      "timestamp": "2026-12-28T11:04:58.594Z",
+      "sha": "2b03a69dd1330e41b97ce6040fd6fa4eea6832c2",
+      "timestamp": "2026-12-28T11:08:25.317Z",
       "commits": [
         {
-          "sha": "2efbfd930c0f26a3209ee5a7707c823d761add93",
+          "sha": "2b03a69dd1330e41b97ce6040fd6fa4eea6832c2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T10:58:23Z",
-          "message": "Merge 24a03dd15fdc33919fa0e7edbca552bf4c73016b into c5f2987479742f43b90a3d5e22dd437766ea55af\n"
+          "timestamp": "2026-12-28T11:02:55Z",
+          "message": "Merge 4fc9576ad96ed2e91da1275d8d4c763d0cf88337 into 37814b9c65d3bf87f53f392889598905a99ad870\n"
+        },
+        {
+          "sha": "4fc9576ad96ed2e91da1275d8d4c763d0cf88337",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:02:35-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/declared-roles-live\n"
+        },
+        {
+          "sha": "ac49dd388e4023915b6c76e86c962873f984d83b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T03:59:41-07:00",
+          "message": "fix(motion): export the connection types used by application declarations\n"
         },
         {
           "sha": "24a03dd15fdc33919fa0e7edbca552bf4c73016b",
