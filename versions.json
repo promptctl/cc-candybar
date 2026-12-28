@@ -4,15 +4,22 @@
     {
       "version": "pr-1351",
       "ref": "refs/pull/1351/merge",
-      "sha": "f7058aad3589afde03f20f882410f629d0218c3a",
-      "timestamp": "2026-12-28T14:57:25.088Z",
+      "sha": "72ebc4a7487551cbb4ad6a24c7d72c4f3b1ba53f",
+      "timestamp": "2026-12-28T14:59:31.558Z",
       "commits": [
         {
-          "sha": "f7058aad3589afde03f20f882410f629d0218c3a",
+          "sha": "72ebc4a7487551cbb4ad6a24c7d72c4f3b1ba53f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T14:54:49Z",
-          "message": "Merge 621cfd131fd6e4d266dab575fe4c0876df7a3045 into da36dec29e1a149b5cf37a7c07718870b561b3c5\n"
+          "timestamp": "2026-12-28T14:55:46Z",
+          "message": "Merge eb232e0f524d31c0e3c5a36e640305530cfde3f7 into da36dec29e1a149b5cf37a7c07718870b561b3c5\n"
+        },
+        {
+          "sha": "eb232e0f524d31c0e3c5a36e640305530cfde3f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:55:06-07:00",
+          "message": "fix(motion): discard intermediate donor writes at acceptance\n"
         },
         {
           "sha": "621cfd131fd6e4d266dab575fe4c0876df7a3045",
@@ -699,13 +706,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-28T05:09:40-07:00",
           "message": "fix(motion): bind a partial write to its own typed destination\n"
-        },
-        {
-          "sha": "6e3ebccec3ed784878f7a249a7257c64a8237092",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:08:54-07:00",
-          "message": "refactor(motion): share physical coverage and resolved output uses with calculations\n"
         }
       ]
     },
