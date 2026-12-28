@@ -199,3 +199,27 @@ const tick = (value: number): Tick => ({ unit: "simulation tick", value });
   result(w.time.advance(1));
   predict();
 }
+
+{
+  const w = createTimedWorld(Symbol(), step);
+  const end = Number.MAX_SAFE_INTEGER;
+  result(
+    w.edit((d) => {
+      d.emitAt(tick(end), "last", "done");
+    }),
+  );
+  const pending = result(w.inspect());
+  if (
+    pending.unavailable?.value !== end ||
+    pending.scheduled[0]?.tick.value !== end ||
+    pending.paused ||
+    pending.wake
+  )
+    throw Error("lost distant request");
+  result(w.time.advance(end - 1));
+  if (
+    result(w.inspect()).wake?.delay.value !== 10 ||
+    w.time.advance(1).occurrences[0]?.payload !== "done"
+  )
+    throw Error("missed last tick");
+}

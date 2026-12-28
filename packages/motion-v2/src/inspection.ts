@@ -3,15 +3,12 @@ import type { Span } from "./coverage.js";
 import { endpoint, type Endpoint, type Use } from "./requirements.js";
 import type { Trigger } from "./work.js";
 import type { Scheduled } from "./schedule.js";
-import type { Elapsed } from "./clock.js";
-import type { Tick } from "./description.js";
+import type { Forecast } from "./clock.js";
 import type { Calculation, InstalledPlan } from "./order.js";
 
-export interface TimedRequests<W extends symbol> {
-  readonly scheduled: readonly Scheduled<W>[];
-  readonly paused: boolean;
-  readonly wake: { readonly tick: Tick; readonly delay: Elapsed } | undefined;
-}
+export type TimedRequests<W extends symbol> = Forecast & {
+  readonly scheduled: ReadonlyArray<Scheduled<W>>;
+};
 export interface Inspection<W extends symbol> {
   readonly responses: number;
   readonly members: ReadonlyArray<{

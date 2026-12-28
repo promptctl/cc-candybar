@@ -579,7 +579,11 @@ export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
     pending,
     tick: () => time.tick,
   });
-  const time: ReturnType<typeof clock> = clock(fixed, advance, due);
+  const { time, forecast }: ReturnType<typeof clock> = clock(
+    fixed,
+    advance,
+    due,
+  );
   return Object.assign(
     world,
     { time, edit, subscribe } as const,
@@ -587,8 +591,7 @@ export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
       () => ({ tick: time.tick }) as const,
       (): TimedRequests<W> => ({
         scheduled: pending.inspect(),
-        wake: time.wake,
-        paused: time.paused,
+        ...forecast(),
       }),
     ),
   );

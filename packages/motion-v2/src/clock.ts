@@ -10,6 +10,22 @@ import {
 import type { Report } from "./occurrence.js";
 
 export type Elapsed = Quantity<"host ms">;
+export type Forecast =
+  | {
+      readonly paused: boolean;
+      readonly wake: undefined;
+      readonly unavailable?: never;
+    }
+  | {
+      readonly paused: false;
+      readonly wake: { readonly tick: Tick; readonly delay: Elapsed };
+      readonly unavailable?: never;
+    }
+  | {
+      readonly paused: false;
+      readonly wake: undefined;
+      readonly unavailable: Tick;
+    };
 export type Advance = Report & {
   readonly completed: number;
   readonly tick: Tick;
@@ -104,7 +120,19 @@ export function clock(
       throw RangeError("host delay skips deadline");
     return { unit: "host ms", value };
   }
-  return {
+  function forecast(): Forecast {
+    const requested = due(at);
+    if (requested === undefined || paused) return { paused, wake: undefined };
+    const tick = instant(requested);
+    try {
+      const delay = delayUntil(tick);
+      if (delay) return { paused: false, wake: { tick, delay } };
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+    return { paused: false, wake: undefined, unavailable: tick };
+  }
+  const time = {
     pause: () => playback(true),
     resume: (next?: number) => playback(false, next),
     get paused() {
@@ -123,11 +151,10 @@ export function clock(
     },
     delayUntil,
     get wake() {
-      const requested = due(at);
-      if (requested === undefined || paused) return undefined;
-      const tick = instant(requested);
-      const wait = delayUntil(tick);
-      return wait && { tick, delay: wait };
+      const prediction = forecast();
+      if (prediction.unavailable)
+        throw RangeError("unrepresentable host delay");
+      return prediction.wake;
     },
     get step(): Step {
       return { unit: "simulation ms", value: ms };
@@ -137,4 +164,5 @@ export function clock(
     },
     advance,
   };
+  return { time, forecast };
 }

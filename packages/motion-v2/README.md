@@ -751,7 +751,9 @@ Each ready operation has a `trigger` with the first reason it became due.
 Later changes share that execution. A refused attempt retains its trigger.
 `waits` lists explicit change filters. In a timed world `scheduled` lists
 pending work in dispatch order and `wake` gives the current host request.
-Pausing removes the host request while preserving the work.
+Pausing removes the host request while preserving the work. If one host
+delay cannot represent a request, `unavailable` identifies its simulation
+tick. The request remains pending and can be reached in smaller steps.
 `responses` counts pending controller edits. See `example/reasons.ts`.
 
 The view retains those identities and ranges without reading a value or

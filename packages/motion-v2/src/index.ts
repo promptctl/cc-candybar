@@ -44,7 +44,7 @@ export type {
   LostState,
 } from "./evolution.js";
 export type { Interval, Step } from "./description.js";
-export type { Elapsed, Advance } from "./clock.js";
+export type { Elapsed, Advance, Forecast } from "./clock.js";
 export type {
   Identity,
   Events,
