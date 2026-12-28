@@ -46,7 +46,12 @@ export function provision(
       undo.push(retire);
       return {
         read: () => sample(() => location.read()),
-        prepare: (next) => location.prepare(next),
+        prepare(next) {
+          // Selecting a method still touches live storage. Only the chosen
+          // preparation may re-enter the world before final validation.
+          const prepareWrite = sample(() => location.prepare);
+          return Reflect.apply(prepareWrite, location, [next]);
+        },
         retire,
       };
     },

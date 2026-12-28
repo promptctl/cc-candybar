@@ -237,3 +237,36 @@ if (
   live.has("P")
 )
   throw Error("failed capture kept a provisional resource");
+
+for (const end of ["dispose", "withdraw"]) {
+  const stage = createWorld(Symbol());
+  let released = false,
+    value = 7;
+  const mount = result(
+    stage.admit<number>(() => ({
+      read: () => value,
+      get prepare() {
+        const action =
+          end === "dispose" ? stage.dispose() : stage.withdraw(mount);
+        if (action.accepted || action.cause !== "provider read in progress")
+          throw Error("unprotected method lookup");
+        return (next: number) => {
+          if (released) throw Error("prepared a retired location");
+          return {
+            read: () => next,
+            publish(): undefined {
+              value = next;
+            },
+          };
+        };
+      },
+      retire() {
+        released = true;
+      },
+    })),
+  );
+  result(stage.set(mount, 8));
+  if (result(stage.read(mount)) !== 8 || released)
+    throw Error("lost location during lookup");
+  result(stage.dispose());
+}

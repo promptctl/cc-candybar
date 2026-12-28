@@ -234,8 +234,18 @@ export function createWorld<W extends symbol>(_scope: W) {
       replacement: Description<U>,
       ...policy: Capture<U>
     ) {
-      return one(target, (draft) =>
-        draft.replace(target, replacement, ...policy),
+      // A single replacement already has its complete withdrawal set.
+      // In a grouped edit a later withdrawal can release the same target.
+      return resolve<unknown, Reference<W, U>>(
+        target,
+        members.get(target),
+        () => {
+          const conflict = required.releaseConflict(new Set([target]));
+          if (conflict) return { accepted: false, ...conflict, revision };
+          return one(target, (draft) =>
+            draft.replace(target, replacement, ...policy),
+          );
+        },
       );
     },
   };
