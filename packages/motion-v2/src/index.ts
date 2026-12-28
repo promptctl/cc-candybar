@@ -18,5 +18,5 @@ export interface State<Value, Rule extends object> {
 // specifies just the endpoint data its author needs.
 export type Relationship<
   Id extends symbol,
-  Roles extends { [K in keyof Roles]-?: Subject<symbol, object> },
+  Roles extends Record<keyof Roles, Subject<symbol, object>>,
 > = Subject<Id, { endpoints: Readonly<Roles> }>;

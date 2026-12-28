@@ -57,6 +57,8 @@ if (drive(powered) !== 2) throw Error("motor");
 
 // @ts-expect-error An unpowered hinge supplies no motor.
 const motor: Parameters<typeof drive>[0] = hinge;
+// @ts-expect-error A bare property carries no endpoint identity.
+type LooseHinge = Relationship<typeof pivot, { moving: Anchor }>;
 // @ts-expect-error Two anchors with the same shape can identify different subjects.
 const wrongEnd: Hinge["endpoints"]["moving"] = stand;
 // @ts-expect-error A representation in the base frame needs an explicit mapping.
