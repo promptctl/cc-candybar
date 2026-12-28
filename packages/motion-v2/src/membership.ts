@@ -105,8 +105,7 @@ function open<W extends symbol>(_scope: W) {
 
   function change<const R extends Selection<W>>(
     target: object,
-    describe: ((edit: Edit<W>) => R) | undefined,
-    progress?: () => void,
+    request: ((edit: Edit<W>) => R) | { readonly advance: () => void },
   ): Outcome<Bindings<R>> {
     return access<Bindings<R>>(target, () => {
       const resources = provision(
@@ -122,7 +121,7 @@ function open<W extends symbol>(_scope: W) {
           required,
           graph,
           resources,
-          describe,
+          typeof request === "function" ? request : undefined,
         );
         if (disposed) return ended(target);
         if (plan.cause) return { accepted: false, ...plan, revision };
@@ -131,7 +130,7 @@ function open<W extends symbol>(_scope: W) {
         resources.accept();
         return commit(() => {
           const result = plan.publish();
-          progress?.();
+          if (typeof request !== "function") request.advance();
           return result;
         });
       } catch (error) {
@@ -196,7 +195,7 @@ function open<W extends symbol>(_scope: W) {
       });
     calculating = true;
     try {
-      return change<undefined>(calculate, undefined, () => progress(1));
+      return change<undefined>(calculate, { advance: () => progress(1) });
     } finally {
       calculating = false;
     }

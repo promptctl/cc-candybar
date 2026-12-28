@@ -132,3 +132,27 @@ function wrongUnits() {
   createTimedWorld(Symbol(), samples.time.tick);
 }
 void wrongUnits;
+
+// Publication can expose completion only after every destination commits.
+// An ordinary explicit calculation has no elapsed-time authority.
+const direct = drive();
+const seen: number[] = [];
+direct.actions.push(
+  () => {
+    seen.push(direct.world.time.tick.value);
+  },
+  () => {
+    seen.push(direct.world.time.tick.value);
+  },
+  () => {
+    seen.push(direct.world.time.tick.value);
+  },
+);
+result(direct.world.calculate());
+result(direct.world.time.advance(2));
+if (
+  seen.join() !== "0,0,1" ||
+  direct.world.time.tick.value !== 2 ||
+  direct.state() !== "5,10,10"
+)
+  throw Error("time advanced outside acceptance");
