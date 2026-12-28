@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1328",
-      "ref": "refs/pull/1328/merge",
-      "sha": "a7353959d817dc5b94488c8156501a825af80e7f",
-      "timestamp": "2026-12-28T05:07:11.784Z",
-      "commits": [
-        {
-          "sha": "a7353959d817dc5b94488c8156501a825af80e7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:04:57-07:00",
-          "message": "Merge 651e521ccc04f4793a5c4657a36c60cfc3f75107 into 62acf269aa356e7d1334ee9263c746c6eaecdf68\n"
-        },
-        {
-          "sha": "651e521ccc04f4793a5c4657a36c60cfc3f75107",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:04:47-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-identity-cmb\n"
-        },
-        {
-          "sha": "e2b5d4fbc2d650e6ad1ef4e1f0fd788410b367dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:58:55-07:00",
-          "message": "fix(motion): preserve the value provider when capturing world data\n"
-        },
-        {
-          "sha": "38fdfe6d95b943516ead620f82f44e6b2bc88d26",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:55:44-07:00",
-          "message": "refactor(motion): require capture only for values with reference data\n"
-        },
-        {
-          "sha": "b8422c79d820faa178db19014f4049c5e7a42429",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:54:49-07:00",
-          "message": "refactor(motion): resolve lifetime before exposing a member to an operation\n"
-        },
-        {
-          "sha": "c07d035d643cdac404452fcff7b0955cca28a390",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T21:51:50-07:00",
-          "message": "feat(motion): address live subjects by world and admission lifetime\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "62acf269aa356e7d1334ee9263c746c6eaecdf68",
-      "timestamp": "2026-12-28T05:05:30.347Z",
+      "sha": "eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d",
+      "timestamp": "2026-12-28T05:12:24.254Z",
       "commits": [
         {
-          "sha": "62acf269aa356e7d1334ee9263c746c6eaecdf68",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T05:00:52Z",
-          "message": "chore(release): set `package.json` to 1.357.0\n\n## [1.357.0](https://github.com/promptctl/cc-candybar/compare/v1.356.0...v1.357.0) (2026-12-28)\n\n### Features\n\n* **motion:** trace lettering and anchors through one material partition ([#1327](https://github.com/promptctl/cc-candybar/issues/1327)) ([03c6642](https://github.com/promptctl/cc-candybar/commit/03c66421d240d672cf9cb5061a819683bcf24b06))\n"
+          "sha": "eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:10:11-07:00",
+          "message": "feat(motion): preserve world identity through edits and replacement (#1328)\n\n* feat(motion): address live subjects by world and admission lifetime\n\n* refactor(motion): resolve lifetime before exposing a member to an operation\n\n* refactor(motion): require capture only for values with reference data\n\n* fix(motion): preserve the value provider when capturing world data"
         }
       ]
     },
