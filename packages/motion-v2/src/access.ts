@@ -89,6 +89,11 @@ export function registry<W extends symbol>() {
     reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
     slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
     value,
+    sample(ref: Reading<W, unknown>) {
+      const source = value(ref);
+      if (!source) throw Error("lost required reading");
+      return source.read();
+    },
     publishInto(destination: { add(ref: object, member: Member<W>): void }) {
       for (const [ref, member] of members) destination.add(ref, member);
     },

@@ -449,3 +449,28 @@ Call `world.dispose()` to end remaining connections, retire the world's
 locations and end live access. Detached readings remain usable. In
 `example/dispose.ts` the provider releases its shared resource only after
 both worlds have given back their locations.
+
+## Use one calculation directly and in a world
+
+`bind` resolves just the listed roles at installation. The final function
+builds the operation's input from their readings, in declaration order.
+`evaluate` returns the result with its revision and leaves the world unchanged.
+
+```ts
+import { createWorld, type Operation } from "@promptctl/candymotion";
+
+const twice: Operation<number, number> = n => n * 2;
+const world = createWorld(Symbol());
+const created = world.edit(edit => {
+  const width = edit.install({id: Symbol(), initial: 3});
+  return [edit.bind(twice, ["width"], {width, label:"panel"}, n=>n)] as const;
+});
+if (!created.accepted) throw Error(created.cause);
+const [query] = created.result;
+const reading = world.evaluate(query);
+if (!reading.accepted || reading.result !== 6 || twice(3) !== 6) throw Error("width");
+```
+
+Only the selected width must stay available until withdrawal of the query.
+In `example/query.ts`, changing a label leaves the operation alone. A second
+calculation samples a fade at supplied presentation times in either order.

@@ -118,6 +118,17 @@ export function createWorld<W extends symbol>(_scope: W) {
       return use(stored);
     });
   }
+  // Capture can publish an independent edit. Stamp all observations before
+  // handing any selected input to the application.
+  function observe<Input, T>(
+    target: object,
+    source: Input | undefined,
+    read: (value: Input) => T,
+  ) {
+    const at = revision;
+    return resolve(target, source, (value) => accepted(read(value), at));
+  }
+
   // [LAW:single-enforcer] A provider may trigger edits during preparation.
   // A published change must become visible as one complete revision.
   function commit<T>(publish: () => T) {
@@ -209,10 +220,7 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     read<T>(target: Reading<W, T>) {
-      const at = revision;
-      return resolve(target, members.value(target), (stored) =>
-        accepted(stored.read(), at),
-      );
+      return observe(target, members.value(target), (stored) => stored.read());
     },
 
     set<T>(target: Reference<W, T>, next: NoInfer<T>) {
@@ -238,16 +246,8 @@ export function createWorld<W extends symbol>(_scope: W) {
     },
 
     evaluate<T>(query: Query<W, T>) {
-      const at = revision;
-      return resolve(query, members.query(query), (evaluate) =>
-        accepted(
-          evaluate((ref) => {
-            const source = members.value(ref);
-            if (!source) throw Error("lost required reading");
-            return source.read();
-          }),
-          at,
-        ),
+      return observe(query, members.query(query), (evaluate) =>
+        evaluate(members.sample),
       );
     },
 

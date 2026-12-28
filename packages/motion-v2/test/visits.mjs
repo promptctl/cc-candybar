@@ -57,6 +57,7 @@ function measure(fn) {
     captures: 0,
     acquired: 0,
     rules: 0,
+    calculations: 0,
   };
   try {
     fn();
@@ -110,6 +111,26 @@ function exercise(size) {
     const p = point();
     unrelated.set(p, link(p));
   }
+  const twice = (n) => {
+    if (measurement) measurement.calculations++;
+    return n * 2;
+  };
+  for (const width of unrelated.keys())
+    ok(world.bind(twice, ["width"], { width }, (v) => v));
+  const width = point(),
+    label = point();
+  const query = ok(world.bind(twice, ["width"], { width, label }, (n) => n));
+  const evaluate = measure(() => assert.equal(ok(world.evaluate(query)), 6));
+  assert.equal(evaluate.captures, 1);
+  assert.equal(evaluate.calculations, 1);
+  assert.equal(evaluate.copied, 0);
+  const extra = ok(world.bind(twice, ["width"], { width }, (n) => n));
+  const pair = measure(() => {
+    ok(world.evaluate(query));
+    ok(world.evaluate(extra));
+  });
+  assert.equal(pair.captures, 2);
+  assert.equal(pair.calculations, 2);
   const a = point(),
     b = point();
   const set = measure(() => ok(world.set(a, 5)));
@@ -131,7 +152,7 @@ function exercise(size) {
   assert.equal(set.rules, 0);
   assert.equal(plus.rules, 1);
   assert.equal(plus.captures, 1);
-  return { set, release, plus, group };
+  return { set, release, plus, group, evaluate, pair };
 }
 const base = exercise(0);
 for (const size of [32, 64]) assert.deepEqual(exercise(size), base);
