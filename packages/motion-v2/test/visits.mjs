@@ -1,5 +1,6 @@
-import { claim, createWorld } from "@promptctl/candymotion";
 import assert from "node:assert/strict";
+
+/** @typedef {typeof import("../src/index.js")} Motion */
 
 let measurement;
 function allocated(collection, items) {
@@ -70,8 +71,9 @@ function ok(outcome) {
   if (!outcome.accepted) throw Error(outcome.cause);
   return outcome.result;
 }
-function exercise(size) {
-  const world = createWorld(Symbol());
+/** @param {Motion} motion */
+function exercise(size, motion) {
+  const world = motion.createWorld(Symbol());
   function point() {
     return ok(
       world.admit(() => {
@@ -154,14 +156,12 @@ function exercise(size) {
   assert.equal(plus.captures, 1);
   return { set, release, plus, group, evaluate, pair };
 }
-const base = exercise(0);
-for (const size of [32, 64]) assert.deepEqual(exercise(size), base);
-
-function reassign(readers) {
-  const world = createWorld(Symbol());
+/** @param {Motion} motion */
+function reassign(readers, motion) {
+  const world = motion.createWorld(Symbol());
   const seat = ok(world.slot({ id: Symbol(), initial: 1 }));
   for (let i = 0; i < readers; i++) ok(world.connect(["seat"], { seat }));
-  const rule = claim("seat");
+  const rule = motion.claim("seat");
   const old = ok(world.connect([rule], { seat }));
   return measure(() =>
     ok(
@@ -172,5 +172,11 @@ function reassign(readers) {
     ),
   );
 }
-const single = reassign(0);
-for (const size of [32, 64]) assert.deepEqual(reassign(size), single);
+
+/** @param {Motion} motion */
+export function verifyVisits(motion) {
+  for (const run of [exercise, reassign]) {
+    const base = run(0, motion);
+    for (const size of [32, 64]) assert.deepEqual(run(size, motion), base);
+  }
+}
