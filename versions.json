@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
+      "timestamp": "2026-12-28T05:52:09.102Z",
+      "commits": [
+        {
+          "sha": "69dab2ab2309e41ee1b7d1d7060118e96972d4a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-27T22:48:54-07:00",
+          "message": "feat(motion): evaluate stateless operations on direct and live inputs (#1331)\n\n* feat(motion): evaluate stateless operations on live inputs or plain values\n\n* refactor(motion): resolve stateless inputs through accepted readings\n\n* refactor(motion): preserve tuple and record inputs through the same binding\n\n* fix(motion): retain named tuple inputs and reject empty callable bindings"
+        }
+      ]
+    },
+    {
       "version": "pr-1330",
       "ref": "refs/pull/1330/merge",
       "sha": "da9f87c4bbe0f91e01bdd2928d574793b87cca1a",
@@ -34,71 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-27T22:32:39-07:00",
           "message": "feat(site): tune Shatter with per-segment effects, easing and saved presets\n\nGive exits and entrances independent seeded choices, sequencing and editable curves. Draw each display frame on a separate clock, carry fire across touching segments, and preserve edits across reloads.\n\nCover playback, handoffs, randomization, the rendered controls and native page reloads in unit and Chrome tests.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1331",
-      "ref": "refs/pull/1331/merge",
-      "sha": "2ce395a2ed3a934adf49777cf624bb3d602cde23",
-      "timestamp": "2026-12-28T05:43:44.951Z",
-      "commits": [
-        {
-          "sha": "2ce395a2ed3a934adf49777cf624bb3d602cde23",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T05:39:58Z",
-          "message": "Merge f070b96b153e67b5367a3843318c6d5bd3a51365 into b6fa08304fd64495dfc0b17f6923b38e24b4f106\n"
-        },
-        {
-          "sha": "f070b96b153e67b5367a3843318c6d5bd3a51365",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:39:44-07:00",
-          "message": "fix(motion): retain named tuple inputs and reject empty callable bindings\n"
-        },
-        {
-          "sha": "cb90e53d0829e953d3ec5108c5b26519f6d8ac88",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:38:22-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/v2-stateless-s8p\n"
-        },
-        {
-          "sha": "ccedcf53bc6db49fe1fc72cc6789edbc4444a905",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:35:59-07:00",
-          "message": "refactor(motion): preserve tuple and record inputs through the same binding\n"
-        },
-        {
-          "sha": "1aabc88df0b250bab634c3d0f49494b1e1c2cf86",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:34:59-07:00",
-          "message": "refactor(motion): resolve stateless inputs through accepted readings\n"
-        },
-        {
-          "sha": "a042beb396fccb497aebf5876d9cd81ea95089fa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T22:34:10-07:00",
-          "message": "feat(motion): evaluate stateless operations on live inputs or plain values\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b6fa08304fd64495dfc0b17f6923b38e24b4f106",
-      "timestamp": "2026-12-28T05:42:54.364Z",
-      "commits": [
-        {
-          "sha": "b6fa08304fd64495dfc0b17f6923b38e24b4f106",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-28T05:37:47Z",
-          "message": "chore(release): set `package.json` to 1.359.0\n\n## [1.359.0](https://github.com/promptctl/cc-candybar/compare/v1.358.0...v1.359.0) (2026-12-28)\n\n### Features\n\n* **motion:** accept connected edits and exclusive claims atomically ([#1329](https://github.com/promptctl/cc-candybar/issues/1329)) ([fbce7ce](https://github.com/promptctl/cc-candybar/commit/fbce7ce00b466a88c5f2217045e410f5d4403146))\n"
         }
       ]
     },
