@@ -1,4 +1,4 @@
-import { transfers, type Accounting, type Boundary } from "./transfer.js";
+import { transfers } from "./transfer.js";
 import {
   initial,
   steps,
@@ -8,6 +8,7 @@ import {
   type Playback,
 } from "./clock.js";
 import {
+  type Accounting,
   Admission,
   Receiving,
   type Recipient,
@@ -35,6 +36,7 @@ import type {
   Tick,
   Evolution,
   Interval,
+  Boundary,
   EvolutionResult,
   Combine,
   Contribution,

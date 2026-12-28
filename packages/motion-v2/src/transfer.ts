@@ -1,5 +1,12 @@
-import type { Admission, Rejection, Target } from "./binding.js";
 import type {
+  Admission,
+  Rejection,
+  Target,
+  Movement,
+  Accounting,
+} from "./binding.js";
+import type {
+  Boundary,
   Contribution,
   Exchange,
   Interval,
@@ -8,44 +15,7 @@ import type {
 } from "./description.js";
 import type { Calculation } from "./plan.js";
 
-export interface Boundary {
-  readonly kind: "source" | "outlet";
-  readonly cause: string;
-}
-
 type Amount = Quantity<string>;
-type RecordOfChange =
-  | {
-      readonly kind: "transfer";
-      readonly from: Admission;
-      readonly to: Admission;
-      readonly quantity: Amount;
-    }
-  | {
-      readonly kind: "external";
-      readonly subject: Admission;
-      readonly boundary: Boundary;
-      readonly quantity: Amount;
-    }
-  | {
-      readonly kind: "retirement";
-      readonly subject: Admission;
-      readonly cause: string;
-    }
-  | {
-      readonly kind: "solved";
-      readonly participant: Admission;
-      readonly interval: Interval;
-      readonly from: Admission;
-      readonly to: Admission;
-      readonly quantity: Amount;
-    };
-
-export type Accounting = RecordOfChange & {
-  readonly revision: number;
-  readonly tick: Tick;
-};
-
 function quantity({ unit, value }: Amount) {
   return Object.freeze({ unit, value });
 }
@@ -53,7 +23,7 @@ function quantity({ unit, value }: Amount) {
 // [LAW:single-enforcer] A measured transfer has one magnitude and two
 // signs. The assembly supplies the order independently of installation.
 export function transfers(name: (ref: Admission) => Target<symbol>) {
-  const records: RecordOfChange[] = [];
+  const records: Movement[] = [];
 
   function batches() {
     const grouped = new Map<Admission, Array<Contribution<Amount>>>();

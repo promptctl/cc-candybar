@@ -1,5 +1,7 @@
-import type { Accounting } from "./transfer.js";
 import type {
+  Boundary,
+  Interval,
+  Quantity,
   Evolution,
   State,
   Operation,
@@ -151,6 +153,38 @@ export interface Uses {
   readonly providers?: readonly Provider[];
   readonly capacity?: 1;
 }
+
+export type Movement =
+  | {
+      readonly kind: "transfer";
+      readonly from: Admission;
+      readonly to: Admission;
+      readonly quantity: Quantity<string>;
+    }
+  | {
+      readonly kind: "external";
+      readonly subject: Admission;
+      readonly boundary: Boundary;
+      readonly quantity: Quantity<string>;
+    }
+  | {
+      readonly kind: "retirement";
+      readonly subject: Admission;
+      readonly cause: string;
+    }
+  | {
+      readonly kind: "solved";
+      readonly participant: Admission;
+      readonly interval: Interval;
+      readonly from: Admission;
+      readonly to: Admission;
+      readonly quantity: Quantity<string>;
+    };
+
+export type Accounting = Movement & {
+  readonly revision: number;
+  readonly tick: Tick;
+};
 
 export interface Rejection {
   readonly accounting?: readonly Accounting[];

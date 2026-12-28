@@ -510,3 +510,31 @@ if (
   ].join() !== "both,both,both,8,8,8"
 )
   throw Error("valid indexed alternatives");
+
+const partial = branch();
+value(
+  partial.w.edit((d) => ({
+    limit: d.connect({
+      id: Symbol(),
+      endpoints: { b: partial.s.b },
+      requirements: { b: { accepts: (x) => x <= 1 } },
+    }),
+  })),
+);
+const stopped = partial.w.compute(3);
+if (
+  stopped.accepted ||
+  stopped.accounting?.length !== 1 ||
+  stopped.accounting[0]?.tick.value !== 1 ||
+  stopped.accounting[0].revision !== partial.w.revision ||
+  partial.state() !== "9,1,8,10"
+)
+  throw Error("lost an accepted interaction or published a rejected one");
+function invalidExchange() {
+  const quantity = { unit: "N s", value: 1 };
+  type PairStep = Extract<ReturnType<Pair["evolution"]>, { kind: "advance" }>;
+  // @ts-expect-error No third output is covered by this pair.
+  const outside: PairStep["exchanges"] = [{ from: 0, to: 2, quantity }];
+  // @ts-expect-error An exchange requires two different endpoints.
+  const self: PairStep["exchanges"] = [{ from: 1, to: 1, quantity }];
+}

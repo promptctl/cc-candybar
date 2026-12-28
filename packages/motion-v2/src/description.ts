@@ -69,7 +69,7 @@ export type EvolutionResult<S, O> =
       readonly kind: "advance";
       readonly next: S;
       readonly output: O;
-      readonly exchanges?: readonly Exchange[];
+      readonly exchanges?: ReadonlyArray<Exchange<O>>;
     }
   | { readonly kind: "refuse"; readonly cause: string }
   | { readonly kind: "fault"; readonly cause: string };
@@ -91,8 +91,24 @@ export type Combine<T, Unit extends string> = (
   | { readonly kind: "retire"; readonly cause: string }
   | { readonly kind: "refuse"; readonly cause: string };
 
-export interface Exchange {
-  readonly from: number;
-  readonly to: number;
-  readonly quantity: Quantity<string>;
+// [LAW:types-are-the-program] A solved interaction can only identify
+// distinct positions in this producer's own output tuple.
+type Index<K> = K extends `${infer N extends number}` ? N : never;
+type Positions<O> = O extends readonly unknown[]
+  ? number extends O["length"]
+    ? number
+    : Index<keyof O>
+  : never;
+type Endpoints<P extends number, K extends number = P> = K extends P
+  ? {
+      readonly from: K;
+      readonly to: number extends P ? number : Exclude<P, K>;
+      readonly quantity: Quantity<string>;
+    }
+  : never;
+export type Exchange<O = readonly unknown[]> = Endpoints<Positions<O>>;
+
+export interface Boundary {
+  readonly kind: "source" | "outlet";
+  readonly cause: string;
 }

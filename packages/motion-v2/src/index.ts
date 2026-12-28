@@ -1,5 +1,6 @@
 export type {
   Contribution,
+  Boundary,
   Combine,
   Exchange,
   Field,
@@ -21,4 +22,3 @@ export { createWorld } from "./world.js";
 export type * from "./binding.js";
 export { accepted, current } from "./binding.js";
 export { tick, type Clock, type Ratio, type Playback } from "./clock.js";
-export type { Accounting, Boundary } from "./transfer.js";
