@@ -142,52 +142,53 @@ export interface Trace extends Evidence {
   readonly occurrences: ReadonlyArray<Omit<Occurrence<unknown>, "value">>;
 }
 
-// [LAW:nothing-unseen] An installed writer need not have run. Attribute
-// a change only to a computation or contribution in this publication.
-export function evidence(
-  origin: Origin,
-  added: Iterable<Admission>,
-  evaluations: readonly Evaluation[],
-  values: Iterable<Admission>,
-  read: (ref: Admission) => () => unknown,
-  accounting: readonly Accounting[],
-): Evidence {
-  const producers = new Map<Admission, Admission>();
-  const recipients = new Set<Admission>();
-  for (const evaluation of evaluations)
-    for (const output of evaluation.outputs)
-      producers.set(output.target, evaluation.participant);
-  for (const fact of accounting) {
-    if (fact.kind === "transfer") {
-      recipients.add(fact.from);
-      recipients.add(fact.to);
-    }
-    if (fact.kind === "external") recipients.add(fact.subject);
+// [LAW:nothing-unseen] An installed writer need not have run. Record
+// the source with the actual write and expose it only after acceptance.
+export function recorder() {
+  const evaluations: Evaluation[] = [];
+  const changed: Array<Evidence["changed"][number]> = [];
+  function evaluation(participant: Admission, cause: string) {
+    const inputs: Array<Dependency & Captured> = [];
+    const outputs: Captured[] = [];
+    evaluations.push(Object.freeze({ participant, cause, inputs, outputs }));
+    return {
+      input(input: Dependency, read: () => unknown) {
+        inputs.push(Object.freeze({ ...input, read }));
+      },
+      output(target: Admission, read: () => unknown) {
+        outputs.push(Object.freeze({ target, read }));
+      },
+    };
   }
-  const changed = Array.from(values, (target): Evidence["changed"][number] => {
-    const participant = producers.get(target);
-    return Object.freeze(
-      participant
-        ? {
-            kind: "evaluation" as const,
-            target,
-            participant,
-            read: read(target),
-          }
-        : {
-            kind: recipients.has(target)
-              ? ("contribution" as const)
-              : ("input" as const),
-            target,
-            read: read(target),
-          },
+  function write(
+    target: Admission,
+    read: () => unknown,
+    source: "input" | "contribution" | Admission,
+  ) {
+    changed.push(
+      Object.freeze(
+        typeof source === "string"
+          ? { kind: source, target, read }
+          : { kind: "evaluation" as const, target, read, participant: source },
+      ),
     );
-  });
-  return {
-    origin: Object.freeze(origin),
-    added: Object.freeze([...added]),
-    evaluations: Object.freeze(evaluations),
-    changed: Object.freeze(changed),
-    accounting: Object.freeze([...accounting]),
-  };
+  }
+  function publish(
+    origin: Origin,
+    added: Iterable<Admission> = [],
+    accounting: readonly Accounting[] = [],
+  ): Evidence {
+    for (const entry of evaluations) {
+      Object.freeze(entry.inputs);
+      Object.freeze(entry.outputs);
+    }
+    return {
+      origin: Object.freeze(origin),
+      added: Object.freeze([...added]),
+      evaluations: Object.freeze(evaluations),
+      changed: Object.freeze(changed),
+      accounting: Object.freeze([...accounting]),
+    };
+  }
+  return { evaluation, write, publish };
 }

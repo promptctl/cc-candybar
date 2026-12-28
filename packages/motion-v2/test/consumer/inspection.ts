@@ -267,3 +267,20 @@ equal(transfer.changed[0]?.kind, "contribution");
 equal(transfer.changed[0]?.read(), 3);
 equal(transfer.retirements[0]?.subject, sender);
 equal(transfer.retirements[0]?.cause, "absorbed");
+
+// Contributions can change a receiver in the same edit that installs it.
+const installed = value(
+  source.edit((d) => {
+    const batch = d.receiver(cell(0), add);
+    d.external({ amount: { value: 2, unit: "kg" } }, batch, {
+      kind: "source",
+      cause: "new material",
+    });
+    return { batch };
+  }),
+);
+const fresh = emitted.at(-1)!;
+equal(fresh.added[0], installed.batch);
+equal(fresh.changed[0]?.target, installed.batch);
+equal(fresh.changed[0]?.kind, "contribution");
+equal(fresh.changed[0]?.read(), 2);

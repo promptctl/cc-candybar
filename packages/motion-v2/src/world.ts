@@ -1,9 +1,8 @@
 import {
   inspect,
   scheduled as describeRequest,
-  evidence,
+  recorder,
   type Inspection,
-  type Evaluation,
   type Trace,
   type Origin,
 } from "./inspection.js";
@@ -236,7 +235,7 @@ function proposal<W extends symbol>(
   const changes = new Map<Admission, Member>();
   const inputs: Requirement[] = [];
   const calculations: Calculation[] = [];
-  const evaluations: Evaluation[] | undefined = tracing ? [] : undefined;
+  const record = tracing ? recorder() : undefined;
   const scheduled: Input[] = [];
   const name = (ref: Admission) => added.get(ref)?.local ?? ref;
   const movements = transfers(name);
@@ -331,7 +330,12 @@ function proposal<W extends symbol>(
     return Object.freeze(assemble(shape(roles), bound)) as Bindings<R>;
   }
 
-  function write(target: Admission, member: Member, value: unknown) {
+  function write(
+    target: Admission,
+    member: Member,
+    value: unknown,
+    source: Admission | "input" | "contribution",
+  ) {
     const cell = member.cell.update(value);
     const changed = cell !== member.cell;
     // An unchanged assignment still conflicts with a second assignment.
@@ -339,6 +343,8 @@ function proposal<W extends symbol>(
     const addition = added.get(target);
     if (addition) added.set(target, { ...addition, member: updated });
     else changes.set(target, updated);
+    if (changed) record?.write(target, cell.read, source);
+    return cell;
   }
 
   function needs(item: Calculation) {
@@ -364,14 +370,13 @@ function proposal<W extends symbol>(
       : ordered(execution, needs, changed)) {
       evaluated.add(item);
       const member = members.get(item.ref)!;
-      const selected: Array<Evaluation["inputs"][number]> | undefined =
-        evaluations ? [] : undefined;
+      const evaluation = record?.evaluation(item.ref, cause);
       const entries = item.inputs.map((input): [PropertyKey, unknown] => {
         const source =
           input.timing === "current"
             ? lookup(input.target)
             : members.get(input.target);
-        selected?.push(Object.freeze({ ...input, read: source!.cell.read }));
+        evaluation?.input(input, source!.cell.read);
         return [input.key, source!.cell.read()];
       });
       const result = perform(
@@ -407,21 +412,14 @@ function proposal<W extends symbol>(
         changes.set(item.ref, { ...member, computation: result.next });
       }
       for (const [index, target] of item.destinations.entries()) {
-        write(target, members.get(target)!, result.output[index]);
-      }
-      if (evaluations && selected)
-        evaluations.push(
-          Object.freeze({
-            participant: item.ref,
-            cause,
-            inputs: Object.freeze(selected),
-            outputs: Object.freeze(
-              item.destinations.map((target) =>
-                Object.freeze({ target, read: lookup(target)!.cell.read }),
-              ),
-            ),
-          }),
+        const output = write(
+          target,
+          members.get(target)!,
+          result.output[index],
+          item.ref,
         );
+        evaluation?.output(target, output.read);
+      }
     }
     return {
       request: {},
@@ -487,7 +485,7 @@ function proposal<W extends symbol>(
           return reject(name(ref), "live donor", "retired during installation");
         retired.set(ref, result.cause);
         movements.retire(ref, result.cause);
-      } else write(ref, member, result.value);
+      } else write(ref, member, result.value, "contribution");
     }
     return undefined;
   }
@@ -529,7 +527,7 @@ function proposal<W extends symbol>(
     const member = unmodified(input.target);
     if ("accepted" in member) return member;
     if (input.kind === "withdraw") retired.set(input.target, input.cause);
-    else write(input.target, member, input.value);
+    else write(input.target, member, input.value, "input");
     retired.set(input.owner, "dispatched");
     return { request: {}, origin: describeRequest(input) };
   }
@@ -603,7 +601,7 @@ function proposal<W extends symbol>(
     },
     set<Id extends symbol, T>(target: Reference<W, Id, T>, value: NoInfer<T>) {
       const member = touch(target);
-      if (member) write(target, member, value);
+      if (member) write(target, member, value, "input");
     },
     derive<Id extends symbol, T, I extends object>(
       id: Id,
@@ -756,7 +754,7 @@ function proposal<W extends symbol>(
 
   return {
     draft,
-    evaluations,
+    record,
     compute,
     execute,
     commit,
@@ -862,16 +860,11 @@ export function createWorld<W extends symbol>(
         release(old),
         pending.movements.publish(revision, clock.tick),
       );
-      const trace =
-        pending.evaluations &&
-        evidence(
-          change.origin ?? { kind: "edit" },
-          pending.added.keys(),
-          pending.evaluations,
-          values,
-          (ref) => members.get(ref)!.cell.read,
-          outcome.accounting,
-        );
+      const trace = pending.record?.publish(
+        change.origin ?? { kind: "edit" },
+        pending.added.keys(),
+        outcome.accounting,
+      );
       delivery.publish(at, values, pending.facts, pending.retired, trace);
       return outcome;
     });
@@ -1118,15 +1111,7 @@ export function createWorld<W extends symbol>(
         [],
         undefined,
         retired,
-        delivery.tracing
-          ? {
-              origin: { kind: "dispose" },
-              added: [],
-              changed: [],
-              evaluations: [],
-              accounting: [],
-            }
-          : undefined,
+        delivery.tracing ? recorder().publish({ kind: "dispose" }) : undefined,
       );
       return delivery.reported(accepted(undefined, release(old)));
     },
