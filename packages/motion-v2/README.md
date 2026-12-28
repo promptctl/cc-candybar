@@ -962,3 +962,24 @@ the completed intervals and their facts. Dispose the stopped world.
 A retained pose is suitable for display. It contains no contact history.
 An exact application checkpoint identifies this unsupported installation
 without interrupting the live simulation. See `example/rapier-loss.ts`.
+
+### Watch a supported box
+
+From the repository root run `npm --prefix packages/motion-v2 run demo`,
+then open [the local example](http://127.0.0.1:4173/). The checkout
+supplies esbuild and the pinned Promptctl Rapier fork. Click **Reset** to
+watch the drop again. Choose a slower speed for a closer look. Use **Detach
+view** during the fall. **Attach view** shows the same body at its current
+pose. Once the box rests, **Strike** sends an 8 N s impulse 0.5 m right
+of its centre. You can also strike while detached.
+
+**Floor response** records the first upward change in vertical speed after
+the lower edge reaches the platform. In this drop the edge crosses at tick
+55, the velocity responds at 56 and the body sleeps at 114. The readout
+uses the accepted motion of this fixture. It does not measure contact
+impulse. Time advances in 10 ms intervals even when the host changes speed.
+
+Run `npm --prefix packages/motion-v2 test` for the installed headless and
+display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
+1× after rest. Strike affects interval 199 to 200. The floor responds at
+281 and the box settles at 346. Both rests retain the original installation.

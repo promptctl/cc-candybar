@@ -14,10 +14,14 @@
       "default": "./dist/rapier.js"
     }
   },
-  "files": ["dist", "example"],
+  "files": [
+    "dist",
+    "example"
+  ],
   "scripts": {
     "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "prepack": "npm run build",
+    "demo": "npm run build && esbuild example/rapier-stage.ts --bundle --format=esm --outfile=example/stage.js --servedir=example --serve=127.0.0.1:4173",
     "test": "node --test test/package.test.mjs"
   },
   "devDependencies": {
