@@ -20,7 +20,7 @@ import {
   type Activity,
   type Evolution,
 } from "./evolution.js";
-import type { provision } from "./provision.js";
+import { attempt, type provision } from "./provision.js";
 import {
   Local,
   registry,
@@ -272,9 +272,8 @@ export function additions<W extends symbol>(
               tick: at,
               cause,
               owner: owner.ref,
-              apply(edit, sample) {
-                const current = sample({ reading: ref })();
-                edit.set(ref, update(current as T));
+              apply({ update: write }) {
+                write(ref, (value) => attempt(owner.ref, () => update(value)));
               },
             });
             owner.enroll(() => {

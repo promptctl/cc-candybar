@@ -130,3 +130,47 @@ if (
 )
   throw Error("wrong retry");
 result(w.withdraw(x));
+
+for (const same of [false, true]) {
+  const w = createTimedWorld(Symbol(), step);
+  const other = result(w.install({ id: Symbol(), initial: 0 }));
+  let stored = 1;
+  const actions: Array<() => void> = [];
+  const target = result(
+    w.admit(() => ({
+      read: () => stored,
+      retire() {},
+      prepare(next: number) {
+        actions.shift()?.();
+        return {
+          read: () => next,
+          publish() {
+            stored = next;
+          },
+        };
+      },
+    })),
+  );
+  result(
+    w.edit((d) => {
+      d.at(tick(1), "add one", target, (v) => v + 1);
+    }),
+  );
+  actions.push(() => result(w.set(same ? target : other, 8)));
+  const outcome = w.time.advance(1);
+  if (same) {
+    if (
+      outcome.accepted ||
+      outcome.cause !== "conflicting writes" ||
+      result(w.read(target)) !== 8
+    )
+      throw Error("scheduled stale overwrite");
+    result(w.time.advance(0));
+  } else result(outcome);
+  if (
+    result(w.read(target)) !== (same ? 9 : 2) ||
+    result(w.read(other)) !== (same ? 0 : 8) ||
+    w.time.wake
+  )
+    throw Error("incorrect retry");
+}

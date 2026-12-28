@@ -2,7 +2,7 @@ import { material } from "./material.js";
 import type { dependencies } from "./dependencies.js";
 import type { provision } from "./provision.js";
 import type { registry, Lifetime, Reading } from "./access.js";
-import type { Timing } from "./schedule.js";
+import type { Timing, Request } from "./schedule.js";
 import type { Interval } from "./description.js";
 import { additions } from "./additions.js";
 import type {
@@ -24,7 +24,7 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   required: ReturnType<typeof requirements<W>>,
   graph: ReturnType<typeof dependencies<W>>,
   resources: ReturnType<typeof provision>,
-  describe: ((draft: TimedEdit<W>) => R) | undefined,
+  describe: ((draft: TimedEdit<W>) => R) | Request<W> | undefined,
   timing: Timing<W> | undefined,
   interval: Interval | undefined,
 ) {
@@ -164,7 +164,10 @@ export function proposal<W extends symbol, const R extends Selection<W>>(
   let effects: ReturnType<typeof material<W>> | undefined;
   let outputs: Array<Lifetime<W>> | undefined;
   let round: ReturnType<typeof graph.evaluate> | undefined;
-  if (describe) {
+  if (describe && typeof describe !== "function") {
+    retiring.add(describe.owner);
+    describe.apply(changes);
+  } else if (describe) {
     const issue = declare(describe, (guard) => describe(declaration(guard)));
     if (issue.cause) return issue;
     outputs = issue.outputs;

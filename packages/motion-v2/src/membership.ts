@@ -1,7 +1,7 @@
 import { responses, type Control } from "./responses.js";
 import { watches, type Watch } from "./watch.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
-import { schedule, type Timing } from "./schedule.js";
+import { schedule, type Timing, type Request } from "./schedule.js";
 import { clock } from "./clock.js";
 import type { Step, Interval, Tick } from "./description.js";
 import {
@@ -12,7 +12,7 @@ import {
   type Producers,
 } from "./occurrence.js";
 import { dependencies } from "./dependencies.js";
-import { provision, Refusal, NumericalFault, attempt } from "./provision.js";
+import { provision, Refusal, NumericalFault } from "./provision.js";
 import {
   registry,
   isSlot,
@@ -202,6 +202,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
   function change<const R extends Selection<W>>(
     target: object,
     request:
+      | Request<W>
       | ((edit: TimedEdit<W>) => R)
       | {
           readonly advance: (revision: number, events?: Evidence) => void;
@@ -216,15 +217,16 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         (action) => exclusive("publication in progress", action),
         (action) => exclusive("provider read in progress", action),
       );
+      const round = typeof request !== "function" && "advance" in request;
       try {
         const plan = proposal<W, R>(
           members,
           required,
           graph,
           resources,
-          typeof request === "function" ? request : undefined,
+          round ? undefined : request,
           timing,
-          typeof request === "function" ? undefined : request.interval,
+          round ? request.interval : undefined,
         );
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
@@ -237,7 +239,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
         resources.accept();
         const published = commit((at) => {
           const result = plan.publish();
-          if (typeof request !== "function") request.advance(at, plan.evidence);
+          if (round) request.advance(at, plan.evidence);
           if (timing && plan.retiring.size) {
             const tick = timing.tick();
             for (const target of plan.retiring)
@@ -253,11 +255,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
       } catch (error) {
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
-        if (
-          error instanceof NumericalFault &&
-          typeof request !== "function" &&
-          request.interval
-        ) {
+        if (error instanceof NumericalFault && round && request.interval) {
           stopped = Object.freeze<Fault>({
             accepted: false,
             cause: "numerical fault",
@@ -355,12 +353,7 @@ function open<W extends symbol>(_scope: W, timing?: Timing<W>) {
           const request = timed && timing?.pending.next;
           const tick = request && timing?.tick().value;
           if (request && tick === request.tick) {
-            const outcome = change<undefined>(request.owner, (d) => {
-              d.withdraw(request.owner);
-              exclusive("dispatching request", () =>
-                attempt(request.owner, () => request.apply(d, members.sample)),
-              );
-            });
+            const outcome = change<undefined>(request.owner, request);
             if (!outcome.accepted) return outcome;
             last = outcome.revision;
             const closed = unavailable(calculate);

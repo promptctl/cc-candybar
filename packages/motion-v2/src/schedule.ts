@@ -1,12 +1,13 @@
-import type { Lifetime, Sample } from "./access.js";
+import type { Lifetime, Reference } from "./access.js";
 import type { Step, Tick } from "./description.js";
-import type { Edit } from "./declaration.js";
 
 export interface Request<W extends symbol> {
   readonly tick: number;
   readonly cause: string;
   readonly owner: Lifetime<W>;
-  readonly apply: (edit: Edit<W>, sample: Sample<W>) => void;
+  readonly apply: (commands: {
+    update<T>(target: Reference<W, T>, operation: (value: T) => T): void;
+  }) => void;
 }
 export interface Timing<W extends symbol> {
   readonly step: Step;
