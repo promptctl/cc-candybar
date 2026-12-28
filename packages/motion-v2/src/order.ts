@@ -5,12 +5,13 @@ import type { Span } from "./coverage.js";
 import { overlaps } from "./coverage.js";
 import type { Writes } from "./writes.js";
 
-export type Dependency<W extends symbol> = Use<W> &
-  Pick<InputAt<W, unknown>, "when"> & {
-    select: (whole: unknown) => unknown;
-    same: (a: unknown, b: unknown) => boolean;
-  };
-export interface Destination<W extends symbol> extends Use<W> {
+export interface Measurement<W extends symbol> extends Use<W> {
+  readonly select: (whole: unknown) => unknown;
+  readonly same: (a: unknown, b: unknown) => boolean;
+}
+export type Dependency<W extends symbol> = Measurement<W> &
+  Pick<InputAt<W, unknown>, "when">;
+export interface Destination<W extends symbol> extends Measurement<W> {
   readonly coverage?: Span;
   readonly assign: (writes: Writes<W>, value: unknown) => void;
 }

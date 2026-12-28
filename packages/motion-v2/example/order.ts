@@ -146,6 +146,7 @@ function invalid(text: Reading<typeof scope, string>) {
     const textPart = portion(asText, {
       start: 0,
       end: 1,
+      read: (value: string) => value,
       replace: (_old: string, next: string) => next,
     });
     const readOnly: Reading<typeof scope, number> = first;

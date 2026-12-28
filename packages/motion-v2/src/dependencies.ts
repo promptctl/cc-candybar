@@ -3,12 +3,18 @@ import { attempt } from "./provision.js";
 import { work } from "./work.js";
 import type { Lifetime, Reading, Sample, Read } from "./access.js";
 import type { Writes } from "./writes.js";
-import { empty, order, type Calculation, type Dependency } from "./order.js";
+import {
+  empty,
+  order,
+  type Calculation,
+  type Dependency,
+  type Measurement,
+} from "./order.js";
 
 // Both timings compare selected domain values. Capture through the storage
 // owner, separately from any copy handed to application code.
 function differs<W extends symbol>(
-  input: Dependency<W>,
+  input: Measurement<W>,
   before: () => unknown,
   after: () => unknown,
   check?: () => void,
@@ -51,7 +57,12 @@ export function dependencies<W extends symbol>() {
             []) {
             if (
               !retiring.has(writer.owner) &&
-              overrides(reading, output.coverage)
+              overrides(reading, output.coverage) &&
+              differs(
+                output,
+                () => prior(output)(),
+                () => proposed.read(),
+              )
             )
               due.push(writer);
           }

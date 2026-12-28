@@ -1,5 +1,6 @@
 import type { Lifetime, Local, Reading, Reference } from "./access.js";
-import { patchOf, type Patch } from "./coverage.js";
+import { patchOf, type Segment } from "./coverage.js";
+import type { Scalar } from "./values.js";
 import type { Destination } from "./order.js";
 
 type Target<W extends symbol, T> = Reference<W, T> | Local<Reference<W, T>>;
@@ -38,6 +39,8 @@ export class Portion<W extends symbol, T> {
         role: "output",
         exclusive: false,
         reading,
+        select: (whole) => whole,
+        same: Object.is,
         assign: (writes, result) => writes.set(reading, result as T),
       }
     );
@@ -45,9 +48,12 @@ export class Portion<W extends symbol, T> {
 }
 export function portion<W extends symbol, Whole, T>(
   target: Target<W, Whole>,
-  patch: Patch<NoInfer<Whole>, T>,
+  segment: Segment<NoInfer<Whole>, T>,
+  ...comparison: [T] extends [Scalar] ? [] : [same: (a: T, b: T) => boolean]
 ) {
-  const selected = patchOf(patch);
+  const selected = patchOf(segment);
+  const read = segment.read;
+  const same = comparison[0] ?? Object.is;
   return new Portion<W, T>((owner, resolve) => {
     const reading = resolve(target);
     return (
@@ -57,6 +63,8 @@ export function portion<W extends symbol, Whole, T>(
         exclusive: false,
         reading,
         coverage: selected,
+        select: (whole) => Reflect.apply(read, segment, [whole]),
+        same: (a, b) => same(a as T, b as T),
         assign: (writes, next) => writes.patch(reading, selected, next as T),
       }
     );

@@ -520,8 +520,12 @@ intact. See `example/windows.ts` for compaction and independent columns.
 In `world.edit`, use `draft.derive(output, operation, roles, sources, project)`.
 Choose `accepted(x)` for the value before the round and `current(x)` for the
 result prepared by its producer. A current input requires a producer for the
-requested quantity. Several disjoint `portion(quantity, patch)` outputs can
+requested quantity. Several disjoint `portion(quantity, segment)` outputs can
 share storage without becoming a single producer for the whole quantity.
+A segment supplies `read` as well as `replace` so an outside edit only
+wakes the writer when its output changes. For a structured segment pass
+its comparison as a third argument. A one-off `draft.patch` still needs
+only the range and replacement operation.
 
 Call `world.calculate()` to publish a round. In `example/round.ts`, adding
 one to 2 and doubling the current result gives 6. Doubling the accepted input
