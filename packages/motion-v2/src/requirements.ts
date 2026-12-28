@@ -8,25 +8,21 @@ export interface Requirement<K extends PropertyKey, T> {
 
 type Declaration = PropertyKey | Requirement<PropertyKey, never>;
 export type Declarations = readonly [Declaration, ...Declaration[]];
-type Key<D> = D extends PropertyKey
-  ? D
-  : D extends Requirement<infer K, never>
-    ? K
+// Check each requirement before combining its keys with any wider keys.
+// A provider must be usable by every rule that could be selected.
+type Supply<W extends symbol, K extends PropertyKey, T> = (
+  provider: Readonly<Record<K, Reading<W, T> | undefined>>,
+) => void;
+type Supplies<W extends symbol, D> =
+  D extends Requirement<infer K, infer T>
+    ? Supply<W, K, T>
+    : D extends PropertyKey
+      ? Supply<W, D, unknown>
+      : never;
+export type Endpoints<W extends symbol, D extends Declarations> =
+  Supplies<W, D[number]> extends (provider: infer P extends object) => void
+    ? P
     : never;
-// Each possible rule must accept the reading. One rule may itself accept
-// several alternatives, such as both a number and its text representation.
-type Rules<D, K> = D extends Declaration
-  ? K extends Key<D>
-    ? D extends Requirement<PropertyKey, never>
-      ? D["accepts"]
-      : Operation<unknown, boolean>
-    : never
-  : never;
-type Input<D, K> = Rules<D, K> extends Operation<infer T, boolean> ? T : never;
-
-export type Endpoints<W extends symbol, D extends Declarations> = {
-  readonly [K in Key<D[number]>]: Reading<W, Input<D[number], K>> | undefined;
-};
 
 interface Use<W extends symbol> {
   readonly role: PropertyKey;
@@ -42,23 +38,29 @@ export function select<W extends symbol, D extends Declarations>(
 ) {
   const declared = [];
   const seen = new Set<PropertyKey>();
-  for (let index = 0; index < roles.length; index++) {
+  const count = roles.length;
+  if (count === 0)
+    return { cause: "missing role", target: roles, role: 0 } as const;
+  for (let index = 0; index < count; index++) {
     const item = roles[index];
     if (item === undefined)
       return { cause: "missing role", target: roles, role: index } as const;
-    const role = typeof item === "object" ? item.role : item;
+    const hasRule = typeof item === "object" || typeof item === "function";
+    const role = hasRule ? item.role : item;
     const property = typeof role === "number" ? String(role) : role;
     if (seen.has(property))
       return { cause: "duplicate role", target: roles, role } as const;
     seen.add(property);
     declared.push({
       role,
-      accepts: typeof item === "object" ? item.accepts : undefined,
+      accepts: hasRule ? item.accepts.bind(item) : undefined,
     });
   }
   const uses: Array<Use<W>> = [];
   for (const { role, accepts } of declared) {
-    const reading = provider[role as Key<D[number]>];
+    const reading = (
+      provider as Partial<Record<PropertyKey, Reading<W, unknown>>>
+    )[role];
     if (reading === undefined)
       return { cause: "missing endpoint", target: provider, role } as const;
     // Endpoints pairs each operation with a reading of its own input type.

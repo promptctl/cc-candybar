@@ -42,14 +42,14 @@ if (!positive(4) || positive(0)) throw Error("direct use");
 
 class Mount {
   readonly role: typeof anchor = anchor;
-  private readonly cache = positive;
+  private readonly cache = positive.bind(undefined);
   get accepts() {
     return this.cache;
   }
 }
 class Alternate {
   readonly role: typeof anchor = anchor;
-  #cache = positive;
+  #cache = positive.bind(undefined);
   get accepts() {
     return this.#cache;
   }
@@ -221,3 +221,42 @@ const absent = world.connect(incompleteList, { [anchor]: faulty });
 if (absent.accepted || absent.cause !== "missing role" || absent.role !== 0)
   throw Error("silent omission of a required declaration");
 result(world.withdraw(faulty));
+
+const measured = result(world.install(initial));
+class Clasp implements Requirement<typeof anchor, number> {
+  readonly role: typeof anchor = anchor;
+  #limit = 8;
+  accepts(n: number) {
+    return n < this.#limit;
+  }
+}
+const callable = Object.assign(() => 0, {
+  role: anchor,
+  accepts: (n: number) => n < 8,
+} as const);
+for (const rule of [new Clasp(), callable]) {
+  if (!rule.accepts(4)) throw Error("plain compatibility");
+  const linked = result(world.connect([rule], { [anchor]: measured }));
+  incompatible(world.set(measured, 8), measured, anchor, world.revision);
+  result(world.withdraw(linked));
+}
+
+function extra(key: string, other: symbol) {
+  const text = result(world.install({ id: anchor, initial: "4" }));
+  const numeric = {
+    role: "mm",
+    accepts: (n: number) => n.toFixed() !== "0",
+  } as const;
+  world.connect([key, numeric], { [key]: text, mm: measured });
+  world.connect([other, mount], { [other]: text, [anchor]: measured });
+  // @ts-expect-error The broad key cannot erase the narrower measurement.
+  world.connect([key, numeric], { [key]: measured, mm: text });
+  // @ts-expect-error The numeric anchor rule still applies.
+  world.connect([other, mount], { [other]: measured, [anchor]: text });
+}
+
+const removed: [typeof mount] = [mount];
+removed.pop();
+const empty = world.connect(removed, { [anchor]: measured });
+if (empty.accepted || empty.cause !== "missing role" || empty.role !== 0)
+  throw Error("a connection must have an endpoint");
