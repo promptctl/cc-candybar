@@ -2,6 +2,371 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1358",
+      "ref": "refs/pull/1358/merge",
+      "sha": "159aff29cd07a8a8670ea90262ed6ce82d322f32",
+      "timestamp": "2026-12-28T23:16:54.379Z",
+      "commits": [
+        {
+          "sha": "159aff29cd07a8a8670ea90262ed6ce82d322f32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:14:42-07:00",
+          "message": "Merge 95194c162b6e873b584f91ebbe16024d9b94fa7b into b75daf8863504ad848c177c51214407e6055eddf\n"
+        },
+        {
+          "sha": "95194c162b6e873b584f91ebbe16024d9b94fa7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:14:14-07:00",
+          "message": "fix(motion): retire standalone playback after provider failure or disposal\n"
+        },
+        {
+          "sha": "dba6089935415d10dac5efb1abce8dccccd28d50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T16:12:57-07:00",
+          "message": "Merge origin/main and keep physical transport distinct from material transfers\n"
+        },
+        {
+          "sha": "08545145c930248cc3acf067a7f942cb3a8113f0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:28:54-07:00",
+          "message": "Start linking Shatter shaders when WebKit prepares the first panel\n"
+        },
+        {
+          "sha": "3021497222945d29ef19da1f8a5d191621c54290",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:25:24-07:00",
+          "message": "Measure each exit and entrance against the native WebKit clock\n"
+        },
+        {
+          "sha": "72f678e8815cf1e0f4bd0c0e931fe6032ce164ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T09:25:24-07:00",
+          "message": "Render all seeded Shatter exits and entrances on the live fitted WebKit bar\n"
+        },
+        {
+          "sha": "02164d8ac3e96604155e09873ed7dba4b208b962",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:33:15-07:00",
+          "message": "Time actual Candybar windows out of process with ScreenCaptureKit\n"
+        },
+        {
+          "sha": "65774a2dfae8faa92fa6615c3ffb9df4b9c7be57",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:31:36-07:00",
+          "message": "Measure byte uploads across both canvas and typed pixel sources\n"
+        },
+        {
+          "sha": "8f118c660a477aedb27418c64d2ae75242430eed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:29:19-07:00",
+          "message": "Sample continuous native window motion at 60 Hz independently of ANSI\n"
+        },
+        {
+          "sha": "4362caa0bb831c5e61dc59d61014050e9468a380",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:29:19-07:00",
+          "message": "Reuse live label canvases and upload only their pixels to WebGL\n"
+        },
+        {
+          "sha": "cdd76495cfe1f7e8620bb34c80de205a40cbde87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:20:27-07:00",
+          "message": "Prepare the actual startup picture while the native panel is still covered\n"
+        },
+        {
+          "sha": "d66c076b19a45d4ddb33b2343b93f2a55d6910e5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:19:08-07:00",
+          "message": "Suspend hidden status sampling while Shatter owns the panel\n"
+        },
+        {
+          "sha": "45bb8f75f66ff45ff4f6cd83bca48c7037122160",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:09:28-07:00",
+          "message": "Skip dormant link work and carry capture energy into the live Shatter glow\n"
+        },
+        {
+          "sha": "66d357ec4263b3df0232e43f53e0fd89232a0cd0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:09:27-07:00",
+          "message": "Drive offscreen WKWebView from a native 60 Hz clock and report missed refreshes\n"
+        },
+        {
+          "sha": "bc65d8eafc4c57381343c21d9fc01fd59932231a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:00:15-07:00",
+          "message": "Defer covered controls until Shatter hands back the assembled picture\n"
+        },
+        {
+          "sha": "1943e65e3fa5b5c3923b8c833debd0965b2e8170",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T08:00:14-07:00",
+          "message": "Animate Scramble from cached glyphs and per-cell GPU selections\n"
+        },
+        {
+          "sha": "921637354df002c5b6e0e47b6a847a0ba45ef7e1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:51:37-07:00",
+          "message": "Fit the outgoing menu and airborne material into the existing status rows\n"
+        },
+        {
+          "sha": "ea17fe309e7ce25023fe215b4d0b2b359a7cce9c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:44:07-07:00",
+          "message": "Retain status button artwork when the menu changes row indices\n"
+        },
+        {
+          "sha": "a0ccc265bec37c29f98c4ae2f07798df2edcd2ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:31:53-07:00",
+          "message": "Use the prototype clock and light falloff for full-bar transitions\n"
+        },
+        {
+          "sha": "9424c489b14a35813275185b1bde0387df391b38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:30:21-07:00",
+          "message": "Time real Shatter panel frames in an offscreen WebKit process\n"
+        },
+        {
+          "sha": "4549e8b7f732c070b428f6f36f98d40532ddad8f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:24:29-07:00",
+          "message": "Pack short labels together in the live Shatter texture\n"
+        },
+        {
+          "sha": "32e61e250997ee060a3c98468fdaa0779c8c20cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:17:21-07:00",
+          "message": "Cut the previous bar once against the new menu baseline\n"
+        },
+        {
+          "sha": "7e3e4322d95e0d24d290e7e73130868d46fa8096",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T07:10:34-07:00",
+          "message": "Defer fitting covered revisions until the live bar is revealed\n"
+        },
+        {
+          "sha": "af76eb1de66759d306ffe381375324fee41f0391",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:54:56-07:00",
+          "message": "Reuse the CandyMotion particle neighbor grid across physics steps\n"
+        },
+        {
+          "sha": "6576274ee20546c9dfc46dc34e741066431141c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:47:04-07:00",
+          "message": "Seal only published frames and keep the panel shader programs ready between transitions\n"
+        },
+        {
+          "sha": "ab7cff4690f4652e47bc520a13d3f707799ea906",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:41:57-07:00",
+          "message": "Preserve canvas overloads in the viewport pixel probe\n"
+        },
+        {
+          "sha": "13a299ea3af6000e22bd99aa368b6233145a116b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:40:11-07:00",
+          "message": "Sample standalone material at display time and retain flying pieces across status updates\n"
+        },
+        {
+          "sha": "e157e578845879adbc43c0cd508f2fe400a58ecc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:33:17-07:00",
+          "message": "Present Shatter in place on its WebGL canvas after the first draw\n"
+        },
+        {
+          "sha": "85f581738d64a963107d1fd51ddbff79d3501396",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T06:28:11-07:00",
+          "message": "Use a plane contact solver for CandyMotion shards and skip covered panel paints\n"
+        },
+        {
+          "sha": "bd1ebe8833ae31b49e57b0bc388dcdf2754d1468",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:57:22-07:00",
+          "message": "fix(daemon): keep inherited tmux exit hooks from replacing the restart target\n"
+        },
+        {
+          "sha": "1060ba432a27ed4d7104627fde75b07515437a75",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:48:35-07:00",
+          "message": "feat(bar): assemble on fresh WebKit startup and animate live menu layout changes\n"
+        },
+        {
+          "sha": "bdcdb9f12918c7ad3ca9603a6a666d5f37176966",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:38:49-07:00",
+          "message": "fix(bar): keep live type, background and divider paint during Shatter\n"
+        },
+        {
+          "sha": "ec30d08ec6f0fddad9d72d33cfb3c70fd2bf07f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:38:48-07:00",
+          "message": "fix(daemon): carry the confirmed Juiced drawing into WebKit and preserve direct tmux panes\n"
+        },
+        {
+          "sha": "a09873ecf0dd4e80b61a3b2937c9f64f7caf14c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:22:44-07:00",
+          "message": "fix(bar): contain Shatter inside the live statusline without resizing its native window\n"
+        },
+        {
+          "sha": "f9ea2c6ff5ed0120c51e2fc4a2137240717f2327",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T05:21:14-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/live-shatter\n\n# Conflicts:\n#\tpackages/motion-v2/test/package.test.mjs\n"
+        },
+        {
+          "sha": "0399abb6d25804ee76d9dc2140f2de6e5301f4e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:33:35-07:00",
+          "message": "fix(motion): release at the accepted boundary and stop after a provider fault\n"
+        },
+        {
+          "sha": "987144c8c669078265badcc9a897656953db05ab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:28:52-07:00",
+          "message": "fix(motion): keep accepted poses stable through refusal and isolate the reference prototype\n"
+        },
+        {
+          "sha": "a40cfcd58e103211a333bc861794cd3e809fa596",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:26:28-07:00",
+          "message": "refactor(bar): keep fitted fragments and GPU buffers across live label updates\n"
+        },
+        {
+          "sha": "6b319e6adf6a45e1be13e54df58edba1ab4de9d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:24:53-07:00",
+          "message": "feat(bar): play Shatter and Assemble with native v2 material physics and WebKit lighting\n"
+        },
+        {
+          "sha": "a1b53773235bd8ef5beb2e35fba77162d284bd33",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:24:02-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/live-shatter\n"
+        },
+        {
+          "sha": "eedd464bf9a8298399856543ea5d43d3b4f3b393",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:21:08-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/live-shatter\n\n# Conflicts:\n#\tpackages/motion-v2/src/index.ts\n#\tpackages/motion-v2/test/package.test.mjs\n"
+        },
+        {
+          "sha": "1159e39167679401a5b77d3fc800048b0cf3c566",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:14:32-07:00",
+          "message": "fix(motion): isolate accepted material readings from solver state and gravity\n"
+        },
+        {
+          "sha": "67f095a8498ecece0378270c251e40e5b7a73b0f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:13:44-07:00",
+          "message": "refactor(motion): resolve fracture propagation and energy once per material attachment\n"
+        },
+        {
+          "sha": "004c58128864f8bd2d939af1d22e446e39fbc692",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:13:02-07:00",
+          "message": "feat(motion): simulate fracture and moving attachments with a Rapier flight provider\n"
+        },
+        {
+          "sha": "94ba3fb23585c847260d85aae59122432fa126f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:09:19-07:00",
+          "message": "fix(motion): use occupied spans for both inherited ink and area\n"
+        },
+        {
+          "sha": "d05c8ccfcbe1535dda5f7e7285dd57f6a65210a8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:08:51-07:00",
+          "message": "refactor(motion): separate subdivision from measured coverage and correspondence\n"
+        },
+        {
+          "sha": "33355106094641ff81ae8be00f2045ed1ab2ea51",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:08:16-07:00",
+          "message": "feat(motion): partition covered material into faces with source correspondence\n"
+        },
+        {
+          "sha": "a218fe4fe48234d723003369fa329a968eae37fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T04:03:56-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/live-shatter\n"
+        },
+        {
+          "sha": "2b981c86b0bbc921a171bf66e054e7f32fae53db",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:59:51-07:00",
+          "message": "fix(bar): present the current Juiced frame before the return transition\n"
+        },
+        {
+          "sha": "7dfaf8d199bd9e7ec2b5786a9f69988784bbc9b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:54:51-07:00",
+          "message": "fix(bar): keep wrapped labels together and route input only to visible rows\n"
+        },
+        {
+          "sha": "29aa80b0545980568786501f32449511add05e28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T01:52:31-07:00",
+          "message": "feat(bar): play the prototype Shatter and Scramble through CandyMotion on fitted rows\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "b75daf8863504ad848c177c51214407e6055eddf",
