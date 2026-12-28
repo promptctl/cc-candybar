@@ -15,8 +15,15 @@ const incomplete: Parameters<typeof area>[0] = [3];
 Run `npm test` in `packages/motion-v2` with development dependencies installed.
 It packs the library and compiles these examples against a clean installation.
 The headless application in `example/position.ts` reads a point's x coordinate.
-Then `example/rapier.ts` starts the independently installed
-`@promptctl/rapier2d-compat` fork and uses the same operation on two bodies.
+
+Geometry and the base package work without Rapier. For mechanics, install
+`@promptctl/rapier2d-compat@0.21.0-promptctl.10` beside CandyMotion. The
+optional `@promptctl/candymotion/rapier` entry exports `loadRapier()`.
+Concurrent calls share an attempt. A failed attempt rejects every caller
+with its cause and a new call can retry. Use the returned module directly.
+Its initialization belongs to that instance. Each simulation still owns
+and frees its own world. See `example/rapier.ts` for two bodies using the
+same horizontal measurement.
 After a quarter second the moving body reaches x = 0.75 and the fixed body
 stays at zero.
 

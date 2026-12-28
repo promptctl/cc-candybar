@@ -71,7 +71,8 @@ test("a clean consumer can load the package and use its public types", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
-  install(cwd, ".");
+  const core = install(cwd, ".");
+  assert.ok(!core.some(({ name }) => name === "@promptctl/rapier2d-compat"));
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
   // An extension may resolve its own copy while sharing the host's live references.
@@ -145,29 +146,32 @@ verifyVisits(motion, pressure, mechanics, sunlight);
     input: `
 import assert from "node:assert/strict";
 const fail = Error("cannot instantiate");
-let attempts = 0, buffers = 0;
+const allocations = [], attempts = [];
 globalThis.Uint8Array = new Proxy(Uint8Array, {
   construct(ctor, args) {
-    if (typeof args[0] === "number" && args[0] > 1000000) buffers++;
+    if (typeof args[0] === "number") allocations.push(args[0]);
     return Reflect.construct(ctor, args);
   }
 });
 const instantiate = WebAssembly.instantiate;
-WebAssembly.instantiate = (...args) =>
-  ++attempts === 1 ? Promise.reject(fail) : instantiate(...args);
+WebAssembly.instantiate = (...args) => {
+  attempts.push(args[0].byteLength);
+  return attempts.length === 1 ? Promise.reject(fail) : instantiate(...args);
+};
+const count = () => [attempts.length, allocations.filter(n => n === attempts[0]).length];
 const {loadRapier: ready} = await import("@promptctl/candymotion/rapier");
-assert.deepEqual([attempts, buffers], [0, 0]);
+assert.deepEqual(count(), [0, 0]);
 const pair = () => [ready(), ready()];
 const rejected = await Promise.allSettled(pair());
-assert.deepEqual(rejected.map(x => x.reason), [fail, fail]);
-assert.deepEqual([attempts, buffers], [1, 1]);
+for (const outcome of rejected) assert.equal(outcome.reason, fail);
+assert.deepEqual(count(), [1, 1]);
 const [first, second] = await Promise.all(pair());
 assert.equal(first, second);
 assert.equal(await ready(), first);
 const a = new first.World({x:0, y:0}), b = new second.World({x:0, y:0});
 a.free();
 try { b.step(); } finally { b.free(); }
-assert.deepEqual([attempts, buffers], [2, 2]);
+assert.deepEqual(count(), [2, 2]);
 `,
   });
   run(cwd, [solver], "ES2022,ESNext.Disposable,WebWorker");
