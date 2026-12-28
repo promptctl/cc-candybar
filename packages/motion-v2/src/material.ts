@@ -285,27 +285,27 @@ function observePiece(
       previous.velocity.y === support.vy
     )
       return previous;
-    return Object.freeze({
+    return {
       x: rest.x,
       y,
       spin: 0,
       angle: 0,
-      velocity: Object.freeze({ x: 0, y: support.vy }),
+      velocity: { x: 0, y: support.vy },
       phase,
       since: mode.since,
-    });
+    };
   }
   if ((phase === "waiting" || phase === "removed") && previous?.phase === phase)
     return previous;
-  return Object.freeze({
+  return {
     x: pose.x,
     y: pose.y,
     spin: pose.spin,
     angle: pose.angle,
-    velocity: Object.freeze(pose.velocity),
+    velocity: pose.velocity,
     phase,
     since: mode.kind === "waiting" ? 0 : mode.since,
-  });
+  };
 }
 
 function settled(racks: Rack[], time: number) {
@@ -326,19 +326,34 @@ function observe(
   idle: boolean,
   previous?: MaterialFrame,
 ): MaterialFrame {
-  const fixtures = racks.map((rack, i) =>
-    Object.freeze({
+  const fixtures = racks.map((rack, i) => {
+    const last = previous?.fixtures[i]?.pieces;
+    return {
       displacement: rack.y,
       velocity: rack.vy,
       capturedAt: rack.capturedAt,
-      pieces: Object.freeze(
-        rack.links.map((link, j) =>
-          observePiece(link, rack, previous?.fixtures[i]!.pieces[j]),
-        ),
-      ),
-    }),
-  );
-  return Object.freeze({ time, idle, fixtures: Object.freeze(fixtures) });
+      pieces: rack.links.map((link, j) => observePiece(link, rack, last?.[j])),
+    };
+  });
+  return { time, idle, fixtures };
+}
+
+// The world hands its stored reading to other systems. Seal the pieces
+// when publishing it. Playback keeps its two solver states private.
+function publish(frame: MaterialFrame, prior?: MaterialFrame): MaterialFrame {
+  frame.fixtures.forEach((rack, i) => {
+    const previous = prior?.fixtures[i]?.pieces;
+    rack.pieces.forEach((piece, j) => {
+      if (piece !== previous?.[j]) {
+        Object.freeze(piece.velocity);
+        Object.freeze(piece);
+      }
+    });
+    Object.freeze(rack.pieces);
+    Object.freeze(rack);
+  });
+  Object.freeze(frame.fixtures);
+  return Object.freeze(frame);
 }
 
 function take<T>(result: Outcome<T>) {
@@ -461,7 +476,7 @@ export function materialSystem<W extends symbol>(
   acquire: () => Flight,
 ) {
   const solver = solve(assemblies, transport, acquire);
-  const initial = solver.snapshot();
+  const initial = publish(solver.snapshot());
   const admission = world.install(
     { id: Symbol("material"), initial },
     (s) => s,
@@ -484,7 +499,7 @@ export function materialSystem<W extends symbol>(
     if (!proposal) {
       try {
         solver.advance();
-        proposal = { frame: solver.snapshot(upper) };
+        proposal = { frame: publish(solver.snapshot(upper), upper) };
       } catch (cause) {
         // A failed native step has no rollback. Keep the last accepted
         // reading available for inspection and allow only withdrawal.
@@ -509,6 +524,8 @@ export function materialSystem<W extends symbol>(
       if (!Number.isFinite(seconds) || seconds < lower.time)
         throw RangeError("Expected a forward simulation time");
       while (!upper.idle && upper.time < seconds) step();
+      if (seconds <= lower.time) return lower;
+      if (seconds >= upper.time) return upper;
       return between(lower, upper, seconds);
     },
     step,
@@ -526,9 +543,13 @@ function between(
   b: MaterialFrame,
   time: number,
 ): MaterialFrame {
-  if (time <= a.time) return a;
-  if (time >= b.time) return b;
-  const f = (time - a.time) / (b.time - a.time);
+  // Always return detached values, even at an exact tick. The caller
+  // may retain or edit its picture while the solver continues to run.
+  if (time >= b.time) {
+    a = b;
+    time = b.time;
+  }
+  const f = time === a.time ? 0 : (time - a.time) / (b.time - a.time);
   const mix = (x: number, y: number) => x + f * (y - x);
   return {
     time,
@@ -539,20 +560,21 @@ function between(
         ...rack,
         displacement: mix(rack.displacement, next.displacement),
         pieces: rack.pieces.map((p, j) => {
-          const q = next.pieces[j]!;
-          if (p === q || p.phase === "waiting" || p.phase === "removed")
-            return p;
+          const q =
+            p.phase === "waiting" || p.phase === "removed"
+              ? p
+              : next.pieces[j]!;
           return {
-            phase: p.phase,
-            since: p.since,
-            spin: p.spin,
             x: mix(p.x, q.x),
             y: mix(p.y, q.y),
+            spin: p.spin,
             angle: p.angle + f * signedTurn(q.angle - p.angle),
             velocity: {
               x: mix(p.velocity.x, q.velocity.x),
               y: mix(p.velocity.y, q.velocity.y),
             },
+            phase: p.phase,
+            since: p.since,
           };
         }),
       };

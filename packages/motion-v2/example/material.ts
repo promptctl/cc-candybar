@@ -267,11 +267,11 @@ const air = { ...field, medium: { radius: 13, rate: 1.6 } };
 const shared = materialSystem(createWorld(Symbol()), population, air, contact);
 const playback = materialPlayback(population, air, contact);
 for (const time of [0, 0.001, 0.002, 0.1, 0.105, 0.276, 1, 1.001, 1.4, 10]) {
-  if (
-    JSON.stringify(playback.sample(time)) !==
-    JSON.stringify(shared.sample(time))
-  )
+  const picture = playback.sample(time);
+  if (JSON.stringify(picture) !== JSON.stringify(shared.sample(time)))
     throw Error("Display sampling changed material at " + time);
+  // Editing a returned picture must leave the moving population alone.
+  Reflect.set(picture.fixtures[0]!.pieces[0]!.velocity, "x", 999);
 }
 shared.dispose();
 playback.dispose();

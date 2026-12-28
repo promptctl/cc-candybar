@@ -179,7 +179,43 @@ export function stage(canvas: HTMLCanvasElement) {
       depthWrite: false,
     }),
   );
-  function sheet(surface: Surface) {
+  // Retain the compiled programs for the panel lifetime. Each side has
+  // its own uniforms so both can draw from different atlases in one pass.
+  function shaders() {
+    const uniforms = {
+      ...globals,
+      paint: { value: null as T.DataTexture | null },
+      page: { value: new T.Vector2() },
+    };
+    const faces = new T.ShaderMaterial({
+      uniforms,
+      vertexShader: solidVertex,
+      fragmentShader: solidFragment,
+      side: T.DoubleSide,
+    });
+    const lights = new T.ShaderMaterial({
+      uniforms,
+      vertexShader: lightVertex,
+      fragmentShader: lightFragment,
+      blending: T.AdditiveBlending,
+      side: T.BackSide,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    return {
+      uniforms,
+      faces,
+      lights,
+      dispose() {
+        faces.dispose();
+        lights.dispose();
+      },
+    };
+  }
+  const outgoing = shaders(),
+    incoming = shaders();
+  function sheet(surface: Surface, layer: ReturnType<typeof shaders>) {
     let atlas = surface.atlas();
     const paint = new T.DataTexture(
       null,
@@ -206,37 +242,12 @@ export function stage(canvas: HTMLCanvasElement) {
       pose = data("pose"),
       velocity = data("velocity"),
       intensity = data("intensity");
-    const uniforms = {
-      ...globals,
-      paint: { value: paint },
-      page: { value: new T.Vector2(atlas.width, atlas.height) },
-    };
-    const faces = mesh(
-      geom,
-      new T.ShaderMaterial({
-        uniforms,
-        vertexShader: solidVertex,
-        fragmentShader: solidFragment,
-        side: T.DoubleSide,
-      }),
-    );
-    const lights = mesh(
-      geom,
-      new T.ShaderMaterial({
-        uniforms,
-        vertexShader: lightVertex,
-        fragmentShader: lightFragment,
-        blending: T.AdditiveBlending,
-        side: T.BackSide,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    );
+    layer.uniforms.paint.value = paint;
+    layer.uniforms.page.value.set(atlas.width, atlas.height);
     return {
       layout: surface.segments,
-      lights,
-      faces,
+      lights: mesh(geom, layer.lights),
+      faces: mesh(geom, layer.faces),
       write(art: Surface, segments: VisibleSegment[], time: number) {
         if (art !== surface) {
           surface = art;
@@ -315,8 +326,7 @@ export function stage(canvas: HTMLCanvasElement) {
       dispose() {
         paint.dispose();
         geom.dispose();
-        faces.material.dispose();
-        lights.material.dispose();
+        layer.uniforms.paint.value = null;
       },
     };
   }
@@ -332,6 +342,8 @@ export function stage(canvas: HTMLCanvasElement) {
     clear,
     dispose() {
       clear();
+      outgoing.dispose();
+      incoming.dispose();
       sky.material.dispose();
       quad.dispose();
       target.dispose();
@@ -362,11 +374,11 @@ export function stage(canvas: HTMLCanvasElement) {
     paint(frame: ShatterFrame, before: Surface | undefined, after: Surface) {
       if (old?.layout !== before?.segments) {
         old?.dispose();
-        old = before && sheet(before);
+        old = before && sheet(before, outgoing);
       }
       if (live?.layout !== after.segments) {
         live?.dispose();
-        live = sheet(after);
+        live = sheet(after, incoming);
       }
       if (before) old?.write(before, frame.outgoing, frame.time);
       live.write(after, frame.incoming, frame.time);

@@ -90,6 +90,15 @@ export function shatterDisplay(bar: HTMLElement) {
         // A full transition owns the fitted pieces until the newest bar
         // is revealed. A changed label must not trigger a replay from t=0.
         if (cancel && effect.layout) {
+          // Keep the bar baseline fixed when the terminal itself resizes.
+          const { width, height } = bar.getBoundingClientRect();
+          const { viewport } = art;
+          art.viewport = {
+            ...viewport,
+            width,
+            height,
+            top: viewport.top + (viewport.height - height) / viewport.scale,
+          };
           display.resize(art.viewport);
           return;
         }
