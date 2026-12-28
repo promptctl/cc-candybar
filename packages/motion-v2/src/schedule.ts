@@ -19,7 +19,8 @@ export type Scheduled<W extends symbol> = {
       readonly kind: "source" | "input" | "release";
       readonly target: Identity<W>;
     }
-  | { readonly kind: "event" | "wake" }
+  | { readonly kind: "event"; readonly payload: Scalar }
+  | { readonly kind: "wake" }
 );
 type Due<W extends symbol> =
   | Request<W>
@@ -128,8 +129,9 @@ export function schedule<W extends symbol>() {
         .map(({ request }) => {
           const { owner, cause, kind } = request;
           const tick: Tick = { unit: "simulation tick", value: request.tick };
-          if (kind === "wake" || kind === "event")
-            return { owner, cause, tick, kind };
+          if (kind === "event")
+            return { owner, cause, tick, kind, payload: request.payload };
+          if (kind === "wake") return { owner, cause, tick, kind };
           return {
             owner,
             cause,
@@ -145,8 +147,9 @@ export function schedule<W extends symbol>() {
     clear() {
       entries.length = 0;
     },
-    add(request: Due<W>, release?: () => undefined) {
-      const entry = { request, index: entries.length, order: order++ };
+    add(request: Due<W>, release?: () => undefined, position = order) {
+      order = Math.max(order, position + 1);
+      const entry = { request, index: entries.length, order: position };
       place(entry, entry.index);
       return (): undefined => {
         if (entry.index < 0) return;

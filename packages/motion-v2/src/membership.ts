@@ -546,11 +546,6 @@ function open<W extends symbol, Timed extends boolean = false>(
               replies.blocked,
               "queued controller response",
             );
-          if (timing?.pending.next)
-            throw new Unsupported(
-              timing.pending.next.owner,
-              "pending appointment",
-            );
           return accepted(
             save(
               revision,
@@ -558,6 +553,7 @@ function open<W extends symbol, Timed extends boolean = false>(
               members,
               graph.execution(),
               timing?.snapshot(),
+              timing?.pending.inspect(),
             ) as Checkpoint<W, Timed>,
           );
         } catch (error) {

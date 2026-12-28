@@ -1,5 +1,6 @@
 import {
   isSlot,
+  inactive,
   Query,
   type Identity,
   type Lifetime,
@@ -13,6 +14,7 @@ import {
   type Frontier,
   type Execution,
 } from "./frontier.js";
+import type { Scheduled, Request, Timing } from "./schedule.js";
 import type { ClockState } from "./clock.js";
 import type { Calculation } from "./order.js";
 import { roleKey, type Use } from "./requirements.js";
@@ -28,6 +30,8 @@ export interface Checkpoint<W extends symbol, Timed extends boolean = false> {
   readonly [original]: [W, Timed];
 }
 export interface Pair<Old extends symbol, W extends symbol> {
+  appointment(owner: Identity<Old>): Scheduled<Old>;
+  retired(target: Identity<Old>): Lifetime<W>;
   endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old>;
   <R extends Lifetime<W>>(
     saved: NoInfer<
@@ -54,6 +58,7 @@ interface State {
   admissions: Map<Key, Admission>;
   frontier: Frontier;
   clock?: ClockState;
+  schedule: Map<Key, { position: number; request: Scheduled<symbol> }>;
 }
 
 // Saved identities are keys only. The record holds neither provider functions
@@ -65,6 +70,7 @@ export function save<W extends symbol>(
   members: ReturnType<typeof registry<W>>,
   execution: Execution<W>,
   clock?: ClockState,
+  scheduled: ReadonlyArray<Scheduled<W>> = [],
 ) {
   const admissions = new Map<Key, Admission>();
   for (const [id, member] of members.entries()) {
@@ -97,6 +103,12 @@ export function save<W extends symbol>(
     admissions,
     frontier: captureFrontier(execution, members),
     clock,
+    schedule: new Map(
+      scheduled.map((request, position) => [
+        request.owner,
+        { request, position },
+      ]),
+    ),
   });
   return ticket;
 }
@@ -108,18 +120,19 @@ export function saved(ticket: object, version: string) {
   return state;
 }
 function withPair<Old extends symbol, W extends symbol, T>(
-  admissions: State["admissions"] | undefined,
+  state: State | undefined,
+  retiredKeys: ReadonlyMap<Key, Lifetime<W>>,
   locals: Map<object, Key>,
   declare: (pair: Pair<Old, W>) => T,
 ) {
   function bind<R extends Lifetime<W>>(key: Lifetime<Old>, name: Local<R>) {
-    if (locals.has(name) || !admissions?.has(key))
+    if (locals.has(name) || !state?.admissions.has(key))
       throw new Unsupported(key, "expected a distinct saved admission");
     locals.set(name, key);
     return name;
   }
   function endpoint(owner: Identity<Old>, role: PropertyKey): Identity<Old> {
-    const entry = admissions?.get(owner);
+    const entry = state?.admissions.get(owner);
     const matches =
       entry && "roles" in entry
         ? entry.roles.filter((saved) => roleKey(saved.role) === roleKey(role))
@@ -130,16 +143,38 @@ function withPair<Old extends symbol, W extends symbol, T>(
     return match.reading as Identity<Old>;
   }
 
+  function appointment(owner: Identity<Old>): Scheduled<Old> {
+    const pending = state?.schedule.get(owner);
+    if (!pending) throw new Unsupported(owner, "no scheduled work");
+    return {
+      ...pending.request,
+      tick: { ...pending.request.tick },
+    } as Scheduled<Old>;
+  }
+  function retired(key: Identity<Old>) {
+    const ref = state && !state.admissions.has(key) && retiredKeys.get(key);
+    if (!ref) throw new Unsupported(key, "expected a retired origin");
+    return ref;
+  }
   try {
-    return declare(Object.assign(bind, { endpoint }));
+    return declare(Object.assign(bind, { endpoint, appointment, retired }));
   } finally {
-    admissions = undefined;
+    state = undefined;
   }
 }
 export function assembly<Old extends symbol, W extends symbol>(state: State) {
   const locals = new Map<object, Key>();
   const fresh = new Map<Key, Lifetime<W>>();
   const previous = new Map<object, Key>();
+  function remember(key: Key) {
+    if (!state.admissions.has(key) && !fresh.has(key)) {
+      const ref = inactive<W>();
+      fresh.set(key, ref);
+      previous.set(ref, key);
+    }
+  }
+  for (const { request } of state.schedule.values())
+    if (request.kind === "release") remember(request.target);
   function before(ref: Key) {
     const key = previous.get(ref);
     if (!key) throw new Unsupported(ref, "unpaired declaration");
@@ -147,7 +182,7 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
   }
   return {
     pair<R>(declare: (pair: Pair<Old, W>) => R) {
-      return withPair<Old, W, R>(state.admissions, locals, declare);
+      return withPair<Old, W, R>(state, fresh, locals, declare);
     },
     identity: fresh.get.bind(fresh),
     participant: (target: object) => previous.get(target) ?? target,
@@ -181,6 +216,56 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
           throw new Unsupported(locals, "foreign declaration");
         orderSteps(state.frontier, calculations, before);
       },
+      position(owner: Lifetime<W>) {
+        return state.schedule.get(before(owner))?.position;
+      },
+      appointments(
+        requests: ReadonlyArray<Request<W>>,
+        calculations: ReadonlyArray<Calculation<W>>,
+        timing: Timing<W>,
+      ) {
+        const pending = new Map(
+          requests.map((request) => [before(request.owner), request]),
+        );
+        for (const [key, { position, request: saved }] of state.schedule) {
+          if (saved.kind === "wake") {
+            const step =
+              calculations[state.frontier.steps.get(key)?.index ?? -1];
+            if (!step || !("evolve" in step.rule))
+              throw new Unsupported(key, "missing scheduled participant");
+            step.rule.cancelDeadline = timing.pending.add(
+              {
+                kind: "wake",
+                tick: saved.tick.value,
+                cause: saved.cause,
+                owner: step.owner,
+              },
+              undefined,
+              position,
+            );
+            continue;
+          }
+          const actual = pending.get(key);
+          if (
+            !actual ||
+            saved.kind !== actual.kind ||
+            actual.tick !== saved.tick.value ||
+            saved.cause !== actual.cause ||
+            (actual.kind === "event"
+              ? saved.kind !== "event" ||
+                !Object.is(actual.payload, saved.payload)
+              : !("target" in saved) ||
+                saved.target !==
+                  before(
+                    actual.kind === "release" ? actual.target : actual.reading,
+                  ))
+          )
+            throw new Unsupported(key, "changed appointment");
+          pending.delete(key);
+        }
+        const extra = pending.keys().next().value;
+        if (extra) throw new Unsupported(extra, "unexpected appointment");
+      },
       value<T>(ref: Reference<W, T>): T {
         const key = before(ref),
           entry = state.admissions.get(key);
@@ -201,7 +286,8 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
           entry.kind !==
             (owner instanceof Query
               ? "query"
-              : state.frontier.steps.get(key)?.kind === "evolution"
+              : state.frontier.steps.get(key)?.kind === "evolution" ||
+                  state.schedule.get(key)?.request.kind === "event"
                 ? "producer"
                 : "link") ||
           entry.roles.length !== uses.length ||

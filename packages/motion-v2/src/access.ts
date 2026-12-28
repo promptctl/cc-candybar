@@ -54,6 +54,11 @@ export class Query<W extends symbol, T> extends Access<
 
 export type Identity<W extends symbol> = Access<W, unknown>;
 export type Lifetime<W extends symbol> = Access<W, Retire>;
+export function inactive<W extends symbol>(): Lifetime<W> {
+  const id = new Access<W, Retire>();
+  Object.freeze(id);
+  return id;
+}
 export interface Emits<E> {
   readonly occurrence: E;
 }

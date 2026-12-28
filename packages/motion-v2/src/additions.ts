@@ -356,7 +356,11 @@ export function additions<W extends symbol>(
           owner.enroll(
             {
               uses: release.uses,
-              retire: timing.pending.add(request, release.retire),
+              retire: timing.pending.add(
+                request,
+                release.retire,
+                seed?.position(owner.ref),
+              ),
             },
             request.kind === "event" ? "producer" : "link",
           ),
@@ -392,7 +396,7 @@ export function additions<W extends symbol>(
       return scheduleRequest(tick, cause, (when) => {
         const ref = destination(target);
         if (!ref) return undefined;
-        if (!(target instanceof Local)) releases.push(ref);
+        if (!seed && !(target instanceof Local)) releases.push(ref);
         return { ...when, kind: "release", target: ref };
       });
     },
@@ -628,7 +632,7 @@ export function additions<W extends symbol>(
             role: "release",
             target,
           } as const;
-      if (timing)
+      if (timing && !seed)
         for (const request of deadlines)
           resources.prepare(request.owner, () =>
             checkDeadline(
@@ -648,12 +652,7 @@ export function additions<W extends symbol>(
     },
     prepare() {
       if (seed) {
-        const extra = deadlines[0];
-        if (extra)
-          throw new Unsupported(
-            extra.owner,
-            "unexpected calculation or appointment",
-          );
+        if (timing) seed.appointments(deadlines, calculations, timing);
         if (incoming.length)
           throw new Unsupported(incoming, "unexpected submission");
         for (const link of links) seed.connection(link.owner, link.uses);
