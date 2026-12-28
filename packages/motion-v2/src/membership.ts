@@ -130,7 +130,7 @@ export function createWorld<W extends symbol>(_scope: W) {
   function enroll<T>(
     stored: Stored<T>,
     retire: () => undefined = () => undefined,
-  ) {
+  ): Reference<W, T> {
     return issue<Location<T>>({
       read: stored.read,
       prepare: stored.prepare,
