@@ -25,7 +25,9 @@ stays at zero.
 A symbol in the `id` field identifies a subject within a description. Authors choose their own data
 and evolution rules. Here the outline and mechanics use the same local space.
 Width can be measured on any outline, including a stencil with no mechanics.
-The hinge needs two anchors. Only the drive requires a motor.
+The hinge needs two anchors. Measuring motor speed takes just a reading.
+In `example/suspension.ts`, a speed command also identifies the powered hinge.
+The sheet's selected point anchors the hinge and locates an impulse.
 
 ```ts
 import type { Subject, State, Relationship, Operation } from "@promptctl/candymotion";
@@ -61,11 +63,11 @@ type Hinge = Relationship<typeof pivot, {
 }>;
 const hinge: Hinge = { id: pivot, endpoints: { moving: colored, fixed: stand } };
 const powered = { ...hinge, motor: { speed: 2 } };
-const drive: Operation<{ motor: { speed: number } }, number> = target => target.motor.speed;
-if (drive(powered) !== 2 || drive({ motor: { speed: 3 } }) !== 3) throw Error("motor");
+const motorSpeed: Operation<{ motor: { speed: number } }, number> = target => target.motor.speed;
+if (motorSpeed(powered) !== 2 || motorSpeed({ motor: { speed: 3 } }) !== 3) throw Error("motor");
 
 // @ts-expect-error An unpowered hinge supplies no motor.
-const motor: Parameters<typeof drive>[0] = hinge;
+const motor: Parameters<typeof motorSpeed>[0] = hinge;
 type LooseHinge = Relationship<typeof pivot, { moving: Anchor }>;
 // @ts-expect-error A bare property carries no endpoint identity.
 const loose: LooseHinge = { id: pivot, endpoints: { moving: { anchor: 3 } } };

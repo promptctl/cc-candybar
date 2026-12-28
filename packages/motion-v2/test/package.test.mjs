@@ -63,7 +63,7 @@ test("a clean consumer can load the package and use its public types", (t) => {
   install(cwd, ".");
   const pkg = join(cwd, "node_modules/@promptctl/candymotion");
   const files = examplesFrom(pkg, cwd);
-  run(cwd, ["position.ts", ...files], "ES2022");
+  run(cwd, ["position.ts", "suspension.ts", ...files], "ES2022");
 
   // [LAW:one-way-deps] Only the independent application selects a solver.
   const fork = new URL(
