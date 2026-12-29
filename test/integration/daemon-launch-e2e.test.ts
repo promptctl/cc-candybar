@@ -299,6 +299,23 @@ describe("a launched agent's session", () => {
     expect((await report(sid("brief"), AGENT_PID + 1, null)).ok).toBe(true);
   });
 
+  test("an exiting launch leaves the same conversation open in a manual Claude process", async () => {
+    probe.start(AGENT_PID, "started");
+    probe.start(AGENT_PID + 1, "resumed");
+    const shared = sid("shared");
+    const close = await launch(birth(shared));
+    expect((await report(shared, AGENT_PID + 1, null)).ok).toBe(true);
+    expect((await report(shared, AGENT_PID)).ok).toBe(true);
+    probe.end(AGENT_PID);
+    close();
+    await eventually(
+      async () => (await statsOf(daemon.daemon)).launches === 0,
+      "the first agent exited",
+    );
+    expect(await sessions()).toBe(1);
+    expect((await report(shared, AGENT_PID + 1, null)).ok).toBe(true);
+  });
+
   test("ends the session its agent came to after its birth, from a process other than the one launched, and leaves the one it left to its silence", async () => {
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     const close = await launch(birth(sid("first")));

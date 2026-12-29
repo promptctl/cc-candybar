@@ -146,7 +146,10 @@ export interface LaunchedSessionsDeps {
   readonly probe: Pick<ProcessProbe, "alive" | "startTime" | "parentOf">;
   readonly clock: Pick<Timekeeper, "monotonic" | "detach">;
   // The sessions a launch held when its agent ended, which end now.
-  readonly ended: (sessions: ReadonlySet<SessionId>) => void;
+  readonly ended: (
+    sessions: ReadonlySet<SessionId>,
+    processes: ReadonlySet<number>,
+  ) => void;
   readonly log: DaemonLogger;
 }
 
@@ -552,7 +555,7 @@ export class LaunchedSessions {
         return;
       case "ended":
         this.leftOut(launch, session, "its agent has ended");
-        this.deps.ended(new Set([session]));
+        this.ended(launch, new Set([session]));
         return;
       case "let-go":
         return this.leftOut(
@@ -561,6 +564,15 @@ export class LaunchedSessions {
           "the launch was let go, so its session ends by its silence",
         );
     }
+  }
+
+  // These are exactly the reporters whose late ticks admission refuses.
+  // A manual process showing the same session can still be using its bar.
+  private ended(launch: Launch, sessions: ReadonlySet<SessionId>): void {
+    const processes = new Set([launch.pid]);
+    for (const [pid, verdict] of launch.agents)
+      if (REFUSED_ONCE_ENDED[verdict.kind]) processes.add(pid);
+    this.deps.ended(sessions, processes);
   }
 
   private leftOut(launch: Launch, session: SessionId, why: string): void {
@@ -609,7 +621,8 @@ export class LaunchedSessions {
     // launch's by its silence.
     const heir = held === null ? undefined : this.passedOn(held, launch);
     if (!verdict.live)
-      this.deps.ended(
+      this.ended(
+        launch,
         new Set(held !== null && heir === undefined ? [held] : []),
       );
   }

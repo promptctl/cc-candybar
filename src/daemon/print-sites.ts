@@ -35,6 +35,11 @@ export const terminalKey = (tty: string): string =>
 export const siteKey = (site: HeldSite): string =>
   site.kind === "pane" ? paneKey(site.pane) : terminalKey(site.tty);
 
+// macOS can distinguish processes sharing a terminal. In tmux the client
+// types into a physical pane whose color capabilities can change in place.
+export const keyboardSiteKey = (site: HeldSite): string =>
+  site.kind === "pane" ? siteKey(site) : `${siteKey(site)}:${site.pid}`;
+
 // How a log line names a site: the pane, or the device.
 export const siteLabel = (site: HeldSite): string =>
   site.kind === "pane" ? `pane=${site.pane.pane}` : `tty=${site.tty}`;

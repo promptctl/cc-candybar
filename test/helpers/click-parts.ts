@@ -79,7 +79,7 @@ export function clickParts(
   // name, so a test whose click asks one hands in its own performer.
   world: HostWorld = clickWorld(),
   clock: Timekeeper = systemTimekeeper,
-): Pick<DaemonParts, "renderer" | "linkSigner"> & {
+): Pick<DaemonParts, "renderer" | "linkSigner" | "displayRequest"> & {
   collector: Pick<Collector, "referenceSession" | "clicked">;
   sessionBook: Pick<SessionBook, "record" | "contextOf">;
   // Another turn, held in the renderer's mailbox until `open`: every input
@@ -199,6 +199,7 @@ export function clickParts(
           ? bookedContext(verbCtx.sessionState, session)
           : heardContextOf(live),
     },
+    displayRequest: () => null,
     linkSigner: TEST_SIGNER,
     menuIdle,
     park: () => {

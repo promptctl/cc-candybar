@@ -72,6 +72,7 @@ describe("tmux panes follow effective display settings", () => {
     readonly socket: string;
     readonly serverPid: number;
     readonly root: number;
+    agent: number;
     session: string;
     instance: string | null;
     opened: number;
@@ -92,6 +93,7 @@ describe("tmux panes follow effective display settings", () => {
         socket,
         serverPid: id,
         root: id + 1,
+        agent: id + 1,
         session: name,
         instance: null,
         opened: 0,
@@ -175,13 +177,13 @@ describe("tmux panes follow effective display settings", () => {
         async inspect(pane, claims) {
           const s = [...servers.values()].find((s) => s.root === pane.pid)!;
           const confirmed = claims.some(
-            (c) => c.sid === s.session && c.pid === s.root,
+            (c) => c.sid === s.session && c.pid === s.agent,
           );
           return confirmed
             ? {
                 kind: "confirmed",
                 sid: sessionIdOf(s.session),
-                pid: s.root,
+                pid: s.agent,
                 through: s.root,
               }
             : {
@@ -232,7 +234,7 @@ describe("tmux panes follow effective display settings", () => {
   // Each session in a tmux server of its own, so no other test's session
   // takes its pane.
   // A client in the pane names the process that ran it, as every shipped
-  // client does: the pane's root process in this fixture.
+  // client does. A wrapper can stand between the pane root and Claude.
   const inTmux = (sid: string): ReportedHints => ({
     tmux: {
       socket: server(sid).socket,
@@ -240,7 +242,7 @@ describe("tmux panes follow effective display settings", () => {
       pane: "%7",
       truecolor: null,
     },
-    parentPid: server(sid).root,
+    parentPid: server(sid).agent,
   });
   const renderIn = (sid: string, dir = projectDir): Promise<Frame> =>
     render(daemon, sid, dir, inTmux(sid), args());
@@ -506,12 +508,30 @@ describe("tmux panes follow effective display settings", () => {
     }, "the configured pane to open on retry");
   });
 
+  test("another process resuming an enabled conversation keeps both pane bars", async () => {
+    const sid = "lane-pane-resumed";
+    const beside = sid + "-beside";
+    const held = server(sid);
+    const sibling = server(beside);
+    sibling.session = sid;
+    await renderIn(sid);
+    await choose(sid, "tmux");
+    await placements.waitFor(() => held.instance !== null, "the first pane to open");
+    const original = held.instance;
+    await render(daemon, sid, projectDir, inTmux(beside), args());
+    await placements.waitFor(() => sibling.instance !== null, "the sibling pane to open");
+    await renderIn(sid);
+    expect(held.instance).toBe(original);
+    expect(sibling.instance).not.toBeNull();
+  });
+
   test("an enabled session moves its bar to the newly reported pane at the same lane setting", async () => {
     const sid = "lane-pane-moved";
     const next = `${sid}-new`;
     const held = server(sid);
     const replacement = server(next);
     replacement.session = sid;
+    replacement.agent = held.agent;
     await renderIn(sid);
     await choose(sid, "tmux");
     await placements.waitFor(

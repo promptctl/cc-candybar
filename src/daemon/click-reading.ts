@@ -38,7 +38,11 @@ export function parseClick(url: string, links: LinkSigner): ReadClick {
   try {
     const admitted = admitClick(link.verb, link.value, links);
     const { click, runEvidence } = admitted;
-    if (admitted.relaunchPid !== undefined && source === undefined)
+    if (
+      admitted.relaunchPid !== undefined &&
+      (source === undefined ||
+        (source.pid !== undefined && source.pid !== admitted.relaunchPid))
+    )
       throw new BadVerbArgs("Open the renderer picker in the current session");
     // [LAW:types-are-the-program] A published click acts for its drawing
     // session. An effect's own argument cannot switch that identity.

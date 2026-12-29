@@ -775,7 +775,7 @@ const replyToRender = async (
       const sessionArrival = takeUp(parts, checked, order);
       trace.prepared("admission");
       const current = () =>
-        parts.frameFeeds.latest(checked.req.sighting.sessionId) ?? checked.req;
+        parts.displayRequest(checked.req.sighting.sessionId) ?? checked.req;
       let latest, metadata;
       // [LAW:one-source-of-truth] Keep the directory, its failure and the
       // session's current request together across the wait.
@@ -1414,6 +1414,7 @@ async function handleClick(
   parts: DaemonParts,
   {
     click: admitted,
+    source,
     relaunchPid,
     runEvidence,
     actsOn,
@@ -1447,7 +1448,7 @@ async function handleClick(
                 ? null
                 : parts.sessionBook.contextOf(
                     admitted.session,
-                    parts.frameFeeds.latest(admitted.session),
+                    parts.displayRequest(admitted.session, source?.pid),
                   ),
           },
         },
