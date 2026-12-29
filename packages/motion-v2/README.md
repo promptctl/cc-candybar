@@ -1138,7 +1138,9 @@ new material and replacement connection.
 ## Find connected material
 
 Give each region a `regionId()` independent of the drawing and carrier.
-Use `bonded` to name the bridges. Each admission issues fresh bond IDs.
+Use `bonded` to name the bridges. Each call issues fresh bond IDs.
+Sharing this immutable value shares its identities. For independent stock,
+construct the bonds inside each allocation and address the live reading.
 
 ```ts
 import { bonded, connectedRegions, regionId } from "@promptctl/candymotion";
@@ -1157,6 +1159,13 @@ also accepts independent iterables of region identities and endpoint
 pairs. Group order follows traversal. Use identities to compare members.
 In `example/bridges.ts` three pieces touch pairwise, but the two named
 bridges form a chain. Removing either one isolates a different piece.
+
+In `example/live-bonds.ts`, the same query runs against an admitted plate.
+Opening the last bridge requires a valid anchor. A shared point with no
+selected face or a point off that face leaves the bridge intact. Selecting
+a surviving side lets the edit publish. Tint and row moves preserve the
+immutable bond reading. Moving the attachment along the same seam changes
+the observed point without recalculating connected regions.
 
 ## Use an outline for collision
 
