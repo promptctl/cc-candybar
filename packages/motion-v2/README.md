@@ -1063,7 +1063,7 @@ new material and replacement connection.
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
 material coordinates to body-local metres about the centroid. Supply
 `origin` in the material frame to use a different body origin. Use
-`metres(point)` and `material(vector)` to go between these frames.
+`metres(point)` and `material(localPoint)` to go between these frames.
 The conversion rejects collapsed contours and triangles with an
 unrepresentable signed area in native precision.
 
@@ -1081,3 +1081,12 @@ and polar moment integrated from the contours at the supplied density.
 Creating a fresh descriptor from just the triangles loses those mass
 properties. A dynamic body needs both its mass and central inertia and
 their reciprocals to fit in native precision. See `example/rapier-mass.ts`.
+
+Use `materialFrame(origin, metresPerUnit)` from the main package to place
+a point without building a native shape. Profiles provide the same methods.
+`world(point, pose)` takes the material point and the body's origin in
+world metres with its angle in radians. `metres(point)` retains the local
+frame for the inverse query. At the native boundary explicitly select
+`profile.local(x, y)` when the two numbers are in that profile's body
+coordinates. Another profile's local frame is distinct, even when it uses
+the same sheet. See `example/mark.ts` and `example/rapier-mark.ts`.

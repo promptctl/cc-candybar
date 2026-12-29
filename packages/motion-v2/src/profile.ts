@@ -1,5 +1,6 @@
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
+import { capturePoint } from "./geometry.js";
 import { materialFrame } from "./placement.js";
 import { finite, positive, inertial } from "./native.js";
 
@@ -20,8 +21,7 @@ export function collision<S extends symbol>(
 ) {
   const frame = region.representation;
   const { metresPerUnit: scale, origin = centroid(region) } = conversion;
-  if (origin.frame !== frame) throw RangeError("foreign origin");
-  const placement = materialFrame(origin, scale);
+  const placement = materialFrame(capturePoint(frame, origin), scale);
   const local = Symbol("body metres");
   function native(at: Point<S>) {
     const { x, y } = placement.metres(at);
@@ -62,10 +62,10 @@ export function lamina<S extends symbol>(
   material: Material<NoInfer<S>>,
 ) {
   const scale = material.metresPerUnit;
-  const { area, centroid: center, central } = polarMeasure(region, scale);
-  const { origin = center, kilogramsPerSquareMetre: density } = material;
+  const { area, centroid: sourceCentre, central } = polarMeasure(region, scale);
+  const { origin = sourceCentre, kilogramsPerSquareMetre: density } = material;
   const profile = collision(rapier, region, { metresPerUnit: scale, origin });
-  const centre = profile.metres(center);
+  const centre = profile.metres(sourceCentre);
   const collider = new rapier.ColliderDesc(profile.shape).setMassProperties(
     inertial(density * area),
     { x: finite(centre.x), y: finite(centre.y) },

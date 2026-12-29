@@ -45,7 +45,7 @@ for (const scale of [1, 2]) {
       0,
     );
     if (contact !== want) throw Error("rotated notch");
-    const sample = shape.material({ x: position.y + 2, y: 7 - position.x });
+    const sample = shape.material(shape.local(position.y + 2, 7 - position.x));
     if (Math.abs(sample.x - x) > 1e-12 || Math.abs(sample.y - y) > 1e-12)
       throw Error("material conversion");
   }
@@ -130,7 +130,7 @@ for (const [x, kind] of [
   [0.5, "missing"],
   [1, "unique"],
 ] as const) {
-  if (boundaryNormal(plate, ring.material({ x: x - 2, y: 0 })).kind !== kind)
+  if (boundaryNormal(plate, ring.material(ring.local(x - 2, 0))).kind !== kind)
     throw Error("material wall");
 }
 

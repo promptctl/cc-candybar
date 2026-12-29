@@ -1,6 +1,6 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { translate } from "./planar.js";
+import { capture, translate } from "./planar.js";
 
 // A captured body origin and a length conversion suffice for a mark.
 // No shape, native installation or surface ownership is required.
@@ -10,20 +10,23 @@ export function materialFrame<S extends symbol>(
 ) {
   const frame = origin.frame;
   const scale = metresPerUnit;
+  const coordinates = Object.freeze({ metres: Symbol("body") });
+  function local(x: number, y: number): Point<typeof coordinates> {
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+      throw RangeError("expected finite body metres");
+    return { frame: coordinates, x, y };
+  }
   if (!(scale > 0) || !Number.isFinite(scale))
     throw RangeError("expected positive metres per unit");
-  const zero = capturePoint(frame, origin);
+  const zero = capture(frame, origin);
   function metres(at: Point<S>) {
     const { x, y } = translate(frame, capturePoint(frame, at), zero, -1);
-    return { x: x * scale, y: y * scale };
+    return local(x * scale, y * scale);
   }
-  function material({
-    x,
-    y,
-  }: {
-    readonly x: number;
-    readonly y: number;
-  }): Point<S> {
+  function material(point: Point<typeof coordinates>): Point<S> {
+    if (point.frame !== coordinates)
+      throw RangeError("foreign body coordinates");
+    const { x, y } = point;
     return translate(
       frame,
       capturePoint(frame, { x: x / scale, y: y / scale, frame }),
@@ -45,5 +48,5 @@ export function materialFrame<S extends symbol>(
       y: pose.y + x * sin + y * cos,
     };
   }
-  return { metres, material, world };
+  return { local, metres, material, world };
 }
