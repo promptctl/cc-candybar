@@ -30,6 +30,12 @@ export function savedData<T>(owner: object, read: () => T) {
     throw new Unsupported(owner, "live callback requires a fresh definition");
   return value;
 }
+// Storage can lose its live state while staging a change, before an
+// interval exists. Attach the public binding at the provider boundary.
+export class StateLoss {
+  constructor(readonly error: unknown) {}
+}
+
 export class NumericalFault extends Refusal<() => unknown> {
   diagnose() {
     try {
@@ -45,6 +51,8 @@ export function attempt<T>(target: object, action: () => T) {
     return action();
   } catch (error) {
     if (error instanceof Refusal) throw error;
+    if (error instanceof StateLoss)
+      throw new NumericalFault(target, () => error.error);
     throw new Refusal(target, error);
   }
 }

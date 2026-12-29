@@ -226,3 +226,81 @@ if (
   throw Error("stale copy replaced accepted membership");
 result(n.dispose());
 if (allocations !== releases) throw Error("retired twice");
+
+for (const site of ["ordinary", "live", "copy"]) {
+  let failed = false,
+    steps = 0;
+  const fault =
+    site === "ordinary"
+      ? Error("refusal")
+      : new WebAssembly.RuntimeError("native trap");
+  class Failure extends R.World {
+    override step() {
+      super.step();
+      steps++;
+    }
+    override takeSnapshot() {
+      const data = super.takeSnapshot();
+      if (!failed || site === "copy") return data;
+      failed = false;
+      if (site === "live")
+        this.forEachRigidBody((body) => body.setLinvel({ x: 52, y: 0 }, true));
+      throw fault;
+    }
+    static override restoreSnapshot(bytes: Uint8Array) {
+      if (failed && site === "copy") {
+        failed = false;
+        throw fault;
+      }
+      return R.World.restoreSnapshot(bytes);
+    }
+  }
+  const host = createTimedWorld(scope, step);
+  const [group] = result(
+    host.edit((d) =>
+      assembly(
+        d,
+        { ...R, World: Failure },
+        { gravity: { x: 0, y: 0 }, bodies: [first, other] },
+      ),
+    ),
+  );
+  result(host.time.advance(1));
+  const frame = result(host.read(group)),
+    revision = host.revision;
+  failed = true;
+  const refused = host.set(group, {
+    kind: "remove",
+    id: frame.member(other.id)!,
+  });
+  if (
+    refused.accepted ||
+    refused.target !== group ||
+    revision !== host.revision
+  )
+    throw Error("snapshot accepted");
+  const retry = host.time.advance(1);
+  if (site === "live") {
+    if (
+      refused.cause !== "numerical fault" ||
+      refused.error !== fault ||
+      refused.tick.value !== 1 ||
+      retry.accepted ||
+      host.read(group).accepted ||
+      host.time.wake ||
+      steps !== 1
+    )
+      throw Error("damaged membership retried");
+  } else {
+    if (
+      refused.cause !== "provider refused" ||
+      !retry.accepted ||
+      steps !== 2 ||
+      Math.abs(
+        result(host.read(group)).get(frame.member(first.id)!)!.x - 0.02,
+      ) > 1e-5
+    )
+      throw Error("lost sound state");
+  }
+  result(host.dispose());
+}

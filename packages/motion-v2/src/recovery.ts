@@ -1,7 +1,14 @@
+import { StateLoss } from "./provision.js";
 import type { World } from "@promptctl/rapier2d-compat";
 import type { LostState } from "./evolution.js";
 
 export class InvalidState extends RangeError {}
+
+function lost(error: unknown) {
+  return (
+    error instanceof InvalidState || error instanceof WebAssembly.RuntimeError
+  );
+}
 
 // An attempted step can fail before a destination even exists. Only v2's
 // accepted history advances the position in this native input log.
@@ -28,9 +35,15 @@ export function recoverable<T>(
     // A topology proposal may follow an uncommitted step. Copy only
     // the accepted branch and leave both history and native state intact.
     copy() {
-      return saved && attempts.length !== accepted
-        ? replay(saved, accepted)
-        : native.restoreSnapshot(live.takeSnapshot());
+      if (saved && attempts.length !== accepted) return replay(saved, accepted);
+      let snapshot;
+      try {
+        snapshot = live.takeSnapshot();
+      } catch (error) {
+        if (lost(error)) throw new StateLoss(error);
+        throw error;
+      }
+      return native.restoreSnapshot(snapshot);
     },
     publish() {
       accepted = attempts.length;
@@ -61,11 +74,7 @@ export function recoverable<T>(
         integrate(live, input);
         return { kind: "advanced", reading: measure(live) };
       } catch (error) {
-        if (
-          error instanceof InvalidState ||
-          error instanceof WebAssembly.RuntimeError
-        )
-          return { kind: "lost state", error };
+        if (lost(error)) return { kind: "lost state", error };
         throw error;
       }
     },
