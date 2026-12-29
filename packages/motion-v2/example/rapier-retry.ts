@@ -77,6 +77,8 @@ function run(mode: "control" | "sample" | "prepared" | "stale") {
       ),
     ),
   );
+  const { member } = result(w.read(state));
+  const id = member(block)!;
   const selected = result(w.install({ id: Symbol(), initial: 1 }));
   const total = result(w.install({ id: Symbol(), initial: 0 }));
   const history: number[] = [];
@@ -103,12 +105,12 @@ function run(mode: "control" | "sample" | "prepared" | "stale") {
           },
         },
         [0, 1],
-        [current(state, (f) => f.get(block)!.x), accepted(selected)],
+        [current(state, (f) => f.get(id)!.x), accepted(selected)],
         (x, n) => x * n,
       );
     }),
   );
-  const read = () => result(w.read(state)).get(block)!;
+  const read = () => result(w.read(state)).get(id)!;
   read();
   result(w.calculate());
   if (steps || actions.length)
@@ -121,7 +123,7 @@ function run(mode: "control" | "sample" | "prepared" | "stale") {
     read().x !== Math.fround(0.03) ||
     first.occurrences.length !== 1 ||
     first.occurrences[0]?.payload !== 0 ||
-    result(w.read(state)).get(floor)?.x !== 0
+    result(w.read(state)).get(member(floor)!)?.x !== 0
   )
     throw Error("prefix " + mode);
   const late = mode === "prepared" || mode === "stale";
@@ -181,7 +183,8 @@ function landing(mode: "continuous" | "reject" | "impulse") {
   const [state, owner] = result(
     w.edit((d) => boxes(d, { ...R, World: Instrumented }, supported)),
   );
-  const read = () => result(w.read(state)).get(block)!;
+  const id = result(w.read(state)).member(block)!;
+  const read = () => result(w.read(state)).get(id)!;
   result(
     w.edit((d) => {
       const height = d.install({ id: Symbol(), initial: 0 });
@@ -192,7 +195,7 @@ function landing(mode: "continuous" | "reject" | "impulse") {
           return p;
         },
         [0],
-        [current(state, (f) => f.get(block)!.y)],
+        [current(state, (f) => f.get(id)!.y)],
         (p) => p,
       );
     }),
@@ -214,16 +217,13 @@ function landing(mode: "continuous" | "reject" | "impulse") {
   result(w.time.advance(360000));
   if (read() !== rest) throw Error("replaced sleeping pose");
   const before = w.revision;
-  for (const id of [floor, Symbol("unknown")]) {
-    const bad = strike(rest.x, rest.y);
-    const rejected = w.edit((d) =>
-      d.submit(
-        owner,
-        "invalid",
-        { ...bad, target: { ...bad.target, id } },
-        copyStrike,
-      ),
-    );
+  for (const invalid of [
+    result(w.read(state)).member(floor)!,
+    Symbol("unknown"),
+  ]) {
+    // @ts-expect-error An unbound name has no live body identity.
+    const bad = strike(invalid, rest.x, rest.y);
+    const rejected = w.edit((d) => d.submit(owner, "invalid", bad, copyStrike));
     if (
       rejected.accepted ||
       w.revision !== before ||
@@ -234,7 +234,7 @@ function landing(mode: "continuous" | "reject" | "impulse") {
   }
   result(
     w.edit((d) =>
-      d.submit(owner, "strike", strike(rest.x, rest.y), copyStrike),
+      d.submit(owner, "strike", strike(rest.id, rest.x, rest.y), copyStrike),
     ),
   );
   if (mode === "impulse") {
@@ -337,7 +337,7 @@ if (rewind(true) !== 114 || rewind(false) !== 163)
     w.edit((d) => boxes(d, { ...R, World: Tracked }, supported)),
   );
   const first = result(w.read(state));
-  const load = strike(0, 2);
+  const load = strike(first.member(block)!, 0, 2);
   let stop = false;
   result(
     w.edit((d) =>
@@ -359,7 +359,7 @@ if (rewind(true) !== 114 || rewind(false) !== 163)
     refused.cause !== "disposed world" ||
     refused.completed ||
     changes !== 0 ||
-    first.get(block)?.y !== 2
+    first.get(first.member(block)!)?.y !== 2
   )
     throw Error("stale native call");
 }
@@ -375,6 +375,7 @@ for (const impulses of [
   const [state, owner] = result(
     w.edit((d) => boxes(d, R, { ...supported, gravity: { x: 0, y: 0 } })),
   );
+  const id = result(w.read(state)).member(block)!;
   result(
     w.edit((d) => {
       const input = d.install({ id: Symbol(), initial: 1 });
@@ -382,7 +383,7 @@ for (const impulses of [
         d.contribute(
           owner,
           { source: String(j), decide: () => "once" },
-          (n: number) => strike(-0.5, 2, n * j),
+          (n: number) => strike(id, -0.5, 2, n * j),
           [0],
           [accepted(input)],
           (n) => n,
@@ -392,7 +393,7 @@ for (const impulses of [
   );
   const first = w.time.advance(1);
   result(first);
-  const hit = result(w.read(state)).get(block)!;
+  const hit = result(w.read(state)).get(id)!;
   if (
     first.transfers.length !== 3 ||
     hit.spin !== 0 ||
@@ -401,7 +402,7 @@ for (const impulses of [
     throw Error("declaration order affected residual impulse");
   result(w.time.advance(100));
   if (
-    result(w.read(state)).get(block)?.sleeping ||
+    result(w.read(state)).get(id)?.sleeping ||
     w.time.wake?.tick.value !== 102
   )
     throw Error("declaration order affected sleep");
@@ -425,13 +426,14 @@ function volley(vx: number, blows: ReadonlyArray<readonly [number, number]>) {
       }),
     ),
   );
+  const id = result(w.read(state)).member(block)!;
   result(
     w.edit((d) => {
       for (const [j, height] of blows)
         d.submit(
           owner,
           "push",
-          { ...strike(-0.5, 2 + height, 0), x: { unit: "N s", value: j } },
+          { ...strike(id, -0.5, 2 + height, 0), x: { unit: "N s", value: j } },
           copyStrike,
         );
     }),
@@ -440,9 +442,9 @@ function volley(vx: number, blows: ReadonlyArray<readonly [number, number]>) {
   result(hit);
   if (hit.transfers.length !== blows.length)
     throw Error("lost individual strike");
-  const first = result(w.read(state)).get(block)!;
+  const first = result(w.read(state)).get(id)!;
   result(w.time.advance(100));
-  const last = result(w.read(state)).get(block)!;
+  const last = result(w.read(state)).get(id)!;
   const wake = w.time.wake?.tick.value;
   result(w.dispose());
   return { first, last, wake };

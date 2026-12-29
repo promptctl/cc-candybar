@@ -30,7 +30,8 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
     const display = pane && presenter(pane, scene.shapes);
     const lights: number[] = [];
     let last: PartPicture | undefined;
-    const paint = repaint<PartPicture>(
+    const paint = repaint(
+      scene.observe,
       (shot, light) => {
         draws++;
         display?.draw(shot, light);
@@ -75,7 +76,6 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
       },
       () => ms,
     );
-    const view = scene.observe(paint.show);
     return {
       paint,
       lights,
@@ -83,11 +83,10 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
         return last;
       },
       detach() {
-        view.unsubscribe();
         paint.dispose();
         display?.dispose();
         pane?.remove();
-        if (view.failure) throw Error("observation failed");
+        if (paint.failure) throw Error("observation failed");
       },
     };
   }

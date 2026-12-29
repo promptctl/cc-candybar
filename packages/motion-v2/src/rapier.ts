@@ -29,12 +29,12 @@ export { collision, lamina, type Material, type Scale } from "./profile.js";
 
 export {
   captureLoad,
-  type BodyIdentity,
-  type BodyId,
   type BodyImpulse,
   type BodyForce,
   type BodyLoad,
   type Strike,
 } from "./point-load.js";
 
+export type { BodyId, BodyIdentity } from "./roster.js";
+export type { Connection, ConnectionId, Fasten } from "./connection.js";
 export { contactOf, type Contact } from "./contacts.js";

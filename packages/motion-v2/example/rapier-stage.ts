@@ -4,7 +4,12 @@ import {
   type Tick,
   type Sample,
 } from "@promptctl/candymotion";
-import { boxes, type Frame, type Pose } from "@promptctl/candymotion/rapier";
+import {
+  boxes,
+  type BodyId,
+  type Frame,
+  type Pose,
+} from "@promptctl/candymotion/rapier";
 import { playback } from "./host.js";
 import { step } from "./drive.js";
 import {
@@ -15,24 +20,23 @@ import {
   copyStrike,
 } from "./rapier-fixture.js";
 import { result } from "./result.js";
-export { host } from "./host.js";
 
 export interface Picture {
   readonly tick: number;
   readonly revision: number;
-  readonly box: Pose;
-  readonly support: Pose;
+  readonly box: Pose<BodyId>;
+  readonly support: Pose<BodyId>;
 }
-function picture({
-  tick,
-  revision,
-  result: frame,
-}: Sample<Frame> & { tick: Tick }): Picture {
+function picture(
+  body: BodyId,
+  base: BodyId,
+  { tick, revision, result: frame }: Sample<Frame> & { tick: Tick },
+): Picture {
   return {
     tick: tick.value,
     revision,
-    box: frame.get(block)!,
-    support: frame.get(floor)!,
+    box: frame.get(body)!,
+    support: frame.get(base)!,
   };
 }
 export function clearance({ box, support }: Picture) {
@@ -86,7 +90,12 @@ export function stage(
   start: number,
 ) {
   const control = playback(world.time, start);
-  const frames = pictures(world, poses, picture);
+  const { member } = result(world.read(poses));
+  const body = member(block)!,
+    base = member(floor)!;
+  const frames = pictures(world, poses, (sample) =>
+    picture(body, base, sample),
+  );
   return {
     ...control,
     ...frames,
@@ -95,7 +104,12 @@ export function stage(
       const { box } = frames.read();
       result(
         world.edit((d) =>
-          d.submit(solver, "strike", strike(box.x, box.y, 8), copyStrike),
+          d.submit(
+            solver,
+            "strike",
+            strike(box.id, box.x, box.y, 8),
+            copyStrike,
+          ),
         ),
       );
     }),

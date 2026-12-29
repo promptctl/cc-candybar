@@ -1,29 +1,21 @@
 import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
+import type { Point } from "./description.js";
+import type { BodyId } from "./roster.js";
 
-declare const admitted: unique symbol;
-export interface BodyIdentity {
-  readonly [admitted]: true;
-}
-export type BodyId = symbol & BodyIdentity;
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
 export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
 export type BodyLoad = BodyImpulse | BodyForce;
-export type Strike = AppliedLoad<LoadReceiver<symbol, "N s">>;
+export type Strike = BodyImpulse & { readonly at: Point<"world"> };
 
 // Retain only the data declared by the load contract. In particular
 // copying the point alone would still share a mutable local-frame object.
+export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
-export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyLoad): BodyLoad;
-export function captureLoad({
-  target,
-  x,
-  y,
-  at,
-}: Strike | BodyLoad): Strike | BodyLoad {
+export function captureLoad({ target, x, y, at }: BodyLoad): BodyLoad {
   const frame = at.frame;
   return {
     target: { id: target.id, accepts: target.accepts },
@@ -34,7 +26,7 @@ export function captureLoad({
       x: at.x,
       y: at.y,
     },
-  } as Strike | BodyLoad;
+  } as BodyLoad;
 }
 
 interface Load {
@@ -105,9 +97,9 @@ interface Pose {
   readonly y: number;
   readonly angle: number;
 }
-type Resolve = (id: symbol) => { handle: number; pose: Pose } | undefined;
+type Resolve = (id: BodyId) => { handle: number; pose: Pose } | undefined;
 export function command(
-  { target, at, x, y }: Strike | BodyLoad,
+  { target, at, x, y }: BodyLoad,
   resolve: Resolve,
   assembly: boolean,
 ) {
@@ -135,7 +127,7 @@ export function command(
 }
 
 export function combine(
-  batch: ReadonlyArray<BodyLoad | Strike>,
+  batch: readonly BodyLoad[],
   resolve: Resolve,
   assembly: boolean,
 ): Loads {

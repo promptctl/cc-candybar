@@ -1,0 +1,60 @@
+declare const admitted: unique symbol;
+export interface BodyIdentity<S extends symbol = symbol> {
+  readonly [admitted]: S;
+}
+export type BodyId<S extends symbol = symbol> = symbol & BodyIdentity<S>;
+
+interface Member {
+  readonly key: symbol;
+  readonly handle: number;
+  readonly dynamic: boolean;
+}
+
+// Only a change in body membership needs a new roster. The public
+// projection retains the names alone, independently of the native world.
+export class Roster {
+  readonly #names: Map<symbol, BodyId>;
+  readonly #bodies: Map<symbol, Member>;
+  readonly #handles: Map<number, BodyId>;
+  readonly member: (key: symbol) => BodyId | undefined;
+
+  constructor(prior?: Roster) {
+    this.#names = new Map(prior && prior.#names);
+    this.#bodies = new Map(prior && prior.#bodies);
+    this.#handles = new Map(prior && prior.#handles);
+    this.member = this.#names.get.bind(this.#names);
+  }
+
+  identity(handle: number) {
+    const id = this.#handles.get(handle);
+    if (!id) throw Error("missing body identity");
+    return id;
+  }
+
+  get(id: symbol) {
+    return this.#bodies.get(id);
+  }
+
+  require(id: symbol) {
+    const body = this.get(id);
+    if (!body) throw RangeError("inactive body");
+    return body;
+  }
+
+  add(body: Member) {
+    if (this.#names.has(body.key)) throw Error("duplicate body");
+    const live = Symbol("body") as BodyId;
+    this.#names.set(body.key, live);
+    this.#handles.set(body.handle, live);
+    this.#bodies.set(live, body);
+    return live;
+  }
+
+  remove(id: symbol) {
+    const { handle, key } = this.require(id);
+    this.#bodies.delete(id);
+    this.#handles.delete(handle);
+    this.#names.delete(key);
+    return handle;
+  }
+}

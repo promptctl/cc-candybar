@@ -940,7 +940,15 @@ timed edit. Provide a gravity vector in m/s², centre coordinates and half
 extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
 is in m/s. The returned pair names a read-only pose collection and its
 numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
-missing body. Angle and angular velocity use radians and radians per second.
+missing body. Each installation gives the box a fresh identity, available
+as `frame.member(key)` and `pose.id`. To read or strike a box by name,
+resolve `const id = frame.member(key)` on the intended installation
+first. If the member exists, use `frame.get(id)` for later poses
+and `target: { id, accepts: "N s" }` for strikes. Earlier box clients
+that sent the description key directly to either operation need this
+lookup. A live identity from another installation cannot read or strike
+a box here, even if that box happens to have the identity as its name. Angle and angular velocity use
+radians and radians per second.
 A failed installation leaves the previous world intact. Withdraw both names
 in one edit to release the solve and its storage. An individual reading
 already captured from the collection survives their retirement.
@@ -1215,6 +1223,61 @@ would strand the load, so that edit fails. After delivery you can replace B
 and use the new identity for the next submission. See
 `example/rapier-members.ts` for slot reuse and retry with zero elapsed time.
 
+## Fasten two moving bodies
+
+Choose two members of the same assembly. Each anchor identifies its body
+through `frame.local` and gives the offset from that body's origin in local
+metres. For two bodies already moving side by side, admit a connection with
+`world.set(state, { kind: "fasten", key, a, b, angle, contacts })`. The key
+is a symbol. The angle is B's orientation relative to A in counterclockwise
+radians. Set `contacts` to false to suppress collision response between
+the two ends while connected.
+
+The edit preserves both poses and velocities. Rapier reconciles the anchors
+on its next step, even if the bodies were asleep. Read `frame.connection(key)`
+for the accepted anchors, contact choice and the connection's own identity.
+Select the lookup function `frame.connection` with `Object.is` to observe
+connection changes independently of body membership or motion.
+A required body cannot be removed or replaced alone. The same body may
+participate in several independently authored connections.
+
+Pass a distinct `const solver = Symbol()` in each assembly description to
+catch edits and connections across known solvers in TypeScript. A live
+body identity comes from the lookup or the pose. A description key and
+a connection identity cannot stand in for a body. The numerical owner
+also resolves both live identities at admission, including for dynamic
+lookups and assemblies created without a type label. See
+`example/rapier-join.ts` for the two-solver trial and
+`example/rapier-carriage.ts` for a moving carriage with two mounts.
+
+### Strike the connected pair
+
+Run `npm --prefix packages/motion-v2 --offline test` in the checkout.
+In `example/rapier-fixed.ts` two 1 kg squares meet at a corner. About
+that corner their combined inertia is 4/3 kg m². A +2 N s impulse along
+Y at (1, 0.5) m adds 2 N m s of angular momentum. The centre travels
+at 1 m/s and both squares turn at 1.5 rad/s. The example measures
+both centres, spin and the distance between the two anchor readings.
+It repeats after a quarter-turn of the experiment and reduces the
+interval from 10 ms to 1 ms.
+
+The second arrangement in `example/rapier-mount.ts` fixes a sign to a
+bracket. Here the sign itself starts a quarter-turn from its support.
+The attachment must preserve that difference both under gravity and
+after a strike. In `example/rapier-mount-retry.ts`, failure to read a
+new pose or rejection by a later consumer leaves the last accepted
+pair and the pending strike available for retry.
+
+### Watch Sun & Tide
+
+Run `npm --prefix packages/motion-v2 run demo` and open
+[Sun & Tide](http://127.0.0.1:4173/duet.html). The camera follows the
+plates. Each grid square spans one metre. Hide the rivet, slow the spin,
+or detach the window during flight. Choose **Wall sign** while detached.
+Let the sign settle, then strike it and reattach. The two orientations
+stay a quarter turn apart. The same stamped readings drive the display
+and the headless checks in `example/rapier-corner-windows.ts`.
+
 ## Apply an impulse at a point
 
 The second binding from `assembly` receives a `BodyImpulse`. Read the
@@ -1322,7 +1385,13 @@ with the occurrence. For exact continuation of structured samples use
 as in `example/unread.ts`. A live native solve
 still requires its own continuation support.
 
-### Velocity at a point
+### Position and velocity at a point
+
+Use `worldPoint(pose, local)` from the main package to locate an anchor.
+The pose supplies its body identity, centre and angle. The local point
+names that same body through `frame.local`. Position needs no velocity,
+native body or display. Use the original local offset when measuring
+velocity or torque so a distant centre cannot round it away.
 
 Use `pointVelocity(pose, point)` from the main package. A world point
 uses the centre position. A body-local point in metres uses the matching

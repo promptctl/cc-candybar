@@ -70,18 +70,21 @@ for (const reverse of [false, true]) {
     ? ([right, left, two, one] as const)
     : ([left, right, one, two] as const);
   const held = result(first.read(old));
+  const firstId = held.member(design.bodies[0].id)!;
   result(first.dispose());
+  const next = result(second.read(live));
   if (
     first.read(old).accepted ||
     second.read(old).accepted ||
-    result(second.read(live)).get(design.bodies[0].id)?.y !== 2
+    next.get(firstId) ||
+    next.get(next.member(design.bodies[0].id)!)?.y !== 2
   )
     throw Error("peer");
   result(second.dispose());
   if (
-    held.get(design.bodies[0].id)?.y !== 2 ||
-    held.get(design.bodies[1].id)?.y !== -0.25 ||
-    !Object.isFrozen(held.get(design.bodies[0].id))
+    held.get(firstId)?.y !== 2 ||
+    held.get(held.member(design.bodies[1].id)!)?.y !== -0.25 ||
+    !Object.isFrozen(held.get(firstId))
   )
     throw Error("lost sample");
 }

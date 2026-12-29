@@ -1,7 +1,7 @@
 import { exchange, sampleFormat, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Interval, Point } from "./description.js";
-import type { BodyId } from "./point-load.js";
+import type { BodyId, Roster } from "./roster.js";
 
 interface Pair {
   readonly from: BodyId;
@@ -140,7 +140,7 @@ export const quiet: readonly Contact[] = Object.freeze([]);
 export function records(
   world: R.World,
   events: R.EventQueue,
-  handles: ReadonlyMap<number, symbol>,
+  bodies: Pick<Roster, "identity">,
   interval: Interval,
 ): readonly Contact[] {
   interface Entry {
@@ -169,9 +169,8 @@ export function records(
   if (!pairs) return quiet;
   function identity(c: R.Collider) {
     const body = c.parent();
-    const id = body && handles.get(body.handle);
-    if (!id) throw Error("missing contact endpoint");
-    return id as BodyId;
+    if (!body) throw Error("missing contact endpoint");
+    return bodies.identity(body.handle);
   }
   const facts: Contact[] = [];
   for (const entry of pairs.values()) {

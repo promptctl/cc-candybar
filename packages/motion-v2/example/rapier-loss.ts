@@ -48,6 +48,7 @@ for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
     w.edit((d) => boxes(d, { ...R, World: Solver }, supported)),
   );
   const [other] = result(peer.edit((d) => boxes(d, R, supported)));
+  const peerId = result(peer.read(other)).member(block)!;
   const saved = w.checkpoint({ guarantee: "exact", version: "trial" });
   if (
     saved.accepted ||
@@ -56,7 +57,11 @@ for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
   )
     throw Error("unidentified participant");
   const held = result(w.read(state));
-  result(w.edit((d) => d.submit(owner, "first", strike(0, 2), copyStrike)));
+  result(
+    w.edit((d) =>
+      d.submit(owner, "first", strike(held.member(block)!, 0, 2), copyStrike),
+    ),
+  );
   const start = w.revision;
   const prefix = w.time.elapse(ms(25));
   if (
@@ -104,11 +109,11 @@ for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
     steps !== 2 ||
     restores !== (trapped ? 0 : 1) ||
     releases !== (damage === "replay" ? 2 : 1) ||
-    held.get(block)?.y !== 2
+    held.get(held.member(block)!)?.y !== 2
   )
     throw Error("lost ownership");
   result(peer.time.advance(114));
-  if (!result(peer.read(other)).get(block)?.sleeping) throw Error("peer");
+  if (!result(peer.read(other)).get(peerId)?.sleeping) throw Error("peer");
   result(peer.dispose());
 }
 
@@ -128,6 +133,7 @@ for (const trap of [false, true]) {
   const [state, owner] = result(
     w.edit((d) => boxes(d, { ...R, World: BrokenSnapshot }, supported)),
   );
+  const id = result(w.read(state)).member(block)!;
   const prefix = w.time.elapse(ms(10));
   const retry = w.time.elapse(ms(0));
   if (
@@ -142,7 +148,7 @@ for (const trap of [false, true]) {
       : prefix.cause !== "provider refused" ||
         !retry.accepted ||
         calls !== 2 ||
-        result(w.read(state)).get(block)!.vy >= 0)
+        result(w.read(state)).get(id)!.vy >= 0)
   )
     throw Error("first snapshot policy");
   result(w.dispose());
@@ -155,17 +161,19 @@ for (const trap of [false, true]) {
   const [state, owner] = result(w.edit((d) => boxes(d, R, supported)));
   result(w.time.advance(114));
   const prior = result(w.read(state));
+  const id = prior.member(block)!;
   // A 100 m arm overflows the native moment before admission.
   if (
-    w.edit((d) => d.submit(owner, "arm", strike(99.5, 0.5, 1e37), copyStrike))
-      .accepted ||
+    w.edit((d) =>
+      d.submit(owner, "arm", strike(id, 99.5, 0.5, 1e37), copyStrike),
+    ).accepted ||
     w.time.wake
   )
     throw Error("unrepresentable moment accepted");
   // 30 m gives a finite 3e38 N m s, but inverse inertia 1.2 overflows the spin.
   result(
     w.edit((d) =>
-      d.submit(owner, "overflow", strike(29.5, 0.5, 1e37), copyStrike),
+      d.submit(owner, "overflow", strike(id, 29.5, 0.5, 1e37), copyStrike),
     ),
   );
   const fault = w.time.advance(1);
@@ -176,7 +184,7 @@ for (const trap of [false, true]) {
     fault.completed ||
     fault.tick.value !== 114 ||
     fault.transfers.length ||
-    !prior.get(block)?.sleeping ||
+    !prior.get(id)?.sleeping ||
     w.time.wake
   )
     throw Error("hidden invalid velocity");

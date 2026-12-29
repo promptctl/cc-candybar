@@ -6,6 +6,7 @@ export function nativeCost() {
     queues: 0,
     bodies: 0,
     colliders: 0,
+    joints: 0,
     releases: 0,
     steps: 0,
     activeVisits: 0,
@@ -43,12 +44,18 @@ export function counted(
       current().worlds++;
       current().restores++;
       current().restoredBytes += data.byteLength;
-      Object.setPrototypeOf(world, CountedWorld.prototype);
+      Object.setPrototypeOf(world, this.prototype);
       return world;
     }
     override createRigidBody(...args: Parameters<RWorld["createRigidBody"]>) {
       current().bodies++;
       return super.createRigidBody(...args);
+    }
+    override createImpulseJoint(
+      ...args: Parameters<RWorld["createImpulseJoint"]>
+    ) {
+      current().joints++;
+      return super.createImpulseJoint(...args);
     }
     override createCollider(...args: Parameters<RWorld["createCollider"]>) {
       current().colliders++;

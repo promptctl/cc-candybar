@@ -63,7 +63,7 @@ function run(mode: "headless" | "visible" | "interrupt") {
         d.submit(
           installed.solver,
           "strike",
-          strike(rest.box.x, rest.box.y, 8),
+          strike(rest.box.id, rest.box.x, rest.box.y, 8),
           copyStrike,
         ),
       ),
@@ -119,6 +119,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
 {
   const installed = installation(R);
   const { world, poses } = installed;
+  const body = result(world.read(poses)).member(block)!;
   const panel = stage(installed, 0);
   result(panel.advance(530));
   const paints: Picture[] = [];
@@ -174,7 +175,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
           return y;
         },
         [0],
-        [current(poses, (frame) => frame.get(block)!.y)],
+        [current(poses, (frame) => frame.get(body)!.y)],
         (y) => y,
       );
     }),
@@ -197,7 +198,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
       d.submit(
         installed.solver,
         "lift",
-        strike(0, before.box.y, 16),
+        strike(before.box.id, 0, before.box.y, 16),
         copyStrike,
       ),
     ),
@@ -231,7 +232,8 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   panel.observe(data.record);
   const pending = new Set<() => void>();
   const pictures: Picture[] = [];
-  const display = repaint<Picture>(
+  const display = repaint(
+    panel.observe,
     (picture) => pictures.push(picture),
     (paint) => {
       pending.add(paint);
@@ -240,7 +242,6 @@ if (run("visible") !== reference || run("interrupt") !== reference)
       };
     },
   );
-  const binding = panel.observe(display.show);
   result(panel.advance(1140));
   display.resize();
   if (
@@ -259,7 +260,6 @@ if (run("visible") !== reference || run("interrupt") !== reference)
   panel.strike(1990);
   result(panel.advance(2000));
   if (!pending.size) throw Error("missing repaint request");
-  binding.unsubscribe();
   display.dispose();
   if (pending.size || !panel.read().box.spin)
     throw Error("detach changed motion");

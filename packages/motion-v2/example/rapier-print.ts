@@ -22,51 +22,54 @@ function trial(ink: string, visible: boolean, changing: boolean) {
   let paints = 0;
   let u = 0,
     v = 0;
-  const paint = repaint<PartPicture>(
-    (p) => {
-      const latest = run.read();
-      if (p.box !== latest.box || p.support !== latest.support)
-        throw Error("old picture");
-      paints++;
-      display?.draw(p);
-      if (!pane) return;
-      const canvas = pane.querySelector("canvas");
-      if (!canvas) throw Error("missing canvas");
-      if (
-        canvas.dataset.tick !== String(p.tick) ||
-        canvas.dataset.revision !== String(p.revision)
+  const paint = visible
+    ? repaint(
+        run.observe,
+        (p) => {
+          const latest = run.read();
+          if (p.box !== latest.box || p.support !== latest.support)
+            throw Error("old picture");
+          paints++;
+          display?.draw(p);
+          if (!pane) return;
+          const canvas = pane.querySelector("canvas");
+          if (!canvas) throw Error("missing canvas");
+          if (
+            canvas.dataset.tick !== String(p.tick) ||
+            canvas.dataset.revision !== String(p.revision)
+          )
+            throw Error("stale canvas");
+          if (p.box) {
+            const { x, y, angle } = p.box;
+            // Original source point (3.5,2) minus the physical centre (19/6,2).
+            u = 550 + 60 * (x + Math.cos(angle) / 3);
+            v = 486 - 60 * (y + Math.sin(angle) / 3);
+          }
+          // After withdrawal the last printed spot must also disappear.
+          const pixel = canvas
+            .getContext("2d")!
+            .getImageData(
+              (u * canvas.width) / 1100,
+              (v * canvas.height) / 600,
+              1,
+              1,
+            ).data;
+          const printed =
+            "#" +
+            Array.from(pixel.slice(0, 3), (n) =>
+              n.toString(16).padStart(2, "0"),
+            ).join("");
+          if ((printed === ink) !== !!p.box)
+            throw Error("wrong ink or position");
+        },
+        (draw) => {
+          pending = draw;
+          return () => {
+            pending = undefined;
+          };
+        },
       )
-        throw Error("stale canvas");
-      if (p.box) {
-        const { x, y, angle } = p.box;
-        // Original source point (3.5,2) minus the physical centre (19/6,2).
-        u = 550 + 60 * (x + Math.cos(angle) / 3);
-        v = 486 - 60 * (y + Math.sin(angle) / 3);
-      }
-      // After withdrawal the last printed spot must also disappear.
-      const pixel = canvas
-        .getContext("2d")!
-        .getImageData(
-          (u * canvas.width) / 1100,
-          (v * canvas.height) / 600,
-          1,
-          1,
-        ).data;
-      const printed =
-        "#" +
-        Array.from(pixel.slice(0, 3), (n) =>
-          n.toString(16).padStart(2, "0"),
-        ).join("");
-      if ((printed === ink) !== !!p.box) throw Error("wrong ink or position");
-    },
-    (draw) => {
-      pending = draw;
-      return () => {
-        pending = undefined;
-      };
-    },
-  );
-  const view = visible ? run.observe(paint.show) : undefined;
+    : undefined;
   function flush() {
     const render = pending;
     pending = undefined;
@@ -97,12 +100,11 @@ function trial(ink: string, visible: boolean, changing: boolean) {
     run.read().box ||
     !run.read().support ||
     log.failure ||
-    view?.failure ||
+    paint?.failure ||
     paints !== (visible ? 5 : 0)
   )
     throw Error("withdrawal");
-  view?.unsubscribe();
-  paint.dispose();
+  paint?.dispose();
   display?.dispose();
   pane?.remove();
   run.dispose();
