@@ -2,123 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1365",
-      "ref": "refs/pull/1365/merge",
-      "sha": "d512ddf79410018dee84084debfa377720ef40a7",
-      "timestamp": "2026-12-29T02:53:01.761Z",
-      "commits": [
-        {
-          "sha": "d512ddf79410018dee84084debfa377720ef40a7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:50:19-07:00",
-          "message": "Merge cd3ba09a7360969533345b388ce331a525bd10b1 into 43ad0bcc3b116ed960c8cc8f06bf2333ac0e7cac\n"
-        },
-        {
-          "sha": "cd3ba09a7360969533345b388ce331a525bd10b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:49:44-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/physical-rest\n"
-        },
-        {
-          "sha": "fbed66e9ee21dc74aa48212e0cdb52c73ecae616",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:49:41-07:00",
-          "message": "refactor(motion): choose the physical example once when opening the view\n"
-        },
-        {
-          "sha": "85d9239a39beb5763729d9f051d1f7c9de39cdfd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:48:08-07:00",
-          "message": "fix(motion): select the displayed floor response and verify both canvases\n"
-        },
-        {
-          "sha": "f9e4b6915bd0fe1edcdb25d506e9e1269373f08f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:46:54-07:00",
-          "message": "feat(motion): draw a marked cut part independently of its simulation\n"
-        },
-        {
-          "sha": "e96950bd57c5dab7b402c3e1c74093528b3444c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:44:53-07:00",
-          "message": "test(motion): drive the unsupported body from requested host work\n"
-        },
-        {
-          "sha": "74a1674e0903be2a5b0ba8d3ff0ee3247b9c8a71",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:44:24-07:00",
-          "message": "test(motion): separate loss of support from the quiet control\n"
-        },
-        {
-          "sha": "541a524d94b581481343022938b064fd2afeaf3f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:43:43-07:00",
-          "message": "test(motion): distinguish support loss from a detached view and a rejected edit\n"
-        },
-        {
-          "sha": "812156dcfeb19202ef76f8153c4e0b3181360b9d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:43:04-07:00",
-          "message": "refactor(motion): read and watch each picture at one accepted instant\n"
-        },
-        {
-          "sha": "09b54d0d9e0a38a237f39acd9255176a842354bb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:42:27-07:00",
-          "message": "refactor(motion): settle host time at the input boundary\n"
-        },
-        {
-          "sha": "6ba65a6fe495a128705d7b7cb89dc4029a666884",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:41:34-07:00",
-          "message": "feat(motion): wake the supported cut piece with live, scheduled and physical inputs\n"
-        },
-        {
-          "sha": "228ff28ef77c2f0e5d6c017357a371086edf1fad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:37:15-07:00",
-          "message": "test(motion): measure quiet and active work through shared native counters\n"
-        },
-        {
-          "sha": "d3c2c35bca14a5b890ffdc80349f38cea4ae4e2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:35:00-07:00",
-          "message": "test(motion): distinguish equal readings from fresh physical admissions\n"
-        },
-        {
-          "sha": "090b0324b705457c8656926e25a8b621716bdfd3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:34:14-07:00",
-          "message": "fix(motion): keep a settled assembly quiet on identical rotations\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "43ad0bcc3b116ed960c8cc8f06bf2333ac0e7cac",
-      "timestamp": "2026-12-29T02:41:19.999Z",
+      "sha": "126771c32d8b32f5baabfdb01816476cfa277327",
+      "timestamp": "2026-12-29T03:00:21.113Z",
       "commits": [
         {
-          "sha": "43ad0bcc3b116ed960c8cc8f06bf2333ac0e7cac",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T02:37:44Z",
-          "message": "chore(release): set `package.json` to 1.388.0\n\n## [1.388.0](https://github.com/promptctl/cc-candybar/compare/v1.387.0...v1.388.0) (2026-12-29)\n\n### Features\n\n* **motion:** report accepted contact impulses and retain their measurements ([#1364](https://github.com/promptctl/cc-candybar/issues/1364)) ([e71c2c1](https://github.com/promptctl/cc-candybar/commit/e71c2c16676df8a67131cdcf5959c7194cbe979d))\n"
+          "sha": "126771c32d8b32f5baabfdb01816476cfa277327",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T19:57:46-07:00",
+          "message": "feat(motion): let settled parts wake independently of their views (#1365)\n\n* fix(motion): keep a settled assembly quiet on identical rotations\n\n* test(motion): distinguish equal readings from fresh physical admissions\n\n* test(motion): measure quiet and active work through shared native counters\n\n* feat(motion): wake the supported cut piece with live, scheduled and physical inputs\n\n* refactor(motion): settle host time at the input boundary\n\n* refactor(motion): read and watch each picture at one accepted instant\n\n* test(motion): distinguish support loss from a detached view and a rejected edit\n\n* test(motion): separate loss of support from the quiet control\n\n* test(motion): drive the unsupported body from requested host work\n\n* feat(motion): draw a marked cut part independently of its simulation\n\n* fix(motion): select the displayed floor response and verify both canvases\n\n* refactor(motion): choose the physical example once when opening the view"
         }
       ]
     },
