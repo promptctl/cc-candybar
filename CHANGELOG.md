@@ -1,3 +1,9 @@
+## [1.385.0](https://github.com/promptctl/cc-candybar/compare/v1.384.0...v1.385.0) (2026-12-29)
+
+### Features
+
+* **motion:** cut planar parts and follow the material through placement ([#1361](https://github.com/promptctl/cc-candybar/issues/1361)) ([e4d30d0](https://github.com/promptctl/cc-candybar/commit/e4d30d09e6883c5039d618ad072d72bbf1e657b4))
+
 ## [1.384.0](https://github.com/promptctl/cc-candybar/compare/v1.383.0...v1.384.0) (2026-12-29)
 
 ### Features
