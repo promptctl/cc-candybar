@@ -121,3 +121,30 @@ for (const lower of [1, -1]) {
     if (pair(lower, reverse, manual) !== reference)
       throw Error("order-dependent motion");
 }
+
+// The individual terms round together in f32. Their residual is an
+// ordinary 1 N s impulse, including the moment of its original arm.
+for (const throughPoint of [true, false]) {
+  const { w, port, id, pose } = setup();
+  const plus = impulse(
+    id,
+    { frame: { local: id }, x: 0, y: throughPoint ? 100000001 : 0.5 },
+    throughPoint ? 1 : 100000001,
+  );
+  const minus = impulse(
+    id,
+    { frame: { local: id }, x: 0, y: throughPoint ? 100000000 : 0.5 },
+    throughPoint ? -1 : -100000000,
+  );
+  result(
+    w.edit((d) => {
+      d.submit(port, "a", plus, copy);
+      d.submit(port, "b", minus, copy);
+    }),
+  );
+  const hit = w.time.advance(1);
+  result(hit);
+  expect(pose().vx, throughPoint ? 0 : 0.5);
+  expect(pose().spin, throughPoint ? -1.2 : -0.6);
+  result(w.dispose());
+}

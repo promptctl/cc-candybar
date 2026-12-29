@@ -1,4 +1,11 @@
-import { rotated } from "./placement.js";
+import {
+  combine,
+  command,
+  type Strike,
+  type BodyId,
+  type BodyLoad,
+  type Loads,
+} from "./point-load.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
@@ -14,7 +21,7 @@ import type {
   Location,
   Reference,
 } from "./access.js";
-import type { AppliedLoad, LoadReceiver } from "./loads.js";
+
 import { recoverable, InvalidState } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 
@@ -89,20 +96,10 @@ function sample(id: symbol, body: R.RigidBody) {
   });
 }
 export type Pose = ReturnType<typeof sample>;
-declare const admitted: unique symbol;
-export interface BodyIdentity {
-  readonly [admitted]: true;
-}
-export type BodyId = symbol & BodyIdentity;
 export interface Frame {
   readonly member: (description: symbol) => BodyId | undefined;
   readonly get: (id: symbol) => Pose | undefined;
 }
-
-export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
-export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
-export type BodyLoad = BodyImpulse | BodyForce;
-export type Strike = AppliedLoad<LoadReceiver<symbol, "N s">>;
 
 function frame(
   moving: Map<symbol, Pose>,
@@ -116,44 +113,6 @@ function frame(
   return { moving, still, value };
 }
 
-interface Load {
-  readonly x: number;
-  readonly y: number;
-  readonly moment: number;
-}
-type Batch = Partial<Record<"N" | "N s", Load[]>>;
-interface MotionInput {
-  readonly handle: number;
-  readonly impulse?: Load;
-  readonly force?: Load;
-}
-type Loads = readonly MotionInput[];
-const empty: Loads = [];
-
-// Reduce each component in a reproducible order before touching velocity.
-// Retain small residuals even when two large terms cancel.
-function total(terms: number[]) {
-  let sum = 0,
-    correction = 0;
-  for (const term of terms.sort((a, b) => Math.abs(b) - Math.abs(a) || a - b)) {
-    const next = sum + term;
-    correction +=
-      Math.abs(sum) >= Math.abs(term) ? sum - next + term : term - next + sum;
-    sum = next;
-  }
-  return sum + correction;
-}
-
-function resultant(parts: Load[] | undefined) {
-  if (!parts) return;
-  if (parts.length === 1) return parts[0]!;
-  return {
-    x: finite(total(parts.map((p) => p.x))),
-    y: finite(total(parts.map((p) => p.y))),
-    moment: finite(total(parts.map((p) => p.moment))),
-  };
-}
-
 // A finite vector can still produce infinite squared speed in Rapier's
 // velocity limiting. A range refusal can be retried with a balanced batch.
 function speedRange(x: number, y: number, spin: number) {
@@ -161,6 +120,7 @@ function speedRange(x: number, y: number, spin: number) {
   finite(spin * spin);
 }
 
+const empty: Loads = [];
 function integrate(world: R.World, loads: Loads) {
   for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
@@ -380,40 +340,6 @@ function seconds(step: Step) {
   return positive(step.value / 1000);
 }
 
-function command(
-  { bodies, dynamic }: Pick<Engine, "bodies" | "dynamic">,
-  { target, at, x, y }: Strike | BodyLoad,
-  proposed: Frame,
-  assembly: boolean,
-) {
-  const { id, accepts } = target;
-  const { frame } = at;
-  const handle = bodies.get(id)?.handle;
-  const pose = proposed.get(id);
-  if (
-    handle === undefined ||
-    !dynamic.has(handle) ||
-    !pose ||
-    (frame !== "world" && frame.local !== id) ||
-    (!assembly && (frame !== "world" || accepts !== "N s")) ||
-    (accepts !== "N s" && accepts !== "N") ||
-    x.unit !== accepts ||
-    y.unit !== accepts
-  )
-    throw Error("expected a point load on a dynamic body");
-  // Both supported shapes place the origin at their mass centre. Keep the
-  // arm relative until after taking its moment, even far from world zero.
-  const arm =
-    frame === "world"
-      ? { x: at.x - pose.x, y: at.y - pose.y }
-      : rotated(at, pose.angle);
-  const dx = finite(x.value),
-    dy = finite(y.value);
-  const moment = finite(arm.x) * dy - finite(arm.y) * dx;
-  finite(moment);
-  return { handle, unit: accepts, load: { x: dx, y: dy, moment } };
-}
-
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
 function observe(engine: Engine, world: R.World, pushes: Loads) {
@@ -493,31 +419,24 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       },
     };
   }
+  function resolve(frame: Frame) {
+    return (id: symbol) => {
+      const member = engine.bodies.get(id);
+      const pose = frame.get(id);
+      if (member && pose && engine.dynamic.has(member.handle))
+        return { handle: member.handle, pose };
+      return undefined;
+    };
+  }
   const receiver: Receiver<Kick, Loads, readonly [Frame]> = {
     validateSubmission: {
       output: 0,
       check(kick, current) {
-        command(engine, kick, current, !!rapier);
+        command(kick, resolve(current), !!rapier);
       },
     },
     receive(batch) {
-      const grouped = new Map<number, Batch>();
-      for (const kick of batch) {
-        const { handle, unit, load } = command(
-          engine,
-          kick,
-          engine.current.value,
-          !!rapier,
-        );
-        let perBody = grouped.get(handle);
-        if (!perBody) grouped.set(handle, (perBody = {}));
-        (perBody[unit] ??= []).push(load);
-      }
-      return Array.from(grouped, ([handle, parts]) => ({
-        handle,
-        impulse: resultant(parts["N s"]),
-        force: resultant(parts.N),
-      }));
+      return combine(batch, resolve(engine.current.value), !!rapier);
     },
   };
   const rule: Evolution<undefined, Loads | undefined, readonly [Frame]> = {
