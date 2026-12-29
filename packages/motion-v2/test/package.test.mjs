@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
+import { fileURLToPath, URL } from "node:url";
 import test from "node:test";
 
 // [LAW:behavior-not-structure] Only the archive travels to the consumer.
-test("a clean consumer can load the package and use its public types", (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+function install(cwd, packageDir) {
   const archive = execFileSync(
     "npm",
-    ["pack", "--silent", "--pack-destination", cwd],
+    ["pack", "--silent", "--pack-destination", cwd, packageDir],
     {
       encoding: "utf8",
     },
@@ -20,7 +27,6 @@ test("a clean consumer can load the package and use its public types", (t) => {
     .split("\n")
     .at(-1);
   assert.ok(archive);
-  writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
   execFileSync(
     "npm",
     [
@@ -33,31 +39,213 @@ test("a clean consumer can load the package and use its public types", (t) => {
     ],
     { cwd },
   );
-  const pkg = join(cwd, "node_modules/@promptctl/candymotion");
-  const installed = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
-  for (const group of [
-    "dependencies",
-    "optionalDependencies",
-    "peerDependencies",
-  ])
-    assert.deepEqual(Object.keys(installed[group] ?? {}), [], group);
-  const readme = readFileSync(join(pkg, "README.md"), "utf8");
-  const example = /```ts\n([\s\S]+?)\n```/.exec(readme)?.[1];
-  assert.ok(example);
-  writeFileSync(
-    join(cwd, "example.ts"),
-    example +
-      '\nif (covered !== 12) throw Error("area");\n// @ts-expect-error Missing height\narea([3]);\n',
+  const tree = JSON.parse(
+    execFileSync("npm", ["query", "*", "--offline"], { cwd, encoding: "utf8" }),
   );
+  assert.ok(!tree.some(({ name }) => name === "@promptctl/motion"));
+  return tree;
+}
+
+function examplesFrom(pkg, cwd) {
+  const directory = join(cwd, "example");
+  cpSync(join(pkg, "example"), directory, { recursive: true });
+  const files = readdirSync(directory)
+    .filter((file) => file.endsWith(".ts"))
+    .map((file) => `example/${file}`);
+  const readme = readFileSync(join(pkg, "README.md"), "utf8");
+  for (const [path] of readme.matchAll(/\bexample\/[\w.-]+\.ts\b/g))
+    assert.ok(files.includes(path), `Missing documented example ${path}`);
+
+  // Keep the README snippets outside the directory containing shipped sources.
+  const examples = [...readme.matchAll(/```ts\n([\s\S]+?)\n```/g)];
+  assert.ok(examples.length);
+  examples.forEach(([, code], index) => {
+    const file = `example-${index}.ts`;
+    writeFileSync(join(cwd, file), code + "\n");
+    files.push(file);
+  });
+  return files;
+}
+
+test("a clean consumer can load the package and use its public types", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "candymotion-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, "package.json"), '{"type":"module"}');
+  const core = install(cwd, ".");
+  assert.ok(!core.some(({ name }) => name === "@promptctl/rapier2d-compat"));
+  const pkg = join(cwd, "node_modules/@promptctl/candymotion");
+  const files = examplesFrom(pkg, cwd);
+  // An extension may resolve its own copy while sharing the host's live references.
+  const extension = join(cwd, "extension");
+  cpSync(pkg, join(extension, "node_modules/@promptctl/candymotion"), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(extension, "api.ts"),
+    'export {whole, portion, accepted} from "@promptctl/candymotion";',
+  );
+  // A downstream library must be able to publish its world’s inferred type.
+  writeFileSync(
+    join(cwd, "consumer.ts"),
+    `import { createWorld, createTimedWorld } from "@promptctl/candymotion";
+export const world = createWorld(Symbol("stage"));
+export const timed = createTimedWorld(Symbol("timed"), {unit:"simulation ms",value:10});
+import {whole,portion,accepted} from "./extension/api.js";
+import {result} from "./example/result.js";
+const x=result(world.install({id:Symbol(),initial:3}));
+const box=()=>result(world.install({id:Symbol(),initial:{n:0}}, v=>({...v})));
+const a=box(), b=box();
+result(world.edit(d=>{
+  d.derive(whole(a,(left,right)=>left.n===right.n),(n:number)=>({n:n*2}),[0],[accepted(x)],v=>v);
+  d.derive(portion(b,{start:0,end:1,read:(v:{n:number})=>v.n,replace:(_,n:number)=>({n})}),(n:number)=>n+1,[0],[accepted(x)],v=>v);
+}));
+result(world.calculate());
+if(result(world.read(a)).n!==6 || result(world.read(b)).n!==4) throw Error("cross-package output");
+`,
+  );
+  files.push("consumer.ts");
+  const solvers = files.filter((file) => /^example\/rapier(?:-|\.)/.test(file));
+  run(
+    cwd,
+    files.filter((file) => !solvers.includes(file)),
+    "ES2022",
+  );
+
+  // The probe instruments JS collections in its own process.
+  cpSync("test/visits.mjs", join(cwd, "visits.mjs"));
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd,
+    input: `import * as motion from "@promptctl/candymotion";
+import * as pressure from "./example/solar-pressure.js";
+import * as mechanics from "./example/solar-mechanics.js";
+import { sunlight } from "./example/sunshine.js";
+import { verifyVisits } from "./visits.mjs";
+verifyVisits(motion, pressure, mechanics, sunlight);
+`,
+  });
+
+  // [LAW:one-way-deps] Only the independent application selects a solver.
+  const fork = new URL(
+    "../",
+    import.meta.resolve("@promptctl/rapier2d-compat"),
+  );
+  const tree = install(cwd, fileURLToPath(fork));
+  const release = tree.find(
+    ({ name }) => name === "@promptctl/rapier2d-compat",
+  );
+  assert.equal(
+    release?.version,
+    JSON.parse(readFileSync("package.json", "utf8")).devDependencies[
+      "@promptctl/rapier2d-compat"
+    ],
+  );
+  // The fork coalesces instantiation itself but decodes bytes on every init.
+  execFileSync(process.execPath, ["--expose-gc", "--input-type=module"], {
+    cwd,
+    stdio: ["pipe", "inherit", "inherit"],
+    input: `
+import assert from "node:assert/strict";
+const fail = Error("cannot instantiate");
+const allocations = [], attempts = [];
+globalThis.Uint8Array = new Proxy(Uint8Array, {
+  construct(ctor, args) {
+    if (typeof args[0] === "number") allocations.push(args[0]);
+    return Reflect.construct(ctor, args);
+  }
+});
+const instantiate = WebAssembly.instantiate;
+WebAssembly.instantiate = (...args) => {
+  attempts.push(args[0].byteLength);
+  return attempts.length === 1 ? Promise.reject(fail) : instantiate(...args);
+};
+const count = () => [attempts.length, allocations.filter(n => n === attempts[0]).length];
+const {loadRapier: ready,boxes} = await import("@promptctl/candymotion/rapier");
+assert.deepEqual(count(), [0, 0]);
+const pair = () => [ready(), ready()];
+const rejected = await Promise.allSettled(pair());
+for (const outcome of rejected) assert.equal(outcome.reason, fail);
+assert.deepEqual(count(), [1, 1]);
+const [first, second] = await Promise.all(pair());
+assert.equal(first, second);
+assert.equal(await ready(), first);
+const a = new first.World({x:0, y:0}), b = new second.World({x:0, y:0});
+a.free();
+try { b.step(); } finally { b.free(); }
+assert.deepEqual(count(), [2, 2]);
+
+// Neither live allocation should retain the draft or its source descriptions.
+const {createTimedWorld}=await import("@promptctl/candymotion");
+const world=createTimedWorld(Symbol(),{unit:"simulation ms",value:10});
+function location(n) {return {read:()=>n, retire(){}, prepare(){throw Error()}}}
+function assemble(){
+  const raw={x:3};
+  const scene={gravity:{x:0,y:0},bodies:[{id:Symbol(),x:0,y:0,
+    halfWidth:1,halfHeight:1,motion:{kind:"dynamic",density:1}}]};
+  const a=world.admit(()=>location(raw.x));
+  const b=world.edit(d=>boxes(d,first,scene));
+  assert.ok(a.accepted && b.accepted);
+  return [new WeakRef(raw),new WeakRef(scene)];
+}
+const inputs=assemble();
+await new Promise(setImmediate);
+global.gc();
+assert.deepEqual(inputs.map(ref=>ref.deref()), [undefined,undefined]);
+assert.ok(world.time.advance(1).accepted);
+assert.ok(world.dispose().accepted);
+`,
+  });
+  // The extension and the owning world have different JS constructors.
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd: extension,
+    input: `
+import assert from "node:assert/strict";
+import {timed} from "../consumer.js";
+import {assembly,loadRapier} from "@promptctl/candymotion/rapier";
+const R=await loadRapier(), damage=new WebAssembly.RuntimeError("snapshot");
+let trap=false;
+class World extends R.World{
+  takeSnapshot(){
+    const data=super.takeSnapshot();
+    if(trap)throw damage;
+    return data;
+  }
+}
+const id=Symbol("support");
+const [state]=timed.edit(d=>assembly(d,{...R,World},{gravity:{x:0,y:0},bodies:[
+  {id,x:0,y:0,shape:{kind:"box",halfWidth:2,halfHeight:.5},motion:{kind:"fixed"}}
+]})).result;
+assert.ok(timed.time.advance(1).accepted);
+trap=true;
+const result=timed.set(state,{kind:"remove",id:timed.read(state).result.member(id)});
+assert.equal(result.cause,"numerical fault");
+assert.equal(result.target,state);
+assert.equal(result.error,damage);
+assert.equal(timed.time.advance(1).accepted,false);
+assert.ok(timed.dispose().accepted);
+`,
+  });
+  run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
+});
+
+function run(cwd, files, lib) {
   execFileSync(
     "tsc",
-    ["--strict", "--module", "NodeNext", "--target", "ES2022", "example.ts"],
-    { cwd },
+    [
+      "--strict",
+      "--declaration",
+      "--module",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      "--lib",
+      lib,
+      ...files,
+    ],
+    { cwd, stdio: "inherit" },
   );
-  execFileSync(process.execPath, ["example.js"], { cwd });
-  execFileSync(
-    process.execPath,
-    ["--input-type=module", "-e", 'import "@promptctl/candymotion"'],
-    { cwd },
-  );
-});
+  for (const file of files)
+    execFileSync(process.execPath, [file.replace(/\.ts$/, ".js")], {
+      cwd,
+      stdio: "inherit",
+    });
+}

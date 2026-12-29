@@ -1,0 +1,40 @@
+import * as rapier from "@promptctl/rapier2d-compat";
+
+// The fork decodes its embedded bytes on each call. Its WASM belongs to
+// this exact module instance, even when another copy has the same version.
+let ready: Promise<typeof rapier> | undefined;
+export function loadRapier(): Promise<typeof rapier> {
+  return (ready ??= rapier.init().then(
+    () => rapier,
+    (error: unknown) => {
+      ready = undefined;
+      throw error;
+    },
+  ));
+}
+
+export {
+  boxes,
+  assembly,
+  type Body,
+  type BodyEdit,
+  type Assembly,
+  type Box,
+  type Scene,
+  type Frame,
+  type AssemblyFrame,
+  type Pose,
+} from "./rigid.js";
+export { collision, lamina, type Material, type Scale } from "./profile.js";
+
+export {
+  captureLoad,
+  type BodyIdentity,
+  type BodyId,
+  type BodyImpulse,
+  type BodyForce,
+  type BodyLoad,
+  type Strike,
+} from "./point-load.js";
+
+export { contactOf, type Contact } from "./contacts.js";

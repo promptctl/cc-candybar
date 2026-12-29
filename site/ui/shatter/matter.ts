@@ -1,11 +1,13 @@
 import { hotMetal } from "../../../src/render/metal";
 import type { Rect } from "../../../src/render/picture";
 import { draws, seedByCodePoint } from "../../../src/utils/seed";
+import { defaultScramble, exitEffects, entryEffects, type Lettering, type AssembleEffect, type ShatterEffect } from "./effects";
 
 // Fitted pixels, seconds and relative mass. A support is a sprung fixture.
 // The press supplies fracture work. The pickup supplies incoming matter and work.
 export const floor = 158;
 export const step = 1 / 120;
+export const tickAt = (seconds: number) => Math.round(seconds / step);
 export const normalGravity = 1600;
 const conduction = Math.exp(-1.5 * step);
 
@@ -26,19 +28,20 @@ interface Piece extends Readonly<Rect> {
 
 // [LAW:one-source-of-truth] Clip a sheet to its actual material. The same
 // scan lines give the painter the contour and the host its clearance test.
-export function cut(bounds: Rect, rows: readonly Rect[], seed: number): Site {
+export function cut(bounds: Rect, rows: readonly Rect[], seed: number, count = 0): Site {
+  if (!Number.isInteger(count) || count < 0) throw Error("Piece count must be a nonnegative integer");
   const random = draws(seed);
   const pieces: Piece[] = [];
-  function divide(p: Rect) {
-    const key = [p.x, p.y, p.w, p.h].join("/");
-    const horizontal = p.w > p.h;
-    const length = horizontal ? p.w : p.h;
-    if (length > 13 || p.w * p.h > 17 + 120 * random("grain/" + key) ** 3) {
-      const a = Math.round(length * (.34 + .32 * random("cut/" + key)));
-      divide(horizontal ? { ...p, w: a } : { ...p, h: a });
-      divide(horizontal ? { ...p, x: p.x + a, w: p.w - a } : { ...p, y: p.y + a, h: p.h - a });
-      return;
-    }
+  const key = (p: Rect) => [p.x, p.y, p.w, p.h].join("/");
+  function split(p: Rect) {
+    const { x, y, w, h } = p;
+    const a = Math.round(Math.max(w, h) * (.34 + .32 * random("cut/" + key(p))));
+    add(w > h ? { x, y, w: a, h } : { x, y, w, h: a });
+    add(w > h ? { x: x + a, y, w: w - a, h } : { x, y: y + a, w, h: h - a });
+  }
+  function add(p: Rect) {
+    if (!count && (Math.max(p.w, p.h) > 13 || p.w * p.h > 17 + 120 * random("grain/" + key(p)) ** 3))
+      return split(p);
     let area = 0;
     for (let i = p.y - bounds.y; i < p.y + p.h - bounds.y; ++i) {
       const r = rows[i]!;
@@ -50,9 +53,23 @@ export function cut(bounds: Rect, rows: readonly Rect[], seed: number): Site {
       contactY: floor - Math.hypot(p.w, p.h) / 2,
       retained: Math.exp(-(1.32 + .76 / Math.max(.42, Math.sqrt(mass))) * step) });
   }
-  divide(bounds);
+  add(bounds);
   if (!pieces.length) throw Error("A support needs material");
-  return { pieces, rows, center: { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 } };
+  // [LAW:one-source-of-truth] A cut through a transparent corner adds
+  // just one occupied child. Refine until the actual count is reached.
+  while (pieces.length < count) {
+    let largest = -1;
+    for (const [i, p] of pieces.entries()) {
+      if ((p.w > 1 || p.h > 1) && (largest < 0 || p.mass > pieces[largest]!.mass)) largest = i;
+    }
+    // A high target or an overshooting count can reach the raster limit.
+    if (largest < 0) break;
+    split(pieces[largest]!);
+    // The other chips keep their indices, hence their seeded launch draws.
+    pieces[largest] = pieces.pop()!;
+  }
+  return { pieces, rows,
+    center: { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 } };
 }
 
 export function overlaps(a: Site, b: Site) {
@@ -74,13 +91,56 @@ export interface Chip {
   ax: number; ay: number;
 }
 
-export interface Timing {
+// A scheduled operation samples its settings once per fitted support.
+// The delay is in seconds from this operation's start.
+export type Wave<T> = (index: number, base: T) => T & { delay: number };
+export interface Blast {
   readonly speed: number;
-  // Seconds from this operation's start, in the item's own fitted order.
-  readonly delay?: (index: number) => number;
+  readonly energy: number;
+  readonly travel: number;
 }
-interface Blast extends Timing { readonly energy: number }
-interface Press { at: number; blast: Blast; impulse: number; arm: number }
+export type Cloud = Pick<Blast, "travel" | "energy">;
+export type ExitWave = Wave<Blast & { effect?: ShatterEffect; ink?: Lettering }>;
+type Press = { at: number; blast: Blast; ink?: Lettering } & (
+  | { kind: "timed" }
+  | { kind: "effect"; motion: ExitMotion }
+  | { kind: "impact"; impulse: number; arm: number }
+);
+
+// A surface can release its space before the last wisps or beam disappear.
+// The schedule, stage and shader share these integer boundaries.
+function duration(seconds: number, speed: number) {
+  return Math.max(1, tickAt(seconds / speed));
+}
+export function exitMotion(effect: ShatterEffect, start: number, speed: number, ink = defaultScramble) {
+  if (effect === "shatter") return;
+  if (effect === "scramble") {
+    const end = start + duration(ink.seconds + ink.hold, speed);
+    return { phase: "exit", effect, start, clear: end, end } as const;
+  }
+  const { clear, seconds } = exitEffects[effect];
+  return { phase: "exit", effect, start, clear: start + duration(clear, speed), end: start + duration(seconds, speed) } as const;
+}
+type ExitMotion = NonNullable<ReturnType<typeof exitMotion>>;
+export function entryMotion(effect: AssembleEffect, start: number, speed: number) {
+  if (effect === "assemble" || effect === "scramble") return;
+  return { phase: "entry", effect, start, end: start + duration(entryEffects[effect].seconds, speed) } as const;
+}
+export type SurfaceMotion = ExitMotion | NonNullable<ReturnType<typeof entryMotion>>;
+
+// Scheduled presses take the same stroke time across different masses.
+// A free-running rail instead transmits the impact to its next neighbor.
+const strokeTicks = tickAt(.1);
+const frontSpeed = (speed: number) => 1200 * speed;
+const releaseTicks = (radius: number, front: number) => Math.ceil(radius / (front * step));
+export const breakTick = (startTick: number) => startTick + strokeTicks;
+export function clearTick(site: Site, startTick: number, speed: number) {
+  // A single piece can leave well before a front reaches the bounding box.
+  let farthest = 0;
+  for (const p of site.pieces)
+    farthest = Math.max(farthest, Math.hypot(p.cx - site.center.x, p.cy - site.center.y));
+  return breakTick(startTick) + releaseTicks(farthest, frontSpeed(speed));
+}
 
 export interface Support {
   readonly site: Site;
@@ -89,17 +149,25 @@ export interface Support {
   angle: number; spin: number;
   readonly failure: number;
   readonly pickupSpeed: number;
+  readonly cloud: Cloud;
+  readonly pickup: (p: Chip, dx: number, dy: number, railVelocity: number, gravity: number) => void;
   next?: Support;
   press?: Press;
   readonly seed: number;
   // Normal travel of the mount and velocity relative to the fixed rail.
   y: number; vy: number;
-  rupture?: { time: number; workPerChip: number; frontSpeed: number };
+  rupture?: { time: number; workPerChip: number; frontSpeed: number; blast: Blast };
   opening?: number;
-  arrival?: { readonly start: number; seatedAt?: number };
+  arrival?: { readonly start: number; seatedAt?: number; motion?: ReturnType<typeof entryMotion> };
 }
 
-export function mount(site: Site, seed: number, present: boolean, pickupSpeed: number): Support {
+export function activeMotion(s: Support) {
+  if (s.press) return s.press.kind === "effect" ? s.press.motion : undefined;
+  return s.arrival?.seatedAt === undefined ? s.arrival?.motion : undefined;
+}
+
+export function mount(site: Site, seed: number, present: boolean, pickupSpeed: number,
+  cloud: Cloud = { travel: 1, energy: 1 }): Support {
   const noise = draws(seed);
   const chips = site.pieces.map((piece, i): Chip => ({
     piece, delay: .44 / pickupSpeed * noise("feed/" + i) ** 2,
@@ -110,7 +178,7 @@ export function mount(site: Site, seed: number, present: boolean, pickupSpeed: n
   // its width. Only attached chips contribute additional mass or inertia.
   const panel = load(site, chips);
   const carrier = { mass: panel.mass / 4, inertia: panel.inertia / 4 };
-  return { site, chips, seed, carrier, pickupSpeed,
+  return { site, chips, seed, carrier, cloud, pickupSpeed, pickup: pickup(pickupSpeed),
     angle: 0, spin: 0, failure: 3.5 + noise("strength") * 2.4, y: 0, vy: 0 };
 }
 
@@ -150,16 +218,24 @@ export function firstAlongRail<T>(items: readonly T[], siteOf: (item: T) => Site
 
 // [LAW:domain-language] On removal a waiting chip has never entered the
 // world. An incoming one loses only its attachment. Neither is a new spark.
-export function remove(supports: Support[], now: number, blast: Blast) {
-  const { delay } = blast;
+export function remove(supports: Support[], now: number, blast: Blast, wave?: ExitWave, effect: ShatterEffect = "shatter") {
   for (const [index, s] of supports.entries()) {
+    // An interrupted reveal can no longer seat material on this layer.
+    if (s.arrival?.motion && s.arrival.seatedAt === undefined) s.arrival = undefined;
     for (const p of s.chips) {
       if (p.state === "waiting") p.state = "gone";
       if (p.state === "arriving") p.state = "debris";
     }
-    if (delay && holds(s)) s.press = { at: now + delay(index), blast, impulse: 0, arm: 0 };
+    if (wave && holds(s)) {
+      const hit = wave(index, blast);
+      const at = now + hit.delay;
+      const chosen = hit.effect ?? effect;
+      const ink = hit.ink ?? (chosen === "scramble" ? defaultScramble : undefined);
+      const motion = exitMotion(chosen, tickAt(at), hit.speed, ink);
+      s.press = motion ? { kind: "effect", at, blast: hit, motion, ink } : { kind: "timed", at, blast: hit, ink };
+    }
   }
-  if (delay) return;
+  if (wave) return;
   // [LAW:domain-language] Each break trips the next press on its rail.
   // A lighter neighbor cannot overtake a resisting one. The host can
   // deliver the same controls in any key order.
@@ -171,7 +247,7 @@ export function remove(supports: Support[], now: number, blast: Blast) {
     if (prev) prev.next = s;
     else {
       const distance = railDistance(solid[0]!.site, s.site);
-      s.press = { at: now + distance / (970 * blast.speed), blast, impulse: 0, arm: 0 };
+      s.press = { kind: "impact", at: now + distance / (970 * blast.speed), blast, impulse: 0, arm: 0 };
     }
     rightmost.set(row, s);
   }
@@ -179,9 +255,8 @@ export function remove(supports: Support[], now: number, blast: Blast) {
 
 function fracture(s: Support, { blast }: Press, time: number) {
   const { payload, count } = attached(s);
-  const work = .5 * payload * (115 * s.y) ** 2 * blast.energy;
-  const frontSpeed = 1200 * blast.speed;
-  s.rupture = { time, workPerChip: work / count, frontSpeed };
+  const work = .5 * payload * (115 * s.y) ** 2 * Math.abs(blast.energy);
+  s.rupture = { time, workPerChip: work / count, frontSpeed: frontSpeed(blast.speed), blast };
   s.vy *= -.45;
   const n = s.next;
   if (!n) return;
@@ -191,19 +266,24 @@ function fracture(s: Support, { blast }: Press, time: number) {
   const { mass, inertia } = attached(n);
   const arm = -.65 * Math.sqrt(inertia / mass);
   const impulse = -Math.sqrt(2 * .08 * work / (1 / mass + arm * arm / inertia));
-  n.press = { at: time + distance / frontSpeed, blast, impulse, arm };
+  n.press = { kind: "impact", at: time + distance / s.rupture.frontSpeed, blast, impulse, arm };
 }
 
-function release(s: Support, chip: Chip, i: number, workPerChip: number) {
+function release(s: Support, chip: Chip, i: number, kick: number, travel: number) {
   const draw = draws(seedByCodePoint(s.seed, "cut/" + i));
   const dx = chip.x - s.site.center.x, dy = chip.y - (s.site.center.y + s.y);
-  const direction = Math.atan2(dy, dx) + (draw("spray") - .5) * 3.55;
+  // An intact segment has no outward bearing. Let its seed choose one.
+  const direction = dx || dy ? Math.atan2(dy, dx) + (draw("spray") - .5) * 3.55 : draw("spray") * 2 * Math.PI;
   // A clipped sliver intercepts only part of its share of the blast.
   const share = Math.min(1, chip.piece.mass / .34) * (.12 + .74 * draw("energy"));
-  const speed = Math.sqrt(2 * workPerChip * share / chip.piece.mass);
+  // Crossing zero reverses the kick. Its magnitude still comes from
+  // nonnegative work so an overshooting falloff can pull pieces inward.
+  const speed = Math.sign(kick) * Math.sqrt(2 * Math.abs(kick) * share / chip.piece.mass);
   chip.state = "debris";
-  chip.vx += Math.cos(direction) * speed;
-  chip.vy += Math.sin(direction) * speed;
+  // Travel scales the outward throw alone. The burst still sets the
+  // tumble, and gravity and floor impacts act on the resulting flight.
+  chip.vx += Math.cos(direction) * speed * travel;
+  chip.vy += Math.sin(direction) * speed * travel;
   chip.spin += (draw("spin") - .5) * speed / 6;
   chip.heat = 1;
 }
@@ -214,12 +294,18 @@ function supply(s: Support, p: Chip, i: number) {
   const draw = draws(seedByCodePoint(s.seed, "cloud/" + i));
   const angle = 2 * Math.PI * draw("bearing");
   const radius = 50 + 170 * draw("reach");
-  p.x = s.site.center.x + radius * Math.cos(angle);
-  p.y = Math.min(p.piece.contactY, s.site.center.y + radius * Math.sin(angle) * .78);
-  p.vx = -135 * Math.sin(angle);
-  p.vy = 135 * Math.cos(angle) - 55;
+  // Travel scales each chip's offset from its own landing spot. Initial
+  // energy drives drift and tumble independently of the pickup spring.
+  const { travel, energy } = s.cloud;
+  const speed = Math.sign(energy) * Math.sqrt(Math.abs(energy));
+  const x = s.site.center.x + radius * Math.cos(angle);
+  const y = s.site.center.y + radius * Math.sin(angle) * .78;
+  p.x = p.piece.cx + travel * (x - p.piece.cx);
+  p.y = Math.min(p.piece.contactY, p.piece.cy + travel * (y - p.piece.cy));
+  p.vx = -135 * Math.sin(angle) * speed;
+  p.vy = (135 * Math.cos(angle) - 55) * speed;
   p.angle = angle;
-  p.spin = (draw("spin") - .5) * 46;
+  p.spin = (draw("spin") - .5) * 46 * speed;
   p.state = "arriving";
   p.heat = .5;
 }
@@ -228,18 +314,33 @@ function fixture(s: Support, time: number) {
   // [LAW:no-ambient-temporal-coupling] Transfer impulse at arrival on
   // the same front that starts loading the next press.
   const press = s.press;
-  const loading = press && time >= press.at && !s.rupture;
+  if (press?.kind === "timed" && !s.rupture) {
+    // A linearly increasing force gives a cubic compression stroke.
+    const remaining = breakTick(tickAt(press.at)) - tickAt(time);
+    if (remaining >= strokeTicks) return;
+    const y = s.failure * (1 - remaining / strokeTicks) ** 3;
+    s.vy = (y - s.y) / step;
+    s.y = y;
+    if (remaining === 0) fracture(s, press, time);
+    return;
+  }
+  const loading = press?.kind === "impact" && time >= press.at && !s.rupture;
   let drive = 0;
   if (loading) {
     const { mass, inertia } = attached(s);
     s.vy += press.impulse / mass;
     s.spin += press.impulse * press.arm / inertia;
     press.impulse = 0;
-    drive = 750000 * press.blast.speed * (time - press.at) / (.18 * mass);
+    if (time > press.at) drive = 750000 * press.blast.speed * (time - press.at) / (.18 * mass);
   }
   // The same ramp deflects a narrower, lighter body sooner.
   s.vy += (drive - 24 ** 2 * s.y - 25 * s.vy) * step;
-  s.y += s.vy * step;
+  // A press that traverses its entire stroke in one tick breaks the
+  // support on that tick. It cannot keep applying force past failure.
+  if (loading && s.vy * step > s.failure && s.y + s.vy * step >= s.failure) {
+    s.vy = (s.failure - s.y) / step;
+    s.y = s.failure;
+  } else s.y += s.vy * step;
   if (Math.abs(s.y) < .006 && Math.abs(s.vy) < .1 && !loading) s.vy = s.y = 0;
   s.spin -= (30 ** 2 * s.angle + 31 * s.spin) * step;
   s.angle += s.spin * step;
@@ -262,7 +363,9 @@ function material(s: Support, time: number) {
     p.vy = s.vy + x * s.spin;
     if (!s.rupture) continue;
     const radius = Math.hypot(piece.cx - s.site.center.x, piece.cy - s.site.center.y);
-    if (time - s.rupture.time >= radius / s.rupture.frontSpeed) release(s, p, i, s.rupture.workPerChip);
+    const { time: start, frontSpeed, workPerChip, blast } = s.rupture;
+    if (tickAt(time) - tickAt(start) < releaseTicks(radius, frontSpeed)) continue;
+    release(s, p, i, Math.sign(blast.energy) * workPerChip, blast.travel);
   }
 }
 
@@ -303,40 +406,81 @@ export function principalAngle(angle: number) {
   return angle - turn * Math.round(angle / turn);
 }
 
-function fly(p: Chip, s: Support, gravity: number) {
+// A stiff pickup can complete several oscillations within a tick.
+// Solve the damped spring once per mount and reuse its transition
+// coefficients for each chip. One tick costs the same at any speed.
+function spring(frequency: number, damping: number) {
+  const decay = (damping + hotMetal.drag) / 2;
+  const envelope = Math.exp(-decay * step);
+  if (!envelope) return { travel: 1, drift: 0, kick: 0, retain: 0 };
+  const w = Math.sqrt(frequency ** 2 - decay ** 2);
+  const drift = envelope * Math.sin(w * step) / w;
+  const c = envelope * Math.cos(w * step);
+  return { travel: 1 - c - decay * drift, drift, kick: frequency ** 2 * drift, retain: c - decay * drift };
+}
+
+function integrate(p: Chip, gravity: number, torque: number, dt = step) {
+  p.vx += (p.ax - hotMetal.drag * p.vx) * dt;
+  p.vy += (gravity + p.ay - hotMetal.drag * p.vy) * dt;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.spin += (torque - hotMetal.drag * p.spin) * dt;
+  p.angle = principalAngle(p.angle + p.spin * dt);
+}
+
+function pickup(speed: number): Support["pickup"] {
+  const frequency = 15 * speed, angular = 31 * speed;
+  const drag = 1.21, damping = drag * frequency, angularDamping = 1.8 * angular;
+  // Preserve the original seeded trajectories in the normal range.
+  if (speed <= 2) return (p, dx, dy, railVelocity, gravity) => {
+    p.ax += frequency ** 2 * dx - damping * p.vx;
+    p.ay += frequency ** 2 * dy - damping * (p.vy - railVelocity) - gravity;
+    integrate(p, gravity, -(angular ** 2) * principalAngle(p.angle) - angularDamping * p.spin);
+  };
+  const move = spring(frequency, damping), turn = spring(angular, angularDamping);
+  return (p, dx, dy, railVelocity) => {
+    // External forces shift the spring's equilibrium for this tick.
+    dx += p.ax / frequency ** 2;
+    dy += p.ay / frequency ** 2 + drag * railVelocity / frequency;
+    p.x += move.travel * dx + move.drift * p.vx;
+    p.y += move.travel * dy + move.drift * p.vy;
+    p.vx = move.kick * dx + move.retain * p.vx;
+    p.vy = move.kick * dy + move.retain * p.vy;
+    const angle = principalAngle(p.angle);
+    p.angle = principalAngle((1 - turn.travel) * angle + turn.drift * p.spin);
+    p.spin = turn.retain * p.spin - turn.kick * angle;
+  };
+}
+
+function bounce(p: Chip, gravity: number, dt: number) {
+  if (p.y < p.piece.contactY) return;
+  p.y = p.piece.contactY;
+  p.vy = -Math.max(0, p.vy) * hotMetal.restitution;
+  const slide = -p.vy < gravity * dt;
+  if (slide) p.vy = 0;
+  p.vx *= slide ? Math.exp(-hotMetal.slideDamping * dt) : hotMetal.skid;
+  p.spin *= hotMetal.skid;
+}
+
+// Run the same throw on the segment's clock. Keep substeps small so
+// faster fragments still hit the floor and bounce along the same arc.
+function scatter(p: Chip, gravity: number, speed: number) {
+  for (let remaining = speed; remaining > 0; remaining--) {
+    const dt = step * Math.min(1, remaining);
+    integrate(p, gravity, 0, dt);
+    bounce(p, gravity, dt);
+  }
+}
+
+function gather(p: Chip, s: Support, gravity: number) {
   const { piece } = p;
   const x = p.x, y = p.y;
   // Only a retired rail can tip under a fracture. Retirement releases
   // every arriving chip before that first impact can reach its support.
   const dx = piece.cx - p.x, dy = piece.cy + s.y - p.y;
-  const arriving = p.state === "arriving";
-  let torque = 0;
-  if (arriving) {
-    // A powered damped pickup with vertical preload for the chip's weight.
-    // The pickup changes its own stiffness and damping. A released
-    // piece is subject to the same gravity at every pickup speed.
-    const frequency = 15 * s.pickupSpeed;
-    const k = frequency ** 2, damping = 1.21 * frequency;
-    p.ax += k * dx - damping * p.vx;
-    p.ay += k * dy - damping * (p.vy - s.vy) - gravity;
-    const angular = 31 * s.pickupSpeed;
-    torque = -(angular ** 2) * principalAngle(p.angle) - 1.8 * angular * p.spin;
-  }
-  p.vx += (p.ax - hotMetal.drag * p.vx) * step;
-  p.vy += (gravity + p.ay - hotMetal.drag * p.vy) * step;
-  p.spin += (torque - hotMetal.drag * p.spin) * step;
-  p.x += p.vx * step;
-  p.y += p.vy * step;
-  p.angle = principalAngle(p.angle + p.spin * step);
-  if (p.y >= piece.contactY) {
-    p.y = piece.contactY;
-    p.vy = -Math.max(0, p.vy) * hotMetal.restitution;
-    const slide = -p.vy < gravity * step;
-    if (slide) p.vy = 0;
-    p.vx *= slide ? Math.exp(-hotMetal.slideDamping * step) : hotMetal.skid;
-    p.spin *= hotMetal.skid;
-  }
-  if (!arriving || Math.abs(p.angle) > .19) return 0;
+  s.pickup(p, dx, dy, s.vy, gravity);
+  bounce(p, gravity, step);
+  if (Math.abs(p.angle) > .19) return 0;
   // Sweep the latch across the step. Crossing one axis is not a collision.
   const sx = p.x - x, sy = p.y - y;
   const travel = sx ** 2 + sy ** 2;
@@ -355,14 +499,25 @@ function fly(p: Chip, s: Support, gravity: number) {
 // Each item transmits the load through its own rail.
 export function advance(groups: readonly Support[][], time: number, gravity: number) {
   const flying: Chip[] = [];
+  const tick = tickAt(time);
   for (const group of groups) {
     for (const s of group) {
+      const motion = activeMotion(s);
+      if (motion) {
+        if (motion.phase === "exit" && tick === motion.clear) {
+          for (const p of s.chips) p.state = "gone";
+        } else if (motion.phase === "entry" && tick === motion.end) {
+          for (const p of s.chips) p.state = "bonded";
+        }
+        continue;
+      }
       fixture(s, time);
       material(s, time);
       for (const p of s.chips) {
         if (p.heat) {
           // Contact adds a second route for heat into the support.
-          p.heat *= p.piece.retained * (p.state === "bonded" ? conduction : 1);
+          const rate = p.state === "debris" ? s.rupture?.blast.speed ?? 1 : 1;
+          p.heat *= p.piece.retained ** rate * (p.state === "bonded" ? conduction : 1);
           if (p.heat < .045) p.heat = 0;
         }
         if (p.state === "debris" && !p.heat) p.state = "gone";
@@ -377,7 +532,8 @@ export function advance(groups: readonly Support[][], time: number, gravity: num
       // see the same incoming support velocity.
       let impulse = 0;
       for (const p of s.chips) {
-        if (p.state === "debris" || p.state === "arriving") impulse += fly(p, s, gravity);
+        if (p.state === "debris") scatter(p, gravity, s.rupture?.blast.speed ?? 1);
+        if (p.state === "arriving") impulse += gather(p, s, gravity);
       }
       if (impulse) s.vy += impulse / attached(s).mass;
       if (s.arrival && s.arrival.seatedAt === undefined && seated(s)) s.arrival.seatedAt = time;

@@ -38,8 +38,8 @@ export async function grid() {
 
 export type Grid = Awaited<ReturnType<typeof grid>>;
 
-export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: number, seed: number) {
-  const art = artwork(healthy, tokens, compact, grid.cell, grid.tip, seed);
+export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: number, seed: number, segmentCount = 0) {
+  const art = artwork(healthy, tokens, compact, grid.cell, grid.tip, seed, segmentCount);
   const base = canvas(art.width, art.height);
   for (const [i, site] of art.sites.entries()) {
     const box = art.bounds[i]!;
@@ -50,7 +50,7 @@ export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: 
   }
   const { bounds } = art;
   function inscription(value: number) {
-    const updated = value === tokens ? art.sections : labels(healthy, value, compact, grid.cell);
+    const updated = value === tokens ? art.sections : labels(healthy, value, compact, grid.cell, segmentCount);
     if (updated.length !== bounds.length || updated.some((section, i) =>
       section.boxes[0]!.x !== bounds[i]!.x || section.boxes[0]!.w !== bounds[i]!.w))
       throw Error("The reading changed the service layout");

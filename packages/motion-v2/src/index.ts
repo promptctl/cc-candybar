@@ -1,2 +1,101 @@
-// [LAW:composability] Operations take their dependencies as values, even outside a world.
-export type Operation<Input, Output> = (input: Input) => Output;
+export { accepted, current, type InputAt } from "./input.js";
+export {
+  whole,
+  portion,
+  type Portion,
+  type OutputBinding,
+  type Output,
+} from "./output.js";
+export type { Trace, TraceChanges, Cause } from "./trace.js";
+export type { AssignmentRecord } from "./writes.js";
+export type { Trigger } from "./work.js";
+export type { Scheduled } from "./schedule.js";
+export type { Inspection, Installed, TimedRequests } from "./inspection.js";
+export type { CycleEdge } from "./order.js";
+export { propose } from "./description.js";
+export type {
+  Operation,
+  Point,
+  Quantity,
+  Receiver,
+  Relationship,
+  State,
+  Subject,
+} from "./description.js";
+export * from "./geometry.js";
+export { mapCut } from "./correspondence.js";
+export { cut, type CutPart, type CutEdge } from "./cut.js";
+export {
+  Region,
+  sameRegion,
+  measure,
+  area,
+  locate,
+  boundaryNormal,
+  type Normal,
+} from "./region.js";
+export type * from "./loads.js";
+export * from "./membership.js";
+export type { Additions } from "./declaration.js";
+export type { Checkpoint, Pair, Continuation } from "./continuation.js";
+export type { Control, Response, Respond } from "./responses.js";
+export type { Watch, Subscription, Sample, AcceptedInputs } from "./watch.js";
+export type { Outcome, Fault } from "./outcome.js";
+export type { Tick } from "./description.js";
+export type { TransferLink } from "./occurrence.js";
+export type {
+  ContributionOrigin,
+  Recipients,
+  Supply,
+  Flow,
+  Route,
+} from "./contribution.js";
+export type { MaterialEdit } from "./declaration.js";
+export type { Receiving, Transformation } from "./access.js";
+export type { AdvanceNeed, Need } from "./needs.js";
+export { measurements, exchange } from "./evolution.js";
+export type {
+  Transfer,
+  Occurrence,
+  Retirement,
+  Delivery,
+  Cursor,
+  Readers,
+  Payload,
+  Producers,
+} from "./occurrence.js";
+export type {
+  Activity,
+  TimedOccurrence,
+  Exchange,
+  Evolution,
+  Evolved,
+  LostState,
+} from "./evolution.js";
+export type { Interval, Step } from "./description.js";
+export type { Elapsed, Advance, Forecast } from "./clock.js";
+export type {
+  Identity,
+  Events,
+  Reading,
+  Reference,
+  Lifetime,
+  Location,
+} from "./access.js";
+export type { Requirement, Declarations, Endpoints } from "./requirements.js";
+export type { Segment, Span, Patch } from "./coverage.js";
+export type { Projection } from "./operation.js";
+export type { Local, Query } from "./access.js";
+export type { TimedEdit, Edit, Bindings } from "./edit.js";
+export type {
+  Description,
+  Capture,
+  Retention,
+  Exact,
+  Batch,
+  Scalar,
+} from "./values.js";
+export { claim, type Claim, type Reservation } from "./requirements.js";
+export type { Slot, Claimable } from "./access.js";
+export type { Provider } from "./requirements.js";
+export { materialFrame, pointVelocity, type Velocity } from "./placement.js";

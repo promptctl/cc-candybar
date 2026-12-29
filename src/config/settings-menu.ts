@@ -59,7 +59,7 @@ import {
   SURFACE_VAR,
   type ClickMode,
 } from "./click-mode.js";
-import type { ActionDecl } from "./action.js";
+import type { ActionDecl, DealScope } from "./action.js";
 import {
   PLACEMENT_LOOK_SETTINGS,
   walkNodes,
@@ -170,7 +170,17 @@ export { SETTINGS_ANCHOR, SETTINGS_OPEN } from "./door.js";
 // The body's content segments.
 const EDIT_SEG = `${SETTINGS_NS}edit`;
 const DEAL_SEG = `${SETTINGS_NS}deal`;
-const DEAL_CELL = { template: `{{ action "${DEAL_SEG}" "🎰 deal" }}` };
+const RESET_LOOK = `${SETTINGS_NS}resetLook`;
+const DEAL_CELL = {
+  template: `{{ action "${DEAL_SEG}" "🎰 deal" }} {{ action "${RESET_LOOK}" "↺ reset look" }}`,
+};
+// [LAW:one-source-of-truth] Reset look clears the same settings Deal chooses.
+export const BUNDLED_DEAL_SCOPE = {
+  globals: ["theme", "style", "variation", "shade", "endcaps"],
+  placements: PLACEMENT_LOOK_SETTINGS.map(
+    (look) => qualifiedLook(look) ?? look,
+  ),
+} satisfies DealScope;
 export const ARRANGE_DEAL_SEG = `${EDIT_NS}deal`;
 const TOOLBAR_SEG = `${SETTINGS_NS}toolbar`;
 const TOOLBAR = quickActions(SETTINGS_NS);
@@ -1130,13 +1140,9 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       ...AUTOCOMPACT.actions,
       [DEAL_SEG]: {
         animate: "reel",
-        deal: {
-          globals: ["theme", "style", "variation", "shade", "endcaps"],
-          placements: PLACEMENT_LOOK_SETTINGS.map(
-            (look) => qualifiedLook(look) ?? look,
-          ),
-        },
+        deal: BUNDLED_DEAL_SCOPE,
       },
+      [RESET_LOOK]: { revert: "look" },
       [SAVE_SEG]: { save: true, layer: "ask" },
       [REVERT_ACTION]: { revert: true },
       [UNDO_ACTION]: { undo: true },

@@ -1,3 +1,227 @@
+## [1.391.0](https://github.com/promptctl/cc-candybar/compare/v1.390.0...v1.391.0) (2026-12-29)
+
+### Features
+
+* **settings:** vary Deal looks and add a reset button ([#1367](https://github.com/promptctl/cc-candybar/issues/1367)) ([a88548d](https://github.com/promptctl/cc-candybar/commit/a88548df4623306aff0ff04d841885ad64499d4b))
+
+## [1.390.0](https://github.com/promptctl/cc-candybar/compare/v1.389.0...v1.390.0) (2026-12-29)
+
+### Features
+
+* **motion:** follow a printed plate through two landings ([#1366](https://github.com/promptctl/cc-candybar/issues/1366)) ([ae4c1a8](https://github.com/promptctl/cc-candybar/commit/ae4c1a8873361d7f36eba218a3d25fa8292c74f6))
+
+## [1.389.0](https://github.com/promptctl/cc-candybar/compare/v1.388.0...v1.389.0) (2026-12-29)
+
+### Features
+
+* **motion:** let settled parts wake independently of their views ([#1365](https://github.com/promptctl/cc-candybar/issues/1365)) ([126771c](https://github.com/promptctl/cc-candybar/commit/126771c32d8b32f5baabfdb01816476cfa277327))
+
+## [1.388.0](https://github.com/promptctl/cc-candybar/compare/v1.387.0...v1.388.0) (2026-12-29)
+
+### Features
+
+* **motion:** report accepted contact impulses and retain their measurements ([#1364](https://github.com/promptctl/cc-candybar/issues/1364)) ([e71c2c1](https://github.com/promptctl/cc-candybar/commit/e71c2c16676df8a67131cdcf5959c7194cbe979d))
+
+## [1.387.0](https://github.com/promptctl/cc-candybar/compare/v1.386.0...v1.387.0) (2026-12-29)
+
+### Features
+
+* **motion:** apply point impulses and interval forces to live bodies ([#1363](https://github.com/promptctl/cc-candybar/issues/1363)) ([368e217](https://github.com/promptctl/cc-candybar/commit/368e21705ca98034d17d8962a42bbf5f09504427))
+
+## [1.386.0](https://github.com/promptctl/cc-candybar/compare/v1.385.0...v1.386.0) (2026-12-29)
+
+### Features
+
+* **motion:** give cut material rigid motion and independent body lifetimes ([#1362](https://github.com/promptctl/cc-candybar/issues/1362)) ([8e5fb7f](https://github.com/promptctl/cc-candybar/commit/8e5fb7f0081b59cfad1b5a4390cff7c95957f726))
+
+## [1.385.0](https://github.com/promptctl/cc-candybar/compare/v1.384.0...v1.385.0) (2026-12-29)
+
+### Features
+
+* **motion:** cut planar parts and follow the material through placement ([#1361](https://github.com/promptctl/cc-candybar/issues/1361)) ([e4d30d0](https://github.com/promptctl/cc-candybar/commit/e4d30d09e6883c5039d618ad072d72bbf1e657b4))
+
+## [1.384.0](https://github.com/promptctl/cc-candybar/compare/v1.383.0...v1.384.0) (2026-12-29)
+
+### Features
+
+* **motion:** measure and observe planar regions with holes and islands ([#1360](https://github.com/promptctl/cc-candybar/issues/1360)) ([2272f41](https://github.com/promptctl/cc-candybar/commit/2272f4132158ac8e9ab44f688bcba0d60cb1a6b8))
+
+## [1.383.0](https://github.com/promptctl/cc-candybar/compare/v1.382.0...v1.383.0) (2026-12-28)
+
+### Features
+
+* **motion:** run a supported box on our Rapier fork with recoverable steps ([#1359](https://github.com/promptctl/cc-candybar/issues/1359)) ([da6dc70](https://github.com/promptctl/cc-candybar/commit/da6dc70d893a6fe085151b5ee4a996077bfe7150))
+
+## [1.382.0](https://github.com/promptctl/cc-candybar/compare/v1.381.0...v1.382.0) (2026-12-28)
+
+### Features
+
+* **motion:** continue a saved world with independent providers ([#1356](https://github.com/promptctl/cc-candybar/issues/1356)) ([4371017](https://github.com/promptctl/cc-candybar/commit/4371017d37959637370dc243befda53c7fa22cd1))
+
+## [1.381.0](https://github.com/promptctl/cc-candybar/compare/v1.380.0...v1.381.0) (2026-12-28)
+
+### Features
+
+* **motion:** inspect live dependencies and explain accepted work ([#1355](https://github.com/promptctl/cc-candybar/issues/1355)) ([d4d125f](https://github.com/promptctl/cc-candybar/commit/d4d125f2475dd5f485e4168aa76b44e2c510ba3d))
+
+## [1.380.0](https://github.com/promptctl/cc-candybar/compare/v1.379.0...v1.380.0) (2026-12-28)
+
+### Features
+
+* **motion:** derive sleep and wake from declared work ([#1353](https://github.com/promptctl/cc-candybar/issues/1353)) ([811a365](https://github.com/promptctl/cc-candybar/commit/811a365afa1531295cfbb920dc3da5ed1c48a885))
+* **motion:** emit a one-shot occurrence at its scheduled tick ([#1354](https://github.com/promptctl/cc-candybar/issues/1354)) ([04eeec7](https://github.com/promptctl/cc-candybar/commit/04eeec78dee14a73da85e6d66540e4944dfc1b35))
+
+## [1.379.0](https://github.com/promptctl/cc-candybar/compare/v1.378.0...v1.379.0) (2026-12-28)
+
+### Features
+
+* **motion:** observe accepted values and ordered events independently ([#1352](https://github.com/promptctl/cc-candybar/issues/1352)) ([ae0e73e](https://github.com/promptctl/cc-candybar/commit/ae0e73ec71f65b28e91c9a16f09c20156b0a4306))
+
+## [1.378.0](https://github.com/promptctl/cc-candybar/compare/v1.377.0...v1.378.0) (2026-12-28)
+
+### Features
+
+* **motion:** account for accepted transfers and computed material changes ([#1351](https://github.com/promptctl/cc-candybar/issues/1351)) ([3bd3c5c](https://github.com/promptctl/cc-candybar/commit/3bd3c5cc77b02cb7d11a2ebc829cf38d3447cbb5))
+* **motion:** advance stateful participants on shared simulation intervals ([#1350](https://github.com/promptctl/cc-candybar/issues/1350)) ([da36dec](https://github.com/promptctl/cc-candybar/commit/da36dec29e1a149b5cf37a7c07718870b561b3c5))
+
+## [1.377.0](https://github.com/promptctl/cc-candybar/compare/v1.376.0...v1.377.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance simulation time independently of frame delivery ([#1349](https://github.com/promptctl/cc-candybar/issues/1349)) ([5daa454](https://github.com/promptctl/cc-candybar/commit/5daa454a8d5c26857fc699c2a14d9dac94f2f28a))
+
+## [1.376.0](https://github.com/promptctl/cc-candybar/compare/v1.375.0...v1.376.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate affected calculations in dependency order ([#1348](https://github.com/promptctl/cc-candybar/issues/1348)) ([e62e922](https://github.com/promptctl/cc-candybar/commit/e62e9221cb1cbe1d878e0d4efdb9e8d7c4c41672))
+
+## [1.375.0](https://github.com/promptctl/cc-candybar/compare/v1.374.0...v1.375.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate bound operations at one accepted revision ([#1347](https://github.com/promptctl/cc-candybar/issues/1347)) ([98bd035](https://github.com/promptctl/cc-candybar/commit/98bd035dffb09bc833b67434046278d6c916686e))
+
+## [1.374.0](https://github.com/promptctl/cc-candybar/compare/v1.373.0...v1.374.0) (2026-12-28)
+
+### Features
+
+* **motion:** publish connected edits and exclusive slot swaps atomically ([#1346](https://github.com/promptctl/cc-candybar/issues/1346)) ([7b26175](https://github.com/promptctl/cc-candybar/commit/7b26175afcd33abc6a8e25c71f9be9af1cb62123))
+
+## [1.373.0](https://github.com/promptctl/cc-candybar/compare/v1.372.0...v1.373.0) (2026-12-28)
+
+### Features
+
+* **motion:** bind live connections to declared endpoint capabilities ([#1345](https://github.com/promptctl/cc-candybar/issues/1345)) ([b37475b](https://github.com/promptctl/cc-candybar/commit/b37475be2959b945249a244d4d9fa94e9bc4aeb4))
+
+## [1.372.0](https://github.com/promptctl/cc-candybar/compare/v1.371.0...v1.372.0) (2026-12-28)
+
+### Features
+
+* **motion:** keep live references stable across edits and storage moves ([#1344](https://github.com/promptctl/cc-candybar/issues/1344)) ([c5f2987](https://github.com/promptctl/cc-candybar/commit/c5f2987479742f43b90a3d5e22dd437766ea55af))
+
+## [1.371.0](https://github.com/promptctl/cc-candybar/compare/v1.370.0...v1.371.0) (2026-12-28)
+
+### Features
+
+* **motion:** trace lettering and anchors through a supplied material split ([#1343](https://github.com/promptctl/cc-candybar/issues/1343)) ([f34737f](https://github.com/promptctl/cc-candybar/commit/f34737f73bce750ccf88d5c8051ee88a781665f4))
+
+## [1.370.0](https://github.com/promptctl/cc-candybar/compare/v1.369.1...v1.370.0) (2026-12-28)
+
+### Features
+
+* **motion:** describe a powered suspension independently of its loads ([#1341](https://github.com/promptctl/cc-candybar/issues/1341)) ([1b77619](https://github.com/promptctl/cc-candybar/commit/1b776190668256dd9cf2c9e88c9638a4be40c60e))
+
+## [1.369.1](https://github.com/promptctl/cc-candybar/compare/v1.369.0...v1.369.1) (2026-12-28)
+
+### Bug Fixes
+
+* **motion:** restore the independent CandyMotion package and remove the discarded runtime ([#1340](https://github.com/promptctl/cc-candybar/issues/1340)) ([2a14028](https://github.com/promptctl/cc-candybar/commit/2a1402895f33cc471673c9a6108a2d2206655b9b))
+
+## [1.369.0](https://github.com/promptctl/cc-candybar/compare/v1.368.0...v1.369.0) (2026-12-28)
+
+### Features
+
+* **motion:** resume a saved world with fresh bindings ([#1339](https://github.com/promptctl/cc-candybar/issues/1339)) ([f3b9953](https://github.com/promptctl/cc-candybar/commit/f3b99533fd2815e4fe87cbe0a8ab089b9815f778))
+
+## [1.368.0](https://github.com/promptctl/cc-candybar/compare/v1.367.0...v1.368.0) (2026-12-28)
+
+### Features
+
+* **motion:** explain active work and accepted changes ([#1338](https://github.com/promptctl/cc-candybar/issues/1338)) ([215bc87](https://github.com/promptctl/cc-candybar/commit/215bc870516286a531fd08c535858ce71c3ebd47))
+
+## [1.367.0](https://github.com/promptctl/cc-candybar/compare/v1.366.0...v1.367.0) (2026-12-28)
+
+### Features
+
+* **motion:** let installed participants rest and wake on demand ([#1337](https://github.com/promptctl/cc-candybar/issues/1337)) ([8cd226a](https://github.com/promptctl/cc-candybar/commit/8cd226aaecb498cb36fd6eb236e20a6188624eb8))
+
+## [1.366.0](https://github.com/promptctl/cc-candybar/compare/v1.365.0...v1.366.0) (2026-12-28)
+
+### Features
+
+* **motion:** observe accepted values and ordered occurrences ([#1336](https://github.com/promptctl/cc-candybar/issues/1336)) ([c92e1e1](https://github.com/promptctl/cc-candybar/commit/c92e1e1514aa502bf8efcd417e06e9e090125767))
+
+## [1.365.0](https://github.com/promptctl/cc-candybar/compare/v1.364.0...v1.365.0) (2026-12-28)
+
+### Features
+
+* **motion:** account for transfers and retirement at acceptance ([#1335](https://github.com/promptctl/cc-candybar/issues/1335)) ([2cbc342](https://github.com/promptctl/cc-candybar/commit/2cbc3425e464f5ded4b3f888967bb0289adc418d))
+
+## [1.364.0](https://github.com/promptctl/cc-candybar/compare/v1.363.0...v1.364.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance stateful and coupled participants once per interval ([#1334](https://github.com/promptctl/cc-candybar/issues/1334)) ([093ffa2](https://github.com/promptctl/cc-candybar/commit/093ffa27fe407e59aa714561177642e066c81902))
+
+## [1.363.0](https://github.com/promptctl/cc-candybar/compare/v1.362.0...v1.363.0) (2026-12-28)
+
+### Features
+
+* **motion:** advance a world on one exact simulation clock ([#1333](https://github.com/promptctl/cc-candybar/issues/1333)) ([52cf4b5](https://github.com/promptctl/cc-candybar/commit/52cf4b5128a2667d7d258962c7b9e1fc2c99ace4))
+
+## [1.362.0](https://github.com/promptctl/cc-candybar/compare/v1.361.0...v1.362.0) (2026-12-28)
+
+### Features
+
+* **motion:** derive calculation order from timed inputs ([#1332](https://github.com/promptctl/cc-candybar/issues/1332)) ([42fe3cc](https://github.com/promptctl/cc-candybar/commit/42fe3cccd9ecf617f51e96078aee8cfc7b5b3106))
+
+## [1.361.0](https://github.com/promptctl/cc-candybar/compare/v1.360.0...v1.361.0) (2026-12-28)
+
+### Features
+
+* **site:** tune Shatter with per-segment effects, easing and saved presets ([#1330](https://github.com/promptctl/cc-candybar/issues/1330)) ([061eed8](https://github.com/promptctl/cc-candybar/commit/061eed8c08ab12ecb63abcf9a8c8505c68e24db1))
+
+## [1.360.0](https://github.com/promptctl/cc-candybar/compare/v1.359.0...v1.360.0) (2026-12-28)
+
+### Features
+
+* **motion:** evaluate stateless operations on direct and live inputs ([#1331](https://github.com/promptctl/cc-candybar/issues/1331)) ([69dab2a](https://github.com/promptctl/cc-candybar/commit/69dab2ab2309e41ee1b7d1d7060118e96972d4a4))
+
+## [1.359.0](https://github.com/promptctl/cc-candybar/compare/v1.358.0...v1.359.0) (2026-12-28)
+
+### Features
+
+* **motion:** accept connected edits and exclusive claims atomically ([#1329](https://github.com/promptctl/cc-candybar/issues/1329)) ([fbce7ce](https://github.com/promptctl/cc-candybar/commit/fbce7ce00b466a88c5f2217045e410f5d4403146))
+
+## [1.358.0](https://github.com/promptctl/cc-candybar/compare/v1.357.0...v1.358.0) (2026-12-28)
+
+### Features
+
+* **motion:** preserve world identity through edits and replacement ([#1328](https://github.com/promptctl/cc-candybar/issues/1328)) ([eb58dc2](https://github.com/promptctl/cc-candybar/commit/eb58dc2e63b1f2de45cf27381fa32b8a49e4ad2d))
+
+## [1.357.0](https://github.com/promptctl/cc-candybar/compare/v1.356.0...v1.357.0) (2026-12-28)
+
+### Features
+
+* **motion:** trace lettering and anchors through one material partition ([#1327](https://github.com/promptctl/cc-candybar/issues/1327)) ([03c6642](https://github.com/promptctl/cc-candybar/commit/03c66421d240d672cf9cb5061a819683bcf24b06))
+
+## [1.356.0](https://github.com/promptctl/cc-candybar/compare/v1.355.0...v1.356.0) (2026-12-28)
+
+### Features
+
+* **motion:** type CandyMotion subjects, mechanical loads and geometry selections ([#1325](https://github.com/promptctl/cc-candybar/issues/1325)) ([1df1013](https://github.com/promptctl/cc-candybar/commit/1df10132e146f01728e0497cb6f84be8cd3652d4))
+
 ## [1.355.0](https://github.com/promptctl/cc-candybar/compare/v1.354.0...v1.355.0) (2026-12-28)
 
 ### Features

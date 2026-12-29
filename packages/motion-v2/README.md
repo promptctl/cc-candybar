@@ -1,14 +1,1334 @@
 # @promptctl/candymotion
 
-The first foundation release exposes a type for computations on supplied values.
+Describe subjects and the capabilities their consumers need using ordinary TypeScript data.
 Importing the module starts no simulation and requires no host or renderer.
 
 ```ts
 import type { Operation } from "@promptctl/candymotion";
 
 const area: Operation<readonly [number, number], number> = ([w, h]) => w * h;
-const covered = area([3, 4]);
+if (area([3, 4]) !== 12) throw Error("area");
+// @ts-expect-error A rectangle also needs a height.
+const incomplete: Parameters<typeof area>[0] = [3];
 ```
 
-Run `npm test` with development dependencies installed to build, pack and
-exercise this example in an isolated consumer.
+Run `npm test` in `packages/motion-v2` with development dependencies installed.
+It packs the library and compiles these examples against a clean installation.
+The headless application in `example/position.ts` reads a point's x coordinate.
+
+Geometry and the base package work without Rapier. For mechanics, install
+`@promptctl/rapier2d-compat@0.21.0-promptctl.10` beside CandyMotion. The
+optional `@promptctl/candymotion/rapier` entry exports `loadRapier()`.
+Concurrent calls share an attempt. A failed attempt rejects every caller
+with its cause and a new call can retry. Use the returned module directly.
+Its initialization belongs to that instance. Each simulation still owns
+and frees its own world. See `example/rapier.ts` for two bodies using the
+same horizontal measurement.
+After a quarter second the moving body reaches x = 0.75 and the fixed body
+stays at zero.
+
+## Describe a sheet and its hinge
+
+A symbol in the `id` field identifies a subject within a description. Authors choose their own data
+and evolution rules. Here the outline and mechanics use the same local space.
+Width can be measured on any outline, including a stencil with no mechanics.
+The combined width of two copies needs only that number.
+The hinge needs two anchors. Measuring motor speed takes just a reading.
+In `example/suspension.ts`, a speed command also identifies the powered hinge.
+The sheet's selected point anchors the hinge and locates an impulse.
+
+```ts
+import type { Subject, State, Relationship, Operation } from "@promptctl/candymotion";
+
+const sheet = Symbol("sheet"), base = Symbol("base"), pivot = Symbol("pivot");
+type Anchor = { anchor: number };
+type Sheet = Subject<typeof sheet, Anchor & {
+  outline: { local: typeof sheet, width: number };
+  motion: State<number, { local: typeof sheet, rule: "translation" }>;
+}>;
+const panel: Sheet = {
+  id: sheet,
+  anchor: 3,
+  outline: { local: sheet, width: 4 },
+  motion: { initial: 0, evolution: { local: sheet, rule: "translation" } },
+};
+const colored = { ...panel, paint: "blue" };
+type Outline = { readonly width: number };
+const width: Operation<Outline, number> = outline => outline.width;
+const twice: Operation<number, number> = size => size * 2;
+const pairWidth = (outline: Outline) => twice(width(outline));
+const stencil = { width: 3 };
+const blue = { ...stencil, paint: "blue" };
+const red = { ...blue, paint: "red" };
+if (twice(3) !== 6 || twice(4) !== 8) throw Error("pair width");
+for (const outline of [stencil, blue, red])
+  if (pairWidth(outline) !== 6) throw Error("stencil width");
+if (pairWidth(panel.outline) !== 8 || pairWidth(colored.outline) !== 8)
+  throw Error("sheet width");
+
+let size = 3, reads = 0;
+const stored = {
+  get width() { reads++; return size },
+  get paint(): never { throw Error("unrelated paint read") },
+};
+if (pairWidth(stored) !== 6) throw Error("stored width");
+size = 4;
+if (pairWidth(stored) !== 8 || reads !== 2) throw Error("changed width");
+// @ts-expect-error The measurement still requires a width.
+const unknownWidth: Parameters<typeof width>[0] = {};
+
+// The same calculation gives the span between two symmetric mounting points.
+const span = (part: Anchor) => twice(part.anchor);
+if (span(panel) !== 6 || span(colored) !== 6 || span({ anchor: 2 }) !== 4)
+  throw Error("anchor");
+
+const stand: Subject<typeof base, Anchor> = { id: base, anchor: 1 };
+type Hinge = Relationship<typeof pivot, {
+  moving: Subject<typeof sheet, Anchor>;
+  fixed: Subject<typeof base, Anchor>;
+}>;
+const hinge: Hinge = { id: pivot, endpoints: { moving: colored, fixed: stand } };
+const powered = { ...hinge, motor: { speed: 2 } };
+const motorSpeed: Operation<{ motor: { speed: number } }, number> = target => target.motor.speed;
+if (motorSpeed(powered) !== 2 || motorSpeed({ motor: { speed: 3 } }) !== 3) throw Error("motor");
+
+// @ts-expect-error An unpowered hinge supplies no motor.
+const motor: Parameters<typeof motorSpeed>[0] = hinge;
+type LooseHinge = Relationship<typeof pivot, { moving: Anchor }>;
+// @ts-expect-error A bare property carries no endpoint identity.
+const loose: LooseHinge = { id: pivot, endpoints: { moving: { anchor: 3 } } };
+const pin = Symbol("pin");
+type Mount = Relationship<typeof pivot, readonly [Sheet, typeof stand] | { [pin]: Sheet }>;
+const pair: Mount = { id: pivot, endpoints: [panel, stand] };
+const single: Mount = { id: pivot, endpoints: { [pin]: panel } };
+type Broken = Relationship<typeof pivot, { moving: Sheet } | { moving: Sheet, [pin]: number }>;
+// @ts-expect-error Every declared alternative must identify all of its endpoints.
+const hidden: Broken = { id: pivot, endpoints: { moving: panel, [pin]: 1 } };
+type Disjoint = Relationship<typeof pivot, { moving: Sheet } | { fixed: number }>;
+// @ts-expect-error A different set of role names cannot hide a number.
+const invalid: Disjoint = { id: pivot, endpoints: { fixed: 1 } };
+// @ts-expect-error Two anchors with the same shape can identify different subjects.
+const wrongEnd: Hinge["endpoints"]["moving"] = stand;
+// @ts-expect-error A representation in the base frame needs an explicit mapping.
+const wrongSheet: Sheet = { ...panel, outline: { local: base, width: 4 } };
+// @ts-expect-error Initial state needs an evolution rule.
+const incomplete: Sheet["motion"] = { initial: 0 };
+```
+
+## Describe a mechanical load
+
+A receiver declares whether it takes a force (`N`) or an impulse (`N s`).
+Place the load in world coordinates or in the target's own local frame.
+A mapping has independent input and output frames. It can be authored without
+knowing which integration will eventually consume the description.
+
+```ts
+import type { AppliedLoad, LoadReceiver, Operation, Point, Quantity } from "@promptctl/candymotion";
+
+const plateId = Symbol("plate"), grainId = Symbol("grain");
+const plate = { id: plateId, accepts: "N" } as const satisfies LoadReceiver;
+const grain = { id: grainId, accepts: "N s" } as const satisfies LoadReceiver;
+type Local = Point<{ local: typeof plateId }>;
+const project: Operation<Local, Point<"screen">> =
+  p => ({ frame: "screen", x: 10 * p.x, y: 10 * p.y });
+const port: Local = { frame: { local: plateId }, x: 1, y: 2 };
+const pixel = project(port);
+if (pixel.x !== 10 || pixel.y !== 20) throw Error("projection");
+
+const force: AppliedLoad<typeof plate> = {
+  target: plate, at: port,
+  x: { unit: "N", value: 5 }, y: { unit: "N", value: 0 },
+};
+const push: AppliedLoad<typeof grain> = {
+  target: grain, at: { frame: "world", x: 3, y: 4 },
+  x: { unit: "N s", value: 0.4 }, y: { unit: "N s", value: 0 },
+};
+const brightness: Quantity<"brightness"> = { unit: "brightness", value: 0.8 };
+const impulse: Operation<Quantity<"N s">, number> = amount => amount.value;
+if (impulse(push.x) !== 0.4 || force.at.x !== 1) throw Error("load");
+
+// Checking the port selects the entire receiver for the corresponding load.
+function atOrigin(target: LoadReceiver): AppliedLoad<LoadReceiver> {
+  const at: Point<"world"> = { frame: "world", x: 0, y: 0 };
+  if (target.accepts === "N") return { target, at, x: force.x, y: force.y };
+  return { target, at, x: push.x, y: push.y };
+}
+if (atOrigin(plate).x !== force.x || atOrigin(grain).x !== push.x) throw Error("receiver");
+
+// @ts-expect-error The projection consumes a plate-local point.
+const projectedTwice: Parameters<typeof project>[0] = pixel;
+// @ts-expect-error A screen result needs an explicit inverse mapping.
+const back: Local = pixel;
+// @ts-expect-error A displayed pixel is not a physical application point.
+const displayed: typeof force = { ...force, at: pixel };
+// @ts-expect-error A local application point belongs to the specific receiver.
+const other: typeof push = { ...push, at: port };
+// A world point is meaningful even if the specific receiver is still unknown.
+const worldLoad: AppliedLoad<LoadReceiver> = { ...force, at: { frame: "world", x: 1, y: 2 } };
+// @ts-expect-error A receiver without a known identity cannot establish a local match.
+const unbound: AppliedLoad<LoadReceiver> = { ...push, at: port };
+// @ts-expect-error A load must say where it acts.
+const missing: typeof push = { target: grain, x: push.x, y: push.y };
+// @ts-expect-error An impulse cannot be integrated a second time as force.
+const mixed: typeof force = { ...force, x: push.x };
+// @ts-expect-error Brightness cannot supply mechanical impulse.
+const spark: typeof push = { ...push, x: brightness };
+// @ts-expect-error A visual value is not a physical edit.
+const edit: AppliedLoad<typeof grain> = brightness;
+// @ts-expect-error Naming a subject alone does not make it a load receiver.
+type Unsupported = AppliedLoad<{ id: typeof grainId }>;
+```
+
+A single input may accept either complete description. The target determines
+which measurements and local frame go with it.
+
+```ts
+import type { AppliedLoad, LoadReceiver } from "@promptctl/candymotion";
+
+const a = Symbol("a"), b = Symbol("b");
+const push = { id: a, accepts: "N s" } as const;
+const press = { id: b, accepts: "N" } as const;
+type Input = AppliedLoad<typeof push | typeof press>;
+const local = { frame: { local: a }, x: 0, y: 0 } as const;
+const hit: AppliedLoad<typeof push> = {
+  target: push, at: local,
+  x: { unit: "N s", value: 1 }, y: { unit: "N s", value: 0 },
+};
+const accepted: Input = hit;
+// Paint on the provider creates no new requirement for a sender.
+const painted = { ...push, paint: "red" };
+const sameInput: AppliedLoad<typeof painted> = hit;
+// @ts-expect-error A union of receivers still requires the matching load.
+const crossed: Input = { ...hit, target: press };
+// @ts-expect-error Only the second target takes a force.
+const swapped: Input = { target: { id: a, accepts: "N" }, at: local, x: { unit: "N", value: 1 }, y: { unit: "N", value: 0 } };
+// @ts-expect-error Even a generic receiver cannot mix force and impulse.
+const mixed: AppliedLoad<LoadReceiver> = { ...hit, y: { unit: "N", value: 0 } };
+
+// A provider may leave the decision open until it prepares the load.
+type Choice = { id: typeof a | typeof b, accepts: "N" | "N s" };
+const ready: AppliedLoad<Choice> = hit;
+// @ts-expect-error Both components must use the unit chosen by the receiver.
+const mixedAxes: AppliedLoad<Choice> = { ...hit, y: { unit: "N", value: 0 } };
+// @ts-expect-error The receiver chooses the unit for the entire load.
+const wrongUnit: AppliedLoad<Choice> = { ...hit, target: { id: a, accepts: "N" } };
+// @ts-expect-error The application point belongs to the chosen receiver.
+const wrongFrame: AppliedLoad<Choice> = { ...hit, target: { id: b, accepts: "N s" } };
+```
+
+## Bind a property to geometry
+
+A corner describes one use of a point by a face. Here two faces share a point
+but use opposite ends of the artwork. The consumer supplies a face lookup
+explicitly when a per-face value should apply to each corner.
+
+```ts
+import type { Attribute, Point, Quantity, Selection } from "@promptctl/candymotion";
+
+const sheet = Symbol("sheet"), copy = Symbol("copy");
+type UV = Point<"artwork">;
+const corner = { representation: sheet, domain: "corner" } as const;
+const face = { representation: sheet, domain: "face" } as const;
+type Corner = typeof corner & { id: symbol };
+type Face = typeof face & { id: symbol };
+const origin = { representation: sheet, domain: "point", id: Symbol() } as const;
+const left: Face = { ...face, id: Symbol() };
+const right: typeof left = { ...left, id: Symbol() };
+const a = { ...corner, id: Symbol(), point: origin, face: left } as const;
+const b = { ...a, id: Symbol(), face: right };
+const first: UV = { frame: "artwork", x: 0, y: 0 };
+const last: UV = { ...first, x: 1 };
+const ink: Attribute<Corner, UV> = {
+  ...corner,
+  read: c => c.id === a.id ? first : last,
+};
+if (a.point !== b.point || ink.read(a).x !== 0 || ink.read(b).x !== 1) throw Error("seam");
+
+const faceInk: Attribute<Face, UV> = {
+  ...face,
+  read: f => f.id === left.id ? last : first,
+};
+const converted: Attribute<typeof corner & { face: Face }, UV> = {
+  ...corner,
+  read: c => faceInk.read(c.face),
+};
+if (converted.read(a).x !== 1 || converted.read(b).x !== 0) throw Error("face lookup");
+const third = { ...a, id: Symbol() };
+if (converted.read(third) !== last) throw Error("reused face");
+
+// Direct ink needs no topology. Face lookup needs no corner identity.
+if (ink.read({ ...corner, id: a.id }) !== first ||
+    converted.read({ ...corner, face: left }) !== last) throw Error("independent readers");
+
+const piece: Selection<typeof sheet, "piece"> = { representation: sheet, domain: "piece" };
+const mass: Attribute<typeof piece, Quantity<"kg">> = {
+  ...piece, read: () => ({ unit: "kg", value: 2 }),
+};
+if (mass.read(piece).value !== 2) throw Error("mass");
+const height: Attribute<Selection<typeof sheet, "point">, number> = {
+  representation: sheet, domain: "point", read: () => 3,
+};
+const instance = { representation: sheet, domain: "instance" } as const;
+const visible: Attribute<typeof instance, boolean> = { ...instance, read: () => true };
+if (height.read(origin) !== 3 || !visible.read(instance)) throw Error("domain");
+
+// @ts-expect-error A face cannot supply independent values at its corners.
+const implicit: typeof ink = faceInk;
+// @ts-expect-error The point alone does not specify either corner.
+const pointOnly: Parameters<typeof ink.read>[0] = origin;
+// @ts-expect-error A copied shape has its own representation.
+const foreign: Parameters<typeof ink.read>[0] = { ...a, representation: copy };
+// @ts-expect-error Per-instance data cannot supply a piece property.
+const wrongDomain: Parameters<typeof mass.read>[0] = instance;
+
+// The provider supports several domains. This binding selects just one.
+type Available = Selection<typeof sheet | typeof copy, "face" | "corner">;
+const shade: Attribute<Available, number> = { ...face, read: () => 1 };
+if (shade.read(left) !== 1) throw Error("shade");
+// @ts-expect-error This binding selected the face domain.
+const cornerShade: Parameters<typeof shade.read>[0] = a;
+// @ts-expect-error The copied sheet was available but was not selected.
+const otherShade: Parameters<typeof shade.read>[0] = { ...face, representation: copy };
+// @ts-expect-error A bound reader needs a particular representation.
+const unbound: Attribute<Selection<symbol, "face">, number> = { ...face, read: () => 1 };
+```
+
+A selection can address a batch. The provider holds the storage. The reader
+can use another provider without changing its selection or copying the array.
+
+```ts
+import type { Attribute, Selection } from "@promptctl/candymotion";
+
+const cloud = Symbol("cloud"), tileId = Symbol("tiles");
+const points: Selection<typeof cloud, "point"> = { representation: cloud, domain: "point" };
+const heights = new Float32Array([2, 5, 8]);
+type Elevation = Attribute<typeof points, Float32Array>;
+const elevation: Elevation = { ...points, read: () => heights };
+const buffer = new Float32Array([0, 2, 5, 8]);
+const window = buffer.subarray(1);
+const revised: Elevation = { ...points, read: () => window };
+const read = (source: Elevation) => source.read(points);
+if (read(elevation) !== heights || read(revised) !== window) throw Error("copy");
+// @ts-expect-error The same storage attached to another cloud is a different selection.
+const elsewhere: Parameters<typeof elevation.read>[0] = { ...points, representation: Symbol("other") };
+const tiles = { representation: tileId, domain: "face" } as const;
+type Either = Attribute<typeof points | typeof tiles, Float32Array>;
+const allowed: Either = elevation;
+// @ts-expect-error One selection cannot borrow the other selection's domain.
+const crossed: Either = { representation: cloud, domain: "face", read: () => heights };
+```
+
+## Follow a material split
+
+Use `translatedPartition` for a supplied set of faces that keep their orientation.
+Each result face supplies its coverage in local coordinates and the source location
+of its origin, or declares a newly exposed surface. Face keys belong to one
+representation. An uncovered location has no sample. A covered cut face has
+a sample with no inherited artwork. An incompatible frame raises a `RangeError`.
+
+In `example/ring.ts`, `sourceAt` traces lettering back to the original sheet.
+The anchor uses `survivors` on the same partition. At the cut, the anchor needs
+an explicit choice between both front faces. The example moves the packed
+records and repeats both queries without a renderer or physics engine.
+
+## Edit a live value
+
+A description can be installed more than once. Each installation gets its own
+reference. Read and edit through that reference. Even worlds created with the
+same scope symbol have separate memberships.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const stage = createWorld(Symbol("stage"));
+const sheet = { id: Symbol("sheet"), initial: 3 };
+const installed = stage.install(sheet);
+if (!installed.accepted) throw Error(installed.cause);
+const width = installed.result;
+const edit = stage.set(width, 5);
+if (!edit.accepted) throw Error(edit.cause);
+const current = stage.read(width);
+if (!current.accepted || current.result !== 5) throw Error("width");
+```
+
+For structured data supply a capture function that preserves the value when
+it enters or leaves the world. An immutable value may pass through unchanged.
+The example in `example/membership.ts` copies a mutable width record.
+
+An edit borrows its arguments while the proposal is being checked and
+prepared. Keep them stable until the edit or advancing call returns.
+Storage owners capture values only after the declaration passes membership
+checks. If a later callback reuses a scratch object, pass an owned copy to
+the draft. In particular, use the decision captured by `transform` directly
+in the draft instead of copying it into a shared temporary.
+
+Use `stage.withdraw(reference)` to retire an admission. Use
+`stage.replace(reference, description)` to remove it and install a new one
+in one revision. Only the returned reference addresses that replacement.
+Even reinstalling the same description leaves old commands inactive.
+
+A provider can use `world.admit` to supply a fresh `Location` backed by its own
+storage. In `example/packed.ts` one member moves twice in a packed array.
+Its original reference follows it. The provider locates the row when it reads
+or publishes the value. Preparation leaves accepted data intact. Publication
+and retirement must complete synchronously without failure. The remaining
+rows are available in bulk without individual references.
+
+Use `world.borrow(layout, select, use)` to read a packed range of scalar
+values at one revision. The provider selects an array-like range from the
+current layout. The consumer can read its length and call `at(index)` until
+the synchronous callback returns or throws. Copy the values you need within
+that callback. A saved accessor expires and the world cannot edit or advance
+during this access period. The result carries the same stamp as a value read.
+
+A provider can make another edit while preparing a change. The world checks
+the target again before publishing it. During publication, a nested read or
+edit is refused with `publication in progress`. This keeps a provider from
+changing which member owns the row under an active write.
+A provider reading live storage gets the same protection against moves
+until it returns. Capturing a previously selected value can still start an
+independent edit. That read reports the revision it selected.
+
+## Connect live endpoints
+
+`world.connect(["stand", anchor], provider)` selects the named stand and the
+symbol-keyed anchor once. The returned lifetime keeps both endpoints available.
+Withdraw that connection to release its uses. Another connection to the same
+endpoint can still require it. The refusal reports the actual role key.
+
+In `example/connections.ts` the same provider contract works with inherited
+getters, different private caches and unrelated data that would throw if read.
+
+A role can require a particular value. For example, use
+`world.connect([{ role: "length", accepts: positive }], { length })` with
+a plain function `positive(n: number)` returning `n > 0`. Each rule applies
+at connection time and to later writes until that connection ends.
+A method runs on its declaring requirement, so it can read its own settings.
+For a function requiring no receiver, supply `positive.bind(undefined)`.
+A provider's `prepare` returns `read()` for an independent view of the proposed
+value and a synchronous `publish()` that installs the same value. As with a live
+reading, a rule may keep its sample without gaining access to the stored data.
+In `example/limits.ts` a change to the caller's copy leaves the
+prepared length and the decision unchanged.
+
+## Change several values together
+
+Use `world.edit(edit => { edit.set(left, 4); edit.set(right, 5); })` to change
+both endpoints at one revision. A duplicate assignment or refused value
+leaves the whole group unchanged. In `example/edits.ts` the second provider
+prepares its change while the previous pair is still readable.
+
+An edit can install both ends of a spring and its connection in the same
+revision. Each local name belongs to the current edit. Return the names
+whose live bindings the application needs, in order.
+
+```ts
+import { createWorld } from "@promptctl/candymotion";
+
+const world = createWorld(Symbol("stage"));
+const point = { id: Symbol("anchor"), initial: 4 };
+const pair = world.edit(edit => {
+  const left = edit.install(point);
+  const right = edit.install(point);
+  const spring = edit.connect(["left", "right"], { left, right });
+  return [left, right, spring] as const;
+});
+if (!pair.accepted) throw Error(pair.cause);
+const [left, right, spring] = pair.result;
+if (world.withdraw(left).accepted) throw Error("lost the spring");
+```
+
+See `example/assembly.ts` for a separate grip, a refused connection and a
+provider that moves a row during an edit.
+
+To replace a connected group, withdraw the old connection, replace the
+endpoints and connect the replacements in one edit. The order of withdrawal
+relative to the other declarations does not change which rules survive.
+In `example/replace.ts` a second connection still enforces a positive length
+after the first connection releases its upper limit.
+
+Use `edit.admit(allocate)` for a location that owns resources. If allocation
+throws, the provider releases its partial acquisition before throwing. The
+rejection identifies the provider and preserves its error. The world retires
+completed acquisitions in reverse order if the proposal fails. See
+`example/resources.ts` for two failure points and a successful retry.
+
+A prepared write that owns temporary resources can supply a synchronous
+`discard()`. Rejection discards the prepared change and keeps the location.
+Acceptance calls `publish()` once on a surviving destination. When a solver
+supplies a final value to a collector that retires the donor in that same
+interval, the collector sees the prepared value. The world discards that
+preparation and retires the old storage directly. Publication and cleanup
+must complete without failure.
+
+## Reserve a destination
+
+`world.slot(description)` installs a location with capacity for one claim.
+Use `world.connect(["piece", claim("target")], { piece, target })` to reserve
+it. A plain role reads a target without reserving it. The application supplies
+the matches. `example/claims.ts` swaps two pairs atomically, moves a target
+without moving its piece and removes a target while keeping the piece.
+
+`world.claimAt(target)` observes the accepted choice at this revision.
+Its result is `undefined` for a vacant slot. Otherwise it names the owner
+and its declared endpoint roles, identities and exclusivity. These detached
+records require no value reads. See `example/policy.ts` for a policy that
+uses only the lookup and candidate identities.
+
+Call `world.dispose()` to end remaining connections, retire the world's
+locations and end live access. Detached readings remain usable. In
+`example/dispose.ts` the provider releases its shared resource only after
+both worlds have given back their locations.
+
+## Use one calculation directly and in a world
+
+`bind` resolves just the listed roles at installation. The final function
+builds the operation's input from their readings, in declaration order.
+`evaluate` returns the result with its revision and leaves the world unchanged.
+
+```ts
+import { createWorld, type Operation } from "@promptctl/candymotion";
+
+const twice: Operation<number, number> = n => n * 2;
+const world = createWorld(Symbol());
+const created = world.edit(edit => {
+  const width = edit.install({id: Symbol(), initial: 3});
+  return [edit.bind(twice, ["width"], {width, label:"panel"}, n=>n)] as const;
+});
+if (!created.accepted) throw Error(created.cause);
+const [query] = created.result;
+const reading = world.evaluate(query);
+if (!reading.accepted || reading.result !== 6 || twice(3) !== 6) throw Error("width");
+```
+
+Only the selected width must stay available until withdrawal of the query.
+In `example/query.ts`, changing a label leaves the operation alone. A second
+calculation samples a fade at supplied presentation times in either order.
+
+For a calculation with multiple inputs, the world selects every reading at
+one revision before calling your capture functions or projection. In
+`example/area.ts`, a capture changes a 3 × 4 panel to 8 × 9. That evaluation
+still returns 12. The next returns 72.
+
+`example/coverage.ts` supplies face areas and a mask from separate providers.
+Each exposes one view over its own buffer. The projection selects both views
+for the same face domain. The operation sums the area at covered positions
+without installing the individual faces.
+
+In `example/pressure.ts` one operation uses an area and the incident intensity
+from the same accepted revision. A plate supplies projected area directly.
+A flake population supplies it from the selected row's area and orientation.
+The result retains the point of application in the world frame.
+
+`example/wind.ts` binds the same drag operation to a dust particle and a row
+from an ember population. An analytic field and a table agree at the supplied
+instant. Changing one spatial sample affects only the particle at that point.
+
+## Propose inputs to a receiver
+
+`propose` gives a nonempty batch of compatible inputs to the receiver's
+operation. In `example/contributions.ts` a plate keeps each load with its
+point of application. The air model sums compatible impulse reactions.
+The same receiver can take a supplied load or the result of the pressure
+calculation. Sampling this proposal leaves momentum unchanged.
+
+## Change a selection
+
+Use `edit.patch(quantity, selection, value)` to change a range in a shared
+quantity. The provider identifies logical elements from `start` (inclusive)
+to `end` (exclusive). Their storage slots can move. A patch supplies
+`replace(whole, value)` to return a new whole that changes only its range.
+Keep the selection stable during use. Treat borrowed data as immutable.
+
+Overlapping writes to the same quantity fail together. Disjoint patches
+prepare one complete value. If a different edit publishes a change to that
+quantity during preparation the older patch fails, leaving the other edit
+intact. See `example/windows.ts` for compaction and independent columns.
+
+## Calculate one result from another
+
+In `world.edit`, use `draft.derive(output, operation, roles, sources, project)`.
+Choose `accepted(x)` for the value before the round and `current(x)` for the
+result prepared by its producer. A current input requires a producer for the
+requested quantity. Several disjoint `portion(quantity, segment)` outputs can
+share storage without becoming a single producer for the whole quantity.
+For a whole structured result use `whole(quantity, same)`. Its comparison
+must cover every observable part of the result. Scalar destinations can be
+given directly. An outside edit that leaves the result equal does no work.
+A segment supplies `read` as well as `replace` so an outside edit only
+wakes the writer when its output changes. For a structured segment pass
+its comparison as a third argument. A one-off `draft.patch` still needs
+only the range and replacement operation.
+
+Call `world.calculate()` to publish a round. In `example/round.ts`, adding
+one to 2 and doubling the current result gives 6. Doubling the accepted input
+gives 4 in that same round. Reversing installation order preserves both
+answers. A failed operation or rejected destination leaves the round
+unpublished. Independent edits survive. An edit that invalidates the graph
+or selected data makes the round stale. Retry against the new inputs.
+
+## Choose which changes matter
+
+Use `accepted(panel, p => p.width)` to depend on width. Changing paint on
+that panel leaves the physical calculation idle. Scalars use `Object.is`.
+For a structured reading, supply the selection and its domain comparison,
+for example `current(size, s => s, (a, b) => a.width === b.width && a.height === b.height)`.
+Only ignore a difference that leaves the operation's result unchanged.
+The provider independently controls whether it copies or lends immutable
+data. A retained copy belongs to its reader.
+
+`world.needsCalculation` reports pending calculations. New calculations
+run once. A changed current result reaches its readers in the same round.
+A changed accepted input requests the following round. An idle call to
+`calculate()` leaves the revision unchanged. See `example/change.ts` for
+a calculation with both timings and `example/joint.ts` for publishing a
+single solution to multiple destinations with `draft.solve`.
+
+## Advance a solver
+
+In a timed edit use `draft.evolve(outputs, rule, roles, sources, project)`.
+Each installation has its own history. A rule supplies `initial`, a capture
+function for structured history, and `evolve(previous, input, interval)`.
+It may check the step with `supports` before installation. The interval
+gives the start and end ticks and the shared duration. A solver can choose
+its own subdivisions inside that interval. See `example/integration.ts`.
+
+Return the next history, one fixed tuple of outputs and the work still
+needed. A need such as `{ kind: "advance", cause: "moving" }` requests
+another interval. Direct `calculate()` runs pure work only. A current
+reader downstream of a solver waits for simulation time. In
+`example/coupled.ts` refusing either output keeps both values, history
+and time together at the last successful interval.
+
+A solver that loses its numerical state must return
+`{ kind: "lost state", error }`. The advance report and `world.fault` identify
+the solver, cause, tick and last complete revision. Live reads and further
+work stop. Retained readings and the completed part of the call stay valid.
+Dispose the world and use a fresh one. See `example/fault.ts`.
+
+For a recoverable refusal, throw from the operation and leave accepted
+state intact. A solver must stage its work or be able to recover it when a
+later consumer rejects the interval.
+
+## Submit a physical input
+
+Use `draft.receive(outputs, receiver, rule)` for an evolution that accepts
+contributions. The receiver combines a nonempty batch once per attempt.
+On an interval without a batch the rule gets `undefined`. The receiver
+owns the physical meaning of the input, including its units.
+
+An integration can also depend on ordinary readings. In
+`example/damping.ts` the same participant takes a changing coefficient
+and a batch of impulses. Supply the roles, inputs and projection before
+the evolution. The projection receives the reduced batch or `undefined`
+followed by the selected readings. Changing a coefficient on its own
+wakes the integration with no impulse.
+
+Use `draft.submit(body, "strike", impulse, copy)` for the next interval.
+Structured amounts require a capture policy. Submission is pending until
+acceptance. A refused attempt preserves the amount for retry. Withdrawing
+the receiver cancels any unspent submissions. The advancing call's
+`transfers` identify each accepted input and its interval.
+See `example/submit.ts` for continuing motion after a one-time input.
+
+Use `draft.contribute(body, supply, operation, roles, inputs, project, copy)`
+to send the operation's result to that same receiver during an interval.
+The supply names the source and decides what the amount means. Return
+`"once"` to send it this interval, `"repeat"` to send it and request the
+next interval, or `"wait"` to send nothing. A changed input wakes a waiting
+sender. The receiver can keep evolving independently. In `example/forces.ts`
+two opposite loads turn the plate, a lamp switches off and a separate
+zero-valued measurement is delivered once.
+
+For a two-way transfer give `draft.transfer` the pair `{ from, to }`.
+Both receivers consume `Flow<Q>`. They see separate views of one amount
+with directions `"debit"` and `"credit"`. If either refuses, the whole
+interval remains unspent. The transfer record identifies both ends.
+The projection gets the actual interval after its declared readings.
+In `example/exchange.ts` drag samples air at the interval start and uses
+its duration. A prescribed wind needs only the one-way form.
+
+## Report a solved exchange
+
+A joint solver that has already integrated an impulse returns its outputs
+and `exchanges: [exchange(0, 1, "impact", impulse, copy)]`. The two positions
+identify distinct outputs in that solver's layout. The `"solved"` record
+names the solver, actual bindings and any covered ranges. It never enters
+a receiver. Use the amount's own capture rule for data such as the contact
+point and vector in `example/contact.ts`. A failed interval publishes no
+record, and earlier accepted intervals remain in the call's report.
+
+For one packed solver output use `whole(target, same, {has, exchanges})` in its
+output layout. Both functions read the same proposed sample. Return the
+exchanges between member symbols from `exchanges(sample)`, using the usual
+`exchange(from, to, source, amount, ...capture)`. A self exchange or an end
+outside `has(sample, id)` refuses the interval. The receipt names the one
+output in both positions and identifies the actual ends in `members`.
+See the two reservoirs in `example/contact.ts`.
+
+## Resolve a physical consequence
+
+A transformation runs an evolution with a decision as its result.
+`draft.transform(rule, roles, provider, project, resolve, copy)` captures
+a structured decision before another solver can reuse the same buffer.
+Omit `copy` for a scalar. After all evolutions, `resolve(decision, edit, self)`
+can propose membership changes in that same interval. Each call has its own
+draft and local names. Return local names as a tuple and read the accepted
+bindings, interval and revision from `advance.bindings(owner)`.
+
+In `example/flight.ts` a vessel loses 8 mL to a new parcel. The resolution
+sets the remaining amount, installs the parcel and records the movement
+with `edit.move(from, to, source, amount, copy)`. Each change needs a debit
+or donor retirement and a destination written or installed by that same
+resolution. `edit.exit(from, source, amount, copy)` records an explicit exit
+with retirement. Cancellation alone produces no such record. A surviving
+writer still owns its outputs. In `example/collection.ts` one decision
+replaces the receiver with its updated inventory and retires the donor.
+The new receiver first advances in the next interval.
+
+### Remap an attachment when material splits
+
+In `example/fracture.ts`, damage reaches the threshold on the second
+interval. The resolver supplies two region identities to `edit.split`,
+a share for each and a check on the combined mass and momenta. Each share
+is captured before the provider supplies another. The check sees its own
+view. If it succeeds, the resolver can use the returned local names to
+connect the successor that contains the live attachment point. The material
+distribution and attachment must both succeed for any child to go live.
+
+The accepted split record links each region to its binding and quantities.
+The previous body and connection retire in that revision. A point on the
+seam requires the author's choice. A unique surviving location needs none.
+
+## Observe accepted changes
+
+Use `world.watch([accepted(panel, p => p.width)], width => width > 3, notify)`
+to receive an initial sample and one evaluation per relevant accepted revision.
+The callback gets the result, revision and, for a timed world, the tick.
+A grouped edit delivers one consistent sample. The watch ends on withdrawal
+of a required reading, explicit `unsubscribe()` or disposal. A failing
+observer stops and reports its own `failure`. Other readers keep working.
+See `example/gauge.ts`.
+
+An active controller uses `world.control(inputs, measure, (sample, respond) => …)`.
+Submit an edit during the callback with `respond(d => d.set(target, value))`.
+The returned receipt gets its `outcome` after this delivery finishes. Responses
+run in submission order, each at its own edit boundary, before the next
+simulation interval. Unsubscribing leaves already submitted edits in place.
+The triggering edit or interval reports its own revision.
+
+For immediate feedback, the measured scalar identifies the controller’s
+progress. Use `respond(edit, progress)` when progress depends on another
+quantity, such as a remaining count. A structured measurement requires
+that explicit scalar. Returning to the same controller and progress value
+along one chain refuses the repeating request with `repeated response`
+and stops that controller. Two separate submissions can still be equal.
+See `example/controller.ts`.
+
+## Emit an occurrence
+
+Use `draft.onInterval(({ end }) => ({ occurrences: [end.value], needs: [] }))`
+for an alarm on the next interval. No input, stored output or history is
+required. A solver can include `occurrences` in its result too. Each scalar
+payload receives a distinct identity, origin, tick and revision in the
+advancing call's `occurrences`. Within a tick this report follows physical
+instant, breaking ties by producer declaration order and then array order. Refused attempts
+contribute nothing. See `example/alarm.ts`.
+
+Pass the producer to `world.subscribe(producer)` for a reader of subsequent
+occurrences. Each `read()` returns this reader’s unread batch. The events
+carry the same identities as the host report, even between slow reads.
+See `example/deliveries.ts` for independent readers and a failed interval.
+
+To merge streams, pass producers in the desired tie order, for example
+`world.subscribe(second, first)`. Earlier revisions and instants still come
+first. Each producer keeps its local order. A duplicate or inactive source
+refuses the entire request. The host report uses declaration order for ties.
+
+A scalar occurrence happens at the interval end. For an earlier event, supply
+`{ payload, offset: { unit: "simulation ms", value: 2 } }`. The offset is
+measured from the interval start. An offset outside the step refuses the
+interval. The event carries that offset and its integer publication tick.
+See `example/instant.ts` for a merge of three producers.
+
+Withdrawal ends delivery after any final accepted events and one retirement
+record. In a merged stream the other producers remain active. Calling
+`unsubscribe()` on the reader instead drops everything unread. See
+`example/retirement.ts`.
+
+## Inspect live connections
+
+`world.inspect()` returns an observation stamped with the accepted revision
+and, for timed worlds, the simulation tick. Compare member IDs with your
+bindings. `connections` lists ordinary roles and claims. `work` lists
+calculations, their selected inputs, destinations and contribution routes.
+Each ready operation has a `trigger` with the first reason it became due.
+Later changes share that execution. A refused attempt retains its trigger.
+`waits` lists explicit change filters. In a timed world `scheduled` lists
+pending work in dispatch order and `wake` gives the current host request.
+Pausing removes the host request while preserving the work. If one host
+delay cannot represent a request, `unavailable` identifies its simulation
+tick. The request remains pending and can be reached in smaller steps.
+`responses` counts pending controller edits. See `example/reasons.ts`.
+
+The view retains those identities and ranges without reading a value or
+running a rule. See `example/inspect.ts`.
+
+A passive recorder can call `world.trace([accepted(width)], log)`. Its
+subscription starts at the next accepted revision. Each record lists the
+initiating work, calculations evaluated, assignments with their ranges and
+owners, and withdrawals. `changed` contains the positions of the selected
+readings that actually changed. Use an empty input list for revision evidence
+alone. A controller response gets its own revision. Match its controller ID
+with the subscription’s `controller` field. Refusal adds no record.
+See `example/trace.ts` and `example/collection.ts`.
+
+Match the IDs in `trace.transfers` to the amounts in the advance report.
+For a computed contribution, `origin.owner` identifies the installed sender.
+For a submission, `origin.revision` and `origin.index` identify the accepted
+record and its entry in `submissions`. Two independent producers can share
+the same source label. See `example/attribution.ts`.
+
+In `example/opening.ts`, editing the selected face changes its width to
+4 while its published area is still 6. The next pure round publishes 8.
+The gate inspects that area in the next interval, then waits with the
+opening still uncovered. A current query reads the latest accepted values.
+Keep the earlier query result to refer back to its revision.
+
+## Ask when to advance
+
+`world.time.wake` gives the next physical tick and the host delay to reach it.
+When it is undefined, a host can leave its physical timer disarmed. Recheck
+after an edit, wake or playback change. A live body or an unsatisfied
+condition can remain in a sleeping world indefinitely. Pause retains work.
+`world.needsCalculation` only describes what a direct pure round can do.
+See `example/rest.ts`. The timer in `example/host.ts` compares absolute
+host deadlines after elapsed time is accounted for. Its callback returns
+true once for the live timer. Ignore cancelled or duplicate callbacks.
+`example/sleeper.ts` exercises both cases and the 0.045× playback rate.
+
+Return `{ kind: "change", input: "width", cause: "clamp width" }` in
+`needs` to wait for the declared width reading. Only the selected roles
+wake the solver on input changes. Every declared input remains available
+when it runs. Without a change filter, changes to any declared input can
+wake it. An accepted result replaces the previous requests. See
+`example/wait.ts`.
+
+A solver can return `{ kind: "at", tick, cause: "cooldown" }` alongside
+a change wait. Choose a tick after the interval being proposed. At the
+deadline the participant becomes ready for the interval that starts there.
+If it runs earlier, its accepted needs replace the old deadline. See
+`example/replace-deadline.ts`. At the last exact tick, a resting result or
+a one-shot update can still commit. An edit or result requiring a further
+interval is refused with `unrepresentable interval`.
+
+For a one-shot source use `draft.at(tick, "open valve", signal, n => n + 1)`.
+This retains the signal until the update succeeds or the request is withdrawn.
+At the specified future simulation tick the operation receives the then-current
+value. Failure leaves the source due, and the advance reports all completed
+intervals. Correct the condition and retry with `time.advance(0)`, or withdraw
+the source. See `example/source.ts` for both scheduled and live input timing.
+
+At a shared tick the completed interval publishes first. Then `draft.queue`
+has the same arguments as `draft.at` and runs in submission order together
+with `draft.queueRelease(tick, cause, binding)`. A release withdraws a
+still-live binding. Sources run next in declaration order, after responses to earlier edits have run.
+A response takes its place behind already queued edits at that tick.
+A response to one source can still cancel a later source. Cancelling a pending
+source leaves earlier effects in place. See `example/queued.ts`.
+
+Use `draft.emitAt(tick, "contact", "tap")` for a one-shot occurrence.
+It publishes at the requested instant and retires in that revision. The
+advance report and each subscriber see the same fact. It needs no output
+value or subsequent solver interval. See `example/timed-emission.ts`.
+
+## Advance simulation time
+
+Use `createTimedWorld(scope, { unit: "simulation ms", value: 10 })` for a
+10 ms step. `world.time.advance(4)` requests four intervals. A host can
+instead supply `time.elapse({ unit: "host ms", value: 42.5 }, 1)`. This
+accepts at most one interval. With one completed step, `time.backlog` is 3
+and `time.remainder.decimal` is `"2.5"` simulation milliseconds. The clock
+uses the decimal spelling of each numeric input. The exact remainder can
+be closer to a full step than a JavaScript number can express.
+
+Each result reports `completed` and `tick`, including on refusal. Retry
+unpaid intervals with zero elapsed time. An explicit `advance(2)` that
+completes one interval leaves the other to request with `advance(1)`.
+The report includes all occurrences from completed intervals. See
+`example/elapsed.ts` and `example/prefix.ts`.
+
+`time.setRate(0.5, elapsed)` applies the elapsed host time at the previous
+rate and switches only on success. Without an elapsed argument it changes
+only future accumulation. `time.pause()` preserves the backlog and fraction.
+Elapsed calls during pause add nothing. `time.resume(0.5)` resumes at half
+rate. These controls leave catch-up to the next explicit request. Edits
+and pure calculations remain available while paused. Timed `world.read`
+and `world.evaluate` include the tick selected with the revision.
+
+`time.delayUntil({ unit: "simulation tick", value: 4 })` predicts host
+milliseconds. A paused clock gives `undefined`. Outstanding catch-up gives
+zero. If a numeric estimate falls just short, the request moves up to the
+next representable delay. The host still supplies actual elapsed time at
+wake. Querying the clock schedules nothing. See `example/deadline.ts`.
+
+## Sample a surface without a world
+
+In `example/sample-sun.ts` the same beam samples a suspended plate face and a selected flake at ticks 1, 3 and 1. A second beam and a point-only reader use the same surfaces. The attributes in `example/solar-surfaces.ts` own the conversion from packed geometry to world metres and projected square metres. A selection follows its flake when the last row moves into a vacated slot. A captured population remains readable after disposal.
+
+At 32 and 64 rows, each selected sample visits one row and copies no packed storage. Moving one row copies 32 bytes. Capturing all rows copies 1,024 and 2,048 bytes respectively into one new buffer. These counts cover Float64 data buffers and exclude identity tables, views and ordinary JavaScript objects. Sampling invokes no solver or scheduler.
+
+## Add an interaction to a live world
+
+Start with `example/solar-wind.ts`. On a one-kilogram body guided along world x, drag acts over 100 ms. A 4 m/s wind gives bodies moving at 0 and 6 m/s impulses of +0.4 and −0.2 N s. Changing only the second sample to 6 m/s removes its impulse. The mechanical receiver in `example/solar-mechanics.ts` accepts force at a point and integrates the combined load once.
+
+In `example/solar-pressure.ts`, a fully absorbing surface receives incident intensity times projected area divided by light speed. The author specifies the sample tick and geometry. A current reading supplies the resulting force to that same receiver during the interval. `example/solar-loads.ts` checks individual points and forces as well as the aggregate motion.
+
+| Reading at tick 0 | Plate | Selected flake |
+| --- | ---: | ---: |
+| Projected area | 2 m² | 0.5 m² |
+| Force from light | 8 N | 0.5 N |
+| Impulse with wind and light | 1.2 N s | −0.15 N s |
+| Impulse behind a screen | 0.4 N s | −0.2 N s |
+
+The prescribed beam supplies an external load. For a simulated emitter, one transfer accounts for the recoil of the source and the impulse on the recipient. The screen removes only the light. The wind and mechanical definitions do not depend on the illumination law.
+
+In `example/solar-retarget.ts` an incompatible flake leaves the plate's next exposure pending. Replacing the beam's bindings in one edit redirects it to a valid flake. Both bodies keep moving. With half-second intervals their speeds go from 10 and 4.5 m/s just before replacement to 7 and 5 m/s after the next interval. Withdrawing the beam leaves wind alone to produce 5.5 and 4.5 m/s.
+
+## Let a world sleep with an unmet goal
+
+In `example/solar-rest.ts`, a gust ends at tick 1. That change is scheduled explicitly so even a body already moving at wind speed feels it. Both speeds reach zero at tick 2. The last drag evaluation at tick 3 requests no further work. The speed goal remains below 10 m/s, the flake keeps its connection and a reader still holds an unread stop. None needs a timer.
+
+A new exposure at tick 360003 wakes the light calculation. Only the flake moves in the next interval. Two different exposure instants deliver two impulses even when the force is equal. Copying the same reading, changing paint or adding a passive observer leaves the world asleep. The example checks the same motion at 1×, 0.045× and with playback changes during the run.
+
+The isolated collection probe runs this light interaction with 0, 32 and 64 unrelated sleeping bodies. A new sample evaluates the beam once. Adding a second receiver doubles delivery and integration while keeping one sample. One quiet tick and 360,000 quiet ticks both take two queue size checks, no collection traversal and no evaluations. These measurements count Map and Set operations, entries copied and collection allocations in one process. They exclude general heap allocation and wall time. There are no native solver calls.
+
+## Recover after an interval refuses
+
+In `example/solar-retry.ts`, the host supplies 250 ms for 100 ms steps. The first interval commits. If sampling or receiving the second exposure fails, the report identifies the participant and still contains the first transfer and speed event. The clock owes one step and retains 50 ms. After correcting the provider, calling `world.time.elapse({ unit: "host ms", value: 0 })` completes just that step. The body reaches 3.8 m/s, or 4.3 m/s if the plate's projected area changes to 3 m² before retry. The first report still accounts for its 8 N exposure after disposal.
+
+## Resume the edited experiment
+
+Run `npm --prefix packages/motion-v2 test` from the repository root. The installed consumer in `example/solar-continue.ts` saves at tick 1 with 250 ms carried forward, two unread velocity changes and a future exposure. It then continues, disposes the original world and restores into a new host with the bodies in reverse order.
+
+Two trials save the same geometry and speeds of 6 and 4 m/s. Only the beam's recipient differs. The fresh host reads that choice from `pair.route` and the scheduled instant from `pair.appointment`. At tick 2 the speeds must be 4 and 0 for the first route, 0 and 4 for the second. In the latter case the 4 N pulse cancels drag for one interval. The flake emits no change of speed that tick, but drag must act again after the pulse.
+
+The body supplies the rule for deciding whether sustained drag can still change its velocity. `example/solar-wind.ts` uses one, two and four internal updates per step. Their last representable speeds differ. Each sleeps without a tolerance or a global cutoff. The light and wind laws stay the same.
+
+For an exposure scheduled at tick 5, the next impulse arrives in the interval ending at 6 and the world rests at 8. Moving that appointment to tick 12 moves rest to 15. An edit wakes one restored branch while its peer keeps its own time and pending work. Removing the beam leaves the wind and both bodies live.
+
+## Continue in a fresh world
+
+In `example/rebind.ts`, request `world.checkpoint({guarantee:"exact", version})` at an accepted boundary. The version identifies compatible definitions, state meanings and policies for this in-memory assembly. Use `restore(saved, freshScope, version, (draft, pair) => ...)` to declare the live participants again. Pair each saved identity with exactly one local declaration and return the locals your host needs as a tuple. Use `pair.endpoint(owner, role)` to select the saved endpoint of a named relationship. In `example/fracture.ts` one assembly recovers either surviving attachment without a second record of the decision. The result provides the world, its typed bindings, and an identity lookup for comparing associations. Even a scope shared by two branches gives neither authority over the other.
+
+The version is an agreement by the author. The runtime checks membership and ordered bindings. Keep the concrete types of the original keys and fresh declarations so TypeScript can check values, submitted amounts and event payloads at pairing. Widening both sides to `Lifetime` erases that information. Supply equivalent operations, fresh closures for the new branch and no hidden evolving state. The retained inputs to capture functions are borrowed. Leave them unchanged and return either independent data or immutable shared data. For structured installations use `{exact: copy}` to declare independently retainable data. An ordinary capture function only promises a reading and cannot save a capability such as a field that samples a live host. Supply such operations in the fresh definition and keep their independent input data in storage. External storage opts in with `continuation: {exact: sample => ...}` when its detached reading completely describes it. The fresh provider uses that operation to take an independent copy before preparing its first row. Omit the capability if private state is missing. No callback, host resource or subscription is automatically reattached. Numerical agreement is unavailable.
+
+The same request on a timed world carries the exact clock, including owed steps and the unrounded remainder. A stateful participant declares `continuation: "exact"` when the captured prior includes all evolving data, including random state, and the version identifies the numerical configuration. Its fresh definition must provide the same guarantee. Its initial value is never replayed. Give a receiver of structured submissions its own `continuation: {exact: copyAmount}` policy for pending amounts. In `example/outstanding.ts` two equal submissions retain their original revision and distinct positions on retry. The accepted report of a solved exchange never enters that queue.
+
+Use `pair.outputs(owner)` for the ordered destinations and logical spans of a joint calculation. Input names remain independent of its outputs. For computed contributions, `pair.route(owner)` gives the saved receiving identity and any sending identity. In `example/routes.ts` the same assembly recovers either choice of target. Reading a route grants no authority to change it.
+
+For pending work, declare fresh update operations. Use `pair.appointment(owner)` to recover its time, cause and target or payload. `pair.retired(key)` represents a release target that has already gone. The queue retains original precedence even when declared in reverse. A failed input can leave a host controller response pending. Exact capture refuses that response by controller identity. `example/appointments.ts` covers these cases.
+
+See `example/resume.ts` for a fresh recorder and pin-dependent outcome. In `example/frontier.ts` independent readers retain the comparison they still need after a manual override.
+
+Pass simulation cursors in order to `world.checkpoint(request, fast, slow)`. The restored `readers` tuple continues each selected stream with its own unread facts and producer tie order. Earlier facts retain their IDs and point at the corresponding fresh or already retired origin. Selecting the same cursor twice preserves one delivery position. Saving consumes nothing. A new subscriber gets only later events. See `example/unread.ts`.
+
+### Install a mechanical observation
+
+Use `boxes(draft, rapier, scene)` from the optional Rapier entry inside a
+timed edit. Provide a gravity vector in m/s², centre coordinates and half
+extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
+is in m/s. The returned pair names a read-only pose collection and its
+numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
+missing body. Angle and angular velocity use radians and radians per second.
+A failed installation leaves the previous world intact. Withdraw both names
+in one edit to release the solve and its storage. An individual reading
+already captured from the collection survives their retirement.
+
+See `example/rapier-install.ts` for two independent worlds built from the
+same description and for a refusal during a later allocation.
+
+A submission to the numerical owner supplies a world-space `Strike` in N s.
+The receiver checks that the intended body can receive it before accepting
+the edit. A receiver can reject a permanently invalid input in
+`validateSubmission`. Its ordinary `receive` still combines all inputs at
+the interval, including computed contributions. Only a successful interval
+spends the accepted inputs. For simultaneous strikes on one body the
+receiver sums linear impulse and moment about the body's current centre of
+mass before changing velocity. Each component uses a deterministic,
+compensated sum. Opposing impulses can cancel without rounding away the
+body’s prior motion, and a pure couple can still turn it. Each receipt
+retains the original point and source.
+
+The integration takes one private Rapier snapshot at the start of each
+block of 128 physical steps. If an attempt fails, the next solve rebuilds
+from that snapshot and only the accepted native commands in the block.
+There is no application replay. A sleeping world adds nothing to this log.
+In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
+after rejecting tick 113. Restoring its position, angle and velocities
+alone delays sleep to tick 163 on the pinned fork.
+
+An ordinary refused interval can be retried. A nonfinite native state, a WebAssembly trap during
+integration or failure to reconstruct accepted native history stops the
+world with a numerical fault identifying the solver. The host still gets
+the completed intervals and their facts. Dispose the stopped world.
+A retained pose is suitable for display. It contains no contact history.
+An exact application checkpoint identifies this unsupported installation
+without interrupting the live simulation. See `example/rapier-loss.ts`.
+
+### Watch a supported box
+
+From the repository root run `npm --prefix packages/motion-v2 run demo`,
+then open [the local example](http://127.0.0.1:4173/). The checkout
+supplies esbuild and the pinned Promptctl Rapier fork. Click **Reset** to
+watch the drop again. Choose a slower speed for a closer look. Use **Detach
+view** during the fall. **Attach view** shows the same body at its current
+pose. Once the box rests, **Strike** sends an 8 N s impulse 0.5 m right
+of its centre. You can also strike while detached.
+
+**Floor response** records the first upward change in vertical speed after
+the lower edge reaches the platform. In this drop the edge crosses at tick
+55, the velocity responds at 56 and the body sleeps at 114. The readout
+uses the accepted motion of this fixture. It does not measure contact
+impulse. Time advances in 10 ms intervals even when the host changes speed.
+
+Run `npm --prefix packages/motion-v2 test` for the installed headless and
+display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
+1× after rest. Strike affects interval 199 to 200. The floor responds at
+281 and the box settles at 346. Both rests retain the original installation.
+
+### Watch a cut piece
+
+With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).
+The 6 kg right side of the ring lands on the support at tick 75 and sleeps
+at 151. **Floor response** here uses the first solved reaction for that
+pair. Detach during the fall and reattach after it lands. The picture uses
+the current pose and the recorder retains the response. **Highlight**
+fades for 200 ms of display time, including at rest. **Strike** applies
+24 N s upwards at the dark mark. Its offset turns the piece as it rises.
+
+The same `example/rapier-part.ts` runs without a canvas. For the pixel
+checks, open the browser console on the demo and run
+`await import("/app/rapier-windows.js")`. This runs the headless, one-view,
+two-view and irregular trials, checks the projected mark at two scales and
+prints work counts. The package tests run the same trials in Node without
+creating any DOM elements.
+
+### Follow a printed mark through two landings
+
+Run `npm --prefix packages/motion-v2 run demo` in the checkout. Open
+[Marked plate](http://127.0.0.1:4173/?study). A downward 12 N s impulse at
+the blue dot starts the plate turning. Watch the notch as it falls.
+The first solved landing is at tick 60. After the plate settles at 425,
+click **Strike** for an upward 24 N s impulse at the same point. It lands
+72 ticks after the strike, then settles on another side. **Withdraw** removes
+the plate and leaves the floor. **Reset** starts a fresh installation.
+
+Try [red ink](http://127.0.0.1:4173/?study&ink=red). In the browser console,
+`await import("/app/rapier-print.js")` checks the actual pixels for both
+colours during rotation and checks that the mark clears on withdrawal.
+It compares two views that skip frames
+and change rate with a headless run on the same physical ticks.
+
+Run `npm --prefix packages/motion-v2 test` for the clean installed examples.
+The package test compiles and runs the geometry consumer before it installs
+the Rapier fork.
+
+- `example/marked-cut.ts` recovers the original ink on the only surviving
+  front that contains the printed spot. In `example/print.ts` moving the
+  drawing 10 units to the right leaves the source at (3.5, 2).
+- `example/rapier-landing.ts` installs the plate using its source geometry.
+  The physical setup has no canvas or host timer. `example/rapier-study.ts`
+  supplies its accepted readings to the same presenter used for the box.
+- `example/rapier-coupon.ts` also cuts a 2 m square from a 4 by 2 m blank.
+  At unit density a horizontal force of 8 N over 10 ms gives 0.02 m/s.
+  Moving the point from 0.5 m above centre to 0.5 m below reverses the
+  spin from −0.015 to +0.015 rad/s. On the notched plate, moving just the
+  dot from x = 3.5 to x = 3.125 changes the first spin from −24/71 to
+  +3/71 rad/s. Both plates fall at 2.1 m/s after that first step.
+- `example/rapier-rehearsal.ts` refuses the first solved landing and
+  retries without adding time. The two accepted flights use 832 native
+  steps with 693 solved pair records. The refusal adds 60 native steps
+  including replay. An intervening 360000 idle ticks add none.
+
+## Locate material in a flat part
+
+In `example/region.ts`, construct `new Region(frame, contours)` directly
+from iterables of points in that representation. Each contour closes from
+its last point to its first. Omit the duplicate closing vertex. Contours
+must be simple and may nest but cannot touch or intersect each other.
+Each crossing toggles coverage regardless of winding or contour order.
+`locate(region, point)` returns `material`, `void` for an enclosed opening,
+`boundary` on any edge or `exterior` outside the outlines. The region owns
+its captured vertices. The provider can immediately reuse its packed rows.
+
+For a direction, call `boundaryNormal(region, point)` as in
+`example/boundary.ts`. The result is missing off the boundary, unique on
+a straight wall and shared at a corner. Choose among incident normals
+by direction. They are unit vectors pointing out of the material in the
+region's own frame. Captured contours run with material on the left.
+
+`area(region)` returns square coordinate units without computing a first
+moment. `measure(region)` returns both that area and the
+centroid as a point in the selected representation. The centroid can lie
+outside the material, as in the hollow plate in `example/measure.ts`.
+The calculation lifts coordinates to a common scale, sums exact signed
+products and returns numeric measurements.
+Orientation uses the same exact coordinates. An area that cannot be
+represented by a positive finite number raises a RangeError.
+Measurements use no world, density, renderer or solver.
+
+`example/live-area.ts` uses `accepted(panel, p => p.shape, sameRegion)`
+to run `area` when the selected outline changes. The comparison uses exact
+vertex coordinates and representation. Loop order, winding and starting
+vertex can change without waking the measurement. The provider moves two
+parts within a single coordinate buffer. A triangle replaces the plate in
+its old slot and responds only to its own edits. The old reading survives the move,
+a new opening and disposal.
+
+## Cut along a line
+
+Use `cut(region, from, to)` with two distinct points in the region's frame.
+The line extends through both points. Each part retains its `region` and
+`newEdges` in the source coordinates. A line that opens no material leaves
+the region whole. The two walls of an opening never create a bridge across it.
+See `example/cut.ts` for a hollow plate, a diagonal and a three-part cut.
+
+An intersection keeps its exact proportions internally. Keep the point or use
+`capturePoint` to query it again. Reconstructing it from just its numeric
+`x` and `y` uses those rounded coordinates. A result that cannot be
+represented as simple, disjoint contours raises a RangeError. For instance,
+a line grazing a hole at one vertex can leave a hole touching the new outline.
+The source remains unchanged.
+
+Use `mapCut(sourceFace, resultFrame, parts, place)` to place the parts.
+The optional `place(region)` returns the location of the source origin in
+the result frame. Each entry in `pieces` keeps the source-frame region,
+a placed front face and the newly exposed walls with their own faces.
+`sourceAt` and `survivors` implement `Partition` over those same pieces.
+A front and a wall can share coordinates and still have different artwork.
+
+In `example/cut-ink.ts` the right half moves ten units. Its sample at
+(13.5, 2) inherits (3.5, 2). The face on the new wall at (12, 0.5)
+reports `"new surface"`. Its front at the same point inherits (2, 0.5).
+An application can choose an edge color without editing any part.
+
+`example/pinned-cut.ts` uses the same mapping in an ordinary edit on
+an unpainted sheet. A required connection on the seam prevents retiring
+the original until a side is chosen. Changing the accepted outline
+invalidates a pending cut. Moving just the pin allows the same proposal
+to resolve against the live point. Only the accepted edit publishes the
+new material and replacement connection.
+
+## Use an outline for collision
+
+`collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
+material coordinates to body-local metres about the centroid. Supply
+`origin` in the material frame to use a different body origin. Use
+`metres(point)` and `material(localPoint)` to go between these frames.
+The conversion rejects collapsed contours and triangles with an
+unrepresentable signed area in native precision.
+
+The profile's `shape` is a Rapier compound for collision solving.
+Shared edges receive the fork's internal-edge correction. A raw ray from
+inside a triangle can still hit its diagonal. Use `locate` and
+`boundaryNormal` on the source region for material queries. See
+`example/rapier-profile.ts` for a rotating coordinate frame, a
+frictionless slider, and conversion of a comb with staggered teeth.
+
+For uniform plate material use `lamina(R, region, { metresPerUnit: 1,
+kilogramsPerSquareMetre: 1 })`. Pass the returned `collider` directly to
+`world.createCollider`. It includes the compound and the area, centre
+and polar moment integrated from the contours at the supplied density.
+Creating a fresh descriptor from just the triangles loses those mass
+properties. A dynamic body needs both its mass and central inertia and
+their reciprocals to fit in native precision. See `example/rapier-mass.ts`.
+
+Use `materialFrame(origin, metresPerUnit)` from the main package to place
+a point without building a native shape. Profiles provide the same methods.
+`world(point, pose)` takes the material point and the body's origin in
+world metres with its angle in radians. `metres(point)` retains the local
+frame for the inverse query. At the native boundary explicitly select
+`profile.local(x, y)` when the two numbers are in that profile's body
+coordinates. Another profile's local frame is distinct, even when it uses
+the same sheet. See `example/mark.ts` and `example/rapier-mark.ts`.
+
+Keep the returned point for a round trip through `metres` and `material`.
+As with cut intersections, a copy of just the two numbers can round a
+seam point onto a different face. Starting from native coordinates with
+`local` uses the supplied precision.
+
+## Let an assembly rest
+
+When the last moving body sleeps, its pose, membership and outstanding
+observations stay available. Inspect `world.inspect()` for the installed
+receiver and its trigger. With no trigger or other scheduled work,
+`world.time.wake` is absent. An unread contact, a change of paint and
+an unchanged rotation need no timer. An accepted membership change
+requests a solve even when the shape happens to match the previous one.
+
+In `example/rapier-rest.ts`, a supported box sleeps on tick 114. Advancing
+360000 more ticks leaves all 58 contact events unread and requires zero
+solver calls. A free body at the top of a flight still needs gravity.
+
+Removing a support can leave the native active list empty until the next
+step. Use the clock’s wake request after the edit. In
+`example/rapier-support.ts` the host timer fires 10 ms after the floor
+is removed or lowered. After twelve intervals the box is 73.5 mm lower.
+The other box on a separate floor stays asleep. A refused change leaves
+both supports intact even when the second box is struck.
+
+In `example/rapier-wake.ts` a point impulse starts at the end of a quiet
+span. Use `playback` in `example/host.ts` to account for elapsed host time
+before submitting an input or changing speed. The cut part wakes on the
+interval from tick 280 to 281. A falling neighbor can also wake it by
+collision without an authored impulse.
+
+## Change a physical assembly
+
+Install `assembly(draft, R, { gravity, bodies })` in a timed world edit
+and retain both returned bindings. The first reads the current frame
+and accepts membership edits. The second owns the solve. Withdraw both
+in one edit to end the entire assembly.
+
+A body has a description key `id`, a position in world metres, an optional
+angle in radians, a shape and fixed or dynamic motion. For a plate, supply
+`{ kind: "plate", region, metresPerUnit }`. Its body origin is the material
+centroid. A box supplies `{ kind: "box", halfWidth, halfHeight }` in metres.
+Dynamic density is kg/m² and initial velocities are m/s.
+
+In an accepted frame use `const id = frame.member(key)` at admission.
+Retain that identity and use `frame.get(id)` for later poses. The lookup
+function `frame.member` itself is stable across motion. Select it with
+`Object.is` for a subscription interested only in membership. Resolving
+the description key again selects the new occupant after replacement.
+
+Submit `world.set(state, { kind: "replace", id, body })`, or use
+`{ kind: "remove", id }` or `{ kind: "add", body }`. An edit can combine
+the change with other writes. A change of membership stages an independent
+native copy and copies the affected assembly's indexes. An ordinary step
+shares those indexes. Retained frames remain readable after disposal.
+A queued submission keeps its target until delivery. For example, submit a
+load to B with `world.edit(d => d.submit(owner, "push", load, captureLoad))`.
+You can replace A before delivery, even after a refused step. Replacing B
+would strand the load, so that edit fails. After delivery you can replace B
+and use the new identity for the next submission. See
+`example/rapier-members.ts` for slot reuse and retry with zero elapsed time.
+
+## Apply an impulse at a point
+
+The second binding from `assembly` receives a `BodyImpulse`. Read the
+body's live `id` with `frame.member(key)`. Supply `target: { id, accepts:
+"N s" }`, the two world-axis components in N s, and a point in metres.
+Use `frame: "world"` on the point to hold it fixed or `frame: {local: id}`
+to carry the offset from the body's centre. The load example in
+`example/rapier-impulse.ts` submits a mark and then calls
+`world.set(state, { kind: "rotate", id, angle: Math.PI / 2 })` to set an
+absolute angle in radians. The pending local mark turns with the body.
+A rotation preserves the membership lookup and stages a private native
+copy. The next interval uses the accepted starting pose.
+
+For any receiver, `validateSubmission(value)` can reject a quantity on
+its own. A rule that depends on an editable output instead declares
+`validateSubmission: { output: 0, check(value, proposed) { … } }`.
+The index selects one destination even when the rule itself is callable.
+Its check must accept the full reading type, including any initial value. The rule sees that proposed reading
+when admitting an input and when editing the selected output while
+the input is pending. Throw to refuse the edit. Ordinary reduction needs
+only `receive`. See `example/submit.ts` for unrelated storage and direct use.
+
+### Force duration
+
+Use `captureLoad` from the Rapier entry point to retain a point load
+including its local identity. A `BodyLoad` can also carry a `BodyForce`
+with `"N"` on the target and both components. A submission supplies one
+interval. An installed contributor requesting repetition can apply the
+same force over many intervals. In `example/rapier-force.ts` a 4 N source
+accelerates a 2 kg rectangle for 250 ms. The receiver adds force and
+torque for each native step and clears both at its end. A single 1 N s
+impulse gives the same final speed with a different path.
+
+Use scales appropriate to Rapier's single precision. Resultant components,
+moments and squared speeds must fit the native range. This includes the
+velocity after the impulse, the force increment and their sum. A refused batch can be balanced
+and retried before a tick is committed. A nonfinite velocity already
+observed on the native body is a numerical fault. The fork retains its
+own speed limits. At large world coordinates, short displacements can
+round away even if the local moment is accurately represented.
+
+### Combine independent loads
+
+An authored `draft.submit` and a `draft.contribute` operation can target the
+same binding. Give each its own source and application point. The moment
+uses the offset from the body's centre to that point, with positive angles
+counterclockwise. The receiver sums components and moments separately for
+each member and unit before the native conversion. An interval with two
+forces and two impulses on one member applies one resultant of each kind
+and returns four individual transfers. See `example/rapier-couple.ts`.
+If a later requirement refuses the interval, the next attempt retains
+submitted data and evaluates computed loads from the new starting state.
+
+### Contact readings
+
+The editable `assembly` produces an `AssemblyFrame`. Its `contacts` list
+describes what Rapier reported in one interval. Each record gives the
+admitted members `from` and `to` and that original `interval`. The smaller
+`boxes` installation supplies just the pose contract `Frame`.
+
+- `overlap` records the start of a sensor intersection. Add `sensor: true`
+  to a body for a shape that reports entry without contact response.
+- `contact` records a contact start without a reported force. Rapier can
+  form a pair across a small positive separation.
+- `solved` reports a fresh reaction. `began` says whether the pair also
+  started in this interval. A supported body can receive a new reaction
+  on every step before sleeping.
+
+This is a list of reports, so a persistent intersection need not appear
+again. A pair producing both a start and a reaction has one record.
+Each patch normal points from the first member toward the second. For
+normal (x, y), the positive tangent is (−y, x). Geometric `points` have
+signed separation in metres and, on solved records only, normal and
+tangential impulses in N s. A zero can be measured. Missing reactions
+stay absent. The separate `solverPoints` are available world positions
+in metres. Their indices need not match the geometric slots. See
+`example/rapier-contact.ts` for a tilted landing and recovery.
+
+One solved pair yields one transfer. Its `amount` is the same frozen
+contact as the one in the frame. The world vector `impulse` sums the
+normal and tangential contributions on `to`. The impulse on `from` is its
+negative. There is no subsequent application. The reported sample gives
+neither pressure nor a time within the interval. Configure `friction`
+and `restitution` on a body and `solverIterations` on the assembly to
+change the native solve. Omitting each setting keeps Rapier’s default.
+See `example/rapier-exchange.ts` for the matched native runs.
+
+### Read an impact later
+
+Subscribe to the second binding returned by `assembly`. Each occurrence
+carries the scalar kind of report at the interval end. After checking
+`event.kind === "occurrence"`, call `contactOf(event)` from the Rapier
+entry point. This returns that exact frozen sample, including when two
+pairs at one tick produced the same label. Other producers yield
+`undefined`. A fresh subscription begins with future events. An existing
+cursor can read through retirement and disposal. See `example/rapier-events.ts`.
+
+Other integrations can define `const samples = measurements(copy)` from the
+main package and emit `samples.at(offset, payload, reading)`. Keep the same
+definition to call `samples.read(event)` later. The capture operation must
+detach the data from its provider and give each reader an independent
+value. Deeply immutable readings can be shared. Only retained data travels
+with the occurrence. For exact continuation of structured samples use
+`measurements({exact: copy})` with data valid after the original world closes,
+as in `example/unread.ts`. A live native solve
+still requires its own continuation support.
+
+### Velocity at a point
+
+Use `pointVelocity(pose, point)` from the main package. A world point
+uses the centre position. A body-local point in metres uses the matching
+`id` and angle. Both use the centre velocity in m/s and spin in rad/s.
+The returned `Velocity` has world components `xPerSecond` and `yPerSecond`.
+For relative motion, evaluate both surfaces at one world point using
+poses from the same accepted frame, then subtract. This gives the speed
+at that instant. A solver's earlier contact sample may have a different
+velocity. See `example/point-speed.ts` and `example/rapier-speed.ts`.

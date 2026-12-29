@@ -1,9 +1,11 @@
 import * as T from "three";
 import { incandescence } from "../../../src/window-app/motion-ink";
-import { floor } from "./matter";
+import { activeMotion, cold, floor, seated, step } from "./matter";
+import type { Frame } from "./frame";
+import { surfaceEffects } from "./surface-effects";
 import { rowHeight } from "./fit";
 import { inkSheet, type Surface } from "./art";
-import { readable, type Stage, type Layer } from "./sequence";
+import { readable, type Layer } from "./sequence";
 
 // [LAW:one-source-of-truth] The metal scale is the shipped OKLCH ramp.
 // Decode it once. Emission and incident light add in linear RGB.
@@ -152,7 +154,7 @@ function batch(geometry: T.BufferGeometry, material: T.ShaderMaterial) {
 
 // [LAW:locality-or-seam] One incident-light target serves every drawing,
 // including the last cooling chip after its control has been removed.
-export function scene(canvas: HTMLCanvasElement, extent: number) {
+export function scene(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.autoClear = false;
   const camera = new T.OrthographicCamera();
@@ -166,8 +168,9 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     bounds: { value: bounds }, ground: { value: floor },
   };
   const quad = new T.PlaneGeometry();
+  const sheetSize = new T.Vector2(0, 2 * rowHeight);
   const stage = new T.ShaderMaterial({
-    uniforms: { ...common, sheet: { value: new T.Vector2(extent, 2 * rowHeight) } },
+    uniforms: { ...common, sheet: { value: sheetSize } },
     vertexShader: stageVertex, fragmentShader: stageFragment, depthWrite: false,
   });
   const backdrop = batch(quad, stage);
@@ -198,12 +201,35 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     sparks.forceSinglePass = true;
     const face = new T.ShaderMaterial({ uniforms, vertexShader: surfaceVertex,
       fragmentShader: surfaceFragment, side: T.DoubleSide });
+    let effects: ReturnType<typeof surfaceEffects> | undefined;
 
     function update(time: number, reading: number) {
       if (sheet.paint(time, reading)) ink.needsUpdate = true;
-      let i = 0;
+      const tick = time / step;
+      let i = 0, pieces = 0;
       for (const [index, s] of layer.supports.entries()) {
         const box = art.bounds[index]!;
+        const effect = activeMotion(s);
+        if (effect && time >= effect.start * step) {
+          if (time < effect.end * step) {
+            effects ??= surfaceEffects(uniforms, layer.supports);
+            effects.add(index, box.w, effect, tick);
+            pieces++;
+          }
+          continue;
+        }
+        // [LAW:one-source-of-truth] At rest the same fitted face ends
+        // assembly and starts shatter. Drawing its internal cuts would
+        // change texture interpolation at the loop boundary.
+        if (cold(s) && seated(s)) {
+          patch.setXYZW(i, 0, index * rowHeight, box.w, box.h);
+          pose.setXYZW(i, s.site.center.x, s.site.center.y, 0, 1);
+          motion.setXYZW(i, 0, 0, 0, 0);
+          metal.setXYZW(i, 0, 0, 0, 0);
+          pieces += s.chips.length;
+          i++;
+          continue;
+        }
         const strain = s.press && time >= s.press.at ? Math.max(0, s.y / s.failure) : 0;
         for (const p of s.chips) {
           if (p.state === "waiting" || p.state === "gone") continue;
@@ -219,20 +245,26 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
           pose.setXYZW(i, p.x, p.y - dy, p.angle, 1 - press * .12);
           motion.setXYZW(i, p.vx, p.vy, heat, p.state === "arriving" ? .32 : 0);
           metal.setXYZW(i, color.r, color.g, color.b, p.state === "debris" ? 1 : 0);
+          pieces++;
           i++;
         }
       }
       geometry.instanceCount = i;
       patch.needsUpdate = pose.needsUpdate = motion.needsUpdate = metal.needsUpdate = true;
-      return i;
+      return pieces;
     }
     return { update, lights: batch(geometry, sparks), faces: batch(geometry, face),
-      dispose() { for (const resource of [face, sparks, geometry, paper, ink]) resource.dispose(); } };
+      paintEffects() { effects?.paint(renderer, camera); },
+      dispose() {
+        effects?.dispose();
+        for (const resource of [face, sparks, geometry, paper, ink]) resource.dispose();
+      } };
   }
   const drawings = new Map<Layer<Surface>, ReturnType<typeof drawing>>();
   let scale = 0;
 
-  function resize() {
+  function resize(extent: number) {
+    sheetSize.x = extent;
     const { width, height } = canvas.getBoundingClientRect();
     scale = Math.min(width / (extent + 100), height / 330);
     if (!scale) return;
@@ -247,7 +279,7 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     emission.setSize(Math.round(width), Math.round(height));
   }
 
-  function paint(world: Stage<Surface>, reading: number) {
+  function paint(world: Frame<Surface>, reading: number) {
     for (const [layer, drawn] of drawings) {
       if (!world.layers.includes(layer)) {
         drawn.dispose();
@@ -266,6 +298,7 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     renderer.clear();
     renderer.render(backdrop, camera);
     for (const drawn of drawings.values()) renderer.render(drawn.faces, camera);
+    for (const drawn of drawings.values()) drawn.paintEffects();
 
     const layer = world.current;
     if (!scale || !layer) return { count };

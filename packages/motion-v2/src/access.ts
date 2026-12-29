@@ -1,0 +1,258 @@
+declare const scope: unique symbol;
+declare const authority: unique symbol;
+
+// [LAW:types-are-the-program] An issued reference can be passed with only
+// the authority needed by its recipient. Resolution preserves that restriction.
+class Access<W extends symbol, Use> {
+  declare private readonly admission: void;
+  declare readonly [scope]: W;
+  declare readonly [authority]: Use;
+}
+
+export interface Read<T> {
+  readonly read: () => T;
+}
+export interface Retire {
+  readonly retire: () => undefined;
+}
+export interface Prepared<T> extends Read<T> {
+  readonly publish: () => undefined;
+  readonly discard?: () => undefined;
+}
+export interface Stored<T, Next = T> extends Read<T> {
+  readonly prepare: (next: Next) => Prepared<T>;
+}
+
+// A provider resolves the member at use time, including after relocation.
+// Preparation leaves live data alone. Publish and retire complete synchronously.
+export type Location<T, Next = T> = Stored<T, Next> &
+  Retire & {
+    // The accepted reading contains all state needed by a fresh allocation.
+    readonly continuation?: { readonly exact: (saved: T) => T };
+  };
+
+export interface Source<T> extends Read<T> {
+  readonly select: () => () => T;
+}
+export interface Retainable<T> extends Source<T> {
+  readonly copy?: (sample: unknown) => T;
+}
+export type Storage<T, Next = T> = Stored<T, Next> & Retainable<T>;
+export function source<T>(select: () => () => T): Source<T> {
+  return { select, read: () => select()() };
+}
+
+export type Reading<W extends symbol, T> = Access<W, Read<T>>;
+export type Sample<W extends symbol> = (use: {
+  readonly reading: Reading<W, unknown>;
+}) => () => unknown;
+export type Evaluation<W extends symbol, T> = (sample: Sample<W>) => T;
+export class Query<W extends symbol, T> extends Access<
+  W,
+  Retire & { evaluate: () => T }
+> {}
+
+export type Identity<W extends symbol> = Access<W, unknown>;
+export type Lifetime<W extends symbol> = Access<W, Retire>;
+export function inactive<W extends symbol>(): Lifetime<W> {
+  const id = new Access<W, Retire>();
+  Object.freeze(id);
+  return id;
+}
+export interface Emits<E> {
+  readonly occurrence: E;
+}
+export type Events<W extends symbol, E> = Access<W, Emits<E>>;
+export interface Produces<R> {
+  readonly bindings: () => R;
+}
+export type Transformation<W extends symbol, R> = Access<
+  W,
+  Retire & Produces<R>
+>;
+export interface Inlet<Q> {
+  readonly receive: (amount: Q) => void;
+}
+export type Receiving<W extends symbol, Q> = Access<W, Retire & Inlet<Q>>;
+export type Reference<W extends symbol, T, Next = T> = Access<
+  W,
+  Location<T, Next>
+>;
+
+declare const capacity: unique symbol;
+export type Claimable<W extends symbol> = Reading<W, unknown> & {
+  readonly [capacity]: 1;
+};
+export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
+  declare readonly [capacity]: 1;
+}
+
+export function isSlot<W extends symbol>(
+  endpoint: Identity<W>,
+): endpoint is Claimable<W> {
+  return endpoint instanceof Slot;
+}
+
+// A local name cannot designate a live member, even after acceptance.
+declare const binding: unique symbol;
+export class Local<Ref> {
+  declare private readonly local: void;
+  declare readonly [binding]: Ref;
+}
+
+export interface Association<W extends symbol> {
+  readonly role: PropertyKey;
+  readonly reading: Reading<W, unknown>;
+  readonly exclusive: boolean;
+  readonly accepts?: (value: unknown) => boolean;
+}
+export interface Retained<W extends symbol> extends Retire {
+  readonly uses: ReadonlyArray<Association<W>>;
+}
+type Member<W extends symbol> = Retire &
+  (
+    | {
+        readonly kind: "value";
+        version: number;
+        readonly storage: Retainable<unknown>;
+      }
+    | (Retained<W> &
+        (
+          | { readonly kind: "link" | "producer" }
+          | {
+              readonly kind: "query";
+              readonly evaluate: Evaluation<W, unknown>;
+            }
+        ))
+  );
+
+function noResource(): undefined {}
+// [LAW:single-enforcer] An entry and its authority are issued together.
+// A lifetime by itself never grants access to storage.
+export function registry<W extends symbol>() {
+  const members = new Map<Identity<W>, Member<W>>();
+  const lookup: ReadonlyMap<object, Member<W>> = members;
+  const emits = (target: object) => lookup.get(target)?.kind === "producer";
+  let sequence = 0;
+
+  function value<T, Next = T>(
+    ref: Reference<W, T, Next>,
+  ): Storage<T, Next> | undefined;
+  function value<T>(ref: Reading<W, T>): Retainable<T> | undefined;
+  function value(ref: object) {
+    const entry = lookup.get(ref);
+    return entry?.kind === "value" ? entry.storage : undefined;
+  }
+
+  function reserve<T, R extends Reference<W, T> = Reference<W, T>>(ref: R) {
+    Object.freeze(ref);
+    return {
+      ref,
+      enroll(
+        storage: Storage<T>,
+        retire: () => undefined = noResource,
+      ): Reference<W, T> {
+        members.set(ref, {
+          kind: "value",
+          storage,
+          retire,
+          version: 0,
+        });
+        return ref;
+      },
+    };
+  }
+
+  return {
+    entries: () => members.entries(),
+    identities() {
+      return Array.from(members, ([id, { kind }]) => ({
+        id,
+        kind: isSlot(id) ? ("slot" as const) : kind,
+      }));
+    },
+    reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
+    slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
+    value,
+    // A partial edit must still be based on the same live publication.
+    // This stamp says nothing about whether a physical reading has changed.
+    snapshot() {
+      const at = sequence;
+      return {
+        get publication() {
+          return sequence;
+        },
+        unchanged(ref: Reading<W, unknown>) {
+          const entry = members.get(ref);
+          return entry?.kind === "value" && entry.version <= at;
+        },
+      };
+    },
+    publish(ref: Reading<W, unknown>, change: { publish: () => undefined }) {
+      const entry = members.get(ref);
+      if (entry?.kind !== "value") throw Error("lost write destination");
+      change.publish();
+      entry.version = ++sequence;
+    },
+    sample(use: { readonly reading: Reading<W, unknown> }) {
+      const reading = value(use.reading);
+      if (!reading) throw Error("lost required reading");
+      return reading.select();
+    },
+    publishInto(destination: {
+      add(ref: Identity<W>, member: Member<W>): void;
+    }) {
+      for (const [ref, member] of members) destination.add(ref, member);
+      members.clear();
+    },
+    add(ref: Identity<W>, member: Member<W>) {
+      members.set(ref, member);
+    },
+    get: (ref: Lifetime<W>) => members.get(ref),
+    retire(ref: Lifetime<W>) {
+      const member = members.get(ref);
+      if (member) {
+        members.delete(ref);
+        member.retire();
+      }
+    },
+    dispose() {
+      // Release obligations before giving their endpoints back to providers.
+      for (const member of members.values())
+        if (member.kind !== "value") member.retire();
+      for (const member of members.values())
+        if (member.kind === "value") member.retire();
+      members.clear();
+    },
+    query<T>(ref: Query<W, T>) {
+      const member = members.get(ref);
+      if (member?.kind === "query") return member.evaluate as Evaluation<W, T>;
+      return undefined;
+    },
+    reserveQuery<T>() {
+      const ref = new Query<W, T>();
+      Object.freeze(ref);
+      return {
+        ref,
+        enroll(connection: Retained<W>, evaluate: Evaluation<W, T>) {
+          members.set(ref, { kind: "query", ...connection, evaluate });
+        },
+      };
+    },
+    emits,
+    producers(retiring: Iterable<Identity<W>> = members.keys()) {
+      return Array.from(retiring).filter(emits);
+    },
+    ids: () => members.keys(),
+    reserveLink<Capability = unknown>() {
+      const ref = new Access<W, Retire & Capability>();
+      Object.freeze(ref);
+      return {
+        ref,
+        enroll(connection: Retained<W>, kind: "link" | "producer" = "link") {
+          members.set(ref, { kind, ...connection });
+        },
+      };
+    },
+  };
+}

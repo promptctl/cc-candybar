@@ -650,7 +650,7 @@ interface Family {
 function sole(a: Arm): Family {
   return { arms: [a], select: () => a };
 }
-type MarkerKey = "undo" | "redo" | "back" | "rewind" | "revert" | "save";
+type MarkerKey = "undo" | "redo" | "back" | "rewind" | "save";
 type Marker = { [K in MarkerKey]: Record<K, true> }[MarkerKey];
 function marker(member: Marker) {
   const key = Object.keys(member)[0] as MarkerKey;
@@ -792,7 +792,13 @@ const registry = {
   redo: marker({ redo: true }),
   back: marker({ back: true }),
   rewind: marker({ rewind: true }),
-  revert: marker({ revert: true }),
+  revert: sole(
+    arm(
+      "revert",
+      { revert: choice([true, "look"], 'must be true or "look"') },
+      (p) => p,
+    ),
+  ),
   save: marker({ save: true }),
   preset: {
     arms: Object.values(presetVerbs),

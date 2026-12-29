@@ -1,0 +1,305 @@
+import type { Point } from "./description.js";
+import { capturePoint, type Selection, type Matches } from "./geometry.js";
+
+import {
+  rightNormal,
+  constructed,
+  fraction,
+  turn,
+  order,
+  coordinates,
+  common,
+  ratio,
+} from "./planar.js";
+
+type Place = Point<symbol>;
+function between(a: Place, b: Place, p: Place) {
+  return (
+    order("x", a, p) * order("x", b, p) <= 0 &&
+    order("y", a, p) * order("y", b, p) <= 0
+  );
+}
+
+export function onWall<S extends symbol>(
+  a: Point<S>,
+  b: Point<S>,
+  p: Point<S>,
+) {
+  return between(a, b, p) && !turn(a, b, p);
+}
+
+// A collinear point is only on the finite wall between its endpoints.
+function side(a: Place, b: Place, p: Place) {
+  const orientation = turn(a, b, p);
+  return !orientation && between(a, b, p) ? "wall" : orientation;
+}
+
+function disjoint(a: number, b: number, c: number, d: number) {
+  return Math.max(a, b) < Math.min(c, d) || Math.max(c, d) < Math.min(a, b);
+}
+
+// Adjacent edges share one captured vertex. A second common point is
+// an overlap, even when the shared vertex is the contour's first.
+function overlaps(a: Place, b: Place, c: Place, d: Place): boolean {
+  if (disjoint(a.x, b.x, c.x, d.x) || disjoint(a.y, b.y, c.y, d.y))
+    return false;
+  if (d === a) return overlaps(c, d, a, b);
+  if (b === c) return !turn(a, b, d) && !between(a, d, b);
+  const abC = side(a, b, c),
+    abD = side(a, b, d);
+  if (abC === "wall" || abD === "wall") return true;
+  if (abC * abD > 0) return false;
+  const cdA = side(c, d, a),
+    cdB = side(c, d, b);
+  return cdA === "wall" || cdB === "wall" || (abC * abD < 0 && cdA * cdB < 0);
+}
+
+export function* edges<P extends Place>(loop: readonly P[]) {
+  let a = loop.at(-1)!;
+  for (const b of loop) {
+    yield [a, b] as const;
+    a = b;
+  }
+}
+
+function check(loops: ReadonlyArray<readonly Place[]>) {
+  if (!loops.length) throw new RangeError("empty region");
+  const seen: Array<readonly [Place, Place]> = [];
+  for (const loop of loops) {
+    if (loop.length < 3) throw new RangeError("incomplete contour");
+    for (const edge of edges(loop)) {
+      const [a, b] = edge;
+      if (!compare(a, b)) throw new RangeError("empty edge");
+      for (const [c, d] of seen)
+        if (overlaps(a, b, c, d)) throw new RangeError("intersecting contours");
+      seen.push(edge);
+    }
+  }
+}
+
+// Count crossings of a ray to the right. The half-open y range attributes
+// a vertex crossing to one edge, and a tangent contributes even parity.
+export function contains(loop: readonly Place[], p: Place) {
+  let inside = false;
+  for (const [a, b] of edges(loop)) {
+    if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
+    const where = side(a, b, p);
+    if (where === "wall") return "boundary";
+    const ascending = order("y", a, p) <= 0 && order("y", b, p) > 0;
+    const descending = order("y", a, p) > 0 && order("y", b, p) <= 0;
+    if ((ascending && where > 0) || (descending && where < 0)) inside = !inside;
+  }
+  return inside;
+}
+
+function coverage(
+  loops: ReadonlyArray<readonly Place[]>,
+  p: Place,
+  skip?: readonly Place[],
+) {
+  let depth = 0;
+  for (const loop of loops) {
+    if (loop === skip) continue;
+    const covered = contains(loop, p);
+    if (covered === "boundary") return covered;
+    if (covered) depth++;
+  }
+  return depth % 2 ? "material" : depth ? "void" : "exterior";
+}
+
+function compare(a: Place, b: Place) {
+  return order("y", a, b) || order("x", a, b);
+}
+
+// The lowest, leftmost extreme has a convex turn on a simple loop.
+// Alternate winding with depth so material is always on the left.
+export function winding(loop: readonly Place[]) {
+  let pivot = 0;
+  for (const [i, p] of loop.entries()) {
+    const best = loop[pivot]!;
+    if (compare(p, best) < 0) pivot = i;
+  }
+  const extreme = loop[pivot]!;
+  const ccw =
+    turn(loop.at(pivot - 1)!, extreme, loop[(pivot + 1) % loop.length]!) > 0;
+  return { pivot, ccw };
+}
+
+function orient<P extends Place>(loop: P[], loops: P[][]) {
+  const { pivot, ccw } = winding(loop);
+  const outer = coverage(loops, loop[pivot]!, loop) !== "material";
+  const start = outer === ccw ? pivot : loop.length - 1 - pivot;
+  if (outer !== ccw) loop.reverse();
+  return loop.slice(start).concat(loop.slice(0, start));
+}
+
+export class Region<R extends symbol> implements Selection<R, "shape"> {
+  readonly domain = "shape";
+  readonly #contours: ReadonlyArray<ReadonlyArray<Point<R>>>;
+  constructor(
+    readonly representation: R,
+    source: Iterable<Iterable<Point<NoInfer<R>>>>,
+  ) {
+    const loops = Array.from(source, (loop) =>
+      Array.from(loop, (p) => Object.freeze(capturePoint(representation, p))),
+    );
+    check(loops);
+    const ordered = loops.map((loop) => Object.freeze(orient(loop, loops)));
+    this.#contours = Object.freeze(
+      ordered.sort((a, b) => compare(a[0]!, b[0]!)),
+    );
+    Object.freeze(this);
+  }
+  get contours() {
+    return this.#contours;
+  }
+}
+
+export function locate<R extends symbol>(
+  region: Region<R>,
+  at: Point<NoInfer<R>>,
+) {
+  const p = capturePoint(region.representation, at);
+  return coverage(region.contours, p);
+}
+
+export interface Normal<R extends symbol> {
+  readonly frame: R;
+  readonly x: number;
+  readonly y: number;
+}
+function outward<R extends symbol>(frame: R, a: Place, b: Place): Normal<R> {
+  return { frame, ...rightNormal(a, b) };
+}
+
+export function boundaryNormal<R extends symbol>(
+  region: Region<R>,
+  at: Point<NoInfer<R>>,
+): Matches<Normal<R>> {
+  const frame = region.representation;
+  const p = capturePoint(frame, at);
+  let first: readonly [Place, Place] | undefined;
+  for (const loop of region.contours)
+    for (const edge of edges(loop)) {
+      const [a, b] = edge;
+      if (!onWall(a, b, p)) continue;
+      if (!first) first = edge;
+      else if (turn(...first, a) || turn(...first, b))
+        return {
+          kind: "shared",
+          choices: [outward(frame, ...first), outward(frame, a, b)],
+        };
+    }
+  return first
+    ? { kind: "unique", value: outward(frame, ...first) }
+    : { kind: "missing" };
+}
+
+// Keep products exact too. A compensated float sum alone loses material
+// when nested contours have nearly equal areas.
+function integrateArea(
+  region: Region<symbol>,
+  moment?: (weight: bigint, x: bigint, y: bigint, u: bigint, v: bigint) => void,
+) {
+  let scale = 1n;
+  const loops = region.contours.map((loop) =>
+    loop.map((point) => {
+      const value = coordinates(point);
+      scale = common(scale, value[2]);
+      return value;
+    }),
+  );
+  function lift([x, y, z]: ReturnType<typeof coordinates>) {
+    const multiplier = scale / z;
+    return [x * multiplier, y * multiplier] as const;
+  }
+  let twice = 0n;
+  for (const contour of loops) {
+    let [x, y] = lift(contour.at(-1)!);
+    for (const p of contour) {
+      const [nextX, nextY] = lift(p);
+      const weight = x * nextY - y * nextX;
+      twice += weight;
+      moment?.(weight, x, y, nextX, nextY);
+      x = nextX;
+      y = nextY;
+    }
+  }
+  return { twice, scale };
+}
+
+function squareUnits(
+  { twice, scale }: { twice: bigint; scale: bigint },
+  factor = 1n,
+) {
+  const area = ratio(twice * factor ** 2n, 2n * scale ** 2n);
+  if (!(area > 0) || !Number.isFinite(area))
+    throw new RangeError("unrepresentable area");
+  return area;
+}
+
+export function area(region: Region<symbol>) {
+  return squareUnits(integrateArea(region));
+}
+
+function moments<R extends symbol>(region: Region<R>, polar: boolean) {
+  let mx = 0n,
+    my = 0n,
+    second = 0n;
+  const { twice, scale } = integrateArea(region, (weight, x, y, u, v) => {
+    mx += weight * (x + u);
+    my += weight * (y + v);
+    if (polar)
+      second += weight * (x * x + x * u + u * u + y * y + y * v + v * v);
+  });
+  const denominator = 3n * twice * scale;
+  const centroid = constructed(region.representation, mx, my, denominator);
+  if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
+    throw new RangeError("unrepresentable centroid");
+  return { centroid, twice, scale, mx, my, second };
+}
+
+export function centroid<R extends symbol>(region: Region<R>) {
+  return moments(region, false).centroid;
+}
+
+export function measure<R extends symbol>(region: Region<R>) {
+  const values = moments(region, false);
+  return { area: squareUnits(values), centroid: values.centroid };
+}
+
+// The origin moment is second / 12. Subtract area times the squared
+// centroid distance on the same exact grid before returning to metres.
+export function polarMeasure<R extends symbol>(
+  region: Region<R>,
+  unit: number,
+) {
+  const { centroid, twice, scale, mx, my, second } = moments(region, true);
+  const [factor, denominator] = fraction(unit);
+  const grid = scale * denominator;
+  const central = ratio(
+    (3n * twice * second - 2n * (mx * mx + my * my)) * factor ** 4n,
+    36n * twice * grid ** 4n,
+  );
+  return {
+    area: squareUnits({ twice, scale: grid }, factor),
+    centroid,
+    central,
+  };
+}
+
+// Rotation of a contour's starting row, winding and loop order are
+// storage choices. A different selected vertex or frame is a new input.
+export function sameRegion(a: Region<symbol>, b: Region<symbol>) {
+  return (
+    a.representation === b.representation &&
+    a.contours.length === b.contours.length &&
+    a.contours.every((loop, i) => {
+      const other = b.contours[i]!;
+      return (
+        loop.length === other.length &&
+        loop.every((p, j) => compare(p, other[j]!) === 0)
+      );
+    })
+  );
+}

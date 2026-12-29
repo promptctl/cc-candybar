@@ -107,6 +107,7 @@ import {
 } from "../click/wire.js";
 import {
   DEAL_STEP,
+  RESET_LOOK_STEP,
   availableRing,
   centreOf,
   spellStep,
@@ -314,9 +315,9 @@ type CompiledActionShape =
   // A step of the session's navigation history — the same keyless shape.
   | { readonly kind: "back" }
   | { readonly kind: "rewind" }
-  // Drop every pick the session level holds — the daemon reads which at
-  // click time.
+  // The session's picks to drop, resolved by the renderer at click time.
   | { readonly kind: "revert" }
+  | { readonly kind: "reset-look"; readonly name: string }
   // Write every unsaved setting — the daemon derives which at click time — to
   // a layer, or to the one the click binds (`ask`).
   | { readonly kind: "save"; readonly layer: LayerChoice }
@@ -606,6 +607,7 @@ const VERB_NEEDS: Readonly<
   "preset-save": [],
   redo: [],
   reset: [],
+  "reset-look": [],
   revert: [],
   rewind: [],
   run: [],
@@ -822,7 +824,10 @@ function compileAction(
   if ("redo" in action) return { kind: "redo" };
   if ("back" in action) return { kind: "back" };
   if ("rewind" in action) return { kind: "rewind" };
-  if ("revert" in action) return { kind: "revert" };
+  if ("revert" in action)
+    return action.revert === "look"
+      ? { kind: "reset-look", name }
+      : { kind: "revert" };
   if ("save" in action) return { kind: "save", layer: action.layer };
   if ("preset" in action) {
     const { layer } = action;
@@ -1430,6 +1435,16 @@ function actionEffects(
     case "revert":
       return {
         effects: [{ verb: VERB_REVERT, args: [sessionId] }],
+        active: false,
+      };
+    case "reset-look":
+      return {
+        effects: [
+          {
+            verb: VERB_RING_STATE,
+            args: [sessionId, c.name, RESET_LOOK_STEP],
+          },
+        ],
         active: false,
       };
     // [LAW:no-silent-failure] A save that asks writes the layer its click

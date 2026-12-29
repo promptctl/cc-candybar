@@ -1,0 +1,85 @@
+// [LAW:composability] Operations take their dependencies as values, even outside a world.
+export type Operation<Input, Output> = (input: Input) => Output;
+
+// [LAW:composability] The receiving domain determines how compatible inputs
+// combine. Evaluating this operation only proposes a result.
+type Batch<T> = readonly [T, ...T[]];
+export type Position<K> = K extends `${infer N extends number}` ? N : never;
+type Validation<Q, Outputs extends readonly unknown[]> = {
+  [K in Position<keyof Outputs>]: {
+    readonly output: K;
+    readonly check: (value: Q, proposed: Outputs[K]) => undefined;
+  };
+}[Position<keyof Outputs>];
+export interface Receiver<
+  Input,
+  Result,
+  Outputs extends readonly unknown[] = readonly unknown[],
+> {
+  readonly receive: Operation<Batch<Input>, Result>;
+  // An impossible command must not enter an inbox and poison every retry.
+  readonly validateSubmission?:
+    | (((value: Input) => undefined) & { readonly output?: never })
+    | Validation<Input, Outputs>;
+  readonly continuation?: { readonly exact: Operation<Input, Input> };
+}
+
+export function propose<Input, Result, Provider extends object = object>({
+  receiver,
+  inputs,
+}: {
+  readonly receiver: Pick<Receiver<Input, Result>, "receive"> & Provider;
+  readonly inputs: Batch<NoInfer<Input>>;
+}): Result {
+  return receiver.receive(inputs);
+}
+
+// [LAW:types-are-the-program] A symbol names a subject in the author's description.
+// A live world supplies its own lifetime when it accepts that description.
+export type Subject<Id extends symbol, Data extends object> = Readonly<Data> & {
+  readonly id: Id;
+};
+
+// [LAW:one-way-deps] A domain supplies its evolution rule as data. An initial
+// value alone cannot describe something that changes during simulation.
+export interface State<Value, Rule extends object> {
+  readonly initial: Value;
+  readonly evolution: Rule;
+}
+
+// [LAW:types-are-the-program] Check each alternative on its own. A shorter
+// alternative must not hide an invalid additional role on a longer one.
+type Identified<Roles> = Roles extends {
+  [K in keyof Roles]-?: Subject<symbol, object>;
+}
+  ? true
+  : false;
+
+export type Relationship<Id extends symbol, Roles extends object> =
+  false extends Identified<Roles>
+    ? never
+    : Subject<Id, { endpoints: Readonly<Roles> }>;
+
+// [LAW:types-are-the-program] A measurement carries its meaning into a binding.
+export interface Quantity<Unit extends string> {
+  readonly unit: Unit;
+  readonly value: number;
+}
+
+export type Components<Value> = Readonly<Record<"x" | "y", Value>>;
+export type Point<Frame> = Components<number> & { readonly frame: Frame };
+
+// [LAW:types-are-the-program] Take each provider separately, then pick one
+// of its alternatives. A choice on one provider cannot migrate to another.
+export type Bind<T, K extends keyof T> =
+  T extends Record<K, infer Choice extends PropertyKey>
+    ? { [V in Choice]: T & Readonly<Record<K, V>> }[Choice]
+    : never;
+
+export type Tick = Quantity<"simulation tick">;
+export type Step = Quantity<"simulation ms">;
+export interface Interval {
+  readonly start: Tick;
+  readonly end: Tick;
+  readonly step: Step;
+}
