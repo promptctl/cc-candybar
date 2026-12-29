@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1374",
-      "ref": "refs/pull/1374/merge",
-      "sha": "9bf1e3aa7579f422e4600f455f42be7015c64196",
-      "timestamp": "2026-12-29T13:41:19.657Z",
-      "commits": [
-        {
-          "sha": "9bf1e3aa7579f422e4600f455f42be7015c64196",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T06:38:20-07:00",
-          "message": "Merge 09b611852f7a2ad3b2949c346ab3aca4bcb61dcd into a9c7a2c8d699497e1752d1ea076e5652a0eefe5d\n"
-        },
-        {
-          "sha": "09b611852f7a2ad3b2949c346ab3aca4bcb61dcd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T06:37:33-07:00",
-          "message": "fix(bar): enable WebKit Shatter by default and keep menu controls fitted\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a9c7a2c8d699497e1752d1ea076e5652a0eefe5d",
-      "timestamp": "2026-12-29T13:36:15.270Z",
+      "sha": "033c5ad2a9883435c5e4feccd3dca1a4832cf424",
+      "timestamp": "2026-12-29T13:47:19.899Z",
       "commits": [
         {
-          "sha": "a9c7a2c8d699497e1752d1ea076e5652a0eefe5d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T13:33:07Z",
-          "message": "chore(release): set `package.json` to 1.395.0\n\n## [1.395.0](https://github.com/promptctl/cc-candybar/compare/v1.394.0...v1.395.0) (2026-12-29)\n\n### Features\n\n* **motion:** publish the plate, wheel and split star experiments ([#1373](https://github.com/promptctl/cc-candybar/issues/1373)) ([ba9f840](https://github.com/promptctl/cc-candybar/commit/ba9f840c24d14f62e963818491ffc43ba8c728ec))\n"
+          "sha": "033c5ad2a9883435c5e4feccd3dca1a4832cf424",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T06:44:57-07:00",
+          "message": "fix(bar): enable WebKit Shatter by default and keep menu controls fitted\n\nLet the WebKit startup and menu animation run independently of renderer handoff settings. Fit each retained button with its current colors while the menu covers the bar."
         }
       ]
     },
