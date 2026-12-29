@@ -388,3 +388,64 @@ for (const select of [true, false]) {
     throw Error("selected output mismatch");
   result(world.dispose());
 }
+
+// A callable provider may have an unrelated signature of its own.
+// Only its declared output check validates this submission.
+{
+  const world = createTimedWorld(scope, step);
+  const cell = result(world.install<number>({ id: Symbol(), initial: 1 }));
+  const receive = ([n]: readonly [number, ...number[]]) => n;
+  const limit = Object.assign((label: string) => "Limit: " + label, {
+    output: 0 as const,
+    check(n: number, max: number): undefined {
+      if (n > max) throw Error("full");
+    },
+  });
+  const evolution: Evolution<number, number | undefined, readonly [number]> = {
+    initial: 0,
+    evolve: (next, v) => ({ next, output: [v ?? 0], needs: [] }),
+  };
+  const missing = world.edit((d) => {
+    const port = d.receive(
+      [cell],
+      {
+        receive,
+        get validateSubmission(): typeof limit {
+          throw Error("unavailable");
+        },
+      },
+      evolution,
+    );
+    d.submit(port, "input", 1);
+  });
+  if (missing.accepted || missing.cause !== "provider refused")
+    throw Error("missing check");
+  const [port] = result(
+    world.edit(
+      (d) =>
+        [
+          d.receive([cell], { receive, validateSubmission: limit }, evolution),
+        ] as const,
+    ),
+  );
+  if (world.edit((d) => d.submit(port, "input", 10)).accepted)
+    throw Error("limit bypass");
+  result(world.edit((d) => d.submit(port, "input", 1)));
+  if (
+    propose({
+      receiver: {
+        receive,
+        validateSubmission(n: number) {
+          if (n > 1) throw Error("not installed");
+        },
+      },
+      inputs: [2],
+    }) !== 2 ||
+    propose({
+      receiver: { receive, continuation: { exact: (n: number) => n } },
+      inputs: [3],
+    }) !== 3
+  )
+    throw Error("inline receiver");
+  result(world.dispose());
+}

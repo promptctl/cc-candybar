@@ -19,16 +19,16 @@ export interface Receiver<
   readonly receive: Operation<Batch<Input>, Result>;
   // An impossible command must not enter an inbox and poison every retry.
   readonly validateSubmission?:
-    | ((value: Input) => undefined)
+    | (((value: Input) => undefined) & { readonly output?: never })
     | Validation<Input, Outputs>;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 
-export function propose<Input, Result>({
+export function propose<Input, Result, Provider extends object = object>({
   receiver,
   inputs,
 }: {
-  readonly receiver: Pick<Receiver<Input, Result>, "receive">;
+  readonly receiver: Pick<Receiver<Input, Result>, "receive"> & Provider;
   readonly inputs: Batch<NoInfer<Input>>;
 }): Result {
   return receiver.receive(inputs);

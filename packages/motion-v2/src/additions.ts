@@ -257,7 +257,7 @@ export function additions<W extends symbol>(
   ) {
     const owner = pending.reserveLink<Capability>();
     return attach(owner.ref, roles, provider, timed, (inputs) => {
-      const outputs = [];
+      const outputs: Array<Destination<W>> = [];
       const count = resources.get<readonly unknown[], "length">(
         targets,
         "length",
@@ -284,7 +284,9 @@ export function additions<W extends symbol>(
         }
         outputs.push(output);
       }
-      const rule = build(inputs, owner.ref, outputs);
+      const rule = resources.prepare(owner.ref, () =>
+        build(inputs, owner.ref, outputs),
+      );
       calculations.push({ owner: owner.ref, inputs, outputs, rule });
       return {
         uses: [...inputs, ...outputs],

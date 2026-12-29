@@ -123,3 +123,25 @@ for (const [quantity, density, height, values] of [
     throw Error("lost cancellation");
   result(w.dispose());
 }
+
+// Each speed fits alone. Their combined squared speed would overflow.
+{
+  const { w, port, id, pose } = setup([body]);
+  const start = pose();
+  const send = (sign: number) =>
+    result(
+      w.edit((d) => {
+        d.submit(port, "kick", impulse(id, point, sign * 3.6e19), copy);
+        d.submit(port, "force", force(id, point, sign * 6e20), copy);
+      }),
+    );
+  send(1);
+  const failed = w.time.advance(1);
+  if (failed.accepted || failed.transfers.length || pose() !== start)
+    throw Error("combined speed");
+  send(-1);
+  const retry = w.time.advance(1);
+  result(retry);
+  if (retry.transfers.length !== 4 || pose().vx) throw Error("mixed recovery");
+  result(w.dispose());
+}

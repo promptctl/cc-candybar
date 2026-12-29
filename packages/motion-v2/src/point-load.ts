@@ -42,7 +42,12 @@ interface Load {
   readonly y: number;
   readonly moment: number;
 }
-type Batch = Partial<Record<"N" | "N s", Load[]>>;
+interface Applied {
+  readonly x: number;
+  readonly y: number;
+  readonly arm: { readonly x: number; readonly y: number };
+}
+type Batch = Partial<Record<"N" | "N s", Applied[]>>;
 interface MotionInput {
   readonly handle: number;
   readonly impulse?: Load;
@@ -64,16 +69,33 @@ function total(terms: number[]) {
   return sum + correction;
 }
 
-function resultant(parts: Load[] | undefined) {
+// Dekker's product split. The operands are bounded by the native
+// range, so splitting a double into two halves cannot overflow. Keep
+// the low part until cancellation between all applied moments is over.
+function product(terms: number[], a: number, b: number) {
+  if (!a || !b) return;
+  const value = a * b;
+  const split = 2 ** 27 + 1;
+  const ah = split * a - (split * a - a),
+    al = a - ah;
+  const bh = split * b - (split * b - b),
+    bl = b - bh;
+  const low = ah * bh - value + al * bh + ah * bl + al * bl;
+  terms.push(value);
+  if (low) terms.push(low);
+}
+
+function resultant(parts: Applied[] | undefined): Load | undefined {
   if (!parts) return;
-  if (parts.length === 1) {
-    const { x, y, moment } = parts[0]!;
-    return { x: finite(x), y: finite(y), moment: finite(moment) };
+  const moments: number[] = [];
+  for (const { arm, x, y } of parts) {
+    product(moments, arm.x, y);
+    product(moments, -arm.y, x);
   }
   return {
     x: finite(total(parts.map((p) => p.x))),
     y: finite(total(parts.map((p) => p.y))),
-    moment: finite(total(parts.map((p) => p.moment))),
+    moment: finite(total(moments)),
   };
 }
 
@@ -114,9 +136,8 @@ export function command(
   finite(dy);
   finite(arm.x);
   finite(arm.y);
-  const moment = arm.x * dy - arm.y * dx;
-  finite(moment);
-  return { handle, unit: accepts, load: { x: dx, y: dy, moment } };
+  finite(arm.x * dy - arm.y * dx);
+  return { handle, unit: accepts, load: { x: dx, y: dy, arm } };
 }
 
 export function combine(

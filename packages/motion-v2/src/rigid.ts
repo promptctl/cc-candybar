@@ -127,17 +127,18 @@ function integrate(world: R.World, loads: Loads) {
     if (impulse) {
       body.applyImpulse(impulse, true);
       body.applyTorqueImpulse(impulse.moment, true);
-      // The next native step can reset an infinite velocity to zero.
-      const { vx, vy, spin } = velocity(body);
-      speedRange(vx, vy, spin);
     }
+    // The next native step can reset an infinite velocity to zero.
+    const { vx, vy, spin } = velocity(body);
+    speedRange(vx, vy, spin);
     if (force) {
       const dt = world.timestep;
       const inverse = body.invMass();
       const dx = finite(force.x * inverse) * dt;
       const dy = finite(force.y * inverse) * dt;
-      const spin = finite(force.moment * body.invPrincipalInertia()) * dt;
-      speedRange(dx, dy, spin);
+      const turn = finite(force.moment * body.invPrincipalInertia()) * dt;
+      speedRange(dx, dy, turn);
+      speedRange(vx + dx, vy + dy, spin + turn);
       body.addForce(force, true);
       body.addTorque(force.moment, true);
     }
@@ -315,13 +316,13 @@ function amend(
   }
   if (kind !== "add" && kind !== "remove" && kind !== "replace")
     throw RangeError("unknown body edit");
-  const id = kind === "add" ? undefined : edit.id;
-  const member = id === undefined ? undefined : existing(id);
+  const remove = (id: symbol) => ({ id, member: existing(id) });
+  const removed = kind === "add" ? undefined : remove(edit.id);
   const body = kind === "remove" ? undefined : edit.body;
   const key = body?.id;
   if (
     kind !== "remove" &&
-    (!key || (base.names.has(key) && base.names.get(key) !== id))
+    (!key || (base.names.has(key) && base.names.get(key) !== removed?.id))
   )
     throw RangeError("missing or occupied body key");
   return (world) =>
@@ -329,7 +330,7 @@ function amend(
       rapier,
       world,
       (draft) => {
-        if (id && member) draft.remove(id, member);
+        if (removed) draft.remove(removed.id, removed.member);
         if (body && key) insert(rapier, draft, body, key);
       },
       base,

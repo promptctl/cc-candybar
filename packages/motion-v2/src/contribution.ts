@@ -198,8 +198,13 @@ function constraint<
   get: ReturnType<typeof checkedAccess>,
 ) {
   const rule = get(receiver, "validateSubmission");
-  if (!rule || typeof rule === "function") return rule;
-  const target = outputs[get(rule, "output")];
+  if (!rule) return;
+  // A provider with a selected output can itself be callable.
+  const position = get(rule, "output");
+  if (position === undefined && typeof rule === "function") return rule;
+  if (position === undefined || !("check" in rule))
+    throw Error("incomplete submission requirement");
+  const target = outputs[position];
   if (!target) throw Error("missing required output");
   const check = get(rule, "check");
   return {

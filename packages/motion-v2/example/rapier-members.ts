@@ -87,6 +87,19 @@ function build() {
 const { w, state, read, a, b, owner } = build(),
   control = build();
 
+const absent = read().member(Symbol());
+if (
+  // @ts-expect-error A missing key is not a removal.
+  w.set(state, { kind: "remove", id: absent }).accepted ||
+  // @ts-expect-error A failed lookup must not turn replacement into addition.
+  w.set(state, {
+    kind: "replace",
+    id: absent,
+    body: { ...first, id: Symbol() },
+  }).accepted
+)
+  throw Error("missing target accepted");
+
 const reject = result(
   w.admit<number>(() => ({
     read: () => 0,

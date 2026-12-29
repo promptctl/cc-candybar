@@ -1143,7 +1143,8 @@ copy. The next interval uses the accepted starting pose.
 For any receiver, `validateSubmission(value)` can reject a quantity on
 its own. A rule that depends on an editable output instead declares
 `validateSubmission: { output: 0, check(value, proposed) { … } }`.
-The index selects one destination. The rule sees that proposed reading
+The index selects one destination even when the rule itself is callable.
+Its check must accept the full reading type, including any initial value. The rule sees that proposed reading
 when admitting an input and when editing the selected output while
 the input is pending. Throw to refuse the edit. Ordinary reduction needs
 only `receive`. See `example/submit.ts` for unrelated storage and direct use.
@@ -1160,8 +1161,8 @@ torque for each native step and clears both at its end. A single 1 N s
 impulse gives the same final speed with a different path.
 
 Use scales appropriate to Rapier's single precision. Resultant components,
-moments, squared speed after an impulse and squared velocity increments
-from a force must fit the native range. A refused batch can be balanced
+moments and squared speeds must fit the native range. This includes the
+velocity after the impulse, the force increment and their sum. A refused batch can be balanced
 and retried before a tick is committed. A nonfinite velocity already
 observed on the native body is a numerical fault. The fork retains its
 own speed limits. At large world coordinates, short displacements can

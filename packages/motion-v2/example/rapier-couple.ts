@@ -211,3 +211,23 @@ for (const throughPoint of [true, false]) {
   proto.applyImpulse = apply;
   proto.addForce = add;
 }
+
+// Products that each round to the same binary64 value can leave a
+// physical couple. (n - 1)^2 - n(n - 2) = 1.
+for (const reverse of [false, true]) {
+  const { w, port, id, pose } = setup();
+  const n = 2 ** 27;
+  const hit = (x: number, y: number) =>
+    impulse(id, { frame: { local: id }, x: 0, y }, x);
+  const loads = [hit(n, n - 2), hit(1 - n, n - 1)];
+  if (reverse) loads.reverse();
+  result(
+    w.edit((d) => {
+      for (const load of loads) d.submit(port, "pair", load, copy);
+    }),
+  );
+  result(w.time.advance(1));
+  expect(pose().vx, 0.5);
+  expect(pose().spin, 1.2);
+  result(w.dispose());
+}
