@@ -1,4 +1,5 @@
-import { createTimedWorld } from "@promptctl/candymotion";
+import { createTimedWorld, cut, measure } from "@promptctl/candymotion";
+import { at, plate } from "./plate.js";
 import {
   assembly,
   type Body,
@@ -211,4 +212,52 @@ for (const reverse of [false, true]) {
   result(w.dispose());
   if (admission.accepted || requested !== 4 || releases !== 1)
     throw Error("leaked solver on failed configuration");
+}
+
+// A cut lamina touches on several triangles. Horizontal friction is
+// absent from the queue's normal-force vector.
+for (const reversed of [false, true]) {
+  const region = cut(plate, at(2, 0), at(2, 1)).find(
+    (part) => measure(part.region).centroid.x > 2,
+  )!.region;
+  const falling: Body = {
+    ...square(0, 1),
+    y: 4.7,
+    shape: { kind: "plate", region, metresPerUnit: 1 },
+  };
+  const floor: Body = {
+    id: Symbol(),
+    x: 0,
+    y: -0.25,
+    motion: { kind: "fixed" },
+    shape: { kind: "box", halfWidth: 6, halfHeight: 0.25 },
+  };
+  const w = createTimedWorld(Symbol(), step);
+  const [state] = result(
+    w.edit((d) =>
+      assembly(d, R, {
+        gravity: { x: 0, y: -10 },
+        bodies: reversed ? [floor, falling] : [falling, floor],
+      }),
+    ),
+  );
+  const read = () => result(w.read(state));
+  const id = read().member(falling.id)!;
+  result(w.time.advance(74));
+  const before = read().get(id)!;
+  const landing = w.time.advance(1);
+  result(landing);
+  const after = read().get(id)!,
+    [hit] = read().contacts;
+  if (
+    hit?.kind !== "solved" ||
+    landing.transfers.length !== 1 ||
+    hit.patches.length < 2 ||
+    Math.abs(hit.impulse.x) < 1
+  )
+    throw Error("incomplete cut-piece contact");
+  const sign = hit.to === id ? 1 : -1;
+  expect(sign * hit.impulse.x, 6 * (after.vx - before.vx));
+  expect(sign * hit.impulse.y, 6 * (after.vy - before.vy + 0.1));
+  result(w.dispose());
 }

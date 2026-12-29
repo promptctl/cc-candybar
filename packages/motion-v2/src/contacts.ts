@@ -1,3 +1,4 @@
+import { exchange, type Exchange } from "./evolution.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Interval, Point } from "./description.js";
 import type { BodyId } from "./point-load.js";
@@ -190,4 +191,20 @@ export function records(
     facts.push(Object.freeze(fact));
   }
   return Object.freeze(facts);
+}
+
+const none: ReadonlyArray<Exchange<symbol, symbol>> = Object.freeze([]);
+export function reactions({
+  contacts,
+}: {
+  readonly contacts: readonly Contact[];
+}) {
+  if (!contacts.length) return none;
+  const receipts: Array<Exchange<symbol, symbol>> = [];
+  for (const hit of contacts)
+    if (hit.kind === "solved")
+      receipts.push(
+        exchange(hit.from, hit.to, "contact", hit, (value) => value),
+      );
+  return receipts;
 }
