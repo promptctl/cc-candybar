@@ -280,6 +280,7 @@ test("the config load line names the load's projections", () => {
       "transitions.effective",
       "surface",
       "hover",
+      "mouseDown",
       // The settings door's indicator reads the draw's diagnostics.
       "diagnostics.label",
       "diagnostics.fg",
@@ -299,6 +300,7 @@ test("the config load line names the load's projections", () => {
       "transitions.effective",
       "surface",
       "hover",
+      "mouseDown",
       "diagnostics.label",
       "diagnostics.fg",
       "diagnostics.bg",

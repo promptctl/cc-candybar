@@ -2,7 +2,7 @@ import { Terminal } from "@xterm/xterm";
 import type { Display, Guide } from "../../site/guide-api";
 import { inkedBar } from "../../site/ui/bar";
 import { animateWindow } from "../../site/ui/presentation";
-import { awaited, nextFrame, until } from "./runner";
+import { aimAt, awaited, mouse, nextFrame, until } from "./runner";
 import { center, openWorkspace } from "./workspace";
 
 const origin = "https://example.org/";
@@ -493,9 +493,35 @@ export async function switchRenderers(
     menu.focus({ preventScroll: true });
     if (!state.hover || state.hover !== menu.dataset.action)
       throw Error("Focus missed the live menu");
-    player.hover(previous, null);
+    player.hover(previous, { hover: null });
     if (!state.hover)
       throw Error("A retired control cleared the current hover");
+
+    // [LAW:behavior-not-structure] The live menu has two Oslo controls
+    // for the same action. Only the one under the pointer gets the tint.
+    const twins = links.querySelectorAll<HTMLButtonElement>('button[data-action="disableFade"]:enabled');
+    const oslo = twins[1];
+    if (!oslo) throw Error("Expected two Oslo controls");
+    await mouse({ type: "mouseMoved", ...aimAt(oslo) });
+    const opacity = (button: Element) => {
+      const tint = getComputedStyle(button, "::before");
+      return tint.content === "none" ? 0 : Number(tint.opacity);
+    };
+    const hover = opacity(oslo);
+    if (state.hover !== "disableFade" || state.mouseDown || !hover || opacity(twins[0]!))
+      throw Error("The menu and its hovered control disagree");
+    // Dispatch just the press and lift so no click closes the menu.
+    const point = { bubbles: true, pointerType: "mouse", pointerId: 1, isPrimary: true };
+    oslo.dispatchEvent(new PointerEvent("pointerdown", point));
+    if (!state.mouseDown || opacity(oslo) <= hover)
+      throw Error("The held menu control missed its press");
+    oslo.dispatchEvent(new PointerEvent("pointerup", point));
+    if (state.mouseDown || opacity(oslo) !== hover)
+      throw Error("The menu control still looks pressed after release");
+    oslo.dispatchEvent(new PointerEvent("pointerdown", point));
+    oslo.dispatchEvent(new PointerEvent("pointercancel", point));
+    if (state.mouseDown || opacity(oslo))
+      throw Error("The menu control kept its pointer feedback after cancellation");
 
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
     // terminal writes finish. Only the last viewport can be presented.

@@ -3,6 +3,7 @@ import { privatePty } from "../../helpers/private-pty";
 import { randomUUID } from "node:crypto";
 import net from "node:net";
 import path from "node:path";
+import type { Hover } from "../../../src/click/gesture";
 import {
   encodeFrame,
   makeFrameReader,
@@ -27,7 +28,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
   let wire: net.Socket | undefined;
   let enrollments = 0;
   const actions: string[] = [];
-  let pointer: string | null = null;
+  let pointer: Hover = { hover: null };
   const ports = new Set<net.Socket>();
   const listener = net.createServer((sock) => {
     ports.add(sock);
@@ -39,14 +40,14 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           const req = raw as {
             kind: string;
             url: string;
-            owner: { hover: string | null };
+            owner: Hover;
           };
           if (req.kind === "pane-enroll") {
             wire = sock;
             enrollments++;
           } else {
             if (req.kind === "click") actions.push(req.url);
-            if (req.kind === "pointer") pointer = req.owner.hover;
+            if (req.kind === "pointer") pointer = req.owner;
             sock.end(encodeFrame({ ok: true, output: "" }));
           }
           activity.notify();
@@ -247,7 +248,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       "the zoomed frame was painted",
     );
     child.stdin.write("\x1b[<35;1;1M");
-    await waitFor(() => pointer === "fixture", "hover on zoomed pane");
+    await waitFor(() => pointer.hover === "fixture", "hover on zoomed pane");
     zoomed = false;
     // Hold tmux's reply after the resize. A press still belongs to
     // "zoomed", even with a replacement waiting at the same address.
@@ -255,8 +256,13 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
     await waitFor(() => rowCounts.includes(1), "one-row resize after unzoom");
     child.stdin.write("\x1b[<0;1;1M");
     await waitFor(
-      () => effects.includes("source focus"),
-      "click followed by source focus",
+      () => effects.includes("source focus") && pointer.mouseDown === true,
+      "held click followed by source focus",
+    );
+    child.stdin.write("\x1b[<0;1;1m");
+    await waitFor(
+      () => pointer.hover === "fixture" && !pointer.mouseDown,
+      "release over the same action",
     );
     expect(actions).toEqual(["fixture-click"]);
     resized.resolve();

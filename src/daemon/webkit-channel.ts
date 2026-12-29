@@ -236,7 +236,6 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "panelState",
           "panelActivate",
           "handoffEnded",
-          "panelPointer",
           "attachedPress",
           "attachedHover",
           "attachedPresented",
@@ -324,9 +323,6 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
               return;
             attached.sequence = event.sequence;
             panel.input(event, current);
-            break;
-          case "panelPointer":
-            control(event);
             break;
         }
       }

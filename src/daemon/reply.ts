@@ -452,7 +452,7 @@ function parseOwner(raw: unknown): Asked<PointerOwner> {
   });
   if (typeof raw !== "object" || raw === null)
     return bad("owner is an object of id, gestures and hover");
-  const { id, gestures, hover } = raw as Partial<
+  const { id, gestures, hover, mouseDown } = raw as Partial<
     Record<keyof OwnerFacts, unknown>
   >;
   if (typeof id !== "string" || id === "")
@@ -461,12 +461,21 @@ function parseOwner(raw: unknown): Asked<PointerOwner> {
     return bad("owner.gestures is a list of the gestures delivered");
   if (hover !== null && typeof hover !== "string")
     return bad("owner.hover is the hovered action's name, or null");
+  if (mouseDown !== undefined && typeof mouseDown !== "boolean")
+    return bad("owner.mouseDown must be a boolean when supplied");
   const delivered = parseDelivered(gestures);
   if (delivered.kind !== "ok")
     return bad(`owner.gestures: ${delivered.reason}`);
   return {
     kind: "ok",
-    value: { id, pointer: { gestures: delivered.value, hover } },
+    value: {
+      id,
+      pointer: {
+        gestures: delivered.value,
+        hover,
+        ...(mouseDown && { mouseDown }),
+      },
+    },
   };
 }
 

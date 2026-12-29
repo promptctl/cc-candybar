@@ -70,7 +70,7 @@ test("an invalid initial deadline cannot cross the panel link as a permanent fra
       throw Error(reason);
     },
   );
-  await expect(engine.view("a", null)).rejects.toThrow(
+  await expect(engine.view("a", { hover: null })).rejects.toThrow(
     "Invalid frame deadline: NaN",
   );
 });
@@ -88,7 +88,7 @@ test("the panel reports a bad sample and never displays it", async () => {
     () => now,
     warning.resolve,
   );
-  const view = await engine.view("a", null);
+  const view = await engine.view("a", { hover: null });
   if (view.canvas.kind !== "sampled") throw Error("Missing sampler");
   view.commit();
   await expect(warning.promise).resolves.toContain(
@@ -116,7 +116,7 @@ test("measurement never commits and a press uses the displayed view while its re
     (reason) => warnings.push(reason),
   );
   expect(await engine.height("a")).toBe(1);
-  const displayed = await engine.view("a", null);
+  const displayed = await engine.view("a", { hover: null });
   expect(displayed.nextChangeMs).toBe(Infinity);
   expect(partOf(displayed.rows[0]!.runs[0]!)).toEqual({
     kind: "body",
@@ -126,7 +126,7 @@ test("measurement never commits and a press uses the displayed view while its re
   expect(commits).toEqual([]);
   displayed.commit("presentation");
   label = "second";
-  const next = engine.view("a", "counter");
+  const next = engine.view("a", { hover: "counter" });
   expect(
     await displayed.activate({
       kind: "press",
@@ -176,7 +176,7 @@ test("a fitted animation keeps painting during a stopped renderer and expires wi
       throw new Error(reason);
     },
   );
-  const displayed = await engine.view("a", null);
+  const displayed = await engine.view("a", { hover: null });
   const { canvas } = displayed;
   if (canvas.kind !== "sampled") throw new Error("Lost the fitted scene");
   displayed.commit("presentation");
@@ -252,7 +252,7 @@ test("a queued refill samples the promised instant and cannot extend the scene's
       throw new Error(reason);
     },
   );
-  const displayed = await engine.view("a", null);
+  const displayed = await engine.view("a", { hover: null });
   if (displayed.canvas.kind !== "sampled") throw new Error("Missing sampler");
   displayed.commit();
   const query = await sent.promise;
@@ -284,7 +284,7 @@ test("continuous motion schedules a paint without waiting for a positive templat
       throw new Error(reason);
     },
   );
-  const displayed = await engine.view("a", null);
+  const displayed = await engine.view("a", { hover: null });
   if (displayed.canvas.kind !== "sampled") throw new Error("Missing sampler");
   expect(displayed.nextChangeMs).toBeGreaterThan(0);
   displayed.commit();
@@ -312,7 +312,7 @@ test("waiting to enter the renderer costs none of a fresh picture's first hold",
       throw new Error(reason);
     },
   );
-  const displayed = await engine.view("a", null);
+  const displayed = await engine.view("a", { hover: null });
   if (displayed.canvas.kind !== "sampled") throw new Error("Missing sampler");
   expect(displayed.sampledAt + displayed.nextChangeMs).toBe(90);
   displayed.commit();

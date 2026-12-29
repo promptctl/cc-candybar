@@ -480,6 +480,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "min",
   "model",
   "motion",
+  "mouseDown",
   "n",
   "name",
   "named",
@@ -829,7 +830,7 @@ const C36 = w.literal("start");
 const C37 = new Set(["lanes", "pointer", "shown", "joined"]);
 const C38 = new Set(["statusline", "pane", "window"]);
 const C39 = new Set(["subscribers", "drawing"]);
-const C40 = new Set(["gestures", "hover"]);
+const C40 = new Set(["gestures", "hover", "mouseDown"]);
 const C41 = new Set(["context", "worldState"]);
 const C42 = new Set([
   "cwd",
@@ -2058,6 +2059,7 @@ function read_Pointer(v: unknown): Pointer {
   return {
     gestures: w.field(o, "gestures", read_readonly_string),
     hover: w.field(o, "hover", read_string_null),
+    ...w.optional(o, "mouseDown", w.boolean),
   };
 }
 function read_Pointer_null(v: unknown) {

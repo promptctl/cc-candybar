@@ -330,9 +330,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             case let .panelHandoff(value):
                 guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }
                 self.deliver(command, onError: { self.lost(panel.source, $0) }, done)
-            case let .panelPointer(value):
-                guard let panel = self.current(value.generation, value.session, value.attachment) else { done(); return }
-                self.deliver(command, onError: { self.lost(panel.source, $0) }, done)
             case let .watchKeyboard(value):
                 guard value.generation == self.generation else { done(); return }
                 self.keyboard.watch(value.clients)
@@ -436,9 +433,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                     guard panel.ready else { return }
                     guard current(input.generation, input.session, input.attachment) === panel,
                           input.sequence > 0, input.revision > 0 else { return }
-                    control.send(event)
-                case let .panelPointer(input):
-                    guard current(input.generation, input.session, input.attachment) === panel else { return }
                     control.send(event)
                 default: throw LocationFailure("Unexpected event from attached panel")
                 }

@@ -3,6 +3,7 @@ import path from "path-browserify";
 import type { Duplex } from "node:stream";
 import type { RenderHookData } from "../../utils/claude";
 import type { StatsSnapshot } from "./stats-snapshot";
+import type { Hover } from "../../click/gesture.js";
 import type { HitMap } from "../../render/hit-map.js";
 import type { DebugSnapshot, DebugWhat } from "./debug-types";
 import type { RecordingCommand } from "./recording-command.js";
@@ -509,10 +510,9 @@ export interface SubscribeRequest {
 // and the action the pointer last stood on. Sent with the subscribe and
 // again, whole, whenever one changes, so the host holds exactly the owner's
 // latest and a stream that reconnects restates it.
-export interface OwnerFacts {
+export interface OwnerFacts extends Hover {
   id: string;
   gestures: string[];
-  hover: string | null;
 }
 
 // A change of an owner's facts. The host accepts it from any owner following

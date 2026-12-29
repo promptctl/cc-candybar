@@ -30,6 +30,7 @@ export async function openWorkspace(guide: Guide, width: number) {
     opened: [] as string[],
     activated: [] as string[],
     hover: null as string | null,
+    mouseDown: false,
     speed: 0.25,
     picking: false,
     picks: [] as Selection[],
@@ -58,9 +59,10 @@ export async function openWorkspace(guide: Guide, width: number) {
   const reported = new Set<() => void>();
   const player = new Player({
     ...guide,
-    hover(action) {
-      state.hover = action;
-      return guide.hover(action);
+    hover(pointer) {
+      state.hover = pointer.hover;
+      state.mouseDown = !!pointer.mouseDown;
+      return guide.hover(pointer);
     },
     activate(url) {
       state.activated.push(url);

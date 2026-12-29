@@ -31,21 +31,25 @@ test("the guide honors reduced motion for each display until its own switch is s
   `);
 });
 
-test("Juiced reports hover for the life of the mounted terminal", () => {
+test("Juiced reports hover and mouseDown for the life of the mounted terminal", () => {
   return probeGuide(`
     guide.apply(JSON.stringify({
       globals: {renderer:"juiced",juicedTransitions:false},
-      segments:{ reading:{ template:'{{ printf "hover=[%s]" .hover }}' } },
+      segments:{ reading:{ template:'{{ printf "hover=[%s] down=[%s]" .hover .mouseDown }}' } },
       root:{ h:["reading"] },
     }), "qwen");
-    const first = await until("hover=[]");
+    const first = await until("hover=[] down=[]");
     first.commit();
-    await guide.hover("act");
-    const over = await until("hover=[act]");
+    await guide.hover({ hover: "act" });
+    const over = await until("hover=[act] down=[]");
     over.commit();
+    await guide.hover({ hover: "act", mouseDown: true });
+    (await until("hover=[act] down=[act]")).commit();
+    await guide.hover({ hover: "act", mouseDown: false });
+    (await until("hover=[act] down=[]")).commit();
     guide.showing(false);
     guide.showing(true);
-    const restored = await until("hover=[]");
+    const restored = await until("hover=[] down=[]");
     assert.ok(restored.current() && !over.current());
   `);
 });

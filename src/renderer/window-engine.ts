@@ -179,7 +179,7 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
                   const painted = sample(at);
                   return (
                     painted && {
-                      rows: panelRows(painted, actionOf),
+                      rows: panelRows(painted, { actionOf }),
                       nextChangeMs: Math.max(
                         0,
                         (painted.nextChange - at) * 1000,
@@ -190,7 +190,7 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
               }
             : { kind: "still" },
         commit: () => draw?.commit(),
-        rows: frame ? panelRows(frame, actionOf) : [],
+        rows: frame ? panelRows(frame, { actionOf, controls: true }) : [],
         target(press) {
           const link = frame?.rows[press.at.row]?.runs[press.at.run]?.link;
           const button = BUTTONS[press.button];

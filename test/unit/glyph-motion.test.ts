@@ -1,5 +1,5 @@
 import { asStatusText } from "../../vendor/cc-extra/src/statusline-push.js";
-import { actionAt, touchOf } from "../../src/bar-pane/hit-test";
+import { hitAt, touchOf } from "../../src/bar-pane/hit-test";
 import { paint } from "../../src/bar-pane/paint";
 import { VERB_COPY } from "../../src/click/wire";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
@@ -389,7 +389,7 @@ test.each([scrambleIn, typeIn])(
         gesture: { button: "left", modifiers: new Set() },
       });
     expect(press(2)?.press?.link).toBeUndefined();
-    expect(press(3)).toEqual({ hover: "now", press: { link } });
+    expect(press(3)).toMatchObject({ hit: { action: "now" }, press: { link } });
     expect(draw(949).nextChange).toBeCloseTo(0.95);
     expect(draw(950).nextChange).toBeCloseTo(0.95);
     expect(draw(1080).nextChange).toBeCloseTo(1.08);
@@ -493,8 +493,8 @@ test.each([scrambleIn, typeIn])(
       }
       const hits = hitMapOf(inline);
       expect(hits).toEqual(hitMapOf(direct));
-      expect(actionAt(hits, 1, { row: 1, column: 11 })).toBeNull();
-      expect(actionAt(hits, 1, { row: 1, column: 12 })).toBe("copy");
+      expect(hitAt(hits, 1, { row: 1, column: 11 })?.action).toBeUndefined();
+      expect(hitAt(hits, 1, { row: 1, column: 12 })?.action).toBe("copy");
     }
   },
 );

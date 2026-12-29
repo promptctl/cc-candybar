@@ -2,9 +2,10 @@
 // there (src/render/hit-map.ts, src/bar-pane/hit-test.ts). Every link is signed
 // by the host's one signer, so the pane can only find one, never make one.
 
-import { parseGesture } from "../../src/click/gesture";
+import { parseGesture, type Hover } from "../../src/click/gesture";
 import { paneDisplay } from "../../src/bar-pane/display";
-import { actionAt, linkPressed, touchOf } from "../../src/bar-pane/hit-test";
+import { readMouse, type Cell } from "../../src/bar-pane/mouse";
+import { hitAt, touchOf } from "../../src/bar-pane/hit-test";
 import { lineAtRow, paintedLines } from "../../src/bar-pane/paint";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { effectsUrl, VERB_COPY } from "../../src/click/wire";
@@ -41,6 +42,15 @@ const gesture = (spelling: string) => {
   if (parsed.kind !== "ok") throw new Error(parsed.reason);
   return parsed.value;
 };
+
+const linkPressed = (
+  hits: ReturnType<typeof hitMapOf>,
+  rows: number,
+  at: Cell,
+  name: string,
+) =>
+  touchOf(hits, rows, { kind: "press", gesture: gesture(name), at })?.press
+    ?.link;
 
 const region = actionTarget(copy("left"), undefined, {
   name: "copyIt",
@@ -160,34 +170,24 @@ describe("what a press finds", () => {
 
   it("is the link signed for the gesture, on a cell the region covers", () => {
     const at = { column: 4, row: 1 };
-    expect(openedAs(linkPressed(hits, 2, at, gesture("right"))!)).toBe(
-      hrefOf("right"),
-    );
-    expect(openedAs(linkPressed(hits, 2, at, gesture("left"))!)).toBe(
-      hrefOf("left"),
-    );
+    expect(openedAs(linkPressed(hits, 2, at, "right")!)).toBe(hrefOf("right"));
+    expect(openedAs(linkPressed(hits, 2, at, "left")!)).toBe(hrefOf("left"));
   });
 
   it("is nothing for a gesture the region does not bind, or a cell it does not cover", () => {
-    expect(
-      linkPressed(hits, 2, { column: 4, row: 1 }, gesture("alt+right")),
-    ).toBe(undefined);
-    expect(linkPressed(hits, 2, { column: 3, row: 1 }, gesture("left"))).toBe(
+    expect(linkPressed(hits, 2, { column: 4, row: 1 }, "alt+right")).toBe(
       undefined,
     );
-    expect(linkPressed(hits, 2, { column: 6, row: 1 }, gesture("left"))).toBe(
-      undefined,
-    );
-    expect(linkPressed(hits, 2, { column: 1, row: 9 }, gesture("left"))).toBe(
-      undefined,
-    );
+    expect(linkPressed(hits, 2, { column: 3, row: 1 }, "left")).toBe(undefined);
+    expect(linkPressed(hits, 2, { column: 6, row: 1 }, "left")).toBe(undefined);
+    expect(linkPressed(hits, 2, { column: 1, row: 9 }, "left")).toBe(undefined);
   });
 
   it("is hovering the action a region names, and nothing over a cell with no region or a region with no action", () => {
-    expect(actionAt(hits, 2, { column: 4, row: 1 })).toBe("copyIt");
-    expect(actionAt(hits, 2, { column: 1, row: 1 })).toBeNull();
-    expect(actionAt(hits, 2, { column: 1, row: 2 })).toBeNull();
-    expect(actionAt(hits, 2, { column: 1, row: 9 })).toBeNull();
+    expect(hitAt(hits, 2, { column: 4, row: 1 })?.action).toBe("copyIt");
+    expect(hitAt(hits, 2, { column: 1, row: 1 })?.action).toBeUndefined();
+    expect(hitAt(hits, 2, { column: 1, row: 2 })?.action).toBeNull();
+    expect(hitAt(hits, 2, { column: 1, row: 9 })?.action).toBeUndefined();
   });
 
   // paint writes line i at row i + 1, and the rows past a short pane's bottom
@@ -199,9 +199,9 @@ describe("what a press finds", () => {
     expect(lineAtRow(1, 1, 2)).toBe(1);
     expect(lineAtRow(2, 3, 5)).toBe(1);
     expect(lineAtRow(3, 3, 5)).toBe(4);
-    expect(
-      openedAs(linkPressed(hits, 1, { column: 1, row: 1 }, gesture("left"))!),
-    ).toBe(hrefOf("below"));
+    expect(openedAs(linkPressed(hits, 1, { column: 1, row: 1 }, "left")!)).toBe(
+      hrefOf("below"),
+    );
   });
 
   // A frame's blank last lines are not painted, so the pane is as tall as the
@@ -212,7 +212,7 @@ describe("what a press finds", () => {
       published([{ text: "a" }], [{ text: "b", link: region }], [{ text: "" }]),
     ).slice(0, paintedLines("a\nb\n\n").length);
     expect(cut).toHaveLength(2);
-    expect(actionAt(cut, 2, { column: 1, row: 2 })).toBe("copyIt");
+    expect(hitAt(cut, 2, { column: 1, row: 2 })?.action).toBe("copyIt");
   });
 
   describe("one report, decoded", () => {
@@ -224,13 +224,13 @@ describe("what a press finds", () => {
         gesture: gesture("right"),
         at,
       });
-      expect(touch?.hover).toBe("copyIt");
+      expect(touch?.hit?.action).toBe("copyIt");
       expect(openedAs(touch!.press!.link!)).toBe(hrefOf("right"));
     });
 
     it("is motion: the hover alone, and no press", () => {
-      expect(touchOf(hits, 2, { kind: "motion", at })).toEqual({
-        hover: "copyIt",
+      expect(touchOf(hits, 2, { kind: "motion", at, drag: false })).toEqual({
+        hit: hits[0]![0],
         press: null,
       });
     });
@@ -242,12 +242,66 @@ describe("what a press finds", () => {
           gesture: gesture("left"),
           at: { column: 1, row: 1 },
         }),
-      ).toEqual({ hover: null, press: { link: undefined } });
+      ).toEqual({ hit: undefined, press: { link: undefined } });
     });
 
-    it("asks nothing of a release or a wheel turn", () => {
-      expect(touchOf(hits, 2, { kind: "release", at })).toBeNull();
+    it("reports the release location without activating, and ignores the wheel", () => {
+      expect(touchOf(hits, 2, { kind: "release", at })).toEqual({
+        hit: hits[0]![0],
+        press: null,
+      });
       expect(touchOf(hits, 2, { kind: "wheel", at })).toBeNull();
     });
   });
+});
+
+test("a pane reports one hover through press, drag and release, without lending the press to another control", () => {
+  const reports: Hover[] = [];
+  const display = paneDisplay("", () => reports.push(display.hover()));
+  const paint = (link = region) => {
+    display.offer(
+      "go go",
+      hitMapOf(
+        published([
+          { text: "go", link },
+          { text: " " },
+          { text: "go", link: region },
+        ]),
+      ),
+    );
+    display.paint(1, 5, () => {});
+  };
+  const mouse = (code: number, column: number, final = "M") =>
+    display.touch(readMouse(`\x1b[<${code};${column};1${final}`).events[0]!);
+  const over = { hover: "copyIt", mouseDown: false };
+  const held = { hover: "copyIt", mouseDown: true };
+  paint();
+  mouse(35, 1);
+  expect(mouse(0, 1)?.press?.link).toBeDefined();
+  mouse(32, 2);
+  expect(mouse(0, 2, "m")?.press).toBeNull();
+  expect(reports.splice(0)).toEqual([over, held, over]);
+
+  mouse(0, 2);
+  mouse(32, 4);
+  mouse(32, 2);
+  expect(reports.splice(0)).toEqual([held, over]);
+
+  mouse(0, 1);
+  mouse(35, 1); // Released outside the pane.
+  expect(reports.splice(0)).toEqual([held, over]);
+
+  mouse(0, 1);
+  paint();
+  paint(
+    actionTarget(copy("other"), undefined, { name: "copyIt", gestures: {} }),
+  );
+  expect(reports.splice(0)).toEqual([held, over]);
+  display.offer("     ");
+  display.paint(1, 5, () => {});
+  paint();
+  expect(reports.splice(0)).toEqual([{ hover: null, mouseDown: false }, over]);
+  mouse(0, 1);
+  display.resetPointer();
+  expect(display.hover()).toEqual({ hover: null, mouseDown: false });
 });

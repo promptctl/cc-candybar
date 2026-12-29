@@ -3,6 +3,7 @@ import {
   readNativeMessage,
   type Message,
 } from "../../src/bar-window/presentation";
+import { panelRows } from "../../src/bar-window/panel-rows";
 import { renderFailedFrame, type WireFrame } from "../../src/render/frame";
 
 function frame(text: string): WireFrame<string> {
@@ -28,6 +29,25 @@ function frame(text: string): WireFrame<string> {
     pending: [],
   };
 }
+
+test("the held control survives a new label but ends when the command changes", () => {
+  const first = frame("one").rows[0]!.runs[0]!;
+  const changed = frame("two").rows[0]!.runs[0]!;
+  const [before, relabeled, replaced] = panelRows(
+    {
+      rows: [
+        {
+          kind: "bar",
+          runs: [first, { ...first, text: changed.text }, changed],
+        },
+      ],
+    },
+    { controls: true },
+  )[0]!.runs;
+  expect(before!.binding).toBeDefined();
+  expect(relabeled!.binding).toBe(before!.binding);
+  expect(replaced!.binding).not.toBe(before!.binding);
+});
 
 test("a slow WebKit page retains the displayed command and coalesces queued frames", () => {
   const writes: Message[] = [];
@@ -74,7 +94,7 @@ test.each([
   { kind: "unavailable" },
   { kind: "presented", revision: 0 },
   { kind: "press", revision: 1, at: { row: 0, run: 0 }, button: 0 },
-  { kind: "hover", revision: 1, at: { row: -1, run: 0 } },
+  { kind: "hover", revision: 1, at: { row: -1, run: 0 }, mouseDown: false },
 ])("rejects incomplete native event %j", (event) => {
   expect(() => readNativeMessage(JSON.stringify(event))).toThrow(
     "Invalid native window event",

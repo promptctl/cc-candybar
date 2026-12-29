@@ -36,7 +36,7 @@ const primary = (listener: PointerListener): PointerListener => (event) => {
 export class Presses {
   // The path of each pointer that is down, from where it went down, so a
   // control that replaced it is never in it.
-  private down = new Map<number, readonly EventTarget[]>();
+  private down = new Map<number, { path: readonly EventTarget[]; held: boolean }>();
   // A pointer that went down before the watch began has no path, so its
   // activation is refused. A cancelled pointer makes no activation.
   private latest?: Press;
@@ -44,17 +44,34 @@ export class Presses {
 
   private readonly pressed = primary((event) => {
     const path = event.composedPath();
-    this.down.set(event.pointerId, path);
+    this.down.set(event.pointerId, { path, held: true });
     this.latest = { pointerId: event.pointerId, path };
   });
   private readonly lifted = primary((event) => {
-    this.latest = { pointerId: event.pointerId, path: this.down.get(event.pointerId) ?? [] };
+    this.latest = { pointerId: event.pointerId, path: this.down.get(event.pointerId)?.path ?? [] };
     this.down.delete(event.pointerId);
   });
   private readonly cancelled = primary((event) => {
     this.down.delete(event.pointerId);
     if (this.latest?.pointerId === event.pointerId) this.latest = undefined;
   });
+
+  reset() {
+    this.down.clear();
+    this.latest = undefined;
+  }
+
+  // [LAW:one-source-of-truth] Exiting the control ends its pressed
+  // appearance. Its path still attributes a click following the lift.
+  leave(pointerId: number) {
+    const press = this.down.get(pointerId);
+    if (press) press.held = false;
+  }
+
+  holding(control: EventTarget) {
+    for (const { path, held } of this.down.values()) if (held && path.includes(control)) return true;
+    return false;
+  }
 
   // [LAW:single-enforcer] One watch for the Player's lifetime, however many
   // surfaces it mounts, reading each pointer event in the capture phase,
@@ -64,8 +81,7 @@ export class Presses {
     if (!this.watching.aborted) throw Error("The pointer stream is already watched.");
     const watch = new AbortController();
     this.watching = watch.signal;
-    this.down.clear();
-    this.latest = undefined;
+    this.reset();
     const options = { capture: true, signal: watch.signal };
     stream.addEventListener("pointerdown", this.pressed, options);
     stream.addEventListener("pointerup", this.lifted, options);

@@ -5,6 +5,7 @@ import {
 } from "../config/animation-settings.js";
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
 import { controls, device, type Effect } from "./controls.js";
+import { panelPointer } from "./pointer.js";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
 import type { PanelPresence } from "../bar-window/panel-protocol.js";
 import { animatePanel } from "./animation-scheduler.js";
@@ -114,15 +115,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const bar = doc.createElement("main");
       doc.body.append(bar);
 
-      let hover: string | null = null;
-      let reportedHover: string | null = null;
-      let pointer: { x: number; y: number } | undefined;
       let metrics: CellSize = { width: 8, height: 16 };
       sizeBar(bar, metrics);
       const sample = async (previous: Sample, at: number): Promise<Sample> => {
         const revision = previous.revision + 1;
         try {
-          const view = await engine.view(source.session, hover);
+          const view = await engine.view(source.session, pointer.read());
           const height = panelHeight(
             view.rows,
             previous.revision ? previous.height : previousRows,
@@ -192,7 +190,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             terminal = undefined;
             show();
           }
-          reportPointer();
+          pointer.recheck();
           return;
         }
         if (previewing && panel?.idle()) {
@@ -227,7 +225,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               if (!events.signal.aborted && !command) show();
             });
         }
-        reportPointer();
+        pointer.recheck();
       }
       function show() {
         if (!panel || !current.revision) return;
@@ -324,6 +322,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       function settle() {
         bar.dataset.phase = phase().kind;
         if (!phase().clock) {
+          pointer.recheck();
           stopAnimation();
           live = undefined;
         }
@@ -361,16 +360,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           return frame.nextChangeMs;
         });
       }
-      const reportPointer = () => {
-        const hit = pointer && panel?.hit(pointer.x, pointer.y);
-        const action =
-          phase().kind !== "frozen" && !terminal ? (hit?.action ?? null) : null;
-        bar.style.cursor = hit?.clickable ? "pointer" : "";
-        if (action === reportedHover) return;
-        reportedHover = action;
-        tell({ ...source, kind: "panelPointer", action });
-      };
       const on = { signal: events.signal };
+      const pointer = panelPointer(
+        bar,
+        (x, y) => (phase().clock && !terminal ? panel?.hit(x, y) : undefined),
+        () => refresh.owe(),
+        on,
+      );
       reduced.addEventListener(
         "change",
         () => {
@@ -385,8 +381,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         on,
       );
       const remeasure = () => panel?.refit();
-      const viewportMoved = () => reportPointer();
-      child.addEventListener("resize", viewportMoved, on);
       // [LAW:one-source-of-truth] The canvases are drawn at the display's
       // scale. A move to a display of another scale changes that and nothing
       // in the bar's box, so the scale has its own query, re-armed for the
@@ -408,32 +402,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       watchScale();
       doc.fonts.addEventListener("loadingdone", remeasure, on);
       sheet.addEventListener("load", remeasure, on);
-      // [LAW:one-source-of-truth] Scrolling moves the viewport over the bar,
-      // whose paint and motion stay where they are. What lies under the
-      // pointer changes, and a switch in the viewport is presented again, placed
-      // from the viewport's box.
-      doc.body.addEventListener("scroll", viewportMoved, on);
       child
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", remeasure, on);
-      // [LAW:one-source-of-truth] A menu can grow into spare rows under
-      // a stationary pointer. Track its position across the viewport.
-      doc.addEventListener(
-        "pointermove",
-        (event) => {
-          pointer = { x: event.clientX, y: event.clientY };
-          reportPointer();
-        },
-        on,
-      );
-      doc.documentElement.addEventListener(
-        "pointerleave",
-        () => {
-          pointer = undefined;
-          reportPointer();
-        },
-        on,
-      );
       let presses = Promise.resolve();
       // [LAW:single-enforcer] The spare rows above the bar lie outside it, so the
       // page suppresses its own menu everywhere, not only over the bar.
@@ -476,6 +447,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           const { view, revision } = current;
           if (!view || freezing) return;
           event.preventDefault();
+          pointer.press(event, hit);
           const sequence = nextPress();
           const target = view.activate({
             kind: "press",
@@ -580,9 +552,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
                 () => completion.promise,
               );
             showState();
-          } else if (event.action === reportedHover && event.action !== hover) {
-            hover = event.action;
-            refresh.owe();
           }
         },
         dispose() {

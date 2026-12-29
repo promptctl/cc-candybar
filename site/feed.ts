@@ -5,6 +5,7 @@ import type { ServedDaemon } from "../src/daemon/daemon";
 import type { Subscriber } from "../src/daemon/frame-feed";
 import type { SessionId } from "../src/daemon/foundations/session-id";
 import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
+import type { Hover } from "../src/click/gesture";
 import type { OwnerFacts, Response } from "../src/daemon/foundations/protocol";
 import type { Frame } from "../src/render/frame";
 
@@ -91,8 +92,8 @@ export function followTerminal(
   });
 
   return {
-    async hover(action: string | null) {
-      if (active) await report({ id, gestures: [...WINDOW_GESTURES], hover: action });
+    async hover(pointer: Hover) {
+      if (active) await report({ id, gestures: [...WINDOW_GESTURES], ...pointer });
     },
     async read() {
       await ready;

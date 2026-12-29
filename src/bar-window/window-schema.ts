@@ -37,6 +37,7 @@ export const windowRecords = {
       underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
       underlineColor: text,
       action: text,
+      binding: integer,
       body: text,
       left: text,
       right: text,
@@ -104,6 +105,7 @@ export const windowRecords = {
   Presented: { properties: { revision: integer } },
   Hover: {
     properties: { revision: integer, at: { ref: "Cell", nullable: true } },
+    optionalProperties: { mouseDown: bool },
   },
   Press: {
     properties: {
@@ -161,9 +163,6 @@ export const windowRecords = {
   },
   PanelHandoff: { properties: { ...source, handoff: ref("Handoff") } },
   HandoffEnded: { properties: { ...source, seed: integer, reason: text } },
-  PanelPointer: {
-    properties: { ...source, action: { ...text, nullable: true } },
-  },
   EngineReady: { properties: { generation: text } },
 } as const;
 
@@ -199,7 +198,6 @@ export const windowMessages = {
   panelState: "PanelState",
   panelMetrics: "PanelMetrics",
   panelActivate: "PanelActivate",
-  panelPointer: "PanelPointer",
   engineReady: "EngineReady",
   watchKeyboard: "WatchKeyboard",
   keyboardAt: "KeyboardAt",

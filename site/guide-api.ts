@@ -1,6 +1,7 @@
 // [LAW:one-way-deps] The browser view needs the drawn cells and controls, never
 // the host's Node types or the virtual filesystem that supplies them.
 import type { PanelRun } from "../src/render/picture";
+import type { Hover } from "../src/click/gesture";
 import type { LiveSource, Observation, QwenModel } from "./activity";
 
 type Catalog = typeof import("./catalog.json");
@@ -115,6 +116,6 @@ export interface Guide {
   render(size: { width: number; rows: number }): Promise<Display>;
   bindActions(actions: ReadonlyMap<string, () => void>): () => void;
   showing(visible: boolean): void;
-  hover(action: string | null): void | Promise<void>;
+  hover(pointer: Hover): void | Promise<void>;
   activate(url: string): Promise<string | null>;
 }

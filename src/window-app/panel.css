@@ -1,3 +1,4 @@
+@import "./pointer.css";
 @import "./fonts.css";
 :root { color-scheme: dark light; }
 * { box-sizing: border-box; }
@@ -36,3 +37,10 @@ main {
 .row .frame, .row .encircle { outline: 1px solid currentColor; outline-offset: -1px; }
 .row .encircle { border-radius: 50%; }
 .row .blank { color: transparent !important; background: Canvas !important; text-decoration: none !important; }
+
+/* Pointer feedback sits above the painted control without changing its input or fit. */
+[data-pointer-feedback] {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
