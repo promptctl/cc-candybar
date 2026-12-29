@@ -84,7 +84,7 @@ function mount(
     ),
   );
   const link = read().connection(key)!;
-  const mark = swap ? link.b : link.a;
+  const release = () => world.set(state, { kind: "release", id: link.id });
   function strike(at: BodyImpulse["at"], dx: number, dy: number) {
     function submit(d: Pick<TimedEdit<symbol>, "submit">) {
       return d.submit(
@@ -101,7 +101,7 @@ function mount(
     }
     return { submit, hit: () => world.edit(submit) };
   }
-  return { world, state, solver, a, b, link, read, mark, strike };
+  return { world, state, solver, a, b, link, read, release, strike };
 }
 
 export function sign(

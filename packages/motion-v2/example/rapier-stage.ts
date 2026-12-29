@@ -1,7 +1,6 @@
-import { pictures, type Stamp } from "./pictures.js";
+import { scene, type Stamp } from "./pictures.js";
 import { createTimedWorld } from "@promptctl/candymotion";
 import { boxes, type BodyId, type Pose } from "@promptctl/candymotion/rapier";
-import { playback } from "./host.js";
 import { step } from "./drive.js";
 import {
   block,
@@ -66,35 +65,23 @@ export function stage(
   { world, poses, solver }: ReturnType<typeof installation>,
   start: number,
 ) {
-  const control = playback(world.time, start);
   const { member } = result(world.read(poses));
   const body = member(block)!,
     base = member(floor)!;
-  const frames = pictures(world, poses, (frame, stamp) => ({
+  const control = scene(world, start, poses, (frame, stamp) => ({
     ...stamp,
     box: frame.get(body)!,
     support: frame.get(base)!,
   }));
   return {
     ...control,
-    ...frames,
     shapes: supported.bodies,
     strike: control.input(() => {
-      const { box } = frames.read();
-      result(
-        world.edit((d) =>
-          d.submit(
-            solver,
-            "strike",
-            strike(box.id, box.x, box.y, 8),
-            copyStrike,
-          ),
-        ),
+      const { box } = control.read();
+      return world.edit((d) =>
+        d.submit(solver, "strike", strike(box.id, box.x, box.y, 8), copyStrike),
       );
     }),
-    dispose() {
-      result(world.dispose());
-    },
   };
 }
 export { loadRapier } from "@promptctl/candymotion/rapier";

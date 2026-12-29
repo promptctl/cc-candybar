@@ -7,7 +7,7 @@ import { result } from "./result.js";
 const local = (id: BodyId, x: number) => ({ frame: { local: id }, x, y: 0 });
 
 for (const kind of ["fasten", "pin"] as const) {
-  const { world, state, read, a, b, link, hit } = corners(R, 10, 0, kind);
+  const { world, read, a, b, link, hit, release } = corners(R, 10, 0, kind);
   result(hit());
   result(world.time.advance(10));
   const prior = read(),
@@ -25,7 +25,7 @@ for (const kind of ["fasten", "pin"] as const) {
       ]),
     ),
   );
-  result(world.set(state, { kind: "release", id: link.id }));
+  result(release());
   recorder.unsubscribe();
   const free = read(),
     current = pointVelocity(free.get(b)!, mark);

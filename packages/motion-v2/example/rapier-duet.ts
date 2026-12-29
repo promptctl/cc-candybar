@@ -2,23 +2,32 @@ import {
   worldPoint,
   type createTimedWorld,
   type Outcome,
-  type Point,
   type Reading,
 } from "@promptctl/candymotion";
-import type { BodyId, Frame } from "@promptctl/candymotion/rapier";
-import { playback } from "./host.js";
-import { pictures, type Stamp } from "./pictures.js";
-import { result } from "./result.js";
+import type {
+  BodyId,
+  AssemblyFrame,
+  Connection,
+} from "@promptctl/candymotion/rapier";
+import { scene, type Stamp } from "./pictures.js";
 
-// Tide carries the mark and Sun receives the strike, whichever way
-// the joint was declared. Both bodies are required by this mount.
-type Mark = Point<{ readonly local: BodyId }>;
-type Poses = Pick<Frame, "get">;
-function plates(mark: Mark, sun: BodyId) {
+// The scene keeps both plates when the mount opens. The rivet belongs
+// to this particular connection, even if its key is later used again.
+type Poses = Pick<AssemblyFrame, "get" | "connection">;
+function plates(
+  tide: BodyId,
+  sun: BodyId,
+  mount: Pick<Connection, "key" | "id">,
+) {
   return (frame: Poses, stamp: Stamp) => {
-    const a = frame.get(mark.frame.local)!,
+    const a = frame.get(tide)!,
       b = frame.get(sun)!;
-    return { ...stamp, a, b, joint: worldPoint(a, mark) };
+    const link = frame.connection(mount.key);
+    const joint =
+      link?.id === mount.id
+        ? worldPoint(a, link.a.frame.local === tide ? link.a : link.b)
+        : undefined;
+    return { ...stamp, a, b, joint };
   };
 }
 
@@ -28,8 +37,10 @@ export function pair<W extends symbol>(
   {
     world,
     state,
-    mark,
+    link,
+    a,
     b,
+    release,
     hit,
   }: {
     world: Pick<
@@ -37,22 +48,19 @@ export function pair<W extends symbol>(
       "time" | "read" | "watch" | "dispose"
     >;
     state: Reading<W, Poses>;
-    mark: Mark;
+    link: Pick<Connection, "key" | "id">;
+    a: BodyId;
+    release: () => Outcome<unknown>;
     b: BodyId;
     hit: () => Outcome<unknown>;
   },
   start: number,
 ) {
-  const control = playback(world.time, start);
+  const control = scene(world, start, state, plates(a, b, link));
   return {
     ...control,
-    ...pictures(world, state, plates(mark, b)),
-    strike: control.input(() => {
-      result(hit());
-    }),
-    dispose() {
-      result(world.dispose());
-    },
+    release: control.input(release),
+    strike: control.input(hit),
   };
 }
 export { corners, sign } from "./rapier-mount.js";

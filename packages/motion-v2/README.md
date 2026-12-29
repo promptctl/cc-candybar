@@ -1295,8 +1295,10 @@ Run `npm --prefix packages/motion-v2 run demo` and open
 [Sun & Tide](http://127.0.0.1:4173/duet.html). The camera follows the
 plates. Each grid square spans one metre. Compare **Free flight** with
 **Pinned flight** under the same strike. Choose **Swinging sign** to
-see gravity turn the sun around a stationary pin. Hide the rivet, slow the spin,
-or detach the window during flight. Choose **Wall sign** while detached.
+see gravity turn the sun around a stationary pin. In either flight, hide the
+rivet and let the plates turn together. Press **Release** to let them fly
+apart. Try it while the view is detached, then reattach. **Launch again**
+starts a fresh pair. Choose **Wall sign** while detached.
 Let the sign settle, then strike it and reattach. The two orientations
 stay a quarter turn apart. The same stamped readings drive the display
 and the headless checks in `example/rapier-corner-windows.ts`.

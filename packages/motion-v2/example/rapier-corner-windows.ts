@@ -13,8 +13,8 @@ function matches(p: PairPicture, accepted: PairPicture) {
     p.revision === accepted.revision &&
     p.a === accepted.a &&
     p.b === accepted.b &&
-    p.joint.x === accepted.joint.x &&
-    p.joint.y === accepted.joint.y
+    p.joint?.x === accepted.joint?.x &&
+    p.joint?.y === accepted.joint?.y
   );
 }
 
@@ -94,6 +94,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
       p.revision !== trial.world.revision ||
       p.a !== frame.get(trial.a) ||
       p.b !== frame.get(trial.b) ||
+      !p.joint ||
       !(Math.hypot(end.x - p.joint.x, end.y - p.joint.y) < 0.0001)
     )
       throw Error("inconsistent stamped geometry");
@@ -147,7 +148,8 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
   if (
     retry.b.y === refused[0] ||
     !(retry.b.y > held.b.y) ||
-    (kind === "fasten" && !(retry.joint.y > held.joint.y)) ||
+    (kind === "fasten" &&
+      !(retry.joint && held.joint && retry.joint.y > held.joint.y)) ||
     restored !== Number(refuse)
   )
     throw Error("expected a changed retry");
@@ -167,6 +169,25 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     throw Error("wrong lifetime or refused motion delivered");
   if (strikes.map((t) => t.interval.end.value).join() !== "1,5")
     throw Error("lost or repeated strike");
+  // Open the mount between the last drawing opportunity and its successor.
+  // Reusing the name must leave this old rivet absent.
+  const window = withWindows ? windowFor(scene) : undefined;
+  const previous = scene.read();
+  scene.release(160);
+  const free = scene.read();
+  if (
+    !previous.joint ||
+    free.joint ||
+    free.tick !== previous.tick ||
+    free.a !== previous.a ||
+    free.b !== previous.b
+  )
+    throw Error("incorrect release picture");
+  window?.paint(free);
+  result(trial.world.set(trial.state, connection));
+  if (scene.read().joint) throw Error("tracked a different mount");
+  window?.paint(scene.read());
+  window?.close();
   scene.dispose();
   if (cost.worlds + cost.queues !== cost.releases)
     throw Error("leaked native resource");

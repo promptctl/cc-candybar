@@ -217,6 +217,7 @@
           <option value=".045">0.045×</option>
         </select>
         <button id="toggle">Detach view</button
+        ><button id="release">Release</button
         ><button id="action">Launch again</button>
       </section>
     </nav>
@@ -230,7 +231,7 @@
           <svg
             viewBox="-205 -204 410 408"
             role="img"
-            aria-label="A turquoise wave plate and a tangerine sun plate joined at the marked point"
+            aria-label="A turquoise wave plate and a tangerine sun plate in flight or on a bracket"
             style="overflow: visible"
           >
             <defs>
@@ -268,6 +269,7 @@
               </g>
             </defs>
             <rect
+              id="field"
               x="-860"
               y="-214"
               width="1720"
@@ -355,21 +357,40 @@
       }
       place("tide", a);
       place("sun", b);
-      place("joint", joint);
+      if (joint) place("joint", joint);
+      find("joint").style.visibility = joint ? "visible" : "hidden";
+      // Keep both free plates in the frame as the distance grows.
+      const radius = Math.max(
+        204,
+        120 + 55 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)),
+      );
+      const field = find("field");
+      field.ownerSVGElement.setAttribute(
+        "viewBox",
+        [-radius, -radius, 2 * radius, 2 * radius].join(" "),
+      );
+      field.setAttribute("x", -5 * radius);
+      field.setAttribute("width", 10 * radius);
+      field.setAttribute("y", -radius);
+      field.setAttribute("height", 2 * radius);
       find("grid").setAttribute(
         "patternTransform",
         "translate(" + -110 * (x % 1) + " " + 110 * (y % 1) + ")",
       );
       find("art").hidden = false;
       find("stamp").textContent = "Tick " + tick + " · Rev " + revision;
-      find("height").value = joint.y.toFixed(2);
+      find("height").value = joint ? joint.y.toFixed(2) : "—";
       find("left").value = a.spin.toFixed(2);
       find("right").value = b.spin.toFixed(2);
       find("angle").value = (
         Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle)) *
         degrees
       ).toFixed(1);
-      find("state").textContent = b.sleeping ? "At rest" : "Tracking the pair";
+      find("state").textContent = !joint
+        ? "Flying free"
+        : b.sleeping
+          ? "At rest"
+          : "Tracking the pair";
     }
     find("pin").onchange = () =>
       (find("joint").style.display = find("pin").checked ? "" : "none");
@@ -430,13 +451,11 @@
       const { create, launch, caption } = scenes[find("scene").value];
       const trial = create();
       const hinged = trial.link.kind === "pin";
-      find("connection").textContent =
-        (hinged ? "PIN JOINT" : "FIXED CONNECTION") + "  /  10 ms";
+      find("release").hidden = !launch;
       const at = performance.now();
       run = pair(trial, at);
       run.speed(at, Number(find("speed").value));
       if (launch) run.strike(at);
-      find("caption").textContent = caption;
 
       find("action").textContent = launch ? "Launch again" : "Strike sign";
       if (attached) view = mount();
@@ -446,12 +465,22 @@
         window,
         () => {
           find("error").textContent = "";
+          const held = run.read().joint !== undefined;
+          find("release").disabled = !held;
+          find("pin").disabled = !held;
+          find("caption").textContent = held
+            ? caption
+            : "The plates keep the motion they had at release. Launch again to reconnect them.";
+          find("connection").textContent =
+            (!held ? "RELEASED" : hinged ? "PIN JOINT" : "FIXED CONNECTION") +
+            "  /  10 ms";
           find("action").disabled = !launch && !hinged && !!run.time.wake;
         },
         (reason) => {
           find("error").textContent = "Stopped · " + reason;
         },
       );
+      find("release").onclick = clock.input(run.release);
       find("action").onclick = clock.input(launch ? start : run.strike);
       find("speed").onchange = clock.input((now) =>
         run.speed(now, Number(find("speed").value)),

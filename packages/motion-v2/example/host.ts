@@ -1,4 +1,4 @@
-import type { Elapsed, Advance } from "@promptctl/candymotion";
+import type { Elapsed, Advance, Outcome } from "@promptctl/candymotion";
 import { result } from "./result.js";
 // Pass the monotonic host instant through which elapsed time has been
 // accounted for. Only a live timer can hand control back to the clock.
@@ -100,10 +100,10 @@ export function playback<
     advance(now: number) {
       return account(now, time.elapse);
     },
-    input<T>(act: () => T) {
+    input<V>(act: () => Outcome<V>) {
       return (now: number) => {
         result(account(now, time.elapse));
-        return act();
+        return result(act());
       };
     },
     time,

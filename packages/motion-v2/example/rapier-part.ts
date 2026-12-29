@@ -1,6 +1,6 @@
 import { pair, outline } from "./rapier-pair.js";
 export { impacts, type PartPicture } from "./rapier-pair.js";
-import { pictures } from "./pictures.js";
+import { scene } from "./pictures.js";
 import {
   createTimedWorld,
   cut,
@@ -16,7 +16,6 @@ import {
 } from "@promptctl/candymotion/rapier";
 import { at, plate } from "./plate.js";
 import { step } from "./drive.js";
-import { playback } from "./host.js";
 import { result } from "./result.js";
 const region = cut(plate, at(2, 0), at(2, 1)).find(
   (p) => measure(p.region).centroid.x > 2,
@@ -66,23 +65,16 @@ export function drop(
   const initial = result(world.read(state));
   const id = initial.member(part.id)!,
     base = initial.member(platform.id)!;
-  const control = playback(world.time, start);
-  const frames = pictures(world, state, pair(id, base));
+  const control = scene(world, start, state, pair(id, base));
   return {
     ...control,
-    ...frames,
     shapes: [shape, platform.shape] as const,
     world,
     state,
     solver,
     id,
-    strike: control.input(() => {
-      result(
-        world.edit((d) => d.submit(solver, "strike", hit(id), captureLoad)),
-      );
-    }),
-    dispose() {
-      result(world.dispose());
-    },
+    strike: control.input(() =>
+      world.edit((d) => d.submit(solver, "strike", hit(id), captureLoad)),
+    ),
   };
 }
