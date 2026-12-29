@@ -1,3 +1,9 @@
+## [1.401.0](https://github.com/promptctl/cc-candybar/compare/v1.400.0...v1.401.0) (2026-12-29)
+
+### Features
+
+* **motion:** split a moving plate while keeping its material attachments ([#1381](https://github.com/promptctl/cc-candybar/issues/1381)) ([06f4995](https://github.com/promptctl/cc-candybar/commit/06f4995d7facc9424d0f647c5be12b53f9fd743d))
+
 ## [1.400.0](https://github.com/promptctl/cc-candybar/compare/v1.399.0...v1.400.0) (2026-12-29)
 
 ### Features
