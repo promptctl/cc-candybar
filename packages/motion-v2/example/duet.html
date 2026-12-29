@@ -200,14 +200,16 @@
   <main>
     <header>
       <a href="./">← CandyMotion</a
-      ><span>FIXED CONNECTION &nbsp; / &nbsp; 10 ms</span>
+      ><span id="connection">FIXED CONNECTION &nbsp; / &nbsp; 10 ms</span>
     </header>
     <nav aria-label="Simulation controls">
       <h1>Sun <i>&amp;</i> Tide</h1>
       <section>
         <select id="scene" aria-label="Scene">
           <option value="free">Free flight</option>
+          <option value="hinge">Pinned flight</option>
           <option value="sign">Wall sign</option>
+          <option value="swing">Swinging sign</option>
         </select>
         <select aria-label="Playback rate" id="speed">
           <option value="1">1×</option>
@@ -399,15 +401,25 @@
       clock?.stop();
       view?.();
       run?.dispose();
-      const free = find("scene").value === "free";
-      const trial = free ? corners(fork) : sign(fork);
+      const mode = find("scene").value;
+      const free = mode === "free" || mode === "hinge";
+      const hinged = mode === "hinge" || mode === "swing";
+      const joint = hinged ? "pin" : "fasten";
+      const trial = free ? corners(fork, 10, 0, joint) : sign(fork, 10, joint);
+      find("connection").textContent =
+        (hinged ? "MOVING PIN" : "FIXED CONNECTION") + "  /  10 ms";
       const at = performance.now();
       run = pair(trial, at);
       run.speed(at, Number(find("speed").value));
       if (free) run.strike(at);
-      find("caption").textContent = free
-        ? "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m."
-        : "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.";
+      find("caption").textContent = {
+        free: "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m.",
+        hinge:
+          "The same strike sends Tide clockwise and Sun counterclockwise. Follow their shared corner.",
+        swing:
+          "Sun swings under gravity. Its corner stays pinned to the centre of Tide.",
+        sign: "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.",
+      }[mode];
 
       find("action").textContent = free ? "Launch again" : "Strike sign";
       if (attached) view = mount();
@@ -417,7 +429,7 @@
         window,
         () => {
           find("error").textContent = "";
-          find("action").disabled = !free && !!run.time.wake;
+          find("action").disabled = mode === "sign" && !!run.time.wake;
         },
         (reason) => {
           find("error").textContent = "Stopped · " + reason;

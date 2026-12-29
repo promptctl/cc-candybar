@@ -50,9 +50,25 @@ function windowFor(scene: ReturnType<typeof pair>) {
   };
 }
 
-function flight(withWindows: boolean) {
+function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
   const cost = nativeCost();
-  const trial = corners({ ...R, ...counted(R, () => cost) });
+  const native = counted(R, () => cost);
+  let restored = 0;
+  class World extends native.World {
+    static override restoreSnapshot(data: Uint8Array) {
+      const world = super.restoreSnapshot(data);
+      for (const link of world.impulseJoints.getAll()) {
+        const expected =
+          kind === "pin" ? R.JointType.Revolute : R.JointType.Fixed;
+        if (link.type() !== expected || link.contactsEnabled())
+          throw Error("lost restored joint or contact choice");
+        restored++;
+      }
+      return world;
+    }
+  }
+  const trial = corners({ ...R, ...native, World }, 10, 0, kind);
+  const connection = trial.read().connection(trial.key);
   const scene = pair(trial, 0);
   const refused: number[] = [];
   let block = false;
@@ -73,6 +89,7 @@ function flight(withWindows: boolean) {
     // Check the projected corner independently from the second square.
     const end = worldPoint(p.b, frame.connection(trial.key)!.b);
     if (
+      frame.connection(trial.key) !== connection ||
       p.tick !== tick ||
       p.revision !== trial.world.revision ||
       p.a !== frame.get(trial.a) ||
@@ -106,26 +123,33 @@ function flight(withWindows: boolean) {
 
   // [LAW:behavior-not-structure] Refuse a real, already moved native pair.
   // The old picture must still be paintable before the retry input exists.
-  block = true;
-  const failed = scene.advance(50);
-  if (
-    failed.accepted ||
-    failed.cause !== "incompatible endpoint" ||
-    failed.completed ||
-    failed.transfers.length ||
-    scene.time.backlog !== 1 ||
-    cost.steps !== 5 ||
-    refused.length !== 1 ||
-    refused[0] === held.b.y ||
-    !matches(scene.read(), held)
-  )
-    throw Error("expected one unpublished step");
-  second?.resize();
-  second?.paint(held);
-  block = false;
+  if (refuse) {
+    block = true;
+    const failed = scene.advance(50);
+    if (
+      failed.accepted ||
+      failed.cause !== "incompatible endpoint" ||
+      failed.completed ||
+      failed.transfers.length ||
+      scene.time.backlog !== 1 ||
+      cost.steps !== 5 ||
+      refused.length !== 1 ||
+      refused[0] === held.b.y ||
+      !matches(scene.read(), held)
+    )
+      throw Error("expected one unpublished step");
+    second?.resize();
+    second?.paint(held);
+    block = false;
+  }
   result(trial.hit());
   const retry = step(5);
-  if (retry.b.y === refused[0] || !(retry.joint.y > held.joint.y))
+  if (
+    retry.b.y === refused[0] ||
+    !(retry.b.y > held.b.y) ||
+    (kind === "fasten" && !(retry.joint.y > held.joint.y)) ||
+    restored !== Number(refuse)
+  )
     throw Error("expected a changed retry");
   second?.paint(retry);
   first?.unsubscribe();
@@ -133,7 +157,7 @@ function flight(withWindows: boolean) {
   const last = step(7);
   second?.paint(last);
   second?.close();
-  step(8);
+  for (let tick = 8; tick <= 16; tick++) step(tick);
   if (
     first &&
     (first.failure ||
@@ -144,11 +168,25 @@ function flight(withWindows: boolean) {
   if (strikes.map((t) => t.interval.end.value).join() !== "1,5")
     throw Error("lost or repeated strike");
   scene.dispose();
-  return JSON.stringify({ history, strikes, cost });
+  if (cost.worlds + cost.queues !== cost.releases)
+    throw Error("leaked native resource");
+  return {
+    result: JSON.stringify({ history, strikes }),
+    work: JSON.stringify(cost),
+  };
 }
 
-if (flight(false) !== flight(true))
-  throw Error("windows changed motion, transfers or native work");
+for (const kind of ["fasten", "pin"] as const) {
+  const clean = flight(kind, false, false);
+  const retry = flight(kind, false, true),
+    viewed = flight(kind, true, true);
+  if (
+    clean.result !== retry.result ||
+    viewed.result !== retry.result ||
+    viewed.work !== retry.work
+  )
+    throw Error("retry or windows changed motion, transfers or native work");
+}
 
 // Launch without a display. A second strike after 90 quiet ticks must
 // first affect [180,181], even at 0.045× playback.

@@ -36,5 +36,5 @@ export {
 } from "./point-load.js";
 
 export type { BodyId, BodyIdentity } from "./roster.js";
-export type { Connection, ConnectionId, Fasten } from "./connection.js";
+export type { Connection, ConnectionId, Fasten, Pin } from "./connection.js";
 export { contactOf, type Contact } from "./contacts.js";

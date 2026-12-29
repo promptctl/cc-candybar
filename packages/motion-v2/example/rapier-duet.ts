@@ -13,7 +13,7 @@ export interface PairPicture {
   readonly joint: { readonly x: number; readonly y: number };
 }
 
-// The fixed connection requires both live ends. Take their poses and
+// The connection requires both live ends. Take their poses and
 // the corner from a single accepted sample, even when attaching late.
 export function pair(
   {

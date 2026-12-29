@@ -8,17 +8,24 @@ export type ConnectionId = symbol & { readonly [admitted]: true };
 
 // The local frame names the endpoint. There is no second target to keep in sync.
 type Anchor<S extends symbol> = Point<{ readonly local: BodyId<S> }>;
-export interface Fasten<S extends symbol = symbol> {
-  readonly kind: "fasten";
+interface Ends<S extends symbol> {
   readonly key: symbol;
   readonly a: Anchor<S>;
   readonly b: Anchor<S>;
-  /** B's orientation relative to A in counterclockwise radians. */
-  readonly angle: number;
   readonly contacts: boolean;
 }
 
-export type Connection<S extends symbol = symbol> = Fasten<S> & {
+export interface Fasten<S extends symbol = symbol> extends Ends<S> {
+  readonly kind: "fasten";
+  /** B's orientation relative to A in counterclockwise radians. */
+  readonly angle: number;
+}
+
+export interface Pin<S extends symbol = symbol> extends Ends<S> {
+  readonly kind: "pin";
+}
+
+export type Connection<S extends symbol = symbol> = (Fasten<S> | Pin<S>) & {
   readonly id: ConnectionId;
 };
 
@@ -43,7 +50,11 @@ export class Connections {
         throw RangeError("body required by a live connection");
   }
 
-  fasten(edit: Fasten, bodies: Pick<Roster, "require">) {
+  join(
+    edit: Ends<symbol>,
+    restriction: { kind: "pin" } | { kind: "fasten"; angle: number },
+    bodies: Pick<Roster, "require">,
+  ) {
     const { key, contacts } = edit;
     if (typeof key !== "symbol" || this.joints.has(key))
       throw RangeError("missing or occupied connection key");
@@ -51,18 +62,16 @@ export class Connections {
       throw RangeError("expected pair contact policy");
     const a = anchor(edit.a);
     const b = anchor(edit.b);
-    const angle = finite(edit.angle);
     const left = bodies.require(a.frame.local);
     const right = bodies.require(b.frame.local);
     if (left.handle === right.handle || !(left.dynamic || right.dynamic))
       throw RangeError("expected distinct bodies and a moving end");
 
     const reading: Connection = Object.freeze({
-      kind: "fasten",
+      ...restriction,
       key,
       a,
       b,
-      angle,
       contacts,
       id: Symbol("connection") as ConnectionId,
     });
@@ -70,7 +79,9 @@ export class Connections {
       const first = world.getRigidBody(left.handle);
       const second = world.getRigidBody(right.handle);
       const link = world.createImpulseJoint(
-        joint.fixed(a, angle, b, 0),
+        reading.kind === "fasten"
+          ? joint.fixed(a, reading.angle, b, 0)
+          : joint.revolute(a, b),
         first,
         second,
         true,
