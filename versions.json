@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "033c5ad2a9883435c5e4feccd3dca1a4832cf424",
-      "timestamp": "2026-12-29T13:47:19.899Z",
+      "sha": "a35605eb930fcffc5b32150b913c8a465de24736",
+      "timestamp": "2026-12-29T13:58:42.344Z",
       "commits": [
         {
-          "sha": "033c5ad2a9883435c5e4feccd3dca1a4832cf424",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T06:44:57-07:00",
-          "message": "fix(bar): enable WebKit Shatter by default and keep menu controls fitted\n\nLet the WebKit startup and menu animation run independently of renderer handoff settings. Fit each retained button with its current colors while the menu covers the bar."
+          "sha": "a35605eb930fcffc5b32150b913c8a465de24736",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T13:54:45Z",
+          "message": "chore(release): set `package.json` to 1.395.1\n\n## [1.395.1](https://github.com/promptctl/cc-candybar/compare/v1.395.0...v1.395.1) (2026-12-29)\n\n### Bug Fixes\n\n* **bar:** enable WebKit Shatter by default and keep menu controls fitted ([033c5ad](https://github.com/promptctl/cc-candybar/commit/033c5ad2a9883435c5e4feccd3dca1a4832cf424))\n"
         }
       ]
     },
