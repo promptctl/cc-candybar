@@ -1,3 +1,9 @@
+## [1.387.0](https://github.com/promptctl/cc-candybar/compare/v1.386.0...v1.387.0) (2026-12-29)
+
+### Features
+
+* **motion:** apply point impulses and interval forces to live bodies ([#1363](https://github.com/promptctl/cc-candybar/issues/1363)) ([368e217](https://github.com/promptctl/cc-candybar/commit/368e21705ca98034d17d8962a42bbf5f09504427))
+
 ## [1.386.0](https://github.com/promptctl/cc-candybar/compare/v1.385.0...v1.386.0) (2026-12-29)
 
 ### Features
