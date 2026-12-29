@@ -160,3 +160,14 @@ export function translate<F extends symbol>(
     throw RangeError("unrepresentable translation");
   return result;
 }
+
+export function vertical<S extends symbol>(
+  a: Point<S>,
+  b: Point<S>,
+  through: Point<S>,
+) {
+  if (!order("x", a, through)) return a;
+  if (!order("x", b, through)) return b;
+  const [x, , z] = coordinates(through);
+  return constructed(a.frame, ...cross(line(a, b), [z, 0n, -x]));
+}
