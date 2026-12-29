@@ -397,31 +397,48 @@
         view = undefined;
       }
     };
+    const scenes = {
+      free: {
+        create: () => corners(fork),
+        launch: true,
+        caption:
+          "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m.",
+      },
+      hinge: {
+        create: () => corners(fork, 10, 0, "pin"),
+        launch: true,
+        caption:
+          "The same strike sends Tide clockwise and Sun counterclockwise. Follow their shared corner.",
+      },
+      swing: {
+        create: () => sign(fork, 10, "pin"),
+        launch: false,
+        caption:
+          "Sun swings under gravity. Its corner stays pinned to the centre of Tide.",
+      },
+      sign: {
+        create: () => sign(fork),
+        launch: false,
+        caption:
+          "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.",
+      },
+    };
     function start() {
       clock?.stop();
       view?.();
       run?.dispose();
-      const mode = find("scene").value;
-      const free = mode === "free" || mode === "hinge";
-      const hinged = mode === "hinge" || mode === "swing";
-      const joint = hinged ? "pin" : "fasten";
-      const trial = free ? corners(fork, 10, 0, joint) : sign(fork, 10, joint);
+      const { create, launch, caption } = scenes[find("scene").value];
+      const trial = create();
+      const hinged = trial.link.kind === "pin";
       find("connection").textContent =
-        (hinged ? "MOVING PIN" : "FIXED CONNECTION") + "  /  10 ms";
+        (hinged ? "PIN JOINT" : "FIXED CONNECTION") + "  /  10 ms";
       const at = performance.now();
       run = pair(trial, at);
       run.speed(at, Number(find("speed").value));
-      if (free) run.strike(at);
-      find("caption").textContent = {
-        free: "One upward strike on Sun sends both plates spinning. Grid spacing is 1 m.",
-        hinge:
-          "The same strike sends Tide clockwise and Sun counterclockwise. Follow their shared corner.",
-        swing:
-          "Sun swings under gravity. Its corner stays pinned to the centre of Tide.",
-        sign: "Tide is fixed to the wall. Strike Sun and watch the quarter turn hold.",
-      }[mode];
+      if (launch) run.strike(at);
+      find("caption").textContent = caption;
 
-      find("action").textContent = free ? "Launch again" : "Strike sign";
+      find("action").textContent = launch ? "Launch again" : "Strike sign";
       if (attached) view = mount();
       clock = onDemand(
         run,
@@ -429,13 +446,13 @@
         window,
         () => {
           find("error").textContent = "";
-          find("action").disabled = mode === "sign" && !!run.time.wake;
+          find("action").disabled = !launch && !hinged && !!run.time.wake;
         },
         (reason) => {
           find("error").textContent = "Stopped · " + reason;
         },
       );
-      find("action").onclick = clock.input(free ? start : run.strike);
+      find("action").onclick = clock.input(launch ? start : run.strike);
       find("speed").onchange = clock.input((now) =>
         run.speed(now, Number(find("speed").value)),
       );

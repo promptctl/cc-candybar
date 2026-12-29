@@ -68,7 +68,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     }
   }
   const trial = corners({ ...R, ...native, World }, 10, 0, kind);
-  const connection = trial.read().connection(trial.key);
+  const connection = trial.link;
   const scene = pair(trial, 0);
   const refused: number[] = [];
   let block = false;
@@ -87,9 +87,9 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     const p = scene.read();
     const frame = trial.read();
     // Check the projected corner independently from the second square.
-    const end = worldPoint(p.b, frame.connection(trial.key)!.b);
+    const end = worldPoint(p.b, connection.b);
     if (
-      frame.connection(trial.key) !== connection ||
+      frame.connection(connection.key) !== connection ||
       p.tick !== tick ||
       p.revision !== trial.world.revision ||
       p.a !== frame.get(trial.a) ||

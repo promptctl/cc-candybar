@@ -6,13 +6,15 @@ import {
 import {
   assembly,
   captureLoad,
-  type AssemblyFrame,
+  type Frame,
+  type Attachment,
   type Body,
   type loadRapier,
 } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
 
 type Fork = Awaited<ReturnType<typeof loadRapier>>;
+type Mount = Attachment["kind"];
 const free = { kind: "dynamic", density: 1 } as const;
 function square(
   x: number,
@@ -35,6 +37,7 @@ function mount(
   first: Body,
   second: Body,
   gravity: number,
+  joint: { kind: Mount; left: number; right: number; swap?: boolean },
   reverse = false,
 ) {
   const world = createTimedWorld(Symbol(), {
@@ -51,34 +54,36 @@ function mount(
     ),
   );
   const read = () => result(world.read(state));
-  const a = read().member(first.id)!,
-    b = read().member(second.id)!;
+  const initial = read();
+  const a = initial.member(first.id)!,
+    b = initial.member(second.id)!;
+  const { left, right, swap, kind } = joint;
   const key = Symbol("mount");
-  function attach(
-    left: number,
-    right: number,
-    angle: number | "pin",
-    swap = false,
-  ) {
-    const first = { frame: { local: a }, x: left, y: left };
-    const second = { frame: { local: b }, x: right, y: right };
-    const ends = {
-      key,
-      a: swap ? second : first,
-      b: swap ? first : second,
-      contacts: false,
-    };
-    result(
-      world.set(
-        state,
-        angle === "pin"
-          ? { ...ends, kind: "pin" }
-          : { ...ends, kind: "fasten", angle: swap ? -angle : angle },
-      ),
-    );
-    const link = read().connection(key)!;
-    return swap ? link.b : link.a;
-  }
+  const tide = { frame: { local: a }, x: left, y: left };
+  const sun = { frame: { local: b }, x: right, y: right };
+  const ends = {
+    key,
+    a: swap ? sun : tide,
+    b: swap ? tide : sun,
+    contacts: false,
+  };
+  // A weld holds the starting orientation of these two actual plates.
+  result(
+    world.set(
+      state,
+      kind === "pin"
+        ? { ...ends, kind }
+        : {
+            ...ends,
+            kind,
+            angle:
+              initial.get(ends.b.frame.local)!.angle -
+              initial.get(ends.a.frame.local)!.angle,
+          },
+    ),
+  );
+  const link = read().connection(key)!;
+  const mark = swap ? link.b : link.a;
   function strike(x: number, y: number, dx: number, dy: number) {
     function submit(d: Pick<TimedEdit<symbol>, "submit">) {
       return d.submit(
@@ -95,13 +100,13 @@ function mount(
     }
     return { submit, hit: () => world.edit(submit) };
   }
-  return { world, state, solver, a, b, key, read, attach, strike };
+  return { world, state, solver, a, b, link, read, mark, strike };
 }
 
 export function sign(
   rapier: Fork,
   ms = 10,
-  link: "fasten" | "pin" = "fasten",
+  kind: Mount = "fasten",
   reverse = false,
 ) {
   const trial = mount(
@@ -110,22 +115,17 @@ export function sign(
     square(0, 1, 0, { kind: "fixed" }),
     square(0.5, 0.5, Math.PI / 2),
     -10,
+    { kind, left: 0, right: 0.5, swap: reverse },
     reverse,
   );
-  const mark = trial.attach(
-    0,
-    0.5,
-    link === "pin" ? "pin" : Math.PI / 2,
-    reverse,
-  );
-  return { ...trial, mark, ...trial.strike(1, 0.5, 0, 2) };
+  return { ...trial, ...trial.strike(1, 0.5, 0, 2) };
 }
 
 export function corners(
   rapier: Fork,
   ms = 10,
   angle = 0,
-  link: "fasten" | "pin" = "fasten",
+  kind: Mount = "fasten",
   reverse = false,
 ) {
   const c = Math.cos(angle),
@@ -138,18 +138,19 @@ export function corners(
     square(-x, -y, angle),
     square(x, y, angle),
     0,
+    { kind, left: 0.5, right: -0.5 },
     reverse,
   );
-  const mark = trial.attach(0.5, -0.5, link === "pin" ? "pin" : 0);
   return {
     ...trial,
-    mark,
     ...trial.strike(c - s / 2, s + c / 2, -2 * s, 2 * c),
   };
 }
 
-export function gap(frame: AssemblyFrame, key: symbol) {
-  const link = frame.connection(key)!;
+export function gap(
+  frame: Pick<Frame, "get">,
+  link: Pick<Attachment, "a" | "b">,
+) {
   const a = worldPoint(frame.get(link.a.frame.local)!, link.a),
     b = worldPoint(frame.get(link.b.frame.local)!, link.b);
   return Math.hypot(a.x - b.x, a.y - b.y);

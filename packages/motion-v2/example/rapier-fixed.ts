@@ -22,7 +22,7 @@ function trial(
   const pin = kind === "pin";
   const limit = pin ? 0.08 : 0.02;
   const costs = nativeCost();
-  const { world, read, a, b, key, hit } = corners(
+  const { world, read, a, b, link, hit } = corners(
     { ...R, ...counted(R, () => costs) },
     ms,
     angle,
@@ -31,9 +31,8 @@ function trial(
   );
   const c = Math.cos(angle),
     s = Math.sin(angle);
-  const link = read().connection(key)!;
   if (link.kind !== kind) throw Error("wrong constraint");
-  let peak = gap(read(), key),
+  let peak = gap(read(), link),
     error = 0;
   if (!(peak < 1e-6)) throw Error("initial gap");
   result(hit());
@@ -45,7 +44,7 @@ function trial(
       second = frame.get(b)!;
     if (frame.contacts.length || step.transfers.length !== Number(tick === 1))
       throw Error("extra response at the attached corner");
-    peak = Math.max(peak, gap(frame, key));
+    peak = Math.max(peak, gap(frame, link));
     const px = first.vx + second.vx,
       py = first.vy + second.vy;
     const angular =
@@ -58,7 +57,7 @@ function trial(
       !(
         peak < 0.0001 &&
         (pin || Math.abs(first.angle - second.angle) < 0.001) &&
-        frame.connection(key) === link &&
+        frame.connection(link.key) === link &&
         Math.hypot(px + 2 * s, py - 2 * c) < 0.001 &&
         Math.abs(angular - 2) < 0.001
       )

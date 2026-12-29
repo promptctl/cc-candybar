@@ -25,7 +25,8 @@ export interface Pin<S extends symbol = symbol> extends Ends<S> {
   readonly kind: "pin";
 }
 
-export type Connection<S extends symbol = symbol> = (Fasten<S> | Pin<S>) & {
+export type Attachment<S extends symbol = symbol> = Fasten<S> | Pin<S>;
+export type Connection<S extends symbol = symbol> = Attachment<S> & {
   readonly id: ConnectionId;
 };
 
@@ -50,11 +51,24 @@ export class Connections {
         throw RangeError("body required by a live connection");
   }
 
-  join(
-    edit: Ends<symbol>,
-    restriction: { kind: "pin" } | { kind: "fasten"; angle: number },
-    bodies: Pick<Roster, "require">,
-  ) {
+  // Each case reads only its own declaration. The native descriptor and
+  // retained observation both use this one captured connection.
+  fasten(edit: Fasten, bodies: Pick<Roster, "require">) {
+    return this.#join(
+      {
+        ...this.#ends(edit),
+        kind: "fasten",
+        angle: finite(edit.angle),
+      },
+      bodies,
+    );
+  }
+
+  pin(edit: Pin, bodies: Pick<Roster, "require">) {
+    return this.#join({ ...this.#ends(edit), kind: "pin" }, bodies);
+  }
+
+  #ends(edit: Ends<symbol>) {
     const { key, contacts } = edit;
     if (typeof key !== "symbol" || this.joints.has(key))
       throw RangeError("missing or occupied connection key");
@@ -62,19 +76,16 @@ export class Connections {
       throw RangeError("expected pair contact policy");
     const a = anchor(edit.a);
     const b = anchor(edit.b);
+    return { key, a, b, contacts, id: Symbol("connection") as ConnectionId };
+  }
+
+  #join(connection: Connection, bodies: Pick<Roster, "require">) {
+    const reading = Object.freeze(connection);
+    const { key, a, b, contacts } = reading;
     const left = bodies.require(a.frame.local);
     const right = bodies.require(b.frame.local);
     if (left.handle === right.handle || !(left.dynamic || right.dynamic))
       throw RangeError("expected distinct bodies and a moving end");
-
-    const reading: Connection = Object.freeze({
-      ...restriction,
-      key,
-      a,
-      b,
-      contacts,
-      id: Symbol("connection") as ConnectionId,
-    });
     return (world: R.World, joint: typeof R.JointData) => {
       const first = world.getRigidBody(left.handle);
       const second = world.getRigidBody(right.handle);

@@ -17,7 +17,7 @@ import { result } from "./result.js";
 // 100 ms expect about -.0375 rad of travel (within .002 rad).
 for (const reverse of [false, true]) {
   const trial = sign(R, 10, "pin", reverse);
-  const { read, key, a, b, world } = trial;
+  const { read, link, a, b, world } = trial;
   const bracket = read().get(a);
   const display = pair(trial, 0);
   result(world.time.advance(10));
@@ -34,7 +34,7 @@ for (const reverse of [false, true]) {
     !(
       read().get(a) === bracket &&
       Math.abs(read().get(b)!.angle - Math.PI / 2 + 0.0375) < 0.002 &&
-      gap(read(), key) < 0.0001
+      gap(read(), link) < 0.0001
     )
   )
     throw Error("gravity should swing the pin");
@@ -113,7 +113,23 @@ function disturb(reverse: boolean, neighbors: number) {
     cost.snapshots !== copies
   )
     throw Error("unresolved pin reached the solver");
-  for (const item of pins) result(w.set(state, item));
+  for (const item of pins) {
+    let reads = 0;
+    const packet = {
+      ...item,
+      get kind() {
+        reads++;
+        return item.kind;
+      },
+      get angle(): number {
+        throw Error("a pin needs no reference angle");
+      },
+    };
+    const request: Pin = packet;
+    result(w.set(state, request));
+    if (reads !== 1 || "angle" in read().connection(item.key)!)
+      throw Error("pin declaration drift");
+  }
   const id = member(first[1].id)!;
   if (
     cost.joints !== pins.length ||
@@ -159,7 +175,7 @@ function disturb(reverse: boolean, neighbors: number) {
       !moved.sleeping &&
       Math.abs(moved.spin - 1.5) < 0.002 &&
       Math.abs(moved.vx - 1.5 * Math.SQRT1_2) < 0.002 &&
-      gap(read(), pin.key) < 0.0001 &&
+      gap(read(), pin) < 0.0001 &&
       cost.steps === steps + 1 &&
       cost.activeVisits === visits + 1 &&
       cost.worlds === worlds
