@@ -18,10 +18,28 @@ for (const ms of [10, 5]) {
     const w = createTimedWorld(Symbol(), step);
     const s = star(w, R);
     result(w.time.advance(1));
-    const jet = {
-      actuator: amber,
-      force: force(s.amber, centre(s.amber), selected),
+    const row = { unit: "N" as const, value: 0 };
+    let reads = 0;
+    const supplied = {
+      ...force(s.amber, centre(s.amber), selected),
+      get x() {
+        reads++;
+        row.value = selected;
+        return row;
+      },
+      get y() {
+        reads++;
+        row.value = 0;
+        return row;
+      },
     };
+    const jet = { actuator: amber, force: copy(supplied) };
+    const malformed = { ...jet.force, x: { unit: "N" as const, value: "12" } };
+    if (
+      // @ts-expect-error Refuse coercion even with an independent capture policy.
+      w.edit((d) => d.submit(s.port, "invalid", malformed, (v) => v)).accepted
+    )
+      throw Error("coerced force");
     const tick = w.time.tick;
     const failure = overload(
       { connection: s.seam.id, axis: outward },
@@ -50,6 +68,7 @@ for (const ms of [10, 5]) {
     result(solved);
     const frame = s.read();
     if (
+      reads !== 2 ||
       !!failure !== (selected === 12) ||
       (failure &&
         (failure.connection !== s.seam.id ||

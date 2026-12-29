@@ -87,6 +87,7 @@ const diagonal = { ...outward, x: 3, y: 4 };
 if (
   axialForce(vector(6, 8), diagonal).value !== 10 ||
   axialForce(vector(-6, 17), diagonal).value !== 10 ||
+  breaks(axialForce(vector(6, 8), { ...outward, x: 3 * 0.7, y: 4 * 0.7 })) ||
   !breaks(axialForce(vector(10.000000000000002), outward)) ||
   axialForce(vector(0, 12), outward).value !== 0 ||
   axialForce(vector(-12), outward).value !== -12
@@ -108,3 +109,7 @@ reject(() => axialForce({ x: impulse, y: impulse }, outward));
 reject(() => axialForce(vector(12), { ...outward, frame: "display" }));
 reject(() => axialForce(vector(12), { ...outward, x: 0 }));
 reject(() => axialForce(vector(Infinity), outward));
+// @ts-expect-error JavaScript can supply a numeric string in an otherwise valid force.
+reject(() => axialForce(vector("12"), outward));
+// @ts-expect-error The world direction also requires actual numbers.
+reject(() => axialForce(vector(12), { ...outward, x: "1" }));

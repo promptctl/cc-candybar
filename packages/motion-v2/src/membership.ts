@@ -20,7 +20,7 @@ import type { Additions } from "./declaration.js";
 import type { Busy, Outcome, Fault } from "./outcome.js";
 import { queued, schedule, type Timing, type Request } from "./schedule.js";
 import { clock, type ClockState } from "./clock.js";
-import type { Step, Interval } from "./description.js";
+import { captureQuantity, type Step, type Interval } from "./description.js";
 import {
   streams,
   issued,
@@ -783,7 +783,7 @@ export function createTimedWorld<W extends symbol>(scope: W, step: Step) {
   return timed(scope, step).world;
 }
 function timed<W extends symbol>(scope: W, step: Step, saved?: ClockState) {
-  const fixed = Object.freeze({ unit: step.unit, value: step.value });
+  const fixed = captureQuantity(step);
   const pending = schedule<W>();
   const {
     world,

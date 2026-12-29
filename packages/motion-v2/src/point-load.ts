@@ -1,7 +1,7 @@
 import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
-import type { Point } from "./description.js";
+import { captureQuantity, inUnit, type Point } from "./description.js";
 import type { BodyId } from "./roster.js";
 
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
@@ -15,12 +15,16 @@ export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
 export function captureLoad(load: BodyLoad): BodyLoad;
-export function captureLoad({ target, x, y, at }: BodyLoad): BodyLoad {
+export function captureLoad(load: BodyLoad): BodyLoad {
+  const { id, accepts } = load.target;
+  const x = captureQuantity(load.x),
+    y = captureQuantity(load.y);
+  const at = load.at;
   const frame = at.frame;
   return {
-    target: { id: target.id, accepts: target.accepts },
-    x: { unit: x.unit, value: x.value },
-    y: { unit: y.unit, value: y.value },
+    target: { id, accepts },
+    x,
+    y,
     at: {
       frame: frame === "world" ? frame : { local: frame.local },
       x: at.x,
@@ -98,26 +102,21 @@ interface Pose {
   readonly angle: number;
 }
 type Resolve = (id: BodyId) => { handle: number; pose: Pose } | undefined;
-export function command(
-  { target, at, x, y }: BodyLoad,
-  resolve: Resolve,
-  assembly: boolean,
-) {
-  const { id, accepts } = target;
+export function command(input: BodyLoad, resolve: Resolve, assembly: boolean) {
+  const { id, accepts } = input.target;
+  const dx = inUnit(accepts, input.x),
+    dy = inUnit(accepts, input.y);
+  const at = input.at;
   const body = resolve(id);
   if (
     !body ||
     (!assembly && (at.frame !== "world" || accepts !== "N s")) ||
-    (accepts !== "N s" && accepts !== "N") ||
-    x.unit !== accepts ||
-    y.unit !== accepts
+    (accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
   const { handle, pose } = body;
   const arm = lever(pose, at);
   // Range-check the authored terms, but round just the final result.
-  const dx = x.value,
-    dy = y.value;
   finite(dx);
   finite(dy);
   finite(arm.x);

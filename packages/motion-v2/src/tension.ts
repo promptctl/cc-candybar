@@ -1,8 +1,10 @@
-import type {
-  Components,
-  Interval,
-  Operation,
-  Quantity,
+import {
+  captureQuantity,
+  inUnit,
+  type Components,
+  type Interval,
+  type Operation,
+  type Quantity,
 } from "./description.js";
 
 // Like a point load's components, the direction is in world coordinates.
@@ -12,32 +14,32 @@ export interface Axis extends Components<number> {
 }
 type Force = Components<Quantity<"N">>;
 
-function component({ unit, value }: Quantity<"N">) {
-  if (unit !== "N") throw TypeError("expected force");
-  return value;
-}
-
 export function axialForce(
   force: Force,
   { frame, x: dx, y: dy }: Axis,
 ): Quantity<"N"> {
-  const size = Math.max(Math.abs(dx), Math.abs(dy));
-  if (frame !== "world" || !(size > 0) || !Number.isFinite(size))
+  if (
+    frame !== "world" ||
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    (!dx && !dy)
+  )
     throw RangeError("expected a world direction");
+  const size = Math.max(Math.abs(dx), Math.abs(dy));
   // Scale by a power of two so an integer direction keeps its exact
   // ratio. Form the projection before dividing at a strict threshold.
   const scale = 2 ** Math.min(1023, Math.ceil(Math.log2(size)));
   const a = dx / scale,
     b = dy / scale;
+  const x = inUnit("N", force.x),
+    y = inUnit("N", force.y);
+  const projection = (x * a + y * b) / Math.sqrt(a * a + b * b);
+  // A component cannot exceed the applied magnitude, including when
+  // rounding a collinear projection once above the actual load.
   const value =
-    (component(force.x) * a + component(force.y) * b) /
-    Math.sqrt(a * a + b * b);
-  if (!Number.isFinite(value)) throw RangeError("invalid force component");
+    Math.sign(projection) * Math.min(Math.abs(projection), Math.hypot(x, y));
+  if (!Number.isFinite(projection)) throw RangeError("invalid force component");
   return Object.freeze({ unit: "N", value });
-}
-
-function quantity<U extends string>({ unit, value }: Quantity<U>) {
-  return Object.freeze({ unit, value });
 }
 
 export interface LoadFailure<Id extends symbol = symbol> {
@@ -62,9 +64,9 @@ export function overload<Id extends symbol>(
     actuator,
     pull,
     interval: Object.freeze({
-      start: quantity(interval.start),
-      end: quantity(interval.end),
-      step: quantity(interval.step),
+      start: captureQuantity(interval.start),
+      end: captureQuantity(interval.end),
+      step: captureQuantity(interval.step),
     }),
   });
 }

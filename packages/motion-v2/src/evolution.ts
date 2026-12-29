@@ -4,7 +4,13 @@ import {
   Unsupported,
   savedData,
 } from "./provision.js";
-import type { Interval, Step, Operation, Position } from "./description.js";
+import {
+  captureQuantity,
+  type Interval,
+  type Step,
+  type Operation,
+  type Position,
+} from "./description.js";
 import {
   hold,
   isScalar,
@@ -56,7 +62,7 @@ export function sampleFormat<T>(
       value: T,
     ): TimedOccurrence<E> {
       return {
-        offset: Object.freeze({ unit: offset.unit, value: offset.value }),
+        offset: captureQuantity(offset),
         payload,
         [observation]: Object.freeze({ key, exact, data: capture(value) }),
       };
