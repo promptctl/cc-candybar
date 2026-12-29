@@ -96,3 +96,20 @@ export function drop(
   };
 }
 export type PartPicture = ReturnType<ReturnType<typeof drop>["read"]>;
+
+export const outline = {
+  contours: region.contours.map((loop) => loop.map((p) => local.metres(p))),
+  mark,
+  span: { width: 10, height: 9.6 },
+};
+export function impacts() {
+  let response: number | undefined;
+  return {
+    record({ contacts, tick }: Pick<PartPicture, "contacts" | "tick">) {
+      if (contacts.some((c) => c.kind === "solved" && c.began)) response = tick;
+    },
+    get response() {
+      return response;
+    },
+  };
+}
