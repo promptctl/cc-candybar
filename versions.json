@@ -2,144 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1362",
-      "ref": "refs/pull/1362/merge",
-      "sha": "4a883543560d577be5be507256808df599f28af0",
-      "timestamp": "2026-12-29T01:05:41.693Z",
-      "commits": [
-        {
-          "sha": "4a883543560d577be5be507256808df599f28af0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T01:02:15Z",
-          "message": "Merge 5068f3b2797755513d73937b68a20b37de5d806c into 7a6394c1c4bb4da5b05f508172c78e269a6f8dcd\n"
-        },
-        {
-          "sha": "5068f3b2797755513d73937b68a20b37de5d806c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:01:58-07:00",
-          "message": "fix(motion): resolve assembly identities first and carry state loss across installations\n"
-        },
-        {
-          "sha": "57ef03a59979be0abefedf79b070fa5530ab84de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:59:18-07:00",
-          "message": "fix(motion): stop a damaged solver on live membership snapshot loss\n"
-        },
-        {
-          "sha": "213ab0a6cb4580ac901c9b7354daf7d4240c461e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:54:13-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into motion/rigid-shape\n"
-        },
-        {
-          "sha": "e7d06e34b67991d2fe3649bdbc6b459df0eee867",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:54:11-07:00",
-          "message": "refactor(motion): separate membership readings from motion and input authority\n"
-        },
-        {
-          "sha": "c90fe337bbfe81147be2b7141d4294448b1ba6e3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:50:58-07:00",
-          "message": "fix(motion): refuse stale staged providers before native publication\n"
-        },
-        {
-          "sha": "528ad9c639710ed477fd60124797ea1201df12ed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:48:56-07:00",
-          "message": "feat(motion): give members of a coupled Rapier solve independent lifetimes\n"
-        },
-        {
-          "sha": "061582bf0f2c34fe6397086ec9b5cebaa9f9da9f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:45:21-07:00",
-          "message": "fix(motion): retain exact seam points through body-local conversion\n"
-        },
-        {
-          "sha": "e8f493bc4094ee0ae6b4e8afe7687980ef710f0d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:43:43-07:00",
-          "message": "fix(motion): distinguish local body metres from world and artwork coordinates\n"
-        },
-        {
-          "sha": "b4117ca7269543f7b90b0610243f68ce78568ab2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:42:20-07:00",
-          "message": "refactor(motion): let a mark use an origin and scale without a collider\n"
-        },
-        {
-          "sha": "a32eba86642836f171078063dcabd56db9f7e26b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:41:41-07:00",
-          "message": "feat(motion): locate a retained material point at a physical pose\n"
-        },
-        {
-          "sha": "a13e36641dc585a3dbb926f0c0df1c3956d25f62",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:41:06-07:00",
-          "message": "fix(motion): require finite dynamic inverses without requiring source area\n"
-        },
-        {
-          "sha": "e28a0c72d4db8ee6910ffb7755443359575fc673",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:39:50-07:00",
-          "message": "fix(motion): convert area moments before rounding to native units\n"
-        },
-        {
-          "sha": "d6045a63c8ec5fe2f3cf60ef0df4187fa148fce3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:39:03-07:00",
-          "message": "feat(motion): install the material’s central mass properties in Rapier\n"
-        },
-        {
-          "sha": "7703deac6c047565a7ebef6992436225759ad824",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:38:04-07:00",
-          "message": "fix(motion): retain exact local origins and enforce native coverage precision\n"
-        },
-        {
-          "sha": "c41983ca0b8a244836b48106af91c5161bd40077",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:36:33-07:00",
-          "message": "refactor(motion): avoid subdividing distant material at unrelated corners\n"
-        },
-        {
-          "sha": "f476b05599afe5d453c51e4d5acb743adf867a57",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:32:37-07:00",
-          "message": "feat(motion): convert covered regions to native compound collision geometry\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7a6394c1c4bb4da5b05f508172c78e269a6f8dcd",
-      "timestamp": "2026-12-29T00:41:48.783Z",
+      "sha": "8e5fb7f0081b59cfad1b5a4390cff7c95957f726",
+      "timestamp": "2026-12-29T01:12:26.803Z",
       "commits": [
         {
-          "sha": "7a6394c1c4bb4da5b05f508172c78e269a6f8dcd",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T00:38:17Z",
-          "message": "chore(release): set `package.json` to 1.385.0\n\n## [1.385.0](https://github.com/promptctl/cc-candybar/compare/v1.384.0...v1.385.0) (2026-12-29)\n\n### Features\n\n* **motion:** cut planar parts and follow the material through placement ([#1361](https://github.com/promptctl/cc-candybar/issues/1361)) ([e4d30d0](https://github.com/promptctl/cc-candybar/commit/e4d30d09e6883c5039d618ad072d72bbf1e657b4))\n"
+          "sha": "8e5fb7f0081b59cfad1b5a4390cff7c95957f726",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:09:55-07:00",
+          "message": "feat(motion): give cut material rigid motion and independent body lifetimes (#1362)\n\n* feat(motion): convert covered regions to native compound collision geometry\n\n* refactor(motion): avoid subdividing distant material at unrelated corners\n\n* fix(motion): retain exact local origins and enforce native coverage precision\n\n* feat(motion): install the material’s central mass properties in Rapier\n\n* fix(motion): convert area moments before rounding to native units\n\n* fix(motion): require finite dynamic inverses without requiring source area\n\n* feat(motion): locate a retained material point at a physical pose\n\n* refactor(motion): let a mark use an origin and scale without a collider\n\n* fix(motion): distinguish local body metres from world and artwork coordinates\n\n* fix(motion): retain exact seam points through body-local conversion\n\n* feat(motion): give members of a coupled Rapier solve independent lifetimes\n\n* fix(motion): refuse stale staged providers before native publication\n\n* refactor(motion): separate membership readings from motion and input authority\n\n* fix(motion): stop a damaged solver on live membership snapshot loss\n\n* fix(motion): resolve assembly identities first and carry state loss across installations"
         }
       ]
     },
