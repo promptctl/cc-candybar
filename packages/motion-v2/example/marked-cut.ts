@@ -1,6 +1,7 @@
 import {
   type Region,
   captureSurfacePoint,
+  sameSurfacePoint,
   cut,
   mapCut,
   type Point,
@@ -54,11 +55,7 @@ export function ring(
     [p(2, 0), p(2, 4)],
     spot,
     (at) => {
-      if (
-        at.face.id !== spot.face.id ||
-        at.local.x !== spot.local.x ||
-        at.local.y !== spot.local.y
-      )
+      if (!sameSurfacePoint(at, spot))
         throw Error("No ink at the sampled location");
       return colour;
     },

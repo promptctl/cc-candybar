@@ -4,6 +4,7 @@ import {
   createTimedWorld,
   restore,
   captureSurfacePoint,
+  sameSurfacePoint,
   type Evolution,
 } from "@promptctl/candymotion";
 import { left, right, split, source, back, type Source } from "./partition.js";
@@ -11,9 +12,23 @@ import { support } from "./anchor.js";
 import { result } from "./result.js";
 import { step } from "./drive.js";
 
-type Ring = { kg: number; inertia: number; omega: number };
-type Half = { kg: number; x: number; py: number; spin: number };
-type Impact = { anchor: Source; ring: Ring; impulse: number; at: number };
+interface Ring {
+  kg: number;
+  inertia: number;
+  omega: number;
+}
+interface Half {
+  kg: number;
+  x: number;
+  py: number;
+  spin: number;
+}
+interface Impact {
+  anchor: Source;
+  ring: Ring;
+  impulse: number;
+  at: number;
+}
 const copy = (part: Half) => ({ ...part });
 const motion: Evolution<number, number, readonly [number]> = {
   continuation: "exact",
@@ -86,16 +101,7 @@ for (const reverse of [false, true])
                     a.omega === b.omega,
                 ),
                 policy: accepted(choice),
-                anchor: accepted(
-                  anchor,
-                  (v) => v,
-                  (a, b) =>
-                    a.face.id === b.face.id &&
-                    a.face.representation === b.face.representation &&
-                    a.local.frame === b.local.frame &&
-                    a.local.x === b.local.x &&
-                    a.local.y === b.local.y,
-                ),
+                anchor: accepted(anchor, (v) => v, sameSurfacePoint),
               },
               (sheet, policy, anchor) => [sheet, policy, anchor] as const,
               (decision, edit, self) => {
@@ -206,8 +212,7 @@ for (const reverse of [false, true])
         w.time.tick.value !== 1 ||
         result(w.claimAt(seat))?.owner !== old ||
         result(w.read(ring)).kg !== 12 ||
-        result(w.read(anchor)).face.id !== held.face.id ||
-        result(w.read(anchor)).local.x !== original.local.x
+        !sameSurfacePoint(result(w.read(anchor)), held)
       )
         throw Error("partial " + mode);
     }
@@ -343,7 +348,7 @@ for (const reverse of [false, true])
       !held.endpoints.some(
         (e) => e.role === "body" && e.endpoint === (moved ? l : r),
       ) ||
-      result(world.read(spot)).face.id !== mapped.face.id ||
+      !sameSurfacePoint(result(world.read(spot)), mapped) ||
       result(world.read(y)) !== 0.09 ||
       world.time.wake ||
       world.read(ring).accepted

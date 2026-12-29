@@ -2,6 +2,8 @@ import {
   Region,
   cut,
   mapCut,
+  captureSurfacePoint,
+  sameSurfacePoint,
   measure,
   locate,
   type CutPart,
@@ -234,6 +236,14 @@ const placed = mapCut(front, pieces, cut(unit, at(0.5, 0), at(0.5, 1)), () =>
   displayed(large, large),
 );
 const segment = placed.pieces[0]!.walls[0]!;
+const end = { face: segment.face, local: segment.end };
+if (
+  segment.start.y !== segment.end.y ||
+  sameSurfacePoint({ ...end, local: segment.start }, end) ||
+  sameSurfacePoint({ ...end, face: placed.pieces[0]!.front }, end) ||
+  !sameSurfacePoint(captureSurfacePoint(end), end)
+)
+  throw Error("lost exact wall endpoints");
 const low = large - 2,
   high = large + 2;
 const panel = new Region(pieces, [

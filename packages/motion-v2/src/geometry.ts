@@ -1,4 +1,4 @@
-import { capture, translate } from "./planar.js";
+import { capture, compare, translate } from "./planar.js";
 import type { Bind, Operation, Point } from "./description.js";
 
 // [LAW:types-are-the-program] The same position can occur on both sides of a
@@ -101,6 +101,22 @@ export function captureSurfacePoint<R extends symbol>(
   // A packed cursor can move to another row on the very next lookup.
   const face = captureFace<R>(at.face, expected);
   return { face, local: capturePoint(face.representation, at.local) };
+}
+
+// [LAW:one-source-of-truth] Exact coordinates can differ even when their
+// displayed numbers coincide. The two sides of a seam can also carry
+// distinct faces at exactly the same position.
+export function sameSurfacePoint(
+  a: SurfacePoint<symbol>,
+  b: SurfacePoint<symbol>,
+): boolean {
+  const left = captureSurfacePoint(a);
+  const right = captureSurfacePoint(b);
+  return (
+    left.face.representation === right.face.representation &&
+    left.face.id === right.face.id &&
+    compare(left.local, right.local) === 0
+  );
 }
 
 // [LAW:one-source-of-truth] Both queries use the same face coverage and translation.

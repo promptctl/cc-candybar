@@ -1,5 +1,6 @@
 import {
   captureSurfacePoint,
+  captureFace,
   type Face,
   type Partition,
   type SurfacePoint,
@@ -17,8 +18,7 @@ export function support<S extends symbol, R extends symbol>(
   } as const;
   if (!mapping) return held;
   // The selection can borrow the same cursor the mapping will traverse.
-  const id = preferred?.id,
-    representation = preferred?.representation;
+  const choice = preferred && captureFace(preferred);
   const matches = mapping.survivors(held.anchor);
   if (matches.kind === "missing") return held;
   const chosen =
@@ -26,7 +26,8 @@ export function support<S extends symbol, R extends symbol>(
       ? matches.value
       : matches.choices.find(
           ({ face }) =>
-            face.id === id && face.representation === representation,
+            face.id === choice?.id &&
+            face.representation === choice.representation,
         );
   return chosen
     ? ({ split: true, anchor: captureSurfacePoint<R>(chosen) } as const)

@@ -1,5 +1,6 @@
 import {
   translatedPartition,
+  sameSurfacePoint,
   type Attribute,
   type Face,
   type SurfacePoint,
@@ -56,15 +57,6 @@ const absent = { ...pin, face: back };
 const displayed = { x: 13.5, y: 2 };
 const rightSample = fragment(right, displayed.x - 10 - 2, displayed.y);
 
-function samePoint(a: Source, b: Source) {
-  return (
-    a.face.representation === b.face.representation &&
-    a.face.id === b.face.id &&
-    a.local.frame === b.local.frame &&
-    a.local.x === b.local.x &&
-    a.local.y === b.local.y
-  );
-}
 function check() {
   // Every unit square is wholly inside or wholly outside this supplied ring.
   for (const part of faces) {
@@ -122,11 +114,11 @@ function check() {
     throw Error("shared anchor");
   for (const location of [seam, absent]) {
     const held = support(location, split);
-    if (held.split || !samePoint(held.anchor, location))
+    if (held.split || !sameSurfacePoint(held.anchor, location))
       throw Error("unresolved support");
   }
   const unmapped = support(pin, undefined);
-  if (unmapped.split || !samePoint(unmapped.anchor, pin))
+  if (unmapped.split || !sameSurfacePoint(unmapped.anchor, pin))
     throw Error("absent mapping");
   const chosen = support(seam, split, right);
   if (
@@ -191,19 +183,19 @@ const converted: Attribute<Corner, number> = {
 if (converted.read(a) !== 7 || converted.read(b) !== 8)
   throw Error("face lookup");
 // @ts-expect-error Face shade needs explicit conversion.
-const mismatch: typeof converted = shade;
+void (shade satisfies typeof converted);
 // @ts-expect-error Coordinates alone do not name a side.
-const location: Fragment = rightSample.local;
+void (rightSample.local satisfies Fragment);
 // @ts-expect-error A source face cannot use result coordinates.
-const mixed: Source = { face: front, local: rightSample.local };
+void ({ face: front, local: rightSample.local } satisfies Source);
 // @ts-expect-error A body alone names no material point.
-const body: Source = { id: Symbol("body") };
+void ({ id: Symbol("body") } satisfies Source);
 // @ts-expect-error Reverse lookup can return uncovered or newly exposed material.
-const always: Source = split.sourceAt(rightSample);
+void (split.sourceAt(rightSample) satisfies Source);
 // @ts-expect-error A survivor requires disambiguation.
-const unchecked = split.survivors(seam).value;
+void split.survivors(seam).value;
 // @ts-expect-error A result selection cannot be used as source input.
-const wrong: Parameters<typeof split.survivors>[0] = rightSample;
+void (rightSample satisfies Parameters<typeof split.survivors>[0]);
 
 // Widening loses static identity. A face ID can recur in a later representation.
 const replacement = Symbol("replacement");
@@ -371,5 +363,5 @@ const movingPin: Source = {
   },
 };
 const refusedPin = support(movingPin, movingRows);
-if (refusedPin.split || !samePoint(refusedPin.anchor, seam))
+if (refusedPin.split || !sameSurfacePoint(refusedPin.anchor, seam))
   throw Error("refused anchor drift");
