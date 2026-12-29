@@ -1,3 +1,9 @@
+## [1.392.0](https://github.com/promptctl/cc-candybar/compare/v1.391.1...v1.392.0) (2026-12-29)
+
+### Features
+
+* **bar:** show subtle hover and mouseDown feedback on interactive controls ([#1368](https://github.com/promptctl/cc-candybar/issues/1368)) ([8b66b21](https://github.com/promptctl/cc-candybar/commit/8b66b21533e3530af271886d15f2dfc132d3aede))
+
 ## [1.391.1](https://github.com/promptctl/cc-candybar/compare/v1.391.0...v1.391.1) (2026-12-29)
 
 ### Bug Fixes
