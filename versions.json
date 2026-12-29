@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1379",
+      "ref": "refs/pull/1379/merge",
+      "sha": "e2842c5186f37e24fd3b2b76f56593ce4cad9dbf",
+      "timestamp": "2026-12-29T16:57:48.933Z",
+      "commits": [
+        {
+          "sha": "e2842c5186f37e24fd3b2b76f56593ce4cad9dbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:55:15-07:00",
+          "message": "Merge 8e692c04b518dc576751a8f9dc0de2abc48249cf into 15a99b0a37bb619ea62b19bd75bd5f67b629def7\n"
+        },
+        {
+          "sha": "8e692c04b518dc576751a8f9dc0de2abc48249cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:54:51-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/material-bonds\n"
+        },
+        {
+          "sha": "99d496b50f8c19f921e1015b27b14fb7ec53f5ad",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:54:38-07:00",
+          "message": "refactor(motion): separate live bonds from anchors and ink\n"
+        },
+        {
+          "sha": "2f3ac4f4c20c55050223dc371a78e49c279d1130",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:50:21-07:00",
+          "message": "refactor(motion): carry the accepted edit type through storage admission\n"
+        },
+        {
+          "sha": "02ec6f1b188dd4b00a5d34a307a12709fa31edf2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:42:06-07:00",
+          "message": "feat(motion): observe live material connectivity through a held anchor\n"
+        },
+        {
+          "sha": "ba88d97f9aad49d86952683c9abd0742ee6610a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:36:44-07:00",
+          "message": "refactor(motion): compare material points by face and exact coordinates\n"
+        },
+        {
+          "sha": "8a8912bed17ead1b45e42298da9339b8dee805e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:34:32-07:00",
+          "message": "refactor(motion): resolve cut faces to their solids at the mapping\n"
+        },
+        {
+          "sha": "9baa5caa0d87fcb960f47c6da79813051a2714aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T09:31:09-07:00",
+          "message": "feat(motion): identify material bridges and measure connected regions\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "15a99b0a37bb619ea62b19bd75bd5f67b629def7",
