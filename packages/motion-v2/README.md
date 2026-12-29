@@ -1179,3 +1179,28 @@ forces and two impulses on one member applies one resultant of each kind
 and returns four individual transfers. See `example/rapier-couple.ts`.
 If a later requirement refuses the interval, the next attempt retains
 submitted data and evaluates computed loads from the new starting state.
+
+### Contact readings
+
+The editable `assembly` produces an `AssemblyFrame`. Its `contacts` list
+describes what Rapier reported in one interval. Each record gives the
+admitted members `from` and `to` and that original `interval`. The smaller
+`boxes` installation supplies just the pose contract `Frame`.
+
+- `overlap` records the start of a sensor intersection. Add `sensor: true`
+  to a body for a shape that reports entry without contact response.
+- `contact` records a contact start without a reported force. Rapier can
+  form a pair across a small positive separation.
+- `solved` reports a fresh reaction. `began` says whether the pair also
+  started in this interval. A supported body can receive a new reaction
+  on every step before sleeping.
+
+This is a list of reports, so a persistent intersection need not appear
+again. A pair producing both a start and a reaction has one record.
+Each patch normal points from the first member toward the second. For
+normal (x, y), the positive tangent is (−y, x). Geometric `points` have
+signed separation in metres and, on solved records only, normal and
+tangential impulses in N s. A zero can be measured. Missing reactions
+stay absent. The separate `solverPoints` are available world positions
+in metres. Their indices need not match the geometric slots. See
+`example/rapier-contact.ts` for a tilted landing and recovery.

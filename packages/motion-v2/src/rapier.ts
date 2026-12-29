@@ -22,6 +22,7 @@ export {
   type Box,
   type Scene,
   type Frame,
+  type AssemblyFrame,
   type Pose,
 } from "./rigid.js";
 export { collision, lamina, type Material, type Scale } from "./profile.js";

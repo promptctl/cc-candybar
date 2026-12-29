@@ -101,9 +101,12 @@ function sample(id: symbol, body: R.RigidBody) {
 }
 export type Pose = ReturnType<typeof sample>;
 export interface Frame {
-  readonly contacts: readonly Contact[];
   readonly member: (description: symbol) => BodyId | undefined;
   readonly get: (id: symbol) => Pose | undefined;
+}
+
+export interface AssemblyFrame extends Frame {
+  readonly contacts: readonly Contact[];
 }
 
 function frame(
@@ -112,7 +115,7 @@ function frame(
   member: Frame["member"],
   contacts = quiet,
 ) {
-  const value: Frame = Object.freeze({
+  const value: AssemblyFrame = Object.freeze({
     member,
     contacts,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
@@ -406,7 +409,9 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   let events: R.EventQueue | undefined;
   let proposed: Engine["current"] | undefined;
   let retired = false;
-  function install(value: Engine): Location<Frame, Frame | BodyEdit> {
+  function install(
+    value: Engine,
+  ): Location<AssemblyFrame, AssemblyFrame | BodyEdit> {
     engine = value;
     return {
       read: () => engine.current.value,
@@ -454,7 +459,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       return undefined;
     };
   }
-  const receiver: Receiver<Kick, Loads, readonly [Frame]> = {
+  const receiver: Receiver<Kick, Loads, readonly [AssemblyFrame]> = {
     validateSubmission: {
       output: 0,
       check(kick, current) {
@@ -465,7 +470,11 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       return combine(batch, resolve(engine.current.value), !!rapier);
     },
   };
-  const rule: Evolution<undefined, Loads | undefined, readonly [Frame]> = {
+  const rule: Evolution<
+    undefined,
+    Loads | undefined,
+    readonly [AssemblyFrame]
+  > = {
     initial: undefined,
     supports(step) {
       return seconds(step) > 0;
@@ -508,7 +517,7 @@ export function boxes<W extends symbol>(
   Local<Receiving<W, Strike>>,
 ] {
   const { install, receiver, rule } = participant<Strike>();
-  const state = draft.admit<Frame>(() =>
+  const state = draft.admit<AssemblyFrame>(() =>
     install(
       build(rapier, create(rapier, scene.gravity), (draft) => {
         for (const box of scene.bodies) {
@@ -527,11 +536,11 @@ export function assembly<W extends symbol>(
   rapier: Fork,
   scene: Assembly,
 ): readonly [
-  Local<Reference<W, Frame, BodyEdit>>,
+  Local<Reference<W, AssemblyFrame, BodyEdit>>,
   Local<Receiving<W, BodyLoad>>,
 ] {
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
-  const state = draft.admit<Frame, BodyEdit>(() =>
+  const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
     install(
       build(rapier, create(rapier, scene.gravity), (draft) => {
         for (const body of scene.bodies) insert(rapier, draft, body);
