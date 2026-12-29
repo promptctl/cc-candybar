@@ -235,7 +235,10 @@
           /></svg
         >CandyMotion
       </div>
-      <a id="other" href="?part">Try the cut piece →</a>
+      <div class="actions">
+        <a href="./">Box</a><a href="?part">Cut piece</a
+        ><a href="?study">Marked plate</a>
+      </div>
       <span class="mono">Rapier 2D &nbsp; / &nbsp; 10 ms step</span>
     </header>
     <nav aria-label="Simulation controls">
@@ -253,6 +256,7 @@
         <button id="glow" hidden>Highlight</button>
         <button id="toggle">Detach view</button>
         <button id="reset">Reset</button>
+        <button id="withdraw" hidden>Withdraw</button>
         <button id="strike" disabled>
           Strike<span aria-hidden="true">↗</span>
         </button>
@@ -290,13 +294,31 @@
     import { presenter, repaint } from "./app/rapier-view.js";
     const find = (id) => document.getElementById(id);
     async function example() {
-      if (new URLSearchParams(location.search).has("part")) {
+      const options = new URLSearchParams(location.search);
+      if (options.has("study")) {
+        const { study, impacts } = await import("./app/rapier-study.js");
+        document.title = "Marked plate · CandyMotion";
+        document.querySelector("h1").textContent = "Marked plate";
+        document.querySelector("footer span").textContent =
+          "The plate starts with a downward push. Strike pushes up at the same mark.";
+        document.querySelector("footer span:last-child").textContent =
+          "6 kg  /  12 ↓ then 24 ↑ N s";
+        find("glow").hidden = false;
+        return {
+          start: (fork, at) =>
+            study(
+              fork,
+              at,
+              options.get("ink") === "red" ? "#b92542" : "#005b80",
+            ),
+          landing: impacts,
+        };
+      }
+      if (options.has("part")) {
         const { drop, outline, platform, impacts } =
           await import("./app/rapier-part.js");
         document.title = "Cut piece · CandyMotion";
         document.querySelector("h1").textContent = "Cut piece";
-        find("other").href = "./";
-        find("other").textContent = "Try the supported box →";
         find("glow").hidden = false;
         document.querySelector("footer span").textContent =
           "Strike pushes up at the dark mark. The cross marks the centre of mass.";
@@ -325,7 +347,7 @@
       attached = true;
     const now = () => performance.now();
     function mount() {
-      view = presenter(find("stage"), scene.shapes);
+      view = presenter(find("stage"), run.shapes ?? scene.shapes);
       paint = repaint(
         (shot, light) => {
           view.draw(shot, light);
@@ -398,7 +420,13 @@
       find("error").textContent = "";
       log = scene.landing();
       run.observe(log.record);
-      find("strike").disabled = true;
+      find("withdraw").hidden = !run.withdraw;
+      function controls() {
+        const ready = !run.time.wake && !!run.read().box;
+        find("strike").disabled = !ready;
+        find("withdraw").disabled = !ready;
+      }
+      controls();
       if (attached) mount();
       const update = host(run.time, (delay, fire) => {
         const id = setTimeout(() => {
@@ -409,7 +437,7 @@
             find("error").textContent = outcome.cause;
             return;
           }
-          if (!run.time.wake) find("strike").disabled = false;
+          if (!run.time.wake) controls();
           update(t);
         }, delay);
         timer = id;
@@ -418,15 +446,19 @@
       find("rate").onchange = () => {
         const t = now();
         run.speed(t, Number(find("rate").value));
-        if (!run.time.wake) find("strike").disabled = false;
+        if (!run.time.wake) controls();
         update(t);
       };
-      find("strike").onclick = () => {
-        const t = now();
-        run.strike(t);
-        find("strike").disabled = true;
-        update(t);
-      };
+      function act(action) {
+        return () => {
+          const t = now();
+          action(t);
+          controls();
+          update(t);
+        };
+      }
+      find("strike").onclick = act(run.strike);
+      find("withdraw").onclick = run.withdraw ? act(run.withdraw) : null;
       update(at);
     }
     find("glow").onclick = () =>
