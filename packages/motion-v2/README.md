@@ -557,7 +557,11 @@ The default storage packs coordinates into blocks of 32 pairs of doubles.
 Snapshots share unchanged blocks and the slot index. A sparse edit copies
 the affected blocks. Changing membership also copies the indexes. Supply an empty
 `GrainRows` template for a different layout. Its `copy()` must give the owner
-independently writable data. The provider addresses rows by local number and
+independently writable data. Complete `visit`, `put` and `remove` synchronously
+and return no value. Bulk traversal checks every current number once using a
+temporary set. Sparse flight looks up only moving rows. A lookup returns
+coordinates for the requested number. A provider may reuse the optional second argument of `get` to
+return a pair without allocating a record. The provider addresses rows by local number and
 owns compaction. `example/grains.ts` admits both layouts in one world and
 removes their emitter.
 
@@ -603,6 +607,60 @@ Other grains can leave. The receiver resolves the lifetime again on delivery.
 interval. `example/grain-cost.ts` counts the actual coordinate reads, writes,
 moves and buffer allocations in a separate process. It excludes JavaScript
 indexes, object headers and runtime overhead.
+
+## Fly grains independently
+
+Use `flight` to give the population an integration rule. A grain starts
+with its own position in world metres and velocity in metres per second.
+The rule receives elapsed simulation seconds. Under constant acceleration
+the mean of the starting and ending velocities gives the interval's exact
+displacement. A grain at rest under gravity still needs flight.
+
+```ts
+import { ballistic, createTimedWorld, flight } from "@promptctl/candymotion"
+
+const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 250 })
+const gravity = ballistic({
+  frame: "world", x: {unit: "m/s²", value: 0}, y: {unit: "m/s²", value: -2}
+})
+const installed = w.edit(d => flight(d, Symbol("sparks"), gravity))
+if (!installed.accepted) throw Error(installed.cause)
+const [sparks] = installed.result
+const lit = w.set(sparks, {kind: "emit", grains: [{
+  number: 3, at: {frame: "world", x: 0, y: 0},
+  velocity: {frame: "world", xPerSecond: 3, yPerSecond: 0}
+}]})
+if (!lit.accepted) throw Error(lit.cause)
+const start = w.read(sparks)
+if (!start.accepted) throw Error(start.cause)
+const id = start.result.member(3)!
+const paid = w.time.advance(4)
+const end = w.read(sparks)
+if (!paid.accepted || !end.accepted || end.result.get(id)?.x !== 3 ||
+    end.result.get(id)?.y !== -1 || end.result.velocity(id)?.yPerSecond !== -2)
+  throw Error("unexpected flight")
+w.dispose()
+```
+
+A custom `FlightLaw` sets `accelerates` if its rule can move a stationary
+grain. Otherwise the owner visits only grains with nonzero velocity.
+Its synchronous `sample(seconds, x, y, vx, vy)` returns the next
+`{x, y, vx, vy}` in world axes. The row may be reused on the next call.
+Keep the rule repeatable for the same arguments. The owner captures the
+method at admission and copies each result before sampling another grain.
+A refusal leaves the last accepted frame and its velocities intact.
+`example/grain-flight.ts` exercises different step sizes, storage layouts,
+independent stops and a rejected step followed by a retry.
+
+For a clocked birth, take the second result of `flight` as the receiving
+port. Send a `Launch` with `draft.contribute` and `captureLaunch`. The
+population advances existing rows, then adds the newborn at the end of that
+interval. The first flight begins on the next interval. In
+`example/rapier-launch.ts` a scheduled input arms the emitter at tick 3.
+Its contribution reads the spinning mark's current pose at tick 4, inherits
+`pointVelocity` there and adds a kick in world axes. The emitter can then
+leave without changing the flight. A direct queued launch reserves its local
+number until delivery. See `example/grain-arrival.ts` for competing senders.
 
 ## Propose inputs to a receiver
 
@@ -730,7 +788,12 @@ For a two-way transfer give `draft.transfer` the pair `{ from, to }`.
 Both receivers consume `Flow<Q>`. They see separate views of one amount
 with directions `"debit"` and `"credit"`. If either refuses, the whole
 interval remains unspent. The transfer record identifies both ends.
-The projection gets the actual interval after its declared readings.
+For both contributions and transfers, the projection gets the actual
+interval after its declared readings. It can return `skipContribution` when
+a required sample is absent or an emission is not due. This skips the
+operation and the supply decision until an input changes. If a measurement
+returns zero, the supply decides whether to deliver it. `example/exchange.ts`
+shows both cases with the same receivers.
 In `example/exchange.ts` drag samples air at the interval start and uses
 its duration. A prescribed wind needs only the one-way form.
 

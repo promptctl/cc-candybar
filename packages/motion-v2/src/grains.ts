@@ -14,8 +14,11 @@ export interface Emission {
   readonly number: number;
   readonly at: Point<"world">;
 }
-export type GrainEdit<P extends symbol = symbol> =
-  | { readonly kind: "emit"; readonly grains: Iterable<Emission> }
+export type GrainEdit<
+  P extends symbol = symbol,
+  E extends Emission = Emission,
+> =
+  | { readonly kind: "emit"; readonly grains: Iterable<E> }
   | { readonly kind: "retire"; readonly id: GrainId<P> };
 
 export type VisitGrain<P extends symbol> = (
@@ -29,8 +32,36 @@ export interface Grains<P extends symbol = symbol> {
   readonly visit: (read: VisitGrain<P>) => void;
 }
 
+// A late write can touch only the discarded layout. Observe its rejection
+// here as well, since the caller receives the synchronous refusal.
+function completed(result: unknown) {
+  if (result === undefined) return;
+  void Promise.resolve(result).catch(() => undefined);
+  throw TypeError("expected synchronous grain storage");
+}
+
 type Members<P extends symbol> = Admissions<number, GrainId<P>, number>;
 function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
+  function visit(
+    read: (name: number, x: number, y: number, id: GrainId<P>) => void,
+  ) {
+    const seen = new Set<number>();
+    let active = true;
+    try {
+      completed(
+        rows.visit((name, x, y) => {
+          if (!active) throw Error("finished grain traversal");
+          const id = members.member(name);
+          if (!id || seen.has(name)) throw Error("unexpected grain position");
+          seen.add(name);
+          read(name, x, y, id);
+        }),
+      );
+      if (seen.size !== members.size) throw Error("incomplete grain traversal");
+    } finally {
+      active = false;
+    }
+  }
   const frame: Grains<P> = Object.freeze({
     member: members.member,
     get(id: GrainId<P>) {
@@ -41,53 +72,69 @@ function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
       return Object.freeze({ frame: "world" as const, x: row.x, y: row.y });
     },
     visit(read: VisitGrain<P>) {
-      rows.visit((name, x, y) => {
-        const id = members.member(name);
-        if (!id) throw Error("unknown grain number");
-        read(id, x, y);
-      });
+      visit((_, x, y, id) => read(id, x, y));
     },
   });
-  return { members, rows, frame };
+  return { members, rows, frame, visit };
 }
 
-function initial<P extends symbol>(template?: GrainRows) {
+export function initial<P extends symbol>(template?: GrainRows) {
   const empty = template ? template.copy() : new PackedGrains();
-  if (template)
-    empty.visit(() => {
-      throw Error("expected empty storage");
-    });
-  return snapshot<P>(new Admissions((n) => n), empty);
+  const owned = snapshot<P>(new Admissions((n) => n), empty);
+  if (template) owned.visit(() => {});
+  return owned;
 }
-type Population<P extends symbol> = ReturnType<typeof snapshot<P>>;
+export type Population<P extends symbol> = ReturnType<typeof snapshot<P>>;
+export function checkEmission(
+  name: number,
+  frame: "world",
+  x: number,
+  y: number,
+) {
+  if (!Number.isSafeInteger(name)) throw Error("invalid grain number");
+  if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
+    throw Error("invalid grain position");
+}
+
+// Drift and new admissions can affect the same block. Fork it only once.
+// No new membership index is needed until someone enters or leaves.
+export function changes<P extends symbol>(prior: Population<P>) {
+  let members: Members<P> | undefined, rows: GrainRows | undefined;
+  const writable = () => (rows ??= prior.rows.copy());
+  return {
+    put(name: number, x: number, y: number) {
+      if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw Error("invalid grain position");
+      completed(writable().put(name, x, y));
+    },
+    emit(number: number, { frame, x, y }: Point<"world">) {
+      checkEmission(number, frame, x, y);
+      (members ??= prior.members.copy()).add(number);
+      completed(writable().put(number, x, y));
+    },
+    retire(id: GrainId<P>) {
+      if (!(members ?? prior.members).has(id)) throw Error("inactive grain");
+      const n = (members ??= prior.members.copy()).remove(id);
+      completed(writable().remove(n));
+      return n;
+    },
+    finish: () => (rows ? snapshot(members ?? prior.members, rows) : prior),
+  };
+}
+
 function edit<P extends symbol>(prior: Population<P>, change: GrainEdit<P>) {
+  const next = changes(prior);
   switch (change.kind) {
-    case "retire": {
-      const { id } = change;
-      if (!prior.members.has(id)) throw Error("inactive grain");
-      const members = prior.members.copy();
-      const rows = prior.rows.copy();
-      rows.remove(members.remove(id));
-      return snapshot(members, rows);
-    }
-    case "emit": {
-      let next: Population<P> | undefined;
-      for (const {
-        number,
-        at: { frame, x, y },
-      } of change.grains) {
-        if (!Number.isSafeInteger(number)) throw Error("invalid grain number");
-        if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-          throw Error("invalid grain position");
-        next ??= snapshot(prior.members.copy(), prior.rows.copy());
-        next.members.add(number);
-        next.rows.put(number, x, y);
-      }
-      return next ?? prior;
-    }
+    case "emit":
+      for (const grain of change.grains) next.emit(grain.number, grain.at);
+      break;
+    case "retire":
+      next.retire(change.id);
+      break;
     default:
       throw Error("unknown grain edit");
   }
+  return next.finish();
 }
 
 // Displace a grain in world metres on the next accepted interval.
@@ -128,43 +175,51 @@ function shift<P extends symbol>(
   moves: ReadonlyArray<Displacement<P>>,
 ) {
   const { members, frame } = prior;
-  const rows = prior.rows.copy();
+  const next = changes(prior);
   const moved = new Set<GrainId<P>>();
   for (const move of moves) {
     const { id, x, y } = destination(move, frame);
     if (moved.has(id)) throw Error("conflicting displacements");
     moved.add(id);
-    rows.put(members.require(id), x, y);
+    next.put(members.require(id), x, y);
   }
-  return snapshot(members, rows);
+  return next.finish();
 }
 
-function storage<P extends symbol>() {
-  let current: Population<P>;
-  const output = ownedOutput(() => current.frame);
-  function allocate(scope: P, template?: GrainRows) {
-    if (typeof scope !== "symbol") throw TypeError("expected population name");
-    current = initial<P>(template);
-    return {
-      read: output.read,
-      retain: output.retain,
-      prepare(change: GrainEdit<P> | Grains<P>) {
-        if (!("kind" in change)) return output.prepare(change);
-        const next = edit(current, change);
-        return {
-          read: () => next.frame,
-          publish() {
-            current = next;
-          },
-        };
-      },
-      retire() {},
-    } satisfies Location<Grains<P>, GrainEdit<P> | Grains<P>>;
-  }
+// Shared publication for command edits and the population's numerical owner.
+// Only the owner can offer a complete reading in place of a command.
+export function grainStore<
+  P extends symbol,
+  Seed extends Emission,
+  State extends { frame: Grains<P> },
+>(change: (prior: State, edit: GrainEdit<P, Seed>) => State) {
+  let current: State;
+  const output = ownedOutput<State["frame"]>(() => current.frame);
   return {
-    allocate,
-    propose(input: ReadonlyArray<Displacement<P>> | undefined) {
-      const next = input ? shift(current, input) : current;
+    allocate(scope: P, make: () => State) {
+      if (typeof scope !== "symbol")
+        throw TypeError("expected population name");
+      current = make();
+      return {
+        read: output.read,
+        retain: output.retain,
+        prepare(command: GrainEdit<P, Seed> | State["frame"]) {
+          if (!("kind" in command)) return output.prepare(command);
+          const next = change(current, command);
+          return {
+            read: (): State["frame"] => next.frame,
+            publish() {
+              current = next;
+            },
+          };
+        },
+        retire() {},
+      } satisfies Location<State["frame"], GrainEdit<P, Seed> | State["frame"]>;
+    },
+    get current() {
+      return current;
+    },
+    stage(next: State) {
       return output.stage(next.frame, () => {
         current = next;
       });
@@ -176,7 +231,10 @@ export function grains<const P extends symbol>(
   scope: P,
   template?: GrainRows,
 ): () => Location<Grains<P>, GrainEdit<P>> {
-  return () => storage<P>().allocate(scope, template);
+  return () =>
+    grainStore<P, Emission, Population<P>>(edit).allocate(scope, () =>
+      initial<P>(template),
+    );
 }
 
 export function population<W extends symbol, const P extends symbol>(
@@ -187,8 +245,10 @@ export function population<W extends symbol, const P extends symbol>(
   Local<Reference<W, Grains<P>, GrainEdit<P>>>,
   Local<Receiving<W, Displacement<P>>>,
 ] {
-  const { allocate, propose } = storage<P>();
-  const state = draft.admit(() => allocate(scope, template));
+  const store = grainStore<P, Emission, Population<P>>(edit);
+  const state = draft.admit(() =>
+    store.allocate(scope, () => initial<P>(template)),
+  );
   const receiver: Receiver<
     Displacement<P>,
     ReadonlyArray<Displacement<P>>,
@@ -207,7 +267,12 @@ export function population<W extends symbol, const P extends symbol>(
   const port = draft.receive([whole(state, () => true)], receiver, {
     initial: 0,
     evolve(next, moves) {
-      return { next, output: [propose(moves)], needs: [] };
+      const prior = store.current;
+      return {
+        next,
+        output: [store.stage(moves ? shift(prior, moves) : prior)],
+        needs: [],
+      };
     },
   });
   return [state, port];

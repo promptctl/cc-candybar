@@ -1,12 +1,20 @@
 // [LAW:locality-or-seam] The provider owns addressing and compaction. Its
 // copy is independently writable. A visitor consumes world metres in place.
 export type VisitRow = (number: number, x: number, y: number) => void;
+// Unlike a contextually ignored void result, this also excludes promises.
+// Existing synchronous methods can keep their inferred void signature.
+type Complete = void | undefined;
 export interface GrainRows {
   copy(): GrainRows;
-  get(name: number): { readonly x: number; readonly y: number } | undefined;
-  visit(read: VisitRow): void;
-  put(name: number, x: number, y: number): void;
-  remove(name: number): void;
+  // A packed provider may fill the optional scratch pair. The returned
+  // coordinates are read before any subsequent row access.
+  get(
+    name: number,
+    into?: { x: number; y: number },
+  ): { readonly x: number; readonly y: number } | undefined;
+  visit(read: VisitRow): Complete;
+  put(name: number, x: number, y: number): Complete;
+  remove(name: number): Complete;
 }
 
 // A sparse update copies only the blocks it writes. Membership edits
@@ -59,12 +67,18 @@ export class PackedGrains implements GrainRows {
     this.#blocks[i] = { data, shared: false };
     return data;
   }
-  get(name: number) {
+  get size() {
+    return this.#order.names.length;
+  }
+  get(name: number, into?: { x: number; y: number }) {
     const slot = this.#order.slots.get(name);
     if (slot === undefined) return undefined;
     const { data } = this.#blocks[page(slot)]!,
       i = start(slot);
-    return { x: data[i]!, y: data[i + 1]! };
+    const point = into ?? { x: 0, y: 0 };
+    point.x = data[i]!;
+    point.y = data[i + 1]!;
+    return point;
   }
   visit(read: VisitRow) {
     const { names } = this.#order;

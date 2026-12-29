@@ -8,10 +8,11 @@ import {
   type Contribution,
   type Incoming,
   type Supply,
+  type SupplyProjection,
 } from "./contribution.js";
 import { Refusal, type provision } from "./provision.js";
 import { Unsupported, type Seed } from "./continuation.js";
-import type { Receiver } from "./description.js";
+import type { Receiver, SubmissionKey } from "./description.js";
 import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
@@ -86,22 +87,6 @@ import type {
 // Keep draft allocation lists and unrelated providers out of durable closures.
 function single<I, T>(operation: Operation<I, T>) {
   return (input: I) => [operation(input)] as const;
-}
-function sending<W extends symbol, A extends unknown[], I, Q>(
-  inputs: ReadonlyArray<Dependency<W>>,
-  operation: Operation<I, Q>,
-  project: (...args: [...A, Interval]) => I,
-) {
-  const select = readings<Dependency<W>, A>(inputs);
-  return (
-    sample: Parameters<typeof select>[0],
-    check: () => void,
-    interval: Interval,
-  ) => {
-    const value = project(...select(sample, check), interval);
-    check();
-    return operation(value);
-  };
 }
 function reduced<R>(reduce: (batch: readonly unknown[]) => R) {
   return (_sample: unknown, _check: unknown, batch: readonly unknown[]) =>
@@ -303,7 +288,7 @@ export function additions<W extends symbol>(
     operation: Operation<I, Q>,
     roles: D,
     provider: P,
-    project: (...values: [...Inputs<D, P>, Interval]) => I,
+    project: SupplyProjection<Inputs<D, P>, I>,
     ...policy: Capture<Q>
   ) {
     const owner = pending.reserveLink();
@@ -324,12 +309,20 @@ export function additions<W extends symbol>(
         };
         return undefined;
       }
-      const run = sending<W, Inputs<D, P>, I, Q>(inputs, operation, project);
+      const select = readings<Dependency<W>, Inputs<D, P>>(inputs);
       calculations.push({
         owner: owner.ref,
         inputs,
         outputs: [],
-        rule: sender({ to: target, from }, supply, run, policy, resources.get),
+        rule: sender(
+          { to: target, from },
+          supply,
+          select,
+          project,
+          operation,
+          policy,
+          resources.get,
+        ),
       });
       return { uses: inputs, enroll: owner.enroll };
     });
@@ -703,7 +696,7 @@ export function additions<W extends symbol>(
     ) {
       // The interval publishes consumption before it submits a
       // consequence. An ordinary edit adds to the outstanding batch.
-      let keys: Map<Lifetime<W>, Set<object | symbol>> | undefined;
+      let keys: Map<Lifetime<W>, Set<SubmissionKey>> | undefined;
       for (const request of incoming)
         request.validate?.(reading, (key, pending) => {
           const { to } = request;

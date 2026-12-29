@@ -1,4 +1,4 @@
-import type { Port, Route, Supply } from "./contribution.js";
+import type { Port, Route, Supply, SupplyProjection } from "./contribution.js";
 import type { Receiver, Operation, Interval, Tick } from "./description.js";
 import type { Output } from "./output.js";
 import type { InputAt } from "./input.js";
@@ -146,7 +146,7 @@ export interface EvolutionEdit<W extends symbol> {
     operation: Operation<I, NoInfer<Q>>,
     roles: D,
     provider: P,
-    project: NoInfer<(...values: [...Inputs<D, P>, Interval]) => I>,
+    project: NoInfer<SupplyProjection<Inputs<D, P>, I>>,
     ...policy: Capture<NoInfer<Q>>
   ): Local<Lifetime<W>>;
   transfer<Q, I, const D extends Roles, const P extends Sources<W, D>>(
@@ -155,7 +155,7 @@ export interface EvolutionEdit<W extends symbol> {
     operation: Operation<I, NoInfer<Q>>,
     roles: D,
     provider: P,
-    project: NoInfer<(...values: [...Inputs<D, P>, Interval]) => I>,
+    project: NoInfer<SupplyProjection<Inputs<D, P>, I>>,
     ...policy: Capture<NoInfer<Q>>
   ): Local<Lifetime<W>>;
   onInterval<const E extends Scalar>(
