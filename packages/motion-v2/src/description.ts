@@ -18,6 +18,9 @@ export interface Receiver<
   Outputs extends readonly unknown[] = readonly unknown[],
 > {
   readonly receive: Operation<Batch<Input>, Result>;
+  // Select the external part of a mixed input before reduction. A paired
+  // transfer instead supplies its direction from the declared route.
+  readonly externalInput?: Operation<Input, Input>;
   // An impossible command must not enter an inbox and poison every retry.
   readonly validateSubmission?:
     | (((value: Input) => undefined) & { readonly output?: never })

@@ -37,6 +37,7 @@ export {
   type VisitGrain,
 } from "./grains.js";
 export * from "./flight.js";
+export { captureGrainImpulse, type GrainImpulse } from "./grain-impulse.js";
 export { neighbors } from "./neighbors.js";
 export type { Positions } from "./positions.js";
 export { ballistic, type FlightLaw, type Acceleration } from "./trajectory.js";

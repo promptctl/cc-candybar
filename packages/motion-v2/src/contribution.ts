@@ -64,7 +64,7 @@ export interface Incoming<W extends symbol> {
   prepare?: (check: () => void) => Contribution<W> | undefined;
 }
 export interface Delivery<W extends symbol> {
-  readonly offer?: Contribution<W>;
+  readonly offers: ReadonlyArray<Contribution<W>>;
   readonly needs: readonly AdvanceNeed[];
 }
 
@@ -73,7 +73,7 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
   supply: Supply<Q>,
   select: (sample: Sample, check: () => void) => Args,
   project: SupplyProjection<Args, I>,
-  operation: (value: I) => Q,
+  operation: (value: I) => Iterable<Q>,
   policy: Capture<Q>,
   get: ReturnType<typeof checkedAccess>,
 ) {
@@ -85,15 +85,24 @@ export function sender<W extends symbol, Q, Sample, Args extends unknown[], I>(
     send(sample: Sample, check: () => void, interval: Interval): Delivery<W> {
       const input = project(...select(sample, check), interval);
       check();
-      if (input === skipContribution) return { needs: [] };
-      const amount = operation(input);
-      check();
-      const choice = Reflect.apply(decide, supply, [amount]);
-      check();
-      if (choice === "wait") return { needs: [] };
+      const offers: Array<Contribution<W>> = [];
+      let repeat = false;
+      if (input !== skipContribution) {
+        const amounts = operation(input);
+        check();
+        for (const amount of amounts) {
+          check();
+          const choice = Reflect.apply(decide, supply, [amount]);
+          check();
+          if (choice === "wait") continue;
+          offers.push(submitted(path, source, amount, policy));
+          check();
+          if (choice === "repeat") repeat = true;
+        }
+      }
       return {
-        offer: submitted(path, source, amount, policy),
-        needs: choice === "repeat" ? [{ kind: "advance", cause: source }] : [],
+        offers,
+        needs: repeat ? [{ kind: "advance", cause: source }] : [],
       };
     },
   };
@@ -188,16 +197,20 @@ export function submitted<W extends symbol, Q>(
 export function distribute<W extends symbol>(
   offer: Contribution<W>,
   origin: ContributionOrigin,
-  deliver: (owner: Lifetime<W>, value: unknown) => void,
+  deliver: (
+    owner: Lifetime<W>,
+    value: unknown,
+    direction?: Flow<unknown>["direction"],
+  ) => void,
   check: () => void,
 ): Applied {
   const { to, from, source, read } = offer;
   const amount = read();
   check();
   if (from) {
-    deliver(from, { direction: "debit", amount: read() });
+    deliver(from, read(), "debit");
     check();
-    deliver(to, { direction: "credit", amount: read() });
+    deliver(to, read(), "credit");
   } else deliver(to, read());
   check();
   return { kind: "contribution", origin, from, to, source, amount };
@@ -250,6 +263,11 @@ export function inbox<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
+  const select = get(receiver, "externalInput");
+  function input(amount: unknown, direction?: Flow<unknown>["direction"]) {
+    if (direction) return { direction, amount };
+    return select ? select.call(receiver, amount as Q) : amount;
+  }
   const identify = get(receiver, "submissionKey");
   let pending: Map<Key, Submission<W>> | undefined;
   function submit(payment: Submission<W>) {
@@ -270,6 +288,7 @@ export function inbox<
   }
   const rule = constraint(owner, receiver, outputs, get);
   return {
+    input,
     checkPending(output: Destination<W>, value: Read<unknown>) {
       if (typeof rule === "object" && rule.target === output)
         for (const { offer } of pending?.values() ?? [])
@@ -333,7 +352,7 @@ export function inbox<
           distribute(
             offer,
             origin,
-            (_owner, value) => values.push(value),
+            (_owner, value) => values.push(input(value)),
             check,
           ),
         );
