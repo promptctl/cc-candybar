@@ -4,15 +4,22 @@
     {
       "version": "pr-1372",
       "ref": "refs/pull/1372/merge",
-      "sha": "9d4a4601f9943346dba2b55670f7035a5181eec2",
-      "timestamp": "2026-12-29T12:55:06.302Z",
+      "sha": "38cb3ebb9cf3cf6e8cf16444b01a30e29d509171",
+      "timestamp": "2026-12-29T13:01:23.817Z",
       "commits": [
         {
-          "sha": "9d4a4601f9943346dba2b55670f7035a5181eec2",
+          "sha": "38cb3ebb9cf3cf6e8cf16444b01a30e29d509171",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T05:51:44-07:00",
-          "message": "Merge d44502de6b571759744071c5acb80a5ce83b2b20 into 787b9d1f08bfcb84c935c58fa6e965164019f019\n"
+          "timestamp": "2026-12-29T12:58:55Z",
+          "message": "Merge fb4efb34b4ad47fdac66352b9bb1989b98e92fe9 into 787b9d1f08bfcb84c935c58fa6e965164019f019\n"
+        },
+        {
+          "sha": "fb4efb34b4ad47fdac66352b9bb1989b98e92fe9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T05:58:23-07:00",
+          "message": "test: drop remaining message-wording expectations\n\nThree integration assertions still pinned the old phrasing (set-aside notice, unread session-config key, url-handle retry guidance). Assert the data instead: the set-aside path, the offending key names, and the exit code.\n"
         },
         {
           "sha": "d44502de6b571759744071c5acb80a5ce83b2b20",
