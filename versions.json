@@ -4,15 +4,22 @@
     {
       "version": "pr-1376",
       "ref": "refs/pull/1376/merge",
-      "sha": "df596bdc032b373a52af31958905bdc56217ae72",
-      "timestamp": "2026-12-29T15:13:00.399Z",
+      "sha": "1ff818ac2e440957f67a317a49023729be8d5201",
+      "timestamp": "2026-12-29T15:15:35.399Z",
       "commits": [
         {
-          "sha": "df596bdc032b373a52af31958905bdc56217ae72",
+          "sha": "1ff818ac2e440957f67a317a49023729be8d5201",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T15:10:06Z",
-          "message": "Merge d057f25879b98db668b1a26afb927a23a094b674 into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+          "timestamp": "2026-12-29T15:12:49Z",
+          "message": "Merge 37cef08e84c92bd70d84d82d1fd7d8651935849b into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+        },
+        {
+          "sha": "37cef08e84c92bd70d84d82d1fd7d8651935849b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:12:38-07:00",
+          "message": "fix(motion): resolve box names only at explicit membership lookup\n"
         },
         {
           "sha": "d057f25879b98db668b1a26afb927a23a094b674",
