@@ -7,7 +7,16 @@ import { result } from "./result.js";
 const local = (id: BodyId, x: number) => ({ frame: { local: id }, x, y: 0 });
 
 for (const kind of ["fasten", "pin"] as const) {
-  const { world, read, a, b, link, hit, release } = corners(R, 10, 0, kind);
+  let creating = true;
+  const fork = {
+    ...R,
+    get JointData() {
+      if (!creating) throw Error("joint construction requested during release");
+      return R.JointData;
+    },
+  };
+  const { world, read, a, b, link, hit, release } = corners(fork, 10, 0, kind);
+  creating = false;
   result(hit());
   result(world.time.advance(10));
   const prior = read(),

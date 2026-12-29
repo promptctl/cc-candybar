@@ -15,6 +15,7 @@ import {
 import {
   type Connection,
   type ConnectionId,
+  type LinkChange,
   Connections,
   type Attachment,
 } from "./connection.js";
@@ -222,12 +223,13 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 function populate(
   rapier: Pick<Native, "RigidBodyDesc">,
   world: R.World,
-  prior?: AssemblyState,
+  prior?: Pick<AssemblyState, "bodies" | "moving" | "still" | "links">,
+  links = prior?.links ?? new Connections(),
 ) {
   const bodies = new Roster(prior?.bodies);
   const current = frame(new Map(prior?.moving), new Map(prior?.still), {
     bodies,
-    links: prior?.links ?? new Connections(),
+    links,
   });
   return {
     current,
@@ -330,36 +332,17 @@ function amend(
 ): Initialization | undefined {
   const { bodies, links } = base;
   const { kind } = edit;
-  if (kind === "fasten" || kind === "pin") {
-    const join =
-      kind === "pin" ? links.pin(edit, bodies) : links.fasten(edit, bodies);
+  function relink(apply: LinkChange): Initialization {
     return (world) =>
       frame(base.moving, base.still, {
         bodies,
-        links: join(world, rapier.JointData),
+        links: apply(world),
       });
   }
-  if (kind === "release" || kind === "release and remove") {
-    const release = links.release(
-      kind === "release" ? edit.id : edit.connection,
-    );
-    if (kind === "release")
-      return (world) => {
-        release.apply(world);
-        return frame(base.moving, base.still, { bodies, links: release.links });
-      };
-    const { id } = edit;
-    const { a, b } = release.reading;
-    if (id !== a.frame.local && id !== b.frame.local)
-      throw RangeError("expected a connection endpoint");
-    release.links.requireFree(id);
-    return (world) => {
-      release.apply(world);
-      const draft = populate(rapier, world, { ...base, links: release.links });
-      draft.remove(id);
-      return draft.current;
-    };
-  }
+  if (kind === "fasten")
+    return relink(links.fasten(edit, bodies, rapier.JointData));
+  if (kind === "pin") return relink(links.pin(edit, bodies, rapier.JointData));
+  if (kind === "release") return relink(links.release(edit.id));
   if (kind === "rotate") {
     const { id } = edit;
     const { handle } = bodies.require(id);
@@ -370,25 +353,40 @@ function amend(
       return readPoses(base, world, [id], new Map(base.moving));
     };
   }
-  if (kind !== "add" && kind !== "remove" && kind !== "replace")
-    throw RangeError("unknown body edit");
-  function removable(id: BodyId) {
-    bodies.require(id);
-    links.requireFree(id);
-    return id;
+  function reshape(
+    change: (draft: ReturnType<typeof populate>) => void,
+    release?: LinkChange,
+  ): Initialization {
+    return (world) => {
+      const draft = populate(rapier, world, base, release?.(world));
+      change(draft);
+      return draft.current;
+    };
   }
-  const removed = kind === "add" ? undefined : removable(edit.id);
-  const body = kind === "remove" ? undefined : edit.body;
-  const key = body?.id;
-  const occupant = key && bodies.member(key);
-  if (kind !== "remove" && (!key || (occupant && occupant !== removed)))
-    throw RangeError("missing or occupied body key");
-  return (world) => {
-    const draft = populate(rapier, world, base);
-    if (removed) draft.remove(removed);
-    if (body && key) insert(rapier, draft, body, key);
-    return draft.current;
-  };
+  function place(body: Body, removed?: BodyId) {
+    const key = body.id;
+    const occupant = bodies.member(key);
+    if (typeof key !== "symbol" || (occupant && occupant !== removed))
+      throw RangeError("missing or occupied body key");
+    return reshape((draft) => {
+      if (removed) draft.remove(removed);
+      insert(rapier, draft, body, key);
+    });
+  }
+  if (kind === "add") return place(edit.body);
+  if (kind !== "remove" && kind !== "release and remove" && kind !== "replace")
+    throw RangeError("unknown body edit");
+  const { id } = edit;
+  bodies.require(id);
+  if (kind === "release and remove")
+    return reshape(
+      (draft) => draft.remove(id),
+      links.release(edit.connection, id),
+    );
+  links.requireFree(id);
+  return kind === "replace"
+    ? place(edit.body, id)
+    : reshape((draft) => draft.remove(id));
 }
 
 function seconds(step: Step) {
