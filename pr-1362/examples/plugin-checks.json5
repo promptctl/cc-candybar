@@ -1,0 +1,9 @@
+// Run a check from the project and keep its last result beside the branch.
+{
+  plugins: ["./plugins/checks/plugin.json5"],
+  globals: { palette: "tokyo-night" },
+  root: { v: [
+    { h: ["directory", "gitaculous", "plugins.checks.result"] },
+    { h: ["model", "context", "activity"] },
+  ] },
+}
