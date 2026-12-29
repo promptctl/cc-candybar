@@ -1,3 +1,9 @@
+## [1.384.0](https://github.com/promptctl/cc-candybar/compare/v1.383.0...v1.384.0) (2026-12-29)
+
+### Features
+
+* **motion:** measure and observe planar regions with holes and islands ([#1360](https://github.com/promptctl/cc-candybar/issues/1360)) ([2272f41](https://github.com/promptctl/cc-candybar/commit/2272f4132158ac8e9ab44f688bcba0d60cb1a6b8))
+
 ## [1.383.0](https://github.com/promptctl/cc-candybar/compare/v1.382.0...v1.383.0) (2026-12-28)
 
 ### Features
