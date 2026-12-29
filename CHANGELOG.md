@@ -1,3 +1,9 @@
+## [1.402.0](https://github.com/promptctl/cc-candybar/compare/v1.401.0...v1.402.0) (2026-12-29)
+
+### Features
+
+* **motion:** address live grains through compaction and retry ([#1382](https://github.com/promptctl/cc-candybar/issues/1382)) ([3f8c2f2](https://github.com/promptctl/cc-candybar/commit/3f8c2f270d7043cb66066cb0907c95df3ae7a7fe))
+
 ## [1.401.0](https://github.com/promptctl/cc-candybar/compare/v1.400.0...v1.401.0) (2026-12-29)
 
 ### Features
