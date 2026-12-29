@@ -132,12 +132,12 @@ import {
   isSubmenu,
   within,
   type Place,
-  type PreviewName,
   type SubmenuName,
   type TabName,
 } from "./menu-places.js";
 import {
   CONTROLLED_FIELDS,
+  type ControlledField,
   settingGroup,
   settingNameOf,
   rendererForField,
@@ -342,31 +342,30 @@ const submenuRef = (name: SubmenuName): DisclosureRef => {
   return { variable: key, key, member: name };
 };
 
-// [LAW:types-are-the-program] What each preview a setting's row names draws
-// under its list of options — each a row, open while the list is. The list
-// names the options; these show what the current one does to the bar.
-const PREVIEWS: Readonly<Record<PreviewName, UnresolvedSegmentDecl>> = {
-  startup: STARTUP_PREVIEW,
-  switch: SWITCH_PREVIEW,
-  // `{{ layoutPreview }}` draws every row of the arrangement, one block per
-  // segment, named, each block in the tint the bar's variation and shade deal
-  // it — so it shows what a preset, a variation or a shade changes.
-  layout: { template: "{{ layoutPreview }}" },
-  // A style chooses how the bar's palette is adapted, and `{{ themePreview }}`
-  // samples exactly the palette the bar is drawn in. (The theme picker carries
-  // its own demo of the theme it has selected.)
-  palette: { template: "{{ themePreview }}" },
-  // While the preset ring is on a preset the user made
-  // (brandon-save-undo-bwi.o6u), the click that deletes it; `+ preset` in the
-  // 📚 saves & presets tab makes one.
-  presetDelete: {
-    when: `{{ and ${USER_LAYER_WRITABLE} (not .preset.bundled) }}`,
-    template: `{{ action "${PRESET_DELETE}" (printf "${PRESET_DELETE_GLYPH} delete %s" .${SETTINGS.preset.effectiveVar}) }}`,
-  },
-};
+// [LAW:polishing-by-subtraction] Picks update the live bar. Only actions
+// on the selection need a row of their own below the options.
+const PICKER_ACTIONS: Partial<Record<ControlledField, UnresolvedSegmentDecl>> =
+  {
+    startupAnimation: STARTUP_PREVIEW,
+    switchAnimation: SWITCH_PREVIEW,
+    preset: {
+      when: `{{ and ${USER_LAYER_WRITABLE} (not .preset.bundled) }}`,
+      template: `{{ action "${PRESET_DELETE}" (printf "${PRESET_DELETE_GLYPH} delete %s" .${SETTINGS.preset.effectiveVar}) }}`,
+    },
+  };
 
-// Row `row` of the body a picker opens: its list's rows, then the rows
-// beneath them.
+// [LAW:one-source-of-truth] The disclosure and its segment declarations
+// use the same rows, including the gate on deleting a custom preset.
+function pickerRows({
+  control,
+  configKey,
+}: MenuControl): UnresolvedSegmentDecl[] {
+  if (control.kind === "inline") return [];
+  const options = { template: control.list.template };
+  const action = PICKER_ACTIONS[configKey];
+  return action ? [options, action] : [options];
+}
+
 const controlRow = (name: string, row: number): string =>
   `${SETTINGS_NS}list.${name}.${row}`;
 // Whether the setting's reset would change anything (RenderPayload.resettable,
@@ -438,7 +437,6 @@ interface MenuControl extends SettingProjection {
   readonly name: SettingName;
   readonly selectedWhen: string | undefined;
   readonly control: Affordance;
-  readonly beneath: readonly UnresolvedSegmentDecl[];
   // What the menu lays right after it: its help, and the submenus beside it.
   readonly help: readonly LayoutNode[];
   readonly submenus: readonly SubmenuName[];
@@ -589,7 +587,6 @@ const menuControl = (name: SettingName): MenuControl => {
       controlApply(name),
       accordionOf(place),
     ),
-    beneath: row.previews.map((preview) => PREVIEWS[preview]),
     help: [HELP[name]].filter((h) => h !== undefined),
     submenus: submenusBeside(name),
   };
@@ -814,9 +811,8 @@ const TAB_DISARMS = disarms(CONFIRMS.filter((c) => c.place !== "door"));
 
 // [LAW:dataflow-not-control-flow] Every control takes one place in the tree,
 // decided by what the generator made of it: an inline control is its own
-// cell; a picker hangs its list of options, and the rows beneath it, on the
-// control through the one disclosure lowering, dropped below the row it sits
-// in. Every picker's list joins one accordion (PICKER_KEY).
+// cell. A picker opens its options and any action below the control.
+// Pickers in the same place share an accordion.
 function controlNode(c: MenuControl): LayoutNode {
   const self = controlSeg(c.name);
   if (c.control.kind === "inline") return seg(self);
@@ -826,9 +822,7 @@ function controlNode(c: MenuControl): LayoutNode {
     {
       kind: "container",
       direction: "vertical",
-      children: [...c.control.list.rows, ...c.beneath].map((_, row) =>
-        seg(controlRow(c.name, row)),
-      ),
+      children: pickerRows(c).map((_, row) => seg(controlRow(c.name, row))),
     },
     "drop",
   );
@@ -1378,16 +1372,9 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
       ...MENU_CONTROL_STYLE,
       template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${whyCell}`,
     };
-    if (c.control.kind === "picker") {
-      [
-        ...c.control.list.rows.map(
-          (template): UnresolvedSegmentDecl => ({ template }),
-        ),
-        ...c.beneath,
-      ].forEach((row, i) => {
-        artifacts.segments[controlRow(c.name, i)] = row;
-      });
-    }
+    pickerRows(c).forEach((row, i) => {
+      artifacts.segments[controlRow(c.name, i)] = row;
+    });
   }
   Object.assign(artifacts.actions, RESET_ALL.actions);
   Object.assign(artifacts.variables, HELP_ARTIFACTS.variables);

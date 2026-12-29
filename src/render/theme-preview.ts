@@ -3,9 +3,8 @@
 // (brandon-theme-picker-bgw.ef6): the decorations a closed cell wears under the
 // render's decor at the depth drawn (each of its variation's roles at the
 // tones of that role's window there, the roles side by side), the state/plane
-// pair of the band the preview's own lineage opens from the bar — inside the
-// settings menu, the door's, so "▾ open" is the colour the open door wears —
-// and the two alerts. Nothing here computes a colour. Each swatch is a call to
+// pair of the band the preview's own lineage opens from the bar, and the
+// two alerts. Nothing here computes a colour. Each swatch is a call to
 // the SAME function the render walk calls for that kind of cell
 // (`decorEntryColour` over the window, `bandFor`, the role lookup), on the
 // SAME palette object the walk colours every unpinned segment from
@@ -22,8 +21,7 @@
 // is what a theme or style control is choosing. Named an option action
 // (`{{ themePreview "applyAction" }}`), it samples instead the palette the
 // option that action's key holds puts in force — the domain's own `paletteOf`,
-// the palette its swatch is drawn from — so the theme picker demos the theme
-// it has selected, whichever placement it is choosing for.
+// the palette its swatch is drawn from.
 //
 // [LAW:one-way-deps] Lives in render/, injected into the engine as data by
 // registerDslConfig; the generic engine never imports it.
@@ -62,10 +60,8 @@ interface Swatch {
 }
 
 // [LAW:dataflow-not-control-flow] The preview as data, in the order it is
-// drawn: two rows — the theme picker's "two-row theme preview, so users can
-// get a good look before choosing" (brandon-theme-swatch-8v9r) — each a list of
-// groups, one group per kind of cell. The first row is what the closed bar
-// wears; the second what opens from it, and the alerts.
+// drawn. The first row samples closed cells. The second samples an open
+// disclosure and the alerts.
 function previewRows(
   palette: Palette,
   decor: Decor,
@@ -153,7 +149,7 @@ export function themePreviewFuncs(
   return {
     // `{{ themePreview }}` samples the palette the bar is drawn in;
     // `{{ themePreview "applyAction" }}` the palette the option that action's
-    // key holds puts in force — the theme picker's demo of the selected theme.
+    // key holds puts in force.
     themePreview: {
       fn: (...args: unknown[]) => {
         const [applyName, ...extra] = args;

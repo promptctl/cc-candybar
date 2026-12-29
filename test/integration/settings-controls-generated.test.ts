@@ -231,7 +231,7 @@ describe("a global the menu has never seen gets its control from the generator",
       })},
       segments: {
         zoomer: { template: ${JSON.stringify(control.template)} },
-        zoomlist: { template: ${JSON.stringify(control.list.rows[0])} },
+        zoomlist: { template: ${JSON.stringify(control.list.template)} },
       },
       root: { v: ['zoomer', 'zoomlist'] },
     }`,
