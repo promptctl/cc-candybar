@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "2272f4132158ac8e9ab44f688bcba0d60cb1a6b8",
-      "timestamp": "2026-12-29T00:06:19.041Z",
+      "sha": "51e5139278f39522a8f83ef7dcbbf2f858ce6839",
+      "timestamp": "2026-12-29T00:13:51.468Z",
       "commits": [
         {
-          "sha": "2272f4132158ac8e9ab44f688bcba0d60cb1a6b8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:03:38-07:00",
-          "message": "feat(motion): measure and observe planar regions with holes and islands (#1360)\n\n* feat(motion): identify planar material, voids and boundaries in a selected frame\n\n* fix(motion): use one robust orientation for contour validity and selection\n\n* refactor(motion): select a coordinate frame before reading its vertices\n\n* feat(motion): return outward directions and both corner choices\n\n* fix(motion): distinguish a material corner before normalizing its walls\n\n* refactor(motion): share finite wall and nesting rules across planar queries\n\n* feat(motion): measure material area and centroid in a selected frame\n\n* fix(motion): preserve small islands and local moments in signed sums\n\n* refactor(motion): let area readers omit all first moments\n\n* feat(motion): track selected material changes across live packed edits\n\n* test(motion): separate physical row reads from evaluations and buffer copies\n\n* fix(motion): convert geometric ratios at the precision of their result\n\n* fix(motion): retain exact wall directions and measure relocated triangles"
+          "sha": "51e5139278f39522a8f83ef7dcbbf2f858ce6839",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T00:11:06Z",
+          "message": "chore(release): set `package.json` to 1.384.0\n\n## [1.384.0](https://github.com/promptctl/cc-candybar/compare/v1.383.0...v1.384.0) (2026-12-29)\n\n### Features\n\n* **motion:** measure and observe planar regions with holes and islands ([#1360](https://github.com/promptctl/cc-candybar/issues/1360)) ([2272f41](https://github.com/promptctl/cc-candybar/commit/2272f4132158ac8e9ab44f688bcba0d60cb1a6b8))\n"
         }
       ]
     },
