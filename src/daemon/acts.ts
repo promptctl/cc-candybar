@@ -259,7 +259,7 @@ export class Acts {
       if (desktop !== null)
         return {
           outcome: { kind: "desktop", act: desktop },
-          said: "handed to the desktop",
+          said: "delegated to the desktop",
         };
       // [LAW:types-are-the-program] exception: the table is keyed by kind,
       // which the compiler cannot carry from the act to its performer.

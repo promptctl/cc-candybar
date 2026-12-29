@@ -255,7 +255,7 @@ export class SessionStores {
     const hold = this.holds.get(session);
     if (hold === undefined)
       throw new Error(
-        `session ${JSON.stringify(session)}'s config layer was heard with no renderer holding it`,
+        `config layer change received for session ${JSON.stringify(session)}, which no renderer holds`,
       );
     return hold;
   }
@@ -382,7 +382,7 @@ export class RendererStores {
           this.put(write);
           return;
         }
-        const text = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal.why}`;
+        const text = `renderer ${this.name} ${write.store} write for session ${JSON.stringify(write.key)} was rejected: ${refusal.why}`;
         switch (refusal.said) {
           case "log":
             this.hearing.log(refusal.level, text);
@@ -426,25 +426,25 @@ export class RendererStores {
       return {
         said: "log",
         level: "warn",
-        why: "it was written after the daemon's close, so it reached no file",
+        why: "the write arrived after daemon shutdown, so no file was updated",
       };
     if (!this.holding.has(session))
       return {
         said: "log",
         level: "error",
-        why: "the renderer was never handed it",
+        why: "the session was never assigned to this renderer",
       };
     const hold = this.stores.holding(session);
     if (hold?.holder !== this || this.stores.ownerOf(session) !== this.name)
       return {
         said: "bar",
-        why: `the session's requests go to renderer ${this.stores.ownerOf(session)}, whose writes are the ones that land; make the change again on the bar as it is drawn now`,
+        why: `session requests are routed to renderer ${this.stores.ownerOf(session)}, and only writes from that renderer are persisted. Repeat the change on the current bar.`,
       };
     return hold.leaving
       ? {
           said: "log",
           level: "info",
-          why: "its directory was removed before its renderer heard, so it is lost on purpose",
+          why: "the session directory was removed before the renderer was notified, so the write was discarded",
         }
       : null;
   }

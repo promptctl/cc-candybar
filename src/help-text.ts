@@ -85,7 +85,7 @@ export const RENDERER_HELP: readonly string[] = [
 ];
 
 export const HELP_TEXT = `
-cc-candybar - Beautiful powerline statusline for Claude Code and Antigravity CLI
+cc-candybar - Configurable powerline statusline for Claude Code and Antigravity CLI
 
 Usage: cc-candybar [options]
 
@@ -160,13 +160,14 @@ Subcommands:
                            a customized command, or a statusline switched off,
                            unless --force is set. Configure the bar in its
                            config file.
-  install-url-handler      Just stage the runtime and create + register the URL
-                           handler app (macOS only).
+  install-url-handler      Stage the runtime and create and register the URL
+                           handler application (macOS only).
   launch AGENT [DIR]       Start a coding agent (${STARTABLE_AGENT_IDS.join(", ")})
                            in DIR, or here, on this terminal, under the bar: its
-                           session shows from the start and ends the moment
-                           the agent exits. Exits with the agent's status, or
-                           69 when the agent ended well but the bar lost it.
+                           session is displayed from startup and removed when
+                           the agent exits. Exits with the agent's exit status,
+                           or 69 when the agent exited successfully but the bar
+                           did not track the session.
   url-handle URL           Send a cc-candybar:// link to the daemon as a
                            click. Terminal links use the URL handler app.
   tmux-clicks              Print a tmux mouse binding for plain clicks on
@@ -179,8 +180,8 @@ Subcommands:
                            $XDG_DATA_HOME/cc-candybar/plugins: SOURCE is a
                            local path, a GitHub slug (owner/repo) or a git URL,
                            and its plugins are the folders under
-                           .cc-candybar/plugins/. A definition the bar would
-                           drop installs nothing. Re-run to update.
+                           .cc-candybar/plugins/. If any definition is invalid,
+                           nothing is installed. Run the command again to update.
   daemon-stats [--json]    Query the running daemon for runtime stats:
                            uptime, RSS, cache hit rates, watcher count,
                            request totals. Does not spawn a daemon.
@@ -193,12 +194,13 @@ Subcommands:
                            build. --frames prints verified frames as JSON
                            lines, up to 32 MiB.
   frames --lane LANE [--config PATH | --config-only PATH]
-                           One session's bar as the daemon pushes it — up to
-                           30 frames a second while it moves, at once on a
-                           click — one JSON message per stdout line. Reads
-                           Claude Code's statusline JSON from stdin (one object
-                           a line) and sends it as the session's data
-                           (config flags ride with it). LANE is one of
+                           The bar for one session, as published by the daemon:
+                           up to 30 frames per second during animation, and
+                           immediately in response to a click. One JSON message
+                           is written per stdout line. Claude Code statusline
+                           JSON is read from stdin (one object per line) and
+                           forwarded as the session data, together with any
+                           configuration flags. LANE is one of
                            ${LANE_NAMES.join(", ")}:
                            the lane this stream serves, which streams only
                            while the session's renderer is the one that
@@ -207,8 +209,8 @@ Subcommands:
   bar-pane PANE SERVER INSTANCE
                            Draw the bar of the Claude Code session in tmux
                            pane PANE (e.g. %3), whose tmux server has pid
-                           SERVER, in this pane, as the daemon pushes it,
-                           while this pane is shown. INSTANCE is the managed
+                           SERVER, in this pane, as published by the daemon,
+                           while this pane is visible. INSTANCE is the managed
                            instance id the host starts it with. The bar is
                            drawn at PANE's width, so split PANE with -v for a
                            pane under it that fits. Runs while the

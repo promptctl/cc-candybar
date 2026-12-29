@@ -35,11 +35,11 @@ export function fileEventsWarnings(d: Delivery): FileEventsWarning[] {
   const message = (): string => {
     switch (d.kind) {
       case "delivering":
-        return `file events unconfirmed since ${since}: the probe written to test them has not been heard yet, so ${WATCHED_FOLDER} may have been missed; ${STILL_READ}`;
+        return `file event delivery unconfirmed since ${since}: the probe file written to verify delivery has not been observed, so ${WATCHED_FOLDER} may have been missed; ${STILL_READ}`;
       case "stalled":
-        return `${stopped(d.missedSince)}, so ${WATCHED_FOLDER} won't be seen until they resume; ${STILL_READ}`;
+        return `${stopped(d.missedSince)}, so ${WATCHED_FOLDER} will not be detected until delivery resumes; ${STILL_READ}`;
       case "unmeasured":
-        return `since ${since}, the daemon cannot check whether file events are arriving: ${d.reason}`;
+        return `since ${since}, the daemon cannot verify whether file events are being delivered: ${d.reason}`;
     }
   };
   return [{ kind: "file-events", state: d.kind, message: message() }];

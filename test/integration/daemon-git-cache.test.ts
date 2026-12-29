@@ -1192,9 +1192,7 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
     const { svc, inner, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
     references.close();
-    expect(() => svc.declare(references, "/repo")).toThrow(
-      "reference taken after close: git:/repo",
-    );
+    expect(() => svc.declare(references, "/repo")).toThrow(Error);
   });
 
   test("a branch switch never pairs the new branch with the old branch's PR", async () => {

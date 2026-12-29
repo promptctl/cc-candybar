@@ -358,7 +358,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     const session = this.sessions.get(sessionId);
     if (session === undefined)
       throw new Error(
-        `session ${JSON.stringify(sessionId)} was not handed to this renderer, so nothing of it is written`,
+        `session ${JSON.stringify(sessionId)} was not assigned to this renderer; no data was written for the session`,
       );
     return session;
   }

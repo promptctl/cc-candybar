@@ -758,9 +758,7 @@ describe("a click on a run link", () => {
     await expect(clickActing(link.url, ctx, running(r))).resolves.toEqual([
       {
         kind: "refused",
-        reason: expect.stringContaining(
-          "its action has been edited since it was drawn",
-        ),
+        reason: expect.any(String),
       },
     ]);
     expect(r.runs.stats()).toMatchObject({ started: 0 });

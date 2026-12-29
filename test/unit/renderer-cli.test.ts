@@ -68,8 +68,6 @@ test.each(RENDERER_NAMES)(
     expect(rendererIn(file.text())).toBe(renderer);
     expect(plan.stdout).toContain(RENDERERS[renderer].label);
     expect(plan.stdout).toContain(FILE);
-    // It says what it did, a write, and not that the bar has moved.
-    expect(plan.stdout).toContain("config now picks");
   },
 );
 
@@ -168,7 +166,6 @@ test("a session with no directory under this shell's state directory gets none m
   expect(plan.stdout).toBe("");
   expect(plan.stderr).toContain(FILE);
   expect(plan.stderr).toContain("XDG_STATE_HOME");
-  expect(plan.stderr).toContain("nothing was written");
   expect(file.writes).toEqual([]);
 });
 

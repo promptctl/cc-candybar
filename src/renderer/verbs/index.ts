@@ -1034,7 +1034,7 @@ function proveLoadsAsLayer(
       : layerAtPath(ctx.snapshotFor(origin).chain, file);
   if (origin === null || layer === undefined)
     throw new BadVerbArgs(
-      `${file} is not a config file this session renders from — its step is not taken`,
+      `${file} is not a configuration file used by this session; the step was rejected`,
     );
   return proveLoads(heldLayer(ctx, origin, layer.role), text, read);
 }

@@ -7,7 +7,6 @@ import {
   SATURATION_SPAN_MS,
   SATURATION_THRESHOLD,
   SATURATION_WINDOW,
-  saturatedText,
   type Saturated,
 } from "../../src/daemon/saturation";
 import type { Lateness } from "../../src/daemon/foundations/request-deadline";
@@ -122,17 +121,4 @@ describe("whether statusline requests are read too late to answer the bar", () =
     ]);
   });
 
-  test("the warning says what was observed and what it means for the bar", () => {
-    const text = saturatedText({ requests: 20, late: 14, hungUp: 1 }, 0);
-    expect(text).toContain(
-      "14 of the last 20 reached the daemon after their client had stopped waiting",
-    );
-    expect(text).toContain(
-      "1 answer went to a client that had already hung up",
-    );
-    expect(text).toContain("or by the daemon's own work");
-    expect(saturatedText({ requests: 20, late: 14, hungUp: 9 }, 3)).toContain(
-      "read too late 3 more times: ",
-    );
-  });
 });

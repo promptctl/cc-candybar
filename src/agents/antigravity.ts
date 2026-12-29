@@ -280,11 +280,11 @@ function antigravityInputBlockedBy(
   raw: Record<string, unknown>,
 ): string | undefined {
   if (raw.tool_confirmation_pending === true)
-    return "Antigravity CLI is waiting for tool confirmation — respond to the prompt and click again";
+    return "Antigravity CLI is awaiting tool confirmation. Respond to the prompt, then select the control again.";
   const vim = raw.vim as { mode?: unknown } | null | undefined;
   const mode = antigravityText(vim?.mode);
   return mode !== undefined && mode !== "INSERT"
-    ? `Antigravity CLI is in Vim ${mode} mode — switch to Insert mode and click again`
+    ? `Antigravity CLI is in Vim ${mode} mode. Switch to Insert mode, then select the control again.`
     : undefined;
 }
 
@@ -308,13 +308,13 @@ function antigravityHasDraft(styledPrompt: string): boolean {
 
 const ANTIGRAVITY_REFUSALS: Readonly<Record<PromptRefusalKind, string>> = {
   "in-mode":
-    "the Antigravity CLI pane is in tmux copy mode — leave it (q) and click again",
+    "The Antigravity CLI pane is in tmux copy mode. Exit copy mode (q), then select the control again.",
   stashed:
-    "Antigravity CLI is holding a stashed prompt — restore or send it, then click again",
+    "Antigravity CLI has a stashed prompt. Restore or submit the stashed prompt, then select the control again.",
   draft:
-    "Antigravity CLI has a draft in its prompt — send or clear it, then click again",
+    "Antigravity CLI has an unsent draft in its prompt. Submit or clear the draft, then select the control again.",
   "no-prompt":
-    "Antigravity CLI is not at its prompt (a dialog or picker is open) — close it and click again",
+    "Antigravity CLI is not displaying its input prompt (a dialog or picker is open). Close the dialog or picker, then select the control again.",
 };
 
 export const ANTIGRAVITY_PROMPT_DRIVER: PromptDriver = {
@@ -345,7 +345,7 @@ function antigravityIdentityOf(
     return ok({ rawId: raw.session_id, conversation: "started" });
   return parentPid === undefined
     ? failed(
-        "Antigravity CLI sent a tick before any conversation without the process that sent it",
+        "Antigravity CLI sent a status update before any conversation, without identifying the sending process",
         "parse",
       )
     : ok({

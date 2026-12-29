@@ -93,14 +93,16 @@ const NONE_SAYS: Readonly<Record<NoneWhy, string>> = {
   "no-webkit-window": "The focused conversation does not use WebKit",
   placing: "The bar is moving to the focused conversation",
   "rows-hidden": "The focused conversation's statusline is not on screen",
-  "rows-unrecorded": "No answer taken where the rows print has been heard",
+  "rows-unrecorded":
+    "No recorded response for the printed rows has been received",
   "rows-not-own": "The rows shown are another conversation's",
   "rows-unattributed": "The rows shown were printed by an unnamed process",
   "rows-other-process": "The rows shown were printed by another Claude process",
   "ownership-stale":
     "The conversation has changed since its statusline was printed",
   "rows-unconfirmed": "The statusline rows have not been read since printing",
-  "evidence-conflicts": "The keyboard is in more than one conversation's rows",
+  "evidence-conflicts":
+    "Keyboard focus matches rows in more than one conversation",
   "no-evidence": "Keyboard focus is not in a Claude conversation",
 };
 

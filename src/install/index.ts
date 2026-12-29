@@ -647,13 +647,16 @@ export interface UrlHandlePlan {
 const BUSY: {
   readonly [P in BusyPhase]: { readonly why: string; readonly code: 0 | 1 };
 } = {
-  connect: { why: "the click was never sent; click again", code: 1 },
+  connect: {
+    why: "the click was not sent. Select the control again.",
+    code: 1,
+  },
   backstop: {
-    why: "the daemon had not read the click in time and refused it; click again",
+    why: "the daemon did not process the click within the deadline and rejected it. Select the control again.",
     code: 1,
   },
   deadline: {
-    why: "the click may or may not have run; check the bar before clicking again",
+    why: "the click may or may not have been processed. Verify the bar state before selecting the control again.",
     code: 0,
   },
 };

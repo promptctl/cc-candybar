@@ -308,7 +308,7 @@ export function carriedArgs(
     if (rule === undefined)
       return {
         kind: "refused",
-        reason: `${displayName} was started with ${name}, which cc-candybar does not know how to carry to a restart`,
+        reason: `${displayName} was started with ${name}, which cc-candybar cannot preserve across a restart`,
       };
     if (rule.carry === "refuse")
       return {

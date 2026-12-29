@@ -281,9 +281,9 @@ function framesOf(
 export const BAR_LOST = 69;
 
 const NEVER_REACHED =
-  "the daemon never took the launch, so the bar knew this session only from its own reports";
+  "the daemon did not accept the launch, so the bar tracked this session only through its own reports";
 const END_UNTOLD =
-  "the daemon could not be told the agent ended, so the bar may keep its session until it goes silent";
+  "the daemon could not be notified that the agent ended, so the bar may retain the session until the session stops reporting";
 
 // [LAW:no-ambient-temporal-coupling] The connection the daemon judges the
 // launch's end by, held for as long as the agent runs. A connection stands

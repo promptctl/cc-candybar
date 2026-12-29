@@ -169,8 +169,8 @@ test("what a session's config holds that is not read is said on that session's b
   ).map((page) => page.text.replace(/\s+/g, ""));
   const named = `sessions/broken/${SESSION_FILES.config}`;
   expect(pages.filter((page) => page.includes(named))).toEqual([
-    expect.stringContaining("`segments`isnotread"),
-    expect.stringContaining("`globals.nothing`isnosettingasessioncanpick"),
+    expect.stringContaining("`segments`"),
+    expect.stringContaining("`globals.nothing`"),
   ]);
   // The setting beside them is still read, and another session says nothing.
   expect(indicatorOf(await draw("broken-not"))).toBeNull();

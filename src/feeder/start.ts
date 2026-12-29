@@ -156,7 +156,7 @@ async function told(
       place,
       world.clock.now(),
       "info",
-      `no daemon heard of this start, so the next to serve reads it: ${heard.reason}`,
+      `no daemon received notification of this start; the next daemon to start will read the recorded outcome: ${heard.reason}`,
     );
 }
 

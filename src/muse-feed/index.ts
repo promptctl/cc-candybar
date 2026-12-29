@@ -235,7 +235,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
     // whose reports must be the only ones naming it), nor once its process
     // has exited or another holds its pid.
     const over = state.ended
-      ? "its log says it ended"
+      ? "its log records that the session ended"
       : named !== null && !world.probe.alive(named.pid)
         ? `its process ${named.pid} has exited`
         : replaced;
@@ -246,7 +246,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
         tracked.delete(sessionId);
         opts.log(
           "info",
-          `muse-feed: session ${sessionId} ended (${over}); its bar retires with the daemon's sweep`,
+          `muse-feed: session ${sessionId} ended (${over}); its bar will be removed by the daemon cleanup pass`,
         );
       }
       // [LAW:nothing-unseen] A crashed session's log names a pid a later

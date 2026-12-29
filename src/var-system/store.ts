@@ -171,12 +171,12 @@ export class Kept<T> implements Derived<T> {
     // message wherever a computed is made.
     if (typeof this.cell.suspend_ !== "function") {
       throw new TypeError(
-        `${what}: this MobX's computed has no suspend_; release() cannot unsubscribe it`,
+        `${what}: the MobX computed value provides no suspend_ method; release() cannot unsubscribe it`,
       );
     }
     if (typeof this.cell.keepAlive_ !== "boolean") {
       throw new TypeError(
-        `${what}: this MobX's computed has no keepAlive_ flag; release() cannot lift it`,
+        `${what}: the MobX computed value provides no keepAlive_ flag; release() cannot clear it`,
       );
     }
   }

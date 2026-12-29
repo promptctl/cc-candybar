@@ -184,7 +184,7 @@ function openLinkWith(
     return {
       kind: "failed",
       reason:
-        "the link carries no signature: the bar did not draw it, or drew it before its links were signed",
+        "the link contains no signature: it was not rendered by the bar, or it was rendered before link signing was enabled",
     };
   // [LAW:parse-dont-validate] The proof is read once, here: the signer's id,
   // then the issuing frame's fields when there are any, then the mac. A proof
@@ -198,12 +198,12 @@ function openLinkWith(
     return {
       kind: "failed",
       reason:
-        "the link's proof does not begin with the key id of the daemon that signed it: the bar drew it before its links named their signer, and its next redraw does, or it was changed after the bar drew it",
+        "the link proof does not begin with the key identifier of the signing daemon: the link was rendered before signer identification was added, or it was modified after rendering",
     };
   if (signer !== own)
     return {
       kind: "failed",
-      reason: `the link names key ${signer}, not this daemon's (${own}): if a bar on another machine drew it, no ssh forward for that key is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`,
+      reason: `the link specifies key ${signer}, not the key of this daemon (${own}): if the link was rendered on another machine, no SSH forward for that key is available on this machine (running \`cc-candybar ssh-config ALIAS\` on that machine prints the required configuration); if the link was rendered on this machine, the link key has been replaced since rendering`,
     };
   // Compared as spelled, in constant time, once its spelling says it has the
   // length of one. The mac covers everything before it.
@@ -219,7 +219,7 @@ function openLinkWith(
     return {
       kind: "failed",
       reason:
-        "the link's signature does not match what it carries: it was changed after the bar drew it",
+        "the link signature does not match the link contents: the link was modified after rendering",
     };
   const href = signed.slice(0, mark);
   if (source.length === 0) return { kind: "ok", value: { href } };
@@ -247,11 +247,11 @@ function openLinkWith(
             },
           },
         }
-      : { kind: "failed", reason: `the link's session ${session.problem}` };
+      : { kind: "failed", reason: `the link session ${session.problem}` };
   } catch (error) {
     return {
       kind: "failed",
-      reason: `the link's frame source is malformed: ${String(error)}`,
+      reason: `the link frame source is malformed: ${String(error)}`,
     };
   }
 }

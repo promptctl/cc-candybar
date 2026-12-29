@@ -880,7 +880,7 @@ export function admitClick(
             !signer.verify(attachRendererFields(scoped.id, pid), mac)
           )
             throw new BadVerbArgs(
-              "invalid Claude relaunch link; reopen the renderer picker",
+              "invalid Claude Code relaunch link. Reopen the renderer picker.",
             );
           relaunchPid = Number(pid);
           joinStateWrite(scoped.steps, {
@@ -968,7 +968,7 @@ function admitRepoAnswer(
     !signer.verify(repoAnswerFields(session, dir, answer), mac)
   ) {
     throw new BadVerbArgs(
-      "the answer's signature does not match what it carries: it was not drawn by this daemon",
+      "the response signature does not match the response contents: the response was not rendered by this daemon",
     );
   }
   return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer };

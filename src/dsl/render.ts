@@ -333,7 +333,7 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
   const joined = joinedSourcePath(source, at.checkout);
   if (joined === null)
     throw new Error(
-      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root: its checkout could not be read, and the "Checkout could not be read" warning says why`,
+      `${JSON.stringify(source)} is read from the session checkout, and ${at.cwd} has no usable checkout root because the checkout could not be read; see the "Checkout could not be read" warning for details`,
     );
   return joined;
 }

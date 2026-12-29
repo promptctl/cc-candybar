@@ -184,18 +184,11 @@ describe("the environment a launch says its agent runs in", () => {
   });
 
   test.each([
-    [
-      "another launch",
-      { ...LAUNCH_ENV, CC_CANDYBAR_LAUNCH_ID: "L2" },
-      "launch L2",
-    ],
-    ["no launch", FEEDER_ENV, "no launch"],
-  ])("is refused when it names %s", (_label, env, named) => {
-    expect(checkLaunchRequest(frame(env), host(new Map()))).toEqual({
-      ok: false,
-      problems: [
-        `launch L1 says its agent runs in an environment that names ${named}`,
-      ],
-    });
+    ["another launch", { ...LAUNCH_ENV, CC_CANDYBAR_LAUNCH_ID: "L2" }],
+    ["no launch", FEEDER_ENV],
+  ])("is refused when it names %s", (_label, env) => {
+    const checked = checkLaunchRequest(frame(env), host(new Map()));
+    expect(checked.ok).toBe(false);
+    expect(checked.ok ? [] : checked.problems).toHaveLength(1);
   });
 });

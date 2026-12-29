@@ -354,14 +354,14 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
 // (src/dsl/view-source.ts). Each key is a root field; why it moves is how a
 // load error says it.
 const DRAW_FACTS = {
-  today: "the day the draw is at",
-  feeds: "the frames a lane was sent up to the draw's instant",
-  drawing: "who the draw is for",
-  surface: "the gestures the drawing surface delivers",
-  hover: "the action the pointer is on",
-  mouseDown: "the action the pointer is holding down",
+  today: "the date at the time of rendering",
+  feeds: "the frames sent on a lane up to the time of rendering",
+  drawing: "the target of the rendering",
+  surface: "the gestures delivered by the drawing surface",
+  hover: "the action under the pointer",
+  mouseDown: "the action currently held by the pointer button",
 
-  diagnostics: "the errors and warnings the draw owes its reader",
+  diagnostics: "the errors and warnings to display for this rendering",
 } as const;
 export type DrawFact = keyof typeof DRAW_FACTS;
 export const DRAW_PROJECTIONS = {

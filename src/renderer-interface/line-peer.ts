@@ -30,7 +30,7 @@ export function rendererPeer(peer: LinePeer): (text: string) => void {
     try {
       const line = hostLineOf(text);
       if (line.kind !== "boot")
-        throw new Error(`expected the boot line first, heard ${line.kind}`);
+        throw new Error(`expected the boot line first; received ${line.kind}`);
       settingsReels = line.boot.settingsReels;
       settingsTransactions = line.boot.settingsTransactions;
       juicedStartup = line.boot.juicedStartup;

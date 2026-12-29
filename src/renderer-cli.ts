@@ -101,17 +101,17 @@ export function rendererPlan(
   // where the write went.
   if (wrote === "no directory")
     return failed(
-      `${name}: this session has no directory for ${file}, so nothing was written. The daemon keeps one for every session whose bar it draws, so either this session's bar has not drawn yet, or the daemon was started from a shell whose XDG_STATE_HOME is not this one's\n`,
+      `${name}: this session has no directory for ${file}; no data was written. The daemon creates a directory for each session it renders. Either the bar for this session has not rendered yet, or the daemon was started with an XDG_STATE_HOME different from the current shell.\n`,
     );
   const { label, needs } = RENDERERS[renderer];
   const caveat =
     needs === ""
       ? ""
-      : `It needs ${needs}; until this session has that, the bar says so.\n`;
+      : `This renderer requires ${needs}. Until the requirement is satisfied, the bar displays the requirement.\n`;
   // [LAW:no-silent-failure] What the command did is a write, and it says no
   // more: the bar moves when its daemon hears the file.
   return {
-    stdout: `${RENDERER_GLYPH} This session's config now picks ${label} (${file}); the bar switches when its daemon hears the file.\n${caveat}`,
+    stdout: `${RENDERER_GLYPH} The configuration for this session now selects ${label} (${file}). The bar will switch renderers when the daemon detects the file change.\n${caveat}`,
     stderr: "",
     code: 0,
   };

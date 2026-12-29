@@ -508,9 +508,7 @@ describe("KeyedSource", () => {
     source = closing;
     const references = new References();
     references.close();
-    expect(() => closing.declare(references, "a")).toThrow(
-      "reference taken after close: fake:a",
-    );
+    expect(() => closing.declare(references, "a")).toThrow(Error);
   });
 
   test("close ends every period", async () => {

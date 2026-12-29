@@ -117,7 +117,7 @@ export function readLease(place: FeederPlace): LeaseRead {
         ? { kind: "named", state, feeder: { pid, startTime } }
         : {
             kind: "malformed",
-            detail: `${file} names a feeder in no state this build knows (${JSON.stringify(state)})`,
+            detail: `${file} records a feeder state this build does not recognise (${JSON.stringify(state)})`,
           };
     }
   }

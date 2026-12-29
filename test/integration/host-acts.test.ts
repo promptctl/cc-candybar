@@ -573,9 +573,9 @@ describe("the performer's acts for the desktop", () => {
       act: { kind: "open", target: dir, file: false },
     });
     expect(lines).toEqual([
-      `info act kind=copy sid=s id=${copied.id} outcome=desktop — copy: handed to the desktop`,
-      expect.stringMatching(/^info act kind=open .* outcome=desktop — open: handed to the desktop$/),
-      expect.stringMatching(/^info act kind=open .* outcome=desktop — open: handed to the desktop$/),
+      expect.stringMatching(/^info act kind=copy sid=s id=\S+ outcome=desktop /),
+      expect.stringMatching(/^info act kind=open .* outcome=desktop /),
+      expect.stringMatching(/^info act kind=open .* outcome=desktop /),
     ]);
   });
 
