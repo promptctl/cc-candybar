@@ -6,8 +6,8 @@ import { trajectory, type FlightLaw } from "./trajectory.js";
 import {
   grainStore,
   initial,
-  snapshot,
-  edit,
+  changes,
+  checkEmission,
   type Population,
   type GrainEdit,
   type Grains,
@@ -24,13 +24,7 @@ export function captureLaunch(grain: Launch): Launch {
   const { number } = grain;
   const { frame, x, y } = grain.at;
   const { frame: axes, xPerSecond, yPerSecond } = grain.velocity;
-  if (
-    !Number.isSafeInteger(number) ||
-    frame !== "world" ||
-    !Number.isFinite(x) ||
-    !Number.isFinite(y)
-  )
-    throw Error("invalid grain position");
+  checkEmission(number, frame, x, y);
   if (
     axes !== "world" ||
     !Number.isFinite(xPerSecond) ||
@@ -80,79 +74,107 @@ type Fliers<P extends symbol> = ReturnType<typeof flying<P>>;
 function amend<P extends symbol>(
   prior: Fliers<P>,
   change: GrainEdit<P, Launch>,
-  accelerates: boolean,
+  law: FlightLaw,
 ) {
-  const speeds = prior.speeds.copy();
-  if (change.kind === "retire") {
-    const n = prior.positions.members.require(change.id);
-    if (speeds.get(n)) speeds.remove(n);
-    return flying(edit(prior.positions, change), speeds, accelerates);
-  }
-  if (change.kind !== "emit") throw Error("unknown flight edit");
-  function* additions(grains: Iterable<Launch>) {
-    for (const grain of grains) {
-      const { number } = grain;
-      const { frame, xPerSecond, yPerSecond } = grain.velocity;
-      if (frame !== "world") throw Error("expected world velocity");
-      velocity(speeds, number, xPerSecond, yPerSecond);
-      yield { number, at: grain.at };
+  switch (change.kind) {
+    case "emit":
+      return integrate(prior, law, 0, change.grains);
+    case "retire": {
+      const next = changes(prior.positions);
+      const n = next.retire(change.id);
+      const speeds = prior.speeds.copy();
+      if (speeds.get(n)) speeds.remove(n);
+      return flying(next.finish(), speeds, law.accelerates);
     }
+    default:
+      throw Error("unknown flight edit");
   }
-  const positions = edit(prior.positions, {
-    kind: "emit",
-    grains: additions(change.grains),
-  });
-  return positions === prior.positions
-    ? prior
-    : flying(positions, speeds, accelerates);
 }
 
-function drift<P extends symbol>(
+function integrate<P extends symbol>(
   prior: Fliers<P>,
   law: FlightLaw,
   seconds: number,
+  births?: Iterable<Launch>,
 ) {
-  const { members, rows } = prior.positions;
-  const next = rows.copy(),
-    speeds = prior.speeds.copy();
-  function advance(name: number, x: number, y: number, vx: number, vy: number) {
-    const step = law.sample(seconds, x, y, vx, vy);
-    const { x: px, y: py, vx: ux, vy: uy } = step;
-    if (!Number.isFinite(px) || !Number.isFinite(py))
-      throw Error("invalid grain position");
-    next.put(name, px, py);
-    velocity(speeds, name, ux, uy);
+  const next = changes(prior.positions);
+  let speeds: PackedGrains | undefined;
+  const writable = () => (speeds ??= prior.speeds.copy());
+  if (seconds && prior.frame.needsFlight) {
+    const target = writable();
+    visitFlight(
+      prior.positions.rows,
+      prior.speeds,
+      law.accelerates,
+      (name, x, y, vx, vy) => {
+        const {
+          x: px,
+          y: py,
+          vx: ux,
+          vy: uy,
+        } = law.sample(seconds, x, y, vx, vy);
+        next.put(name, px, py);
+        velocity(target, name, ux, uy);
+      },
+    );
   }
-  // Gravity can start every grain. In its absence the non-zero velocities
-  // already give the complete set of positions this interval can change.
-  if (law.accelerates) {
-    let x = 0,
-      y = 0;
-    const moving = (n: number, vx: number, vy: number) =>
-      advance(n, x, y, vx, vy);
-    rows.visit((name, px, py) => {
-      x = px;
-      y = py;
-      if (!prior.speeds.sample(name, moving)) advance(name, x, y, 0, 0);
-    });
-  } else {
-    let vx = 0,
-      vy = 0;
-    const position = (n: number, x: number, y: number) =>
-      advance(n, x, y, vx, vy);
-    prior.speeds.visit((name, ux, uy) => {
-      vx = ux;
-      vy = uy;
-      if (rows.sample) {
-        if (!rows.sample(name, position)) throw Error("missing grain position");
-      } else {
-        const at = rows.get(name);
-        if (!at) throw Error("missing grain position");
-        position(name, at.x, at.y);
-      }
-    });
+  // The newborn starts at the boundary, after all existing flights.
+  if (births)
+    for (const grain of births) {
+      const { number } = grain;
+      next.emit(number, grain.at);
+      const { frame, xPerSecond, yPerSecond } = grain.velocity;
+      if (frame !== "world") throw Error("expected world velocity");
+      velocity(writable(), number, xPerSecond, yPerSecond);
+    }
+  return speeds ? flying(next.finish(), speeds, law.accelerates) : prior;
+}
+
+function visitFlight(
+  rows: GrainRows,
+  speeds: PackedGrains,
+  accelerates: boolean,
+  apply: (name: number, x: number, y: number, vx: number, vy: number) => void,
+) {
+  let active: typeof apply | undefined = apply;
+  function advance(n: number, x: number, y: number, vx: number, vy: number) {
+    if (!active) throw Error("finished grain traversal");
+    active(n, x, y, vx, vy);
   }
-  return flying(snapshot(members, next), speeds, law.accelerates);
+  try {
+    // Gravity can start every grain. In its absence the non-zero velocities
+    // already give the complete set of positions this interval can change.
+    if (accelerates) {
+      let x = 0,
+        y = 0;
+      const moving = (n: number, vx: number, vy: number) =>
+        advance(n, x, y, vx, vy);
+      rows.visit((name, px, py) => {
+        x = px;
+        y = py;
+        if (!speeds.sample(name, moving)) advance(name, x, y, 0, 0);
+      });
+    } else {
+      let vx = 0,
+        vy = 0;
+      const position = (n: number, x: number, y: number) =>
+        advance(n, x, y, vx, vy);
+      speeds.visit((name, ux, uy) => {
+        vx = ux;
+        vy = uy;
+        if (rows.sample) {
+          if (!rows.sample(name, position))
+            throw Error("missing grain position");
+        } else {
+          const at = rows.get(name);
+          if (!at) throw Error("missing grain position");
+          position(name, at.x, at.y);
+        }
+      });
+    }
+  } finally {
+    active = undefined;
+  }
 }
 
 export function flight<W extends symbol, const P extends symbol>(
@@ -166,7 +188,7 @@ export function flight<W extends symbol, const P extends symbol>(
 ] {
   let law: FlightLaw;
   const store = grainStore<P, Launch, Fliers<P>>((prior, command) =>
-    amend(prior, command, law.accelerates),
+    amend(prior, command, law),
   );
   const state = d.admit(() =>
     store.allocate(scope, () => {
@@ -190,19 +212,14 @@ export function flight<W extends symbol, const P extends symbol>(
     births,
     {
       initial: undefined,
+      supports: (step) => step.value / 1000 > 0,
       evolve(prior, additions, interval) {
-        const current = store.current;
-        const advanced = current.frame.needsFlight
-          ? drift(current, law, interval.step.value / 1000)
-          : current;
-        // Birth is on the far boundary of this interval. Only the old rows fly.
-        const next = additions
-          ? amend(
-              advanced,
-              { kind: "emit", grains: additions },
-              law.accelerates,
-            )
-          : advanced;
+        const next = integrate(
+          store.current,
+          law,
+          interval.step.value / 1000,
+          additions,
+        );
         return {
           next: prior,
           output: [store.stage(next)],

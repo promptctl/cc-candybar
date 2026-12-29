@@ -3,10 +3,14 @@ import {
   createTimedWorld,
   flight,
   accepted,
+  type GrainRows,
+  type VisitRow,
   type Launch,
+  type Flight,
 } from "@promptctl/candymotion";
 import { ms } from "./drive.js";
 import { result } from "./result.js";
+import { addressed } from "./grain-rows.js";
 import { constant, launch } from "./grain-seeds.js";
 
 // A queued birth owns its number until acceptance. A computed sender
@@ -88,3 +92,96 @@ result(next);
 if (next.transfers.length || read().get(id)?.x !== 0.2)
   throw Error("spent birth twice");
 result(w.dispose());
+
+// Flight and birth write the same proposed layout. No provider callback
+// can mutate that layout after the synchronous visit returns.
+for (const size of [108, 216]) {
+  let copies = 0,
+    visits = 0,
+    writes = 0;
+  let delayed: VisitRow | undefined;
+  function storage(rows = addressed()): GrainRows {
+    return {
+      ...rows,
+      copy() {
+        copies++;
+        return storage(rows.copy());
+      },
+      put(n, x, y) {
+        writes++;
+        rows.put(n, x, y);
+      },
+      visit(accept) {
+        delayed = accept;
+        rows.visit((n, x, y) => {
+          visits++;
+          accept(n, x, y);
+        });
+      },
+    };
+  }
+  const clock = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 250,
+  });
+  const [cloud, inlet] = result(
+    clock.edit((d) => flight(d, Symbol(), constant(-2), storage())),
+  );
+  const frame = () => result(clock.read(cloud));
+  result(
+    clock.set(cloud, {
+      kind: "emit",
+      grains: Array.from({ length: size }, (_, i) => launch(i, 1)),
+    }),
+  );
+  const old = frame(),
+    id = old.member(0)!;
+  const veto = result(
+    clock.connect(
+      [
+        { role: "cloud", accepts: (value: Flight) => !value.member(size) },
+      ] as const,
+      { cloud },
+    ),
+  );
+  result(
+    clock.edit((d) => {
+      d.submit(inlet, "new", launch(size, 2), captureLaunch);
+      return [] as const;
+    }),
+  );
+  function finished() {
+    if (!delayed) throw Error("missing traversal");
+    try {
+      delayed(0, 50, 60);
+    } catch {
+      return;
+    }
+    throw Error("provider retained a flight update");
+  }
+  for (const refused of [true, false]) {
+    copies = visits = writes = 0;
+    const report = clock.time.elapse(ms(refused ? 250 : 0));
+    if (
+      report.accepted === refused ||
+      copies !== 1 ||
+      visits !== size ||
+      writes !== size + 1
+    )
+      throw Error("expected one proposed position layout");
+    finished();
+    if (refused) {
+      if (frame() !== old || old.get(id)?.x !== 0)
+        throw Error("changed old layout");
+      result(clock.withdraw(veto));
+    }
+  }
+  const after = frame();
+  if (
+    after.get(id)?.x !== 0.25 ||
+    after.get(after.member(size)!)?.x !== 0 ||
+    old.get(id)?.x !== 0
+  )
+    throw Error("changed accepted layout");
+  result(clock.dispose());
+}

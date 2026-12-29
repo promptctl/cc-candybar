@@ -33,10 +33,7 @@ export interface Grains<P extends symbol = symbol> {
 }
 
 type Members<P extends symbol> = Admissions<number, GrainId<P>, number>;
-export function snapshot<P extends symbol>(
-  members: Members<P>,
-  rows: GrainRows,
-) {
+function snapshot<P extends symbol>(members: Members<P>, rows: GrainRows) {
   const frame: Grains<P> = Object.freeze({
     member: members.member,
     get(id: GrainId<P>) {
@@ -66,37 +63,56 @@ export function initial<P extends symbol>(template?: GrainRows) {
   return snapshot<P>(new Admissions((n) => n), empty);
 }
 export type Population<P extends symbol> = ReturnType<typeof snapshot<P>>;
-export function edit<P extends symbol>(
-  prior: Population<P>,
-  change: GrainEdit<P>,
+export function checkEmission(
+  name: number,
+  frame: "world",
+  x: number,
+  y: number,
 ) {
+  if (!Number.isSafeInteger(name)) throw Error("invalid grain number");
+  if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
+    throw Error("invalid grain position");
+}
+
+// Drift and new admissions can affect the same block. Fork it only once.
+// No new membership index is needed until someone enters or leaves.
+export function changes<P extends symbol>(prior: Population<P>) {
+  let members: Members<P> | undefined, rows: GrainRows | undefined;
+  const writable = () => (rows ??= prior.rows.copy());
+  return {
+    put(name: number, x: number, y: number) {
+      if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw Error("invalid grain position");
+      writable().put(name, x, y);
+    },
+    emit(number: number, { frame, x, y }: Point<"world">) {
+      checkEmission(number, frame, x, y);
+      (members ??= prior.members.copy()).add(number);
+      writable().put(number, x, y);
+    },
+    retire(id: GrainId<P>) {
+      if (!(members ?? prior.members).has(id)) throw Error("inactive grain");
+      const n = (members ??= prior.members.copy()).remove(id);
+      writable().remove(n);
+      return n;
+    },
+    finish: () => (rows ? snapshot(members ?? prior.members, rows) : prior),
+  };
+}
+
+function edit<P extends symbol>(prior: Population<P>, change: GrainEdit<P>) {
+  const next = changes(prior);
   switch (change.kind) {
-    case "retire": {
-      const { id } = change;
-      if (!prior.members.has(id)) throw Error("inactive grain");
-      const members = prior.members.copy();
-      const rows = prior.rows.copy();
-      rows.remove(members.remove(id));
-      return snapshot(members, rows);
-    }
-    case "emit": {
-      let next: Population<P> | undefined;
-      for (const {
-        number,
-        at: { frame, x, y },
-      } of change.grains) {
-        if (!Number.isSafeInteger(number)) throw Error("invalid grain number");
-        if (frame !== "world" || !Number.isFinite(x) || !Number.isFinite(y))
-          throw Error("invalid grain position");
-        next ??= snapshot(prior.members.copy(), prior.rows.copy());
-        next.members.add(number);
-        next.rows.put(number, x, y);
-      }
-      return next ?? prior;
-    }
+    case "emit":
+      for (const grain of change.grains) next.emit(grain.number, grain.at);
+      break;
+    case "retire":
+      next.retire(change.id);
+      break;
     default:
       throw Error("unknown grain edit");
   }
+  return next.finish();
 }
 
 // Displace a grain in world metres on the next accepted interval.
@@ -137,15 +153,15 @@ function shift<P extends symbol>(
   moves: ReadonlyArray<Displacement<P>>,
 ) {
   const { members, frame } = prior;
-  const rows = prior.rows.copy();
+  const next = changes(prior);
   const moved = new Set<GrainId<P>>();
   for (const move of moves) {
     const { id, x, y } = destination(move, frame);
     if (moved.has(id)) throw Error("conflicting displacements");
     moved.add(id);
-    rows.put(members.require(id), x, y);
+    next.put(members.require(id), x, y);
   }
-  return snapshot(members, rows);
+  return next.finish();
 }
 
 // Shared publication for command edits and the population's numerical owner.
