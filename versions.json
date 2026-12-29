@@ -4,15 +4,22 @@
     {
       "version": "pr-1362",
       "ref": "refs/pull/1362/merge",
-      "sha": "1cb2186db0a133dfd63b78eeb84121258b945842",
-      "timestamp": "2026-12-29T01:02:01.612Z",
+      "sha": "4a883543560d577be5be507256808df599f28af0",
+      "timestamp": "2026-12-29T01:05:41.693Z",
       "commits": [
         {
-          "sha": "1cb2186db0a133dfd63b78eeb84121258b945842",
+          "sha": "4a883543560d577be5be507256808df599f28af0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T00:59:39Z",
-          "message": "Merge 57ef03a59979be0abefedf79b070fa5530ab84de into 7a6394c1c4bb4da5b05f508172c78e269a6f8dcd\n"
+          "timestamp": "2026-12-29T01:02:15Z",
+          "message": "Merge 5068f3b2797755513d73937b68a20b37de5d806c into 7a6394c1c4bb4da5b05f508172c78e269a6f8dcd\n"
+        },
+        {
+          "sha": "5068f3b2797755513d73937b68a20b37de5d806c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:01:58-07:00",
+          "message": "fix(motion): resolve assembly identities first and carry state loss across installations\n"
         },
         {
           "sha": "57ef03a59979be0abefedf79b070fa5530ab84de",
