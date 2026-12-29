@@ -119,6 +119,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
 {
   const installed = installation(R);
   const { world, poses } = installed;
+  const body = result(world.read(poses)).member(block)!;
   const panel = stage(installed, 0);
   result(panel.advance(530));
   const paints: Picture[] = [];
@@ -174,7 +175,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
           return y;
         },
         [0],
-        [current(poses, (frame) => frame.get(block)!.y)],
+        [current(poses, (frame) => frame.get(body)!.y)],
         (y) => y,
       );
     }),

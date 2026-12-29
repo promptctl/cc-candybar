@@ -77,12 +77,15 @@ function anchor<I extends BodyId>(local: I, x: number) {
   const [one, port] = other(),
     [two] = other();
   const peers = result(w.read(one));
-  const peer = peers.get(b)!;
+  const peer = peers.get(peers.member(b)!)!;
+  const twin = result(w.read(two)).member(b)!;
   if (
     peer.id === b ||
     peers.member(b) !== peer.id ||
     peers.get(peer.id) !== peer ||
-    result(w.read(two)).get(b)!.id === peer.id
+    peers.get(b) ||
+    peers.get(twin) ||
+    twin === peer.id
   )
     throw Error("box name reused as live identity");
   const key = Symbol();
@@ -138,8 +141,8 @@ function anchor<I extends BodyId>(local: I, x: number) {
   result(span);
   if (span.transfers.length !== 2) throw Error("expected both strikes");
   expect(result(w.read(one)).get(peer.id)!.vx, 2);
-  expect(result(w.read(one)).get(a)!.vx, 0);
-  expect(result(w.read(two)).get(b)!.vx, 0);
+  expect(result(w.read(one)).get(peers.member(a)!)!.vx, 0);
+  expect(result(w.read(two)).get(twin)!.vx, 0);
   expect(read().get(b)!.vx, 0);
   result(w.dispose());
 }

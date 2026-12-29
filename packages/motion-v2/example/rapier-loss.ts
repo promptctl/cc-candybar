@@ -48,6 +48,7 @@ for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
     w.edit((d) => boxes(d, { ...R, World: Solver }, supported)),
   );
   const [other] = result(peer.edit((d) => boxes(d, R, supported)));
+  const peerId = result(peer.read(other)).member(block)!;
   const saved = w.checkpoint({ guarantee: "exact", version: "trial" });
   if (
     saved.accepted ||
@@ -108,11 +109,11 @@ for (const damage of ["trap", "measurement", "restore", "replay"] as const) {
     steps !== 2 ||
     restores !== (trapped ? 0 : 1) ||
     releases !== (damage === "replay" ? 2 : 1) ||
-    held.get(block)?.y !== 2
+    held.get(held.member(block)!)?.y !== 2
   )
     throw Error("lost ownership");
   result(peer.time.advance(114));
-  if (!result(peer.read(other)).get(block)?.sleeping) throw Error("peer");
+  if (!result(peer.read(other)).get(peerId)?.sleeping) throw Error("peer");
   result(peer.dispose());
 }
 
@@ -132,6 +133,7 @@ for (const trap of [false, true]) {
   const [state, owner] = result(
     w.edit((d) => boxes(d, { ...R, World: BrokenSnapshot }, supported)),
   );
+  const id = result(w.read(state)).member(block)!;
   const prefix = w.time.elapse(ms(10));
   const retry = w.time.elapse(ms(0));
   if (
@@ -146,7 +148,7 @@ for (const trap of [false, true]) {
       : prefix.cause !== "provider refused" ||
         !retry.accepted ||
         calls !== 2 ||
-        result(w.read(state)).get(block)!.vy >= 0)
+        result(w.read(state)).get(id)!.vy >= 0)
   )
     throw Error("first snapshot policy");
   result(w.dispose());
@@ -182,7 +184,7 @@ for (const trap of [false, true]) {
     fault.completed ||
     fault.tick.value !== 114 ||
     fault.transfers.length ||
-    !prior.get(block)?.sleeping ||
+    !prior.get(id)?.sleeping ||
     w.time.wake
   )
     throw Error("hidden invalid velocity");

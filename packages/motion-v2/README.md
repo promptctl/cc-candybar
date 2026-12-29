@@ -941,13 +941,13 @@ extents in metres, and density in kg/m² for dynamic bodies. Initial velocity
 is in m/s. The returned pair names a read-only pose collection and its
 numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
 missing body. Each installation gives the box a fresh identity, available
-as `frame.member(key)` and `pose.id`. The fixed roster also accepts
-the original box key for reads. To strike a box by name, resolve
-`const id = frame.member(key)` on the intended installation first.
-If the member exists, use `target: { id, accepts: "N s" }`. Earlier
-clients that sent the description key directly as `target.id` need
-this lookup. A live identity from another installation cannot direct
-a strike here, even if a box happens to have that identity as its name. Angle and angular velocity use
+as `frame.member(key)` and `pose.id`. To read or strike a box by name,
+resolve `const id = frame.member(key)` on the intended installation
+first. If the member exists, use `frame.get(id)` for later poses
+and `target: { id, accepts: "N s" }` for strikes. Earlier box clients
+that sent the description key directly to either operation need this
+lookup. A live identity from another installation cannot read or strike
+a box here, even if that box happens to have the identity as its name. Angle and angular velocity use
 radians and radians per second.
 A failed installation leaves the previous world intact. Withdraw both names
 in one edit to release the solve and its storage. An individual reading

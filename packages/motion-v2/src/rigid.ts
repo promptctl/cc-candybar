@@ -126,22 +126,16 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
 function frame(
   moving: Map<symbol, Pose<BodyId>>,
   still: Map<symbol, Pose<BodyId>>,
-  {
-    bodies,
-    links,
-    byName = false,
-  }: { bodies: Roster; links: Connections; byName?: boolean },
+  { bodies, links }: { bodies: Roster; links: Connections },
   contacts = quiet,
 ) {
-  const { member } = bodies;
-  const pose = (id: symbol) => moving.get(id) ?? still.get(id);
   const value: AssemblyFrame = Object.freeze({
-    member,
+    member: bodies.member,
     connection: links.connection,
     contacts,
-    get: byName ? (id: symbol) => pose(member(id) ?? id) : pose,
+    get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
-  return { moving, still, bodies, links, byName, value };
+  return { moving, still, bodies, links, value };
 }
 
 // A finite vector can still produce infinite squared speed in Rapier's
@@ -217,14 +211,12 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 function populate(
   rapier: Pick<Native, "RigidBodyDesc">,
   world: R.World,
-  source: "boxes" | "assembly" | AssemblyState,
+  prior?: AssemblyState,
 ) {
-  const prior = typeof source === "string" ? undefined : source;
   const bodies = new Roster(prior?.bodies);
   const current = frame(new Map(prior?.moving), new Map(prior?.still), {
     bodies,
     links: prior?.links ?? new Connections(),
-    byName: source === "boxes",
   });
   return {
     current,
@@ -285,12 +277,11 @@ type Engine = ReturnType<typeof own>;
 function create(
   rapier: Native,
   { x, y }: Scene["gravity"],
-  source: "boxes" | "assembly",
   configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
 ) {
   const world = new rapier.World({ x: finite(x), y: finite(y) });
   return own(rapier, world, (w) => {
-    const draft = populate(rapier, w, source);
+    const draft = populate(rapier, w);
     configure(draft, w);
     return draft.current;
   });
@@ -533,7 +524,7 @@ export function boxes<W extends symbol>(
   const { install, receiver, rule } = participant<Strike>();
   const state = draft.admit<AssemblyFrame>(() =>
     install(
-      create(rapier, scene.gravity, "boxes", (draft) => {
+      create(rapier, scene.gravity, (draft) => {
         for (const box of scene.bodies) {
           const { id, x, y, motion } = box;
           draft.add({ id, x, y, motion }, 0, cuboid(rapier, box, motion));
@@ -564,7 +555,7 @@ export function assembly<W extends symbol>(
   const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<AssemblyFrame, BodyEdit>(() =>
     install(
-      create(rapier, scene.gravity, "assembly", (draft, world) => {
+      create(rapier, scene.gravity, (draft, world) => {
         const iterations = scene.solverIterations;
         if (iterations !== undefined) {
           if (
