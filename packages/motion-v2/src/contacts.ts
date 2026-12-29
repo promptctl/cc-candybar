@@ -215,6 +215,6 @@ const samples = sampleFormat<Contact>(
 );
 export const contactOf = samples.read;
 export function contactEvents(contacts: readonly Contact[]) {
-  if (contacts.length)
-    return contacts.map((hit) => samples.at(hit.interval.step, hit.kind, hit));
+  if (!contacts.length) return undefined;
+  return contacts.map((hit) => samples.at(hit.interval.step, hit.kind, hit));
 }

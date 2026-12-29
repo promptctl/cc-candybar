@@ -34,7 +34,7 @@ export function sampleFormat<T>(key: symbol, capture: Operation<T, T>) {
     },
     read(event: TimedOccurrence): T | undefined {
       const sample = event[observation];
-      if (sample?.key === key) return capture(sample.data as T);
+      return sample?.key === key ? capture(sample.data as T) : undefined;
     },
   };
 }
