@@ -1,39 +1,24 @@
 import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
+import type { Point } from "./description.js";
 import type { BodyId } from "./roster.js";
 
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
 export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
 export type BodyLoad = BodyImpulse | BodyForce;
-// Only the fixed roster accepts a strike addressed by description.
-export type Strike = Omit<
-  AppliedLoad<LoadReceiver<symbol, "N s">>,
-  "target"
-> & {
-  readonly target:
-    | (LoadReceiver<BodyId, "N s"> & { readonly key?: never })
-    | { readonly key: symbol; readonly accepts: "N s"; readonly id?: never };
-};
+export type Strike = BodyImpulse & { readonly at: Point<"world"> };
 
 // Retain only the data declared by the load contract. In particular
 // copying the point alone would still share a mutable local-frame object.
+export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
-export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyLoad): BodyLoad;
-export function captureLoad({
-  target,
-  x,
-  y,
-  at,
-}: Strike | BodyLoad): Strike | BodyLoad {
+export function captureLoad({ target, x, y, at }: BodyLoad): BodyLoad {
   const frame = at.frame;
   return {
-    target:
-      "id" in target
-        ? { id: target.id, accepts: target.accepts }
-        : { key: target.key, accepts: target.accepts },
+    target: { id: target.id, accepts: target.accepts },
     x: { unit: x.unit, value: x.value },
     y: { unit: y.unit, value: y.value },
     at: {
@@ -41,7 +26,7 @@ export function captureLoad({
       x: at.x,
       y: at.y,
     },
-  } as Strike | BodyLoad;
+  } as BodyLoad;
 }
 
 interface Load {
@@ -112,16 +97,14 @@ interface Pose {
   readonly y: number;
   readonly angle: number;
 }
-type Resolve = (
-  target: (BodyLoad | Strike)["target"],
-) => { handle: number; pose: Pose } | undefined;
+type Resolve = (id: BodyId) => { handle: number; pose: Pose } | undefined;
 export function command(
-  { target, at, x, y }: Strike | BodyLoad,
+  { target, at, x, y }: BodyLoad,
   resolve: Resolve,
   assembly: boolean,
 ) {
-  const { accepts } = target;
-  const body = resolve(target);
+  const { id, accepts } = target;
+  const body = resolve(id);
   if (
     !body ||
     (!assembly && (at.frame !== "world" || accepts !== "N s")) ||
@@ -144,7 +127,7 @@ export function command(
 }
 
 export function combine(
-  batch: ReadonlyArray<BodyLoad | Strike>,
+  batch: readonly BodyLoad[],
   resolve: Resolve,
   assembly: boolean,
 ): Loads {

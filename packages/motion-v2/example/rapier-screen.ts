@@ -63,7 +63,7 @@ function run(mode: "headless" | "visible" | "interrupt") {
         d.submit(
           installed.solver,
           "strike",
-          strike(rest.box.x, rest.box.y, 8),
+          strike(rest.box.id, rest.box.x, rest.box.y, 8),
           copyStrike,
         ),
       ),
@@ -197,7 +197,7 @@ if (run("visible") !== reference || run("interrupt") !== reference)
       d.submit(
         installed.solver,
         "lift",
-        strike(0, before.box.y, 16),
+        strike(before.box.id, 0, before.box.y, 16),
         copyStrike,
       ),
     ),

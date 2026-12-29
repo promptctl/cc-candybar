@@ -214,16 +214,10 @@ function landing(mode: "continuous" | "reject" | "impulse") {
   result(w.time.advance(360000));
   if (read() !== rest) throw Error("replaced sleeping pose");
   const before = w.revision;
-  for (const id of [floor, Symbol("unknown")]) {
-    const bad = strike(rest.x, rest.y);
-    const rejected = w.edit((d) =>
-      d.submit(
-        owner,
-        "invalid",
-        { ...bad, target: { accepts: "N s", key: id } },
-        copyStrike,
-      ),
-    );
+  for (const id of [result(w.read(state)).member(floor)!, Symbol("unknown")]) {
+    // @ts-expect-error An unbound name has no live body identity.
+    const bad = strike(id, rest.x, rest.y);
+    const rejected = w.edit((d) => d.submit(owner, "invalid", bad, copyStrike));
     if (
       rejected.accepted ||
       w.revision !== before ||
@@ -234,7 +228,7 @@ function landing(mode: "continuous" | "reject" | "impulse") {
   }
   result(
     w.edit((d) =>
-      d.submit(owner, "strike", strike(rest.x, rest.y), copyStrike),
+      d.submit(owner, "strike", strike(rest.id, rest.x, rest.y), copyStrike),
     ),
   );
   if (mode === "impulse") {
@@ -337,7 +331,7 @@ if (rewind(true) !== 114 || rewind(false) !== 163)
     w.edit((d) => boxes(d, { ...R, World: Tracked }, supported)),
   );
   const first = result(w.read(state));
-  const load = strike(0, 2);
+  const load = strike(first.member(block)!, 0, 2);
   let stop = false;
   result(
     w.edit((d) =>
@@ -375,6 +369,7 @@ for (const impulses of [
   const [state, owner] = result(
     w.edit((d) => boxes(d, R, { ...supported, gravity: { x: 0, y: 0 } })),
   );
+  const id = result(w.read(state)).member(block)!;
   result(
     w.edit((d) => {
       const input = d.install({ id: Symbol(), initial: 1 });
@@ -382,7 +377,7 @@ for (const impulses of [
         d.contribute(
           owner,
           { source: String(j), decide: () => "once" },
-          (n: number) => strike(-0.5, 2, n * j),
+          (n: number) => strike(id, -0.5, 2, n * j),
           [0],
           [accepted(input)],
           (n) => n,
@@ -425,13 +420,14 @@ function volley(vx: number, blows: ReadonlyArray<readonly [number, number]>) {
       }),
     ),
   );
+  const id = result(w.read(state)).member(block)!;
   result(
     w.edit((d) => {
       for (const [j, height] of blows)
         d.submit(
           owner,
           "push",
-          { ...strike(-0.5, 2 + height, 0), x: { unit: "N s", value: j } },
+          { ...strike(id, -0.5, 2 + height, 0), x: { unit: "N s", value: j } },
           copyStrike,
         );
     }),

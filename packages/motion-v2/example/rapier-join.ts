@@ -56,6 +56,14 @@ function anchor<I extends BodyId>(local: I, x: number) {
     gravity,
     bodies: [
       {
+        id: a,
+        x: 16,
+        y: 0,
+        halfWidth: 0.5,
+        halfHeight: 0.5,
+        motion: left.motion,
+      },
+      {
         id: b,
         x: 20,
         y: 0,
@@ -121,12 +129,16 @@ function anchor<I extends BodyId>(local: I, x: number) {
     throw Error("description used as a live id");
   if (tap({ id: b, accepts: "N s" }).accepted || w.revision !== revision)
     throw Error("foreign live id used as a box name");
-  result(tap({ key: b, accepts: "N s" }));
+  // @ts-expect-error Only the explicit membership lookup accepts a key.
+  if (tap({ key: a, accepts: "N s" }).accepted || w.revision !== revision)
+    throw Error("a name addressed a strike");
+  result(tap({ id: peers.member(b)!, accepts: "N s" }));
   result(tap({ id: peer.id, accepts: "N s" }));
   const span = w.time.advance(1);
   result(span);
   if (span.transfers.length !== 2) throw Error("expected both strikes");
   expect(result(w.read(one)).get(peer.id)!.vx, 2);
+  expect(result(w.read(one)).get(a)!.vx, 0);
   expect(result(w.read(two)).get(b)!.vx, 0);
   expect(read().get(b)!.vx, 0);
   result(w.dispose());

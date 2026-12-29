@@ -414,7 +414,7 @@ function readPoses(
 
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
-function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
+function participant<Kick extends BodyLoad>(rapier?: Fork) {
   let engine: Engine;
   let events: R.EventQueue | undefined;
   let proposed: AssemblyState | undefined;
@@ -463,14 +463,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
     };
   }
   function resolve(frame: Frame) {
-    return (target: (BodyLoad | Strike)["target"]) => {
-      const id =
-        "id" in target
-          ? target.id
-          : !rapier
-            ? frame.member(target.key)
-            : undefined;
-      if (!id) return;
+    return (id: BodyId) => {
       const member = engine.current.bodies.get(id);
       const pose = member?.dynamic && frame.get(id);
       return pose ? { handle: member.handle, pose } : undefined;

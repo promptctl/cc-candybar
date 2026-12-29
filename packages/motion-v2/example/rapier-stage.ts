@@ -4,7 +4,12 @@ import {
   type Tick,
   type Sample,
 } from "@promptctl/candymotion";
-import { boxes, type Frame, type Pose } from "@promptctl/candymotion/rapier";
+import {
+  boxes,
+  type BodyId,
+  type Frame,
+  type Pose,
+} from "@promptctl/candymotion/rapier";
 import { playback } from "./host.js";
 import { step } from "./drive.js";
 import {
@@ -19,8 +24,8 @@ import { result } from "./result.js";
 export interface Picture {
   readonly tick: number;
   readonly revision: number;
-  readonly box: Pose;
-  readonly support: Pose;
+  readonly box: Pose<BodyId>;
+  readonly support: Pose<BodyId>;
 }
 function picture({
   tick,
@@ -94,7 +99,12 @@ export function stage(
       const { box } = frames.read();
       result(
         world.edit((d) =>
-          d.submit(solver, "strike", strike(box.x, box.y, 8), copyStrike),
+          d.submit(
+            solver,
+            "strike",
+            strike(box.id, box.x, box.y, 8),
+            copyStrike,
+          ),
         ),
       );
     }),

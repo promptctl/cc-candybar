@@ -942,13 +942,12 @@ is in m/s. The returned pair names a read-only pose collection and its
 numerical owner. Use `frame.get(id)` for a frozen pose or `undefined` for a
 missing body. Each installation gives the box a fresh identity, available
 as `frame.member(key)` and `pose.id`. The fixed roster also accepts
-the original box key for reads and world-space strikes. Use
-`target: { key, accepts: "N s" }` to select a box by name. Use
-`target: { id, accepts: "N s" }` with its live identity. The two
-addresses remain distinct if someone names a box after a body in a
-different installation. Earlier box clients that passed a description
-as `target.id` must use `target.key` for that request. Use the live
-identity for body-local coordinates. Angle and angular velocity use
+the original box key for reads. To strike a box by name, resolve
+`const id = frame.member(key)` on the intended installation first.
+If the member exists, use `target: { id, accepts: "N s" }`. Earlier
+clients that sent the description key directly as `target.id` need
+this lookup. A live identity from another installation cannot direct
+a strike here, even if a box happens to have that identity as its name. Angle and angular velocity use
 radians and radians per second.
 A failed installation leaves the previous world intact. Withdraw both names
 in one edit to release the solve and its storage. An individual reading
