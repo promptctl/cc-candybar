@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "45bdad57e79c7f95c9ff2ba666f68ae011726d9f",
-      "timestamp": "2026-12-29T21:21:04.134Z",
+      "sha": "48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708",
+      "timestamp": "2026-12-29T21:34:24.498Z",
       "commits": [
         {
-          "sha": "45bdad57e79c7f95c9ff2ba666f68ae011726d9f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:18:58-07:00",
-          "message": "feat(motion): launch grains from a moving mark and advance independent flights (#1383)\n\n* feat(motion): advance live grains under an authored flight rule\n\n* refactor(motion): advance active grains through a synchronous flight rule\n\n* refactor(motion): publish grain frames once and let flight settle directly\n\n* feat(motion): launch grains from a moving mark at the solved boundary\n\n* refactor(motion): stage grain motion and admissions in one writable layout\n\n* refactor(motion): distinguish an absent input from a measured quantity\n\n* fix(motion): require an iterable for explicit grain emissions\n\n* fix(motion): require complete synchronous grain storage before publication"
+          "sha": "48bd6c8c44d82f8fceea1d1bd4e84c3b4da51708",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T21:30:15Z",
+          "message": "chore(release): set `package.json` to 1.403.0\n\n## [1.403.0](https://github.com/promptctl/cc-candybar/compare/v1.402.0...v1.403.0) (2026-12-29)\n\n### Features\n\n* **motion:** launch grains from a moving mark and advance independent flights ([#1383](https://github.com/promptctl/cc-candybar/issues/1383)) ([45bdad5](https://github.com/promptctl/cc-candybar/commit/45bdad57e79c7f95c9ff2ba666f68ae011726d9f))\n"
         }
       ]
     },
