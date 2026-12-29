@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "63e09d3c379cc854806d00edbe9210f436ffa8af",
-      "timestamp": "2026-12-29T18:11:53.336Z",
+      "sha": "e967e9b4778458c4a79731ff9f6b63e8fd8d460e",
+      "timestamp": "2026-12-29T18:20:58.918Z",
       "commits": [
         {
-          "sha": "63e09d3c379cc854806d00edbe9210f436ffa8af",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T11:09:23-07:00",
-          "message": "feat(motion): open a loaded seam on its final joined step (#1380)\n\n* feat(motion): resolve a signed pull on an identified connection\n\n* refactor(motion): read and retain each selected physical quantity together\n\n* refactor(motion): share an interval decision between the actuator and receiver\n\n* feat(motion): open a loaded seam on the evolved Rapier world\n\n* refactor(motion): recover the pending island changes of either release path\n\n* refactor(motion): confirm each applied load by its immutable request\n\n* fix(motion): reject incompatible pending firings and preserve axial ties"
+          "sha": "e967e9b4778458c4a79731ff9f6b63e8fd8d460e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T18:17:13Z",
+          "message": "chore(release): set `package.json` to 1.400.0\n\n## [1.400.0](https://github.com/promptctl/cc-candybar/compare/v1.399.0...v1.400.0) (2026-12-29)\n\n### Features\n\n* **motion:** open a loaded seam on its final joined step ([#1380](https://github.com/promptctl/cc-candybar/issues/1380)) ([63e09d3](https://github.com/promptctl/cc-candybar/commit/63e09d3c379cc854806d00edbe9210f436ffa8af))\n"
         }
       ]
     },
