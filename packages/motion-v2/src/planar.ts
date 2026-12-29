@@ -3,7 +3,7 @@ import type { Point } from "./description.js";
 // [LAW:one-source-of-truth] A provider and a reader may use different
 // package instances. Carry the value through ordinary point copies.
 const precise = Symbol.for("@promptctl/candymotion/point");
-type Place = Point<symbol> & {
+type Place = Point<unknown> & {
   readonly [precise]?: {
     readonly x: number;
     readonly y: number;
@@ -79,7 +79,7 @@ export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
   const result = record ? { frame, x, y, [precise]: record } : { frame, x, y };
   return result;
 }
-export function constructed<S extends symbol>(
+export function constructed<S>(
   frame: S,
   x: bigint,
   y: bigint,
@@ -148,6 +148,14 @@ export function crossing<S extends symbol>(
   q: Point<S>,
 ) {
   return constructed(a.frame, ...cross(line(a, b), line(p, q)));
+}
+
+export function scalePoint<F>(frame: F, p: Place, top: bigint, bottom: bigint) {
+  const [x, y, z] = coordinates(p);
+  const result = constructed(frame, x * top, y * top, z * bottom);
+  if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
+    throw RangeError("unrepresentable coordinates");
+  return result;
 }
 
 export function translate<F extends symbol>(

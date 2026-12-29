@@ -1,6 +1,6 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { capture, translate } from "./planar.js";
+import { capture, fraction, scalePoint, translate } from "./planar.js";
 
 // A captured body origin and a length conversion suffice for a mark.
 // No shape, native installation or surface ownership is required.
@@ -19,20 +19,15 @@ export function materialFrame<S extends symbol>(
   if (!(scale > 0) || !Number.isFinite(scale))
     throw RangeError("expected positive metres per unit");
   const zero = capture(frame, origin);
-  function metres(at: Point<S>) {
-    const { x, y } = translate(frame, capturePoint(frame, at), zero, -1);
-    return local(x * scale, y * scale);
+  const [top, bottom] = fraction(scale);
+  function metres(at: Point<S>): Point<typeof coordinates> {
+    const offset = translate(frame, capturePoint(frame, at), zero, -1);
+    return scalePoint(coordinates, offset, top, bottom);
   }
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
       throw RangeError("foreign body coordinates");
-    const { x, y } = point;
-    return translate(
-      frame,
-      capturePoint(frame, { x: x / scale, y: y / scale, frame }),
-      zero,
-      1,
-    );
+    return translate(frame, scalePoint(frame, point, bottom, top), zero, 1);
   }
   function world(
     at: Point<S>,

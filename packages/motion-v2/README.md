@@ -1090,3 +1090,8 @@ frame for the inverse query. At the native boundary explicitly select
 `profile.local(x, y)` when the two numbers are in that profile's body
 coordinates. Another profile's local frame is distinct, even when it uses
 the same sheet. See `example/mark.ts` and `example/rapier-mark.ts`.
+
+Keep the returned point for a round trip through `metres` and `material`.
+As with cut intersections, a copy of just the two numbers can round a
+seam point onto a different face. Starting from native coordinates with
+`local` uses the supplied precision.
