@@ -287,21 +287,34 @@
       loadRapier,
       supported,
     } from "./app/rapier-stage.js";
-    import { drop, outline, platform, impacts } from "./app/rapier-part.js";
     import { presenter, repaint } from "./app/rapier-view.js";
     const find = (id) => document.getElementById(id);
-    const cut = new URLSearchParams(location.search).has("part");
-    if (cut) {
-      document.title = "Cut piece · CandyMotion";
-      document.querySelector("h1").textContent = "Cut piece";
-      find("other").href = "./";
-      find("other").textContent = "Try the supported box →";
-      find("glow").hidden = false;
-      document.querySelector("footer span").textContent =
-        "Strike pushes up at the dark mark. The cross marks the centre of mass.";
-      document.querySelector("footer span:last-child").textContent =
-        "6 kg  /  24 N s";
+    async function example() {
+      if (new URLSearchParams(location.search).has("part")) {
+        const { drop, outline, platform, impacts } =
+          await import("./app/rapier-part.js");
+        document.title = "Cut piece · CandyMotion";
+        document.querySelector("h1").textContent = "Cut piece";
+        find("other").href = "./";
+        find("other").textContent = "Try the supported box →";
+        find("glow").hidden = false;
+        document.querySelector("footer span").textContent =
+          "Strike pushes up at the dark mark. The cross marks the centre of mass.";
+        document.querySelector("footer span:last-child").textContent =
+          "6 kg  /  24 N s";
+        return {
+          start: drop,
+          shapes: [outline, platform.shape],
+          landing: impacts,
+        };
+      }
+      return {
+        start: (fork, at) => stage(installation(fork), at),
+        shapes: supported.bodies,
+        landing: flight,
+      };
     }
+    const scene = await example();
     const fork = await loadRapier();
     let run,
       view,
@@ -312,10 +325,7 @@
       attached = true;
     const now = () => performance.now();
     function mount() {
-      view = presenter(
-        find("stage"),
-        cut ? [outline, platform.shape] : supported.bodies,
-      );
+      view = presenter(find("stage"), scene.shapes);
       paint = repaint(
         (shot, light) => {
           view.draw(shot, light);
@@ -363,6 +373,7 @@
       view = redraw = paint = undefined;
       find("status").textContent = "";
       find("stamp").textContent = "";
+      find("glow").textContent = "Highlight";
       for (const output of document.querySelectorAll("output"))
         output.value = "—";
     }
@@ -379,14 +390,13 @@
       if (run) {
         clearTimeout(timer);
         detach();
-
         run.dispose();
       }
       const at = now();
-      run = cut ? drop(fork, at) : stage(installation(fork), at);
+      run = scene.start(fork, at);
       run.speed(at, Number(find("rate").value));
       find("error").textContent = "";
-      log = cut ? impacts() : flight();
+      log = scene.landing();
       run.observe(log.record);
       find("strike").disabled = true;
       if (attached) mount();

@@ -997,6 +997,23 @@ display comparisons. In `example/rapier-screen.ts` the host waits 850 ms at
 1× after rest. Strike affects interval 199 to 200. The floor responds at
 281 and the box settles at 346. Both rests retain the original installation.
 
+### Watch a cut piece
+
+With the same server running, open [the cut piece](http://127.0.0.1:4173/?part).
+The 6 kg right side of the ring lands on the support at tick 75 and sleeps
+at 151. **Floor response** here uses the first solved reaction for that
+pair. Detach during the fall and reattach after it lands. The picture uses
+the current pose and the recorder retains the response. **Highlight**
+fades for 200 ms of display time, including at rest. **Strike** applies
+24 N s upwards at the dark mark. Its offset turns the piece as it rises.
+
+The same `example/rapier-part.ts` runs without a canvas. For the pixel
+checks, open the browser console on the demo and run
+`await import("/app/rapier-windows.js")`. This runs the headless, one-view,
+two-view and irregular trials, checks the projected mark at two scales and
+prints work counts. The package tests run the same trials in Node without
+creating any DOM elements.
+
 ## Locate material in a flat part
 
 In `example/region.ts`, construct `new Region(frame, contours)` directly
