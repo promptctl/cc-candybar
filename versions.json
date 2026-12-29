@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1380",
+      "ref": "refs/pull/1380/merge",
+      "sha": "2129630e97a5d0298d7ca757bf273450a24bbc28",
+      "timestamp": "2026-12-29T17:54:22.526Z",
+      "commits": [
+        {
+          "sha": "2129630e97a5d0298d7ca757bf273450a24bbc28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:52:02-07:00",
+          "message": "Merge 097aec5f6853ea39005f79fb1574c5be756ea53e into f129a86da8ead2877b9f9295bd34c8b0e8c0d02c\n"
+        },
+        {
+          "sha": "097aec5f6853ea39005f79fb1574c5be756ea53e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:51:39-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/tensile-failure\n"
+        },
+        {
+          "sha": "1be34c2e5f60c16ff9cf3c4ec4817d0df29ba015",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:51:24-07:00",
+          "message": "refactor(motion): confirm each applied load by its immutable request\n"
+        },
+        {
+          "sha": "dd02a352b54a088a1856cece4cd65e9c3d672e22",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:42:23-07:00",
+          "message": "refactor(motion): recover the pending island changes of either release path\n"
+        },
+        {
+          "sha": "458748f92c675d68d0c19918595e18ebd4e53fc2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:36:13-07:00",
+          "message": "feat(motion): open a loaded seam on the evolved Rapier world\n"
+        },
+        {
+          "sha": "e187922cc269f6bb6b886517d2f1b0f6b4408a5c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:20:10-07:00",
+          "message": "refactor(motion): share an interval decision between the actuator and receiver\n"
+        },
+        {
+          "sha": "ccbdd6cff928a353265a169c29cabeff8eeacb47",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:16:10-07:00",
+          "message": "refactor(motion): read and retain each selected physical quantity together\n"
+        },
+        {
+          "sha": "a35483dd75907e4b0f47fc5a5e94ea0100664edd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:13:24-07:00",
+          "message": "feat(motion): resolve a signed pull on an identified connection\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f129a86da8ead2877b9f9295bd34c8b0e8c0d02c",
