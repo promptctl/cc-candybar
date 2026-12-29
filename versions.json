@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "cce94a2757943afc80de8844984c42e31c85db1c",
-      "timestamp": "2026-12-29T10:28:16.744Z",
+      "sha": "aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d",
+      "timestamp": "2026-12-29T10:38:48.163Z",
       "commits": [
         {
-          "sha": "cce94a2757943afc80de8844984c42e31c85db1c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T03:25:56-07:00",
-          "message": "fix(daemon): keep the bar with the focused Claude process in a shared conversation (#1370)\n\n* fix(daemon): keep bar placement and input with each Claude process sharing a conversation\n\n* Use the same display lookup for click delivery and the mailbox fixtures"
+          "sha": "aa73cdf4e3a1ac03d044c4462fcf3231b6eb372d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T10:35:10Z",
+          "message": "chore(release): set `package.json` to 1.393.1\n\n## [1.393.1](https://github.com/promptctl/cc-candybar/compare/v1.393.0...v1.393.1) (2026-12-29)\n\n### Bug Fixes\n\n* **daemon:** keep the bar with the focused Claude process in a shared conversation ([#1370](https://github.com/promptctl/cc-candybar/issues/1370)) ([cce94a2](https://github.com/promptctl/cc-candybar/commit/cce94a2757943afc80de8844984c42e31c85db1c))\n"
         }
       ]
     },
