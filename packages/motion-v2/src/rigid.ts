@@ -9,7 +9,9 @@ import {
   combine,
   command,
   type Strike,
-  type BodyLoad,
+  type AssemblyInput,
+  type Actuation,
+  deliveries,
   type Loads,
 } from "./point-load.js";
 import {
@@ -133,18 +135,22 @@ export interface Frame<S extends symbol = symbol> {
 export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
+  readonly applied: (actuation: Actuation) => boolean;
 }
 
+const noActuation = () => false;
 function frame(
   moving: Map<symbol, Pose<BodyId>>,
   still: Map<symbol, Pose<BodyId>>,
   { bodies, links }: { bodies: Roster; links: Connections },
   contacts = quiet,
+  applied?: ReadonlyMap<symbol, Actuation>,
 ) {
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
     connection: links.connection,
     contacts,
+    applied: applied ? deliveries(applied) : noActuation,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
   return { moving, still, bodies, links, value };
@@ -436,7 +442,7 @@ function readPoses(
 
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
-function participant<Kick extends BodyLoad>(rapier?: Fork) {
+function participant<Kick extends AssemblyInput>(rapier?: Fork) {
   let engine: Engine;
   let events: R.EventQueue | undefined;
   let proposed: AssemblyState | undefined;
@@ -472,8 +478,8 @@ function participant<Kick extends BodyLoad>(rapier?: Fork) {
         return {
           read: () => next,
           publish() {
-            engine.current = trial;
             engine.simulation.publish();
+            engine.current = trial;
           },
         };
       },
@@ -491,20 +497,22 @@ function participant<Kick extends BodyLoad>(rapier?: Fork) {
       return pose ? { handle: member.handle, pose } : undefined;
     };
   }
-  const receiver: Receiver<Kick, Loads, readonly [AssemblyFrame]> = {
+  type Batch = ReturnType<typeof combine>;
+  const receiver: Receiver<Kick, Batch, readonly [AssemblyFrame]> = {
     validateSubmission: {
       output: 0,
       check(kick, current) {
-        command(kick, resolve(current), !!rapier);
+        command(kick, resolve(current), rapier && current.connection);
       },
     },
     receive(batch) {
-      return combine(batch, resolve(engine.current.value), !!rapier);
+      const current = engine.current.value;
+      return combine(batch, resolve(current), rapier && current.connection);
     },
   };
   const rule: Evolution<
     undefined,
-    Loads | undefined,
+    Batch | undefined,
     readonly [AssemblyFrame],
     Contact["kind"]
   > = {
@@ -513,21 +521,33 @@ function participant<Kick extends BodyLoad>(rapier?: Fork) {
       return seconds(step) > 0;
     },
     evolve(prior, input, interval) {
-      const pushes = input ?? empty;
+      const pushes = input?.pushes ?? empty;
       if (rapier) events ??= new rapier.EventQueue(true);
+      const opening =
+        input?.releases && engine.current.links.opening(input.releases);
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) =>
-          observe(
+        (world) => {
+          const solved = observe(
             engine.current,
             world,
             pushes,
             events
               ? records(world, events, engine.current.bodies, interval)
               : quiet,
-          ),
+          );
+          if (!input?.applied) return solved;
+          return frame(
+            solved.moving,
+            solved.still,
+            { bodies: solved.bodies, links: opening?.links ?? solved.links },
+            solved.value.contacts,
+            input.applied,
+          );
+        },
         events,
+        opening?.finish,
       );
       if (outcome.kind === "lost state") return outcome;
       proposed = outcome.reading;
@@ -535,9 +555,10 @@ function participant<Kick extends BodyLoad>(rapier?: Fork) {
         next: prior,
         output: [proposed.value] as const,
         occurrences: contactEvents(proposed.value.contacts),
-        needs: proposed.moving.size
-          ? [{ kind: "advance" as const, cause: "motion" }]
-          : [],
+        needs:
+          proposed.moving.size || input?.releases
+            ? [{ kind: "advance" as const, cause: "motion" }]
+            : [],
       };
     },
   };
@@ -573,7 +594,7 @@ export function assembly<W extends symbol, const S extends symbol = symbol>(
   scene: Assembly<S>,
 ): readonly [
   Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
-  Local<Receiving<W, BodyLoad> & Events<W, Contact["kind"]>>,
+  Local<Receiving<W, AssemblyInput> & Events<W, Contact["kind"]>>,
 ];
 export function assembly<W extends symbol>(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
@@ -581,9 +602,9 @@ export function assembly<W extends symbol>(
   scene: Assembly,
 ): readonly [
   Local<Reference<W, AssemblyFrame, BodyEdit>>,
-  Local<Receiving<W, BodyLoad> & Events<W, Contact["kind"]>>,
+  Local<Receiving<W, AssemblyInput> & Events<W, Contact["kind"]>>,
 ] {
-  const { install, rule, receiver } = participant<BodyLoad>(rapier);
+  const { install, rule, receiver } = participant<AssemblyInput>(rapier);
   const state = draft.admit(() =>
     install(
       create(rapier, scene.gravity, (draft, world) => {

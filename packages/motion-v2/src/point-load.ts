@@ -1,3 +1,4 @@
+import { uses, type Connection, type ConnectionId } from "./connection.js";
 import { lever } from "./placement.js";
 import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
@@ -9,13 +10,40 @@ export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
 export type BodyLoad = BodyImpulse | BodyForce;
 export type Strike = BodyImpulse & { readonly at: Point<"world"> };
 
+const firing = Symbol.for("@promptctl/candymotion/actuation");
+type Link = Pick<Connection, "id" | "key">;
+export interface Actuation {
+  readonly [firing]: symbol;
+  readonly force: BodyForce;
+  readonly release?: Link;
+}
+export type AssemblyInput = BodyLoad | Actuation;
+
+// A distinct actuation can be selected from this interval's result even
+// when the forces on a body cancel before reaching the integrator.
+export function actuation(
+  id: symbol,
+  force: BodyForce,
+  release?: Link,
+): Actuation {
+  return {
+    [firing]: id,
+    force,
+    release: release && { key: release.key, id: release.id },
+  };
+}
+
 // Retain only the data declared by the load contract. In particular
 // copying the point alone would still share a mutable local-frame object.
 export function captureLoad(load: Strike): Strike;
 export function captureLoad(load: BodyImpulse): BodyImpulse;
 export function captureLoad(load: BodyForce): BodyForce;
 export function captureLoad(load: BodyLoad): BodyLoad;
-export function captureLoad(load: BodyLoad): BodyLoad {
+export function captureLoad(load: Actuation): Actuation;
+export function captureLoad(load: AssemblyInput): AssemblyInput;
+export function captureLoad(load: AssemblyInput): AssemblyInput {
+  if (firing in load)
+    return actuation(load[firing], captureLoad(load.force), load.release);
   const { id, accepts } = load.target;
   const x = captureQuantity(load.x),
     y = captureQuantity(load.y);
@@ -31,6 +59,35 @@ export function captureLoad(load: BodyLoad): BodyLoad {
       y: at.y,
     },
   } as BodyLoad;
+}
+
+// Read the force that actually entered the reduction. Reusing a firing
+// name alone cannot turn a different force into an accepted consequence.
+export function deliveries(inputs: ReadonlyMap<symbol, Actuation>) {
+  return (requested: Actuation) => {
+    const actual = inputs.get(requested[firing]);
+    if (
+      !actual ||
+      actual.release?.id !== requested.release?.id ||
+      actual.release?.key !== requested.release?.key
+    )
+      return false;
+    const a = actual.force,
+      b = requested.force;
+    const from = a.at.frame,
+      to = b.at.frame;
+    return (
+      a.target.id === b.target.id &&
+      b.target.accepts === "N" &&
+      a.x.value === inUnit("N", b.x) &&
+      a.y.value === inUnit("N", b.y) &&
+      a.at.x === b.at.x &&
+      a.at.y === b.at.y &&
+      (from === "world"
+        ? to === "world"
+        : to !== "world" && from.local === to.local)
+    );
+  };
 }
 
 interface Load {
@@ -102,7 +159,14 @@ interface Pose {
   readonly angle: number;
 }
 type Resolve = (id: BodyId) => { handle: number; pose: Pose } | undefined;
-export function command(input: BodyLoad, resolve: Resolve, assembly: boolean) {
+type FindLink = ((key: symbol) => Connection | undefined) | undefined;
+export function command(
+  request: AssemblyInput,
+  resolve: Resolve,
+  assembly: FindLink,
+) {
+  const selected = firing in request ? request : undefined;
+  const input = firing in request ? request.force : request;
   const { id, accepts } = input.target;
   const dx = inUnit(accepts, input.x),
     dy = inUnit(accepts, input.y);
@@ -114,6 +178,17 @@ export function command(input: BodyLoad, resolve: Resolve, assembly: boolean) {
     (accepts !== "N s" && accepts !== "N")
   )
     throw Error("expected a point load on a dynamic body");
+  let release: ConnectionId | undefined;
+  const token = selected?.[firing];
+  if (selected && (!assembly || typeof token !== "symbol" || accepts !== "N"))
+    throw RangeError("expected an identified force");
+  const link = selected?.release;
+  if (link !== undefined) {
+    const live = assembly?.(link.key);
+    if (!live || live.id !== link.id || !uses(live, id))
+      throw RangeError("expected a force on a live connection endpoint");
+    release = live.id;
+  }
   const { handle, pose } = body;
   const arm = lever(pose, at);
   // Range-check the authored terms, but round just the final result.
@@ -122,24 +197,37 @@ export function command(input: BodyLoad, resolve: Resolve, assembly: boolean) {
   finite(arm.x);
   finite(arm.y);
   finite(arm.x * dy - arm.y * dx);
-  return { handle, unit: accepts, load: { x: dx, y: dy, arm } };
+  return { handle, token, release, unit: accepts, load: { x: dx, y: dy, arm } };
 }
 
 export function combine(
-  batch: readonly BodyLoad[],
+  batch: readonly AssemblyInput[],
   resolve: Resolve,
-  assembly: boolean,
-): Loads {
+  assembly: FindLink,
+) {
+  let releases: Set<ConnectionId> | undefined;
+  let applied: Map<symbol, Actuation> | undefined;
   const grouped = new Map<number, Batch>();
   for (const kick of batch) {
-    const { handle, unit, load } = command(kick, resolve, assembly);
+    const captured = firing in kick ? captureLoad(kick) : kick;
+    const { handle, token, release, unit, load } = command(
+      captured,
+      resolve,
+      assembly,
+    );
+    if (token && firing in captured) {
+      if (applied?.has(token)) throw RangeError("repeated actuation");
+      (applied ??= new Map()).set(token, captured);
+    }
+    if (release) (releases ??= new Set()).add(release);
     let perBody = grouped.get(handle);
     if (!perBody) grouped.set(handle, (perBody = {}));
     (perBody[unit] ??= []).push(load);
   }
-  return Array.from(grouped, ([handle, parts]) => ({
+  const pushes: Loads = Array.from(grouped, ([handle, parts]) => ({
     handle,
     impulse: resultant(parts["N s"]),
     force: resultant(parts.N),
   }));
+  return { pushes, releases, applied };
 }

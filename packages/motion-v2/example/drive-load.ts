@@ -4,6 +4,9 @@ import {
   overload,
   whole,
   type Assembly,
+  type Evolution,
+  type MaterialEdit,
+  type measurements,
   type Axis,
   type Force,
   type InputAt,
@@ -13,6 +16,7 @@ import {
 } from "@promptctl/candymotion";
 
 export interface Attempt<Id extends symbol, F> {
+  readonly id: symbol;
   readonly force: F;
   readonly failure?: LoadFailure<Id>;
   readonly tick: number;
@@ -43,6 +47,7 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
     { id: Symbol("test"), initial: undefined },
     (p) =>
       p && {
+        id: p.id,
         tick: p.tick,
         force: capture(p.force),
         failure: p.failure,
@@ -54,7 +59,11 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
       initial: undefined,
       evolve(
         next,
-        { connection, force }: { connection: Id | undefined; force: F },
+        {
+          id,
+          connection,
+          force,
+        }: { id: symbol; connection: Id | undefined; force: F },
         interval,
       ) {
         const failure =
@@ -62,7 +71,7 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
           overload({ connection, axis }, { actuator, force }, interval, fails);
         return {
           next,
-          output: [{ tick: interval.end.value, force, failure }],
+          output: [{ id, tick: interval.end.value, force, failure }],
           // Opening the selected connection cannot fire the jet again.
           needs: [{ kind: "change", input: "load", cause: "fresh pull" }],
         };
@@ -77,7 +86,53 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
         (a, b) => a.id === b.id,
       ),
     },
-    (connection, { force }) => ({ connection, force }),
+    (connection, { id, force }) => ({ id, connection, force }),
   );
   return { trial, rule, load, attempt: current(trial, (r) => r, same) };
+}
+
+// A test alone can't open material. The receiver must have applied
+// this firing during this interval, even when other inputs cancel it.
+export function confirmPull<W extends symbol, Id extends symbol, F, Q>(
+  d: Pick<Assembly<W, true>, "transform">,
+  attempt: InputAt<W, Attempt<Id, F> | undefined, "current">,
+  issue: Operation<Attempt<Id, F>, Q>,
+  applied: InputAt<W, (request: Q) => boolean, "current">,
+  evidence: ReturnType<typeof measurements<LoadFailure<Id>>>,
+  onFailure: (id: Id, edit: MaterialEdit<W>) => void,
+) {
+  const rule: Evolution<
+    undefined,
+    LoadFailure<Id> | undefined,
+    LoadFailure<Id> | undefined,
+    "failure",
+    "request"
+  > = {
+    initial: undefined,
+    evolve(next, proposal, interval) {
+      const failure =
+        proposal?.interval.end.value === interval.end.value
+          ? proposal
+          : undefined;
+      return {
+        next,
+        output: failure,
+        occurrences: failure
+          ? [evidence.at(interval.step, "failure", failure)]
+          : undefined,
+        needs: [{ kind: "change", input: "request", cause: "fresh pull" }],
+      };
+    },
+  };
+  return d.transform(
+    rule,
+    ["request", "delivered"],
+    { request: attempt, delivered: applied },
+    (p, has) => (p?.failure && has(issue(p)) ? p.failure : undefined),
+    (failure, edit) => {
+      if (failure) onFailure(failure.connection, edit);
+      return undefined;
+    },
+    (v) => v,
+  );
 }

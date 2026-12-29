@@ -45,35 +45,47 @@ type Joints = ReadonlyMap<
 // Resolve against the accepted memberships, then change only the
 // provisional world. No native joint wrapper survives this operation.
 export type LinkChange = (world: R.World) => Connections;
-function uses({ a, b }: Ends<symbol>, id: BodyId) {
+export function uses({ a, b }: Ends<symbol>, id: BodyId) {
   return a.frame.local === id || b.frame.local === id;
+}
+function remove(handles: readonly number[]) {
+  return (world: R.World) => {
+    for (const handle of handles)
+      world.removeImpulseJoint(world.getImpulseJoint(handle), true);
+  };
 }
 export class Connections {
   constructor(private readonly joints: Joints = new Map()) {}
 
   readonly connection = (key: symbol) => this.joints.get(key)?.reading;
 
-  release(id: ConnectionId, retiring?: BodyId): LinkChange {
+  opening(ids: ReadonlySet<ConnectionId>, retiring?: BodyId) {
+    const remaining = new Map(this.joints);
+    const handles: number[] = [];
     for (const { reading, handle } of this.joints.values()) {
-      if (reading.id !== id) continue;
-      if (retiring !== undefined) {
-        if (!uses(reading, retiring))
-          throw RangeError("expected a connection endpoint");
-        this.requireFree(retiring, id);
-      }
-      return (world) => {
-        world.removeImpulseJoint(world.getImpulseJoint(handle), true);
-        const remaining = new Map(this.joints);
-        remaining.delete(reading.key);
-        return new Connections(remaining);
-      };
+      if (!ids.has(reading.id)) continue;
+      if (retiring !== undefined && !uses(reading, retiring))
+        throw RangeError("expected a connection endpoint");
+      handles.push(handle);
+      remaining.delete(reading.key);
     }
-    throw RangeError("inactive connection");
+    if (handles.length !== ids.size) throw RangeError("inactive connection");
+    const links = new Connections(remaining);
+    if (retiring !== undefined) links.requireFree(retiring);
+    return { links, finish: remove(handles) };
   }
 
-  requireFree(id: BodyId, departing?: ConnectionId) {
+  release(id: ConnectionId, retiring?: BodyId): LinkChange {
+    const { links, finish } = this.opening(new Set([id]), retiring);
+    return (world) => {
+      finish(world);
+      return links;
+    };
+  }
+
+  requireFree(id: BodyId) {
     for (const { reading } of this.joints.values())
-      if (reading.id !== departing && uses(reading, id))
+      if (uses(reading, id))
         throw RangeError("body required by a live connection");
   }
 

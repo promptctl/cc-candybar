@@ -1,0 +1,295 @@
+import {
+  createTimedWorld,
+  current,
+  type Evolution,
+} from "@promptctl/candymotion";
+import { actuation, type AssemblyFrame } from "@promptctl/candymotion/rapier";
+import { failures, jets, stops } from "./rapier-comets.js";
+import { star, centre } from "./rapier-star.js";
+import { result } from "./result.js";
+import { R, force, copy, expect } from "./rapier-load.js";
+import { amber, breaks } from "./jet.js";
+import { counted, nativeCost } from "./rapier-counters.js";
+import { ms } from "./drive.js";
+
+type Fault = "none" | "stepped" | "opened" | "departed" | "conflict";
+function flight(dt: number, fault: Fault) {
+  const counts = nativeCost();
+  const fork = counted(R, () => counts);
+  let reject = false,
+    checked = 0,
+    decisions = 0;
+  class World extends fork.World {
+    override step(...args: Parameters<InstanceType<typeof R.World>["step"]>) {
+      super.step(...args);
+      this.impulseJoints.forEach((j) => {
+        if (j.contactsEnabled()) throw Error("lost the seam's contact policy");
+        checked++;
+      });
+      if (reject) throw Error("after the native step");
+    }
+  }
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: dt });
+  const s = star(w, { ...R, ...fork, World }, stops);
+  const { time } = w;
+  const { seam, read, state, cyan, amber: right } = s;
+  result(time.advance(1));
+  const [rule, attempt, load] = result(
+    jets(s, (q) => {
+      decisions++;
+      return breaks(q);
+    }),
+  );
+  const early = result(w.subscribe(rule)),
+    late = result(w.subscribe(rule));
+  const history: string[] = [];
+  const names = new Map<symbol, string>([
+    [cyan, "cyan"],
+    [right, "amber"],
+    ...stops.map((stop, i) => [read().member(stop.id)!, String(i)] as const),
+  ]);
+  let veto = false;
+  let sawOpen = false;
+  result(
+    w.connect(
+      [
+        {
+          role: "stock",
+          accepts: (frame: AssemblyFrame) => {
+            if (!veto) return true;
+            sawOpen = !frame.connection(seam.key);
+            return false;
+          },
+        },
+      ],
+      { stock: state },
+    ),
+  );
+  const record = () => {
+    const frame = read();
+    const left = frame.get(cyan)!,
+      other = frame.get(right)!;
+    const hits = frame.contacts.map((hit) => ({
+      ...hit,
+      from: names.get(hit.from),
+      to: names.get(hit.to),
+    }));
+    history.push(JSON.stringify([time.tick.value, left, other, hits]));
+    return [left.vx, other.vx] as const;
+  };
+  function advance(phase: "jets" | "burst") {
+    const opening = phase === "jets";
+    const delay = ms(dt * (opening ? 1.5 : 1));
+    const refuse = opening
+      ? fault === "stepped" || fault === "opened" || fault === "conflict"
+      : fault === "departed";
+    if (!refuse) return time.elapse(delay);
+    // A second writer would see the evolved value, but has no authority
+    // to overwrite even a single part of that owner's proposal.
+    const conflict =
+      fault === "conflict"
+        ? result(
+            w.edit(
+              (d) =>
+                [
+                  d.transform(
+                    {
+                      initial: undefined,
+                      evolve(next, v: number) {
+                        return { next, output: v, needs: [] };
+                      },
+                    } satisfies Evolution<undefined, number, number>,
+                    [0],
+                    [current(state, (f) => f.get(cyan)!.vx)],
+                    (v) => v,
+                    (_, e) => {
+                      e.set(state, { kind: "release", id: seam.id });
+                      return undefined;
+                    },
+                  ),
+                ] as const,
+            ),
+          )[0]
+        : undefined;
+    const before = read(),
+      revision = w.revision,
+      tick = time.tick.value,
+      activity = counts.steps;
+    const tested = result(w.read(attempt));
+    reject = fault === "stepped";
+    veto = fault === "opened" || fault === "departed";
+    const failed = time.elapse(delay);
+    if (
+      failed.accepted ||
+      (conflict && failed.cause !== "conflicting writes") ||
+      (veto && !sawOpen) ||
+      counts.steps !== activity + 1 ||
+      time.tick.value !== tick ||
+      w.revision !== revision ||
+      read() !== before ||
+      result(w.read(attempt))?.tick !== tested?.tick ||
+      time.backlog !== 1 ||
+      time.remainder.decimal !== String(dt / 2) ||
+      failed.occurrences.length ||
+      failed.transfers.length ||
+      early.read().length
+    )
+      throw Error("rejected interval changed the accepted prefix");
+    reject = veto = false;
+    if (conflict) result(w.withdraw(conflict));
+    return time.elapse(ms(0));
+  }
+  const first = advance("jets");
+  result(first);
+  const [left, v] = record();
+  expect(left, dt / 500);
+  expect(v, dt / 500);
+  const found = early.read();
+  if (found[0]?.kind !== "occurrence") throw Error("no failure");
+  const cause = failures.read(found[0]);
+  if (
+    !cause ||
+    cause.connection !== seam.id ||
+    cause.actuator !== amber ||
+    cause.pull.unit !== "N" ||
+    cause.pull.value !== 12 ||
+    cause.interval.start.value !== 1 ||
+    cause.interval.end.value !== 2 ||
+    cause.interval.step.value !== dt ||
+    found.length !== 1 ||
+    found[0] !== first.occurrences[0] ||
+    first.occurrences.length !== 1 ||
+    first.transfers.length !== 2 ||
+    read().connection(seam.key) ||
+    time.backlog ||
+    checked < 2
+  )
+    throw Error("wrong failure or intact joint");
+  const held = result(w.read(load));
+  result(w.set(load, held));
+  const next = advance("burst");
+  result(next);
+  const [a, b] = record();
+  expect(a, -2 + dt / 500);
+  expect(b, 2 + dt / 500);
+  if (
+    next.transfers.length !== 2 ||
+    next.transfers.some((t) => t.source !== "burst") ||
+    early.read().length
+  )
+    throw Error("wrong response to opening");
+  const impacts = new Set<symbol>();
+  while (time.wake) {
+    if (history.length > 600) throw Error("never came to rest");
+    const span = time.advance(1);
+    result(span);
+    if (span.transfers.some((t) => t.kind === "contribution"))
+      throw Error("repeated a command");
+    record();
+    for (const contact of read().contacts)
+      if (contact.kind === "solved" && Math.abs(contact.impulse.x) > 1)
+        for (const id of [cyan, right])
+          if (contact.from === id || contact.to === id) impacts.add(id);
+  }
+  const rest = counts.steps;
+  result(time.advance(360000));
+  if (
+    impacts.size !== 2 ||
+    counts.steps !== rest ||
+    !read().get(cyan)?.sleeping ||
+    !read().get(right)?.sleeping ||
+    decisions !== (fault === "none" || fault === "departed" ? 1 : 2) ||
+    early.read().length
+  )
+    throw Error("lost landing or repeated work");
+  const stale = actuation(Symbol(), force(right, centre(right)), seam);
+  if (
+    w.edit((d) => d.submit(s.port, "stale", stale, copy)).accepted ||
+    time.wake
+  )
+    throw Error("stale release");
+  result(w.dispose());
+  const retained = late.read();
+  if (
+    retained.length !== 2 ||
+    retained[1]?.kind !== "retirement" ||
+    retained[0] !== found[0] ||
+    failures.read(found[0]) !== cause
+  )
+    throw Error("lost accepted failure");
+  return history;
+}
+for (const dt of [10, 5]) {
+  const clean = flight(dt, "none");
+  for (const fault of ["stepped", "opened", "departed", "conflict"] as const) {
+    const retry = flight(dt, fault);
+    if (
+      clean.length !== retry.length ||
+      retry.some((sample, i) => sample !== clean[i])
+    )
+      throw Error("recovery diverged through impact");
+  }
+}
+
+{
+  const world = createTimedWorld(Symbol(), {
+    unit: "simulation ms",
+    value: 10,
+  });
+  const stars = [star(world, R), star(world, R)];
+  const readers = stars.map((s) => {
+    const [rule] = result(jets(s));
+    return [
+      result(world.subscribe(rule)),
+      result(world.subscribe(rule)),
+    ] as const;
+  });
+  const flight = world.time.advance(2);
+  result(flight);
+  const first = readers.map(([fast]) => fast.read()[0]!);
+  if (
+    first[0] === first[1] ||
+    first[0]!.id === first[1]!.id ||
+    flight.transfers.length !== 8
+  )
+    throw Error("merged equal failures");
+  for (const i of [1, 0]) {
+    const second = readers[i]![1].read();
+    if (
+      second.length !== 1 ||
+      second[0]?.kind !== "occurrence" ||
+      second[0] !== first[i] ||
+      failures.read(second[0])?.connection !== stars[i]!.seam.id
+    )
+      throw Error("retargeted failure");
+  }
+  result(world.dispose());
+}
+
+// A surviving test and even the same recorded command ID are insufficient.
+// Only the force actually delivered with the opening can launch the burst.
+for (const substitute of [false, true]) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const s = star(w, R);
+  const [rule, , load, supply] = result(jets(s));
+  const cursor = result(w.subscribe(rule));
+  const request = result(w.read(load));
+  result(w.withdraw(supply));
+  if (substitute)
+    result(
+      w.edit((d) =>
+        d.submit(s.port, "other", actuation(request.id, request.force), copy),
+      ),
+    );
+  const span = w.time.advance(2);
+  result(span);
+  if (
+    span.transfers.length !== 1 + Number(substitute) ||
+    span.occurrences.length ||
+    cursor.read().length ||
+    s.read().connection(s.seam.key) !== s.seam
+  )
+    throw Error("a missing jet opened the seam");
+  expect(s.read().get(s.amber)!.vx, substitute ? 0.02 : -0.04);
+  result(w.dispose());
+}

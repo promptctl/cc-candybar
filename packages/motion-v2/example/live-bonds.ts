@@ -8,9 +8,7 @@ import {
   mapCut,
   regionId,
   sameSurfacePoint,
-  type Bonded,
   type BondId,
-  type Location,
   type SurfacePoint,
 } from "@promptctl/candymotion";
 import { at, front, mark, plate, type sheet } from "./plate.js";
@@ -18,57 +16,10 @@ import { support } from "./anchor.js";
 import { lettering } from "./ink.js";
 import { result } from "./result.js";
 import { step } from "./drive.js";
+import { inventory } from "./stock.js";
 
 const drawing = Symbol("drawing");
 type Spot = SurfacePoint<typeof drawing>;
-type Remove = readonly [BondId, ...BondId[]];
-
-// The provider knows how to relocate rows and open bonds on the current
-// stock. It has no ink or drawing input.
-function inventory(start: () => Bonded) {
-  const rows: Bonded[] = [];
-  let offset = 0;
-  function store() {
-    let reads = 0;
-    function allocate(): Location<Bonded, Remove> {
-      const slot = rows.push(start()) - 1 - offset;
-      const index = () => slot + offset;
-      return {
-        read: () => {
-          reads++;
-          return rows[index()]!;
-        },
-        prepare(ids) {
-          const next = rows[index()]!.without(...ids);
-          return {
-            read: () => next,
-            publish() {
-              rows[index()] = next;
-            },
-          };
-        },
-        retire() {
-          delete rows[index()];
-        },
-      };
-    }
-    return {
-      allocate,
-      get reads() {
-        return reads;
-      },
-    };
-  }
-  return {
-    store,
-    move() {
-      rows.length++;
-      rows.copyWithin(1, 0);
-      delete rows[0];
-      offset++;
-    },
-  };
-}
 
 const shape = cut(plate, at(2, 0), at(2, 4));
 for (const reverse of [false, true])

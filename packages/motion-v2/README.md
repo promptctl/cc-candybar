@@ -1210,6 +1210,31 @@ A copied command keeps its identity. A fresh command of equal strength
 acts again. The load is prescribed by the author. These measurements
 cannot tell how a single carrier distributes stress between two bridges.
 
+### Open a loaded connection
+
+Run `npm --prefix packages/motion-v2 run demo` and open
+[Twin Comets](http://127.0.0.1:4173/comets.html). Set playback to 0.045×
+and press **Fire**. Watch the two 1 kg halves reach +0.02 m/s together.
+The seam opens on that tick. The next tick sends them out at −1.98 and
++2.02 m/s. Switch to 1× for the impacts. Turn both views off during
+flight and open either again to see the accepted poses.
+
+`example/rapier-comets.ts` uses `actuation(id, force, seam)` from the
+Rapier entry point. Give each firing a distinct symbol. The force acts
+for one interval with the connection intact. The optional third argument
+names a live connection on that body to release after the solve.
+`frame.applied(request)` checks the named input, target, components,
+application point and release in the reported solve. In `example/drive-load.ts`
+the author checks the current result and interval before accepting
+a failure and scheduling a response. Withdrawing the sender cancels
+the effect even if the independent test still predicts a break.
+
+In `example/rapier-bridge.ts` the same confirmation opens the upper
+bridge of one plate. A balancing load leaves its centre still.
+The moment turns the plate and a later pull accelerates all 12 kg
+through the surviving bridge. Refusing the stock change rolls back
+the physical interval and both inputs remain available for retry.
+
 ## Use an outline for collision
 
 `collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
