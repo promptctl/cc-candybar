@@ -339,12 +339,15 @@
     const fork = await loadRapier();
     const degrees = 180 / Math.PI;
     function draw({ tick, revision, a, b, joint }) {
-      const x = (a.x + b.x) / 2,
-        centre = (a.y + b.y) / 2,
+      const x = a && b ? (a.x + b.x) / 2 : ((a ?? b)?.x ?? 0),
+        centre = a && b ? (a.y + b.y) / 2 : ((a ?? b)?.y ?? 0),
         // Keep the grid stationary for the first part of the ascent.
         y = Math.max(0.35, centre - 0.35);
       function place(id, p) {
-        find(id).setAttribute(
+        const shape = find(id);
+        shape.style.visibility = p ? "visible" : "hidden";
+        if (!p) return;
+        shape.setAttribute(
           "transform",
           "translate(" +
             110 * (p.x - x) +
@@ -357,13 +360,11 @@
       }
       place("tide", a);
       place("sun", b);
-      if (joint) place("joint", joint);
-      find("joint").style.visibility = joint ? "visible" : "hidden";
+      place("joint", joint);
       // Keep both free plates in the frame as the distance grows.
-      const radius = Math.max(
-        204,
-        120 + 55 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)),
-      );
+      const span =
+        a && b ? Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) : 0;
+      const radius = Math.max(204, 120 + 55 * span);
       const field = find("field");
       field.ownerSVGElement.setAttribute(
         "viewBox",
@@ -380,17 +381,25 @@
       find("art").hidden = false;
       find("stamp").textContent = "Tick " + tick + " · Rev " + revision;
       find("height").value = joint ? joint.y.toFixed(2) : "—";
-      find("left").value = a.spin.toFixed(2);
-      find("right").value = b.spin.toFixed(2);
-      find("angle").value = (
-        Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle)) *
-        degrees
-      ).toFixed(1);
-      find("state").textContent = !joint
-        ? "Flying free"
-        : b.sleeping
-          ? "At rest"
-          : "Tracking the pair";
+      find("left").value = a?.spin.toFixed(2) ?? "—";
+      find("right").value = b?.spin.toFixed(2) ?? "—";
+      find("angle").value =
+        a && b
+          ? (
+              Math.atan2(
+                Math.sin(b.angle - a.angle),
+                Math.cos(b.angle - a.angle),
+              ) * degrees
+            ).toFixed(1)
+          : "—";
+      find("state").textContent =
+        !a || !b
+          ? "Plate withdrawn"
+          : !joint
+            ? "Flying free"
+            : b.sleeping
+              ? "At rest"
+              : "Tracking the pair";
     }
     find("pin").onchange = () =>
       (find("joint").style.display = find("pin").checked ? "" : "none");
@@ -465,16 +474,21 @@
         window,
         () => {
           find("error").textContent = "";
-          const held = run.read().joint !== undefined;
+          const { a, b, joint } = run.read();
+          const held = !!joint;
           find("release").disabled = !held;
           find("pin").disabled = !held;
-          find("caption").textContent = held
-            ? caption
-            : "The plates keep the motion they had at release. Launch again to reconnect them.";
+          find("caption").textContent =
+            !a || !b
+              ? "A plate has left the assembly."
+              : held
+                ? caption
+                : "The plates keep the motion they had at release. Launch again to reconnect them.";
           find("connection").textContent =
             (!held ? "RELEASED" : hinged ? "PIN JOINT" : "FIXED CONNECTION") +
             "  /  10 ms";
-          find("action").disabled = !launch && !hinged && !!run.time.wake;
+          find("action").disabled =
+            !launch && (!b || (!hinged && !!run.time.wake));
         },
         (reason) => {
           find("error").textContent = "Refused · " + reason;

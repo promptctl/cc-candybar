@@ -1,32 +1,27 @@
-import {
-  worldPoint,
-  type createTimedWorld,
-  type Outcome,
-  type Reading,
-} from "@promptctl/candymotion";
+import { worldPoint, type Outcome, type Reading } from "@promptctl/candymotion";
 import type {
   BodyId,
   AssemblyFrame,
   Connection,
 } from "@promptctl/candymotion/rapier";
-import { scene, type Stamp } from "./pictures.js";
+import { scene, type SceneWorld, type Stamp } from "./pictures.js";
 
-// The scene keeps both plates when the mount opens. The rivet belongs
-// to this particular connection, even if its key is later used again.
+// A plate can outlive the rivet. A replacement under either the plate
+// name or the mount name has a different lifetime.
 type Poses = Pick<AssemblyFrame, "get" | "connection">;
-function plates(
-  tide: BodyId,
-  sun: BodyId,
-  mount: Pick<Connection, "key" | "id">,
-) {
+interface Mount {
+  readonly a: BodyId;
+  readonly b: BodyId;
+  readonly link: Pick<Connection, "key" | "id">;
+}
+function plates({ a: tide, b: sun, link: mount }: Mount) {
   return (frame: Poses, stamp: Stamp) => {
-    const a = frame.get(tide)!,
-      b = frame.get(sun)!;
+    const a = frame.get(tide),
+      b = frame.get(sun);
     const link = frame.connection(mount.key);
-    const joint =
-      link?.id === mount.id
-        ? worldPoint(a, link.a.frame.local === tide ? link.a : link.b)
-        : undefined;
+    if (!a || !b || link?.id !== mount.id)
+      return { ...stamp, a, b, joint: undefined };
+    const joint = worldPoint(a, link.a.frame.local === tide ? link.a : link.b);
     return { ...stamp, a, b, joint };
   };
 }
@@ -34,29 +29,16 @@ function plates(
 export type PairPicture = ReturnType<ReturnType<typeof plates>>;
 
 export function pair<W extends symbol>(
-  {
-    world,
-    state,
-    link,
-    a,
-    b,
-    release,
-    hit,
-  }: {
-    world: Pick<
-      ReturnType<typeof createTimedWorld<W>>,
-      "time" | "read" | "watch" | "dispose"
-    >;
+  trial: Mount & {
+    world: SceneWorld<W>;
     state: Reading<W, Poses>;
-    link: Pick<Connection, "key" | "id">;
-    a: BodyId;
     release: () => Outcome<unknown>;
-    b: BodyId;
     hit: () => Outcome<unknown>;
   },
   start: number,
 ) {
-  const control = scene(world, start, state, plates(a, b, link));
+  const { world, state, release, hit } = trial;
+  const control = scene(world, start, state, plates(trial));
   return {
     ...control,
     release: control.input(release),

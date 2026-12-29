@@ -40,13 +40,15 @@ export function pictures<W extends symbol, T extends object, P>(
   };
 }
 
+export type SceneWorld<W extends symbol> = Pick<
+  ReturnType<typeof createTimedWorld<W>>,
+  "read" | "watch" | "time" | "dispose"
+>;
+
 // A scene owns one world's playback. Any number of views can borrow
 // its pictures, and closing a view never disposes the scene.
 export function scene<W extends symbol, T extends object, P>(
-  world: Pick<
-    ReturnType<typeof createTimedWorld<W>>,
-    "read" | "watch" | "time" | "dispose"
-  >,
+  world: SceneWorld<W>,
   start: number,
   state: Reading<W, T>,
   project: (frame: T, stamp: Stamp) => P,

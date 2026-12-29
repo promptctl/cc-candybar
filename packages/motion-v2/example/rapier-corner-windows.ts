@@ -88,6 +88,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     const p = scene.read();
     const frame = trial.read();
     // Check the projected corner independently from the second square.
+    if (!p.joint) throw Error("missing joint");
     const end = worldPoint(p.b, connection.b);
     if (
       frame.connection(connection.key) !== connection ||
@@ -95,7 +96,6 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
       p.revision !== trial.world.revision ||
       p.a !== frame.get(trial.a) ||
       p.b !== frame.get(trial.b) ||
-      !p.joint ||
       !(Math.hypot(end.x - p.joint.x, end.y - p.joint.y) < 0.0001)
     )
       throw Error("inconsistent stamped geometry");
@@ -188,6 +188,23 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
   result(trial.world.set(trial.state, connection));
   if (scene.read().joint) throw Error("tracked a different mount");
   window?.paint(scene.read());
+  const replacement = trial.read().connection(connection.key)!;
+  const remove = kind === "pin" ? trial.b : trial.a;
+  result(
+    trial.world.set(trial.state, {
+      kind: "release and remove",
+      connection: replacement.id,
+      id: remove,
+    }),
+  );
+  const remaining = scene.read();
+  if (
+    remaining.joint ||
+    remaining.a !== (remove === trial.a ? undefined : free.a) ||
+    remaining.b !== (remove === trial.b ? undefined : free.b)
+  )
+    throw Error("withdrew the wrong plate");
+  window?.paint(remaining);
   window?.close();
   scene.dispose();
   if (cost.worlds + cost.queues !== cost.releases)
@@ -224,7 +241,7 @@ for (const [rate, wait] of [
   result(launch);
   const rest = scene.read(),
     steps = cost.steps;
-  if (!rest.b.sleeping || scene.time.wake || launch.transfers.length !== 1)
+  if (!rest.b?.sleeping || scene.time.wake || launch.transfers.length !== 1)
     throw Error("expected the sign to settle");
   result(scene.strike(2 * wait));
   if (
@@ -240,7 +257,7 @@ for (const [rate, wait] of [
     next.transfers[0]!.interval.start.value !== 180 ||
     next.tick.value !== 181 ||
     cost.steps !== steps + 1 ||
-    scene.read().b.sleeping
+    scene.read().b?.sleeping !== false
   )
     throw Error("missed the sign's first wake");
   scene.dispose();
