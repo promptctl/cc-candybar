@@ -1,0 +1,1 @@
+{"detail":"","state":"stopped","warnings":0,"errors":0,"status":0,"probes":0,"failures":0,"passed":0,"failed":0,"views":{"server":"Server stopped","logs":"startup.log","tests":"Latest test results","health":"GET /health\nNo response · server stopped"}}
