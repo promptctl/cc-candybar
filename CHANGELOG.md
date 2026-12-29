@@ -1,3 +1,9 @@
+## [1.394.0](https://github.com/promptctl/cc-candybar/compare/v1.393.1...v1.394.0) (2026-12-29)
+
+### Features
+
+* **settings:** default to WebKit and keep the renderer when resetting a saved Deal ([#1371](https://github.com/promptctl/cc-candybar/issues/1371)) ([787b9d1](https://github.com/promptctl/cc-candybar/commit/787b9d1f08bfcb84c935c58fa6e965164019f019))
+
 ## [1.393.1](https://github.com/promptctl/cc-candybar/compare/v1.393.0...v1.393.1) (2026-12-29)
 
 ### Bug Fixes
