@@ -1,3 +1,9 @@
+## [1.400.0](https://github.com/promptctl/cc-candybar/compare/v1.399.0...v1.400.0) (2026-12-29)
+
+### Features
+
+* **motion:** open a loaded seam on its final joined step ([#1380](https://github.com/promptctl/cc-candybar/issues/1380)) ([63e09d3](https://github.com/promptctl/cc-candybar/commit/63e09d3c379cc854806d00edbe9210f436ffa8af))
+
 ## [1.399.0](https://github.com/promptctl/cc-candybar/compare/v1.398.0...v1.399.0) (2026-12-29)
 
 ### Features
