@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "126771c32d8b32f5baabfdb01816476cfa277327",
-      "timestamp": "2026-12-29T03:00:21.113Z",
+      "sha": "dfd7aa4134ad75b753055ed2d425ab0c949b3507",
+      "timestamp": "2026-12-29T03:09:17.116Z",
       "commits": [
         {
-          "sha": "126771c32d8b32f5baabfdb01816476cfa277327",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T19:57:46-07:00",
-          "message": "feat(motion): let settled parts wake independently of their views (#1365)\n\n* fix(motion): keep a settled assembly quiet on identical rotations\n\n* test(motion): distinguish equal readings from fresh physical admissions\n\n* test(motion): measure quiet and active work through shared native counters\n\n* feat(motion): wake the supported cut piece with live, scheduled and physical inputs\n\n* refactor(motion): settle host time at the input boundary\n\n* refactor(motion): read and watch each picture at one accepted instant\n\n* test(motion): distinguish support loss from a detached view and a rejected edit\n\n* test(motion): separate loss of support from the quiet control\n\n* test(motion): drive the unsupported body from requested host work\n\n* feat(motion): draw a marked cut part independently of its simulation\n\n* fix(motion): select the displayed floor response and verify both canvases\n\n* refactor(motion): choose the physical example once when opening the view"
+          "sha": "dfd7aa4134ad75b753055ed2d425ab0c949b3507",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T03:06:44Z",
+          "message": "chore(release): set `package.json` to 1.389.0\n\n## [1.389.0](https://github.com/promptctl/cc-candybar/compare/v1.388.0...v1.389.0) (2026-12-29)\n\n### Features\n\n* **motion:** let settled parts wake independently of their views ([#1365](https://github.com/promptctl/cc-candybar/issues/1365)) ([126771c](https://github.com/promptctl/cc-candybar/commit/126771c32d8b32f5baabfdb01816476cfa277327))\n"
         }
       ]
     },
