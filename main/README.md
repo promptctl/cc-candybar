@@ -111,7 +111,9 @@ Saving the file triggers a hot-reload of every active session.
 
 **CandyMotion v2** is the [approved direction for physical motion](https://github.com/promptctl/cc-candybar/blob/main/design-docs/motion-v2/README.md). It will give authors typed building blocks for composing simulations in live applications. The new library will be developed independently in this repository. The playground below uses the existing package.
 
-Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html) to try `@promptctl/motion` live across a RichJS terminal strip and React controls: load and retune an elastic beam against an anvil stop, drive a rail carriage with switchable couplers and pointer grabbing, or strike and transfer mass across cut pieces with undo, checkpoints and 250 ms fork forecasts. To slow down a live renderer switch in the terminal demo, use **Switch** (`½×` or `¼×`) in [Compare both renderers in one session](docs/live-sessions.md#compare-both-renderers-in-one-session).
+[Split Star](https://promptctl.github.io/cc-candybar/main/split-star.html) replays four measured Rapier trials. Compare the moment a neon star opens with the path of its two halves. In [Photon Wheel](https://promptctl.github.io/cc-candybar/main/photon-wheel.html), reverse a luminous wheel against the current, then raise the paddles clear of the water.
+
+Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html) to try `@promptctl/motion` live across a RichJS terminal strip and React controls: load and retune an elastic beam against an anvil stop, fire a rail striker at a plate with switchable mounts and grab it mid-swing, or strike and transfer mass across cut pieces with undo, checkpoints and 250 ms fork forecasts. To slow down a live renderer switch in the terminal demo, use **Switch** (`½×` or `¼×`) in [Compare both renderers in one session](docs/live-sessions.md#compare-both-renderers-in-one-session).
 
 ### Floating window on macOS
 

@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "51dc6e3a67260b12216fef7b8f24b5baa3668a0e",
-      "timestamp": "2026-12-29T13:22:11.216Z",
+      "sha": "ba9f840c24d14f62e963818491ffc43ba8c728ec",
+      "timestamp": "2026-12-29T13:25:07.629Z",
       "commits": [
         {
-          "sha": "51dc6e3a67260b12216fef7b8f24b5baa3668a0e",
+          "sha": "ba9f840c24d14f62e963818491ffc43ba8c728ec",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T06:20:05-07:00",
-          "message": "refactor: align user-facing strings to professional technical English (#1372)\n\n* refactor: align user-facing strings to professional technical English\n\nRewrite narrative and anthropomorphic message strings across the daemon, renderer, CLI help, and segment descriptions in standard technical terms: rejected for not taken, persisted for landed, received/notified/assigned for heard/told/handed, and condition-then-action remediation guidance in place of idiomatic prompts.\n\nTests that pinned exact message wording no longer do so. The one wording-only test (saturatedText substrings) is deleted; mixed tests keep their behavioural assertions (persisted writes, exit codes, refusal kinds, log levels) and drop the text expectations.\n\n* test: drop remaining message-wording expectations\n\nThree integration assertions still pinned the old phrasing (set-aside notice, unread session-config key, url-handle retry guidance). Assert the data instead: the set-aside path, the offending key names, and the exit code."
+          "timestamp": "2026-12-29T06:20:10-07:00",
+          "message": "feat(motion): publish the plate, wheel and split star experiments (#1373)\n\n* feat(motion): ship the plate and wheel experiments and plan physical interactions\n\nExercise live contact, coupled fluid motion and retry, publish comparative research and the ordering of capabilities, and hold the second tranche behind its reviewed proposal.\n\n* feat(site): replay measured star trajectories and publish the coupled paddle wheel\n\nBuild both studies in the read-only Pages job. Check the original motion contract from an archive independently of the latest examples.\n\n* fix(site): keep standalone guide links within the portable build"
         }
       ]
     },
