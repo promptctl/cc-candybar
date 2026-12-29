@@ -28,7 +28,8 @@ export interface Stored<T, Next = T> extends Read<T> {
 export type Location<T, Next = T> = Stored<T, Next> &
   Retire & {
     // The accepted reading contains all state needed by a fresh allocation.
-    readonly continuation?: { readonly exact: (saved: T) => T };
+    // A restored reading must itself be a valid initial write.
+    readonly continuation?: { readonly exact: (saved: T) => T & Next };
   };
 
 export interface Source<T> extends Read<T> {
@@ -74,16 +75,22 @@ export interface Inlet<Q> {
   readonly receive: (amount: Q) => void;
 }
 export type Receiving<W extends symbol, Q> = Access<W, Retire & Inlet<Q>>;
+// A client may give away fewer commands. A restore must still pair the
+// exact stored type, even if a wider command happens to accept that data.
+declare const saved: unique symbol;
+interface Value<T, Next> extends Stored<T, Next>, Retire {
+  readonly [saved]: (value: T) => T;
+}
 export type Reference<W extends symbol, T, Next = T> = Access<
   W,
-  Location<T, Next>
+  Value<T, Next>
 >;
 
 declare const capacity: unique symbol;
 export type Claimable<W extends symbol> = Reading<W, unknown> & {
   readonly [capacity]: 1;
 };
-export class Slot<W extends symbol, T> extends Access<W, Location<T>> {
+export class Slot<W extends symbol, T> extends Access<W, Value<T, T>> {
   declare readonly [capacity]: 1;
 }
 
@@ -144,14 +151,18 @@ export function registry<W extends symbol>() {
     return entry?.kind === "value" ? entry.storage : undefined;
   }
 
-  function reserve<T, R extends Reference<W, T> = Reference<W, T>>(ref: R) {
+  function reserve<
+    T,
+    Next = T,
+    R extends Reference<W, T, Next> = Reference<W, T, Next>,
+  >(ref: R) {
     Object.freeze(ref);
     return {
       ref,
       enroll(
-        storage: Storage<T>,
+        storage: Storage<T, Next>,
         retire: () => undefined = noResource,
-      ): Reference<W, T> {
+      ): Reference<W, T, Next> {
         members.set(ref, {
           kind: "value",
           storage,
@@ -171,8 +182,9 @@ export function registry<W extends symbol>() {
         kind: isSlot(id) ? ("slot" as const) : kind,
       }));
     },
-    reserve: <T>() => reserve<T>(new Access<W, Location<T>>()),
-    slot: <T>() => reserve<T, Slot<W, T>>(new Slot<W, T>()),
+    reserve: <T, Next = T>() =>
+      reserve<T, Next>(new Access<W, Value<T, Next>>()),
+    slot: <T>() => reserve<T, T, Slot<W, T>>(new Slot<W, T>()),
     value,
     // A partial edit must still be based on the same live publication.
     // This stamp says nothing about whether a physical reading has changed.

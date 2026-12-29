@@ -8,6 +8,7 @@ import {
   type Lifetime,
   type Local,
   type Reference,
+  type Reading,
   type registry,
 } from "./access.js";
 import {
@@ -50,7 +51,7 @@ export interface Checkpoint<
 type Data<R> =
   R extends Lifetime<symbol>
     ? [
-        R extends Reference<symbol, infer T> ? [T] : [],
+        R extends Reference<symbol, infer T, never> ? [T] : [],
         R extends Receiving<symbol, infer Q> ? [Q] : [],
         R extends Events<symbol, infer E> ? [E] : [],
       ]
@@ -309,7 +310,7 @@ export function assembly<Old extends symbol, W extends symbol>(state: State) {
           },
         );
       },
-      value<T>(ref: Reference<W, T>): T {
+      value<T>(ref: Reading<W, T>): T {
         const key = before(ref),
           entry = state.admissions.get(key);
         if (

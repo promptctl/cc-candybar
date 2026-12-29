@@ -374,6 +374,18 @@ or publishes the value. Preparation leaves accepted data intact. Publication
 and retirement must complete synchronously without failure. The remaining
 rows are available in bulk without individual references.
 
+`Location<Value, Change>` separates accepted readings from the inputs
+a provider can prepare. Both `world.admit` and `edit.admit` infer these
+types. When spelling out both arguments to `admit`, the second is the
+complete input type. If an earlier draft used `admit<T, Command>` for
+both replacement and commands, use `admit<T, T | Command>` or let the
+allocator supply the types. Omit the second argument for ordinary replacement.
+For example, a bridge provider accepts removal by identity and can refuse
+a stale command before publication. A previously returned reading cannot
+be submitted as a command. Exact continuation through this storage
+contract requires a captured reading that the new location can prepare.
+A provider accepting only disjoint commands cannot offer this guarantee.
+
 Use `world.borrow(layout, select, use)` to read a packed range of scalar
 values at one revision. The provider selects an array-like range from the
 current layout. The consumer can read its length and call `at(index)` until

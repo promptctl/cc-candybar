@@ -565,9 +565,9 @@ export function additions<W extends symbol>(
         ),
       );
     },
-    admit<T, Extra = never>(allocate: () => Location<T, T | Extra>) {
-      const name = new Local<Reference<W, T, T | Extra>>();
-      const value = pending.reserve<T>();
+    admit<T, Next = T>(allocate: () => Location<T, Next>) {
+      const name = new Local<Reference<W, T, Next>>();
+      const value = pending.reserve<T, Next>();
       names.set(name, value.ref);
       requests.set(value.ref, () => {
         const location = resources.acquire(allocate, seed && value.ref);

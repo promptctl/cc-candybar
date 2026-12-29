@@ -26,8 +26,11 @@ interface Sever {
   readonly bonds: readonly [BondId, ...BondId[]];
   readonly anchor: Spot | undefined;
 }
+type Edit =
+  | Sever
+  | { readonly kind: "pin"; readonly anchor: Spot | undefined }
+  | { readonly kind: "tint"; readonly colour: string };
 interface Panel {
-  readonly kind: "panel";
   readonly graph: Bonded;
   readonly tint: string;
   readonly anchor: Spot | undefined;
@@ -35,21 +38,18 @@ interface Panel {
 
 function copy(panel: Panel): Panel {
   return {
-    kind: "panel",
     graph: panel.graph,
     tint: panel.tint,
     anchor: panel.anchor && captureSurfacePoint(panel.anchor),
   };
 }
 
-function update(current: Panel, change: Panel | Sever): Panel {
+function update(current: Panel, change: Edit): Panel {
   switch (change.kind) {
-    case "panel": {
-      const next = copy(change);
-      if (next.graph !== current.graph)
-        throw RangeError("cannot install old bonds");
-      return next;
-    }
+    case "pin":
+      return copy({ ...current, anchor: change.anchor });
+    case "tint":
+      return { ...current, tint: change.colour };
     case "sever":
       return copy({
         ...current,
@@ -68,7 +68,7 @@ function table() {
   let offset = 0;
   function store(start: () => Panel) {
     let reads = 0;
-    function allocate(): Location<Panel, Panel | Sever> {
+    function allocate(): Location<Panel, Edit> {
       const slot = rows.push(copy(start())) - 1 - offset;
       const index = () => slot + offset;
       return {
@@ -132,7 +132,6 @@ for (const reverse of [false, true])
     const store = table();
     const fresh = (tint: string) =>
       store(() => ({
-        kind: "panel",
         graph: bonded([a, b], bridges),
         anchor: pin.value,
         tint,
@@ -142,11 +141,7 @@ for (const reverse of [false, true])
     const w = createTimedWorld(Symbol(), step);
     const [ref, peer] = result(
       w.edit(
-        (d) =>
-          [
-            d.admit<Panel, Sever>(row.allocate),
-            d.admit<Panel, Sever>(neighbor.allocate),
-          ] as const,
+        (d) => [d.admit(row.allocate), d.admit(neighbor.allocate)] as const,
       ),
     );
     const read = () => result(w.read(ref));
@@ -212,9 +207,7 @@ for (const reverse of [false, true])
     result(open(pin.value, upperId));
     const unique = read();
     const otherReads = neighbor.reads;
-    const [again] = result(
-      w.edit((d) => [d.admit<Panel, Sever>(row.allocate)] as const),
-    );
+    const again = result(w.admit(row.allocate));
     if (
       result(w.read(again)).graph.bonds.length !== 2 ||
       read().graph !== unique.graph
@@ -229,7 +222,7 @@ for (const reverse of [false, true])
       w.revision !== revision
     )
       throw Error("row became identity");
-    result(w.set(ref, { ...read(), tint: "cyan" }));
+    result(w.set(ref, { kind: "tint", colour: "cyan" }));
     if (
       paint(read()) !== "cyan 3.5,2" ||
       counts.join() !== "2/1,1/1" ||
@@ -243,6 +236,7 @@ for (const reverse of [false, true])
       return choice.split ? choice.anchor : undefined;
     };
     if (
+      // @ts-expect-error A historical reading carries no edit authority.
       w.set(ref, initial).accepted ||
       // @ts-expect-error An unknown command must not restore a prior graph.
       w.set(ref, { ...initial, kind: "unknown" }).accepted ||
@@ -279,8 +273,8 @@ for (const reverse of [false, true])
       counts.join() !== "2/1,1/1,0/2"
     )
       throw Error("wrong accepted groups");
-    result(w.set(ref, { ...read(), anchor: choose(3.5, right.front) }));
-    result(w.set(ref, { ...read(), anchor: choose(3.5, left.front) }));
+    result(w.set(ref, { kind: "pin", anchor: choose(3.5, right.front) }));
+    result(w.set(ref, { kind: "pin", anchor: choose(3.5, left.front) }));
     if (
       points.map((p) => paint({ ...initial, anchor: p })).join() !==
         "red 3.5,2,red 2,0.5,red 2,3.5,red 2,3.5" ||
@@ -308,9 +302,17 @@ for (const reverse of [false, true])
     result(w.withdraw(required));
     result(w.withdraw(query));
     result(w.withdraw(ref));
-    const [replacement] = result(
-      w.edit((d) => [d.admit<Panel, Sever>(fresh("red").allocate)] as const),
-    );
+    const replacement = result(w.admit(fresh("red").allocate));
+    // @ts-expect-error The single allocation has the same restricted writes.
+    if (w.set(replacement, initial).accepted)
+      throw Error("restored a historical graph");
+    const unavailable = w.checkpoint({ guarantee: "exact", version: "press" });
+    if (
+      unavailable.accepted ||
+      unavailable.cause !== "continuation unavailable" ||
+      (unavailable.target !== replacement && unavailable.target !== peer)
+    )
+      throw Error("stock has no full restore operation");
     const remove = (id: BondId) =>
       w.set(replacement, { kind: "sever", bonds: [id], anchor: pin.value });
     if (remove(lowerId).accepted) throw Error("revived an old command");
