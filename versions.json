@@ -4,15 +4,22 @@
     {
       "version": "pr-1362",
       "ref": "refs/pull/1362/merge",
-      "sha": "bab59c5ef5b3a1e7b764f1a0d2b64bef1ffa4553",
-      "timestamp": "2026-12-29T00:57:03.630Z",
+      "sha": "1cb2186db0a133dfd63b78eeb84121258b945842",
+      "timestamp": "2026-12-29T01:02:01.612Z",
       "commits": [
         {
-          "sha": "bab59c5ef5b3a1e7b764f1a0d2b64bef1ffa4553",
+          "sha": "1cb2186db0a133dfd63b78eeb84121258b945842",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:54:40-07:00",
-          "message": "Merge 213ab0a6cb4580ac901c9b7354daf7d4240c461e into 7a6394c1c4bb4da5b05f508172c78e269a6f8dcd\n"
+          "timestamp": "2026-12-29T00:59:39Z",
+          "message": "Merge 57ef03a59979be0abefedf79b070fa5530ab84de into 7a6394c1c4bb4da5b05f508172c78e269a6f8dcd\n"
+        },
+        {
+          "sha": "57ef03a59979be0abefedf79b070fa5530ab84de",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T17:59:18-07:00",
+          "message": "fix(motion): stop a damaged solver on live membership snapshot loss\n"
         },
         {
           "sha": "213ab0a6cb4580ac901c9b7354daf7d4240c461e",
