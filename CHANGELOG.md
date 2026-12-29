@@ -1,3 +1,9 @@
+## [1.397.0](https://github.com/promptctl/cc-candybar/compare/v1.396.0...v1.397.0) (2026-12-29)
+
+### Features
+
+* **motion:** let plates turn about a shared moving pin ([#1377](https://github.com/promptctl/cc-candybar/issues/1377)) ([3149528](https://github.com/promptctl/cc-candybar/commit/3149528d618df034e9c507fbd505ed4791cc926a))
+
 ## [1.396.0](https://github.com/promptctl/cc-candybar/compare/v1.395.1...v1.396.0) (2026-12-29)
 
 ### Features
