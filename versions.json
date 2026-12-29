@@ -4,15 +4,22 @@
     {
       "version": "pr-1379",
       "ref": "refs/pull/1379/merge",
-      "sha": "e2842c5186f37e24fd3b2b76f56593ce4cad9dbf",
-      "timestamp": "2026-12-29T16:57:48.933Z",
+      "sha": "075cfd60da7001bb86d3a64052bc3d6985ec5ae5",
+      "timestamp": "2026-12-29T17:04:10.949Z",
       "commits": [
         {
-          "sha": "e2842c5186f37e24fd3b2b76f56593ce4cad9dbf",
+          "sha": "075cfd60da7001bb86d3a64052bc3d6985ec5ae5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:55:15-07:00",
-          "message": "Merge 8e692c04b518dc576751a8f9dc0de2abc48249cf into 15a99b0a37bb619ea62b19bd75bd5f67b629def7\n"
+          "timestamp": "2026-12-29T17:01:19Z",
+          "message": "Merge 08cd7533427ec6992b30580ce78f29abbe4d46d7 into 15a99b0a37bb619ea62b19bd75bd5f67b629def7\n"
+        },
+        {
+          "sha": "08cd7533427ec6992b30580ce78f29abbe4d46d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T10:01:09-07:00",
+          "message": "fix(motion): keep each material point in its own frame during comparison\n"
         },
         {
           "sha": "8e692c04b518dc576751a8f9dc0de2abc48249cf",
