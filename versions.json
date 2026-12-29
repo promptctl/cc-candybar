@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1369",
-      "ref": "refs/pull/1369/merge",
-      "sha": "7134739f435c1bbbda8ac3c954acc4d4ae3d4f9c",
-      "timestamp": "2026-12-29T09:56:28.462Z",
-      "commits": [
-        {
-          "sha": "7134739f435c1bbbda8ac3c954acc4d4ae3d4f9c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:54:08Z",
-          "message": "Merge 707e662230f22c30cb080761816fe8d3d319fa7c into 2316a77dda73698e7b7204f8aa670cb197cb3ca6\n"
-        },
-        {
-          "sha": "707e662230f22c30cb080761816fe8d3d319fa7c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:53:52-07:00",
-          "message": "fix(bar): carry startup diagnostics across presentation and retain sibling menu controls\n"
-        },
-        {
-          "sha": "2fc560301bc542d628a08626b9356c01fa7bfcb8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:45:41-07:00",
-          "message": "feat(bar): animate live Shatter transitions independently of CandyMotion v2\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "2316a77dda73698e7b7204f8aa670cb197cb3ca6",
-      "timestamp": "2026-12-29T09:44:06.557Z",
+      "sha": "e1f63b5ecf105484b2a05448ca2c367448422901",
+      "timestamp": "2026-12-29T10:05:17.987Z",
       "commits": [
         {
-          "sha": "2316a77dda73698e7b7204f8aa670cb197cb3ca6",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T09:41:08Z",
-          "message": "chore(release): set `package.json` to 1.392.0\n\n## [1.392.0](https://github.com/promptctl/cc-candybar/compare/v1.391.1...v1.392.0) (2026-12-29)\n\n### Features\n\n* **bar:** show subtle hover and mouseDown feedback on interactive controls ([#1368](https://github.com/promptctl/cc-candybar/issues/1368)) ([8b66b21](https://github.com/promptctl/cc-candybar/commit/8b66b21533e3530af271886d15f2dfc132d3aede))\n"
+          "sha": "e1f63b5ecf105484b2a05448ca2c367448422901",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T03:02:20-07:00",
+          "message": "feat(bar): animate WebKit startup and menu changes with Shatter\n\nRetain live WebKit controls across menu reflow and animate only changing placements. Preserve the existing seeded effects and native presentation without adding CandyMotion v2 to the bar."
         }
       ]
     },
