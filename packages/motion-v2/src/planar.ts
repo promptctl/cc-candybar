@@ -74,7 +74,7 @@ export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
   const result = record ? { frame, x, y, [precise]: record } : { frame, x, y };
   return result;
 }
-function constructed<S extends symbol>(
+export function constructed<S extends symbol>(
   frame: S,
   x: bigint,
   y: bigint,

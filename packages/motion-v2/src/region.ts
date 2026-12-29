@@ -3,6 +3,7 @@ import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
   rightNormal,
+  constructed,
   turn,
   order,
   coordinates,
@@ -241,11 +242,7 @@ export function measure<R extends symbol>(region: Region<R>) {
     my += weight * y;
   });
   const denominator = 3n * twice * scale;
-  const centroid: Point<R> = {
-    frame: region.representation,
-    x: ratio(mx, denominator),
-    y: ratio(my, denominator),
-  };
+  const centroid = constructed(region.representation, mx, my, denominator);
   if (!Number.isFinite(centroid.x) || !Number.isFinite(centroid.y))
     throw new RangeError("unrepresentable centroid");
   return { area, centroid };

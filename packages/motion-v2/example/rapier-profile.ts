@@ -1,4 +1,4 @@
-import { Region, cut, measure } from "@promptctl/candymotion";
+import { Region, cut, measure, boundaryNormal } from "@promptctl/candymotion";
 import { loadRapier, collision } from "@promptctl/candymotion/rapier";
 import { at, plate, sheet } from "./plate.js";
 
@@ -83,7 +83,7 @@ function refuses(run: () => unknown) {
   }
   throw Error("unrepresentable coverage");
 }
-for (const metresPerUnit of [0, -1, 1e-60, 1e60, NaN])
+for (const metresPerUnit of [0, -1, 1e-60, 1e-24, 1e24, 1e60, NaN])
   refuses(() => collision(R, plate, { metresPerUnit }));
 refuses(() =>
   collision(R, plate, { metresPerUnit: 1, origin: at(2 ** 30, 0) }),
@@ -124,3 +124,19 @@ for (const n of [8, 16, 32, 64]) {
   )
     throw Error("lost tooth");
 }
+
+// The raw compound can see the diagonal at (.5,2). It is not an ink edge.
+for (const [x, kind] of [
+  [0.5, "missing"],
+  [1, "unique"],
+] as const) {
+  if (boundaryNormal(plate, ring.material({ x: x - 2, y: 0 })).kind !== kind)
+    throw Error("material wall");
+}
+
+// Both vertices fit exactly, but the default origin needs a fraction.
+const t = 2 ** 53;
+const triangle = new Region(sheet, [[at(t, t), at(t + 2, t), at(t, t + 2)]]);
+const corner = collision(R, triangle, { metresPerUnit: 1 }).metres(at(t, t));
+if (corner.x !== -2 / 3 || corner.y !== -2 / 3)
+  throw Error("rounded body origin");

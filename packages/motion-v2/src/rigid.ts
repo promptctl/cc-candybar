@@ -1,3 +1,4 @@
+import { finite, positive } from "./native.js";
 import { whole } from "./output.js";
 import type { Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
@@ -121,20 +122,6 @@ function integrate(world: R.World, pushes: Blows) {
     velocity(body);
   }
   world.step();
-}
-
-// A finite JS number can overflow the solver's precision. Test the value
-// the native computation will actually use, including underflow to zero.
-function finite(n: number) {
-  const value = Math.fround(n);
-  if (!Number.isFinite(value)) throw RangeError("unrepresentable native value");
-  return value;
-}
-
-function positive(n: number) {
-  const value = finite(n);
-  if (value <= 0) throw RangeError("expected positive length, density or step");
-  return value;
 }
 
 function describe(

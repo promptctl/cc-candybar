@@ -1,7 +1,8 @@
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { translate, turn } from "./planar.js";
+import { finite, positive } from "./native.js";
+import { translate } from "./planar.js";
 import { Region, measure } from "./region.js";
 import { triangles } from "./triangles.js";
 
@@ -35,14 +36,15 @@ export function collision<S extends symbol>(
       1,
     );
   }
+  const local = Symbol("body metres");
   function native(at: Point<S>) {
     const { x, y } = metres(at);
-    return capturePoint(frame, { frame, x: Math.fround(x), y: Math.fround(y) });
+    return { frame: local, x: finite(x), y: finite(y) } as const;
   }
   // [LAW:parse-dont-validate] Check the actual physical coordinates. Two
   // walls can be distinct on the sheet yet coincide in the native solver.
   new Region(
-    frame,
+    local,
     region.contours.map((loop) => loop.map(native)),
   );
   const shapes: R.Triangle[] = [];
@@ -50,7 +52,9 @@ export function collision<S extends symbol>(
     const p = native(a),
       q = native(b),
       r = native(c);
-    if (turn(p, q, r) <= 0) throw RangeError("native triangle lost coverage");
+    // Check the signed double area in the solver's own arithmetic.
+    const cross = (x: number, y: number) => finite(finite(x) * finite(y));
+    positive(cross(q.x - p.x, r.y - p.y) - cross(q.y - p.y, r.x - p.x));
     shapes.push(new rapier.Triangle(p, q, r));
   }
   const shape = new rapier.Compound(

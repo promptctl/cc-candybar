@@ -1057,3 +1057,19 @@ the original until a side is chosen. Changing the accepted outline
 invalidates a pending cut. Moving just the pin allows the same proposal
 to resolve against the live point. Only the accepted edit publishes the
 new material and replacement connection.
+
+## Use an outline for collision
+
+`collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
+material coordinates to body-local metres about the centroid. Supply
+`origin` in the material frame to use a different body origin. Use
+`metres(point)` and `material(vector)` to go between these frames.
+The conversion rejects collapsed contours and triangles with an
+unrepresentable signed area in native precision.
+
+The profile's `shape` is a Rapier compound for collision solving.
+Shared edges receive the fork's internal-edge correction. A raw ray from
+inside a triangle can still hit its diagonal. Use `locate` and
+`boundaryNormal` on the source region for material queries. See
+`example/rapier-profile.ts` for a rotating coordinate frame, a
+frictionless slider, and conversion of a comb with staggered teeth.
