@@ -10,7 +10,7 @@ import { checkCycle, checkDesign, checkSignoff, records } from './motion-evidenc
 const heading = '## Candidate contents'
 const notes = '\n\n## Implementation notes\n'
 // [LAW:locality-or-seam] Keep the approved scope attached to these IDs even after a move or missing index.
-const tranches = ['candybar-motion-interactions-j9av']
+const tranches = ['candybar-motion-interactions-j9av', 'candybar-motion-glasswing-u3mg']
 const digest = text => createHash('sha256').update(text).digest('hex')
 const root = fileURLToPath(new URL('..', import.meta.url))
 
