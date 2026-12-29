@@ -26,6 +26,22 @@ Brandon approved revision `6c4dd219dff4ff37` on the specification epic `candybar
 
 The illustrated trials now use a letterpress, a split star and a paddle wheel. Run `node scripts/check-motion.mjs` on this checkout for the current examples. To check the initial handoff against the recorded approval, run `node scripts/check-motion.mjs approved` on the original design files. Run `node --test scripts/motion-workflow.test.mjs` to exercise the workflow checks with the installed Lit. Subsequent revisions follow the [evolution process](EVOLUTION.md).
 
+### Verify the original handoff
+
+From the repository root with dependencies installed, check the archived design using the current checker, then check the working copy separately. The approval applies to the archived files. This requires the original commit in local Git history.
+
+```sh
+(
+  set -e
+  prior=$(mktemp -d)
+  git archive e031de88c607ded248cfdf7dd7b777af2e1f4d46 design-docs/motion-v2 | tar -x -C "$prior"
+  ln -s "$PWD/node_modules" "$prior/node_modules"
+  mkdir "$prior/scripts"
+  cp scripts/check-motion.mjs scripts/motion-evidence.mjs scripts/motion-tranche.mjs "$prior/scripts"
+  node "$prior/scripts/check-motion.mjs" approved
+) && node scripts/check-motion.mjs
+```
+
 ## Two independent codebases in this repository
 
 | Codebase | Source root | Package identity |
