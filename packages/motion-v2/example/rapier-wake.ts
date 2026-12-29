@@ -1,5 +1,9 @@
-import { accepted } from "@promptctl/candymotion";
-import { captureLoad, type Body } from "@promptctl/candymotion/rapier";
+import { accepted, type Receiving } from "@promptctl/candymotion";
+import {
+  captureLoad,
+  type Body,
+  type BodyImpulse,
+} from "@promptctl/candymotion/rapier";
 import { R, expect } from "./rapier-load.js";
 import { drop, impacts, hit, part, type PartPicture } from "./rapier-part.js";
 import { supported } from "./rapier-bench.js";
@@ -155,12 +159,13 @@ for (const rate of [1, 0.045, "changing"] as const)
 
 {
   const { world, time, id, solver, dispose } = setup();
+  const shots: Receiving<symbol, BodyImpulse> = solver;
   const signal = result(world.install({ id: Symbol(), initial: 0 }));
   result(
     world.edit((d) => {
       d.at({ unit: "simulation tick", value: 240 }, "input", signal, () => 24);
       d.contribute(
-        solver,
+        shots,
         { source: "scheduled", decide: (q) => (q.y.value ? "once" : "wait") },
         (n: number) => hit(id, n),
         [0],

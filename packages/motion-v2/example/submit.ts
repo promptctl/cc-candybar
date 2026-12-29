@@ -449,3 +449,49 @@ for (const select of [true, false]) {
     throw Error("inline receiver");
   result(world.dispose());
 }
+
+// A paint pass reserves one colour change per slot in this interval.
+// Two independent printers can address their respective first slots.
+{
+  const world = createTimedWorld(Symbol(), step);
+  const slot = Symbol();
+  const unit: Receiver<number, number> = {
+    receive: (amounts) => amounts.reduce((a, b) => a + b),
+    submissionKey: (n) => (n > 0 ? slot : undefined),
+  };
+  const print: Evolution<number, number | undefined, readonly [number]> = {
+    initial: 0,
+    evolve(prior, amount) {
+      const next = prior + (amount ?? 0);
+      return { next, output: [next], needs: [] };
+    },
+  };
+  const [a, b, left, right] = result(
+    world.edit((d) => {
+      const a = d.install({ id: Symbol(), initial: 0 }),
+        b = d.install({ id: Symbol(), initial: 0 });
+      return [
+        a,
+        b,
+        d.receive([a], unit, print),
+        d.receive([b], unit, print),
+      ] as const;
+    }),
+  );
+  result(
+    world.edit((d) => {
+      d.submit(left, "red", 7);
+      d.submit(right, "blue", 3);
+      d.submit(left, "erase", -1);
+      d.submit(left, "erase", -1);
+    }),
+  );
+  if (world.edit((d) => d.submit(left, "green", 9)).accepted)
+    throw Error("duplicate slot");
+  result(world.time.advance(1));
+  result(world.edit((d) => d.submit(left, "green", 9)));
+  result(world.time.advance(1));
+  if (result(world.read(a)) !== 14 || result(world.read(b)) !== 3)
+    throw Error("lost multiplicity or carried the key across intervals");
+  result(world.dispose());
+}

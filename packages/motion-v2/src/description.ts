@@ -21,6 +21,9 @@ export interface Receiver<
   readonly validateSubmission?:
     | (((value: Input) => undefined) & { readonly output?: never })
     | Validation<Input, Outputs>;
+  // Direct submissions with the same key cannot share this receiver's
+  // next interval. Unkeyed quantities retain their full multiplicity.
+  readonly submissionKey?: Operation<Input, object | symbol | undefined>;
   readonly continuation?: { readonly exact: Operation<Input, Input> };
 }
 
@@ -64,6 +67,24 @@ export type Relationship<Id extends symbol, Roles extends object> =
 export interface Quantity<Unit extends string> {
   readonly unit: Unit;
   readonly value: number;
+}
+
+// A provider can lend one row for several measurements. Consume its unit
+// and value together before selecting the next component.
+export function inUnit<U extends string>(
+  expected: U,
+  { unit, value }: Quantity<NoInfer<U>>,
+) {
+  if (unit !== expected || !Number.isFinite(value))
+    throw TypeError(`expected a finite value in ${expected}`);
+  return value;
+}
+
+export function captureQuantity<U extends string>({
+  unit,
+  value,
+}: Quantity<U>): Quantity<U> {
+  return Object.freeze({ unit, value });
 }
 
 export type Components<Value> = Readonly<Record<"x" | "y", Value>>;

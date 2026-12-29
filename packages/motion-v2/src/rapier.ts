@@ -29,6 +29,9 @@ export { collision, lamina, type Material, type Scale } from "./profile.js";
 
 export {
   captureLoad,
+  actuation,
+  type Actuation,
+  type AssemblyInput,
   type BodyImpulse,
   type BodyForce,
   type BodyLoad,

@@ -1,16 +1,15 @@
 import type { Point } from "./description.js";
+import { fraction, ratio } from "./binary.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
 import {
   rightNormal,
   constructed,
-  fraction,
   turn,
   order,
   compare,
   coordinates,
   common,
-  ratio,
 } from "./planar.js";
 
 type Place = Point<symbol>;

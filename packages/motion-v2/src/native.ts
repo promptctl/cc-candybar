@@ -1,6 +1,7 @@
 // A finite JS number can overflow the solver's precision. Test the value
 // the native computation will actually use, including underflow to zero.
 export function finite(n: number) {
+  if (!Number.isFinite(n)) throw RangeError("expected a finite number");
   const value = Math.fround(n);
   if (!Number.isFinite(value)) throw RangeError("unrepresentable native value");
   return value;

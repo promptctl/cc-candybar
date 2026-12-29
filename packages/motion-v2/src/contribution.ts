@@ -35,7 +35,9 @@ export interface Supply<Q> {
   readonly source: string;
   readonly decide: (amount: Q) => "once" | "repeat" | "wait";
 }
+type Key = object | symbol;
 export interface Contribution<W extends symbol> extends Path<W> {
+  readonly key?: Key;
   readonly source: string;
   readonly read: () => unknown;
 }
@@ -43,7 +45,10 @@ export type Proposed<W extends symbol> = (
   ref: Reading<W, unknown>,
 ) => Read<unknown> | undefined;
 export interface Incoming<W extends symbol> {
-  validate?: (read: Proposed<W>) => void;
+  validate?: (
+    read: Proposed<W>,
+    reserve: (key: Key, pending: boolean) => void,
+  ) => void;
   readonly to: Lifetime<W>;
   readonly capture: () => Contribution<W>;
   prepare?: (check: () => void) => Contribution<W> | undefined;
@@ -230,7 +235,14 @@ export function inbox<
   outputs: ReadonlyArray<Destination<W>>,
   get: ReturnType<typeof checkedAccess>,
 ) {
-  const pending: Array<Submission<W>> = [];
+  const identify = get(receiver, "submissionKey");
+  let pending: Map<Key, Submission<W>> | undefined;
+  function submit(payment: Submission<W>) {
+    (pending ??= new Map()).set(payment.offer.key ?? payment, payment);
+  }
+  function identifyInput(value: unknown) {
+    return identify?.call(receiver, value as Q);
+  }
   function copy(amount: unknown) {
     if (isScalar(amount)) return amount;
     const policy = receiver.continuation;
@@ -245,28 +257,36 @@ export function inbox<
   return {
     checkPending(output: Destination<W>, value: Read<unknown>) {
       if (typeof rule === "object" && rule.target === output)
-        for (const { offer } of pending)
+        for (const { offer } of pending?.values() ?? [])
           rule.verify(attempt(owner, offer.read), value);
     },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
       const item = capture();
       if (!live()) return;
-      if (!rule) return { item };
+      if (!rule && !identify) return { item };
       const value = item.read();
+      if (!live()) return;
+      const key = identifyInput(value);
       if (!live()) return;
       if (typeof rule === "function") {
         Reflect.apply(rule, receiver, [value]);
-        return live() ? { item } : undefined;
+        if (!live()) return;
       }
       return {
-        item,
-        validate: (read: Proposed<W>) =>
-          rule.verify(value, read(rule.target.reading)),
+        item: key === undefined ? item : { ...item, key },
+        validate(
+          read: Proposed<W>,
+          reserve: (key: Key, pending: boolean) => void,
+        ) {
+          if (key !== undefined) reserve(key, !!pending?.has(key));
+          if (typeof rule === "object")
+            rule.verify(value, read(rule.target.reading));
+        },
       };
     },
     snapshot(): Outstanding[] {
-      return pending.map(({ offer, origin }) => ({
+      return Array.from(pending?.values() ?? [], ({ offer, origin }) => ({
         source: offer.source,
         origin: { ...origin },
         amount: savedData(owner, () => copy(offer.read())),
@@ -275,23 +295,24 @@ export function inbox<
     resume(items: readonly Outstanding[]) {
       for (const { source, origin, amount } of items) {
         const { read } = attempt(owner, () => hold(amount, copy));
-        pending.push({
+        const key = identify && attempt(owner, () => identifyInput(read()));
+        if (key !== undefined && pending?.has(key))
+          throw new Unsupported(owner, "conflicting pending submissions");
+        submit({
           origin: { ...origin },
-          offer: { to: owner, source, read },
+          offer: { to: owner, source, read, key },
         });
       }
     },
-    submit(payment: Submission<W>) {
-      pending.push(payment);
-    },
+    submit,
     prepare(
       transfers: Applied[],
       check: () => void,
       calculated?: readonly unknown[],
     ) {
-      if (!pending.length) return calculated ?? [];
+      if (!pending) return calculated ?? [];
       const values: unknown[] = [];
-      for (const { offer, origin } of pending) {
+      for (const { offer, origin } of pending.values()) {
         check();
         transfers.push(
           distribute(
@@ -305,7 +326,7 @@ export function inbox<
       return calculated ? values.concat(calculated) : values;
     },
     consume() {
-      pending.length = 0;
+      pending = undefined;
     },
   };
 }

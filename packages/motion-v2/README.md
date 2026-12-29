@@ -983,7 +983,14 @@ retains the original point and source.
 The integration takes one private Rapier snapshot at the start of each
 block of 128 physical steps. If an attempt fails, the next solve rebuilds
 from that snapshot and only the accepted native commands in the block.
-There is no application replay. A sleeping world adds nothing to this log.
+A joint edit has one extra requirement. This fork queues changes to
+sleeping groups that a snapshot taken just after the edit would lose.
+The owner can restore the preceding snapshot and repeat the pending
+native changes, including subsequent edits before the next solve.
+On a loaded release that snapshot includes the completed motion.
+`example/rapier-unlink.ts` checks both sleep ticks after a refused burst
+and after adding a distant stop. Only captured native operations run
+again. A sleeping world adds nothing to this log.
 In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
 after rejecting tick 113. Restoring its position, angle and velocities
 alone delays sleep to tick 163 on the pinned fork.
@@ -1180,6 +1187,67 @@ nonempty list of bond IDs. The author groups that command with an anchor
 edit when both must succeed together. Moving the point along the seam or
 changing the tint reads no bond data. Relocating a row preserves its
 accepted graph and the identity of each surviving bridge.
+
+## Test a connection under an applied force
+
+Choose the load before any receiver adds it to the other forces.
+`axialForce` projects the two components in newtons onto the supplied
+world direction. It rounds the signed projection once to binary64. For
+example, (14, 2) N projects to exactly 10 N along either (3, 4) or
+(1.41, 1.88). A negative component is compression. `overload` gives
+the signed result to the author's predicate. On failure it returns the
+named connection, actuator, pull and interval as a retained proposal.
+The mechanical point of application can still be in a body frame.
+
+```ts
+import { overload, type Interval, type BondId } from "@promptctl/candymotion";
+function testBridge(connection: BondId, actuator: symbol, interval: Interval) {
+  const force = { x: {unit: "N", value: 12}, y: {unit: "N", value: 0} } as const;
+  return overload(
+    { connection, axis: { frame: "world", x: 1, y: 0 } },
+    { actuator, force }, interval, pull => pull.value > 10,
+  );
+}
+```
+
+In `example/rapier-tension.ts` one jet supplies 12 N. In another run that
+jet supplies 10 N and a second jet at the same point supplies 2 N. Their
+motion agrees. Only the first selected jet exceeds the threshold.
+`example/drive-load.ts` tests the accepted connection during the actual
+simulation interval and supplies the current force to the receiver.
+A copied command keeps its identity. A fresh command of equal strength
+acts again. The load is prescribed by the author. These measurements
+cannot tell how a single carrier distributes stress between two bridges.
+
+### Open a loaded connection
+
+Run `npm --prefix packages/motion-v2 run demo` and open
+[Twin Comets](http://127.0.0.1:4173/comets.html). Set playback to 0.045×
+and press **Fire**. Watch the two 1 kg halves reach +0.02 m/s together.
+The seam opens on that tick. The next tick sends them out at −1.98 and
++2.02 m/s. Switch to 1× for the impacts. Turn both views off during
+flight and open either again to see the accepted poses.
+
+`example/rapier-comets.ts` uses `const request = actuation(force, seam)`
+from the Rapier entry point. The force acts for one interval with the
+connection intact. The optional second argument names a live connection
+on that body to release after the solve. Keep the immutable request.
+`captureLoad` preserves its identity and `frame.applied(request)`
+checks that particular firing in the reported solve. Two independently
+issued forces add even when their values match. An edit that queues the
+same firing twice or requests two openings of one seam refuses before
+publication. A conflict with a computed sender refuses the interval.
+Withdraw that sender and retry with zero new elapsed time.
+In `example/drive-load.ts`
+the author checks the current result and interval before accepting
+a failure and scheduling a response. Withdrawing the sender cancels
+the effect even if the independent test still predicts a break.
+
+In `example/rapier-bridge.ts` the same confirmation opens the upper
+bridge of one plate. A balancing load leaves its centre still.
+The moment turns the plate and a later pull accelerates all 12 kg
+through the surviving bridge. Refusing the stock change rolls back
+the physical interval and both inputs remain available for retry.
 
 ## Use an outline for collision
 
@@ -1389,6 +1457,15 @@ Its check must accept the full reading type, including any initial value. The ru
 when admitting an input and when editing the selected output while
 the input is pending. Throw to refuse the edit. Ordinary reduction needs
 only `receive`. See `example/submit.ts` for unrelated storage and direct use.
+
+When direct submissions can exclude one another, `submissionKey(value)`
+returns a stable symbol or object identifying the exclusive operation.
+Its scope is one receiver's outstanding direct inputs, including other
+submissions in the edit. Returning `undefined` leaves the input unkeyed.
+An accepted step consumes the keys along with the inputs. A consequence
+can then queue a new input under the same key for the next interval.
+The receiver's `receive` operation still decides whether the complete
+batch, including contributions from calculations, can run.
 
 ### Force duration
 

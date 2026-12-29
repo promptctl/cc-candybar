@@ -24,6 +24,7 @@ export type {
 } from "./description.js";
 export * from "./geometry.js";
 export * from "./bonds.js";
+export * from "./tension.js";
 export { mapCut } from "./correspondence.js";
 export { cut, type CutPart, type CutEdge } from "./cut.js";
 export {

@@ -9,6 +9,7 @@ import {
   type Incoming,
   type Supply,
 } from "./contribution.js";
+import { Refusal, type provision } from "./provision.js";
 import { Unsupported, type Seed } from "./continuation.js";
 import type { Receiver } from "./description.js";
 import { Portion, type Destination } from "./output.js";
@@ -29,7 +30,7 @@ import {
   type Activity,
   type Evolution,
 } from "./evolution.js";
-import type { provision } from "./provision.js";
+
 import {
   Local,
   registry,
@@ -700,7 +701,18 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       reading: (ref: Reading<W, unknown>) => Read<unknown> | undefined,
     ) {
-      for (const request of incoming) request.validate?.(reading);
+      // The interval publishes consumption before it submits a
+      // consequence. An ordinary edit adds to the outstanding batch.
+      let keys: Map<Lifetime<W>, Set<object | symbol>> | undefined;
+      for (const request of incoming)
+        request.validate?.(reading, (key, pending) => {
+          const { to } = request;
+          let reserved = keys?.get(to);
+          if ((pending && !interval) || reserved?.has(key))
+            throw new Refusal(to, Error("conflicting submissions"));
+          if (!reserved) (keys ??= new Map()).set(to, (reserved = new Set()));
+          reserved.add(key);
+        });
       for (const link of links) {
         const conflict = required.checkConnection(link.uses, reading);
         if (conflict) return conflict;

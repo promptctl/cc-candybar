@@ -54,21 +54,30 @@ function windowFor(scene: ReturnType<typeof pair>) {
 function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
   const cost = nativeCost();
   const native = counted(R, () => cost);
-  let restored = 0;
+  let retrying = false,
+    checked = 0;
   class World extends native.World {
-    static override restoreSnapshot(data: Uint8Array) {
-      const world = super.restoreSnapshot(data);
-      for (const link of world.impulseJoints.getAll()) {
+    override step(...args: Parameters<InstanceType<typeof R.World>["step"]>) {
+      if (retrying) {
+        // The pending link can be replayed after decoding the snapshot.
+        // It must already be active before the first recovered solve.
+        const joints = this.impulseJoints.getAll();
         const expected =
           kind === "pin" ? R.JointType.Revolute : R.JointType.Fixed;
-        if (link.type() !== expected || link.contactsEnabled())
+        if (
+          joints.length !== 1 ||
+          joints[0]!.type() !== expected ||
+          joints[0]!.contactsEnabled()
+        )
           throw Error("lost restored joint or contact choice");
-        restored++;
+        checked++;
+        retrying = false;
       }
-      return world;
+      super.step(...args);
     }
   }
   const trial = corners({ ...R, ...native, World }, 10, 0, kind);
+  const initialRestores = cost.restores;
   const connection = trial.link;
   const scene = pair(trial, 0);
   const refused: number[] = [];
@@ -145,13 +154,15 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     block = false;
   }
   result(trial.hit());
+  retrying = refuse;
   const retry = step(5);
   if (
     retry.b.y === refused[0] ||
     !(retry.b.y > held.b.y) ||
     (kind === "fasten" &&
       !(retry.joint && held.joint && retry.joint.y > held.joint.y)) ||
-    restored !== Number(refuse)
+    checked !== Number(refuse) ||
+    cost.restores - initialRestores !== Number(refuse)
   )
     throw Error("expected a changed retry");
   second?.paint(retry);
