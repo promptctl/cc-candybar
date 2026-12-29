@@ -523,7 +523,7 @@ function consequence(
   const remaining = opening?.links ?? current.links;
   const splits = input.splits;
   const pins = splits && remaining.separating(splits);
-  const links = pins?.links ?? remaining;
+
   const replacements =
     splits &&
     Array.from(current.bodies.ordered(splits), ([id, split]) => ({
@@ -532,9 +532,9 @@ function consequence(
     }));
   return (changes: Mutations, evolved: Configuration) => {
     if (opening) changes.islands(opening.finish);
-    if (!replacements) return { ...evolved, links };
+    if (!replacements) return { ...evolved, links: remaining };
     if (pins) changes.islands(pins.finish);
-    const draft = populate(rapier, changes, evolved, links);
+    const draft = populate(rapier, changes, evolved, remaining);
     for (const { id, apply } of replacements)
       apply(draft, poseOf(evolved, id)!);
     if (pins)

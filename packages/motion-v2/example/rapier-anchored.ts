@@ -1,5 +1,6 @@
 import {
   dividePlate,
+  current,
   locate,
   Region,
   centroid,
@@ -326,7 +327,25 @@ for (const side of [-1, 1]) {
     y: a.y - mount.y,
   };
   result(w.set(state, { kind: "pin", key, a, b, contacts: false }));
+  const bound = result(w.install({ id: Symbol(), initial: false }));
+  result(
+    w.edit((d) => {
+      d.derive(
+        bound,
+        (v: boolean) => v,
+        [0],
+        [
+          current(state, (f) => {
+            const pin = f.connection(key);
+            return pin?.kind === "pin" && pin.a.follows !== undefined;
+          }),
+        ],
+        (v) => v,
+      );
+    }),
+  );
   result(w.time.advance(100));
+  if (result(w.read(bound))) throw Error("unassigned pin");
   const old = read(),
     pin = old.connection(key)!;
   if (w.time.wake || !old.get(id)?.sleeping)
@@ -340,19 +359,19 @@ for (const side of [-1, 1]) {
   );
   const steps = cost.steps,
     snapshots = cost.snapshots;
-  result(
-    w.set(state, {
-      kind: "follow",
-      id: pin.id,
-      split: plan,
-      part: picked,
-      at: point,
-    }),
-  );
+  const follow = {
+    kind: "follow",
+    id: pin.id,
+    split: plan,
+    part: picked,
+    at: point,
+  } as const;
+  result(w.set(state, follow));
   const changed = read().connection(key);
   result(w.time.advance(360000));
   if (
     changed?.kind !== "pin" ||
+    !result(w.read(bound)) ||
     changed.a.follows?.part !== picked ||
     selections.at(-1) !== changed ||
     read().get(id) !== old.get(id) ||
@@ -361,6 +380,9 @@ for (const side of [-1, 1]) {
     w.time.wake
   )
     throw Error("selection disturbed sleeping plate");
+  result(w.set(state, follow));
+  if (read().connection(key) !== changed || w.time.wake)
+    throw Error("repeated selection changed the pin");
   result(w.set(state, { kind: "release", id: pin.id }));
   result(w.time.advance(1));
   if (cost.steps !== steps + 1) throw Error("missed release");

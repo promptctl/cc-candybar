@@ -227,6 +227,8 @@ export function plateCollider<S extends symbol>(
         c = points[(i + 2) % points.length]!;
       checkTurn(a, b, c);
     }
+    if (points.length === 3)
+      return new rapier.Triangle(points[0]!, points[1]!, points[2]!);
     const cellShape = new rapier.ConvexPolygon(
       Float32Array.from(points.flatMap((p) => [p.x, p.y])),
       true,

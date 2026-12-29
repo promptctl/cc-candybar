@@ -1,3 +1,5 @@
+import { plateFrame } from "./placement.js";
+import type { Point } from "./description.js";
 import { sameRegion, type Region } from "./region.js";
 
 export interface Plate {
@@ -69,6 +71,12 @@ export class Roster {
     const body = this.get(id);
     if (!body) throw RangeError("inactive body");
     return body;
+  }
+
+  onPlate(id: BodyId, at: Point<symbol>) {
+    const plate = this.require(id).plate;
+    if (!plate) throw RangeError("expected a live plate");
+    return plateFrame(plate.region, plate.metresPerUnit).on(id, at);
   }
 
   add(body: Member) {

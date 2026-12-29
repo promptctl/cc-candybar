@@ -3,11 +3,7 @@ import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
 import { capture, compare } from "./planar.js";
-import { capturePoint } from "./geometry.js";
-import { plateFrame } from "./placement.js";
-import { locate } from "./region.js";
-import { Separation } from "./separation.js";
-import type { RegionId } from "./bonds.js";
+import { Separation, type Destination } from "./separation.js";
 import { finite } from "./native.js";
 
 declare const admitted: unique symbol;
@@ -37,11 +33,6 @@ export interface Pin<S extends symbol = symbol> extends Ends<S> {
 }
 
 export type Attachment<S extends symbol = symbol> = Fasten<S> | Pin<S>;
-interface Destination {
-  readonly split: Separation;
-  readonly part: RegionId;
-  readonly at: Point<symbol>;
-}
 export interface Follow<S extends symbol> extends Destination {
   readonly kind: "follow";
   readonly id: ConnectionId<S>;
@@ -124,21 +115,11 @@ export class Connections {
       throw RangeError("expected a pin on the source plate");
     const pin = mount.reading;
     const side = pin.a.frame.local === carrier ? "a" : "b";
-    const target = division.parts.find((p) => p.id === part);
-    const at = Object.freeze(
-      capturePoint(division.source.representation, edit.at),
-    );
-    const plate = bodies.require(carrier).plate!;
-    const before = plateFrame(plate.region, plate.metresPerUnit).on(
-      carrier,
-      at,
-    );
-    if (!target || compare(before, pin[side]) !== 0)
+    const follows = split.destination(part, edit.at);
+    if (compare(bodies.onPlate(carrier, follows.at), pin[side]) !== 0)
       throw RangeError("pin and material point disagree");
-    const where = locate(target.region, at);
-    if (where !== "boundary" && where !== "material")
-      throw RangeError("pin outside successor");
-    const follows = Object.freeze({ split, part, at });
+    const previous = pin[side].follows;
+    if (previous?.split === split && previous.part === part) return undefined;
     const end = Object.freeze({ ...pin[side], follows });
     const reading = Object.freeze({ ...pin, [side]: end });
     return new Connections(
@@ -149,41 +130,46 @@ export class Connections {
   // Resolve every departing end before removing any body. A pin can
   // follow two plates in the same solve. Reuse the accepted joint ID.
   separating(splits: ReadonlyMap<BodyId, Separation>) {
-    const ids = new Set<ConnectionId>();
-    const pins: Array<Extract<Connection, { kind: "pin" }>> = [];
-    for (const { reading } of this.joints.values()) {
-      const { a, b } = reading;
-      if (!splits.has(a.frame.local) && !splits.has(b.frame.local)) continue;
+    function resolve(p: End<symbol>) {
+      const split = splits.get(p.frame.local);
+      if (!split) return () => p;
+      const follow = p.follows;
+      if (follow?.split !== split)
+        throw RangeError("pin needs a surviving material point");
+      const key = split.key(follow.part);
+      return (bodies: Roster) => {
+        const id = bodies.member(key);
+        if (!id) throw RangeError("missing successor");
+        return anchor(bodies.onPlate(id, follow.at));
+      };
+    }
+    const handles: number[] = [];
+    const pending: Array<(bodies: Roster) => Connection> = [];
+    for (const { reading, handle } of this.joints.values()) {
+      if (
+        !splits.has(reading.a.frame.local) &&
+        !splits.has(reading.b.frame.local)
+      )
+        continue;
       if (reading.kind !== "pin")
         throw RangeError("fixed connection requires body");
-      for (const p of [reading.a, reading.b]) {
-        const split = splits.get(p.frame.local);
-        if (split && p.follows?.split !== split)
-          throw RangeError("pin needs a surviving material point");
-      }
-      ids.add(reading.id);
-      pins.push(reading);
+      const a = resolve(reading.a),
+        b = resolve(reading.b);
+      handles.push(handle);
+      pending.push((bodies) => ({ ...reading, a: a(bodies), b: b(bodies) }));
     }
-    if (!pins.length) return;
-    const { links, finish } = this.opening(ids);
-    function remap(p: End<symbol>, bodies: Roster) {
-      if (!splits.has(p.frame.local)) return p;
-      const { split, part, at } = p.follows!;
-      const id = bodies.member(split.key(part))!;
-      const plate = bodies.require(id).plate!;
-      return anchor(plateFrame(plate.region, plate.metresPerUnit).on(id, at));
-    }
+    if (!pending.length) return;
+    const prior = this.joints;
     return {
-      links,
-      finish,
+      finish: remove(handles),
       rejoin(bodies: Roster, joint: typeof R.JointData, changes: Mutations) {
-        let result = links;
-        for (const pin of pins) {
-          const a = remap(pin.a, bodies),
-            b = remap(pin.b, bodies);
-          result = result.#join({ ...pin, a, b }, bodies, joint)(changes);
+        // One replacement of the roster, including every remapped end.
+        const updated = new Map(prior);
+        for (const pin of pending) {
+          const next = pin(bodies);
+          updated.set(next.key, admit(next, bodies, joint)(changes));
         }
-        return result;
+        return new Connections(updated);
       },
     };
   }
@@ -226,24 +212,33 @@ export class Connections {
     bodies: Pick<Roster, "require">,
     joint: typeof R.JointData,
   ): LinkChange {
-    const reading = Object.freeze(connection);
-    const { key, a, b } = reading;
-    const left = bodies.require(a.frame.local);
-    const right = bodies.require(b.frame.local);
-    if (left.handle === right.handle || !(left.dynamic || right.dynamic))
-      throw RangeError("expected distinct bodies and a moving end");
-    const add = attach(reading, left.handle, right.handle, left.dynamic, joint);
-    return (change) => {
-      // A fixed anchor has no island of its own to join. Its wake
-      // request survives a snapshot without a second native admission.
-      const apply =
-        left.dynamic && right.dynamic ? change.islands : change.local;
-      const handle = apply(add);
-      return new Connections(
-        new Map(this.joints).set(key, { reading, handle }),
+    const install = admit(connection, bodies, joint);
+    return (changes) =>
+      new Connections(
+        new Map(this.joints).set(connection.key, install(changes)),
       );
-    };
   }
+}
+
+function admit(
+  connection: Connection,
+  bodies: Pick<Roster, "require">,
+  joint: typeof R.JointData,
+) {
+  const reading = Object.freeze(connection);
+  const { a, b } = reading;
+  const left = bodies.require(a.frame.local);
+  const right = bodies.require(b.frame.local);
+  if (left.handle === right.handle || !(left.dynamic || right.dynamic))
+    throw RangeError("expected distinct bodies and a moving end");
+  const add = attach(reading, left.handle, right.handle, left.dynamic, joint);
+  return (change: Mutations) => {
+    // A fixed anchor has no island of its own to join. Its wake
+    // request survives a snapshot without a second native admission.
+    const apply = left.dynamic && right.dynamic ? change.islands : change.local;
+    const handle = apply(add);
+    return { reading, handle };
+  };
 }
 function attach(
   reading: Connection,

@@ -158,10 +158,15 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
         if (existing && changedOutput && !overrides)
           previous.push([reading, existing]);
         const preserve = changedOutput && !existing;
+        // When an outside edit leaves the writer at rest, its result is
+        // already current. Readers may select a different part of it from
+        // the one that would wake the writer. With a pending override,
+        // keep comparing against the result from before the first edit.
+        const settled = overrides && !changedOutput && !existing;
         let earlier: Earlier | undefined;
         for (const { input, step } of plan.consumers.get(reading) ?? []) {
           if (retiring.has(step.owner) || !responds(step, input)) continue;
-          if (input.when === "accepted") {
+          if (input.when === "accepted" || settled) {
             if (
               differs(
                 input,

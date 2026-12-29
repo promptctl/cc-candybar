@@ -1,7 +1,21 @@
-import type { AssemblyFrame } from "@promptctl/candymotion/rapier";
+import { locate, plateFrame } from "@promptctl/candymotion";
+import {
+  onCarrier,
+  separating,
+  type AssemblyFrame,
+} from "@promptctl/candymotion/rapier";
+import { at, plate } from "./plate.js";
 import { ms, step } from "./drive.js";
 import { counted, nativeCost } from "./rapier-counters.js";
-import { R, copy, expect, impulse, rectangle } from "./rapier-load.js";
+import {
+  R,
+  copy,
+  expect,
+  impulse,
+  rectangle,
+  force,
+  setup,
+} from "./rapier-load.js";
 import { carrier, panel, patternFor } from "./rapier-panel.js";
 import { centre } from "./rapier-star.js";
 import { result } from "./result.js";
@@ -160,4 +174,76 @@ for (const size of [0, 32, 64]) {
       retry: retry.split,
     }),
   );
+}
+
+// Two plates touch along the right and left walls. Both ends of every
+// pin must move together. Count copies during the handoff separately
+// from the cost of installing the pins in individual accepted edits.
+function handoff(count: number) {
+  const { fork, measure } = instruments();
+  const peer = { ...carrier, id: Symbol(), x: 4 };
+  const { w, state, port, read, id } = setup([carrier, peer], step.value, fork);
+  const a = onCarrier(id, patternFor()),
+    b = onCarrier(read().member(peer.id)!, patternFor(true));
+  const frame = plateFrame(plate, 1);
+  const pins = Array.from({ length: count }, (_, index) => {
+    const y = ((index + 0.5) * 4) / count;
+    const key = Symbol(),
+      left = at(4, y),
+      right = at(0, y);
+    result(
+      w.set(state, {
+        kind: "pin",
+        key,
+        a: frame.on(a.carrier, left),
+        b: frame.on(b.carrier, right),
+        contacts: false,
+      }),
+    );
+    const pin = read().connection(key)!;
+    function follow(split: typeof a, point: typeof left) {
+      const part = split.division.parts.find(
+        ({ region }) => locate(region, point) === "boundary",
+      )!.id;
+      result(
+        w.set(state, { kind: "follow", id: pin.id, split, part, at: point }),
+      );
+      return split.key(part);
+    }
+    return { pin, left: follow(a, left), right: follow(b, right) };
+  });
+  result(
+    w.edit((d) => {
+      for (const split of [a, b]) {
+        const target = split.carrier;
+        d.submit(
+          port,
+          "press",
+          separating(force(target, centre(target), 0), split),
+          copy,
+        );
+      }
+    }),
+  );
+  const { cost } = measure(() => result(w.time.advance(1)));
+  const after = read();
+  for (const { pin, left, right } of pins) {
+    const next = after.connection(pin.key);
+    if (
+      next?.id !== pin.id ||
+      next.a.frame.local !== after.member(left) ||
+      next.b.frame.local !== after.member(right)
+    )
+      throw Error("lost an attached end");
+  }
+  result(w.dispose());
+  return cost.seededEntries;
+}
+
+const base = handoff(1);
+for (const n of [8, 16]) {
+  const entries = handoff(n);
+  if (entries > base + n - 1)
+    throw Error("copied other pins for each moved pin");
+  console.log({ pins: n, seededEntries: entries });
 }

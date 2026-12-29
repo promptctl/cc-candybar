@@ -278,7 +278,10 @@ const panel = result(
   ),
 );
 const input = result(packed.install({ id: Symbol(), initial: 3 }));
-type Panel = { width: number; paint: string };
+interface Panel {
+  width: number;
+  paint: string;
+}
 const physical = {
   read: (p: Panel) => p.width,
   start: 0,
@@ -319,6 +322,58 @@ if (result(packed.read(panel)).width !== 6 || Number(runs) !== 3)
   throw Error("lost whole override");
 result(packed.set(panel, { width: 6, paint: "black" }));
 if (packed.needsCalculation) throw Error("woke independent producer");
+
+// A new print starts in black. The operator can recolour the current
+// sheet without asking the press to produce a new one.
+const print = result(
+  packed.install({ id: Symbol(), initial: { width: 0, paint: "" } }, (v) => ({
+    ...v,
+  })),
+);
+const colour = result(packed.install({ id: Symbol(), initial: "" }));
+let prints = 0,
+  paints = 0;
+result(
+  packed.edit((d) => {
+    d.derive(
+      whole(print, (a, b) => a.width === b.width),
+      (width: number) => {
+        prints++;
+        return { width, paint: "black" };
+      },
+      [0],
+      [accepted(input)],
+      (v) => v,
+    );
+    d.derive(
+      colour,
+      (v: string) => {
+        paints++;
+        return v;
+      },
+      [0],
+      [current(print, (p) => p.paint)],
+      (v) => v,
+    );
+  }),
+);
+result(packed.calculate());
+for (const paint of ["yellow", "purple"]) {
+  result(packed.set(print, { width: 3, paint }));
+  result(packed.calculate());
+  if (result(packed.read(colour)) !== paint || prints !== 1)
+    throw Error("stale colour or extra printing");
+  result(packed.set(print, { width: 3, paint }));
+  if (packed.needsCalculation) throw Error("equal selections");
+}
+result(packed.set(print, { width: 9, paint: "green" }));
+result(packed.calculate());
+if (
+  paints !== 4 ||
+  Number(prints) !== 2 ||
+  result(packed.read(colour)) !== "black"
+)
+  throw Error("missed replacement print");
 
 const feedback = createWorld(Symbol());
 const size = result(

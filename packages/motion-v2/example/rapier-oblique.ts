@@ -89,13 +89,10 @@ for (const slope of [1, 0.5])
         strike(slope, reverse, angle, scale, -1);
       }
 
-// Positive area alone cannot guarantee a representable successor. Neither
-// a vanishing wall nor an unsupported convex cell can occupy the inbox.
+// A vanishing wall cannot occupy the inbox. An ordinary shallow cut
+// just above the hole still has a valid triangular cell.
 const square = new Region(sheet, [[at(0, 0), at(4, 0), at(4, 4), at(0, 4)]]);
-for (const [region, y, end] of [
-  [square, 2 ** -34, 4],
-  [plate, 2.83, 3.83],
-] as const) {
+for (const region of [square, plate]) {
   const { w, read, id, port } = setup([
     { ...carrier, shape: { ...carrier.shape, region } },
   ]);
@@ -107,9 +104,15 @@ for (const [region, y, end] of [
   };
   const before = read(),
     revision = w.revision;
-  if (request(y, end).accepted || w.revision !== revision || before !== read())
-    throw Error("queued an unsupported cut");
-  result(request(0, 4));
+  if (region === square) {
+    if (
+      request(2 ** -34, 4).accepted ||
+      w.revision !== revision ||
+      before !== read()
+    )
+      throw Error("queued an unsupported cut");
+    result(request(0, 4));
+  } else result(request(2.83, 3.83));
   const advanced = w.time.advance(1);
   result(advanced);
   if (advanced.transfers.length !== 1 || read().get(id) || w.time.backlog)

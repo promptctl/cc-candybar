@@ -1,8 +1,16 @@
 import type { CutPart } from "./cut.js";
-import { compareContours } from "./region.js";
+import type { Point } from "./description.js";
+import { capturePoint } from "./geometry.js";
+import { compareContours, locate } from "./region.js";
 import { Division } from "./division.js";
 import type { BodyId } from "./roster.js";
 import type { RegionId } from "./bonds.js";
+
+export interface Destination<S extends symbol = symbol> {
+  readonly split: Separation<S>;
+  readonly part: RegionId;
+  readonly at: Point<S>;
+}
 
 // A design can be installed twice. The mechanical names belong to one
 // installation and the surviving material names belong to the division.
@@ -35,10 +43,21 @@ export class Separation<S extends symbol = symbol> {
   successors() {
     return this.#pieces.values();
   }
-  key(id: RegionId) {
+  #part(id: RegionId) {
     const piece = this.#pieces.get(id);
     if (!piece) throw RangeError("part outside this division");
-    return piece.key;
+    return piece;
+  }
+  key(id: RegionId) {
+    return this.#part(id).key;
+  }
+  destination(part: RegionId, point: Point<S>): Destination<S> {
+    const { region } = this.#part(part);
+    const at = Object.freeze(capturePoint(region.representation, point));
+    const where = locate(region, at);
+    if (where !== "boundary" && where !== "material")
+      throw RangeError("point outside successor");
+    return Object.freeze({ split: this, part, at });
   }
 }
 export function onCarrier<S extends symbol>(
