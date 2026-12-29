@@ -1,3 +1,5 @@
+import type { Elapsed, Advance } from "@promptctl/candymotion";
+import { result } from "./result.js";
 // Pass the monotonic host instant through which elapsed time has been
 // accounted for. Only a live timer can hand control back to the clock.
 export function host(
@@ -21,5 +23,34 @@ export function host(
       return true;
     }
     armed = { at, fire, cancel: arm(wake.delay.value, fire) };
+  };
+}
+
+export function playback<
+  T extends {
+    elapse: (ms: Elapsed) => Advance;
+    setRate: (rate: number) => Advance;
+  },
+>(time: T, start: number) {
+  // Quantize host instants once, before subtraction. Differences of
+  // fractional JS milliseconds can put an input on the preceding tick.
+  const micros = (now: number) => Math.round(now * 1000);
+  let through = micros(start);
+  function advance(now: number) {
+    const at = micros(now);
+    const outcome = time.elapse({
+      unit: "host ms",
+      value: (at - through) / 1000,
+    });
+    through = at;
+    return outcome;
+  }
+  return {
+    advance,
+    time,
+    speed(now: number, rate: number) {
+      result(advance(now));
+      result(time.setRate(rate));
+    },
   };
 }
