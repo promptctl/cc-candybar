@@ -3,7 +3,7 @@ import type { Point } from "./description.js";
 // [LAW:one-source-of-truth] A provider and a reader may use different
 // package instances. Carry the value through ordinary point copies.
 const precise = Symbol.for("@promptctl/candymotion/point");
-type Place = Point<symbol> & {
+type Place = Point<unknown> & {
   readonly [precise]?: {
     readonly x: number;
     readonly y: number;
@@ -27,6 +27,11 @@ function integer(n: number, shift: number) {
   const mantissa =
     own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
   return BigInt(mantissa) << BigInt(shift - own);
+}
+export function fraction(n: number) {
+  if (!Number.isFinite(n)) throw RangeError("expected a finite factor");
+  const shift = bits(n);
+  return [integer(n, shift), 1n << BigInt(shift)] as const;
 }
 // A finite quotient can have two operands larger than Number.MAX_VALUE.
 // Round once to the nearest binary64 significand, ties to even.
@@ -74,7 +79,7 @@ export function capture<S extends symbol>(frame: S, point: Place): Point<S> {
   const result = record ? { frame, x, y, [precise]: record } : { frame, x, y };
   return result;
 }
-function constructed<S extends symbol>(
+export function constructed<S>(
   frame: S,
   x: bigint,
   y: bigint,
@@ -145,6 +150,14 @@ export function crossing<S extends symbol>(
   return constructed(a.frame, ...cross(line(a, b), line(p, q)));
 }
 
+export function scalePoint<F>(frame: F, p: Place, top: bigint, bottom: bigint) {
+  const [x, y, z] = coordinates(p);
+  const result = constructed(frame, x * top, y * top, z * bottom);
+  if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
+    throw RangeError("unrepresentable coordinates");
+  return result;
+}
+
 export function translate<F extends symbol>(
   frame: F,
   p: Place,
@@ -159,4 +172,15 @@ export function translate<F extends symbol>(
   if (!Number.isFinite(result.x) || !Number.isFinite(result.y))
     throw RangeError("unrepresentable translation");
   return result;
+}
+
+export function vertical<S extends symbol>(
+  a: Point<S>,
+  b: Point<S>,
+  through: Point<S>,
+) {
+  if (!order("x", a, through)) return a;
+  if (!order("x", b, through)) return b;
+  const [x, , z] = coordinates(through);
+  return constructed(a.frame, ...cross(line(a, b), [z, 0n, -x]));
 }

@@ -53,9 +53,9 @@ if (world.revision !== before + 3) throw Error("merged distinct changes");
 
 const rows = new Float64Array([1, 4]);
 const pending: Array<() => void> = [];
-function row(index: number): Location<number> {
+function row(index: 0 | 1): Location<number> {
   return {
-    read: () => rows[index],
+    read: () => rows[index]!,
     prepare(value) {
       if (index === 1) pending.shift()?.();
       return {
@@ -85,6 +85,16 @@ pending.push(() => {
     throw Error("published during preparation");
 });
 result(pair(4, 5));
+// A later preparation can publish its own edit to a staged destination.
+pending.push(() => result(world.set(left, 6)));
+const conflict = pair(2, 3);
+if (
+  conflict.accepted ||
+  conflict.cause !== "conflicting writes" ||
+  rows.join() !== "6,5"
+)
+  throw Error("stale whole assignment");
+result(world.set(left, 4));
 const prior = world.revision;
 pending.push(() => result(world.connect([limit], { right: left })));
 const late = pair(9, 11);
@@ -188,3 +198,4 @@ if (
   result(world.read(panel)).width !== 10
 )
   throw Error("lost a retirement during preparation");
+void invalid;

@@ -1057,3 +1057,67 @@ the original until a side is chosen. Changing the accepted outline
 invalidates a pending cut. Moving just the pin allows the same proposal
 to resolve against the live point. Only the accepted edit publishes the
 new material and replacement connection.
+
+## Use an outline for collision
+
+`collision(await loadRapier(), region, { metresPerUnit: 1 })` converts
+material coordinates to body-local metres about the centroid. Supply
+`origin` in the material frame to use a different body origin. Use
+`metres(point)` and `material(localPoint)` to go between these frames.
+The conversion rejects collapsed contours and triangles with an
+unrepresentable signed area in native precision.
+
+The profile's `shape` is a Rapier compound for collision solving.
+Shared edges receive the fork's internal-edge correction. A raw ray from
+inside a triangle can still hit its diagonal. Use `locate` and
+`boundaryNormal` on the source region for material queries. See
+`example/rapier-profile.ts` for a rotating coordinate frame, a
+frictionless slider, and conversion of a comb with staggered teeth.
+
+For uniform plate material use `lamina(R, region, { metresPerUnit: 1,
+kilogramsPerSquareMetre: 1 })`. Pass the returned `collider` directly to
+`world.createCollider`. It includes the compound and the area, centre
+and polar moment integrated from the contours at the supplied density.
+Creating a fresh descriptor from just the triangles loses those mass
+properties. A dynamic body needs both its mass and central inertia and
+their reciprocals to fit in native precision. See `example/rapier-mass.ts`.
+
+Use `materialFrame(origin, metresPerUnit)` from the main package to place
+a point without building a native shape. Profiles provide the same methods.
+`world(point, pose)` takes the material point and the body's origin in
+world metres with its angle in radians. `metres(point)` retains the local
+frame for the inverse query. At the native boundary explicitly select
+`profile.local(x, y)` when the two numbers are in that profile's body
+coordinates. Another profile's local frame is distinct, even when it uses
+the same sheet. See `example/mark.ts` and `example/rapier-mark.ts`.
+
+Keep the returned point for a round trip through `metres` and `material`.
+As with cut intersections, a copy of just the two numbers can round a
+seam point onto a different face. Starting from native coordinates with
+`local` uses the supplied precision.
+
+## Change a physical assembly
+
+Install `assembly(draft, R, { gravity, bodies })` in a timed world edit
+and retain both returned bindings. The first reads the current frame
+and accepts membership edits. The second owns the solve. Withdraw both
+in one edit to end the entire assembly.
+
+A body has a description key `id`, a position in world metres, an optional
+angle in radians, a shape and fixed or dynamic motion. For a plate, supply
+`{ kind: "plate", region, metresPerUnit }`. Its body origin is the material
+centroid. A box supplies `{ kind: "box", halfWidth, halfHeight }` in metres.
+Dynamic density is kg/m² and initial velocities are m/s.
+
+In an accepted frame use `const id = frame.member(key)` at admission.
+Retain that identity and use `frame.get(id)` for later poses. The lookup
+function `frame.member` itself is stable across motion. Select it with
+`Object.is` for a subscription interested only in membership. Resolving
+the description key again selects the new occupant after replacement.
+
+Submit `world.set(state, { kind: "replace", id, body })`, or use
+`{ kind: "remove", id }` or `{ kind: "add", body }`. An edit can combine
+the change with other writes. A change of membership stages an independent
+native copy and copies the affected assembly's indexes. An ordinary step
+shares those indexes. Retained frames remain readable after disposal.
+See `example/rapier-members.ts` for slot reuse, rejection and a moving peer.

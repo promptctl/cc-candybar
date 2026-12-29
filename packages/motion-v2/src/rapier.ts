@@ -15,9 +15,14 @@ export function loadRapier(): Promise<typeof rapier> {
 
 export {
   boxes,
+  assembly,
+  type Body,
+  type BodyEdit,
+  type Assembly,
   type Box,
   type Scene,
   type Frame,
   type Strike,
   type Pose,
 } from "./rigid.js";
+export { collision, lamina, type Material, type Scale } from "./profile.js";

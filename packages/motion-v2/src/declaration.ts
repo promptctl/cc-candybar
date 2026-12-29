@@ -196,7 +196,9 @@ export interface Additions<W extends symbol> {
     provider: P,
     project: NoInfer<Projection<D, P, I>>,
   ): Local<Lifetime<W>>;
-  admit<T>(allocate: () => Location<T>): Local<Reference<W, T>>;
+  admit<T, Extra = never>(
+    allocate: () => Location<T, T | Extra>,
+  ): Local<Reference<W, T, T | Extra>>;
   slot<T>(
     description: Description<T>,
     ...policy: Retention<T>

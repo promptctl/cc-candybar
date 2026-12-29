@@ -363,7 +363,7 @@ function open<W extends symbol, Timed extends boolean = false>(
       } catch (error) {
         const stoppedAt = unavailable(target);
         if (stoppedAt) return stoppedAt;
-        if (error instanceof NumericalFault && round && request.interval) {
+        if (error instanceof NumericalFault && timing) {
           stopped = Object.freeze<Fault>({
             accepted: false,
             cause: "numerical fault",
@@ -372,7 +372,7 @@ function open<W extends symbol, Timed extends boolean = false>(
               error.diagnose(),
             ),
             revision,
-            tick: request.interval.start,
+            tick: timing.tick(),
           });
           return stopped;
         }
@@ -605,7 +605,7 @@ function open<W extends symbol, Timed extends boolean = false>(
       return one(allocate, (draft) => draft.admit(allocate));
     },
 
-    set<T>(target: Reference<W, T>, next: NoInfer<T>) {
+    set<T, Next = T>(target: Reference<W, T, Next>, next: NoInfer<Next>) {
       return change(target, (edit) => edit.set(target, next));
     },
 
