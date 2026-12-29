@@ -1,5 +1,12 @@
-import { drop, impacts, mark, type PartPicture } from "./rapier-part.js";
-import { repaint } from "./rapier-view.js";
+import {
+  drop,
+  impacts,
+  outline,
+  platform,
+  mark,
+  type PartPicture,
+} from "./rapier-part.js";
+import { presenter, repaint } from "./rapier-view.js";
 import { nativeCost, counted } from "./rapier-counters.js";
 import { R } from "./rapier-load.js";
 import { result } from "./result.js";
@@ -17,11 +24,24 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
   const pending = new Set<() => void>();
   let draws = 0;
   function attach(scale: number) {
+    const pane = globalThis.document?.createElement("div");
+    if (pane) {
+      pane.style.cssText =
+        "position:absolute;right:110%;width:" +
+        scale * 10 +
+        "px;height:" +
+        scale * 10 +
+        "px";
+      pane.ownerDocument.body.append(pane);
+    }
+    const display = pane && presenter(pane, [outline, platform.shape]);
     const lights: number[] = [];
     let last: PartPicture | undefined;
     const paint = repaint<PartPicture>(
       (shot, light) => {
         draws++;
+        display?.draw(shot, light);
+        const canvas = pane?.querySelector("canvas");
         if (
           shot.box !== scene.read().box ||
           (shot !== last && shot.tick < (last?.tick ?? 0))
@@ -32,9 +52,26 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
           const position = [
             x + mark.x * Math.cos(angle) - mark.y * Math.sin(angle),
             y + mark.x * Math.sin(angle) + mark.y * Math.cos(angle),
-          ];
+          ] as const;
           if (position.some((n) => !Number.isFinite(n * scale)))
             throw Error("invalid drawing");
+          if (canvas) {
+            const [u, v] = position;
+            const pixel = canvas
+              .getContext("2d")!
+              .getImageData(
+                (0.5 + u / 10) * canvas.width,
+                (0.81 - v / 10) * canvas.height,
+                1,
+                1,
+              ).data;
+            if (
+              pixel.join() !== "34,34,28,255" ||
+              canvas.dataset.tick !== String(shot.tick) ||
+              canvas.dataset.revision !== String(shot.revision)
+            )
+              throw Error("mark misplaced");
+          }
         }
         lights.push(light);
         last = shot;
@@ -55,6 +92,8 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
       detach() {
         view.unsubscribe();
         paint.dispose();
+        display?.dispose();
+        pane?.remove();
         if (view.failure) throw Error("observation failed");
       },
     };

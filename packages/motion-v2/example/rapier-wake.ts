@@ -1,7 +1,7 @@
 import { accepted } from "@promptctl/candymotion";
 import { captureLoad, type Body } from "@promptctl/candymotion/rapier";
 import { R, expect } from "./rapier-load.js";
-import { drop, hit, part, type PartPicture } from "./rapier-part.js";
+import { drop, impacts, hit, part, type PartPicture } from "./rapier-part.js";
 import { supported } from "./rapier-bench.js";
 import { result } from "./result.js";
 import { counted, nativeCost } from "./rapier-counters.js";
@@ -195,5 +195,23 @@ for (const rate of [1, 0.045, "changing"] as const)
     time.wake
   )
     throw Error("stale strike");
+  run.dispose();
+}
+
+// A later response from a second supported body is not the displayed landing.
+{
+  const run = drop(R, 0, [{ ...peer, y: 8 }, base]);
+  const onset = impacts();
+  const view = run.observe(onset.record);
+  const report = run.time.advance(250);
+  result(report);
+  if (
+    view.failure ||
+    onset.response !== 75 ||
+    !report.transfers.some(
+      (t) => t.kind === "solved" && t.interval.end.value === 124,
+    )
+  )
+    throw Error("wrong floor response");
   run.dispose();
 }

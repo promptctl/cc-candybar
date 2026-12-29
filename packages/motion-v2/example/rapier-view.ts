@@ -57,19 +57,17 @@ export function presenter(
       for (let j = -Math.ceil(h / grid); j < 0; j++)
         c.fillRect(i * grid, j * grid, 1.6, 1.6);
     }
-    function place(
-      p: Transform,
-      shape: Rectangle,
-      paint: (a: number, b: number) => void,
-    ) {
+    function place(p: Transform, paint: () => void) {
       c.save();
       c.translate(p.x * scale, -p.y * scale);
       c.rotate(-p.angle);
-      paint(shape.halfWidth * scale, shape.halfHeight * scale);
+      paint();
       c.restore();
     }
     if (support)
-      place(support, base, (a, b) => {
+      place(support, () => {
+        const a = base.halfWidth * scale,
+          b = base.halfHeight * scale;
         c.fillStyle = "#334147";
         c.fillRect(-a, -b, 2 * a, 2 * b);
         c.save();
@@ -94,59 +92,57 @@ export function presenter(
     c.fillRect(-w * 0.5 + 24, -scale, 13, 1.5);
     c.fillRect(-w * 0.5 + 24, -scale, 1.5, scale - 40);
     if (!box) return;
-    if ("contours" in shape) {
-      c.save();
-      c.translate(box.x * scale, -box.y * scale);
-      c.rotate(-box.angle);
-      c.beginPath();
-      for (const contour of shape.contours) {
-        contour.forEach(({ x, y }, i) =>
-          i === 0
-            ? c.moveTo(x * scale, -y * scale)
-            : c.lineTo(x * scale, -y * scale),
+    place(box, () => {
+      if ("contours" in shape) {
+        c.beginPath();
+        for (const contour of shape.contours) {
+          contour.forEach(({ x, y }, i) =>
+            i === 0
+              ? c.moveTo(x * scale, -y * scale)
+              : c.lineTo(x * scale, -y * scale),
+          );
+          c.closePath();
+        }
+        const metal = c.createLinearGradient(
+          -scale,
+          -2 * scale,
+          scale,
+          2 * scale,
         );
-        c.closePath();
-      }
-      const metal = c.createLinearGradient(
-        -scale,
-        -2 * scale,
-        scale,
-        2 * scale,
-      );
-      metal.addColorStop(0, "#ffda93");
-      metal.addColorStop(1, "#ee8341");
-      c.fillStyle = metal;
-      c.fill("evenodd");
-      c.strokeStyle = "#ffe1ad";
-      c.lineWidth = 1.5;
-      c.stroke();
-      if (light) {
-        c.save();
-        c.globalAlpha = light;
-        c.shadowBlur = 18;
-        c.shadowColor = "#fff1c2";
-        c.fillStyle = "#fff3bd";
+        metal.addColorStop(0, "#ffda93");
+        metal.addColorStop(1, "#ee8341");
+        c.fillStyle = metal;
         c.fill("evenodd");
-        c.restore();
+        c.strokeStyle = "#ffe1ad";
+        c.lineWidth = 1.5;
+        c.stroke();
+        if (light) {
+          c.save();
+          c.globalAlpha = light;
+          c.shadowBlur = 18;
+          c.shadowColor = "#fff1c2";
+          c.fillStyle = "#fff3bd";
+          c.fill("evenodd");
+          c.restore();
+        }
+        c.beginPath();
+        c.moveTo(-6, 0);
+        c.lineTo(6, 0);
+        c.moveTo(0, -6);
+        c.lineTo(0, 6);
+        c.strokeStyle = "#603814";
+        c.stroke();
+        c.translate(shape.mark.x * scale, -shape.mark.y * scale);
+        c.beginPath();
+        c.arc(0, 0, scale * 0.155, 0, Math.PI * 2);
+        c.fillStyle = "#22221c";
+        c.fill();
+        c.strokeStyle = "#fff7cd";
+        c.stroke();
+        return;
       }
-      c.beginPath();
-      c.moveTo(-6, 0);
-      c.lineTo(6, 0);
-      c.moveTo(0, -6);
-      c.lineTo(0, 6);
-      c.strokeStyle = "#603814";
-      c.stroke();
-      c.translate(shape.mark.x * scale, -shape.mark.y * scale);
-      c.beginPath();
-      c.arc(0, 0, scale * 0.155, 0, Math.PI * 2);
-      c.fillStyle = "#22221c";
-      c.fill();
-      c.strokeStyle = "#fff7cd";
-      c.stroke();
-      c.restore();
-      return;
-    }
-    place(box, shape, (a, b) => {
+      const a = shape.halfWidth * scale,
+        b = shape.halfHeight * scale;
       const gradient = c.createLinearGradient(-a, -b, a, b);
       gradient.addColorStop(0, "#ffce7e");
       gradient.addColorStop(1, "#f89146");

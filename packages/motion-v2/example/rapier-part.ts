@@ -105,8 +105,19 @@ export const outline = {
 export function impacts() {
   let response: number | undefined;
   return {
-    record({ contacts, tick }: Pick<PartPicture, "contacts" | "tick">) {
-      if (contacts.some((c) => c.kind === "solved" && c.began)) response = tick;
+    record({
+      contacts,
+      box,
+      support,
+    }: Pick<PartPicture, "contacts" | "box" | "support">) {
+      const began = contacts.find(
+        (c) =>
+          c.kind === "solved" &&
+          c.began &&
+          ((c.from === box?.id && c.to === support?.id) ||
+            (c.to === box?.id && c.from === support?.id)),
+      );
+      if (began) response = began.interval.end.value;
     },
     get response() {
       return response;
