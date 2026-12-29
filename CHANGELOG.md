@@ -1,3 +1,9 @@
+## [1.399.0](https://github.com/promptctl/cc-candybar/compare/v1.398.0...v1.399.0) (2026-12-29)
+
+### Features
+
+* **motion:** identify material bonds and observe surviving regions ([#1379](https://github.com/promptctl/cc-candybar/issues/1379)) ([ccd844e](https://github.com/promptctl/cc-candybar/commit/ccd844e7a577608a0828936ba3dda7181e1d5798))
+
 ## [1.398.0](https://github.com/promptctl/cc-candybar/compare/v1.397.0...v1.398.0) (2026-12-29)
 
 ### Features
