@@ -1,15 +1,13 @@
 import type { Point } from "./description.js";
 import { capturePoint, type Selection, type Matches } from "./geometry.js";
 
-import { turn, precision, integer, ratio } from "./planar.js";
+import { turn, order, coordinates, common, ratio } from "./planar.js";
 
 type Place = Point<symbol>;
 function between(a: Place, b: Place, p: Place) {
   return (
-    Math.min(a.x, b.x) <= p.x &&
-    p.x <= Math.max(a.x, b.x) &&
-    Math.min(a.y, b.y) <= p.y &&
-    p.y <= Math.max(a.y, b.y)
+    order("x", a, p) * order("x", b, p) <= 0 &&
+    order("y", a, p) * order("y", b, p) <= 0
   );
 }
 
@@ -70,8 +68,8 @@ export function contains(loop: readonly Place[], p: Place) {
     if (p.x > Math.max(a.x, b.x) || disjoint(a.y, b.y, p.y, p.y)) continue;
     const where = side(a, b, p);
     if (where === "wall") return "boundary";
-    const ascending = a.y <= p.y && b.y > p.y;
-    const descending = a.y > p.y && b.y <= p.y;
+    const ascending = order("y", a, p) <= 0 && order("y", b, p) > 0;
+    const descending = order("y", a, p) > 0 && order("y", b, p) <= 0;
     if ((ascending && where > 0) || (descending && where < 0)) inside = !inside;
   }
   return inside;
@@ -93,7 +91,7 @@ function coverage(
 }
 
 function compare(a: Place, b: Place) {
-  return a.y - b.y || a.x - b.x;
+  return order("y", a, b) || order("x", a, b);
 }
 
 // The lowest, leftmost extreme has a convex turn on a simple loop.
@@ -196,18 +194,23 @@ function integrateArea(
   region: Region<symbol>,
   moment?: (weight: bigint, x: bigint, y: bigint) => void,
 ) {
-  let shift = 0;
-  for (const loop of region.contours)
-    for (const point of loop) shift = Math.max(shift, precision(point));
-  const scale = 1n << BigInt(shift);
+  let scale = 1n;
+  const loops = region.contours.map((loop) =>
+    loop.map((point) => {
+      const value = coordinates(point);
+      scale = common(scale, value[2]);
+      return value;
+    }),
+  );
+  function lift([x, y, z]: ReturnType<typeof coordinates>) {
+    const multiplier = scale / z;
+    return [x * multiplier, y * multiplier] as const;
+  }
   let twice = 0n;
-  for (const contour of region.contours) {
-    const last = contour.at(-1)!;
-    let x = integer(last.x, shift),
-      y = integer(last.y, shift);
+  for (const contour of loops) {
+    let [x, y] = lift(contour.at(-1)!);
     for (const p of contour) {
-      const nextX = integer(p.x, shift),
-        nextY = integer(p.y, shift);
+      const [nextX, nextY] = lift(p);
       const weight = x * nextY - y * nextX;
       twice += weight;
       moment?.(weight, x + nextX, y + nextY);

@@ -1,39 +1,32 @@
 import type { Point } from "./description.js";
 
-type Place = Point<symbol>;
+// [LAW:one-source-of-truth] A provider and a reader may use different
+// package instances. Carry the value through ordinary point copies.
+const precise = Symbol.for("@promptctl/candymotion/point");
+type Place = Point<symbol> & {
+  readonly [precise]?: {
+    readonly x: number;
+    readonly y: number;
+    readonly value: Coordinates;
+  };
+};
+function retained(p: Place, x = p.x, y = p.y) {
+  const data = p[precise];
+  return data && x === data.x && y === data.y ? data : undefined;
+}
 // A binary64 coordinate has at most 53 significant bits. Use an integer
 // grid fine enough to keep all of them, down to the smallest subnormal.
 function bits(n: number) {
   if (Number.isInteger(n)) return 0;
   return Math.min(1074, 53 - Math.floor(Math.log2(Math.abs(n))));
 }
-export function precision({ x, y }: Place) {
-  return Math.max(bits(x), bits(y));
-}
-export function integer(n: number, shift: number) {
+function integer(n: number, shift: number) {
   const own = bits(n);
   // Scale the significand before shifting to the common grid. A single
   // floating-point multiplier cannot span the full range of exponents.
   const mantissa =
     own > 1023 ? n * 2 ** 1023 * 2 ** (own - 1023) : n * 2 ** own;
   return BigInt(mantissa) << BigInt(shift - own);
-}
-// [LAW:one-source-of-truth] Orientation needs only the sign. A cut uses
-// the magnitudes of the same determinant on a common scale.
-function determinant(a: Place, b: Place, shift: number) {
-  const x = integer(a.x, shift),
-    y = integer(a.y, shift);
-  const dx = integer(b.x, shift) - x,
-    dy = integer(b.y, shift) - y;
-  return (v: Place) =>
-    dx * (integer(v.y, shift) - y) - dy * (integer(v.x, shift) - x);
-}
-export function turn(a: Place, b: Place, p: Place) {
-  if (a.x === b.x) return Math.sign(a.x - p.x) * Math.sign(b.y - a.y);
-  if (a.y === b.y) return Math.sign(p.y - a.y) * Math.sign(b.x - a.x);
-  const shift = Math.max(precision(a), precision(b), precision(p));
-  const cross = determinant(a, b, shift)(p);
-  return cross < 0n ? -1 : cross > 0n ? 1 : 0;
 }
 // A finite quotient can have two operands larger than Number.MAX_VALUE.
 // Round once to the nearest binary64 significand, ties to even.
@@ -53,31 +46,88 @@ export function ratio(n: bigint, d: bigint): number {
   return Number(roundUp ? q + 1n : q) * 2 ** power;
 }
 
-// Interpolate a strict crossing once for both sides. Round only the final
-// coordinates, even at a very shallow angle.
+// [LAW:one-source-of-truth] A constructed point may have no exact binary
+// coordinates. Keep the common denominator on that immutable value so a
+// later cut, query or measurement still sees the intersection it came from.
+type Coordinates = readonly [bigint, bigint, bigint];
+
+export function common(a: bigint, b: bigint) {
+  if (a === b) return a;
+  return (a / gcd(a, b)) * b;
+}
+function gcd(a: bigint, b: bigint) {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return a < 0n ? -a : a;
+}
+
+export function coordinates(p: Place): Coordinates {
+  const record = retained(p);
+  if (record) return record.value;
+  const shift = Math.max(bits(p.x), bits(p.y));
+  return [integer(p.x, shift), integer(p.y, shift), 1n << BigInt(shift)];
+}
+export function capture<S extends symbol>(frame: S, point: Point<S>): Point<S> {
+  const { x, y } = point;
+  if (!Number.isFinite(x) || !Number.isFinite(y))
+    throw new RangeError("non-finite coordinate");
+  const record = retained(point, x, y);
+  const result = record ? { frame, x, y, [precise]: record } : { frame, x, y };
+  return result;
+}
+function constructed<S extends symbol>(
+  frame: S,
+  x: bigint,
+  y: bigint,
+  z: bigint,
+): Point<S> {
+  const factor = gcd(gcd(x, y), z) * (z < 0n ? -1n : 1n);
+  const value: Coordinates = Object.freeze([
+    x / factor,
+    y / factor,
+    z / factor,
+  ]);
+  const point = {
+    frame,
+    x: ratio(value[0], value[2]),
+    y: ratio(value[1], value[2]),
+  };
+  return Object.freeze({
+    ...point,
+    [precise]: Object.freeze({ x: point.x, y: point.y, value }),
+  });
+}
+
+function sign(n: bigint) {
+  return n < 0n ? -1 : n > 0n ? 1 : 0;
+}
+export function order(axis: "x" | "y", a: Place, b: Place) {
+  if (a[axis] !== b[axis]) return Math.sign(a[axis] - b[axis]);
+  if (a === b || (!retained(a) && !retained(b))) return 0;
+  const u = coordinates(a),
+    v = coordinates(b),
+    i = axis === "x" ? 0 : 1;
+  return sign(u[i] * v[2] - v[i] * u[2]);
+}
+
+// Lines and points both use homogeneous coordinates. The cross product
+// joins two points into a line or intersects two lines at a point.
+function cross([x, y, z]: Coordinates, [u, v, w]: Coordinates): Coordinates {
+  return [y * w - z * v, z * u - x * w, x * v - y * u];
+}
+const line = (a: Place, b: Place) => cross(coordinates(a), coordinates(b));
+
+export function turn(a: Place, b: Place, p: Place) {
+  if (!order("x", a, b)) return order("x", a, p) * order("y", b, a);
+  if (!order("y", a, b)) return order("y", p, a) * order("x", b, a);
+  const [x, y, z] = line(a, b),
+    [u, v, w] = coordinates(p);
+  return sign(x * u + y * v + z * w);
+}
 export function crossing<S extends symbol>(
   a: Point<S>,
   b: Point<S>,
   p: Point<S>,
   q: Point<S>,
-): Point<S> {
-  const shift = Math.max(
-    precision(a),
-    precision(b),
-    precision(p),
-    precision(q),
-  );
-  const side = determinant(a, b, shift);
-  function distance(v: Point<S>) {
-    const d = side(v);
-    return d < 0n ? -d : d;
-  }
-  const u = distance(p),
-    v = distance(q);
-  const mix = (m: number, n: number) =>
-    ratio(
-      integer(m, shift) * v + integer(n, shift) * u,
-      (u + v) << BigInt(shift),
-    );
-  return Object.freeze({ frame: a.frame, x: mix(p.x, q.x), y: mix(p.y, q.y) });
+) {
+  return constructed(a.frame, ...cross(line(a, b), line(p, q)));
 }

@@ -1010,8 +1010,8 @@ region's own frame. Captured contours run with material on the left.
 moment. `measure(region)` returns both that area and the
 centroid as a point in the selected representation. The centroid can lie
 outside the material, as in the hollow plate in `example/measure.ts`.
-The calculation lifts the supplied binary coordinates to a common power-of-two
-scale, sums exact signed products and returns numeric measurements.
+The calculation lifts coordinates to a common scale, sums exact signed
+products and returns numeric measurements.
 Orientation uses the same exact coordinates. An area that cannot be
 represented by a positive finite number raises a RangeError.
 Measurements use no world, density, renderer or solver.
@@ -1032,7 +1032,9 @@ The line extends through both points. Each part retains its `region` and
 the region whole. The two walls of an opening never create a bridge across it.
 See `example/cut.ts` for a hollow plate, a diagonal and a three-part cut.
 
-Intersections round once to binary coordinates. A result that cannot be
+An intersection keeps its exact proportions internally. Keep the point or use
+`capturePoint` to query it again. Reconstructing it from just its numeric
+`x` and `y` uses those rounded coordinates. A result that cannot be
 represented as simple, disjoint contours raises a RangeError. For instance,
 a line grazing a hole at one vertex can leave a hole touching the new outline.
 The source remains unchanged.

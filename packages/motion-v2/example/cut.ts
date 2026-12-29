@@ -109,3 +109,52 @@ if (
   )
 )
   throw Error("rounded crossing");
+
+// A reflex point on the line separates two tips. Rotating the line through
+// that point changes the connected components without creating a sliver.
+const tips = new Region(frame, [[p(0, 0), p(4, 0), p(4, 4), p(2, 2), p(0, 4)]]);
+split(tips, p(0, 2), p(1, 2), 2, 2, 8);
+const nested = new Region(frame, [
+  square(0, 10),
+  square(1, 9),
+  square(2, 8),
+  square(3, 7),
+]);
+split(nested, p(0.5, 0), p(0.5, 1), 5, 20, 31);
+split(nested, p(5, 0), p(5, 1), 10, 10, 18, 18);
+
+const unit = new Region(frame, [square(0, 1)]);
+const oblique = cut(unit, p(0, 0), p(3, 1));
+for (const { region } of oblique) {
+  if (
+    locate(region, p(3 / 8, 1 / 8)) !== "boundary" ||
+    cut(region, p(3, 1), p(0, 0))[0]?.region !== region
+  )
+    throw Error("rounded away exact seam");
+}
+for (const y of [1 / 8 - 2 ** -56, 1 / 8 + 2 ** -55]) {
+  if (
+    oblique
+      .map((part) => locate(part.region, p(3 / 8, y)))
+      .sort()
+      .join() !== "exterior,material"
+  )
+    throw Error("merged distinct sides");
+}
+const wedge = new Region(frame, [[p(0, 0), p(3, 1), p(0, 1)]]);
+for (const part of cut(wedge, p(1, 0), p(1, 1))) {
+  for (const edge of part.newEdges)
+    for (const tip of [edge.start, edge.end])
+      if (locate(wedge, tip) !== "boundary")
+        throw Error("lost source boundary");
+}
+
+const upper = oblique.find(
+  (part) => locate(part.region, p(0.5, 0.75)) === "material",
+)!;
+const copied = new Region(
+  frame,
+  upper.region.contours.map((loop) => loop.map((v) => ({ ...v }))),
+);
+if (locate(copied, p(3 / 8, 1 / 8)) !== "boundary")
+  throw Error("copied crossing");

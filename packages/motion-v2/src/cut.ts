@@ -1,7 +1,7 @@
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { Region, contains, edges, winding } from "./region.js";
-import { turn, crossing } from "./planar.js";
+import { turn, crossing, order } from "./planar.js";
 
 export interface CutEdge<S extends symbol> {
   readonly start: Point<S>;
@@ -15,69 +15,68 @@ export interface CutPart<S extends symbol> {
   readonly newEdges: ReadonlyArray<CutEdge<S>>;
 }
 
-type Wall<S extends symbol> = CutEdge<S> & { readonly fresh: boolean };
-interface Loop<S extends symbol> {
-  points: Array<Point<S>>;
-  fresh: Array<CutEdge<S>>;
+// [LAW:types-are-the-program] A split starts one inherited wall and
+// at most one cut edge at a vertex on each side of the line.
+function side<S extends symbol>() {
+  return {
+    inherited: new Map<Point<S>, Point<S>>(),
+    seams: new Map<Point<S>, Point<S>>(),
+  };
 }
+type Side<S extends symbol> = ReturnType<typeof side<S>>;
 
-function outlines<S extends symbol>(walls: Array<Wall<S>>) {
-  const inherited = new Map<Point<S>, Wall<S>>(),
-    seams = new Map<Point<S>, Wall<S>>();
-  for (const wall of walls)
-    (wall.fresh ? seams : inherited).set(wall.start, wall);
-  const remaining = new Set(walls);
-  const loops: Array<Loop<S>> = [];
-  for (const first of walls) {
-    if (!remaining.has(first)) continue;
+function* outlines<S extends symbol>({ inherited, seams }: Side<S>) {
+  // Each outline contains some original material. Follow it in order,
+  // consuming each wall once. At a vertex where two parts just touch,
+  // turn from an original wall onto the seam and back on the other side.
+  for (const start of inherited.keys()) {
     const points: Array<Point<S>> = [],
       fresh: Array<CutEdge<S>> = [];
-    let wall = first;
+    let p = start;
     do {
-      if (!remaining.delete(wall)) throw RangeError("non-simple cut outline");
-      points.push(wall.start);
-      if (wall.fresh) fresh.push(wall);
-      // At a reflex vertex touched by the line, each incoming wall turns
-      // onto a seam and vice versa. This separates point-touching parts.
-      const next =
-        (wall.fresh ? inherited : seams).get(wall.end) ??
-        (wall.fresh ? seams : inherited).get(wall.end);
-      if (!next) throw RangeError("open cut outline");
-      wall = next;
-    } while (wall !== first);
-    loops.push({ points, fresh });
+      points.push(p);
+      const end = inherited.get(p);
+      if (!end) throw RangeError("open cut outline");
+      inherited.delete(p);
+      p = end;
+      while (seams.has(p)) {
+        points.push(p);
+        const end = seams.get(p)!;
+        seams.delete(p);
+        fresh.push(Object.freeze({ start: p, end }));
+        p = end;
+        if (p === start || inherited.has(p)) break;
+      }
+    } while (p !== start);
+    yield { points, fresh };
   }
-  return loops;
 }
 
-function parts<S extends symbol>(
-  frame: S,
-  walls: Array<Wall<S>>,
-): Array<CutPart<S>> {
-  const positive: Array<{ outline: Loop<S>; holes: Array<Array<Point<S>>> }> =
-      [],
+function parts<S extends symbol>(frame: S, walls: Side<S>): Array<CutPart<S>> {
+  const positive: Array<{
+      points: Array<Point<S>>;
+      fresh: Array<CutEdge<S>>;
+      holes: Array<Array<Point<S>>>;
+    }> = [],
     holes: Array<Array<Point<S>>> = [];
   for (const loop of outlines(walls)) {
-    if (winding(loop.points).ccw) positive.push({ outline: loop, holes: [] });
+    if (winding(loop.points).ccw) positive.push({ ...loop, holes: [] });
     else holes.push(loop.points);
   }
   for (const hole of holes) {
     let owner: (typeof positive)[number] | undefined;
     for (const part of positive) {
-      if (contains(part.outline.points, hole[0]!) !== true) continue;
-      if (
-        !owner ||
-        contains(owner.outline.points, part.outline.points[0]!) === true
-      )
+      if (contains(part.points, hole[0]!) !== true) continue;
+      if (!owner || contains(owner.points, part.points[0]!) === true)
         owner = part;
     }
     if (!owner) throw RangeError("unrepresentable cut opening");
     owner.holes.push(hole);
   }
   try {
-    return positive.map(({ outline, holes }) => ({
-      region: new Region(frame, [outline.points, ...holes]),
-      newEdges: outline.fresh,
+    return positive.map(({ points, fresh, holes }) => ({
+      region: new Region(frame, [points, ...holes]),
+      newEdges: Object.freeze(fresh),
     }));
   } catch (cause) {
     throw new RangeError("cut result requires non-touching simple contours", {
@@ -97,14 +96,14 @@ export function cut<S extends symbol>(
   if (a.x === b.x && a.y === b.y)
     throw RangeError("a line requires distinct points");
   const axis = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? "x" : "y";
-  const sign = Math.sign(b[axis] - a[axis]);
-  const along = (p: Point<S>, q: Point<S>) => sign * (p[axis] - q[axis]);
+  const sign = order(axis, b, a);
+  const along = (p: Point<S>, q: Point<S>) => sign * order(axis, p, q);
   const changes = new Map<Point<S>, number>();
-  const left: Array<Wall<S>> = [],
-    right: Array<Wall<S>> = [];
+  const left = side<S>(),
+    right = side<S>();
   function wall(start: Point<S>, end: Point<S>, s: number, t: number) {
     const positive = (s || t || along(end, start)) > 0;
-    (positive ? left : right).push({ start, end, fresh: false });
+    (positive ? left : right).inherited.set(start, end);
     // A directed wall ending on the line opens a gap on its left side.
     // An outgoing wall closes it. Collinear walls span no missing material.
     if (!s) changes.set(start, (changes.get(start) ?? 0) - Number(positive));
@@ -122,19 +121,19 @@ export function cut<S extends symbol>(
     }
   let balance = 0,
     previous: Point<S> | undefined;
-  const size = left.length;
+
   for (const at of [...changes.keys()].sort(along)) {
     if (previous) {
       if (!along(previous, at))
         throw RangeError("indistinguishable cut points");
       if (balance) {
-        left.push({ start: previous, end: at, fresh: true });
-        right.push({ start: at, end: previous, fresh: true });
+        left.seams.set(previous, at);
+        right.seams.set(at, previous);
       }
     }
     balance += changes.get(at)!;
     previous = at;
   }
-  if (size === left.length) return [{ region, newEdges: [] }];
+  if (!left.seams.size) return [{ region, newEdges: [] }];
   return [...parts(frame, left), ...parts(frame, right)];
 }
