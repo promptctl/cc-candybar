@@ -4,15 +4,22 @@
     {
       "version": "pr-1368",
       "ref": "refs/pull/1368/merge",
-      "sha": "15fe991d555d002c383a9b4a0302fdf00a156f87",
-      "timestamp": "2026-12-29T09:10:09.644Z",
+      "sha": "8997740de61e7c90f3355034d23498108e81dfd7",
+      "timestamp": "2026-12-29T09:12:41.067Z",
       "commits": [
         {
-          "sha": "15fe991d555d002c383a9b4a0302fdf00a156f87",
+          "sha": "8997740de61e7c90f3355034d23498108e81dfd7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:06:46Z",
-          "message": "Merge e14f4abe8067f60a8b285229ad98d453a2f9ecfc into df17a424438e3b8273ea04e6a3effe593304f042\n"
+          "timestamp": "2026-12-29T09:09:13Z",
+          "message": "Merge b00e28cfd5eefbed58bccf5628b79a5671d0fb53 into df17a424438e3b8273ea04e6a3effe593304f042\n"
+        },
+        {
+          "sha": "b00e28cfd5eefbed58bccf5628b79a5671d0fb53",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T02:09:00-07:00",
+          "message": "fix(webkit): accept hover messages without a mouseDown field\n"
         },
         {
           "sha": "e14f4abe8067f60a8b285229ad98d453a2f9ecfc",
