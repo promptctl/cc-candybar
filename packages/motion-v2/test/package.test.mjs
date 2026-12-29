@@ -194,6 +194,36 @@ assert.ok(world.time.advance(1).accepted);
 assert.ok(world.dispose().accepted);
 `,
   });
+  // The extension and the owning world have different JS constructors.
+  execFileSync(process.execPath, ["--input-type=module"], {
+    cwd: extension,
+    input: `
+import assert from "node:assert/strict";
+import {timed} from "../consumer.js";
+import {assembly,loadRapier} from "@promptctl/candymotion/rapier";
+const R=await loadRapier(), damage=new WebAssembly.RuntimeError("snapshot");
+let trap=false;
+class World extends R.World{
+  takeSnapshot(){
+    const data=super.takeSnapshot();
+    if(trap)throw damage;
+    return data;
+  }
+}
+const id=Symbol("support");
+const [state]=timed.edit(d=>assembly(d,{...R,World},{gravity:{x:0,y:0},bodies:[
+  {id,x:0,y:0,shape:{kind:"box",halfWidth:2,halfHeight:.5},motion:{kind:"fixed"}}
+]})).result;
+assert.ok(timed.time.advance(1).accepted);
+trap=true;
+const result=timed.set(state,{kind:"remove",id:timed.read(state).result.member(id)});
+assert.equal(result.cause,"numerical fault");
+assert.equal(result.target,state);
+assert.equal(result.error,damage);
+assert.equal(timed.time.advance(1).accepted,false);
+assert.ok(timed.dispose().accepted);
+`,
+  });
   run(cwd, solvers, "ES2022,ESNext.Disposable,DOM");
 });
 

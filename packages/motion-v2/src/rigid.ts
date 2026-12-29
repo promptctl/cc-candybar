@@ -204,9 +204,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
   };
   return {
     engine,
-    remove(id: symbol) {
-      const member = bodies.get(id);
-      if (!member) throw RangeError("inactive body");
+    remove(id: symbol, member: { key: symbol; handle: number }) {
       world.removeRigidBody(world.getRigidBody(member.handle));
       bodies.delete(id);
       dynamic.delete(member.handle);
@@ -271,8 +269,13 @@ function build(
 function create(rapier: Native, { x, y }: Scene["gravity"]) {
   return new rapier.World({ x: finite(x), y: finite(y) });
 }
-function insert(rapier: Fork, draft: ReturnType<typeof populate>, body: Body) {
-  const { id, x, y, motion, angle = 0, shape } = body;
+function insert(
+  rapier: Fork,
+  draft: ReturnType<typeof populate>,
+  body: Body,
+  id = body.id,
+) {
+  const { x, y, motion, angle = 0, shape } = body;
   draft.add(
     { id, x, y, motion },
     Symbol("body"),
@@ -338,23 +341,36 @@ function observe(
 function participant(rapier?: Fork) {
   let engine: Engine;
   let proposed: Engine["current"] | undefined;
+  let retired = false;
   function install(value: Engine): Location<Frame, Frame | BodyEdit> {
     engine = value;
     return {
       read: () => engine.current.value,
       prepare(next) {
         if ("kind" in next && rapier) {
+          // Resolve identities before touching live native state. Even a
+          // snapshot can trap, so a stale request must never take one.
           const base = engine;
+          const { kind } = next;
+          if (kind !== "replace" && kind !== "remove" && kind !== "add")
+            throw RangeError("unknown body edit");
+          const id = kind === "add" ? undefined : next.id;
+          const member = id && base.bodies.get(id);
+          if (kind !== "add" && !member) throw RangeError("inactive body");
+          const body = kind === "remove" ? undefined : next.body;
+          const key = body?.id;
+          if (
+            kind !== "remove" &&
+            (!key || (base.names.has(key) && base.names.get(key) !== id))
+          )
+            throw RangeError("missing or occupied body key");
+          if (retired || engine !== base) throw RangeError("inactive assembly");
           const updated = build(
             rapier,
             base.simulation.copy(),
             (draft) => {
-              const { kind } = next;
-              if (kind === "remove" || kind === "replace")
-                draft.remove(next.id);
-              if (kind === "add" || kind === "replace")
-                insert(rapier, draft, next.body);
-              else if (kind !== "remove") throw RangeError("unknown body edit");
+              if (id && member) draft.remove(id, member);
+              if (body && key) insert(rapier, draft, body, key);
             },
             base,
           );
@@ -382,6 +398,7 @@ function participant(rapier?: Fork) {
         };
       },
       retire() {
+        retired = true;
         engine.simulation.retire();
       },
     };

@@ -269,6 +269,18 @@ for (const site of ["ordinary", "live", "copy"]) {
   const frame = result(host.read(group)),
     revision = host.revision;
   failed = true;
+  if (
+    host.set(group, { kind: "remove", id: a }).accepted ||
+    host.set(group, { kind: "add", body: first }).accepted ||
+    host.set(group, {
+      kind: "replace",
+      id: frame.member(other.id)!,
+      body: first,
+    }).accepted ||
+    host.fault ||
+    !failed
+  )
+    throw Error("copied invalid membership");
   const refused = host.set(group, {
     kind: "remove",
     id: frame.member(other.id)!,

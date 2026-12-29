@@ -1,4 +1,4 @@
-import { StateLoss } from "./provision.js";
+import { stateLoss } from "./provision.js";
 import type { World } from "@promptctl/rapier2d-compat";
 import type { LostState } from "./evolution.js";
 
@@ -40,7 +40,7 @@ export function recoverable<T>(
       try {
         snapshot = live.takeSnapshot();
       } catch (error) {
-        if (lost(error)) throw new StateLoss(error);
+        if (lost(error)) throw { [stateLoss]: error };
         throw error;
       }
       return native.restoreSnapshot(snapshot);
