@@ -4,15 +4,22 @@
     {
       "version": "pr-1361",
       "ref": "refs/pull/1361/merge",
-      "sha": "b2d30d0cfde8f579aca3443101f523d5630ee34c",
-      "timestamp": "2026-12-29T00:22:05.796Z",
+      "sha": "eedb954cef06a923c9d2b8b6e8c9ff50b450202a",
+      "timestamp": "2026-12-29T00:26:09.641Z",
       "commits": [
         {
-          "sha": "b2d30d0cfde8f579aca3443101f523d5630ee34c",
+          "sha": "eedb954cef06a923c9d2b8b6e8c9ff50b450202a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T17:19:42-07:00",
-          "message": "Merge abf6ed32a8b462d03e76968466a168bbfaeed52b into 51e5139278f39522a8f83ef7dcbbf2f858ce6839\n"
+          "timestamp": "2026-12-29T00:24:16Z",
+          "message": "Merge a685d04f863b3d79fa470c524bb25e9cac9a0e6b into 51e5139278f39522a8f83ef7dcbbf2f858ce6839\n"
+        },
+        {
+          "sha": "a685d04f863b3d79fa470c524bb25e9cac9a0e6b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T17:24:02-07:00",
+          "message": "fix(motion): derive wall directions and endpoint order from exact crossings\n"
         },
         {
           "sha": "abf6ed32a8b462d03e76968466a168bbfaeed52b",
