@@ -36,7 +36,12 @@ test("startup receipts and paint failures reach the daemon once alongside turn d
     warn: fail,
     ended: fail,
   });
-  engine.receive(JSON.stringify({ kind: "boot", boot: bootOf() }));
+  engine.receive(
+    JSON.stringify({
+      kind: "boot",
+      boot: { ...bootOf(), nativeWindowSupported: true },
+    }),
+  );
   const { renderer } = host;
   try {
     const { context } = await openedSession(
