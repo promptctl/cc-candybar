@@ -1,5 +1,5 @@
 import { stateLoss } from "./provision.js";
-import type { World } from "@promptctl/rapier2d-compat";
+import type { World, EventQueue } from "@promptctl/rapier2d-compat";
 import type { LostState } from "./evolution.js";
 
 export class InvalidState extends RangeError {}
@@ -15,7 +15,7 @@ function lost(error: unknown) {
 export function recoverable<T>(
   native: Pick<typeof World, "restoreSnapshot">,
   initial: World,
-  integrate: (world: World, input: T) => void,
+  integrate: (world: World, input: T, events?: EventQueue) => void,
 ) {
   let live = initial;
   let accepted = 0;
@@ -52,6 +52,7 @@ export function recoverable<T>(
       seconds: number,
       input: T,
       measure: (world: World) => Reading,
+      events?: EventQueue,
     ): LostState | { kind: "advanced"; reading: Reading } {
       if (saved && accepted !== attempts.length) {
         try {
@@ -71,7 +72,7 @@ export function recoverable<T>(
           attempts.length = 0;
         }
         attempts.push(input);
-        integrate(live, input);
+        integrate(live, input, events);
         return { kind: "advanced", reading: measure(live) };
       } catch (error) {
         if (lost(error)) return { kind: "lost state", error };

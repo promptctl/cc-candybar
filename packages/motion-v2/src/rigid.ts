@@ -1,3 +1,4 @@
+import { records, quiet, type Contact } from "./contacts.js";
 import {
   combine,
   command,
@@ -47,9 +48,12 @@ export interface Scene {
   readonly bodies: readonly Box[];
 }
 
-type Fork = Native & Parameters<typeof collision>[0];
+type Fork = Native &
+  Parameters<typeof collision>[0] &
+  Pick<typeof R, "EventQueue" | "ActiveEvents">;
 export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly angle?: number;
+  readonly sensor?: boolean;
   readonly shape:
     | {
         readonly kind: "box";
@@ -97,6 +101,7 @@ function sample(id: symbol, body: R.RigidBody) {
 }
 export type Pose = ReturnType<typeof sample>;
 export interface Frame {
+  readonly contacts: readonly Contact[];
   readonly member: (description: symbol) => BodyId | undefined;
   readonly get: (id: symbol) => Pose | undefined;
 }
@@ -105,9 +110,11 @@ function frame(
   moving: Map<symbol, Pose>,
   still: Map<symbol, Pose>,
   member: Frame["member"],
+  contacts = quiet,
 ) {
   const value: Frame = Object.freeze({
     member,
+    contacts,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
   return { moving, still, value };
@@ -121,7 +128,7 @@ function speedRange(x: number, y: number, spin: number) {
 }
 
 const empty: Loads = [];
-function integrate(world: R.World, loads: Loads) {
+function integrate(world: R.World, loads: Loads, events?: R.EventQueue) {
   for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
     if (impulse) {
@@ -143,7 +150,7 @@ function integrate(world: R.World, loads: Loads) {
       body.addTorque(force.moment, true);
     }
   }
-  world.step();
+  world.step(events);
   // Rapier retains applied forces and torques until they are cleared.
   // Replay must see the same one-interval lifetime as the live step.
   for (const { handle, force } of loads)
@@ -185,7 +192,7 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 // accepted roster and only visit moving or newly awakened members.
 function populate(rapier: Native, world: R.World, prior?: Engine) {
   const bodies = new Map(prior?.bodies);
-  const dynamic = new Map(prior?.dynamic);
+  const handles = new Map(prior?.handles);
   const names = new Map(prior?.names);
   const current = frame(
     new Map(prior?.current.moving),
@@ -195,7 +202,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
   const engine = {
     simulation: recoverable(rapier.World, world, integrate),
     bodies,
-    dynamic,
+    handles,
     names,
     current,
   };
@@ -204,7 +211,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
     remove(id: symbol, member: { key: symbol; handle: number }) {
       world.removeRigidBody(world.getRigidBody(member.handle));
       bodies.delete(id);
-      dynamic.delete(member.handle);
+      handles.delete(member.handle);
       current.moving.delete(id);
       current.still.delete(id);
       names.delete(member.key);
@@ -231,10 +238,15 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
       if (motion.kind === "dynamic") {
         inertial(body.mass());
         inertial(body.principalInertia());
-        dynamic.set(body.handle, id);
+
         current.moving.set(id, sample(id, body));
       } else current.still.set(id, sample(id, body));
-      bodies.set(id, { key, handle: body.handle });
+      handles.set(body.handle, id);
+      bodies.set(id, {
+        key,
+        handle: body.handle,
+        dynamic: motion.kind === "dynamic",
+      });
       names.set(key, id as BodyId);
     },
   };
@@ -242,8 +254,8 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
 
 interface Engine {
   simulation: ReturnType<typeof recoverable<Loads>>;
-  bodies: Map<symbol, { key: symbol; handle: number }>;
-  dynamic: Map<number, symbol>;
+  bodies: Map<symbol, { key: symbol; handle: number; dynamic: boolean }>;
+  handles: Map<number, symbol>;
   names: Map<symbol, BodyId>;
   current: ReturnType<typeof frame>;
 }
@@ -282,7 +294,13 @@ function insert(
     { id, x, y, motion },
     Symbol("body"),
     angle,
-    collider(rapier, shape, motion),
+    collider(rapier, shape, motion)
+      .setSensor(body.sensor ?? false)
+      .setActiveEvents(
+        rapier.ActiveEvents.COLLISION_EVENTS |
+          rapier.ActiveEvents.CONTACT_FORCE_EVENTS,
+      )
+      .setContactForceEventThreshold(0),
   );
 }
 
@@ -343,27 +361,33 @@ function seconds(step: Step) {
 
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(engine: Engine, world: R.World, pushes: Loads) {
-  const { current, dynamic } = engine;
+function observe(
+  engine: Engine,
+  world: R.World,
+  pushes: Loads,
+  contacts: readonly Contact[],
+) {
+  const { current, handles } = engine;
   const changed = new Set(current.moving.keys());
-  for (const { handle } of pushes) changed.add(dynamic.get(handle)!);
+  for (const { handle } of pushes) changed.add(handles.get(handle)!);
   world.forEachActiveRigidBody((body) =>
-    changed.add(dynamic.get(body.handle)!),
+    changed.add(handles.get(body.handle)!),
   );
-  return readPoses(engine, world, changed, new Map());
+  return readPoses(engine, world, changed, new Map(), contacts);
 }
 
 function readPoses(
-  { current, bodies, dynamic }: Engine,
+  { current, bodies }: Engine,
   world: R.World,
   changed: Iterable<symbol>,
   moving: Map<symbol, Pose>,
+  contacts = quiet,
 ) {
   let still = current.still;
   for (const id of changed) {
-    const { handle } = bodies.get(id)!;
+    const { handle, dynamic } = bodies.get(id)!;
     const pose = sample(id, world.getRigidBody(handle));
-    const active = dynamic.has(handle) && !pose.sleeping;
+    const active = dynamic && !pose.sleeping;
     if (!active || still.has(id)) {
       if (still === current.still) still = new Map(still);
       if (!active) still.set(id, pose);
@@ -372,13 +396,14 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return frame(moving, still, current.value.member);
+  return frame(moving, still, current.value.member, contacts);
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
 function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   let engine: Engine;
+  let events: R.EventQueue | undefined;
   let proposed: Engine["current"] | undefined;
   let retired = false;
   function install(value: Engine): Location<Frame, Frame | BodyEdit> {
@@ -416,6 +441,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
       },
       retire() {
         retired = true;
+        events?.free();
         engine.simulation.retire();
       },
     };
@@ -424,8 +450,7 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
     return (id: symbol) => {
       const member = engine.bodies.get(id);
       const pose = frame.get(id);
-      if (member && pose && engine.dynamic.has(member.handle))
-        return { handle: member.handle, pose };
+      if (member?.dynamic && pose) return { handle: member.handle, pose };
       return undefined;
     };
   }
@@ -447,10 +472,18 @@ function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
     },
     evolve(prior, input, interval) {
       const pushes = input ?? empty;
+      if (rapier) events ??= new rapier.EventQueue(true);
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) => observe(engine, world, pushes),
+        (world) =>
+          observe(
+            engine,
+            world,
+            pushes,
+            events ? records(world, events, engine.handles, interval) : quiet,
+          ),
+        events,
       );
       if (outcome.kind === "lost state") return outcome;
       proposed = outcome.reading;

@@ -35,3 +35,5 @@ export {
   type BodyLoad,
   type Strike,
 } from "./point-load.js";
+
+export type { Contact } from "./contacts.js";
