@@ -1,3 +1,9 @@
+## [1.386.0](https://github.com/promptctl/cc-candybar/compare/v1.385.0...v1.386.0) (2026-12-29)
+
+### Features
+
+* **motion:** give cut material rigid motion and independent body lifetimes ([#1362](https://github.com/promptctl/cc-candybar/issues/1362)) ([8e5fb7f](https://github.com/promptctl/cc-candybar/commit/8e5fb7f0081b59cfad1b5a4390cff7c95957f726))
+
 ## [1.385.0](https://github.com/promptctl/cc-candybar/compare/v1.384.0...v1.385.0) (2026-12-29)
 
 ### Features
