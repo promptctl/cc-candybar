@@ -16,10 +16,8 @@ describeChrome("The panel's page", () => {
       tsconfig: path.resolve("tsconfig.browser.json"),
       outfile: path.join(site, "probe.js"),
     });
-    copyFileSync(
-      path.resolve("src/window-app/panel.css"),
-      path.join(site, "panel.css"),
-    );
+    for (const sheet of ["panel.css", "pointer.css"])
+      copyFileSync(path.resolve("src/window-app", sheet), path.join(site, sheet));
     cpSync(path.resolve("scripts/bar-web/fonts"), site, { recursive: true });
     const landed = await runChrome(site, {
       html: () =>

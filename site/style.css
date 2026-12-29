@@ -1,4 +1,5 @@
 @import "./fonts.css";
+@import "./pointer.css";
 @font-face{font-family:Space;src:url(./space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
 :root {
   --paper:#fcfaf5;--ink:#231f33;--sub:#5a5666;--line:#dedad4;--purple:#6541d5;--wash:#eee9ff;
@@ -94,8 +95,8 @@ section{scroll-margin-top:22px}
 .bar .prism-wake{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .bar{position:relative;color-scheme:dark;width:max-content;color:#e9e5fa;padding:3px}
 .line{white-space:pre;width:max-content;font:inherit;line-height:1.04;min-height:1.5em}
-.line button{display:inline;appearance:none;font:inherit;line-height:inherit;font-variant-ligatures:none;white-space:inherit;padding:0;border:0;background:none;color:inherit;border-radius:0}
-.line button:is(:hover,:focus-visible){filter:brightness(1.25);outline:2px solid white;outline-offset:1px}
+.line button{position:relative;display:inline;appearance:none;font:inherit;line-height:inherit;font-variant-ligatures:none;white-space:inherit;padding:0;border:0;background:none;color:inherit;border-radius:0}
+.line button:focus-visible{filter:brightness(1.25);outline:2px solid white;outline-offset:1px}
 .line .bold{font-weight:bold}.line .dim{opacity:.72}.line .italic{font-style:italic}.line .conceal{color:transparent!important}
 .line :is(.frame,.encircle){outline:1px solid currentColor;outline-offset:-1px}.line .encircle{border-radius:50%}
 @media(prefers-reduced-motion:no-preference){.line .blink{animation:blink 1.2s steps(1) infinite}.line .blink2{animation:blink .6s steps(1) infinite}}
@@ -117,7 +118,7 @@ section{scroll-margin-top:22px}
 .light .bar{color-scheme:light}
 .light .conversation b{color:#673cc4}
 .light .conversation div+div b{color:#9d3e12}
-.light .line button:is(:hover,:focus-visible){outline-color:#6031c0}
+.light .line button:focus-visible{outline-color:#6031c0}
 #inspect{padding:17px 24px;background:#292737;border-top:1px solid var(--edge);font-size:14px}
 #inspect :is(select,button){background:#403c51;color:white;border-color:#635c79;font-size:13px;padding:6px 10px}
 #inspect :is(select,button):hover{background:#544b73}
@@ -388,16 +389,16 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .grid-links{position:absolute;min-height:0;max-width:none;overflow:visible;pointer-events:none;z-index:4}
 .grid-links :is(.bar,.line){display:contents}
 .grid-links button{position:absolute;appearance:none;pointer-events:auto;background:none;color:inherit;padding:0;border:0;border-radius:0}
-.grid-links button:is(:hover,:focus-visible,.highlight){outline:2px solid #fff;outline-offset:-1px;background:#fff2}
+.grid-links button:is(:focus-visible,.highlight){outline:2px solid #fff;outline-offset:-1px;background:#fff2}
 .grid-links button.highlight{outline-color:#83ffe1;cursor:crosshair}
 .grid-links.web-bar{font:inherit;pointer-events:auto}
 .web-bar .bar{overflow:clip;max-height:100%}
 .web-bar .bar,.web-bar .line{display:block;min-height:0;padding:0;line-height:inherit}
-.web-bar .line button{position:static;vertical-align:top}
+.web-bar .line button{position:relative;vertical-align:top}
 .web-bar .line [data-ink]{display:inline-block;vertical-align:top}
 .bar.sampled [data-ink]:not(.conceal){color:var(--fg)!important}
 .bar.sampled [data-ink]{background-color:var(--bg)!important}
-.web-bar .line button:is(:focus-visible,:hover,.highlight){outline-offset:-1px}
+.web-bar .line button:is(:focus-visible,.highlight){outline-offset:-1px}
 .light .shell-host{background:#fbf9f3}
 .pane-heading{position:relative;background:var(--pane);border-bottom:1px solid var(--edge);padding:0 12px;min-height:34px;font-size:12px}
 .pane-heading b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1,9 +1,14 @@
 // What a draw reads of the pointer: the gestures its surface delivers, and the
-// action the pointer is on. Two draw projections (DRAW_PROJECTIONS in
+// action the pointer is on. Draw projections (DRAW_PROJECTIONS in
 // src/config/payload-inputs.ts), never stored: an owner's pointer ends with
 // its subscription, so nothing here outlives the follower that reported it.
 
-import { PLAIN_CLICK, type Delivered, type Pointer } from "../click/gesture.js";
+import {
+  PLAIN_CLICK,
+  type Delivered,
+  type Hover,
+  type Pointer,
+} from "../click/gesture.js";
 import { NO_HOVER, type ClickMode } from "../config/click-mode.js";
 
 // [LAW:one-source-of-truth] The gestures a draw's surface delivers. A surface
@@ -26,13 +31,21 @@ export function hoverOf(
   return held === null || held === NO_HOVER ? "" : held;
 }
 
-// What the payload carries of the pointer: the surface's gestures space-joined,
-// as a template tests them with `has "alt+left" (splitList " " .surface)`.
+// The surface has already resolved the exact control, even for an unnamed
+// menu link. The same observation supplies its paint and the draw's values.
+export const pointerFeedback = (over: Hover) =>
+  over.mouseDown ? "pressed" : "hover";
+
+// [LAW:one-source-of-truth] A simulated hover never implies a held button.
 export const pointerFacts = (
   pointer: Pointer | null,
   mode: ClickMode,
   held: string | null,
-): { readonly surface: string; readonly hover: string } => ({
-  surface: surfaceOf(pointer).join(" "),
-  hover: hoverOf(pointer, mode, held),
-});
+) => {
+  const hover = hoverOf(pointer, mode, held);
+  return {
+    surface: surfaceOf(pointer).join(" "),
+    hover,
+    mouseDown: mode !== "hover" && pointer?.mouseDown ? hover : "",
+  };
+};

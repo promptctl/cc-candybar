@@ -25,16 +25,11 @@ export type PanelControl = Tagged<
   | "displayClients"
   | "panelLayout"
   | "displayReadRows"
-  | "panelPointer"
   | "panelHandoff"
   | "watchKeyboard"
 >;
 export type PanelInput = Tagged<
-  | "panelActivate"
-  | "panelPointer"
-  | "handoffEnded"
-  | "attachedPress"
-  | "attachedPresented"
+  "panelActivate" | "handoffEnded" | "attachedPress" | "attachedPresented"
 >;
 export type PanelGeometry = Tagged<"contentHeight" | "panelState">;
 // What the display's observers see of the clients it watches.
@@ -51,7 +46,6 @@ export type PageCommand = Tagged<
   | "detachPanel"
   | "panelMetrics"
   | "panelHandoff"
-  | "panelPointer"
   | "panelState"
 >;
 export type PeerEvent =

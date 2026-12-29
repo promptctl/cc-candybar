@@ -1,5 +1,6 @@
 import { loadBarFonts } from "./fonts.js";
 import { controls, device } from "./controls.js";
+import { panelPointer } from "./pointer.js";
 import {
   windowMessageOf,
   type PanelEvent,
@@ -17,24 +18,19 @@ let shown: PanelFrame | undefined;
 const tell = (message: PanelEvent) =>
   window.webkit.messageHandlers.panel.postMessage(message);
 let revision = 0;
-let pointer: { x: number; y: number } | null = null;
-let lastHover: string | null = null;
-
-function hover() {
-  const target = pointer ? panel?.hit(pointer.x, pointer.y) : null;
-  const action = target?.action ?? null;
-  if (action !== lastHover) {
-    lastHover = action;
-    tell({ kind: "hover", revision, at: target?.at ?? null });
-  }
-}
+const pointer = panelPointer(
+  bar,
+  (x, y) => panel?.hit(x, y),
+  (over, at) =>
+    tell({ kind: "hover", revision, at, mouseDown: !!over.mouseDown }),
+);
 
 function accepted() {
   if (!shown || revision === shown.revision) return;
   revision = shown.revision;
   bar!.dataset.presented = String(revision);
   tell({ kind: "presented", revision });
-  hover();
+  pointer.recheck();
 }
 sizeBar(bar, { width: 8, height: 16 });
 window.present = (next) => {
@@ -69,7 +65,6 @@ window.receiveWindow = (value) => {
       "metrics",
       "attachPanel",
       "detachPanel",
-      "panelPointer",
       "panelMetrics",
       "panelHandoff",
       "panelState",
@@ -81,18 +76,6 @@ window.receiveWindow = (value) => {
     window.metrics(message.height, message.width);
   else return peer.receive(message);
 };
-// [LAW:one-source-of-truth] The pointer belongs to the viewport. The bar
-// can move under a stationary pointer or leave spare rows above it.
-document.body.addEventListener("scroll", hover);
-window.addEventListener("resize", hover);
-document.addEventListener("mousemove", (event) => {
-  pointer = { x: event.clientX, y: event.clientY };
-  hover();
-});
-document.documentElement.addEventListener("mouseleave", () => {
-  pointer = null;
-  hover();
-});
 // [LAW:single-enforcer] The spare rows above the bar are this page too.
 suppressPageMenu(document);
 bar.addEventListener(
@@ -102,6 +85,7 @@ bar.addEventListener(
     if (!target?.clickable) return;
     event.stopPropagation();
     event.preventDefault();
+    pointer.press(event, target);
     tell({
       kind: "press",
       revision,

@@ -14,6 +14,7 @@ export const WINDOW_ASSETS = [
   "renderer.js",
   "terminal-engine.js",
   "panel.css",
+  "pointer.css",
   ...FONT_ASSETS,
 ] as const;
 

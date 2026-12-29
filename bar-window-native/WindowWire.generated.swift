@@ -53,10 +53,11 @@ struct WindowRun: Codable, Equatable {
     let underline: WindowRunUnderline?
     let underlineColor: String?
     let action: String?
+    let binding: Int?
     let body: String?
     let left: String?
     let right: String?
-    enum CodingKeys: String, CodingKey { case text, clickable, attrs, fg, bg, underline, underlineColor, action, body, left, right }
+    enum CodingKeys: String, CodingKey { case text, clickable, attrs, fg, bg, underline, underlineColor, action, binding, body, left, right }
     var webFields: [String: Any] {
         var fields: [String: Any] = ["text": text, "clickable": clickable, "attrs": attrs.map { $0.rawValue }]
         if let fg { fields["fg"] = fg }
@@ -64,6 +65,7 @@ struct WindowRun: Codable, Equatable {
         if let underline { fields["underline"] = underline.rawValue }
         if let underlineColor { fields["underlineColor"] = underlineColor }
         if let action { fields["action"] = action }
+        if let binding { fields["binding"] = binding }
         if let body { fields["body"] = body }
         if let left { fields["left"] = left }
         if let right { fields["right"] = right }
@@ -81,6 +83,7 @@ extension WindowRun {
         underline = fields.contains(.underline) ? try fields.decode(WindowRunUnderline.self, forKey: .underline) : nil
         underlineColor = fields.contains(.underlineColor) ? try fields.decode(String.self, forKey: .underlineColor) : nil
         action = fields.contains(.action) ? try fields.decode(String.self, forKey: .action) : nil
+        binding = fields.contains(.binding) ? try fields.windowInteger(forKey: .binding) : nil
         body = fields.contains(.body) ? try fields.decode(String.self, forKey: .body) : nil
         left = fields.contains(.left) ? try fields.decode(String.self, forKey: .left) : nil
         right = fields.contains(.right) ? try fields.decode(String.self, forKey: .right) : nil
@@ -354,9 +357,10 @@ extension WindowPresented {
 struct WindowHover: Codable, Equatable {
     let revision: Int
     let at: WindowCell?
-    enum CodingKeys: String, CodingKey { case revision, at }
+    let mouseDown: Bool
+    enum CodingKeys: String, CodingKey { case revision, at, mouseDown }
     var webFields: [String: Any] {
-        ["revision": revision, "at": at.map { $0.webFields as Any } ?? NSNull()]
+        ["revision": revision, "at": at.map { $0.webFields as Any } ?? NSNull(), "mouseDown": mouseDown]
     }
 }
 extension WindowHover {
@@ -364,11 +368,13 @@ extension WindowHover {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         revision = try fields.windowInteger(forKey: .revision)
         at = try fields.decode(WindowCell?.self, forKey: .at)
+        mouseDown = try fields.decode(Bool.self, forKey: .mouseDown)
     }
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(revision, forKey: .revision)
         try fields.encode(at, forKey: .at)
+        try fields.encode(mouseDown, forKey: .mouseDown)
     }
 }
 struct WindowPress: Codable, Equatable {
@@ -726,32 +732,6 @@ extension WindowHandoffEnded {
         reason = try fields.decode(String.self, forKey: .reason)
     }
 }
-struct WindowPanelPointer: Codable, Equatable {
-    let generation: String
-    let attachment: String
-    let session: String
-    let action: String?
-    enum CodingKeys: String, CodingKey { case generation, attachment, session, action }
-    var webFields: [String: Any] {
-        ["generation": generation, "attachment": attachment, "session": session, "action": action.map { $0 as Any } ?? NSNull()]
-    }
-}
-extension WindowPanelPointer {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        generation = try fields.decode(String.self, forKey: .generation)
-        attachment = try fields.decode(String.self, forKey: .attachment)
-        session = try fields.decode(String.self, forKey: .session)
-        action = try fields.decode(String?.self, forKey: .action)
-    }
-    func encode(to encoder: Encoder) throws {
-        var fields = encoder.container(keyedBy: CodingKeys.self)
-        try fields.encode(generation, forKey: .generation)
-        try fields.encode(attachment, forKey: .attachment)
-        try fields.encode(session, forKey: .session)
-        try fields.encode(action, forKey: .action)
-    }
-}
 struct WindowEngineReady: Codable, Equatable {
     let generation: String
     enum CodingKeys: String, CodingKey { case generation }
@@ -800,11 +780,10 @@ enum WindowWire: Codable {
     case panelState(WindowPanelState)
     case panelMetrics(WindowPanelMetrics)
     case panelActivate(WindowPanelActivate)
-    case panelPointer(WindowPanelPointer)
     case engineReady(WindowEngineReady)
     case watchKeyboard(WindowWatchKeyboard)
     case keyboardAt(WindowKeyboardAt)
-    private enum Tag: String, Codable { case layout, frame, metrics, owned, ready, hidden, unavailable, availability, readRows, printedMarks, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, displayClients, panelLayout, displayReadRows, displayPrinted, panelHandoff, handoffEnded, displayAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady, watchKeyboard, keyboardAt }
+    private enum Tag: String, Codable { case layout, frame, metrics, owned, ready, hidden, unavailable, availability, readRows, printedMarks, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, displayClients, panelLayout, displayReadRows, displayPrinted, panelHandoff, handoffEnded, displayAvailability, panelState, panelMetrics, panelActivate, engineReady, watchKeyboard, keyboardAt }
     private enum Keys: String, CodingKey { case kind }
     var webObject: [String: Any] {
         let kind: Tag
@@ -841,7 +820,6 @@ enum WindowWire: Codable {
         case .panelState(let value): kind = .panelState; fields = value.webFields
         case .panelMetrics(let value): kind = .panelMetrics; fields = value.webFields
         case .panelActivate(let value): kind = .panelActivate; fields = value.webFields
-        case .panelPointer(let value): kind = .panelPointer; fields = value.webFields
         case .engineReady(let value): kind = .engineReady; fields = value.webFields
         case .watchKeyboard(let value): kind = .watchKeyboard; fields = value.webFields
         case .keyboardAt(let value): kind = .keyboardAt; fields = value.webFields
@@ -883,7 +861,6 @@ enum WindowWire: Codable {
         case .panelState: self = .panelState(try WindowPanelState(from: decoder))
         case .panelMetrics: self = .panelMetrics(try WindowPanelMetrics(from: decoder))
         case .panelActivate: self = .panelActivate(try WindowPanelActivate(from: decoder))
-        case .panelPointer: self = .panelPointer(try WindowPanelPointer(from: decoder))
         case .engineReady: self = .engineReady(try WindowEngineReady(from: decoder))
         case .watchKeyboard: self = .watchKeyboard(try WindowWatchKeyboard(from: decoder))
         case .keyboardAt: self = .keyboardAt(try WindowKeyboardAt(from: decoder))
@@ -923,7 +900,6 @@ enum WindowWire: Codable {
         case .panelState(let value): try fields.encode(Tag.panelState, forKey: .kind); try value.encode(to: encoder)
         case .panelMetrics(let value): try fields.encode(Tag.panelMetrics, forKey: .kind); try value.encode(to: encoder)
         case .panelActivate(let value): try fields.encode(Tag.panelActivate, forKey: .kind); try value.encode(to: encoder)
-        case .panelPointer(let value): try fields.encode(Tag.panelPointer, forKey: .kind); try value.encode(to: encoder)
         case .engineReady(let value): try fields.encode(Tag.engineReady, forKey: .kind); try value.encode(to: encoder)
         case .watchKeyboard(let value): try fields.encode(Tag.watchKeyboard, forKey: .kind); try value.encode(to: encoder)
         case .keyboardAt(let value): try fields.encode(Tag.keyboardAt, forKey: .kind); try value.encode(to: encoder)

@@ -127,28 +127,66 @@ export function hitRun(
   original: readonly PanelRun[],
 ) {
   let { index } = label;
-  if (!original[index + 1]) return index;
+  const rect = button.getBoundingClientRect();
+  const binding = original[index]?.binding;
+  let start = index;
+  while (binding !== undefined && original[start - 1]?.binding === binding)
+    start--;
+  const whole = { run: index, start, box: rect };
+  if (!original[index + 1]) return whole;
   const width = cellLen(label.text);
   let end = cellLen(original[index]!.text) - label.offset;
-  if (end >= width) return index;
-  const rect = button.getBoundingClientRect();
+  if (end >= width) return whole;
   const range = button.ownerDocument.createRange();
   const x = rect.left + u * rect.width;
-  let start = 0,
+  let runStart = 0,
+    linkStart = 0,
     cells = 0,
     utf16 = 0;
+  let hit: number | undefined;
   for (const glyph of graphemes(label.text)) {
     cells += cellLen(glyph);
     utf16 += glyph.length;
     if (cells < end && cells < width) continue;
-    range.setStart(button.firstChild!, start);
-    range.setEnd(button.firstChild!, utf16);
-    for (const box of range.getClientRects())
-      if (box.left <= x && x < box.right) return index;
-    if (!original[index + 1]) break;
-    start = utf16;
+
+    // [LAW:one-source-of-truth] Activation uses the exact run. The tint
+    // spans its whole link, including adjacent runs in different colours.
+    if (hit === undefined) {
+      range.setStart(button.firstChild!, runStart);
+      range.setEnd(button.firstChild!, utf16);
+      if (
+        [...range.getClientRects()].some(
+          (box) => box.left <= x && x < box.right,
+        )
+      )
+        hit = index;
+    }
+    const next = original[index + 1];
+    if (
+      !next ||
+      cells >= width ||
+      next.binding === undefined ||
+      next.binding !== original[index]!.binding
+    ) {
+      if (hit !== undefined) {
+        if (linkStart === 0 && cells >= width)
+          return { run: hit, start, box: rect };
+        range.setStart(button.firstChild!, linkStart);
+        range.setEnd(button.firstChild!, utf16);
+        const box = range.getBoundingClientRect();
+        return {
+          run: hit,
+          start,
+          box: new DOMRect(box.left, rect.top, box.width, rect.height),
+        };
+      }
+      start = index + 1;
+      linkStart = utf16;
+    }
+    if (!next) break;
+    runStart = utf16;
     index++;
-    end += cellLen(original[index]!.text);
+    end += cellLen(next.text);
   }
-  return label.index;
+  return whole;
 }

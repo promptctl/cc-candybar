@@ -55,10 +55,8 @@ function runPanel(probe: string) {
     // The panel's production bundle defines the same.
     define: { "process.env.NODE_ENV": '"production"' },
   });
-  copyFileSync(
-    path.resolve("src/window-app/panel.css"),
-    path.join(site, "panel.css"),
-  );
+  for (const sheet of ["panel.css", "pointer.css"])
+    copyFileSync(path.resolve("src/window-app", sheet), path.join(site, sheet));
   cpSync(path.resolve("scripts/bar-web/fonts"), site, { recursive: true });
   return runChrome(site, {
     html: () =>

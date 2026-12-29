@@ -23,12 +23,11 @@ export interface Cell {
   readonly row: number;
 }
 
-// [LAW:types-are-the-program] What a report says happened. A press carries the
-// gesture that ran; motion carries no button, because a drag is the pointer
-// moving and hover follows the pointer whatever is held.
+// [LAW:types-are-the-program] Only a press carries a gesture. Motion says
+// whether a button is still down, including after a release outside the pane.
 export type MouseEvent =
   | { readonly kind: "press"; readonly gesture: Gesture; readonly at: Cell }
-  | { readonly kind: "motion"; readonly at: Cell }
+  | { readonly kind: "motion"; readonly at: Cell; readonly drag: boolean }
   | { readonly kind: "release" | "wheel"; readonly at: Cell };
 
 // The report's button number: bits 0-1 the button (3 is none), 4 shift, 8 alt,
@@ -64,7 +63,8 @@ function eventOf(
   final: string,
 ): MouseEvent | undefined {
   if ((code & WHEEL_BIT) !== 0) return { kind: "wheel", at };
-  if ((code & MOTION_BIT) !== 0) return { kind: "motion", at };
+  if ((code & MOTION_BIT) !== 0)
+    return { kind: "motion", at, drag: (code & 3) !== 3 };
   if (final === "m") return { kind: "release", at };
   // [LAW:parse-dont-validate] A side button's press is no gesture: it is read
   // as nothing, not as the button its low bits would spell.

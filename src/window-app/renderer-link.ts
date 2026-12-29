@@ -9,12 +9,13 @@ import { frameDeadline } from "../render/frame-deadline.js";
 import type { PaintWarning } from "../render/paint-failure.js";
 import { MOVING_FPS } from "../render/encodings.js";
 import { partKey, partOf, type Part } from "../render/part.js";
+import type { Hover } from "../click/gesture.js";
 
 type Press = Parameters<PanelView["target"]>[0];
 type Query =
   | { kind: "paint-failed"; session: string; warning: PaintWarning }
   | { kind: "height"; session: string }
-  | { kind: "view"; session: string; hover: string | null }
+  | { kind: "view"; session: string; pointer: Hover }
   | { kind: "sample"; id: number; atMs: number }
   | { kind: "commit"; id: number }
   | { kind: "release"; id: number }
@@ -118,7 +119,7 @@ export function serveViews(
     if (query.kind === "view") {
       const view = engine.view(query.session, {
         gestures: WINDOW_GESTURES,
-        hover: query.hover,
+        ...query.pointer,
       });
       const id = ++sequence;
       const reply: View = {
@@ -251,8 +252,8 @@ export function remoteViews(
     paintFailed: (session: string, warning: PaintWarning) =>
       ask({ kind: "paint-failed", session, warning }),
     height: (session: string) => ask({ kind: "height", session }),
-    async view(session: string, hover: string | null): Promise<DisplayView> {
-      const reply = await ask({ kind: "view", session, hover });
+    async view(session: string, pointer: Hover): Promise<DisplayView> {
+      const reply = await ask({ kind: "view", session, pointer });
       const { id, sampledAt, preview, transitions, switchAnimation } = reply;
       const first = paint(reply);
       const nextChangeMs = paintHold(first.nextChangeMs);

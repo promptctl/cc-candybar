@@ -204,6 +204,7 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // link's surface delivers only `left`), and the action's name, "" for none.
   [SURFACE_VAR]: { kind: "input", path: "surface", default: PLAIN_CLICK },
   hover: { kind: "input", path: "hover", default: "" },
+  mouseDown: { kind: "input", path: "mouseDown", default: "" },
   // The settings door's indicator (src/render/diagnostics.ts,
   // DiagnosticsProjection): its label, "" while there is nothing to show, the
   // colours of the worst level the draw's diagnostics hold, and the key of
@@ -358,6 +359,7 @@ const DRAW_FACTS = {
   drawing: "who the draw is for",
   surface: "the gestures the drawing surface delivers",
   hover: "the action the pointer is on",
+  mouseDown: "the action the pointer is holding down",
 
   diagnostics: "the errors and warnings the draw owes its reader",
 } as const;

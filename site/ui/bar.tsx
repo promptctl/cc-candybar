@@ -2,6 +2,7 @@ import { useMemo, useContext, useEffectEvent, useLayoutEffect, useRef, useState 
 import { mountPrismWake } from "../../src/window-app/prism-wake";
 import type { AnimationClock } from "../../src/render/animation-scheduler";
 import { bodyOf } from "../../src/render/part";
+import { pointerFeedback } from "../../src/render/pointer-facts";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
@@ -50,6 +51,7 @@ function Line({
 }) {
   const pick = useContext(Picker);
   const boxes = surface.cells?.boxes;
+  const leaveControl = (event: React.PointerEvent) => player.leaveControl(event.pointerId);
   // A held click cannot cross from one action to the next (Stop → Undo).
   // Reuse a positional slot only while it still represents the same action.
   const keys = useKeys(line.map(identity));
@@ -78,6 +80,7 @@ function Line({
           return (
             <button
               key={JSON.stringify(["inspect", keys[x], key, enabled])}
+              onPointerLeave={leaveControl}
               disabled={!enabled}
               type="button"
               style={style}
@@ -120,6 +123,7 @@ function Line({
           return (
             <button
               key={JSON.stringify(["action", keys[x], binding(part), enabled])}
+              onPointerLeave={leaveControl}
               disabled={!enabled}
               type="button"
               style={style}
@@ -153,11 +157,18 @@ export function Bar({ surface, player, clock }: Props & { clock?: AnimationClock
   const wake = useRef<HTMLCanvasElement>(null);
   // [LAW:single-enforcer] Resolve pointer and keyboard focus together.
   // A menu can move under a stationary pointer without a leave event.
-  function hover() {
-    const button =
-      bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:hover:not([inert] *)") ??
-      bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:focus-visible:not([inert] *)");
-    player.hover(surface, button?.dataset.action ?? null);
+  const enabled = "button:enabled:not([inert],[inert] *)";
+  function hover(button = bar.current?.querySelector<HTMLButtonElement>(enabled + ":hover")) {
+    const target = button ?? bar.current?.querySelector<HTMLElement>(enabled + "[data-action]:focus-visible");
+    const pointer = {
+      hover: target?.dataset.action ?? null,
+      mouseDown: !!button && player.holding(button),
+    };
+    const prior = bar.current?.querySelector<HTMLElement>("[data-pointer-feedback]");
+    if (prior && prior !== button) delete prior.dataset.pointerFeedback;
+    const feedback = pointerFeedback(pointer);
+    if (button && button.dataset.pointerFeedback !== feedback) button.dataset.pointerFeedback = feedback;
+    player.hover(surface, pointer);
   }
   useLayoutEffect(hover, [surface, pick, settled]);
   const picking = !!pick;
@@ -170,8 +181,17 @@ export function Bar({ surface, player, clock }: Props & { clock?: AnimationClock
     if (!cells && display.current()) display.commit();
   }, [display, cells]);
   // A reading can change without ending the hover. Release the last one.
-  const leave = useEffectEvent(() => player.hover(surface, null));
-  useLayoutEffect(() => () => leave(), [player, display.lifetime, picking]);
+  const leave = useEffectEvent(() => {
+    bar.current?.querySelector("[data-pointer-feedback]")?.removeAttribute("data-pointer-feedback");
+    player.hover(surface, { hover: null });
+  });
+  useLayoutEffect(() => {
+    window.addEventListener("blur", leave);
+    return () => {
+      window.removeEventListener("blur", leave);
+      leave();
+    };
+  }, [player, display.lifetime, picking]);
   // [LAW:one-source-of-truth] Spans change only when React commits, and any
   // commit can replace some (a button's key carries its availability). So
   // every commit hands the spans it left to the painter and the clock.
@@ -202,10 +222,14 @@ export function Bar({ surface, player, clock }: Props & { clock?: AnimationClock
   return (
     <div
       ref={bar}
-      onPointerMove={hover}
-      onPointerLeave={hover}
-      onFocus={hover}
-      onBlur={hover}
+      onPointerDown={(event) => hover((event.target as Element).closest<HTMLButtonElement>(enabled))}
+      onPointerUp={(event) => hover(event.pointerType === "touch" ? null : undefined)}
+      onPointerCancel={() => hover(null)}
+      onPointerOver={() => hover()}
+      onPointerMove={() => hover()}
+      onPointerLeave={() => hover(null)}
+      onFocus={() => hover()}
+      onBlur={() => hover()}
       className={pick ? "bar picking" : "bar"}
       aria-label={pick ? "Choose a segment" : "Interactive statusline"}
       role="group"

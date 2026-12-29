@@ -135,12 +135,13 @@ async function drawBarPane(
     process.exit(1);
   };
 
-  const display = paneDisplay("waiting for the managed pane subscription");
-  let hover: string | null = null;
+  const display = paneDisplay("waiting for the managed pane subscription", () =>
+    report(),
+  );
   const facts = (placement: PanePlacement): OwnerFacts => ({
     id: placement.owner,
     gestures: [...deliveredWithMouse(placement.mouse)],
-    hover,
+    ...display.hover(),
   });
   // [LAW:no-ambient-temporal-coupling] One report at a time, of the facts and
   // the session as they stand when it is sent: changes that arrive while one is
@@ -236,15 +237,7 @@ async function drawBarPane(
     if (!heard(follow).attached) return;
     for (const event of read.events) {
       const touch = display.touch(event);
-      if (touch === null) continue;
-      // [LAW:single-enforcer] Hover is where the pointer last was, whatever
-      // moved it there: only a change of action is reported, so moving within
-      // one costs nothing.
-      if (touch.hover !== hover) {
-        hover = touch.hover;
-        report();
-      }
-      if (touch.press !== null) press(touch.press.link);
+      if (touch?.press) press(touch.press.link);
     }
   });
 
@@ -266,7 +259,7 @@ async function drawBarPane(
         if (changed || (!shown(was) && next.shown)) display.clear();
         follow = { kind: "placed", placement: next, stream: "held" };
         if (pointerChanged) {
-          hover = null;
+          display.resetPointer();
           if (next.shown) report();
         }
         if (response) {

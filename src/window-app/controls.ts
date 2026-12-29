@@ -56,6 +56,10 @@ export interface Control {
   at: { row: number; run: number };
   action: string | null;
   clickable: boolean;
+  binding?: number;
+  start: number;
+  box: DOMRectReadOnly;
+  color: string;
 }
 export interface Effect {
   id: string;
@@ -361,11 +365,16 @@ export function controls(
             button,
             runs: label.runs,
             target: (u) => {
-              const run = hitRun(button, u, label, base);
+              const { run, box, start } = hitRun(button, u, label, base);
+              const target = base[run];
               return {
                 at: { row: y, run },
-                action: base[run]?.action ?? null,
-                clickable: !!base[run]?.clickable,
+                action: target?.action ?? null,
+                clickable: !!target?.clickable,
+                binding: target?.binding,
+                start,
+                box,
+                color: target ? colors(target).foreground : button.style.color,
               };
             },
           });

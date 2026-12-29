@@ -1,3 +1,4 @@
+import type { Hover } from "../../src/click/gesture.js";
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
 import { changesTo, serveViews } from "../../src/window-app/renderer-link.js";
 import { partKey } from "../../src/render/part.js";
@@ -71,7 +72,10 @@ function viewOf(current: readonly PanelRow[]): PanelView {
     switchAnimation: "shatter",
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
-    target: () => undefined,
+    target: ({ at }) => {
+      const run = current[at.row]?.runs[at.run];
+      return run?.clickable ? run.action : undefined;
+    },
   };
 }
 
@@ -127,15 +131,31 @@ async function measure(): Promise<string> {
           : undefined,
     ),
   );
+  const twins = (text: string, binding: number): PanelRow => {
+    const shared = { clickable: true, action: "shared", attrs: [] };
+    return {
+      runs: [
+        { ...shared, text: "A", binding: 1, fg: "#abcdef" },
+        { ...shared, text: "B", binding: 1 },
+        { ...shared, text, binding },
+      ],
+    };
+  };
+  rows[2] = twins("CD", 2);
+  rows[3] = { runs: [{ text: "more", clickable: true, attrs: [] }] };
   // Holders, so the engine's callbacks fill them and narrowing does not hide that.
   const seen: { page?: RendererPage } = {};
   let preview: PanelView["preview"];
   let choice: "letters" | "shatter" = "shatter";
+  const observed: Hover[] = [];
   const engine: WindowEngine = {
     receive() {},
     paintFailed: (_, { line }) => warnings.push(line),
     height: () => rows.length,
-    view: () => ({ ...viewOf(rows), preview, switchAnimation: choice }),
+    view: (_, pointer) => {
+      observed.push(pointer);
+      return { ...viewOf(rows), preview, switchAnimation: choice };
+    },
   };
   // [LAW:effects-at-boundaries] Loop the two owners' messages through the
   // production link, so viewport changes race the same asynchronous replies.
@@ -218,11 +238,13 @@ async function measure(): Promise<string> {
   } as const;
   let sequence = 0;
   const panel = page.attach(child, source, tell, () => ++sequence, 0);
-  // The controls the host has been told lie under the pointer, in order.
-  const reports = () =>
-    told.flatMap((event) =>
-      event.kind === "panelPointer" ? [event.action] : [],
-    );
+  // Check the inputs the renderer actually drew, across the production link.
+  const reports = () => observed.map((p) => p.hover);
+  const drawn = (action: string | null, down = false) =>
+    until(`the renderer to see ${action} with mouseDown ${down}`, () => {
+      const pointer = observed.at(-1);
+      return pointer?.hover === action && !!pointer.mouseDown === down;
+    });
 
   // [LAW:no-ambient-temporal-coupling] Each wait ends on what the page does. A wait
   // for something the page must not do (a canvas asked for, a report sent) takes one
@@ -273,8 +295,134 @@ async function measure(): Promise<string> {
     };
   };
   const pointed = pointAt(rowRun(POINTER_ROW));
-  bar.dispatchEvent(new PointerEvent("pointermove", pointed));
+  const pointer = (
+    type: string,
+    point = pointed,
+    buttons = type === "pointerdown" ? 1 : 0,
+  ) =>
+    bar.dispatchEvent(
+      new PointerEvent(type, {
+        ...point,
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+        buttons,
+      }),
+    );
+  pointer("pointermove");
+  await drawn("first");
   const hovered = reports();
+
+  const cue = need(
+    bar.querySelector<HTMLElement>("[data-pointer-feedback]"),
+    "pointer feedback",
+  );
+  const cueState = () =>
+    cue.getClientRects().length &&
+    child.getComputedStyle(cue).visibility === "visible"
+      ? cue.dataset.pointerFeedback
+      : undefined;
+  const expectCue = (state: "hover" | "pressed" | undefined, step: string) => {
+    const actual = cueState();
+    if (actual !== state)
+      throw Error(
+        `Expected ${state ?? "no"} pointer feedback ${step}, got ${actual ?? "none"}`,
+      );
+  };
+  expectCue("hover", "over a control");
+  const { left, right, top, bottom } = cue.getBoundingClientRect();
+  if (
+    pointed.clientX < left ||
+    pointed.clientX >= right ||
+    pointed.clientY < top ||
+    pointed.clientY >= bottom ||
+    doc.elementFromPoint(pointed.clientX, pointed.clientY) === cue
+  )
+    throw Error("The hover cue should cover the control without taking input");
+  const cuePaint = () => {
+    return ["::before", "::after"].map(
+      (layer) => child.getComputedStyle(cue, layer).opacity,
+    );
+  };
+  const hoverPaint = cuePaint();
+
+  pointer("pointerdown");
+  expectCue("pressed", "on pointer-down");
+  if (
+    cuePaint().some(
+      (opacity, index) => Number(opacity) <= Number(hoverPaint[index]),
+    )
+  )
+    throw Error("A held press should strengthen the hover paint");
+  await until("the held control to activate", () =>
+    told.some(
+      (event) => event.kind === "panelActivate" && event.target === "first",
+    ),
+  );
+  await drawn("first", true);
+  pointer("pointerup");
+  expectCue("hover", "after releasing over the control");
+  await drawn("first");
+  pointer("pointerdown");
+  expectCue("pressed", "on the next press");
+  pointer("pointercancel");
+  expectCue(undefined, "after cancellation");
+  await drawn(null);
+  pointer("pointermove", pointAt(rowRun(1)));
+  expectCue(undefined, "over plain text");
+
+  // One measured label, two bindings with the same name, three colour runs.
+  // Paint follows the binding. A held press cannot cross to its neighbour.
+  const pair = rowRun(2);
+  const middle = pointAt(pair);
+  const quarter = pair.getBoundingClientRect().width / 4;
+  const first = { ...middle, clientX: middle.clientX - quarter };
+  const second = { ...middle, clientX: middle.clientX + quarter };
+  pointer("pointerdown", first);
+  await drawn("shared", true);
+  const leftCue = cue.getBoundingClientRect();
+  if (
+    leftCue.left >= first.clientX ||
+    leftCue.right <= first.clientX ||
+    leftCue.right >= second.clientX
+  )
+    throw Error(
+      "The first link should own both of its colours and none of its neighbour",
+    );
+  pointer("pointermove", second, 1);
+  expectCue("hover", "over an adjacent control with the same name");
+  await drawn("shared");
+  const rightCue = cue.getBoundingClientRect();
+  if (
+    rightCue.left <= first.clientX ||
+    rightCue.left >= second.clientX ||
+    rightCue.right <= second.clientX
+  )
+    throw Error("Hover should move between adjacent links sharing an action");
+  pointer("pointerup", second);
+  pointer("pointerdown", second);
+  await drawn("shared", true);
+  rows = rows.map((row, i) => (i === 2 ? twins("XY", 2) : row));
+  changed(SESSION);
+  await until(
+    "the held action to change its label",
+    () => rowRun(2).textContent === "ABXY",
+  );
+  await nextFrame();
+  expectCue("pressed", "after changing just the label");
+  rows = rows.map((row, i) => (i === 2 ? twins("XY", 3) : row));
+  changed(SESSION);
+  await drawn("shared");
+  expectCue("hover", "after changing just the command");
+  pointer("pointerup", second);
+  const unnamed = pointAt(rowRun(3));
+  pointer("pointerdown", unnamed);
+  expectCue("pressed", "over an unnamed link");
+  await drawn(null, true);
+  pointer("pointerup", unnamed);
+  expectCue("hover", "after releasing an unnamed link");
+  pointer("pointermove");
+  await drawn("first");
 
   // [LAW:one-source-of-truth] A switch's copy is measured from the viewport and
   // must stand where the bar shows, so both are read from the same origin here.
@@ -298,6 +446,7 @@ async function measure(): Promise<string> {
   body.scrollTop = SCROLLED_ROW * CELL;
   await until("the body to scroll", () => scrolled);
   await nextFrame();
+  await drawn("second");
   const scroll = {
     requests: [requestsBeforeScroll, requests.length],
     reported: reports(),
@@ -325,8 +474,16 @@ async function measure(): Promise<string> {
   };
 
   // A change to the bar's rows asks for its canvases again.
+  const scrolledControl = pointAt(rowRun(SCROLLED_ROW));
+  pointer("pointermove", scrolledControl);
+  pointer("pointerdown", scrolledControl);
+  expectCue("pressed", "before the control is replaced");
   rows = rows.map((row, index) =>
-    index === CHANGED_ROW ? line(`row ${index} changed`) : row,
+    index === CHANGED_ROW
+      ? line(`row ${index} changed`)
+      : index === SCROLLED_ROW
+        ? line(`row ${index}`, "replaced")
+        : row,
   );
   const requestsBeforeContent = requests.length;
   changed(SESSION);
@@ -334,6 +491,16 @@ async function measure(): Promise<string> {
     "the bar to repaint its changed row",
     () => requests.length > requestsBeforeContent,
   );
+  await until(
+    "the replacement control under the held pointer",
+    () => reports().at(-1) === "replaced",
+  );
+  expectCue("hover", "over a replacement that never received the press");
+  pointer("pointerup", scrolledControl);
+  pointer("pointerdown", scrolledControl);
+  expectCue("pressed", "before leaving the surface");
+  doc.documentElement.dispatchEvent(new PointerEvent("pointerleave"));
+  expectCue(undefined, "after leaving the surface");
   const content = {
     requests: [requestsBeforeContent, requests.length],
     text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row")
@@ -394,6 +561,7 @@ async function measure(): Promise<string> {
   const resting = doc.querySelector("[data-action]");
   const rest = pointAt(need(resting, "a control the page shows"));
   bar.dispatchEvent(new PointerEvent("pointermove", rest));
+  await drawn("first");
   const hoverBefore = reports().at(-1) ?? null;
   const underPointer = () =>
     Array.from(doc.querySelectorAll<HTMLElement>("[data-action]")).find(
@@ -412,6 +580,7 @@ async function measure(): Promise<string> {
     "the bar to take the doubled cell height",
     () => requests.length > beforeMetrics,
   );
+  await drawn(underPointer());
   const hover = {
     before: hoverBefore,
     under: underPointer(),
@@ -422,6 +591,7 @@ async function measure(): Promise<string> {
   // menu grows. Replace the pending layout while it crosses the link.
   const point = { ...rest, clientY: CELL };
   body.dispatchEvent(new PointerEvent("pointermove", point));
+  await drawn(null);
   const spare = reports().at(-1) ?? null;
   const state = (state: "covered" | "ready") =>
     panel.update({ ...source, kind: "panelState", state, reason: "return" });
@@ -533,6 +703,7 @@ async function measure(): Promise<string> {
   );
   if (warnings.length) throw Error(warnings.join(" "));
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
+  await drawn("menu");
   if (reports().at(-1) !== "menu") throw Error("Preview moved its own menu");
   const beforeReplay = requests.length;
   preview = { id: "shatter", seed: 9, rate: 1, barRows: [1] };
@@ -543,6 +714,7 @@ async function measure(): Promise<string> {
   );
   if (warnings.length) throw Error(warnings.join(" "));
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(0))));
+  await drawn("menu");
   if (reports().at(-1) !== "menu") throw Error("Shatter hid the preview menu");
   panel.dispose();
   if (bar.querySelector("[data-motion-view]"))

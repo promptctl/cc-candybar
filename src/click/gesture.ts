@@ -77,13 +77,20 @@ export function parseGesture(text: string): Asked<Gesture> {
 export const HOVER = "hover";
 export type Delivered = GestureName | typeof HOVER;
 
-// [LAW:one-source-of-truth] What the follower that owns a session's pointer
-// says of it: the gestures its surface delivers, and the action the pointer
-// last stood on (null: none). It lives as long as the owner's subscription and
-// is never session state.
-export interface Pointer {
-  readonly gestures: readonly Delivered[];
+// [LAW:one-source-of-truth] A press qualifies the current hover. It can't
+// name a second action. Older followers report only the action (null for
+// blank space or an unnamed link).
+export interface Hover {
   readonly hover: string | null;
+  readonly mouseDown?: boolean;
+}
+
+export const sameHover = (a: Hover, b: Hover): boolean =>
+  a.hover === b.hover && !!a.mouseDown === !!b.mouseDown;
+
+// The pointer lives as long as its owner's subscription, never in session state.
+export interface Pointer extends Hover {
+  readonly gestures: readonly Delivered[];
 }
 
 // [LAW:one-source-of-truth] Every gesture a pane can decode: each button with

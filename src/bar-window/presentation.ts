@@ -104,7 +104,7 @@ export class Presentation {
     this.write({
       kind: "frame",
       revision: number,
-      rows: panelRows(frame),
+      rows: panelRows(frame, { controls: true }),
     } satisfies PanelFrame);
   }
 

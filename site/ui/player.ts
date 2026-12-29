@@ -3,6 +3,7 @@ import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
 import { Presses } from "./presses";
+import type { Hover } from "../../src/click/gesture";
 
 // The click, middle click or context menu that asks for an activation, as
 // the control that received it saw it.
@@ -53,7 +54,14 @@ export class Player {
   // listen() starts it, and a host that draws the session itself starts
   // only this.
   watchPointers() {
-    return this.presses.watch(document);
+    const stop = this.presses.watch(document);
+    // The release may happen in another window.
+    const reset = () => this.presses.reset();
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("blur", reset);
+      stop();
+    };
   }
 
   // The Player's lifetime on the page: its pointers, visibility, and the
@@ -93,15 +101,24 @@ export class Player {
     return notices;
   }
 
-  hover(surface: BarSurface, action: string | null) {
+  leaveControl(pointerId: number) {
+    this.presses.leave(pointerId);
+  }
+
+  holding(button: HTMLButtonElement) {
+    return this.presses.holding(button);
+  }
+
+  hover(surface: BarSurface, pointer: Hover) {
     // [LAW:no-ambient-temporal-coupling] A removed bar still owns its
     // last hover until another surface takes over. It can release that
     // hover on unmount, but cannot write to a replacement session.
-    const release = action === null && this.hoverOwner === surface;
+    const empty = pointer.hover === null && !pointer.mouseDown;
+    const release = empty && this.hoverOwner === surface;
     if (!release && !surface.current()) return;
-    this.hoverOwner = action === null ? undefined : surface;
+    this.hoverOwner = empty ? undefined : surface;
     if (release && !surface.display.current()) return;
-    void this.guide.hover(action)?.catch(error => {
+    void this.guide.hover(pointer)?.catch(error => {
       if (surface.current()) this.failed(error);
     });
   }

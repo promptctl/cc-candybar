@@ -78,6 +78,7 @@ import type { WindowReader, SwitchChoice } from "../src/renderer/main";
 import { panelRows } from "../src/bar-window/panel-rows";
 import { instantAt, readingsAt } from "../src/utils/instant";
 import { WINDOW_GESTURES } from "../src/bar-window/page-engine";
+import { sameHover, type Hover } from "../src/click/gesture";
 import { supersededBecause, TAKEN } from "../src/daemon/foundations/delivery";
 import { authoringTree, traceRuns, fragments } from "./inspect";
 import { followTerminal } from "./feed";
@@ -157,7 +158,7 @@ function preview(configDir = CLAUDE_DIR) {
   let animation: SwitchChoice;
   const open = (terminal: boolean) => ({
     terminal, lifetime: new AbortController(), destination: undefined as AbortSignal | undefined,
-    hover: null as string | null,
+    pointer: { hover: null } as Hover,
   });
   let surface = open(false);
   let visible = true;
@@ -238,15 +239,15 @@ function preview(configDir = CLAUDE_DIR) {
         if (reader === feed) {
           reader.close();
           feed = undefined;
-          surface.hover = null;
+          surface.pointer = { hover: null };
         }
         throw error;
       }
     },
-    hover(action: string | null): void | Promise<void> {
-      if (surface.hover === action) return;
-      surface.hover = action;
-      if (surface.terminal) return feed?.hover(action);
+    hover(pointer: Hover): void | Promise<void> {
+      if (sameHover(surface.pointer, pointer)) return;
+      surface.pointer = pointer;
+      if (surface.terminal) return feed?.hover(pointer);
       notify();
     },
     publish, signer, animation: (id: Parameters<SwitchChoice>[0]) => animation(id), read: (...args: Parameters<WindowReader>) => read(...args),
@@ -634,7 +635,7 @@ async function display(size: Size) {
     if (!frame) throw new Error("This terminal feed has closed.");
     return picture(frame.cells, { ansi: frame.ansi, beginWrite: frame.beginWrite, commit: frame.commit });
   }
-  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, hover: surface.hover});
+  const view = page.read(session, readingsAt(page.world.clock), {gestures: WINDOW_GESTURES, ...surface.pointer});
   if (!view) throw new Error("The browser renderer has no session to display.");
   const drawn = page.publish(view.frame, {renderer: DEFAULT_RENDERER_NAME, session});
   // [LAW:no-ambient-temporal-coupling] Inspect replaces the DOM controls
@@ -748,8 +749,8 @@ export const guide: Guide = {
   showing(visible) {
     current.showing(visible);
   },
-  hover(action) {
-    return current.hover(action);
+  hover(pointer) {
+    return current.hover(pointer);
   },
   landscape: __LANDSCAPE__,
   duration: DURATION,

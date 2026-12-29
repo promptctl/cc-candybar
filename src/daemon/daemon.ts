@@ -1563,7 +1563,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           return handoffs.presented(session, event.presented.revision);
         if (event.kind === "handoffEnded")
           return handoffs.end(session, event.reason, event.seed);
-        if (event.kind === "panelPointer") return;
         const previous = clicks.get(event.attachment) ?? Promise.resolve();
         const done = previous
           .then(async () => {

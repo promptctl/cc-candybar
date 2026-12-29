@@ -32,9 +32,21 @@ test("an activation answers the control its pointer went down on", () => {
   const { presses, watch, down, up } = page();
   watch();
   down(MOUSE, stop);
+  expect(presses.holding(stop)).toBe(true);
   up(MOUSE);
+  expect(presses.holding(stop)).toBe(false);
   expect(presses.began(stop)).toBe(true);
   expect(presses.began(mark)).toBe(false);
+});
+
+test("leaving ends the pressed style and preserves the click's origin", () => {
+  const { presses, watch, down, up } = page();
+  watch();
+  down(MOUSE, stop);
+  presses.leave(MOUSE);
+  expect(presses.holding(stop)).toBe(false);
+  up(MOUSE);
+  expect(presses.began(stop)).toBe(true);
 });
 
 test("a press begun on no control retires an older press", () => {
