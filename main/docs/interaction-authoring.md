@@ -1162,6 +1162,11 @@ or an alt+click without a second region beside it:
   in the statusline's hover mode, standing in for a pointer that surface cannot
   see; on a surface that delivers hover itself the binding does not run, and
   the pointer's place is `.hover`.
+- **`.mouseDown` names the hovered action while it is held.** On a surface
+  that reports presses, a template can use `{{ if eq .mouseDown "open" }}`
+  to give the same action stronger feedback during a press. Releasing the
+  button or moving off the control clears `.mouseDown`. It is also empty
+  for unnamed links and when a click simulates hover.
 - **`.surface` says what the drawing surface delivers**, as space-joined
   gestures (`left` for the statusline). One config draws on both surfaces, so a
   binding the surface cannot deliver is not an error; use `.surface` to

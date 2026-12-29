@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=df17a424438e">
+  <link rel="stylesheet" href="../style.css?v=8b66b21533e3">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -1124,6 +1124,11 @@ where the pointer is now. An <code>on: { hover: … }</code> binding is what a c
 in the statusline&#39;s hover mode, standing in for a pointer that surface cannot
 see; on a surface that delivers hover itself the binding does not run, and
 the pointer&#39;s place is <code>.hover</code>.</li>
+<li><strong><code>.mouseDown</code> names the hovered action while it is held.</strong> On a surface
+that reports presses, a template can use <code>{{ if eq .mouseDown &quot;open&quot; }}</code>
+to give the same action stronger feedback during a press. Releasing the
+button or moving off the control clears <code>.mouseDown</code>. It is also empty
+for unnamed links and when a click simulates hover.</li>
 <li><strong><code>.surface</code> says what the drawing surface delivers</strong>, as space-joined
 gestures (<code>left</code> for the statusline). One config draws on both surfaces, so a
 binding the surface cannot deliver is not an error; use <code>.surface</code> to

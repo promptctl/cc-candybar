@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1368",
-      "ref": "refs/pull/1368/merge",
-      "sha": "8997740de61e7c90f3355034d23498108e81dfd7",
-      "timestamp": "2026-12-29T09:12:41.067Z",
-      "commits": [
-        {
-          "sha": "8997740de61e7c90f3355034d23498108e81dfd7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T09:09:13Z",
-          "message": "Merge b00e28cfd5eefbed58bccf5628b79a5671d0fb53 into df17a424438e3b8273ea04e6a3effe593304f042\n"
-        },
-        {
-          "sha": "b00e28cfd5eefbed58bccf5628b79a5671d0fb53",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:09:00-07:00",
-          "message": "fix(webkit): accept hover messages without a mouseDown field\n"
-        },
-        {
-          "sha": "e14f4abe8067f60a8b285229ad98d453a2f9ecfc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:06:34-07:00",
-          "message": "fix(bar): preserve a press when adjacent colors change\n"
-        },
-        {
-          "sha": "164a86222afe0d9329700599539acb4b6026b826",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:02:48-07:00",
-          "message": "feat(bar): share hover and mouseDown feedback across interactive controls\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "df17a424438e3b8273ea04e6a3effe593304f042",
-      "timestamp": "2026-12-29T08:58:52.251Z",
+      "sha": "8b66b21533e3530af271886d15f2dfc132d3aede",
+      "timestamp": "2026-12-29T09:29:55.765Z",
       "commits": [
         {
-          "sha": "df17a424438e3b8273ea04e6a3effe593304f042",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-29T08:54:48Z",
-          "message": "chore(release): set `package.json` to 1.391.1\n\n## [1.391.1](https://github.com/promptctl/cc-candybar/compare/v1.391.0...v1.391.1) (2026-12-29)\n\n### Bug Fixes\n\n* **webkit:** keep Shatter stable as Shimmer repaints the bar ([#1323](https://github.com/promptctl/cc-candybar/issues/1323)) ([4b6d9b2](https://github.com/promptctl/cc-candybar/commit/4b6d9b20cd13497e402f6dd3808f54b04acb6b6e))\n"
+          "sha": "8b66b21533e3530af271886d15f2dfc132d3aede",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T02:27:14-07:00",
+          "message": "feat(bar): show subtle hover and mouseDown feedback on interactive controls (#1368)\n\nUse the active hit for the pointer cue, activation and template projections. Keep mouseDown on the original control across paint changes and clear it when that control is released, left or replaced. Share feedback between the WebKit window and the guide, and include held presses in the tmux follower.\n\nLit: candybar-webkit-bar-dq9j.311"
         }
       ]
     },
