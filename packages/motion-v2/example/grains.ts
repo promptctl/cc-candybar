@@ -1,6 +1,7 @@
 import {
   createTimedWorld,
   grains,
+  PackedGrains,
   type Grains,
   type GrainId,
 } from "@promptctl/candymotion";
@@ -40,11 +41,35 @@ const left = first().member(0)!,
 const before = first(),
   captured = before.get(last)!;
 result(w.withdraw(source));
+const supplied = new PackedGrains();
+const other = result(w.admit(() => grains(dust, supplied)));
+const blank = result(w.read(other));
+supplied.put(2, 42, 0);
+if (
+  w.admit(() => grains(dust, supplied)).accepted ||
+  blank.member(2) ||
+  blank.get(last)
+)
+  throw Error("foreign rows");
+blank.visit(() => {
+  throw Error("template leaked into a reading");
+});
+result(w.set(other, { kind: "emit", grains: stream(3) }));
+if (
+  result(w.read(other)).get(last) ||
+  w.set(other, { kind: "retire", id: last }).accepted
+)
+  throw Error("equal scopes share a lifetime");
 
 function read<P extends symbol>(frame: Grains<P>) {
   const points = new Map<GrainId<P>, number>();
   frame.visit((id, x, y) => {
-    if (frame.member(id.number) !== id || y !== 2 || points.has(id))
+    if (
+      typeof id !== "symbol" ||
+      frame.get(id)?.x !== x ||
+      y !== 2 ||
+      points.has(id)
+    )
       throw Error("bulk membership");
     points.set(id, x);
   });

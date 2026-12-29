@@ -1,14 +1,9 @@
-import type {
-  GrainId,
-  GrainRows,
-  VisitGrain,
-  Emission,
-} from "@promptctl/candymotion";
+import type { GrainRows, VisitRow, Emission } from "@promptctl/candymotion";
 
-// The other producer stores independent records keyed by the actual grain.
-export function addressed<P extends symbol>(
-  rows = new Map<GrainId<P>, { x: number; y: number }>(),
-): GrainRows<P> {
+// The other producer stores independent records keyed by the supplied numbers.
+export function addressed(
+  rows = new Map<number, { x: number; y: number }>(),
+): GrainRows {
   return {
     copy: () => addressed(new Map(rows)),
     get(id) {
@@ -20,7 +15,7 @@ export function addressed<P extends symbol>(
     remove(id) {
       rows.delete(id);
     },
-    visit(read: VisitGrain<P>) {
+    visit(read: VisitRow) {
       for (const [id, { x, y }] of rows) read(id, x, y);
     },
   };
