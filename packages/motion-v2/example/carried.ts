@@ -60,12 +60,8 @@ function check(
   }));
   if (parts.length !== 2) throw Error("expected two pieces");
   const parent = carrier.motion(mark, pose);
-  const arm = carrier.metres(mark);
   const id = Symbol();
-  const velocity = pointVelocity(
-    { ...pose, id },
-    { frame: { local: id }, x: arm.x, y: arm.y },
-  );
+  const velocity = pointVelocity({ ...pose, id }, carrier.on(id, mark));
   close(velocity.xPerSecond, parent.vx);
   close(velocity.yPerSecond, parent.vy);
   close(whole.inertia, 40);

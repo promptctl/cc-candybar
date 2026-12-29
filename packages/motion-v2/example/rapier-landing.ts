@@ -56,8 +56,7 @@ export function installPlate<S extends symbol>(
   // [LAW:no-ambient-temporal-coupling] A replacement under the same description must not inherit a pending hit.
   const id = member(result(world.read(state)), plate.id);
   function at(point: Point<S>) {
-    const { x, y } = frame.metres(point);
-    return { x, y, frame: { local: id } };
+    return frame.on(id, point);
   }
   function submit(source: string, amount: BodyLoad) {
     return world.edit((d) => d.submit(port, source, amount, captureLoad));

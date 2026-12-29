@@ -10,6 +10,19 @@ import { supported } from "./rapier-bench.js";
 import { result } from "./result.js";
 import { counted, nativeCost } from "./rapier-counters.js";
 
+// Artwork is per view. A second artist moves the dot without moving
+// the point where the live body actually receives the strike.
+{
+  const run = drop(R, 0);
+  const [drawing] = run.shapes;
+  Object.assign(drawing.mark, { x: 0.25 });
+  expect(run.shapes[0].mark.x, 1 / 3);
+  result(run.strike(0));
+  result(run.advance(10));
+  expect(run.read().box!.spin, 48 / 71);
+  run.dispose();
+}
+
 const [peer, base] = supported(20);
 function setup() {
   const counts = nativeCost();

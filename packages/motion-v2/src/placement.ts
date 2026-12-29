@@ -43,9 +43,15 @@ export function materialFrame<S extends symbol>(
     throw RangeError("expected positive metres per unit");
   const zero = capture(frame, origin);
   const [top, bottom] = fraction(scale);
-  function metres(at: Point<S>): Point<typeof coordinates> {
+  function project<F>(destination: F, at: Point<S>): Point<F> {
     const offset = translate(frame, capturePoint(frame, at), zero, -1);
-    return scalePoint(coordinates, offset, top, bottom);
+    return scalePoint(destination, offset, top, bottom);
+  }
+  function metres(at: Point<S>) {
+    return project(coordinates, at);
+  }
+  function on<Id extends symbol>(id: Id, at: Point<S>) {
+    return project({ local: id } as const, at);
   }
   function material(point: Point<typeof coordinates>): Point<S> {
     if (point.frame !== coordinates)
@@ -73,7 +79,7 @@ export function materialFrame<S extends symbol>(
       spin,
     };
   }
-  return { local, metres, material, world, motion };
+  return { local, metres, material, world, motion, on };
 }
 
 export interface RigidMotion extends Centre, Motion {

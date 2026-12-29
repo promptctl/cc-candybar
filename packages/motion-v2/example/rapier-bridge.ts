@@ -74,7 +74,6 @@ function run(grid: number, pull: number, veto = false, replace = false) {
     direction: 1 | -1,
   ) {
     const actuator = Symbol("clamp");
-    const arm = local.metres(point);
     const [rule, trial, command, supply] = result(
       w.edit((d) => {
         const tested = testPull(
@@ -82,7 +81,7 @@ function run(grid: number, pull: number, veto = false, replace = false) {
           accepted(stock, (g) => g.bonds.find((e) => e.id === connection)?.id),
           {
             actuator,
-            force: force(id, { frame: { local: id }, x: arm.x, y: arm.y }, x),
+            force: force(id, local.on(id, point), x),
             capture: (f: BodyForce) => copy(f),
           },
           { ...outward, x: direction },

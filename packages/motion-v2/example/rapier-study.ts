@@ -13,13 +13,17 @@ export function study(
   const part = ring(ink);
   const { world, state, id, base, frame, retire, strike } = landing(fork, part);
   const control = scene(world, start, state, pair(id, base));
-  const shape = outline(part.region, part.mark, frame.metres, part.ink, {
-    width: 11,
-    height: 10,
-  });
   return {
     ...control,
-    shapes: [shape, floor] as const,
+    get shapes() {
+      return [
+        outline(part.region, part.mark, frame.metres, part.ink, {
+          width: 11,
+          height: 10,
+        }),
+        floor,
+      ] as const;
+    },
     strike: control.input(strike),
     withdraw: control.input(retire),
   };

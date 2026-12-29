@@ -1291,6 +1291,9 @@ Use `materialFrame(origin, metresPerUnit)` from the main package to place
 a point without building a native shape. `plateFrame(region, metresPerUnit)`
 selects the exact area centroid as origin. Neither needs a mass or a representable
 area in drawing units. Profiles provide the same methods.
+Use `on(id, point)` to express a material point on a live body for a load,
+a joint or a velocity reading. This needs no drawing. Each mounted view
+can project the same mark through `metres` and place its own artwork.
 `world(point, pose)` takes the material point and the body's origin in
 world metres with its angle in radians. `metres(point)` retains the local
 frame for the inverse query. At the native boundary explicitly select

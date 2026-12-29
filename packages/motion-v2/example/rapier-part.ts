@@ -21,11 +21,8 @@ const region = cut(plate, at(2, 0), at(2, 1)).find(
   (p) => centroid(p.region).x > 2,
 )!.region;
 export const local = plateFrame(region, 1);
-const shape = outline(region, at(3.5, 2), local.metres, "#22221c", {
-  width: 10,
-  height: 9.6,
-});
-export const mark = shape.mark;
+const spot = at(3.5, 2);
+export const mark = local.metres(spot);
 export const part = {
   id: Symbol("piece"),
   x: 0,
@@ -45,7 +42,7 @@ export function hit(id: BodyId, amount = 24): BodyImpulse {
     target: { id, accepts: "N s" },
     x: { unit: "N s", value: 0 },
     y: { unit: "N s", value: amount },
-    at: { frame: { local: id }, x: mark.x, y: mark.y },
+    at: local.on(id, spot),
   };
 }
 export function drop(
@@ -68,7 +65,15 @@ export function drop(
   const control = scene(world, start, state, pair(id, base));
   return {
     ...control,
-    shapes: [shape, platform.shape] as const,
+    get shapes() {
+      return [
+        outline(region, spot, local.metres, "#22221c", {
+          width: 10,
+          height: 9.6,
+        }),
+        platform.shape,
+      ] as const;
+    },
     world,
     state,
     solver,
