@@ -3,10 +3,10 @@ import { finite } from "./native.js";
 import type { AppliedLoad, LoadReceiver } from "./loads.js";
 
 declare const admitted: unique symbol;
-export interface BodyIdentity {
-  readonly [admitted]: true;
+export interface BodyIdentity<S extends symbol = symbol> {
+  readonly [admitted]: S;
 }
-export type BodyId = symbol & BodyIdentity;
+export type BodyId<S extends symbol = symbol> = symbol & BodyIdentity<S>;
 export type BodyImpulse = AppliedLoad<LoadReceiver<BodyId, "N s">>;
 export type BodyForce = AppliedLoad<LoadReceiver<BodyId, "N">>;
 export type BodyLoad = BodyImpulse | BodyForce;

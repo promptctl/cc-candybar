@@ -6,6 +6,7 @@ export function nativeCost() {
     queues: 0,
     bodies: 0,
     colliders: 0,
+    joints: 0,
     releases: 0,
     steps: 0,
     activeVisits: 0,
@@ -49,6 +50,12 @@ export function counted(
     override createRigidBody(...args: Parameters<RWorld["createRigidBody"]>) {
       current().bodies++;
       return super.createRigidBody(...args);
+    }
+    override createImpulseJoint(
+      ...args: Parameters<RWorld["createImpulseJoint"]>
+    ) {
+      current().joints++;
+      return super.createImpulseJoint(...args);
     }
     override createCollider(...args: Parameters<RWorld["createCollider"]>) {
       current().colliders++;

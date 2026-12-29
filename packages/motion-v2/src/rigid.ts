@@ -13,6 +13,14 @@ import {
   type BodyLoad,
   type Loads,
 } from "./point-load.js";
+import {
+  fasten,
+  lookup,
+  requireFree,
+  type Connection,
+  type Connections,
+  type Fasten,
+} from "./connection.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
@@ -57,7 +65,7 @@ export interface Scene {
 
 type Fork = Native &
   Parameters<typeof collision>[0] &
-  Pick<typeof R, "EventQueue" | "ActiveEvents">;
+  Pick<typeof R, "EventQueue" | "ActiveEvents" | "JointData">;
 export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
   readonly angle?: number;
   readonly sensor?: boolean;
@@ -75,12 +83,14 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
         readonly metresPerUnit: number;
       };
 };
-export type BodyEdit =
+export type BodyEdit<S extends symbol = symbol> =
+  | Fasten<S>
   | { readonly kind: "rotate"; readonly id: symbol; readonly angle: number }
   | { readonly kind: "remove"; readonly id: symbol }
   | { readonly kind: "add"; readonly body: Body }
   | { readonly kind: "replace"; readonly id: symbol; readonly body: Body };
-export interface Assembly {
+export interface Assembly<S extends symbol = symbol> {
+  readonly solver?: S;
   readonly solverIterations?: number;
   readonly gravity: Scene["gravity"];
   readonly bodies: readonly Body[];
@@ -110,12 +120,13 @@ function sample(id: symbol, body: R.RigidBody) {
   });
 }
 export type Pose = ReturnType<typeof sample>;
-export interface Frame {
-  readonly member: (description: symbol) => BodyId | undefined;
+export interface Frame<S extends symbol = symbol> {
+  readonly member: (description: symbol) => BodyId<S> | undefined;
   readonly get: (id: symbol) => Pose | undefined;
 }
 
-export interface AssemblyFrame extends Frame {
+export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
+  readonly connection: (key: symbol) => Connection<S> | undefined;
   readonly contacts: readonly Contact[];
 }
 
@@ -123,10 +134,12 @@ function frame(
   moving: Map<symbol, Pose>,
   still: Map<symbol, Pose>,
   member: Frame["member"],
+  connection: AssemblyFrame["connection"],
   contacts = quiet,
 ) {
   const value: AssemblyFrame = Object.freeze({
     member,
+    connection,
     contacts,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
@@ -207,16 +220,19 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
   const bodies = new Map(prior?.bodies);
   const handles = new Map(prior?.handles);
   const names = new Map(prior?.names);
+  const links: Connections = prior?.links ?? new Map();
   const current = frame(
     new Map(prior?.current.moving),
     new Map(prior?.current.still),
     names.get.bind(names),
+    lookup(links),
   );
   const engine = {
     simulation: recoverable(rapier.World, world, integrate),
     bodies,
     handles,
     names,
+    links,
     current,
   };
   return {
@@ -266,6 +282,7 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
 }
 
 interface Engine {
+  links: Connections;
   simulation: ReturnType<typeof recoverable<Loads>>;
   bodies: Map<symbol, { key: symbol; handle: number; dynamic: boolean }>;
   handles: Map<number, symbol>;
@@ -333,6 +350,20 @@ function amend(
     return member;
   }
   const { kind } = edit;
+  if (kind === "fasten") {
+    const join = fasten(base.links, edit, existing);
+    return (world) =>
+      own(world, (w) => {
+        const links = join(w, rapier.JointData);
+        const { moving, still, value } = base.current;
+        return {
+          ...base,
+          links,
+          simulation: recoverable(rapier.World, w, integrate),
+          current: frame(moving, still, value.member, lookup(links)),
+        };
+      });
+  }
   if (kind === "rotate") {
     const { id } = edit;
     const { handle } = existing(id);
@@ -353,6 +384,7 @@ function amend(
     throw RangeError("unknown body edit");
   const remove = (id: symbol) => ({ id, member: existing(id) });
   const removed = kind === "add" ? undefined : remove(edit.id);
+  if (removed) requireFree(base.links, removed.id);
   const body = kind === "remove" ? undefined : edit.body;
   const key = body?.id;
   if (
@@ -413,7 +445,13 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return frame(moving, still, current.value.member, contacts);
+  return frame(
+    moving,
+    still,
+    current.value.member,
+    current.value.connection,
+    contacts,
+  );
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
@@ -548,6 +586,14 @@ export function boxes<W extends symbol>(
   return [state, owner];
 }
 
+export function assembly<W extends symbol, const S extends symbol = symbol>(
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
+  rapier: Fork,
+  scene: Assembly<S>,
+): readonly [
+  Local<Reference<W, AssemblyFrame<S>, BodyEdit<S>>>,
+  Local<Receiving<W, BodyLoad> & Events<W, Contact["kind"]>>,
+];
 export function assembly<W extends symbol>(
   draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Fork,

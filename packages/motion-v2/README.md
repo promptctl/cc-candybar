@@ -1215,6 +1215,29 @@ would strand the load, so that edit fails. After delivery you can replace B
 and use the new identity for the next submission. See
 `example/rapier-members.ts` for slot reuse and retry with zero elapsed time.
 
+## Fasten two moving bodies
+
+Choose two members of the same assembly. Each anchor identifies its body
+through `frame.local` and gives the offset from that body's origin in local
+metres. For two bodies already moving side by side, admit a connection with
+`world.set(state, { kind: "fasten", key, a, b, angle, contacts })`. The key
+is a symbol. The angle is B's orientation relative to A in counterclockwise
+radians. Set `contacts` to false to suppress collision response between
+the two ends while connected.
+
+The edit preserves both poses and velocities. Rapier reconciles the anchors
+on its next step, even if the bodies were asleep. Read `frame.connection(key)`
+for the accepted anchors, contact choice and the connection's own identity.
+A required body cannot be removed or replaced alone. The same body may
+participate in several independently authored connections.
+
+Pass a distinct `const solver = Symbol()` in each assembly description to
+catch connections across known solvers in TypeScript. The numerical owner
+also resolves both live identities at admission, including for dynamic
+lookups and assemblies created without a type label. See
+`example/rapier-join.ts` for the two-solver trial and
+`example/rapier-carriage.ts` for a moving carriage with two mounts.
+
 ## Apply an impulse at a point
 
 The second binding from `assembly` receives a `BodyImpulse`. Read the
