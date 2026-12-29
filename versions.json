@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ba9f840c24d14f62e963818491ffc43ba8c728ec",
-      "timestamp": "2026-12-29T13:25:07.629Z",
+      "sha": "a9c7a2c8d699497e1752d1ea076e5652a0eefe5d",
+      "timestamp": "2026-12-29T13:36:15.270Z",
       "commits": [
         {
-          "sha": "ba9f840c24d14f62e963818491ffc43ba8c728ec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T06:20:10-07:00",
-          "message": "feat(motion): publish the plate, wheel and split star experiments (#1373)\n\n* feat(motion): ship the plate and wheel experiments and plan physical interactions\n\nExercise live contact, coupled fluid motion and retry, publish comparative research and the ordering of capabilities, and hold the second tranche behind its reviewed proposal.\n\n* feat(site): replay measured star trajectories and publish the coupled paddle wheel\n\nBuild both studies in the read-only Pages job. Check the original motion contract from an archive independently of the latest examples.\n\n* fix(site): keep standalone guide links within the portable build"
+          "sha": "a9c7a2c8d699497e1752d1ea076e5652a0eefe5d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T13:33:07Z",
+          "message": "chore(release): set `package.json` to 1.395.0\n\n## [1.395.0](https://github.com/promptctl/cc-candybar/compare/v1.394.0...v1.395.0) (2026-12-29)\n\n### Features\n\n* **motion:** publish the plate, wheel and split star experiments ([#1373](https://github.com/promptctl/cc-candybar/issues/1373)) ([ba9f840](https://github.com/promptctl/cc-candybar/commit/ba9f840c24d14f62e963818491ffc43ba8c728ec))\n"
         }
       ]
     },
