@@ -137,8 +137,10 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               changedOutput = true;
               continue;
             }
+            if (!overrides?.(reading, output.coverage)) continue;
+            if ("receiving" in writer.rule)
+              writer.rule.receiving?.checkPending(output, proposed);
             if (
-              overrides?.(reading, output.coverage) &&
               differs(
                 output,
                 () => prior(output)(),
@@ -212,8 +214,8 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
               target: request.to,
               role: "receiver",
             } as const;
-          request.prepare = (check) =>
-            resolved.inbox.accept(request.capture, () => {
+          request.prepare = (check) => {
+            const accepted = resolved.inbox.accept(request.capture, () => {
               check();
               // A nested topology edit can retire the selected receiver.
               // A receiver declared in this edit is still provisional.
@@ -223,6 +225,9 @@ export function dependencies<W extends symbol>(future?: Timing<W>["pending"]) {
                 added.includes(resolved.step)
               );
             });
+            request.validate = accepted?.validate;
+            return accepted?.item;
+          };
         }
       if (!next) return undefined;
       const ordered = order(next);

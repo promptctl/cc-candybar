@@ -61,7 +61,7 @@ export interface BatchEdit<W extends symbol> {
     const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
-    receiver: Receiver<Q, R>,
+    receiver: Receiver<Q, R, NoInfer<T>>,
     rule: Evolution<S, NoInfer<R> | undefined, NoInfer<T>, E>,
   ): Local<Receiving<W, Q> & Events<W, E>>;
   receive<
@@ -75,7 +75,7 @@ export interface BatchEdit<W extends symbol> {
     const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
-    receiver: Receiver<Q, R>,
+    receiver: Receiver<Q, R, NoInfer<T>>,
     roles: D,
     provider: P,
     project: (batch: NoInfer<R> | undefined, ...inputs: Inputs<D, P>) => I,
@@ -131,7 +131,7 @@ export interface EvolutionEdit<W extends symbol> {
     const E extends Scalar = Scalar,
   >(
     targets: Layout<W, T>,
-    receiver: Receiver<Q, R>,
+    receiver: Receiver<Q, R, NoInfer<T>>,
     ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P, E>
   ): Local<Receiving<W, Q> & Events<W, E>>;
   submit<Q>(

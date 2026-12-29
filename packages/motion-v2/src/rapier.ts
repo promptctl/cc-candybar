@@ -22,7 +22,16 @@ export {
   type Box,
   type Scene,
   type Frame,
-  type Strike,
   type Pose,
 } from "./rigid.js";
 export { collision, lamina, type Material, type Scale } from "./profile.js";
+
+export {
+  captureLoad,
+  type BodyIdentity,
+  type BodyId,
+  type BodyImpulse,
+  type BodyForce,
+  type BodyLoad,
+  type Strike,
+} from "./point-load.js";

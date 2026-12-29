@@ -170,9 +170,9 @@ function landing(mode: "continuous" | "reject" | "impulse") {
   class Instrumented extends R.World {
     override createRigidBody(desc: InstanceType<typeof R.RigidBodyDesc>) {
       const body = super.createRigidBody(desc);
-      const apply = body.applyImpulseAtPoint.bind(body);
-      body.applyImpulseAtPoint = (j, p, wake) => {
-        apply(j, p, wake);
+      const apply = body.applyImpulse.bind(body);
+      body.applyImpulse = (j, wake) => {
+        apply(j, wake);
         if (mode === "impulse") throw Error("after impulse");
       };
       return body;

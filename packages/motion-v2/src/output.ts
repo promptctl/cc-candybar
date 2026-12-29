@@ -45,7 +45,9 @@ const bindOutput = Symbol.for("@promptctl/candymotion/output");
 // The admission and replacement operation are inseparable. A reader of
 // this selection cannot apply the patch to a different quantity.
 export class Portion<W extends symbol, T> {
-  declare readonly [value]: (next: T) => W;
+  // Solvers write T and submission checks read T, including before the
+  // first solve. A wider destination cannot promise a narrower reading.
+  declare readonly [value]: (next: T) => readonly [W, T];
   declare private readonly destination: void;
   readonly [bindOutput]: (
     owner: Lifetime<W>,

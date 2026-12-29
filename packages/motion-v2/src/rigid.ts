@@ -1,4 +1,11 @@
-import { accepted } from "./input.js";
+import {
+  combine,
+  command,
+  type Strike,
+  type BodyId,
+  type BodyLoad,
+  type Loads,
+} from "./point-load.js";
 import { lamina, collision } from "./profile.js";
 import type { Region } from "./region.js";
 import { finite, positive, inertial } from "./native.js";
@@ -14,7 +21,7 @@ import type {
   Location,
   Reference,
 } from "./access.js";
-import type { AppliedLoad, LoadReceiver } from "./loads.js";
+
 import { recoverable, InvalidState } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 
@@ -56,6 +63,7 @@ export type Body = Pick<Box, "id" | "x" | "y" | "motion"> & {
       };
 };
 export type BodyEdit =
+  | { readonly kind: "rotate"; readonly id: symbol; readonly angle: number }
   | { readonly kind: "remove"; readonly id: symbol }
   | { readonly kind: "add"; readonly body: Body }
   | { readonly kind: "replace"; readonly id: symbol; readonly body: Body };
@@ -89,11 +97,9 @@ function sample(id: symbol, body: R.RigidBody) {
 }
 export type Pose = ReturnType<typeof sample>;
 export interface Frame {
-  readonly member: (description: symbol) => symbol | undefined;
+  readonly member: (description: symbol) => BodyId | undefined;
   readonly get: (id: symbol) => Pose | undefined;
 }
-
-export type Strike = AppliedLoad<LoadReceiver<symbol, "N s">>;
 
 function frame(
   moving: Map<symbol, Pose>,
@@ -107,54 +113,45 @@ function frame(
   return { moving, still, value };
 }
 
-interface Push {
-  readonly impulse: { x: number; y: number };
-  readonly at: { x: number; y: number };
-}
-type Blows = ReadonlyMap<number, readonly Push[]>;
-const empty: Blows = new Map();
-
-// Reduce each component in a reproducible order before touching velocity.
-// Retain small residuals even when two large terms cancel.
-function total(terms: number[]) {
-  let sum = 0,
-    correction = 0;
-  for (const term of terms.sort((a, b) => Math.abs(b) - Math.abs(a) || a - b)) {
-    const next = sum + term;
-    correction +=
-      Math.abs(sum) >= Math.abs(term) ? sum - next + term : term - next + sum;
-    sum = next;
-  }
-  return sum + correction;
+// A finite vector can still produce infinite squared speed in Rapier's
+// velocity limiting. A range refusal can be retried with a balanced batch.
+function speedRange(x: number, y: number, spin: number) {
+  finite(x * x + y * y);
+  finite(spin * spin);
 }
 
-function integrate(world: R.World, pushes: Blows) {
-  for (const [handle, batch] of pushes) {
+const empty: Loads = [];
+function integrate(world: R.World, loads: Loads) {
+  for (const { handle, impulse, force } of loads) {
     const body = world.getRigidBody(handle);
-    if (batch.length === 1) {
-      const { impulse, at } = batch[0]!;
-      body.applyImpulseAtPoint(impulse, at, true);
-    } else {
-      const center = body.worldCom();
-      const moment = total(
-        batch.map(
-          ({ at, impulse }) =>
-            (at.x - center.x) * impulse.y - (at.y - center.y) * impulse.x,
-        ),
-      );
-      body.applyImpulse(
-        {
-          x: total(batch.map((p) => p.impulse.x)),
-          y: total(batch.map((p) => p.impulse.y)),
-        },
-        true,
-      );
-      body.applyTorqueImpulse(moment, true);
+    if (impulse) {
+      body.applyImpulse(impulse, true);
+      body.applyTorqueImpulse(impulse.moment, true);
     }
     // The next native step can reset an infinite velocity to zero.
-    velocity(body);
+    const { vx, vy, spin } = velocity(body);
+    speedRange(vx, vy, spin);
+    if (force) {
+      const dt = world.timestep;
+      const inverse = body.invMass();
+      const dx = finite(force.x * inverse) * dt;
+      const dy = finite(force.y * inverse) * dt;
+      const turn = finite(force.moment * body.invPrincipalInertia()) * dt;
+      speedRange(dx, dy, turn);
+      speedRange(vx + dx, vy + dy, spin + turn);
+      body.addForce(force, true);
+      body.addTorque(force.moment, true);
+    }
   }
   world.step();
+  // Rapier retains applied forces and torques until they are cleared.
+  // Replay must see the same one-interval lifetime as the live step.
+  for (const { handle, force } of loads)
+    if (force) {
+      const body = world.getRigidBody(handle);
+      body.resetForces(false);
+      body.resetTorques(false);
+    }
 }
 
 function cuboid(
@@ -238,33 +235,38 @@ function populate(rapier: Native, world: R.World, prior?: Engine) {
         current.moving.set(id, sample(id, body));
       } else current.still.set(id, sample(id, body));
       bodies.set(id, { key, handle: body.handle });
-      names.set(key, id);
+      names.set(key, id as BodyId);
     },
   };
 }
 
 interface Engine {
-  simulation: ReturnType<typeof recoverable<Blows>>;
+  simulation: ReturnType<typeof recoverable<Loads>>;
   bodies: Map<symbol, { key: symbol; handle: number }>;
   dynamic: Map<number, symbol>;
-  names: Map<symbol, symbol>;
+  names: Map<symbol, BodyId>;
   current: ReturnType<typeof frame>;
 }
 
+function own(world: R.World, initialize: (world: R.World) => Engine) {
+  try {
+    return initialize(world);
+  } catch (error) {
+    world.free();
+    throw error;
+  }
+}
 function build(
   rapier: Native,
   world: R.World,
   configure: (draft: ReturnType<typeof populate>) => void,
   prior?: Engine,
 ) {
-  try {
-    const draft = populate(rapier, world, prior);
+  return own(world, (w) => {
+    const draft = populate(rapier, w, prior);
     configure(draft);
     return draft.engine;
-  } catch (error) {
-    world.free();
-    throw error;
-  }
+  });
 }
 function create(rapier: Native, { x, y }: Scene["gravity"]) {
   return new rapier.World({ x: finite(x), y: finite(y) });
@@ -284,61 +286,98 @@ function insert(
   );
 }
 
+// Resolve the request before touching live native state. Even taking
+// a snapshot can trap. Pose changes preserve the entire membership.
+function amend(
+  rapier: Fork,
+  base: Engine,
+  edit: BodyEdit,
+): (world: R.World) => Engine {
+  function existing(id: symbol) {
+    const member = base.bodies.get(id);
+    if (!member) throw RangeError("inactive body");
+    return member;
+  }
+  const { kind } = edit;
+  if (kind === "rotate") {
+    const { id } = edit;
+    const { handle } = existing(id);
+    const angle = finite(edit.angle);
+    return (world) =>
+      own(world, (w) => {
+        const body = w.getRigidBody(handle);
+        body.setRotation(angle, true);
+        return {
+          ...base,
+          simulation: recoverable(rapier.World, w, integrate),
+          current: readPoses(base, w, [id], new Map(base.current.moving)),
+        };
+      });
+  }
+  if (kind !== "add" && kind !== "remove" && kind !== "replace")
+    throw RangeError("unknown body edit");
+  const remove = (id: symbol) => ({ id, member: existing(id) });
+  const removed = kind === "add" ? undefined : remove(edit.id);
+  const body = kind === "remove" ? undefined : edit.body;
+  const key = body?.id;
+  if (
+    kind !== "remove" &&
+    (!key || (base.names.has(key) && base.names.get(key) !== removed?.id))
+  )
+    throw RangeError("missing or occupied body key");
+  return (world) =>
+    build(
+      rapier,
+      world,
+      (draft) => {
+        if (removed) draft.remove(removed.id, removed.member);
+        if (body && key) insert(rapier, draft, body, key);
+      },
+      base,
+    );
+}
+
 function seconds(step: Step) {
   return positive(step.value / 1000);
 }
 
-function command(
-  { bodies, dynamic }: Pick<Engine, "bodies" | "dynamic">,
-  { target, at, x, y }: Strike,
-): Push & { handle: number } {
-  const handle = bodies.get(target.id)?.handle;
-  if (
-    handle === undefined ||
-    !dynamic.has(handle) ||
-    at.frame !== "world" ||
-    target.accepts !== "N s" ||
-    x.unit !== "N s" ||
-    y.unit !== "N s"
-  )
-    throw Error("expected an impulse on a dynamic body");
-  return {
-    handle,
-    impulse: { x: finite(x.value), y: finite(y.value) },
-    at: { x: finite(at.x), y: finite(at.y) },
-  };
-}
-
 // Include both sides of a sleep transition. A just-slept body can already
 // have left Rapier's active list, and a collision can awaken a new one.
-function observe(
-  { current, dynamic, bodies }: Pick<Engine, "current" | "dynamic" | "bodies">,
-  world: R.World,
-  pushes: Blows,
-  member: Frame["member"],
-) {
+function observe(engine: Engine, world: R.World, pushes: Loads) {
+  const { current, dynamic } = engine;
   const changed = new Set(current.moving.keys());
-  for (const handle of pushes.keys()) changed.add(dynamic.get(handle)!);
+  for (const { handle } of pushes) changed.add(dynamic.get(handle)!);
   world.forEachActiveRigidBody((body) =>
     changed.add(dynamic.get(body.handle)!),
   );
-  const moving = new Map<symbol, Pose>();
+  return readPoses(engine, world, changed, new Map());
+}
+
+function readPoses(
+  { current, bodies, dynamic }: Engine,
+  world: R.World,
+  changed: Iterable<symbol>,
+  moving: Map<symbol, Pose>,
+) {
   let still = current.still;
   for (const id of changed) {
-    const pose = sample(id, world.getRigidBody(bodies.get(id)!.handle));
-    if (pose.sleeping || still.has(id)) {
+    const { handle } = bodies.get(id)!;
+    const pose = sample(id, world.getRigidBody(handle));
+    const active = dynamic.has(handle) && !pose.sleeping;
+    if (!active || still.has(id)) {
       if (still === current.still) still = new Map(still);
-      if (pose.sleeping) still.set(id, pose);
+      if (!active) still.set(id, pose);
       else still.delete(id);
     }
-    if (!pose.sleeping) moving.set(id, pose);
+    if (active) moving.set(id, pose);
+    else moving.delete(id);
   }
-  return frame(moving, still, member);
+  return frame(moving, still, current.value.member);
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
 // inputs (including the author's scene and the draft) out of its scope.
-function participant(rapier?: Fork) {
+function participant<Kick extends Strike | BodyLoad>(rapier?: Fork) {
   let engine: Engine;
   let proposed: Engine["current"] | undefined;
   let retired = false;
@@ -348,32 +387,10 @@ function participant(rapier?: Fork) {
       read: () => engine.current.value,
       prepare(next) {
         if ("kind" in next && rapier) {
-          // Resolve identities before touching live native state. Even a
-          // snapshot can trap, so a stale request must never take one.
           const base = engine;
-          const { kind } = next;
-          if (kind !== "replace" && kind !== "remove" && kind !== "add")
-            throw RangeError("unknown body edit");
-          const id = kind === "add" ? undefined : next.id;
-          const member = id && base.bodies.get(id);
-          if (kind !== "add" && !member) throw RangeError("inactive body");
-          const body = kind === "remove" ? undefined : next.body;
-          const key = body?.id;
-          if (
-            kind !== "remove" &&
-            (!key || (base.names.has(key) && base.names.get(key) !== id))
-          )
-            throw RangeError("missing or occupied body key");
+          const change = amend(rapier, base, next);
           if (retired || engine !== base) throw RangeError("inactive assembly");
-          const updated = build(
-            rapier,
-            base.simulation.copy(),
-            (draft) => {
-              if (id && member) draft.remove(id, member);
-              if (body && key) insert(rapier, draft, body, key);
-            },
-            base,
-          );
+          const updated = change(base.simulation.copy());
           return {
             read: () => updated.current.value,
             publish() {
@@ -403,38 +420,37 @@ function participant(rapier?: Fork) {
       },
     };
   }
-  const receiver: Receiver<Strike, { member: Frame["member"]; pushes: Blows }> =
-    {
-      validateSubmission(kick) {
-        command(engine, kick);
-      },
-      receive(batch) {
-        const grouped = new Map<number, Push[]>();
-        for (const kick of batch) {
-          const push = command(engine, kick);
-          const group = grouped.get(push.handle);
-          if (group) group.push(push);
-          else grouped.set(push.handle, [push]);
-        }
-        return { member: engine.current.value.member, pushes: grouped };
-      },
+  function resolve(frame: Frame) {
+    return (id: symbol) => {
+      const member = engine.bodies.get(id);
+      const pose = frame.get(id);
+      if (member && pose && engine.dynamic.has(member.handle))
+        return { handle: member.handle, pose };
+      return undefined;
     };
-  const rule: Evolution<
-    undefined,
-    { member: Frame["member"]; pushes?: Blows } | undefined,
-    readonly [Frame]
-  > = {
+  }
+  const receiver: Receiver<Kick, Loads, readonly [Frame]> = {
+    validateSubmission: {
+      output: 0,
+      check(kick, current) {
+        command(kick, resolve(current), !!rapier);
+      },
+    },
+    receive(batch) {
+      return combine(batch, resolve(engine.current.value), !!rapier);
+    },
+  };
+  const rule: Evolution<undefined, Loads | undefined, readonly [Frame]> = {
     initial: undefined,
     supports(step) {
       return seconds(step) > 0;
     },
     evolve(prior, input, interval) {
-      const member = input?.member ?? engine.current.value.member;
-      const pushes = input?.pushes ?? empty;
+      const pushes = input ?? empty;
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) => observe(engine, world, pushes, member),
+        (world) => observe(engine, world, pushes),
       );
       if (outcome.kind === "lost state") return outcome;
       proposed = outcome.reading;
@@ -458,7 +474,7 @@ export function boxes<W extends symbol>(
   Local<Reading<W, Frame> & Lifetime<W>>,
   Local<Receiving<W, Strike>>,
 ] {
-  const { install, receiver, rule } = participant();
+  const { install, receiver, rule } = participant<Strike>();
   const state = draft.admit<Frame>(() =>
     install(
       build(rapier, create(rapier, scene.gravity), (draft) => {
@@ -474,11 +490,14 @@ export function boxes<W extends symbol>(
 }
 
 export function assembly<W extends symbol>(
-  draft: Pick<TimedEdit<W>, "admit" | "evolve">,
+  draft: Pick<TimedEdit<W>, "admit" | "receive">,
   rapier: Fork,
   scene: Assembly,
-): readonly [Local<Reference<W, Frame, BodyEdit>>, Local<Lifetime<W>>] {
-  const { install, rule } = participant(rapier);
+): readonly [
+  Local<Reference<W, Frame, BodyEdit>>,
+  Local<Receiving<W, BodyLoad>>,
+] {
+  const { install, rule, receiver } = participant<BodyLoad>(rapier);
   const state = draft.admit<Frame, BodyEdit>(() =>
     install(
       build(rapier, create(rapier, scene.gravity), (draft) => {
@@ -486,12 +505,6 @@ export function assembly<W extends symbol>(
       }),
     ),
   );
-  const owner = draft.evolve(
-    [whole(state, Object.is)],
-    rule,
-    ["membership"],
-    { membership: accepted(state, (frame) => frame.member, Object.is) },
-    (member) => ({ member }),
-  );
+  const owner = draft.receive([whole(state, Object.is)], receiver, rule);
   return [state, owner];
 }

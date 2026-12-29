@@ -1,5 +1,9 @@
 import {
   createTimedWorld,
+  propose,
+  portion,
+  whole,
+  type Portion,
   type Evolution,
   type Quantity,
   type Receiver,
@@ -253,5 +257,195 @@ for (const retireAt of [1, 2, 0]) {
     if (validations !== 1 || result(world.read(unrelated)) !== 4)
       throw Error("unrelated change rejected");
   }
+  result(world.dispose());
+}
+
+// Independent destinations. Input-only validation must never read storage.
+// An installed constraint observes just its chosen output in the final edit.
+for (const select of [true, false]) {
+  const world = createTimedWorld(Symbol(), step);
+  let reads = 0,
+    checks = 0;
+  const value = result(world.install({ id: Symbol(), initial: 1 }));
+  const other = result(
+    world.admit<number>(() => ({
+      read() {
+        reads++;
+        throw Error("unrelated provider");
+      },
+      prepare() {
+        throw Error("unused");
+      },
+      retire() {},
+    })),
+  );
+  let selected = 0;
+  const guarded: Receiver<number, number, readonly [number, number]> = {
+    receive: (q) => q[0],
+    validateSubmission: select
+      ? {
+          output: 0,
+          get check() {
+            if (++selected !== 1) throw Error("reselected rule");
+            return (q: number, max: number): undefined => {
+              checks++;
+              if (q > max) throw Error("over capacity");
+            };
+          },
+        }
+      : () => {
+          checks++;
+        },
+  };
+  if (propose({ receiver: guarded, inputs: [2] }) !== 2 || checks)
+    throw Error("direct reduction required a world");
+  const reject = () =>
+    propose({
+      receiver: guarded,
+      inputs: [
+        // @ts-expect-error A direct quantity must still match its receiver.
+        "2",
+      ],
+    });
+  void reject;
+  const [port] = result(
+    world.edit(
+      (d) =>
+        [
+          d.receive([value, other], guarded, {
+            initial: 0,
+            evolve: (next) => ({ next, output: [1, 2], needs: [] }),
+          }),
+        ] as const,
+    ),
+  );
+  result(world.edit((d) => d.submit(port, "use", 1)));
+  if (checks !== 1 || reads)
+    throw Error("unchecked submission or unrelated output read");
+  const debit = world.set(value, 0);
+  if (debit.accepted === select || reads || selected !== Number(select))
+    throw Error("ignored pending requirement");
+  result(world.dispose());
+}
+
+// A check sees the previously accepted value even if this solver only
+// ever writes strings. A selected column has the same obligation.
+{
+  type Entry = number | string;
+  const world = createTimedWorld(scope, step);
+  const cell = result(world.install<Entry>({ id: Symbol(), initial: 123 }));
+  const row = result(
+    world.install<{ label: Entry }>(
+      { id: Symbol(), initial: { label: 456 } },
+      (v) => ({ ...v }),
+    ),
+  );
+  const all = whole(cell, Object.is);
+  const label = portion<typeof scope, { label: Entry }, Entry>(row, {
+    start: 0,
+    end: 1,
+    read: (r) => r.label,
+    replace: (_, label: Entry) => ({ label }),
+  });
+  // @ts-expect-error Either reading can still be a number.
+  const strings: Portion<typeof scope, string> = all;
+  // @ts-expect-error The same applies to a partial reading.
+  const letters: Portion<typeof scope, string> = label;
+  void strings;
+  void letters;
+
+  const seen: Entry[] = [];
+  const rule: Receiver<number, number, readonly [Entry]> = {
+    receive: ([q]) => q,
+    validateSubmission: {
+      output: 0,
+      check(_, value) {
+        seen.push(value);
+      },
+    },
+  };
+  for (const target of [all, label]) {
+    const [port] = result(
+      world.edit(
+        (d) =>
+          [
+            d.receive([target], rule, {
+              initial: 0,
+              evolve: (next) => ({ next, output: ["hello"], needs: [] }),
+            }),
+          ] as const,
+      ),
+    );
+    result(world.edit((d) => d.submit(port, "label", 1)));
+  }
+  result(world.time.advance(1));
+  if (
+    seen[0] !== 123 ||
+    seen[1] !== 456 ||
+    result(world.read(cell)) !== "hello" ||
+    result(world.read(row)).label !== "hello"
+  )
+    throw Error("selected output mismatch");
+  result(world.dispose());
+}
+
+// A callable provider may have an unrelated signature of its own.
+// Only its declared output check validates this submission.
+{
+  const world = createTimedWorld(scope, step);
+  const cell = result(world.install<number>({ id: Symbol(), initial: 1 }));
+  const receive = ([n]: readonly [number, ...number[]]) => n;
+  const limit = Object.assign((label: string) => "Limit: " + label, {
+    output: 0 as const,
+    check(n: number, max: number): undefined {
+      if (n > max) throw Error("full");
+    },
+  });
+  const evolution: Evolution<number, number | undefined, readonly [number]> = {
+    initial: 0,
+    evolve: (next, v) => ({ next, output: [v ?? 0], needs: [] }),
+  };
+  const missing = world.edit((d) => {
+    const port = d.receive(
+      [cell],
+      {
+        receive,
+        get validateSubmission(): typeof limit {
+          throw Error("unavailable");
+        },
+      },
+      evolution,
+    );
+    d.submit(port, "input", 1);
+  });
+  if (missing.accepted || missing.cause !== "provider refused")
+    throw Error("missing check");
+  const [port] = result(
+    world.edit(
+      (d) =>
+        [
+          d.receive([cell], { receive, validateSubmission: limit }, evolution),
+        ] as const,
+    ),
+  );
+  if (world.edit((d) => d.submit(port, "input", 10)).accepted)
+    throw Error("limit bypass");
+  result(world.edit((d) => d.submit(port, "input", 1)));
+  if (
+    propose({
+      receiver: {
+        receive,
+        validateSubmission(n: number) {
+          if (n > 1) throw Error("not installed");
+        },
+      },
+      inputs: [2],
+    }) !== 2 ||
+    propose({
+      receiver: { receive, continuation: { exact: (n: number) => n } },
+      inputs: [3],
+    }) !== 3
+  )
+    throw Error("inline receiver");
   result(world.dispose());
 }

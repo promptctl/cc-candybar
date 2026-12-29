@@ -1,8 +1,16 @@
+import type { Destination } from "./output.js";
 import type { Span } from "./coverage.js";
 import type { AdvanceNeed } from "./needs.js";
 import type { Exchange } from "./evolution.js";
 import { checkedAccess, savedData, attempt, Unsupported } from "./provision.js";
-import type { Identity, Lifetime, Local, Receiving } from "./access.js";
+import type {
+  Identity,
+  Lifetime,
+  Local,
+  Receiving,
+  Read,
+  Reading,
+} from "./access.js";
 import type { Interval, Receiver } from "./description.js";
 import { hold, isScalar, type Capture } from "./values.js";
 
@@ -31,7 +39,11 @@ export interface Contribution<W extends symbol> extends Path<W> {
   readonly source: string;
   readonly read: () => unknown;
 }
+export type Proposed<W extends symbol> = (
+  ref: Reading<W, unknown>,
+) => Read<unknown> | undefined;
 export interface Incoming<W extends symbol> {
+  validate?: (read: Proposed<W>) => void;
   readonly to: Lifetime<W>;
   readonly capture: () => Contribution<W>;
   prepare?: (check: () => void) => Contribution<W> | undefined;
@@ -175,9 +187,45 @@ export interface Outstanding {
   readonly origin: Submission<symbol>["origin"];
   readonly amount: unknown;
 }
-export function inbox<W extends symbol, Q = unknown>(
+function constraint<
+  W extends symbol,
+  Q = unknown,
+  T extends readonly unknown[] = readonly unknown[],
+>(
   owner: Lifetime<W>,
-  receiver: Receiver<Q, unknown>,
+  receiver: Receiver<Q, unknown, T>,
+  outputs: ReadonlyArray<Destination<W>>,
+  get: ReturnType<typeof checkedAccess>,
+) {
+  const rule = get(receiver, "validateSubmission");
+  if (!rule) return;
+  // A provider with a selected output can itself be callable.
+  const position = get(rule, "output");
+  if (position === undefined && typeof rule === "function") return rule;
+  if (position === undefined || !("check" in rule))
+    throw Error("incomplete submission requirement");
+  const target = outputs[position];
+  if (!target) throw Error("missing required output");
+  const check = get(rule, "check");
+  return {
+    target,
+    verify(value: unknown, source: Read<unknown> | undefined) {
+      attempt(owner, () => {
+        if (!source) throw Error("inactive required output");
+        Reflect.apply(check, rule, [value, target.select(source.read())]);
+      });
+    },
+  };
+}
+export function inbox<
+  W extends symbol,
+  Q = unknown,
+  T extends readonly unknown[] = readonly unknown[],
+>(
+  owner: Lifetime<W>,
+  receiver: Receiver<Q, unknown, T>,
+  outputs: ReadonlyArray<Destination<W>>,
+  get: ReturnType<typeof checkedAccess>,
 ) {
   const pending: Array<Submission<W>> = [];
   function copy(amount: unknown) {
@@ -190,19 +238,29 @@ export function inbox<W extends symbol, Q = unknown>(
       );
     return policy.exact(amount as Q);
   }
+  const rule = constraint(owner, receiver, outputs, get);
   return {
+    checkPending(output: Destination<W>, value: Read<unknown>) {
+      if (typeof rule === "object" && rule.target === output)
+        for (const { offer } of pending)
+          rule.verify(attempt(owner, offer.read), value);
+    },
     accept(capture: () => Contribution<W>, live: () => boolean) {
       if (!live()) return;
       const item = capture();
       if (!live()) return;
-      const validate = receiver.validateSubmission;
-      if (validate) {
-        if (!live()) return;
-        const value = item.read() as Q;
-        if (!live()) return;
-        Reflect.apply(validate, receiver, [value]);
+      if (!rule) return { item };
+      const value = item.read();
+      if (!live()) return;
+      if (typeof rule === "function") {
+        Reflect.apply(rule, receiver, [value]);
+        return live() ? { item } : undefined;
       }
-      return live() ? item : undefined;
+      return {
+        item,
+        validate: (read: Proposed<W>) =>
+          rule.verify(value, read(rule.target.reading)),
+      };
     },
     snapshot(): Outstanding[] {
       return pending.map(({ offer, origin }) => ({
@@ -251,7 +309,7 @@ export function inbox<W extends symbol, Q = unknown>(
 
 // Admission paired each quantity with this receiver. Keep each attempt's
 // working copies separate from the pending input and accepted report.
-export function reduction<Q, R>(receiver: Receiver<Q, R>) {
+export function reduction<Q, R>(receiver: Pick<Receiver<Q, R>, "receive">) {
   const receive = receiver.receive;
   return (values: readonly unknown[]) => {
     if (!values.length) return undefined;

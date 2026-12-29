@@ -30,6 +30,4 @@ export function strike(x: number, y: number, impulse = 4): Strike {
     y: { unit: "N s", value: impulse },
   };
 }
-export function copyStrike({ target, at, x, y }: Strike): Strike {
-  return { target: { ...target }, at: { ...at }, x: { ...x }, y: { ...y } };
-}
+export { captureLoad as copyStrike } from "@promptctl/candymotion/rapier";

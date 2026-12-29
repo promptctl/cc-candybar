@@ -1120,4 +1120,62 @@ Submit `world.set(state, { kind: "replace", id, body })`, or use
 the change with other writes. A change of membership stages an independent
 native copy and copies the affected assembly's indexes. An ordinary step
 shares those indexes. Retained frames remain readable after disposal.
-See `example/rapier-members.ts` for slot reuse, rejection and a moving peer.
+A queued submission keeps its target until delivery. For example, submit a
+load to B with `world.edit(d => d.submit(owner, "push", load, captureLoad))`.
+You can replace A before delivery, even after a refused step. Replacing B
+would strand the load, so that edit fails. After delivery you can replace B
+and use the new identity for the next submission. See
+`example/rapier-members.ts` for slot reuse and retry with zero elapsed time.
+
+## Apply an impulse at a point
+
+The second binding from `assembly` receives a `BodyImpulse`. Read the
+body's live `id` with `frame.member(key)`. Supply `target: { id, accepts:
+"N s" }`, the two world-axis components in N s, and a point in metres.
+Use `frame: "world"` on the point to hold it fixed or `frame: {local: id}`
+to carry the offset from the body's centre. The load example in
+`example/rapier-impulse.ts` submits a mark and then calls
+`world.set(state, { kind: "rotate", id, angle: Math.PI / 2 })` to set an
+absolute angle in radians. The pending local mark turns with the body.
+A rotation preserves the membership lookup and stages a private native
+copy. The next interval uses the accepted starting pose.
+
+For any receiver, `validateSubmission(value)` can reject a quantity on
+its own. A rule that depends on an editable output instead declares
+`validateSubmission: { output: 0, check(value, proposed) { … } }`.
+The index selects one destination even when the rule itself is callable.
+Its check must accept the full reading type, including any initial value. The rule sees that proposed reading
+when admitting an input and when editing the selected output while
+the input is pending. Throw to refuse the edit. Ordinary reduction needs
+only `receive`. See `example/submit.ts` for unrelated storage and direct use.
+
+### Force duration
+
+Use `captureLoad` from the Rapier entry point to retain a point load
+including its local identity. A `BodyLoad` can also carry a `BodyForce`
+with `"N"` on the target and both components. A submission supplies one
+interval. An installed contributor requesting repetition can apply the
+same force over many intervals. In `example/rapier-force.ts` a 4 N source
+accelerates a 2 kg rectangle for 250 ms. The receiver adds force and
+torque for each native step and clears both at its end. A single 1 N s
+impulse gives the same final speed with a different path.
+
+Use scales appropriate to Rapier's single precision. Resultant components,
+moments and squared speeds must fit the native range. This includes the
+velocity after the impulse, the force increment and their sum. A refused batch can be balanced
+and retried before a tick is committed. A nonfinite velocity already
+observed on the native body is a numerical fault. The fork retains its
+own speed limits. At large world coordinates, short displacements can
+round away even if the local moment is accurately represented.
+
+### Combine independent loads
+
+An authored `draft.submit` and a `draft.contribute` operation can target the
+same binding. Give each its own source and application point. The moment
+uses the offset from the body's centre to that point, with positive angles
+counterclockwise. The receiver sums components and moments separately for
+each member and unit before the native conversion. An interval with two
+forces and two impulses on one member applies one resultant of each kind
+and returns four individual transfers. See `example/rapier-couple.ts`.
+If a later requirement refuses the interval, the next attempt retains
+submitted data and evaluates computed loads from the new starting state.

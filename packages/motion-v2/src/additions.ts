@@ -11,7 +11,7 @@ import {
 } from "./contribution.js";
 import { Unsupported, type Seed } from "./continuation.js";
 import type { Receiver } from "./description.js";
-import { Portion } from "./output.js";
+import { Portion, type Destination } from "./output.js";
 import { resolveInput, type InputAt } from "./input.js";
 import type { Calculation, Dependency, Rule } from "./order.js";
 import {
@@ -252,11 +252,12 @@ export function additions<W extends symbol>(
     build: (
       inputs: ReadonlyArray<Dependency<W>>,
       owner: Lifetime<W>,
+      outputs: ReadonlyArray<Destination<W>>,
     ) => Rule<W>,
   ) {
     const owner = pending.reserveLink<Capability>();
     return attach(owner.ref, roles, provider, timed, (inputs) => {
-      const outputs = [];
+      const outputs: Array<Destination<W>> = [];
       const count = resources.get<readonly unknown[], "length">(
         targets,
         "length",
@@ -283,7 +284,9 @@ export function additions<W extends symbol>(
         }
         outputs.push(output);
       }
-      const rule = build(inputs, owner.ref);
+      const rule = resources.prepare(owner.ref, () =>
+        build(inputs, owner.ref, outputs),
+      );
       calculations.push({ owner: owner.ref, inputs, outputs, rule });
       return {
         uses: [...inputs, ...outputs],
@@ -427,14 +430,14 @@ export function additions<W extends symbol>(
       const E extends Scalar,
     >(
       targets: Layout<W, T>,
-      receiver: Receiver<Q, R>,
+      receiver: Receiver<Q, R, NoInfer<T>>,
       ...integration: Integration<S, NoInfer<R>, I, NoInfer<T>, D, P, E>
     ) {
       return calculation<T, Inlet<Q> & Emits<E>>(
         targets,
         integration.length === 1 ? undefined : integration[0],
         integration[1] ?? receiver,
-        (inputs, owner) => {
+        (inputs, owner, outputs) => {
           const reduce = reduction(receiver);
           const installed =
             integration.length === 1
@@ -457,7 +460,7 @@ export function additions<W extends symbol>(
                   ),
                 );
           return Object.assign(installed, {
-            receiving: inbox<W, Q>(owner, receiver),
+            receiving: inbox<W, Q, T>(owner, receiver, outputs, resources.get),
           });
         },
       );
@@ -697,6 +700,7 @@ export function additions<W extends symbol>(
       required: ReturnType<typeof requirements<W>>,
       reading: (ref: Reading<W, unknown>) => Read<unknown> | undefined,
     ) {
+      for (const request of incoming) request.validate?.(reading);
       for (const link of links) {
         const conflict = required.checkConnection(link.uses, reading);
         if (conflict) return conflict;

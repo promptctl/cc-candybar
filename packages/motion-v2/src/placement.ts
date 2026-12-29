@@ -2,6 +2,19 @@ import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
 import { capture, fraction, scalePoint, translate } from "./planar.js";
 
+export function rotated(
+  at: { readonly x: number; readonly y: number },
+  angle: number,
+) {
+  const { x, y } = at;
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  return {
+    x: x * cos - y * sin,
+    y: x * sin + y * cos,
+  };
+}
+
 // A captured body origin and a length conversion suffice for a mark.
 // No shape, native installation or surface ownership is required.
 export function materialFrame<S extends symbol>(
@@ -33,15 +46,8 @@ export function materialFrame<S extends symbol>(
     at: Point<S>,
     pose: { readonly x: number; readonly y: number; readonly angle: number },
   ): Point<"world"> {
-    const { x, y } = metres(at);
-    const { angle } = pose;
-    const cos = Math.cos(angle),
-      sin = Math.sin(angle);
-    return {
-      frame: "world",
-      x: pose.x + x * cos - y * sin,
-      y: pose.y + x * sin + y * cos,
-    };
+    const arm = rotated(metres(at), pose.angle);
+    return { frame: "world", x: pose.x + arm.x, y: pose.y + arm.y };
   }
   return { local, metres, material, world };
 }
