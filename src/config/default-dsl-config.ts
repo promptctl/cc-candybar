@@ -665,7 +665,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     harmony: {
       group: "session-tools",
       description:
-        "Pick a harmony variation, tune the fan it lays over its points (spread, hues per point and run), and step through effects.",
+        "Select a colour harmony variation, adjust its spread, hues per point, and run length, and step through the available effects.",
       template: [
         '{{ carousel "harmonyScheme" "harmonyFirstScheme" (printf "🌈 %s" .variation.effective) }}',
         ...(
@@ -684,21 +684,21 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     directory: {
       group: "location",
       description:
-        "The main checkout's path, shortened fish-style — `~` under home — plus the subpath and, in a linked worktree, the worktree's name. Click to copy the full path.",
+        "The path of the main checkout, abbreviated in the style of the fish shell (`~` denotes the home directory), followed by the subpath and, in a linked worktree, the worktree name. Select to copy the full path.",
       template: DIR_TEMPLATE,
       fg: GIT_QUIET_FG,
     },
     model: {
       group: "model-context",
       description:
-        "The active model's display name, followed by the effort gauge (a chevron ladder, climbing on a bubble at max) when an effort level is set.",
+        "The display name of the active model, followed by an effort level indicator when an effort level is configured.",
       template:
         '✱ {{ formatModelName .model.display_name }}{{ if ne .effort.level "" }} {{ template "effortGauge" . }}{{ end }}',
       when: '{{ ne .model.display_name "" }}',
     },
     sessionId: {
       group: "session-tools",
-      description: "The session id, truncated to 8 characters.",
+      description: "The session identifier, truncated to 8 characters.",
       template: "⌗{{ trunc 8 .session.id }}",
       when: '{{ ne .session.id "" }}',
     },
@@ -758,7 +758,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     gitaculous: {
       group: "git",
       description:
-        "The git state: a summary (branch, ahead/behind, S/U/? flags) that the arrow at its right edge expands to every fact — repo, in-progress operation, sha, upstream ±, stash count, time since the last commit.",
+        "Git repository state. The collapsed form displays the branch, ahead/behind counts, and staged/unstaged/untracked indicators. The control at the right edge expands the display to include the repository name, any operation in progress, the commit hash, upstream divergence, stash count, and elapsed time since the last commit.",
       // [LAW:dataflow-not-control-flow] `directory` is the request fact and
       // draws unconditionally; this segment is the git lane alone, so it
       // draws nothing — not even a placeholder — until git answers with a
@@ -801,7 +801,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     gitPr: {
       group: "git",
       description:
-        "The pull request open for this branch, as a link; `⚠ PR` when the forge lookup failed.",
+        "The open pull request for this branch, displayed as a link; displays `⚠ PR` when the repository host lookup fails.",
       // The pad spaces are structural chrome now, OUTSIDE the OSC-8 link
       // region — the clickable area is the glyph text itself.
       template:
@@ -813,20 +813,20 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     toolbar: {
       group: "session-tools",
       description:
-        "Quick actions: copy the session id, and open the project, transcript or repo.",
+        "Shortcut actions: copy the session identifier, or open the project, transcript, or repository.",
       template: quickActions("").template,
     },
     // OPT-IN, like `toolbar`: the settings menu carries its own instance.
     commands: {
       group: "session-tools",
       description:
-        "Type /compact, /model or /clear into this session; /clear asks for a second click. Outside tmux the buttons take no click and say what they need.",
+        "Enter /compact, /model, or /clear in this session. The /clear command requires confirmation. Outside tmux, the controls are disabled and display the unmet requirement.",
       template: COMMAND_TRAY.template,
     },
     session: {
       group: "cost-limits",
       description:
-        "This session's cost and token total, with a budget warning once a budget is configured.",
+        "The cost and token total for this session, with a budget warning when a budget is configured.",
       template:
         '§ {{ if .session.unpriced }}≥{{ end }}{{ template "formatCost" .session.cost }} ({{ template "formatTokens" .session.tokens }})' +
         '{{ template "budgetStatus" (dict "cost" .session.cost "budget" .settings.budget "warn" .settings.warnAt) }}',
@@ -838,7 +838,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     today: {
       group: "cost-limits",
       description:
-        "Today's cost and tokens across every session, with a budget warning once a budget is configured.",
+        "The cost and token total for the current day across all sessions, with a budget warning when a budget is configured.",
       template:
         '☉ {{ if .today.unpriced }}≥{{ end }}{{ template "formatCost" .today.cost }} ({{ template "formatTokens" .today.tokens }})' +
         '{{ template "budgetStatus" (dict "cost" .today.cost "budget" .settings.budget "warn" .settings.warnAt) }}',
@@ -847,7 +847,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     block: {
       group: "cost-limits",
       description:
-        "The 5-hour rate-limit block: percent used and time to reset, heating to warning then error.",
+        "The 5-hour rate limit: percentage used and time remaining until reset. The colour changes to warning, then error, as usage increases.",
       template:
         "◱ {{ round .block.nativeUtilization }}% " +
         '({{ template "formatResetCountdown" .block.resetsAt }})',
@@ -863,7 +863,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     weekly: {
       group: "cost-limits",
       description:
-        "The weekly rate-limit quota: percent used and time to reset, heating to warning then error.",
+        "The weekly rate limit: percentage used and time remaining until reset. The colour changes to warning, then error, as usage increases.",
       template:
         "◑ {{ round .weekly.percentage }}% " +
         '({{ template "formatResetCountdown" .weekly.resetsAt }})',
@@ -881,7 +881,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     burnrate: {
       group: "cost-limits",
       description:
-        "Spend per hour, with the projected time to the 5-hour and weekly limits.",
+        "The spending rate per hour, with the projected time remaining before the 5-hour and weekly limits are reached.",
       template:
         '⚡ {{ template "formatRate" .burn.costPerHour }} · ' +
         '{{ template "formatEta" .block.etaMinutes }} to 5h · ' +
@@ -947,7 +947,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     cacheTimer: {
       group: "activity",
       description:
-        "Minutes until the prompt cache expires, or `cold` once it has.",
+        "The number of minutes remaining before the prompt cache expires, or `cold` after expiry.",
       template:
         "◴ {{ if le (minutesUntilReset .cache.expiresAt) 0 }}cold" +
         "{{ else }}{{ minutesUntilReset .cache.expiresAt }}m{{ end }}",
@@ -967,7 +967,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     context: {
       group: "model-context",
       description:
-        "Context used, in tokens and percent remaining, heating as it fills.",
+        "Context usage in tokens, with the percentage remaining. The colour changes to warning, then error, as the context fills.",
       template:
         "◔ {{ formatInteger .context.totalTokens }}{{ if gt .context.maxTokens 0 }} ({{ .context.contextLeft }}%){{ end }}",
       // contextLeft is an integer (src/segments/context.ts rounds it), so the
@@ -979,7 +979,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     autocompact: {
       group: "model-context",
       description:
-        "Claude Code's auto-compact window: − and + move it by 100K, ↺ returns it to auto. Clicks type /autocompact into this session, so outside tmux the bar shows only the window.",
+        "The Claude Code automatic compaction window. The − and + controls adjust the window by 100K tokens; ↺ restores automatic sizing. The controls enter /autocompact in this session, so outside tmux the bar displays the window without controls.",
       // [LAW:dataflow-not-control-flow] exception: in every preset's bar,
       // where the controls cannot type, an unlinked − + and a sentence would
       // cost every session outside tmux the width, so the bar shows the
@@ -1040,7 +1040,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     activity: {
       group: "activity",
       description:
-        "What Claude is doing: the slash command that opened the turn, the in-progress todo, and the tools in flight.",
+        "Current activity: the slash command that started the turn, the task in progress, and the tools currently executing.",
       template:
         "{{ if .activity.command }} ⌘ {{ .activity.command }}{{ end }}" +
         "{{ if .activity.todo.total }}" +

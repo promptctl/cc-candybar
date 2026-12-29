@@ -663,7 +663,9 @@ export function rendererHost(
         // [LAW:one-source-of-truth] No renderer answered, so none is counted
         // as holding what this input handed.
         for (const { session: handed } of input.handed)
-          recordTaken("undo hand-off", () => collector.stores.released(handed));
+          recordTaken("session handoff rollback", () =>
+            collector.stores.released(handed),
+          );
         const failure = failureOf(thrown);
         if (input.event.kind === "start")
           endedStart({ kind: "threw", failure });
@@ -671,9 +673,7 @@ export function rendererHost(
       }
       // [LAW:parse-dont-validate] Every transport's answer arrives here, so
       // here its frames are read: past this line each holds its events as a list.
-      landedFrom = recordTaken("renderer round-trip timing", () =>
-        clock.monotonic(),
-      );
+      landedFrom = recordTaken("round-trip timing", () => clock.monotonic());
       history.answered();
       let output = heardOutput(answered);
       polls.answered(input, output);
@@ -774,7 +774,7 @@ export function rendererHost(
       // keep the answer that already landed.
       if (span)
         history.end(
-          recordTaken("renderer landing timing", () => clock.monotonic()),
+          recordTaken("landing timing", () => clock.monotonic()),
           landedFrom,
         );
     }
@@ -862,7 +862,7 @@ export function rendererHost(
       }
     });
     if (landed.kind === "ok")
-      recordTaken("landed config report", () => world.reported(landed.reports));
+      recordTaken("configuration report", () => world.reported(landed.reports));
     const configOutcome = configEffectOutcome(landed);
     const requested = event.kind === "context" ? event.context.requested : null;
     const requestedKey = requested === null ? null : originKey(requested);
@@ -895,7 +895,7 @@ export function rendererHost(
       afterLanding.files.length === 0
         ? []
         : (stages.time("discovery", () =>
-            recordTaken("landed config discovery", () =>
+            recordTaken("configuration discovery", () =>
               world.configs.landed(afterLanding.files),
             ),
           ) ?? []);
@@ -1024,7 +1024,7 @@ export function rendererHost(
   };
 
   const notTaken = (what: string, failure: Failure): void => {
-    const text = `renderer ${name}'s ${what} could not be taken: ${failure.detail}`;
+    const text = `renderer ${name} ${what} could not be processed: ${failure.detail}`;
     log("error", text);
     world.unheard(text);
   };

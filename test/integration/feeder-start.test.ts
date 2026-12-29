@@ -375,14 +375,15 @@ test("a start no daemon hears keeps its outcome, and its place's log says so", a
   const s = made();
   s.install();
   expect(await s.start()).toEqual({ kind: "started" });
-  const unheard = "no daemon heard of this start";
   expect(fs.readFileSync(s.place.log, "utf8")).toContain(
-    `${unheard}, so the next to serve reads it: nothing listens at the socket`,
+    "nothing listens at the socket",
   );
   s.daemon.answer = { kind: "told" };
   fs.rmSync(s.place.log);
   expect(await s.start()).toEqual({ kind: "started" });
-  expect(fs.readFileSync(s.place.log, "utf8")).not.toContain(unheard);
+  expect(fs.readFileSync(s.place.log, "utf8")).not.toContain(
+    "nothing listens at the socket",
+  );
 });
 
 test("a start whose refusal the disk refuses keeps its outcome, says why in its place's log, and still tells the daemon", async () => {

@@ -184,7 +184,7 @@ export class WorldStates {
     const held = this.live.get(session);
     if (held === undefined)
       throw new Error(
-        `no world state for session ${JSON.stringify(session)}: the host hands one in with the context ahead of every request`,
+        `no world state for session ${JSON.stringify(session)}: the host provides one world state with the context before each request`,
       );
     return held;
   }

@@ -253,7 +253,7 @@ export class Landings {
 // [LAW:one-source-of-truth] How every per-session file says it is behind
 // what the daemon holds, whichever write found it.
 export const behindText = (store: string, file: string, error: Error): string =>
-  `${store} (${file}) is behind what this daemon holds: the file keeps what it last saved, and a restart loses the difference — ${error.message}`;
+  `${store} (${file}) has not been saved: the file retains its last saved contents, and unsaved changes will be lost if the daemon restarts — ${error.message}`;
 
 // [LAW:one-source-of-truth] What the bar says of a store's file, or null for
 // one with nothing to say: a file kept aside, one nothing is saved to, and
@@ -269,7 +269,7 @@ export function reportText({ store, file, found }: StoreReport): string | null {
     case "read":
       return found.dropped.length === 0
         ? null
-        : `${store} (${file}): the load dropped what it could not read: ${droppedText(found.dropped, SHOWN_SESSIONS)}`;
+        : `${store} (${file}): the following entries could not be read and were discarded during load: ${droppedText(found.dropped, SHOWN_SESSIONS)}`;
   }
 }
 
@@ -280,7 +280,7 @@ export function reportLine(report: StoreReport): string {
   const { store, file, found } = report;
   switch (found.kind) {
     case "absent":
-      return `${store}: no file at ${file}, holding nothing`;
+      return `${store}: no file at ${file}; the store is empty`;
     case "read":
       return `${store}: read ${file}, sessions=${found.sessions} dropped=${found.dropped.length}${found.dropped.length === 0 ? "" : `: ${droppedText(found.dropped, Infinity)}`}`;
     case "set-aside":
@@ -295,8 +295,8 @@ function unreadReport(
 ): string {
   const where =
     found.kind === "set-aside"
-      ? `it is kept as ${found.to}, and the store started again from empty`
-      : "nothing is saved to it until the daemon starts again";
+      ? `the original was retained as ${found.to}, and the store restarted empty`
+      : "no data will be saved to it until the daemon restarts";
   return `${store} ${unreadText(found.reason, where)}`;
 }
 

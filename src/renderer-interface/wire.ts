@@ -264,7 +264,9 @@ export function rendererOverLines(deps: {
     // can close after its end) reaches nothing: what it would hold has no
     // owner left to release it, and what it answers was failed already.
     if (gone !== null) {
-      deps.fault(`renderer said ${line.kind} after its end (${gone.message})`);
+      deps.fault(
+        `renderer sent ${line.kind} after termination (${gone.message})`,
+      );
       return;
     }
     switch (line.kind) {
@@ -302,7 +304,7 @@ export function rendererOverLines(deps: {
       case "refused":
         // [LAW:single-enforcer] A boot's answer is the supervisor's, which
         // hears it before it hands lines here.
-        deps.fault(`renderer said ${line.kind} after its boot`);
+        deps.fault(`renderer sent ${line.kind} after startup`);
         return;
     }
   };

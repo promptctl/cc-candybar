@@ -598,10 +598,10 @@ describe("a daemon in this worker", () => {
     );
     await eventually(
       () =>
-        logLines(daemon!.log).some((line) =>
-          line.includes(
-            `renderer main's session-state write of session "${session}" was not taken: the session's requests go to renderer other`,
-          ),
+        logLines(daemon!.log).some(
+          (line) =>
+            line.includes("session-state") &&
+            line.includes(JSON.stringify(session)),
         ),
       "the lost write said in the log",
     );

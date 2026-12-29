@@ -589,7 +589,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const storeStanding = ({ store, file, behind: error }: StoreStanding): void =>
     stands(behind, file, file, error, {
       failed: (failure) => behindText(store, file, failure),
-      landed: `${store} (${file}) is current again: a write landed`,
+      landed: `${store} (${file}) is current: a write succeeded`,
     });
   // [LAW:one-source-of-truth] A restoration's row is its directory entry's,
   // as the recovery keeps it, whatever path the row spells the file by.
@@ -600,7 +600,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }: RestorationStanding): void =>
     stands(unrestored, entry, file, error, {
       failed: (failure) => unrestoredText(file, failure),
-      landed: `${file} is restored: a failed settings write's change to it is put back`,
+      landed: `${file} is restored: the change from the failed settings write was reverted`,
     });
   // [LAW:one-source-of-truth] Each shipped feeder's place whose latest start
   // was refused, as its refusal file holds it (feeder-refusals.ts): read when
@@ -624,7 +624,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       if (!now.has(file))
         log(
           "info",
-          `${file} is gone: its feeder's place has no refusal standing`,
+          `${file} was removed: no feeder refusal remains recorded for its location`,
         );
     feederRefusals = read;
     refusalsPolled = watcherRegistry.follow(
@@ -1967,7 +1967,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const latest = () => frameFeeds.latest(sid);
       const context = sessionBook.programContextOf(sid);
       if (!inputs.nativeWindowSupported)
-        throw new BadVerbArgs("Juiced restarts Claude only on macOS");
+        throw new BadVerbArgs(
+          "The juiced statusline renderer restarts Claude Code only on macOS",
+        );
       if (!context)
         throw new BadVerbArgs(
           "The session no longer reports a terminal that can restart Claude",

@@ -1619,7 +1619,7 @@ export function validateDeclarations(
       continue;
     ctx.issues.push({
       path: `actions.${name}.unavailable`,
-      message: `actions.${name} unavailable names "${a.unavailable}", which is not a declared variable: it names the variable whose value says why the action cannot act, "" where it can`,
+      message: `actions.${name} unavailable specifies "${a.unavailable}", which is not a declared variable. The field must specify the variable that contains the reason the action is unavailable, or "" when the action is available.`,
       line: findKeyLine(ctx.source, ["actions", name, "unavailable"]),
     });
   }

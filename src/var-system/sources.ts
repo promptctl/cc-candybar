@@ -320,7 +320,7 @@ function sourceReading(name: string, resolved: Resolved): DocumentReading {
   const raw = resolved.value;
   if (raw === undefined) {
     return failed(
-      `variable "${name}": the view's payload has no "${name}": its declaration did not take the source the config declares`,
+      `variable "${name}": the view payload contains no value for "${name}"; the declaration did not include the source specified in the configuration`,
       "read",
     );
   }
@@ -335,7 +335,7 @@ function sourceReading(name: string, resolved: Resolved): DocumentReading {
       return raw as DocumentReading;
     default:
       return failed(
-        `variable "${name}": the view's payload holds no source reading at "${name}"`,
+        `variable "${name}": the view payload contains no source reading for "${name}"`,
         "read",
       );
   }

@@ -163,7 +163,7 @@ export function holdPlace(
       refusedFor = installed;
       world.log(
         "warn",
-        `the installed feeder could not take over: ${handed.reason}; this one holds on until the install changes again`,
+        `the installed feeder could not assume control: ${handed.reason}; this feeder remains active until the installation changes`,
       );
       writeLease(place, "holding", world.self);
     }

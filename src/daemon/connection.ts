@@ -215,7 +215,7 @@ const dropped = (p: Phase, owed: Owed, what = "answer"): Act => ({
   lost: lostAt(
     p,
     lapsed(p)
-      ? "the client was already told TIMEOUT"
+      ? "the client already received a TIMEOUT response"
       : `the connection is ${p.kind}`,
     null,
   ),

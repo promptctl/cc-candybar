@@ -23,8 +23,8 @@ export interface UnownedSidechain {
 // them.
 export function droppedLinesText(path: string, dropped: DroppedLines): string {
   return dropped.lines === 1
-    ? `${path}: line ${dropped.firstLine} ${dropped.reason}, so the session's usage leaves it out`
-    : `${path}: ${dropped.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped.firstLine}, ${dropped.reason}`;
+    ? `${path}: line ${dropped.firstLine} ${dropped.reason}; the line is excluded from the session usage calculation`
+    : `${path}: ${dropped.lines} lines could not be read and are excluded from the session usage calculation; the first unreadable line is line ${dropped.firstLine}: ${dropped.reason}`;
 }
 
 // Responses whose model no price table names (null: the responses name no
@@ -36,11 +36,11 @@ export function unpricedResponsesText(
 ): string {
   const named = model === null ? "naming no model" : `of ${model}`;
   return responses === 1
-    ? `${path}: 1 response ${named} has no price, so the session's cost leaves it out`
-    : `${path}: ${responses} responses ${named} have no price, so the session's cost leaves them out`;
+    ? `${path}: 1 response ${named} has no configured price; the response is excluded from the session cost calculation`
+    : `${path}: ${responses} responses ${named} have no configured price; the responses are excluded from the session cost calculation`;
 }
 
 // An unowned sidechain in words, as the daemon's log records it.
 export function unownedSidechainText(sidechain: UnownedSidechain): string {
-  return `${sidechain.path}: its first line ${sidechain.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;
+  return `${sidechain.path}: its first line ${sidechain.reason}; the owning session cannot be determined, so the sidechain is excluded from the session usage calculation`;
 }

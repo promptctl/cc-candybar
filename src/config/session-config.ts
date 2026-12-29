@@ -78,7 +78,7 @@ export function refusedPick(key: string, pick: string): string | null {
   if (field === undefined) return null;
   const lifted = liftToFile(field, pick);
   return "reason" in lifted
-    ? `${JSON.stringify(pick)} is no value a session's config holds for ${key}: ${lifted.reason}`
+    ? `${JSON.stringify(pick)} is not a valid value for ${key} in a session configuration: ${lifted.reason}`
     : null;
 }
 
@@ -196,7 +196,7 @@ export function readSessionConfig(text: string | null): SessionConfig {
     )
     .map(
       (key) =>
-        `\`${key}\` is not read: a session's config holds \`globals\` and \`placements\``,
+        `\`${key}\` is not recognised: a session configuration contains only \`globals\` and \`placements\``,
     );
   const obsolete: Path[] = [];
   for (const [field, value] of Object.entries(globals)) {
@@ -359,7 +359,7 @@ export function sessionConfigTaking(
   const refusal = refusalOf(config);
   if (refusal !== null)
     return {
-      refused: `this session's config cannot take a setting until it reads: ${refusal}`,
+      refused: `the configuration for this session cannot accept a setting until the configuration has been read: ${refusal}`,
     };
   for (const [key, pick] of settings) {
     const refused = refusedPick(key, pick);

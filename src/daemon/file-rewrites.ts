@@ -180,7 +180,7 @@ export interface RestorationStanding {
 
 // [LAW:one-source-of-truth] How every bar says a file is still unrestored.
 export const unrestoredText = (file: string, error: Error): string =>
-  `${file} still holds what a failed settings write left there: restoring it failed, no setting is saved to it until it is restored, and each click tries again — ${error.message}`;
+  `${file} still contains the result of a failed settings write: restoration failed, so no setting will be saved to this file until restoration succeeds; restoration is retried on each click — ${error.message}`;
 
 function restoreFile(
   { file, was, will, mode }: Restoration,

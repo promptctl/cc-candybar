@@ -49,7 +49,7 @@ export class References {
   take(key: string, acquire: () => Release): void {
     // [LAW:no-silent-failure] A disposed home taking a reference would leak it: no
     // dispose is left to release it.
-    if (this.closed) throw new Error(`reference taken after close: ${key}`);
+    if (this.closed) throw new Error(`reference acquired after close: ${key}`);
     this.declaring?.taken.add(key);
     if (this.references.has(key)) return;
     this.references.set(key, acquire());

@@ -410,7 +410,7 @@ export function mainRenderer(
         // one already settled, is the host's bug: said, never ignored.
         if (delivery === undefined)
           throw new Error(
-            `effect-done for effect ${event.of}, which is no present, change or act on its way`,
+            `effect-done received for effect ${event.of}, which is not a pending presentation, change, or action`,
           );
         deliveries.delete(event.of);
         if (event.outcome.kind === "ok") {

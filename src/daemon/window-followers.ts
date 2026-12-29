@@ -396,7 +396,11 @@ export class WindowFollowers {
     }
     if (!follower || closed(follower)) return;
     if (event.kind === "panelState") {
-      this.present(session, event.state, event.reason || "the panel says so");
+      this.present(
+        session,
+        event.state,
+        event.reason || "reported by the panel",
+      );
       follower.issues.setSurface(
         event.state === "unavailable" ? event.reason : "",
       );
@@ -500,7 +504,7 @@ export class WindowFollowers {
     // Strips keep their geometry through observer loss. A native panel
     // must never cover the screen using that stale placement.
     if (seen.kind === "unobserved")
-      return hide("The host is not hearing Claude's tmux server");
+      return hide("The host is not receiving data from Claude's tmux server");
     if (!runsProcess(seen.view, pane)) {
       if (reading.source === "waiting" && !seen.view.panes.has(pane.pane))
         return hide("Claude's tmux pane has not appeared yet");

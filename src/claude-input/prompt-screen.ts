@@ -96,12 +96,13 @@ const STASHED = /›\s*stashed$/;
 
 export const REFUSALS: Record<PromptRefusalKind, string> = {
   "in-mode":
-    "the Claude Code pane is in tmux copy mode — leave it (q) and click again",
+    "The Claude Code pane is in tmux copy mode. Exit copy mode (q), then select the control again.",
   stashed:
-    "Claude Code is holding a stashed prompt (ctrl+s) — restore or send it, then click again",
-  draft: "the prompt holds a draft — send or clear it, then click again",
+    "Claude Code has a stashed prompt (Ctrl+S). Restore or submit the stashed prompt, then select the control again.",
+  draft:
+    "The prompt contains an unsent draft. Submit or clear the draft, then select the control again.",
   "no-prompt":
-    "Claude Code is not at its prompt (a dialog or picker is open) — close it and click again",
+    "Claude Code is not displaying its input prompt (a dialog or picker is open). Close the dialog or picker, then select the control again.",
 };
 
 export const CLAUDE_PROMPT_DRIVER: PromptDriver = {

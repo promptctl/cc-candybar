@@ -48,7 +48,7 @@ export function parseClick(url: string, links: LinkSigner): ReadClick {
       click.session !== source.session
     )
       throw new BadVerbArgs(
-        "the link's action and its frame name different sessions",
+        "the link action and its frame specify different sessions",
       );
     return {
       kind: "link",

@@ -543,7 +543,7 @@ export async function performActs(
     const settled = acts.perform(read.value, ACTS_ON_DAEMON).then((outcome) => {
       // An act performed on the daemon is never handed to the desktop.
       if (outcome.kind === "desktop")
-        throw new Error(`${act.kind} was handed to the desktop`);
+        throw new Error(`${act.kind} was delegated to the desktop`);
       (ctx.acts as ActsOnTheirWay).done(act.id, act.session, outcome);
       return outcome;
     });

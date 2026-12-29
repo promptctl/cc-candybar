@@ -29,7 +29,7 @@ export function claudeProcessStart(
   } catch (e) {
     log(
       "warn",
-      `Claude Code's record of process ${pid} did not read, so a session new to it continues none: ${e instanceof Error ? e.message : String(e)}`,
+      `the Claude Code process record for process ${pid} could not be read, so no earlier session will be continued: ${e instanceof Error ? e.message : String(e)}`,
     );
     return null;
   }

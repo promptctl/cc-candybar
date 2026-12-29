@@ -607,7 +607,7 @@ function launchEnvironment(
   return named === launchId
     ? { env: presented.env, envKey: presented.key }
     : {
-        problem: `launch ${launchId} says its agent runs in an environment that names ${named === undefined ? "no launch" : `launch ${named}`}`,
+        problem: `launch ${launchId} reports an agent environment that identifies ${named === undefined ? "no launch" : `launch ${named}`}`,
       };
 }
 

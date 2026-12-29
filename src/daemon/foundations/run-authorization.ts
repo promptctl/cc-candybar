@@ -42,7 +42,7 @@ export function authorizeRun(
     return {
       kind: "failed",
       reason:
-        "the link's signature does not match what it carries: it was not drawn by this daemon, or its action has been edited since it was drawn",
+        "the link signature does not match the link contents: the link was not rendered by this daemon, or its action was modified after rendering",
     };
 
   let drawn: unknown;

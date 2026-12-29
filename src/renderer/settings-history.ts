@@ -387,7 +387,7 @@ export class SettingsHistory {
         forgotten(this.history(sessionId), new Set(stale.map((s) => s.target))),
       );
       throw new BadVerbArgs(
-        `${verb}: ${stale.map((s) => s.what).join(", ")} changed since that edit — refusing to overwrite it; this session's undo history no longer steps it`,
+        `${verb}: ${stale.map((s) => s.what).join(", ")} changed since that edit. The operation was rejected to avoid overwriting the change; the entry was removed from this session's undo history.`,
       );
     }
     const files = stepped.flatMap((s) => (s.kind === "file" ? [s] : []));

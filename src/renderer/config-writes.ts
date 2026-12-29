@@ -144,7 +144,7 @@ export class ConfigWrites {
     if (this.closed) throw new DaemonClosing(verb);
     if (this.inFlight !== null)
       throw new Error(
-        `${verb} began while a click's changes to ${this.inFlight.of.files.join(", ")} were still landing`,
+        `${verb} began while changes from an earlier click to ${this.inFlight.of.files.join(", ")} were still being written`,
       );
     this.layersOf = layers;
     this.layers = null;
@@ -165,7 +165,7 @@ export class ConfigWrites {
     const layer = layerAtPath(this.held().chain, file);
     if (layer === undefined)
       throw new BadVerbArgs(
-        `${file} is not a config file this session renders from — the click is not taken`,
+        `${file} is not a configuration file used by this session; the click was rejected`,
       );
     return layer;
   }

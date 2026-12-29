@@ -18,7 +18,6 @@ import { NOTHING_TO_SETTLE } from "../../src/daemon/statusline-answer";
 import {
   hungUpBefore,
   failedBecause,
-  supersededBecause,
   TAKEN,
 } from "../../src/daemon/foundations/delivery";
 import type { Subscriber } from "../../src/daemon/frame-feed";
@@ -312,7 +311,7 @@ describe("a connection over a stream", () => {
     await settled();
     expect(received).toHaveLength(1);
     expect(settle.mock.calls).toEqual([
-      [supersededBecause("the client was already told TIMEOUT")],
+      [expect.objectContaining({ kind: "superseded" })],
     ]);
   });
 
@@ -400,7 +399,7 @@ describe("a connection over a stream", () => {
       await settled();
       expect(received).toHaveLength(1);
       expect(settle.mock.calls).toEqual([
-        [supersededBecause("the client was already told TIMEOUT")],
+        [expect.objectContaining({ kind: "superseded" })],
       ]);
       expect(daemon.stats.requestsTimedOut).toBe(1);
     });

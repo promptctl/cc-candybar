@@ -948,7 +948,7 @@ const REPLIES: Replies = {
               ["renderer", command.renderer],
               ["req", String(accepted.id)],
               ["outcome", "not-carried-out"],
-              ["reason", "its client was already told TIMEOUT"],
+              ["reason", "the client already received a TIMEOUT response"],
             ]),
           );
           return stay(timeoutResponse(accepted.id));
@@ -1260,11 +1260,11 @@ function readUrlFrame(
   // writer reads no verdict to carry acts on the desktop in.
   if (actsOn !== ACTS_ON_DAEMON && actsOn !== ACTS_ON_DESKTOP)
     return refusedClick(
-      `the URL handler's frame asks its acts on ${inspect(actsOn)}, which is not a place this daemon knows (${ACTS_ON_DAEMON}, ${ACTS_ON_DESKTOP})`,
+      `the URL handler frame requests execution on ${inspect(actsOn)}, which is not a location this daemon recognises (${ACTS_ON_DAEMON}, ${ACTS_ON_DESKTOP})`,
     );
   if (actsOn === ACTS_ON_DESKTOP && !awaitsVerdict(urlV))
     return refusedClick(
-      `a version ${urlV} frame reads no verdict, so the acts it asks on the desktop cannot reach it`,
+      `a version ${urlV} frame does not return a verdict, so actions it requests on the desktop cannot be delivered`,
     );
   return routeClick(parts, parseClick(url, parts.linkSigner), actsOn);
 }

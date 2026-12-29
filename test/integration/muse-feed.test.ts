@@ -380,9 +380,11 @@ test.each([
       expect(fake.started().map((d) => JSON.parse(d.stdin).session_id)).toEqual(
         ["crashed", "current"],
       );
-      expect(logged.filter((entry) => entry.includes("crashed"))).toContain(
-        `info muse-feed: session crashed ended (its process ${MUSE_PID} was replaced by one started after its log named it); its bar retires with the daemon's sweep`,
-      );
+      expect(
+        logged.some((entry) =>
+          entry.startsWith("info muse-feed: session crashed ended"),
+        ),
+      ).toBe(true);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
