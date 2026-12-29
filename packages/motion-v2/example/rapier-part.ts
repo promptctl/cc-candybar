@@ -98,12 +98,11 @@ export function drop(
         ),
       );
     },
-    strike(now: number) {
-      result(control.advance(now));
+    strike: control.input(() => {
       result(
         world.edit((d) => d.submit(solver, "strike", hit(id), captureLoad)),
       );
-    },
+    }),
     dispose() {
       result(world.dispose());
     },

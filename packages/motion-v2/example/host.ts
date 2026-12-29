@@ -29,16 +29,16 @@ export function host(
 export function playback<
   T extends {
     elapse: (ms: Elapsed) => Advance;
-    setRate: (rate: number) => Advance;
+    setRate: (rate: number, elapsed: Elapsed) => Advance;
   },
 >(time: T, start: number) {
   // Quantize host instants once, before subtraction. Differences of
   // fractional JS milliseconds can put an input on the preceding tick.
   const micros = (now: number) => Math.round(now * 1000);
   let through = micros(start);
-  function advance(now: number) {
+  function account(now: number, submit: (elapsed: Elapsed) => Advance) {
     const at = micros(now);
-    const outcome = time.elapse({
+    const outcome = submit({
       unit: "host ms",
       value: (at - through) / 1000,
     });
@@ -46,11 +46,18 @@ export function playback<
     return outcome;
   }
   return {
-    advance,
+    advance(now: number) {
+      return account(now, time.elapse);
+    },
+    input<T>(act: () => T) {
+      return (now: number) => {
+        result(account(now, time.elapse));
+        return act();
+      };
+    },
     time,
     speed(now: number, rate: number) {
-      result(advance(now));
-      result(time.setRate(rate));
+      result(account(now, (elapsed) => time.setRate(rate, elapsed)));
     },
   };
 }

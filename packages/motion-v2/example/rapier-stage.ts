@@ -94,15 +94,14 @@ export function stage(
   return {
     ...control,
     read,
-    strike(now: number) {
-      result(control.advance(now));
+    strike: control.input(() => {
       const { box } = read();
       result(
         world.edit((d) =>
           d.submit(solver, "strike", strike(box.x, box.y, 8), copyStrike),
         ),
       );
-    },
+    }),
     observe(draw: (shot: Picture) => void) {
       return result(
         world.watch(
