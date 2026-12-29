@@ -4,8 +4,14 @@ import {
   type SwitchAnimation,
 } from "../config/animation-settings.js";
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
-import { controls, device, type Effect } from "./controls.js";
 import { panelPointer } from "./pointer.js";
+import {
+  controls,
+  device,
+  layoutShatter,
+  menuShatter,
+  type Effect,
+} from "./controls.js";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
 import type { PanelPresence } from "../bar-window/panel-protocol.js";
 import { animatePanel } from "./animation-scheduler.js";
@@ -168,6 +174,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let finished: number | undefined;
       let preview: Effect | undefined;
       let previewing: Effect | undefined;
+      let menu: DisplayView["menu"] | undefined;
+      let menuChanges = 0;
       let stopAnimation = () => {};
       let live: DisplayView | undefined;
       let presented = false;
@@ -194,9 +202,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           return;
         }
         if (previewing && panel?.idle()) {
+          const layout = previewing.layout;
           previewing = undefined;
           queueMicrotask(() => {
-            if (!events.signal.aborted && !playing && !previewing) show();
+            if (events.signal.aborted || playing || previewing) return;
+            // The hidden status clock was stopped for the whole transition.
+            // Read one current view instead of replaying expired samples.
+            if (layout && phase().clock && now() >= current.until) redraw();
+            else show();
           });
         }
         if (!presented) {
@@ -204,14 +217,29 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           if (terminal && command?.direction === "juiced")
             tell({ kind: "presented", revision: terminal.revision });
           else if (
+            terminal &&
+            command?.direction === "web" &&
+            presence === "ready"
+          ) {
+            // The terminal snapshot reached a panel that was already
+            // visible. Resume the switch now that its source is on screen.
+            const pending = command;
+            queueMicrotask(() => {
+              if (!events.signal.aborted && command === pending && !playing)
+                show();
+            });
+          } else if (
             !terminal &&
             phase().clock &&
             current.view &&
             live !== current.view
           ) {
-            live = current.view;
-            live.commit("presentation");
-            stopAnimation = animate(current.until);
+            if (previewing?.layout) current.view.commit("covered");
+            else {
+              live = current.view;
+              live.commit("presentation");
+              stopAnimation = animate(current.until);
+            }
           }
         }
         if (playing !== undefined && panel?.idle()) {
@@ -227,7 +255,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         }
         pointer.recheck();
       }
+      let reportedRows: number | undefined;
       function show() {
+        displayPanel();
+        if (!current.revision) return;
+        // Revealing the controls or interrupting a menu can return rows
+        // to the terminal without sampling another view.
+        const rows = Math.max(current.height, panel?.reservedRows() ?? 0);
+        if (reportedRows !== rows) {
+          reportedRows = rows;
+          tell({ ...source, kind: "contentHeight", rows });
+        }
+      }
+      function displayPanel() {
         if (!panel || !current.revision) return;
         const view = current.view;
         const next = command;
@@ -249,6 +289,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               seed: next.seed,
               reason: "motion disabled",
             });
+          } else if (
+            next.direction === "web" &&
+            id === "shatter" &&
+            (terminal !== next.frame || !presented)
+          ) {
+            // Capture the actual Juiced revision even when native visibility
+            // arrives before the frame or a previous WebKit view is present.
+            terminal = next.frame;
           } else if (presence === "ready") {
             if (id === "backspaceOut" && terminal) {
               erasing = true;
@@ -273,6 +321,34 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           previewing = effect = view.preview;
           if (effect.id === "backspaceOut") erasing = true;
         }
+        // The native host asks for a first picture before ordering the
+        // window in. Prepare the startup material under that cover.
+        const entering = menu === undefined && view?.startupSeed !== undefined;
+        const shatterEnabled =
+          view?.transitions &&
+          view.switchAnimation === "shatter" &&
+          !reduced.matches;
+        if (shatterEnabled && menu === undefined) panel.prepareShatter();
+        if (
+          view &&
+          (phase().clock || (entering && !freezing)) &&
+          view.rows.some((row) => row.role === "bar")
+        ) {
+          const navigated = menu !== undefined && view.menu !== menu;
+          menu = view.menu;
+          if (!shatterEnabled) {
+            if (previewing?.layout) previewing = undefined;
+          } else if (
+            !next &&
+            !terminal &&
+            !view.preview &&
+            (entering || navigated)
+          ) {
+            previewing = entering
+              ? layoutShatter("startup", view.startupSeed!)
+              : menuShatter(source.session, menuChanges++);
+          }
+        }
         if (!next && previewing) effect = previewing;
         const rows = terminal?.rows ??
           paint?.rows ?? [
@@ -286,6 +362,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               ],
             },
           ];
+        // A covered revision still replaces the live view, but has no
+        // visible controls to fit. accepted() draws the latest one on reveal.
+        if (effect?.layout && panel.covers(effect, rows)) {
+          if (phase().clock && panel.startPrepared()) view?.commit("covered");
+          return;
+        }
         if (presented && acceptedOnce)
           completion = Promise.withResolvers<void>();
         presented = false;
@@ -294,6 +376,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           terminal?.rows ?? view?.rows,
           terminal ? metrics.width : undefined,
           erasing && effect ? { ...effect, id: "erase" } : effect,
+          effect?.layout === "startup" && !phase().clock ? "prepare" : "play",
         );
         if (!rows.length) completion.resolve();
       }
@@ -313,7 +396,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           current = next;
           paint = current.view;
           bar.dataset.phase = phase().kind;
-          tell({ ...source, kind: "contentHeight", rows: current.height });
           show();
           previous.view?.release();
         },
@@ -427,7 +509,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           // thawed one reaches the view on screen, which native shows only
           // once the page has drawn it.
           const hit = panel?.hit(event.clientX, event.clientY);
-          if (previewing) {
+          if (previewing && !panel?.finishMenu()) {
             previewing = undefined;
             erasing = false;
             show();

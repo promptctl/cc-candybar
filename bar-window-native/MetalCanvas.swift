@@ -1,0 +1,209 @@
+import AppKit
+import Metal
+import WebKit
+
+// The source raster is measured in physical pixels. Its HTML box is in
+// CSS points relative to the top left of the document's viewport.
+struct CanvasFrame {
+    let width: Int
+    let height: Int
+    let rect: CGRect
+    let pixels: Data
+
+    init?(_ request: URLRequest, token: String) {
+        guard request.httpMethod == "POST", let url = request.url else { return nil }
+        let path = url.pathComponents
+        guard url.host == "panel", path.count == 8, path[1] == token,
+              let w = Int(path[2]), let h = Int(path[3]),
+              (1...16384).contains(w), (1...16384).contains(h),
+              let bytes = request.httpBody, bytes.count == w * h * 4,
+              let x = Double(path[4]), let y = Double(path[5]),
+              let width = Double(path[6]), let height = Double(path[7]),
+              x.isFinite, y.isFinite, width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+        self.width = w
+        self.height = h
+        pixels = bytes
+        rect = CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    func placement(in bounds: CGRect, flipped: Bool) -> CGRect {
+        CGRect(x: bounds.minX + rect.minX,
+               y: flipped ? bounds.minY + rect.minY : bounds.maxY - rect.maxY,
+               width: rect.width, height: rect.height)
+    }
+}
+
+// WKScriptMessage doesn't carry binary bodies. A local scheme makes
+// fetch(Uint8Array) a single transfer from the related WebKit document.
+final class CanvasUploads: NSObject, WKURLSchemeHandler {
+    static let scheme = "candybar-frame"
+    var destination: (WKWebView) -> MetalCanvas? = { _ in nil }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        let request = task.request
+        guard let url = request.url else { task.didFailWithError(URLError(.badURL)); return }
+        let accepted: Bool
+        if let canvas = destination(webView), let frame = CanvasFrame(request, token: canvas.token) {
+            accepted = canvas.present(frame, in: webView)
+        } else {
+            accepted = false
+        }
+        let response = HTTPURLResponse(url: url, statusCode: accepted ? 200 : 409,
+                                       httpVersion: "HTTP/1.1", headerFields: ["Access-Control-Allow-Origin": "*"])!
+        task.didReceive(response)
+        task.didFinish()
+    }
+
+    // Each request is finished synchronously on the same run loop.
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+// The web view stays in place and continues to own input. Only a new
+// transition gets a fresh layer, so an old drawable can never paint over it.
+final class MetalCanvas: NSView {
+    let token = UUID().uuidString
+    private let display = CAMetalLayer()
+    private var drawable: CAMetalDrawable?
+    private let copy: CanvasCopy
+#if SHATTER_TIMING
+    private lazy var timing = CanvasTiming(token)
+    private var requested = 0.0
+#endif
+
+    init?(view: WKWebView, width: Int, height: Int) {
+        guard let window = view.window, window.isVisible,
+              let screen = window.screen, screen.maximumFramesPerSecond > 60,
+              width > 0, height > 0, let copy = CanvasCopy.shared else { return nil }
+        self.copy = copy
+        super.init(frame: view.bounds)
+        display.device = copy.queue.device
+        display.pixelFormat = .bgra8Unorm
+        display.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        // Only full layouts use this surface. WebGL paints their background.
+        display.isOpaque = true
+        layer = display
+        wantsLayer = true
+        view.addSubview(self)
+        display.drawableSize = CGSize(width: width, height: height)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    @available(macOS 14.0, *)
+    func frames() -> FrameRequests {
+        PanelRefresh(layer: display) { [weak self] drawable in
+            self?.drawable = drawable
+#if SHATTER_TIMING
+            self?.requested = CACurrentMediaTime()
+#endif
+        }
+    }
+
+    func present(_ image: CanvasFrame, in view: WKWebView) -> Bool {
+#if SHATTER_TIMING
+        let received = CACurrentMediaTime()
+#endif
+        let box = image.placement(in: view.bounds, flipped: view.isFlipped)
+        if frame != box { frame = box }
+        let size = CGSize(width: image.width, height: image.height)
+        if display.drawableSize != size { display.drawableSize = size }
+        guard let drawable else { return false }
+        self.drawable = nil
+        // A resize takes effect on a subsequent display opportunity.
+        guard drawable.texture.width == image.width, drawable.texture.height == image.height else { return true }
+        guard let command = copy.encode(image, into: drawable.texture) else {
+            removeFromSuperview()
+            return false
+        }
+#if SHATTER_TIMING
+        let submitted = CACurrentMediaTime()
+        drawable.addPresentedHandler { [timing, requested] result in
+            timing.record(requested, received, submitted, result.presentedTime)
+        }
+#endif
+        command.present(drawable)
+        command.commit()
+        return true
+    }
+}
+
+// WebGL readPixels starts at the bottom left. Copy into a top-left
+// drawable in one pass, preserving the original sRGB channel values.
+final class CanvasCopy {
+    static let shared = CanvasCopy()
+    let queue: MTLCommandQueue
+    private let pipeline: MTLRenderPipelineState
+
+    private init?() {
+        guard let device = MTLCreateSystemDefaultDevice(),
+              let queue = device.makeCommandQueue() else { return nil }
+        self.queue = queue
+        let source = """
+            #include <metal_stdlib>
+            using namespace metal;
+            vertex float4 corners(uint i [[vertex_id]]) {
+                const float2 triangle[] = { {-1,-1}, {3,-1}, {-1,3} };
+                return float4(triangle[i], 0, 1);
+            }
+            fragment float4 copyPixel(float4 position [[position]], device const uchar4 *rgba [[buffer(0)]],
+                                      constant uint2& size [[buffer(1)]]) {
+                uint row = size.y - 1 - uint(position.y);
+                return float4(rgba[row * size.x + uint(position.x)]) / 255.0;
+            }
+            """
+        do {
+            let library = try device.makeLibrary(source: source, options: nil)
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = library.makeFunction(name: "corners")
+            descriptor.fragmentFunction = library.makeFunction(name: "copyPixel")
+            descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+            pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        } catch {
+            fputs("Preparing the Metal canvas: \(error)\n", stderr)
+            return nil
+        }
+    }
+
+    func encode(_ image: CanvasFrame, into texture: MTLTexture) -> MTLCommandBuffer? {
+        guard texture.width == image.width, texture.height == image.height else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = texture
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let buffer = image.pixels.withUnsafeBytes({ bytes in
+            queue.device.makeBuffer(bytes: bytes.baseAddress!, length: bytes.count, options: .storageModeShared)
+        }), let command = queue.makeCommandBuffer(),
+            let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        var size = SIMD2(UInt32(texture.width), UInt32(texture.height))
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setFragmentBuffer(buffer, offset: 0, index: 0)
+        encoder.setFragmentBytes(&size, length: MemoryLayout.size(ofValue: size), index: 1)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        return command
+    }
+}
+
+#if SHATTER_TIMING
+// Keep measurement I/O outside playback, including the final presentation.
+private final class CanvasTiming {
+    let file: URL
+    private let lock = NSLock()
+    private var times = [(Double, Double, Double, Double)]()
+    init(_ token: String) {
+        file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cc-candybar-shatter-\(getpid())-\(token).csv")
+    }
+    func record(_ requested: Double, _ received: Double, _ submitted: Double, _ presented: Double) {
+        lock.lock()
+        times.append((requested, received, submitted, presented))
+        lock.unlock()
+    }
+    deinit {
+        let csv = "requested,received,submitted,presented\n" + times.sorted { $0.0 < $1.0 }
+            .map { "\($0.0),\($0.1),\($0.2),\($0.3)\n" }.joined()
+        do { try csv.write(to: file, atomically: true, encoding: .utf8) }
+        catch { fputs("Writing Metal timing evidence: \(error)\n", stderr) }
+    }
+}
+#endif

@@ -1142,7 +1142,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const link = renderers.get(panelOf(session))?.link;
       if (link?.kind === "window") {
         if (command.kind === "layout" && command.placement === "inset")
-          handoffs.arrive(session, "layout");
+          handoffs.arrive(session, { height: command.height });
         link.configure(session, command);
       }
     },

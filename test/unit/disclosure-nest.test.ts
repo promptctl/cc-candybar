@@ -5,6 +5,7 @@ import {
   openRoots,
 } from "../../src/config/disclosure-nest";
 import { disclosureNode } from "../../src/config/disclosure";
+import { menuPageKey, sharedMenuStateKey } from "../../src/config/menu-keys";
 import type { DisclosureRef, DslConfig } from "../../src/config/dsl-types";
 
 const ref = (key: string, member: string): DisclosureRef => ({
@@ -71,6 +72,40 @@ describe("disclosure nesting", () => {
   const nest = buildDisclosureNest(config);
   const read = (values: Record<string, string>) => (key: string) =>
     values[key] ?? null;
+
+  test("the destination tracks the open accordion member and its page, independent of storage and other values", () => {
+    const key = sharedMenuStateKey("underParent");
+    const page = menuPageKey(key);
+    const vars = {
+      ...config.variables,
+      [key]: { kind: "state" as const, key, within: [parent] },
+    };
+    const actions = {
+      ...config.actions,
+      colors: { set: key, cycle: ["closed", "colors"] },
+      fonts: { set: key, cycle: ["closed", "fonts"] },
+    };
+    const menu = buildDisclosureNest({ ...config, variables: vars, actions });
+    const first = { parent: "open", [key]: "colors" };
+    const at = (values: Record<string, string>) =>
+      menu.destination(read(values));
+    const closed = menu.destination((key) => {
+      if (key === "flag" || key === page) throw Error("Read an inactive value");
+      return null;
+    });
+    expect(closed).toEqual(at({ parent: "closed" }));
+    expect(at(first)).toBe(at({ ...first, [page]: "0", flag: "true" }));
+    expect(at(first)).not.toBe(at({ ...first, [page]: "1" }));
+    expect(at(first)).not.toBe(at({ ...first, [key]: "fonts" }));
+    expect(at(first)).not.toBe(at({ ...first, child: "open" }));
+    expect(at({ parent: "open" })).toBe(at({ parent: "open", [page]: "1" }));
+    const reordered = buildDisclosureNest({
+      ...config,
+      actions,
+      variables: Object.fromEntries(Object.entries(vars).reverse()),
+    });
+    expect(reordered.destination(read(first))).toBe(at(first));
+  });
 
   test("a declared key closes at any depth even when its values are not disclosures", () => {
     expect(

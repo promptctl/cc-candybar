@@ -32,6 +32,7 @@ function fixture(name: string, commits: string[]): PanelView {
   return {
     ...frame(name),
     sampledAt: 0,
+    menu: null,
     transitions: true,
     preview: { id: "flash", seed: 1, rate: 0.5, barRows: [0] },
     canvas: { kind: "still" },
@@ -103,7 +104,7 @@ test("measurement never commits and a press uses the displayed view while its re
   const commits: string[] = [];
   const warnings: string[] = [];
   let label = "first";
-  const serve = servePanel(() => fixture(label, commits));
+  const serve = servePanel(() => ({ ...fixture(label, commits), menu: label }));
   const blocked = Promise.withResolvers<void>();
   const engine = remoteViews(
     async (text) => {
@@ -140,6 +141,7 @@ test("measurement never commits and a press uses the displayed view while its re
   ).toBe("first modified");
   blocked.resolve();
   const current = await next;
+  expect([displayed.menu, current.menu]).toEqual(["first", "second"]);
   displayed.release();
   current.commit("presentation");
   current.release();
@@ -286,7 +288,7 @@ test("continuous motion schedules a paint without waiting for a positive templat
   );
   const displayed = await engine.view("a", { hover: null });
   if (displayed.canvas.kind !== "sampled") throw new Error("Missing sampler");
-  expect(displayed.nextChangeMs).toBeGreaterThan(0);
+  expect(displayed.nextChangeMs).toBeCloseTo(1000 / 60);
   displayed.commit();
   await engine.height("a");
   now = displayed.nextChangeMs;

@@ -6,6 +6,8 @@ export type Part =
   | {
       readonly kind: "body";
       readonly key: string;
+      // One placement can own both the trigger and several dropped rows.
+      readonly menuRow?: string;
       readonly motion?: Omit<FittedWebMotion, "key">;
     }
   | { readonly kind: "join"; readonly left: string; readonly right?: string }
@@ -41,6 +43,14 @@ export function paintOwner(part: Part) {
 export function bodyOf(run: FittedRun) {
   const part = partOf(run);
   return part?.kind === "body" ? part.key : undefined;
+}
+
+// Several drops can belong to the same placement. Reflow moves the
+// controls and their artwork together without changing their identity.
+export function placementIdentity(owner: string, menuRow?: string) {
+  return menuRow === undefined
+    ? owner
+    : "@menu/" + JSON.stringify([menuRow, owner]);
 }
 
 // [LAW:one-source-of-truth] A motion reading belongs to its fitted body.

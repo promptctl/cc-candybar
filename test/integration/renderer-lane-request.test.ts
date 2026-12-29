@@ -300,6 +300,34 @@ describe("a statusline request for a bar a lane draws", () => {
     expect(next.frame).toEqual(draw(0.2, Symbol()).frame);
   });
 
+  test("the fitted window exposes menu navigation independently of status and pointer changes", async () => {
+    const t = renderer();
+    answered(await request(t, READ, wheeling("web")));
+    const pick = (key: string, value: string) =>
+      t.rig.sessionState.set(SESSION, key, value);
+    const menu = (hover: string | null = null) =>
+      windowFrame(t.parts, SESSION, READ, { gestures: [], hover })!.menu;
+    expect(menu()).toBeNull();
+    pick(SETTINGS_ANCHOR, SETTINGS_OPEN);
+    const door = menu();
+    expect(door).not.toBeNull();
+    pick("candybar.tab", "look");
+    const look = menu();
+    expect(look).not.toBe(door);
+    pick("unrelated", "updated");
+    expect(menu("tab")).toBe(look);
+    pick("candybar.tab", "config");
+    expect(menu()).not.toBe(look);
+    pick("candybar.tab", "look");
+    expect(menu()).toBe(look);
+    pick("candybar.about", "open");
+    expect(menu()).not.toBe(look);
+    pick("candybar.about", "closed");
+    expect(menu()).toBe(look);
+    pick("edit.mode", "arrange");
+    expect(menu()).not.toBe(look);
+  });
+
   test("an open menu keeps its fit across millisecond wall rounding and refits after a wall step", async () => {
     const t = renderer();
     const context = wheeling("tmux", { tmuxTransitions: false });

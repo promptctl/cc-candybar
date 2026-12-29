@@ -7,7 +7,7 @@ import {
 import type { SwitchAnimation } from "../config/animation-settings.js";
 import { frameDeadline } from "../render/frame-deadline.js";
 import type { PaintWarning } from "../render/paint-failure.js";
-import { MOVING_FPS } from "../render/encodings.js";
+import { WINDOW_FPS } from "../render/encodings.js";
 import { partKey, partOf, type Part } from "../render/part.js";
 import type { Hover } from "../click/gesture.js";
 
@@ -37,14 +37,21 @@ interface Picture {
   }>;
   nextChangeMs: number | null;
 }
-type View = Picture &
-  Pick<
-    PanelView,
-    "sampledAt" | "preview" | "transitions" | "switchAnimation"
-  > & {
-    id: number;
-    sampled: boolean;
-  };
+// These facts belong to the fitted view. Samples can repaint it without
+// replaying a transition or changing which destination a press belongs to.
+const presentationOf = (view: PanelView) => ({
+  sampledAt: view.sampledAt,
+  menu: view.menu,
+  preview: view.preview,
+  transitions: view.transitions,
+  switchAnimation: view.switchAnimation,
+  startupSeed: view.startupSeed,
+});
+interface View extends Picture {
+  id: number;
+  presentation: ReturnType<typeof presentationOf>;
+  sampled: boolean;
+}
 const picture = (frame: PanelPaint): Picture => ({
   rows: frame.rows.map(({ role, runs }) => ({
     role,
@@ -63,7 +70,7 @@ function paint({ rows, nextChangeMs }: Picture): PanelPaint {
 // A quarter second spans the observed 100 ms GC pause, with half the
 // buffer still available when the next refill is requested.
 const LEAD_MS = 250;
-const FRAME_MS = 1000 / MOVING_FPS;
+const FRAME_MS = 1000 / WINDOW_FPS;
 // Zero means continuous motion. A positive hold, however short, can
 // end with a different template and different action targets.
 const paintHold = (ms: number) => (ms === 0 ? FRAME_MS : ms);
@@ -125,10 +132,7 @@ export function serveViews(
       const reply: View = {
         ...picture(view),
         id,
-        sampledAt: view.sampledAt,
-        preview: view.preview,
-        transitions: view.transitions,
-        switchAnimation: view.switchAnimation,
+        presentation: presentationOf(view),
         sampled: view.canvas.kind === "sampled",
       };
       views.set(id, view);
@@ -233,7 +237,8 @@ export function receiveChanges(
   };
 }
 
-export interface DisplayView extends Omit<PanelView, "target"> {
+export interface DisplayView extends Omit<PanelView, "target" | "commit"> {
+  commit(presentation?: "presentation" | "covered"): void;
   activate(press: Press): Promise<string | undefined>;
   release(): void;
 }
@@ -254,12 +259,13 @@ export function remoteViews(
     height: (session: string) => ask({ kind: "height", session }),
     async view(session: string, pointer: Hover): Promise<DisplayView> {
       const reply = await ask({ kind: "view", session, pointer });
-      const { id, sampledAt, preview, transitions, switchAnimation } = reply;
+      const { id, presentation } = reply;
       const first = paint(reply);
       const nextChangeMs = paintHold(first.nextChangeMs);
       let released = false;
+      let committed = false;
       let busy = false;
-      let until = sampledAt + nextChangeMs;
+      let until = presentation.sampledAt + nextChangeMs;
       let ended = false;
       const queue: Array<{ at: number; frame: PanelPaint }> = [];
       // [LAW:no-ambient-temporal-coupling] The two performance clocks have
@@ -290,11 +296,8 @@ export function remoteViews(
       }
       return {
         ...first,
-        sampledAt,
+        ...presentation,
         nextChangeMs,
-        preview,
-        transitions,
-        switchAnimation,
         canvas: reply.sampled
           ? {
               kind: "sampled",
@@ -316,9 +319,14 @@ export function remoteViews(
               },
             }
           : { kind: "still" },
-        commit() {
-          ask({ kind: "commit", id }).catch(report);
-          if (reply.sampled) refill();
+        commit(presentation) {
+          // Acceptance consumes the view's shown events once. If a full
+          // transition owns the bar, its frames need no sampled pictures.
+          if (!committed) {
+            committed = true;
+            ask({ kind: "commit", id }).catch(report);
+          }
+          if (presentation !== "covered" && reply.sampled) refill();
         },
         async activate(press) {
           return (await ask({ kind: "press", id, press })) ?? undefined;
