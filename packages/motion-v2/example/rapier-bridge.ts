@@ -15,11 +15,11 @@ import {
 } from "@promptctl/candymotion";
 import { actuation, type BodyForce } from "@promptctl/candymotion/rapier";
 import { ms } from "./drive.js";
-import { confirmPull, testPull, type Attempt } from "./drive-load.js";
+import { confirmPull, testPull } from "./drive-load.js";
 import { breaks, outward } from "./jet.js";
 import { plate, at } from "./plate.js";
 import { counted, nativeCost } from "./rapier-counters.js";
-import { R, copy, expect, force, setup } from "./rapier-load.js";
+import { R, copy, expect, force, setup, deliver } from "./rapier-load.js";
 import { result } from "./result.js";
 import { inventory } from "./stock.js";
 
@@ -94,22 +94,12 @@ function run(grid: number, pull: number, veto = false, replace = false) {
             testedPulls.push(n.value);
             return breaks(n);
           },
+          (f) => actuation(f),
         );
-        const issue = (p: Attempt<BondId, BodyForce>) =>
-          actuation(p.id, p.force);
-        const supply = d.contribute(
-          port,
-          { source: "clamp", decide: () => "once" },
-          issue,
-          [0],
-          [tested.attempt],
-          (p) => p!,
-          copy,
-        );
+        const supply = deliver(d, port, "clamp", tested.attempt);
         const confirmed = confirmPull(
           d,
           tested.attempt,
-          issue,
           current(state, (f) => f.applied, Object.is),
           failures,
           (failed, edit) => edit.set(stock, [failed]),
@@ -143,7 +133,7 @@ function run(grid: number, pull: number, veto = false, replace = false) {
   if (replace) {
     const original = result(w.read(clamp.command));
     result(w.withdraw(clamp.supply));
-    const other = actuation(original.id, {
+    const other = actuation({
       ...original.force,
       x: { unit: "N", value: 2 },
     });

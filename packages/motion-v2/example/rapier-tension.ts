@@ -1,12 +1,9 @@
 import { accepted, createTimedWorld } from "@promptctl/candymotion";
-import { testPull, type Attempt } from "./drive-load.js";
-import {
-  type ConnectionId,
-  type BodyForce,
-} from "@promptctl/candymotion/rapier";
+import { testPull } from "./drive-load.js";
+import { actuation, type BodyForce } from "@promptctl/candymotion/rapier";
 import { amber, breaks, outward } from "./jet.js";
 import { centre, star } from "./rapier-star.js";
-import { R, force, copy, expect } from "./rapier-load.js";
+import { R, force, copy, expect, deliver } from "./rapier-load.js";
 import { result } from "./result.js";
 
 for (const ms of [10, 5]) {
@@ -68,16 +65,9 @@ for (const ms of [10, 5]) {
           jet,
           outward,
           breaks,
+          (f) => actuation(f),
         );
-        d.contribute(
-          s.port,
-          { source: "amber", decide: () => "once" },
-          (p: Attempt<ConnectionId, BodyForce>) => p.force,
-          [0],
-          [tested.attempt],
-          (p) => p!,
-          copy,
-        );
+        deliver(d, s.port, "amber", tested.attempt);
         return [tested.trial, tested.load] as const;
       }),
     );

@@ -1,4 +1,10 @@
-import { createTimedWorld } from "@promptctl/candymotion";
+import type { Attempt } from "./drive-load.js";
+import {
+  createTimedWorld,
+  type Assembly,
+  type Receiving,
+  type InputAt,
+} from "@promptctl/candymotion";
 import {
   assembly,
   loadRapier,
@@ -6,6 +12,7 @@ import {
   type BodyId,
   type BodyImpulse,
   type BodyForce,
+  type Actuation,
 } from "@promptctl/candymotion/rapier";
 import { result } from "./result.js";
 
@@ -48,6 +55,23 @@ export function force(id: BodyId, at: BodyForce["at"], x = 4): BodyForce {
   };
 }
 export { captureLoad as copy } from "@promptctl/candymotion/rapier";
+
+export function deliver<W extends symbol, Id extends symbol>(
+  d: Pick<Assembly<W, true>, "contribute">,
+  port: Receiving<W, Actuation>,
+  source: string,
+  attempt: InputAt<W, Attempt<Id, Actuation> | undefined, "current">,
+) {
+  return d.contribute(
+    port,
+    { source, decide: () => "once" },
+    (value: Actuation) => value,
+    [0],
+    [attempt],
+    (p) => p!.request,
+    (value) => value,
+  );
+}
 
 export function expect(value: number, expected: number) {
   if (!(Math.abs(value - expected) < 0.00001))

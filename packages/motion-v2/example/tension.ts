@@ -115,6 +115,7 @@ for (const ms of [5, 10]) {
             },
             outward,
             breaks,
+            () => undefined,
           ).trial,
         ] as const,
     ),

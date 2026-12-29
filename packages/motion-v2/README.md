@@ -1226,12 +1226,14 @@ The seam opens on that tick. The next tick sends them out at −1.98 and
 +2.02 m/s. Switch to 1× for the impacts. Turn both views off during
 flight and open either again to see the accepted poses.
 
-`example/rapier-comets.ts` uses `actuation(id, force, seam)` from the
-Rapier entry point. Give each firing a distinct symbol. The force acts
-for one interval with the connection intact. The optional third argument
-names a live connection on that body to release after the solve.
-`frame.applied(request)` checks the named input, target, components,
-application point and release in the reported solve. In `example/drive-load.ts`
+`example/rapier-comets.ts` uses `const request = actuation(force, seam)`
+from the Rapier entry point. The force acts for one interval with the
+connection intact. The optional second argument names a live connection
+on that body to release after the solve. Keep the immutable request.
+`captureLoad` preserves its identity and `frame.applied(request)`
+checks that particular firing in the reported solve. Two independently
+issued forces add even when their values match. Repeating one request
+or opening the same connection twice in a batch refuses the interval. In `example/drive-load.ts`
 the author checks the current result and interval before accepting
 a failure and scheduling a response. Withdrawing the sender cancels
 the effect even if the independent test still predicts a break.

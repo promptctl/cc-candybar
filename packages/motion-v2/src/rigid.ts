@@ -11,7 +11,6 @@ import {
   type Strike,
   type AssemblyInput,
   type Actuation,
-  deliveries,
   type Loads,
 } from "./point-load.js";
 import {
@@ -144,19 +143,23 @@ export interface AssemblyFrame<S extends symbol = symbol> extends Frame<S> {
   readonly applied: (actuation: Actuation) => boolean;
 }
 
+interface Observation {
+  readonly bodies: Roster;
+  readonly links: Connections;
+  readonly contacts?: readonly Contact[];
+  readonly applied?: ReadonlySet<Actuation>;
+}
 const noActuation = () => false;
 function frame(
   moving: Map<symbol, Pose<BodyId>>,
   still: Map<symbol, Pose<BodyId>>,
-  { bodies, links }: { bodies: Roster; links: Connections },
-  contacts = quiet,
-  applied?: ReadonlyMap<symbol, Actuation>,
+  { bodies, links, contacts = quiet, applied }: Observation,
 ) {
   const value: AssemblyFrame = Object.freeze({
     member: bodies.member,
     connection: links.connection,
     contacts,
-    applied: applied ? deliveries(applied) : noActuation,
+    applied: applied?.has.bind(applied) ?? noActuation,
     get: (id: symbol) => moving.get(id) ?? still.get(id),
   });
   return { moving, still, bodies, links, value };
@@ -426,7 +429,7 @@ function observe(
   current: AssemblyState,
   world: R.World,
   pushes: Loads,
-  contacts: readonly Contact[],
+  result: Observation,
 ) {
   const { bodies } = current;
   const changed = new Set<BodyId>();
@@ -435,7 +438,7 @@ function observe(
   world.forEachActiveRigidBody((body) =>
     changed.add(bodies.identity(body.handle)),
   );
-  return readPoses(current, world, changed, new Map(), contacts);
+  return readPoses(current, world, changed, new Map(), result);
 }
 
 function readPoses(
@@ -443,7 +446,7 @@ function readPoses(
   world: R.World,
   changed: Iterable<BodyId>,
   moving: Map<symbol, Pose<BodyId>>,
-  contacts = quiet,
+  result: Observation = current,
 ) {
   let still = current.still;
   for (const id of changed) {
@@ -458,7 +461,7 @@ function readPoses(
     if (active) moving.set(id, pose);
     else moving.delete(id);
   }
-  return frame(moving, still, current, contacts);
+  return frame(moving, still, result);
 }
 
 // Only installed state belongs to the live participant. Keep the assembly
@@ -549,24 +552,15 @@ function participant<Kick extends AssemblyInput>(rapier?: Fork) {
       const outcome = engine.simulation.step(
         seconds(interval.step),
         pushes,
-        (world) => {
-          const solved = observe(
-            engine.current,
-            world,
-            pushes,
-            events
+        (world) =>
+          observe(engine.current, world, pushes, {
+            bodies: engine.current.bodies,
+            links: opening?.links ?? engine.current.links,
+            contacts: events
               ? records(world, events, engine.current.bodies, interval)
               : quiet,
-          );
-          if (!input?.applied) return solved;
-          return frame(
-            solved.moving,
-            solved.still,
-            { bodies: solved.bodies, links: opening?.links ?? solved.links },
-            solved.value.contacts,
-            input.applied,
-          );
-        },
+            applied: input?.applied,
+          }),
         events,
         opening?.finish,
       );

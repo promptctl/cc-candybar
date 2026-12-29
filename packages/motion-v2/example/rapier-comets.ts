@@ -11,10 +11,10 @@ import {
   type ConnectionId,
   type BodyForce,
 } from "@promptctl/candymotion/rapier";
-import { confirmPull, testPull, type Attempt } from "./drive-load.js";
+import { confirmPull, testPull } from "./drive-load.js";
 import { amber, breaks, outward } from "./jet.js";
 import { centre, star } from "./rapier-star.js";
-import { R, force, copy, impulse } from "./rapier-load.js";
+import { R, force, copy, impulse, deliver } from "./rapier-load.js";
 import { scene } from "./pictures.js";
 
 export const stops = [-4.125, 4.125].map(
@@ -48,22 +48,12 @@ export function jets<W extends symbol>(
       },
       outward,
       criterion,
+      (force, failure) => actuation(force, failure ? seam : undefined),
     );
-    const issue = (p: Attempt<ConnectionId, BodyForce>) =>
-      actuation(p.id, p.force, p.failure ? seam : undefined);
-    const supply = d.contribute(
-      port,
-      { source: "amber", decide: () => "once" },
-      issue,
-      [0],
-      [tested.attempt],
-      (p) => p!,
-      copy,
-    );
+    const supply = deliver(d, port, "amber", tested.attempt);
     const confirmed = confirmPull(
       d,
       tested.attempt,
-      issue,
       current(state, (f) => f.applied, Object.is),
       failures,
       (_, edit) => {

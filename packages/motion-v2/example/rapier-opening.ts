@@ -202,7 +202,7 @@ function flight(dt: number, fault: Fault) {
     early.read().length
   )
     throw Error("lost landing or repeated work");
-  const stale = actuation(Symbol(), force(right, centre(right)), seam);
+  const stale = actuation(force(right, centre(right)), seam);
   if (
     w.edit((d) => d.submit(s.port, "stale", stale, copy)).accepted ||
     time.wake
@@ -266,30 +266,93 @@ for (const dt of [10, 5]) {
   result(world.dispose());
 }
 
-// A surviving test and even the same recorded command ID are insufficient.
+// A surviving test and even a second identical force are insufficient.
 // Only the force actually delivered with the opening can launch the burst.
-for (const substitute of [false, true]) {
+for (const substitute of ["absent", "force", "opening"]) {
   const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
   const s = star(w, R);
   const [rule, , load, supply] = result(jets(s));
   const cursor = result(w.subscribe(rule));
   const request = result(w.read(load));
   result(w.withdraw(supply));
-  if (substitute)
-    result(
-      w.edit((d) =>
-        d.submit(s.port, "other", actuation(request.id, request.force), copy),
-      ),
-    );
+  const other =
+    substitute === "absent"
+      ? undefined
+      : actuation(request.force, substitute === "opening" ? s.seam : undefined);
+  if (other) result(w.edit((d) => d.submit(s.port, "other", other, copy)));
   const span = w.time.advance(2);
   result(span);
   if (
-    span.transfers.length !== 1 + Number(substitute) ||
-    span.occurrences.length ||
+    span.transfers.length !== 1 + Number(!!other) ||
+    span.occurrences.some((e) => failures.read(e)) ||
     cursor.read().length ||
-    s.read().connection(s.seam.key) !== s.seam
+    s.read().connection(s.seam.key) !==
+      (substitute === "opening" ? undefined : s.seam)
   )
-    throw Error("a missing jet opened the seam");
-  expect(s.read().get(s.amber)!.vx, substitute ? 0.02 : -0.04);
+    throw Error("a different jet triggered the burst");
+  expect(s.read().get(s.amber)!.vx, other ? 0.02 : -0.04);
+  result(w.dispose());
+}
+
+// Force multiplicity is physical. Firing one request or opening one
+// connection twice would give two consequences a single cause.
+for (const mode of ["single", "independent", "repeated", "conflict"] as const) {
+  const w = createTimedWorld(Symbol(), { unit: "simulation ms", value: 10 });
+  const counts = nativeCost();
+  const s = star(w, { ...R, ...counted(R, () => counts) });
+  const { cyan, amber, seam, port, read } = s;
+  const point = centre(amber);
+  const x = { unit: "N" as const, value: 12 };
+  const input = { ...force(amber, point), x };
+  const link = { id: seam.id, key: seam.key };
+  const first = actuation(input, mode === "repeated" ? undefined : link);
+  const second =
+    mode === "repeated"
+      ? first
+      : actuation(input, mode === "conflict" ? link : undefined);
+  for (const base of [{}, Object.create(Object.getPrototypeOf(first))]) {
+    const counterfeit = Object.assign(base, first, { force: input });
+    if (w.edit((d) => d.submit(port, "copy", counterfeit, copy)).accepted)
+      throw Error("a mutable copy impersonated the firing");
+  }
+  result(
+    w.edit((d) => {
+      d.submit(port, "cyan", force(cyan, centre(cyan), -8), copy);
+      d.submit(port, "first", first, copy);
+      if (mode !== "single") d.submit(port, "second", second, copy);
+      return [];
+    }),
+  );
+  x.value = 2;
+  point.frame.local = cyan;
+  link.key = Symbol();
+  const prior = read();
+  const span = w.time.advance(1);
+  if (mode === "repeated" || mode === "conflict") {
+    if (
+      span.accepted ||
+      counts.steps ||
+      span.transfers.length ||
+      span.occurrences.length ||
+      read() !== prior ||
+      w.time.tick.value
+    )
+      throw Error("ambiguous actuation reached the solver");
+  } else {
+    result(span);
+    const independent = mode === "independent";
+    if (
+      span.transfers.length !== (independent ? 3 : 2) ||
+      read().connection(seam.key) ||
+      copy(first) !== first ||
+      !read().applied(first) ||
+      read().applied(second) !== independent ||
+      first.force.x.value !== 12 ||
+      !Object.isFrozen(first.force.at.frame)
+    )
+      throw Error("lost firing identity");
+    for (const id of [cyan, amber])
+      expect(read().get(id)!.vx, independent ? 0.08 : 0.02);
+  }
   result(w.dispose());
 }

@@ -15,14 +15,18 @@ import {
   type Quantity,
 } from "@promptctl/candymotion";
 
-export interface Attempt<Id extends symbol, F> {
-  readonly id: symbol;
-  readonly force: F;
+export interface Attempt<Id extends symbol, Q> {
+  readonly request: Q;
   readonly failure?: LoadFailure<Id>;
   readonly tick: number;
 }
 
-export function testPull<W extends symbol, Id extends symbol, F extends Force>(
+export function testPull<
+  W extends symbol,
+  Id extends symbol,
+  F extends Force,
+  Q,
+>(
   d: Pick<Assembly<W, true>, "install" | "evolve">,
   member: InputAt<W, Id | undefined, "accepted">,
   {
@@ -32,6 +36,7 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
   }: { actuator: symbol; force: F; capture: Operation<NoInfer<F>, NoInfer<F>> },
   direction: Axis,
   fails: Operation<Quantity<"N">, boolean>,
+  issue: (force: F, failure: LoadFailure<Id> | undefined) => Q,
 ) {
   const { frame, x, y } = direction;
   const axis = { frame, x, y };
@@ -41,17 +46,12 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
     { id: actuator, initial: { id: Symbol(), force } },
     ({ id, force }) => ({ id, force: capture(force) }),
   );
-  type Result = Attempt<Id, F> | undefined;
+  type Result = Attempt<Id, Q> | undefined;
   const same = (a: Result, b: Result) => a?.tick === b?.tick;
   const trial = d.install<Result>(
     { id: Symbol("test"), initial: undefined },
-    (p) =>
-      p && {
-        id: p.id,
-        tick: p.tick,
-        force: capture(p.force),
-        failure: p.failure,
-      },
+    // The issued request and load failure are retained immutable values.
+    (p) => p,
   );
   const rule = d.evolve(
     [whole(trial, same)],
@@ -59,11 +59,7 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
       initial: undefined,
       evolve(
         next,
-        {
-          id,
-          connection,
-          force,
-        }: { id: symbol; connection: Id | undefined; force: F },
+        { connection, force }: { connection: Id | undefined; force: F },
         interval,
       ) {
         const failure =
@@ -71,7 +67,13 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
           overload({ connection, axis }, { actuator, force }, interval, fails);
         return {
           next,
-          output: [{ id, tick: interval.end.value, force, failure }],
+          output: [
+            Object.freeze({
+              tick: interval.end.value,
+              request: issue(force, failure),
+              failure,
+            }),
+          ],
           // Opening the selected connection cannot fire the jet again.
           needs: [{ kind: "change", input: "load", cause: "fresh pull" }],
         };
@@ -86,17 +88,16 @@ export function testPull<W extends symbol, Id extends symbol, F extends Force>(
         (a, b) => a.id === b.id,
       ),
     },
-    (connection, { id, force }) => ({ id, connection, force }),
+    (connection, { force }) => ({ connection, force }),
   );
   return { trial, rule, load, attempt: current(trial, (r) => r, same) };
 }
 
 // A test alone can't open material. The receiver must have applied
 // this firing during this interval, even when other inputs cancel it.
-export function confirmPull<W extends symbol, Id extends symbol, F, Q>(
+export function confirmPull<W extends symbol, Id extends symbol, Q>(
   d: Pick<Assembly<W, true>, "transform">,
-  attempt: InputAt<W, Attempt<Id, F> | undefined, "current">,
-  issue: Operation<Attempt<Id, F>, Q>,
+  attempt: InputAt<W, Attempt<Id, Q> | undefined, "current">,
   applied: InputAt<W, (request: Q) => boolean, "current">,
   evidence: ReturnType<typeof measurements<LoadFailure<Id>>>,
   onFailure: (id: Id, edit: MaterialEdit<W>) => void,
@@ -128,7 +129,7 @@ export function confirmPull<W extends symbol, Id extends symbol, F, Q>(
     rule,
     ["request", "delivered"],
     { request: attempt, delivered: applied },
-    (p, has) => (p?.failure && has(issue(p)) ? p.failure : undefined),
+    (p, has) => (p?.failure && has(p.request) ? p.failure : undefined),
     (failure, edit) => {
       if (failure) onFailure(failure.connection, edit);
       return undefined;
