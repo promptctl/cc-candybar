@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8b66b21533e3530af271886d15f2dfc132d3aede",
-      "timestamp": "2026-12-29T09:29:55.765Z",
+      "sha": "2316a77dda73698e7b7204f8aa670cb197cb3ca6",
+      "timestamp": "2026-12-29T09:44:06.557Z",
       "commits": [
         {
-          "sha": "8b66b21533e3530af271886d15f2dfc132d3aede",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T02:27:14-07:00",
-          "message": "feat(bar): show subtle hover and mouseDown feedback on interactive controls (#1368)\n\nUse the active hit for the pointer cue, activation and template projections. Keep mouseDown on the original control across paint changes and clear it when that control is released, left or replaced. Share feedback between the WebKit window and the guide, and include held presses in the tmux follower.\n\nLit: candybar-webkit-bar-dq9j.311"
+          "sha": "2316a77dda73698e7b7204f8aa670cb197cb3ca6",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T09:41:08Z",
+          "message": "chore(release): set `package.json` to 1.392.0\n\n## [1.392.0](https://github.com/promptctl/cc-candybar/compare/v1.391.1...v1.392.0) (2026-12-29)\n\n### Features\n\n* **bar:** show subtle hover and mouseDown feedback on interactive controls ([#1368](https://github.com/promptctl/cc-candybar/issues/1368)) ([8b66b21](https://github.com/promptctl/cc-candybar/commit/8b66b21533e3530af271886d15f2dfc132d3aede))\n"
         }
       ]
     },
