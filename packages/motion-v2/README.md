@@ -1204,3 +1204,14 @@ tangential impulses in N s. A zero can be measured. Missing reactions
 stay absent. The separate `solverPoints` are available world positions
 in metres. Their indices need not match the geometric slots. See
 `example/rapier-contact.ts` for a tilted landing and recovery.
+
+### Velocity at a point
+
+Use `pointVelocity(pose, point)` from the main package. A world point
+uses the centre position. A body-local point in metres uses the matching
+`id` and angle. Both use the centre velocity in m/s and spin in rad/s.
+The returned `Velocity` has world components `xPerSecond` and `yPerSecond`.
+For relative motion, evaluate both surfaces at one world point using
+poses from the same accepted frame, then subtract. This gives the speed
+at that instant. A solver's earlier contact sample may have a different
+velocity. See `example/point-speed.ts` and `example/rapier-speed.ts`.

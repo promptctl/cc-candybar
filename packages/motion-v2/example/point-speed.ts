@@ -50,3 +50,18 @@ try {
   mismatch = true;
 }
 if (!mismatch) throw Error("wrong body");
+
+// A diagnostic row carries both positions and a display property. The
+// reading uses only the coordinates selected by the point's frame.
+export const distant = pointVelocity(
+  {
+    ...rotating,
+    x: 2 ** 53,
+    y: 2 ** 53,
+    get paint() {
+      throw Error("appearance");
+    },
+  },
+  { frame: { local: id }, x: 0.5, y: 0 },
+);
+if (distant.xPerSecond !== local.xPerSecond) throw Error("offset lost");

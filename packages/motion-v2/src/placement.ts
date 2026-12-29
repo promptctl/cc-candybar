@@ -83,18 +83,18 @@ export function lever(
   throw RangeError("expected a point on this body or in world metres");
 }
 
-interface Velocity {
+export interface Velocity {
   readonly frame: "world";
   readonly xPerSecond: number;
   readonly yPerSecond: number;
 }
-export function pointVelocity(
-  motion: Motion & Centre,
+export function pointVelocity<M extends Motion & Centre>(
+  motion: M,
   at: Point<"world">,
 ): Velocity;
-export function pointVelocity<const Id extends symbol>(
-  motion: Motion & Orientation<Id>,
-  at: Point<Local<NoInfer<Id>>>,
+export function pointVelocity<const M extends Motion & Orientation<symbol>>(
+  motion: M,
+  at: Point<Local<NoInfer<M["id"]>>>,
 ): Velocity;
 export function pointVelocity(
   motion: Motion & (Centre | Orientation<symbol>),
