@@ -1,3 +1,4 @@
+import type { Mutations } from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import type { BodyId, Roster } from "./roster.js";
@@ -44,7 +45,7 @@ type Joints = ReadonlyMap<
 
 // Resolve against the accepted memberships, then change only the
 // provisional world. No native joint wrapper survives this operation.
-export type LinkChange = (world: R.World) => Connections;
+export type LinkChange = (change: Mutations) => Connections;
 export function uses({ a, b }: Ends<symbol>, id: BodyId) {
   return a.frame.local === id || b.frame.local === id;
 }
@@ -77,8 +78,8 @@ export class Connections {
 
   release(id: ConnectionId, retiring?: BodyId): LinkChange {
     const { links, finish } = this.opening(new Set([id]), retiring);
-    return (world) => {
-      finish(world);
+    return (change) => {
+      change.islands(finish);
       return links;
     };
   }
@@ -128,34 +129,48 @@ export class Connections {
     joint: typeof R.JointData,
   ): LinkChange {
     const reading = Object.freeze(connection);
-    const { key, a, b, contacts } = reading;
+    const { key, a, b } = reading;
     const left = bodies.require(a.frame.local);
     const right = bodies.require(b.frame.local);
     if (left.handle === right.handle || !(left.dynamic || right.dynamic))
       throw RangeError("expected distinct bodies and a moving end");
-    return (world) => {
-      const first = world.getRigidBody(left.handle);
-      const second = world.getRigidBody(right.handle);
-      const link = world.createImpulseJoint(
-        reading.kind === "fasten"
-          ? joint.fixed(a, reading.angle, b, 0)
-          : joint.revolute(a, b),
-        first,
-        second,
-        true,
-      );
-      if (!contacts) {
-        link.setContactsEnabled(false);
-        // The fork otherwise retains solver contacts cached before this joint.
-        // Each assembly body has one collider. Refresh its pairs in place.
-        const collider = (left.dynamic ? first : second).collider(0);
-        collider.setTranslationWrtParent(collider.translationWrtParent()!);
-      }
+    const add = attach(reading, left.handle, right.handle, left.dynamic, joint);
+    return (change) => {
+      // A fixed anchor has no island of its own to join. Its wake
+      // request survives a snapshot without a second native admission.
+      const apply =
+        left.dynamic && right.dynamic ? change.islands : change.local;
+      const handle = apply(add);
       return new Connections(
-        new Map(this.joints).set(key, { reading, handle: link.handle }),
+        new Map(this.joints).set(key, { reading, handle }),
       );
     };
   }
+}
+function attach(
+  reading: Connection,
+  left: number,
+  right: number,
+  leftMoves: boolean,
+  joint: typeof R.JointData,
+) {
+  const { a, b, contacts } = reading;
+  const spec =
+    reading.kind === "fasten"
+      ? joint.fixed(a, reading.angle, b, 0)
+      : joint.revolute(a, b);
+  return (world: R.World) => {
+    const first = world.getRigidBody(left),
+      second = world.getRigidBody(right);
+    const link = world.createImpulseJoint(spec, first, second, true);
+    if (!contacts) {
+      link.setContactsEnabled(false);
+      // The fork otherwise retains solver contacts cached before this joint.
+      const collider = (leftMoves ? first : second).collider(0);
+      collider.setTranslationWrtParent(collider.translationWrtParent()!);
+    }
+    return link.handle;
+  };
 }
 function anchor({ frame, x, y }: Anchor<symbol>) {
   return Object.freeze({

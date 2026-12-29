@@ -10,27 +10,50 @@ function lost(error: unknown) {
   );
 }
 
+type Mutation<T = unknown> = (world: World) => T;
 interface Checkpoint {
   readonly bytes: Uint8Array;
-  readonly finish?: (world: World) => void;
+  readonly edits: Array<{ kind: "local" | "islands"; change: Mutation }>;
+  seconds?: number;
 }
+export interface Branch {
+  readonly world: World;
+  readonly checkpoint?: Checkpoint;
+}
+
+// An impulse joint queues island changes that aren't serialized by the
+// pinned fork. Keep just the native operations since that boundary, in
+// order. No provider access, application decision or live wrapper in replay.
+export function mutations({ world, checkpoint }: Branch) {
+  function record(kind: "islands" | "local") {
+    return <T>(change: Mutation<T>) => {
+      checkpoint?.edits.push({ kind, change });
+      return change(world);
+    };
+  }
+  return { world, islands: record("islands"), local: record("local") };
+}
+export type Mutations = ReturnType<typeof mutations>;
 
 // An attempted step can fail before a destination even exists. Only v2's
 // accepted history advances the position in this native input log.
 export function recoverable<T>(
   native: Pick<typeof World, "restoreSnapshot">,
-  initial: World,
+  initial: Branch,
   integrate: (world: World, input: T, events?: EventQueue) => void,
 ) {
-  let live = initial;
+  let live = initial.world;
   let accepted = 0;
-  let saved: Checkpoint | undefined;
+  let saved = initial.checkpoint?.edits.some((e) => e.kind === "islands")
+    ? initial.checkpoint
+    : undefined;
   let proposed: Checkpoint | undefined;
   const attempts: T[] = [];
-  function replay({ bytes, finish }: Checkpoint, count: number) {
+  function replay({ bytes, edits, seconds }: Checkpoint, count: number) {
     const restored = native.restoreSnapshot(bytes);
     try {
-      finish?.(restored);
+      for (const { change } of edits) change(restored);
+      if (seconds) restored.timestep = seconds;
       for (const entry of attempts.slice(0, count)) integrate(restored, entry);
     } catch (error) {
       restored.free();
@@ -41,20 +64,36 @@ export function recoverable<T>(
   return {
     // A topology proposal may follow an uncommitted step. Copy only
     // the accepted branch and leave both history and native state intact.
-    copy() {
-      if (
-        saved &&
-        (attempts.length !== accepted || (saved.finish && !accepted))
-      )
-        return replay(saved, accepted);
-      let snapshot;
+    copy(): Branch {
+      if (saved && !accepted && saved.edits.length) {
+        return {
+          world: replay(saved, 0),
+          checkpoint: { bytes: saved.bytes, edits: saved.edits.slice() },
+        };
+      }
+      if (saved && attempts.length !== accepted) {
+        const world = replay(saved, accepted);
+        try {
+          return {
+            world,
+            checkpoint: { bytes: world.takeSnapshot(), edits: [] },
+          };
+        } catch (error) {
+          world.free();
+          throw error;
+        }
+      }
+      let bytes;
       try {
-        snapshot = live.takeSnapshot();
+        bytes = live.takeSnapshot();
       } catch (error) {
         if (lost(error)) throw { [stateLoss]: error };
         throw error;
       }
-      return native.restoreSnapshot(snapshot);
+      return {
+        world: native.restoreSnapshot(bytes),
+        checkpoint: { bytes, edits: [] },
+      };
     },
     publish() {
       if (proposed) {
@@ -84,19 +123,22 @@ export function recoverable<T>(
       }
       try {
         if (!saved || attempts.length === 128) {
-          live.timestep = seconds;
-          saved = { bytes: live.takeSnapshot() };
+          saved = { bytes: live.takeSnapshot(), edits: [] };
           accepted = 0;
           attempts.length = 0;
         }
         attempts.push(input);
+        if (!accepted) {
+          saved.seconds = seconds;
+          live.timestep = seconds;
+        }
         integrate(live, input, events);
         const reading = measure(live);
         if (finish) {
           // In this fork, restoring a just-removed joint can change the
           // later sleep tick. Restore the solve, then redo its end edit.
-          proposed = { bytes: live.takeSnapshot(), finish };
-          finish(live);
+          proposed = { bytes: live.takeSnapshot(), edits: [] };
+          mutations({ world: live, checkpoint: proposed }).islands(finish);
         }
         return { kind: "advanced", reading };
       } catch (error) {

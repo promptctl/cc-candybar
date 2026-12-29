@@ -983,7 +983,14 @@ retains the original point and source.
 The integration takes one private Rapier snapshot at the start of each
 block of 128 physical steps. If an attempt fails, the next solve rebuilds
 from that snapshot and only the accepted native commands in the block.
-There is no application replay. A sleeping world adds nothing to this log.
+A joint edit has one extra requirement. This fork queues changes to
+sleeping groups that a snapshot taken just after the edit would lose.
+The owner can restore the preceding snapshot and repeat the pending
+native changes, including subsequent edits before the next solve.
+On a loaded release that snapshot includes the completed motion.
+`example/rapier-unlink.ts` checks both sleep ticks after a refused burst
+and after adding a distant stop. Only captured native operations run
+again. A sleeping world adds nothing to this log.
 In `example/rapier-retry.ts` the supported box sleeps at tick 114 even
 after rejecting tick 113. Restoring its position, angle and velocities
 alone delays sleep to tick 163 on the pinned fork.

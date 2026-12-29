@@ -39,7 +39,13 @@ import type {
   Reference,
 } from "./access.js";
 
-import { recoverable, InvalidState } from "./recovery.js";
+import {
+  recoverable,
+  InvalidState,
+  mutations,
+  type Mutations,
+  type Branch,
+} from "./recovery.js";
 import type * as R from "@promptctl/rapier2d-compat";
 
 type Native = Pick<typeof R, "World" | "RigidBodyDesc" | "ColliderDesc">;
@@ -228,7 +234,7 @@ function collider(rapier: Fork, shape: Body["shape"], motion: Box["motion"]) {
 // accepted roster and only visit moving or newly awakened members.
 function populate(
   rapier: Pick<Native, "RigidBodyDesc">,
-  world: R.World,
+  changes: Mutations,
   prior?: Pick<AssemblyState, "bodies" | "moving" | "still" | "links">,
   links = prior?.links ?? new Connections(),
 ) {
@@ -240,7 +246,7 @@ function populate(
   return {
     current,
     remove(id: symbol) {
-      world.removeRigidBody(world.getRigidBody(bodies.remove(id)));
+      changes.local(removeBody(bodies.remove(id)));
       current.moving.delete(id);
       current.still.delete(id);
     },
@@ -257,10 +263,8 @@ function populate(
               finite(motion.vx ?? 0),
               finite(motion.vy ?? 0),
             );
-      const body = world.createRigidBody(
-        desc.setTranslation(finite(x), finite(y)).setRotation(finite(angle)),
-      );
-      world.createCollider(shape, body);
+      desc.setTranslation(finite(x), finite(y)).setRotation(finite(angle));
+      const body = changes.local(addBody(desc, shape));
       if (motion.kind === "dynamic") {
         inertial(body.mass());
         inertial(body.principalInertia());
@@ -274,20 +278,37 @@ function populate(
 }
 
 type AssemblyState = ReturnType<typeof frame>;
-type Initialization = (world: R.World) => AssemblyState;
+type Initialization = (changes: Mutations) => AssemblyState;
+function addBody(desc: R.RigidBodyDesc, shape: R.ColliderDesc) {
+  return (world: R.World) => {
+    const body = world.createRigidBody(desc);
+    world.createCollider(shape, body);
+    return body;
+  };
+}
+function removeBody(handle: number) {
+  return (world: R.World) => world.removeRigidBody(world.getRigidBody(handle));
+}
+function turnBody(handle: number, angle: number) {
+  return (world: R.World) =>
+    world.getRigidBody(handle).setRotation(angle, true);
+}
 
 // The initial world and every accepted branch use the same replay law.
 // A membership change needs only a private world and the prior snapshot.
 function own(
   rapier: Pick<Native, "World">,
-  world: R.World,
+  branch: Branch,
   initialize: Initialization,
 ) {
   try {
-    const current = initialize(world);
-    return { current, simulation: recoverable(rapier.World, world, integrate) };
+    const current = initialize(mutations(branch));
+    return {
+      current,
+      simulation: recoverable(rapier.World, branch, integrate),
+    };
   } catch (error) {
-    world.free();
+    branch.world.free();
     throw error;
   }
 }
@@ -299,9 +320,9 @@ function create(
   configure: (draft: ReturnType<typeof populate>, world: R.World) => void,
 ) {
   const world = new rapier.World({ x: finite(x), y: finite(y) });
-  return own(rapier, world, (w) => {
-    const draft = populate(rapier, w);
-    configure(draft, w);
+  return own(rapier, { world }, (changes) => {
+    const draft = populate(rapier, changes);
+    configure(draft, world);
     return draft.current;
   });
 }
@@ -339,10 +360,10 @@ function amend(
   const { bodies, links } = base;
   const { kind } = edit;
   function relink(apply: LinkChange): Initialization {
-    return (world) =>
+    return (changes) =>
       frame(base.moving, base.still, {
         bodies,
-        links: apply(world),
+        links: apply(changes),
       });
   }
   if (kind === "fasten")
@@ -354,17 +375,17 @@ function amend(
     const { handle } = bodies.require(id);
     const angle = finite(edit.angle);
     if (angle === base.value.get(id)!.angle) return undefined;
-    return (world) => {
-      world.getRigidBody(handle).setRotation(angle, true);
-      return readPoses(base, world, [id], new Map(base.moving));
+    return (changes) => {
+      changes.local(turnBody(handle, angle));
+      return readPoses(base, changes.world, [id], new Map(base.moving));
     };
   }
   function reshape(
     change: (draft: ReturnType<typeof populate>) => void,
     release?: LinkChange,
   ): Initialization {
-    return (world) => {
-      const draft = populate(rapier, world, base, release?.(world));
+    return (changes) => {
+      const draft = populate(rapier, changes, base, release?.(changes));
       change(draft);
       return draft.current;
     };
