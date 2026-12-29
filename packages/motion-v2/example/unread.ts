@@ -34,7 +34,7 @@ const sample: Evolution<number, number, readonly [number], number, "width"> = {
     };
   },
 };
-const historyAt = measurements((v: { tick: number }) => ({ ...v }));
+const historyAt = measurements({ exact: (v: { tick: number }) => ({ ...v }) });
 const repeat = (interval: Interval): Activity<number> => ({
   occurrences: [historyAt.at(interval.step, 3, { tick: interval.end.value })],
   needs:
@@ -248,4 +248,47 @@ for (const {
       throw Error("crossed branches");
   }
   result(w.dispose());
+}
+
+// An exact cursor may hold detached measurements. The live callback
+// remains readable in this host and cannot travel to a new one.
+for (const callback of [true, false]) {
+  const stage = createTimedWorld(Symbol(), step);
+  const run = () => 17;
+  const functions = measurements<() => number>({ exact: (value) => value });
+  const instruments = measurements((reading: { run: () => number }) => ({
+    ...reading,
+  }));
+  const [producer] = result(
+    stage.edit(
+      (d) =>
+        [
+          d.onInterval(() => ({
+            needs: [],
+            occurrences: [
+              callback
+                ? functions.at(step, 1, run)
+                : instruments.at(step, 1, { run }),
+            ],
+          })),
+        ] as const,
+    ),
+  );
+  const reader = result(stage.subscribe(producer));
+  result(stage.time.advance(1));
+  const failed = stage.checkpoint(exact, reader);
+  if (
+    failed.accepted ||
+    failed.cause !== "continuation unavailable" ||
+    failed.target !== producer
+  )
+    throw Error("saved live measurement");
+  const [fact] = reader.read();
+  if (
+    fact?.kind !== "occurrence" ||
+    (callback ? functions.read(fact) : instruments.read(fact)?.run) !== run
+  )
+    throw Error("consumed on refusal");
+  result(stage.checkpoint(exact, reader));
+  result(stage.dispose());
 }

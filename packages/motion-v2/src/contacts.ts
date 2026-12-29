@@ -211,7 +211,7 @@ export function reactions({
 
 const samples = sampleFormat<Contact>(
   Symbol.for("@promptctl/candymotion/rapier/contact/1"),
-  (hit) => hit,
+  { exact: (hit) => hit },
 );
 export const contactOf = samples.read;
 export function contactEvents(contacts: readonly Contact[]) {

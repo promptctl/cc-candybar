@@ -1237,8 +1237,9 @@ main package and emit `samples.at(offset, payload, reading)`. Keep the same
 definition to call `samples.read(event)` later. The capture operation must
 detach the data from its provider and give each reader an independent
 value. Deeply immutable readings can be shared. Only retained data travels
-with the occurrence. For exact continuation use detached data valid after
-the original world closes, as in `example/unread.ts`. A live native solve
+with the occurrence. For exact continuation of structured samples use
+`measurements({exact: copy})` with data valid after the original world closes,
+as in `example/unread.ts`. A live native solve
 still requires its own continuation support.
 
 ### Velocity at a point

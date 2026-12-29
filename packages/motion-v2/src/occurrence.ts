@@ -4,7 +4,7 @@ import type { Identity, Events, Transformation } from "./access.js";
 import type { Tick, Interval } from "./description.js";
 import type { Applied } from "./contribution.js";
 import type { MaterialTransfer, AcceptedBindings } from "./material.js";
-import type { TimedOccurrence } from "./evolution.js";
+import { checkMeasurement, type TimedOccurrence } from "./evolution.js";
 import type { Scalar } from "./values.js";
 
 type Movement = Applied | MaterialTransfer;
@@ -244,7 +244,11 @@ export function streams() {
             );
           return {
             origins: [...reader.rank.keys()],
-            waiting: reader.waiting.slice(),
+            waiting: reader.waiting.map((fact) => {
+              if (fact.kind === "occurrence")
+                checkMeasurement(fact.origin, fact);
+              return fact;
+            }),
           };
         }),
       );
