@@ -4,15 +4,22 @@
     {
       "version": "pr-1376",
       "ref": "refs/pull/1376/merge",
-      "sha": "7f676ec3cffbd9c45f3bea62eb1ee5e4067a6c65",
-      "timestamp": "2026-12-29T15:01:48.615Z",
+      "sha": "bb52eedb0bcdf0b789577fe7f0c70802a7bbac66",
+      "timestamp": "2026-12-29T15:05:31.236Z",
       "commits": [
         {
-          "sha": "7f676ec3cffbd9c45f3bea62eb1ee5e4067a6c65",
+          "sha": "bb52eedb0bcdf0b789577fe7f0c70802a7bbac66",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T14:58:54Z",
-          "message": "Merge 64f5a9a4f2999d3baab6e2322da748a33a07fd45 into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+          "timestamp": "2026-12-29T15:03:02Z",
+          "message": "Merge e4d06b755e88e3a3ef4f700b57b6a9c3ea85e2c8 into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+        },
+        {
+          "sha": "e4d06b755e88e3a3ef4f700b57b6a9c3ea85e2c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T08:02:51-07:00",
+          "message": "fix(motion): distinguish strikes by box name from live body targets\n"
         },
         {
           "sha": "64f5a9a4f2999d3baab6e2322da748a33a07fd45",
