@@ -4,15 +4,22 @@
     {
       "version": "pr-1363",
       "ref": "refs/pull/1363/merge",
-      "sha": "5cdc1cfa29fd743265c637a246af237fda9bd09b",
-      "timestamp": "2026-12-29T01:39:44.642Z",
+      "sha": "9bd802636267a6f64e8062c9d3c6e818673ea2ae",
+      "timestamp": "2026-12-29T01:43:50.283Z",
       "commits": [
         {
-          "sha": "5cdc1cfa29fd743265c637a246af237fda9bd09b",
+          "sha": "9bd802636267a6f64e8062c9d3c6e818673ea2ae",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-28T18:37:18-07:00",
-          "message": "Merge b0639e005c8319de4fd581d89be3013bb91cf516 into 80ff82400ac7caba9f3cd51a80ca97a028471a15\n"
+          "timestamp": "2026-12-29T01:41:34Z",
+          "message": "Merge 3b153dec62165d9c706c811e61264d3ea29bbfd7 into 80ff82400ac7caba9f3cd51a80ca97a028471a15\n"
+        },
+        {
+          "sha": "3b153dec62165d9c706c811e61264d3ea29bbfd7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-28T18:41:16-07:00",
+          "message": "fix(motion): preserve the reading type of a selected destination\n"
         },
         {
           "sha": "b0639e005c8319de4fd581d89be3013bb91cf516",
