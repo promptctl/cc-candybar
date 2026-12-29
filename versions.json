@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c8cdea27ba3952a379efb0011e948dfa26822352",
-      "timestamp": "2026-12-29T15:22:54.855Z",
+      "sha": "a6be7e6c9f42c99f8cc84b14404d0630e2bc03d4",
+      "timestamp": "2026-12-29T15:32:26.497Z",
       "commits": [
         {
-          "sha": "c8cdea27ba3952a379efb0011e948dfa26822352",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T08:19:16-07:00",
-          "message": "feat(motion): connect live plates under one Rapier solver (#1376)\n\n* feat(motion): fasten live bodies under their shared Rapier solver\n\n* fix(motion): keep connection observers idle across unrelated body changes\n\n* test(motion): challenge admission after native joint creation\n\n* refactor(motion): let body and connection membership own their lookups\n\n* refactor(motion): carry roster-issued body identity through edits and observations\n\n* test(motion): measure a corner strike through rest and refused native steps\n\n* refactor(motion): share checked placement between marks and moving anchors\n\n* refactor(motion): give native assembly creation and edits one recovery owner\n\n* feat(motion): follow the joined plates in an optional Sun and Tide window\n\n* refactor(motion): let both live windows share one timer and input contract\n\n* refactor(motion): close each display with its reader and retire host controls\n\n* fix(motion): distinguish box keys from live identities and retire superseded launches\n\n* fix(motion): distinguish strikes by box name from live body targets\n\n* fix(motion): direct every strike to a live body\n\n* fix(motion): resolve box names only at explicit membership lookup"
+          "sha": "a6be7e6c9f42c99f8cc84b14404d0630e2bc03d4",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T15:28:33Z",
+          "message": "chore(release): set `package.json` to 1.396.0\n\n## [1.396.0](https://github.com/promptctl/cc-candybar/compare/v1.395.1...v1.396.0) (2026-12-29)\n\n### Features\n\n* **motion:** connect live plates under one Rapier solver ([#1376](https://github.com/promptctl/cc-candybar/issues/1376)) ([c8cdea2](https://github.com/promptctl/cc-candybar/commit/c8cdea27ba3952a379efb0011e948dfa26822352))\n"
         }
       ]
     },
