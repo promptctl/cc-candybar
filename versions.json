@@ -2,6 +2,105 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1376",
+      "ref": "refs/pull/1376/merge",
+      "sha": "74fc6b96a1cc2640ae413e8e78ddb05c54dd9e51",
+      "timestamp": "2026-12-29T14:53:06.376Z",
+      "commits": [
+        {
+          "sha": "74fc6b96a1cc2640ae413e8e78ddb05c54dd9e51",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:49:22-07:00",
+          "message": "Merge 6021915e0b330fbd7cfec7192dd9a87adfd01286 into 8c143cc386c2d521a49ef5880b5b148edecd3fe6\n"
+        },
+        {
+          "sha": "6021915e0b330fbd7cfec7192dd9a87adfd01286",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:48:45-07:00",
+          "message": "refactor(motion): close each display with its reader and retire host controls\n"
+        },
+        {
+          "sha": "efe70c0d20defed034bf9b3b36e3a4b04fe4918f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:45:10-07:00",
+          "message": "refactor(motion): let both live windows share one timer and input contract\n"
+        },
+        {
+          "sha": "89a486e563dad1dab8119e01ff1a412c2b7dedc7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:42:36-07:00",
+          "message": "feat(motion): follow the joined plates in an optional Sun and Tide window\n"
+        },
+        {
+          "sha": "224a34b4e1353fb7db8c33c94cce223dcf1eb4e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:37:51-07:00",
+          "message": "refactor(motion): give native assembly creation and edits one recovery owner\n"
+        },
+        {
+          "sha": "beaf72962841049905c163164d15885c426b1f14",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:33:20-07:00",
+          "message": "refactor(motion): share checked placement between marks and moving anchors\n"
+        },
+        {
+          "sha": "e485d1cd18ab50883136ca417098700030eebc45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:31:27-07:00",
+          "message": "test(motion): measure a corner strike through rest and refused native steps\n"
+        },
+        {
+          "sha": "ef466d8c551416e7a7aad7db084c9e0e0e6fd87d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:25:12-07:00",
+          "message": "refactor(motion): carry roster-issued body identity through edits and observations\n"
+        },
+        {
+          "sha": "baf9d3b17de3129d9d71ccec856ead25be35f3d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:22:20-07:00",
+          "message": "refactor(motion): let body and connection membership own their lookups\n"
+        },
+        {
+          "sha": "91e9c7734cfabd9915c525a4c69a0bb76fbe7220",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:19:34-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into motion/live-fixed-links\n"
+        },
+        {
+          "sha": "2b41b1ba5d9ab2e1714a3e802c56ba1fd504101a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:17:08-07:00",
+          "message": "test(motion): challenge admission after native joint creation\n"
+        },
+        {
+          "sha": "51962ad9c1924cd8e9efc577c78e18ed9658c4ba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:15:53-07:00",
+          "message": "fix(motion): keep connection observers idle across unrelated body changes\n"
+        },
+        {
+          "sha": "91d66ceb4e6ea72a13c5eea73e9e843ce3ef30b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-29T07:13:46-07:00",
+          "message": "feat(motion): fasten live bodies under their shared Rapier solver\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8c143cc386c2d521a49ef5880b5b148edecd3fe6",
