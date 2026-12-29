@@ -151,7 +151,7 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
     )
       throw Error("glow woke solver");
   }
-  scene.strike(2510);
+  result(scene.strike(2510));
   result(scene.advance(2520));
   flush(2520);
   if (first) {
@@ -162,7 +162,7 @@ function run(mode: "headless" | "one" | "two" | "irregular") {
     if (pending.size || !scene.time.wake || scene.read().box?.sleeping)
       throw Error("lost flight");
   }
-  scene.speed(2820, 0.5);
+  result(scene.speed(2820, 0.5));
   if (mode !== "irregular") flush(2820);
   result(scene.advance(11000));
   flush(11000);

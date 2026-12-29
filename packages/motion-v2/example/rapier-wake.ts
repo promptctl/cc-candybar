@@ -22,7 +22,7 @@ function trial(rate: Rate) {
   const history: PartPicture[] = [];
   const log = run.observe((shot) => history.push(shot));
   const initial = rate === 0.045 ? 0.045 : 1;
-  run.speed(0, initial);
+  result(run.speed(0, initial));
   const restAt = 1800 / initial;
   result(run.advance(restAt));
   const rest = run.read(),
@@ -49,13 +49,13 @@ function trial(rate: Rate) {
     result(world.edit((d) => d.submit(solver, "strike", hit(id), captureLoad)));
   } else {
     if (rate === "changing") {
-      run.speed(now, 0.045);
+      result(run.speed(now, 0.045));
       now += 16000;
-      run.speed(now, 0.5);
+      result(run.speed(now, 0.5));
       speed = 0.5;
       now += 576;
     } else now += 1008 / speed;
-    run.strike(now);
+    result(run.strike(now));
     if (time.remainder.decimal !== "8") throw Error("lost fraction");
     result(time.pause());
     now += 3200;

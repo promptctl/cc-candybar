@@ -78,22 +78,22 @@ function trial(ink: string, visible: boolean, changing: boolean) {
   result(run.advance(300));
   flush();
   if (changing) {
-    run.speed(300, 0.5);
-    run.speed(1300, 1);
+    result(run.speed(300, 0.5));
+    result(run.speed(1300, 1));
   }
   const delay = changing ? 500 : 0;
   result(run.advance(5900 + delay));
   flush();
   if (!run.read().box?.sleeping || run.time.wake || cost.steps !== 425)
     throw Error("missed first rest");
-  run.strike(6000 + delay);
+  result(run.strike(6000 + delay));
   result(run.advance(6460 + delay));
   flush();
   result(run.advance(10900 + delay));
   flush();
   if (!run.read().box?.sleeping || run.time.wake || Number(cost.steps) !== 832)
     throw Error("missed second rest");
-  run.withdraw(11000 + delay);
+  result(run.withdraw(11000 + delay));
   result(run.advance(11010 + delay));
   flush();
   if (

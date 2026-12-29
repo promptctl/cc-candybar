@@ -477,7 +477,7 @@
           find("action").disabled = !launch && !hinged && !!run.time.wake;
         },
         (reason) => {
-          find("error").textContent = "Stopped · " + reason;
+          find("error").textContent = "Refused · " + reason;
         },
       );
       find("release").onclick = clock.input(run.release);

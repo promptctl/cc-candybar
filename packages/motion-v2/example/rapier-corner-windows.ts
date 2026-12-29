@@ -5,6 +5,7 @@ import { pair, type PairPicture } from "./rapier-duet.js";
 import { R } from "./rapier-load.js";
 import { corners, sign } from "./rapier-mount.js";
 import { repaint } from "./rapier-view.js";
+import { onDemand } from "./host.js";
 import { result } from "./result.js";
 
 function matches(p: PairPicture, accepted: PairPicture) {
@@ -110,7 +111,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
     history.push(p);
     return p;
   }
-  scene.strike(0);
+  result(scene.strike(0));
   step(1);
   step(2);
   const immediate: PairPicture[] = [];
@@ -173,7 +174,7 @@ function flight(kind: "fasten" | "pin", withWindows: boolean, refuse: boolean) {
   // Reusing the name must leave this old rivet absent.
   const window = withWindows ? windowFor(scene) : undefined;
   const previous = scene.read();
-  scene.release(160);
+  result(scene.release(160));
   const free = scene.read();
   if (
     !previous.joint ||
@@ -217,15 +218,15 @@ for (const [rate, wait] of [
 ] as const) {
   const cost = nativeCost();
   const scene = pair(sign({ ...R, ...counted(R, () => cost) }), 0);
-  scene.speed(0, rate);
-  scene.strike(0);
+  result(scene.speed(0, rate));
+  result(scene.strike(0));
   const launch = scene.advance(wait);
   result(launch);
   const rest = scene.read(),
     steps = cost.steps;
   if (!rest.b.sleeping || scene.time.wake || launch.transfers.length !== 1)
     throw Error("expected the sign to settle");
-  scene.strike(2 * wait);
+  result(scene.strike(2 * wait));
   if (
     scene.time.tick.value !== 180 ||
     cost.steps !== steps ||
@@ -243,4 +244,71 @@ for (const [rate, wait] of [
   )
     throw Error("missed the sign's first wake");
   scene.dispose();
+}
+
+// One control outlives the joint it was bound to. The time before
+// that command still belongs to the live scene.
+{
+  const trial = corners(R);
+  const run = pair(trial, 0);
+  result(run.strike(0));
+  let now = 0;
+  let id = 0;
+  const timers = new Map<number, () => void>();
+  const failures: string[] = [],
+    refreshes: number[] = [];
+  const host = onDemand(
+    run,
+    0,
+    {
+      performance: { now: () => now },
+      setTimeout(fire) {
+        timers.set(++id, fire);
+        return id;
+      },
+      clearTimeout(token) {
+        timers.delete(token);
+      },
+    },
+    () => refreshes.push(run.read().tick),
+    (reason) => failures.push(reason),
+  );
+  const open = host.input(run.release);
+  result(trial.release());
+  now = 15;
+  open();
+  if (
+    failures.join() !== "provider refused" ||
+    refreshes.join() !== "0,1" ||
+    timers.size !== 1 ||
+    run.read().joint
+  )
+    throw Error("stale control blocked flight");
+  const initial = trial.read();
+  const veto = result(
+    trial.world.connect(
+      [{ role: "body", accepts: (f: AssemblyFrame) => f === initial }],
+      { body: trial.state },
+    ),
+  );
+  now = 20;
+  const fire = timers.get(id)!;
+  timers.delete(id);
+  fire();
+  if (
+    failures.at(-1) !== "incompatible endpoint" ||
+    timers.size ||
+    run.time.backlog !== 1
+  )
+    throw Error("polled refused flight");
+  const inputs = host.input(run.strike);
+  inputs();
+  if (timers.size || run.time.backlog !== 1 || failures.length !== 3)
+    throw Error("retried failed catch-up");
+  result(trial.world.withdraw(veto));
+  host.input(run.strike)();
+  if (run.read().tick !== 2 || !timers.size)
+    throw Error("lost accepted flight");
+  host.stop();
+  run.dispose();
 }

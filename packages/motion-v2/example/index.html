@@ -391,6 +391,7 @@
       else detach();
     };
     function controls() {
+      find("error").textContent = "";
       const present = !!run.read().box;
       const ready = !run.time.wake && present;
       find("glow").disabled = !attached || !present;
