@@ -1073,3 +1073,11 @@ inside a triangle can still hit its diagonal. Use `locate` and
 `boundaryNormal` on the source region for material queries. See
 `example/rapier-profile.ts` for a rotating coordinate frame, a
 frictionless slider, and conversion of a comb with staggered teeth.
+
+For uniform plate material use `lamina(R, region, { metresPerUnit: 1,
+kilogramsPerSquareMetre: 1 })`. Pass the returned `collider` directly to
+`world.createCollider`. It includes the compound and the area, centre
+and polar moment integrated from the contours at the supplied density.
+Creating a fresh descriptor from just the triangles loses those mass
+properties. A dynamic body needs both its mass and central inertia and
+their reciprocals to fit in native precision. See `example/rapier-mass.ts`.

@@ -11,3 +11,10 @@ export function positive(n: number) {
   if (value <= 0) throw RangeError("expected positive native value");
   return value;
 }
+
+// A dynamic solve integrates with the reciprocals of mass and inertia.
+export function inertial(n: number) {
+  const value = positive(n);
+  positive(1 / value);
+  return value;
+}

@@ -259,6 +259,10 @@ function moments<R extends symbol>(region: Region<R>, polar: boolean) {
   return { centroid, twice, scale, mx, my, second };
 }
 
+export function centroid<R extends symbol>(region: Region<R>) {
+  return moments(region, false).centroid;
+}
+
 export function measure<R extends symbol>(region: Region<R>) {
   const values = moments(region, false);
   return { area: squareUnits(values), centroid: values.centroid };

@@ -1,9 +1,9 @@
 import type * as R from "@promptctl/rapier2d-compat";
 import type { Point } from "./description.js";
 import { capturePoint } from "./geometry.js";
-import { finite, positive } from "./native.js";
+import { finite, positive, inertial } from "./native.js";
 import { translate } from "./planar.js";
-import { Region, measure, polarMeasure } from "./region.js";
+import { Region, centroid, polarMeasure } from "./region.js";
 import { triangles } from "./triangles.js";
 
 type Shapes = Pick<typeof R, "Compound" | "CompoundFlags" | "Triangle">;
@@ -19,8 +19,7 @@ export function collision<S extends symbol>(
   conversion: Scale<NoInfer<S>>,
 ) {
   const frame = region.representation;
-  const { metresPerUnit: scale, origin = measure(region).centroid } =
-    conversion;
+  const { metresPerUnit: scale, origin = centroid(region) } = conversion;
   if (!(scale > 0) || !Number.isFinite(scale))
     throw RangeError("expected positive metres per unit");
   const zero = capturePoint(frame, origin);
@@ -76,14 +75,14 @@ export function lamina<S extends symbol>(
   material: Material<NoInfer<S>>,
 ) {
   const scale = material.metresPerUnit;
-  const { area, centroid, central } = polarMeasure(region, scale);
-  const { origin = centroid, kilogramsPerSquareMetre: density } = material;
+  const { area, centroid: center, central } = polarMeasure(region, scale);
+  const { origin = center, kilogramsPerSquareMetre: density } = material;
   const profile = collision(rapier, region, { metresPerUnit: scale, origin });
-  const centre = profile.metres(centroid);
+  const centre = profile.metres(center);
   const collider = new rapier.ColliderDesc(profile.shape).setMassProperties(
-    positive(density * area),
+    inertial(density * area),
     { x: finite(centre.x), y: finite(centre.y) },
-    positive(density * central),
+    inertial(density * central),
   );
   return { ...profile, collider };
 }

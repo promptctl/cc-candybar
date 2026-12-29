@@ -1,4 +1,4 @@
-import { finite, positive } from "./native.js";
+import { finite, positive, inertial } from "./native.js";
 import { whole } from "./output.js";
 import type { Evolution } from "./evolution.js";
 import type { TimedEdit } from "./declaration.js";
@@ -159,8 +159,8 @@ function acquire(rapier: Native, scene: Scene) {
       );
       world.createCollider(shape, body);
       if (motion.kind === "dynamic") {
-        positive(body.mass());
-        positive(body.principalInertia());
+        inertial(body.mass());
+        inertial(body.principalInertia());
         dynamic.set(body.handle, id);
         moving.set(id, sample(id, body));
       } else still.set(id, sample(id, body));
