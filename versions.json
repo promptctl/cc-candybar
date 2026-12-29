@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "06f4995d7facc9424d0f647c5be12b53f9fd743d",
-      "timestamp": "2026-12-29T19:59:05.300Z",
+      "sha": "4350f5f7efc94f943fdeda19f03b6dccd7a9749a",
+      "timestamp": "2026-12-29T20:09:56.969Z",
       "commits": [
         {
-          "sha": "06f4995d7facc9424d0f647c5be12b53f9fd743d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-29T12:56:36-07:00",
-          "message": "feat(motion): split a moving plate while keeping its material attachments (#1381)\n\n* feat(motion): carry rigid motion to a new material centre\n\n* refactor(motion): place plates independently of mass and drawing area\n\n* refactor(motion): project loads and artwork independently from a material point\n\n* feat(motion): separate a moving plate in the solve that breaks it\n\n* refactor(motion): bind reusable material divisions to live carriers\n\n* refactor(motion): bind material accounting to the accepted solve\n\n* feat(motion): carry a live pin through an accepted plate split\n\n* refactor(motion): prepare ordered successor shapes before accepting a cut\n\n* refactor(motion): resolve pin destinations once and wake their readers independently\n\n* fix(motion): resolve loads and readers from the surviving frame\n\n* fix(motion): capture pending comparisons before publishing mutable rows"
+          "sha": "4350f5f7efc94f943fdeda19f03b6dccd7a9749a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-29T20:06:21Z",
+          "message": "chore(release): set `package.json` to 1.401.0\n\n## [1.401.0](https://github.com/promptctl/cc-candybar/compare/v1.400.0...v1.401.0) (2026-12-29)\n\n### Features\n\n* **motion:** split a moving plate while keeping its material attachments ([#1381](https://github.com/promptctl/cc-candybar/issues/1381)) ([06f4995](https://github.com/promptctl/cc-candybar/commit/06f4995d7facc9424d0f647c5be12b53f9fd743d))\n"
         }
       ]
     },
